@@ -1,0 +1,154 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cases": [
+    {
+      "mode": "none",
+      "matchedInitialSnapshots": 7,
+      "matchedFinalSnapshots": 8,
+      "revisionsMatch": true,
+      "historicalCorpusRevisionChanges": true,
+      "bodyNotRead": true,
+      "validV0ThroughV4": true,
+      "resumeAcrossWorkspaces": true,
+      "newSessionUsesRootEncoding": true,
+      "duplicateIdsRejected": true,
+      "futureSkippedByList": true,
+      "invalidHeaderDiagnostic": true,
+      "uncanonicalGenerationIgnored": true,
+      "mixedEncodingAndFlatLayoutRejected": true
+    },
+    {
+      "mode": "zstd",
+      "matchedInitialSnapshots": 7,
+      "matchedFinalSnapshots": 8,
+      "revisionsMatch": true,
+      "historicalCorpusRevisionChanges": true,
+      "bodyNotRead": true,
+      "validV0ThroughV4": true,
+      "resumeAcrossWorkspaces": true,
+      "newSessionUsesRootEncoding": true,
+      "duplicateIdsRejected": true,
+      "futureSkippedByList": true,
+      "invalidHeaderDiagnostic": true,
+      "uncanonicalGenerationIgnored": true,
+      "mixedEncodingAndFlatLayoutRejected": true
+    }
+  ],
+  "benchmarkScope": "cold process start, list headers, serialize matching snapshots, and exit",
+  "benchmarks": [
+    {
+      "mode": "none",
+      "pairs": 20,
+      "sessions": 97,
+      "largestBodyBytes": 8388608,
+      "samplesMs": {
+        "rust": [
+          93.52389999999968,
+          75.47119999999995,
+          77.42129999999997,
+          98.35239999999976,
+          90.02469999999994,
+          76.59900000000016,
+          72.89559999999983,
+          81.65539999999964,
+          75.03629999999976,
+          84.4966000000004,
+          90.26640000000043,
+          70.2505000000001,
+          77.95319999999992,
+          71.74189999999908,
+          82.49179999999978,
+          68.04839999999967,
+          67.13040000000001,
+          66.81710000000021,
+          68.57600000000093,
+          78.02560000000085
+        ],
+        "original": [
+          400.1763000000001,
+          442.1079,
+          702.9306999999999,
+          440.66049999999996,
+          481.83050000000003,
+          480.48489999999947,
+          415.6381000000001,
+          431.73160000000007,
+          470.01660000000084,
+          422.0704999999998,
+          391.6749,
+          460.018399999999,
+          433.6875,
+          402.1114000000016,
+          434.27649999999994,
+          370.2404000000006,
+          383.6930000000011,
+          347.3862000000008,
+          356.545900000001,
+          338.6241999999984
+        ]
+      },
+      "medianMs": {
+        "rust": 77.01015000000007,
+        "original": 426.90104999999994
+      }
+    },
+    {
+      "mode": "zstd",
+      "pairs": 20,
+      "sessions": 97,
+      "largestBodyBytes": 8388608,
+      "samplesMs": {
+        "rust": [
+          77.27789999999914,
+          87.48739999999816,
+          81.32790000000023,
+          75.66820000000007,
+          74.89210000000094,
+          74.83729999999923,
+          76.8731000000007,
+          77.39220000000205,
+          85.58209999999963,
+          81.53970000000118,
+          79.645999999997,
+          75.99989999999889,
+          83.00810000000274,
+          96.37549999999828,
+          85.40950000000157,
+          113.0564000000013,
+          100.91270000000077,
+          95.91340000000127,
+          105.32949999999983,
+          99.95460000000094
+        ],
+        "original": [
+          394.8140000000021,
+          355.3416999999972,
+          362.14840000000186,
+          356.0724999999984,
+          351.08439999999973,
+          357.0713999999971,
+          361.08460000000196,
+          355.5011999999988,
+          369.2445000000007,
+          358.7581999999966,
+          358.62279999999737,
+          360.3040000000001,
+          384.7717999999986,
+          453.59999999999854,
+          435.08510000000024,
+          448.3294999999998,
+          472.5540000000001,
+          424.1810000000005,
+          432.1684000000023,
+          393.35099999999875
+        ]
+      },
+      "medianMs": {
+        "rust": 82.27390000000196,
+        "original": 365.6964500000013
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "2aed9f77c54792e922147e48f87f6f096fb42f38aeba08d34c21c1f978228a6d",
+  "model": "deepseek-flash",
+  "fixtureTurns": 1000,
+  "policy": {
+    "thresholdRatio": 0.04,
+    "headroomTokens": 8192,
+    "retainTokens": 3000,
+    "maxTokens": 8192
+  },
+  "controlBytes": 3422318,
+  "summaryBytes": 3337586,
+  "firstCompactedBytes": 113877,
+  "nextRustRequestBytes": 35709,
+  "shadowedMessages": 1957,
+  "measuredShadowTokens": 134984,
+  "summaryUsesOriginalPrefix": true,
+  "checkpointTransactionVerified": true,
+  "rustAdoptsWithEmptyPath": true
+}

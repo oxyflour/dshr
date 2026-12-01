@@ -1,0 +1,1597 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "f7a9825c99a31c5bbaace0d9685f6b9f8b4917a512b5da022997816ca219e7d6",
+  "stockSubagent": {
+    "separateUnseededChild": true,
+    "sameModelWithoutParentPrompt": true,
+    "startReceipt": "started subagent check-child",
+    "parentWaitsAfterFirstTurn": true,
+    "noticeSource": {
+      "kind": "subagent-settled",
+      "form": "notice",
+      "summary": "Background subagent check-child finished and will do no further work unless you send it more.",
+      "stopReason": "completed",
+      "senderSessionId": "c1e63657-482e-40fb-ad10-e4f844a8282f"
+    },
+    "counts": {
+      "parent": 3,
+      "child": 1
+    },
+    "parentLogEvents": 34,
+    "childLogEvents": 18,
+    "firstChildRequestAfterParentToolResponseMs": 98.95359999999982,
+    "activeParent": {
+      "requests": 3,
+      "nextStepNotice": true,
+      "sameTurn": true,
+      "firstChildRequestAfterParentToolResponseMs": 141.1169000000009
+    }
+  },
+  "resumed": {
+    "original": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\original-resumes-sessions",
+      "elapsedMs": 8132.616399999999,
+      "peakCommitBytes": 425713664,
+      "requests": [
+        {
+          "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+          "bytes": 59604,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Persisted next-turn user input.",
+          "bytes": 35903,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input."
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Make the new user request last.",
+          "bytes": 36082,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input.",
+            "Make the new user request last."
+          ],
+          "stepNoteBeforeChild": true
+        }
+      ]
+    },
+    "native": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\rust-resumes-sessions",
+      "elapsedMs": 128.58530000000246,
+      "peakCommitBytes": 8052736,
+      "requests": [
+        {
+          "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+          "bytes": 6768,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Persisted next-turn user input.",
+          "bytes": 6926,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input."
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Make the new user request last.",
+          "bytes": 7086,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input.",
+            "Make the new user request last."
+          ],
+          "stepNoteBeforeChild": true
+        }
+      ]
+    },
+    "sameInputOrder": true,
+    "nextStepBeforeOriginalNotice": true,
+    "stockAdoptsRust": true,
+    "failurePreservedUnclaimed": true,
+    "cancellationDiscardedUnclaimed": true,
+    "originalNoticePreserved": true
+  },
+  "performance": {
+    "trials": 21,
+    "stock": {
+      "p50Ms": 7540.073799999998,
+      "p95Ms": 7842.041700000002,
+      "peakCommitBytesP50": 424513536
+    },
+    "rust": {
+      "p50Ms": 301.9881999999925,
+      "p95Ms": 427.2350999999908,
+      "peakCommitBytesP50": 8028160
+    },
+    "samples": [
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-0-stock-sessions",
+          "elapsedMs": 7267.377099999998,
+          "peakCommitBytes": 424513536,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-0-rust-sessions",
+          "elapsedMs": 306.5900000000038,
+          "peakCommitBytes": 8019968,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-1-rust-sessions",
+          "elapsedMs": 306.0060000000012,
+          "peakCommitBytes": 8036352,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-1-stock-sessions",
+          "elapsedMs": 7634.8266,
+          "peakCommitBytes": 425160704,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-2-stock-sessions",
+          "elapsedMs": 7434.584000000003,
+          "peakCommitBytes": 420401152,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-2-rust-sessions",
+          "elapsedMs": 293.9967999999935,
+          "peakCommitBytes": 8040448,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-3-rust-sessions",
+          "elapsedMs": 301.9881999999925,
+          "peakCommitBytes": 8019968,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-3-stock-sessions",
+          "elapsedMs": 7675.8848,
+          "peakCommitBytes": 420368384,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-4-stock-sessions",
+          "elapsedMs": 7540.073799999998,
+          "peakCommitBytes": 424595456,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-4-rust-sessions",
+          "elapsedMs": 444.3365999999951,
+          "peakCommitBytes": 8015872,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-5-rust-sessions",
+          "elapsedMs": 271.1338000000105,
+          "peakCommitBytes": 7946240,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-5-stock-sessions",
+          "elapsedMs": 7251.974100000007,
+          "peakCommitBytes": 424898560,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-6-stock-sessions",
+          "elapsedMs": 7583.269899999999,
+          "peakCommitBytes": 424407040,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-6-rust-sessions",
+          "elapsedMs": 194.04939999998896,
+          "peakCommitBytes": 8032256,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-7-rust-sessions",
+          "elapsedMs": 193.2158999999956,
+          "peakCommitBytes": 8056832,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-7-stock-sessions",
+          "elapsedMs": 7543.277099999992,
+          "peakCommitBytes": 425091072,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-8-stock-sessions",
+          "elapsedMs": 7307.291800000006,
+          "peakCommitBytes": 423751680,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-8-rust-sessions",
+          "elapsedMs": 236.43549999999232,
+          "peakCommitBytes": 7983104,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-9-rust-sessions",
+          "elapsedMs": 119.72440000000643,
+          "peakCommitBytes": 8028160,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-9-stock-sessions",
+          "elapsedMs": 7349.918700000009,
+          "peakCommitBytes": 423792640,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-10-stock-sessions",
+          "elapsedMs": 7600.523499999996,
+          "peakCommitBytes": 422604800,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-10-rust-sessions",
+          "elapsedMs": 398.4308000000019,
+          "peakCommitBytes": 8024064,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-11-rust-sessions",
+          "elapsedMs": 140.42799999998533,
+          "peakCommitBytes": 8040448,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-11-stock-sessions",
+          "elapsedMs": 7676.407999999996,
+          "peakCommitBytes": 424583168,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-12-stock-sessions",
+          "elapsedMs": 7871.470200000011,
+          "peakCommitBytes": 423477248,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-12-rust-sessions",
+          "elapsedMs": 391.680400000012,
+          "peakCommitBytes": 8011776,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-13-rust-sessions",
+          "elapsedMs": 318.35920000000624,
+          "peakCommitBytes": 8028160,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-13-stock-sessions",
+          "elapsedMs": 7621.679899999988,
+          "peakCommitBytes": 424849408,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-14-stock-sessions",
+          "elapsedMs": 7461.250699999975,
+          "peakCommitBytes": 425021440,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-14-rust-sessions",
+          "elapsedMs": 219.726800000004,
+          "peakCommitBytes": 8024064,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-15-rust-sessions",
+          "elapsedMs": 369.4384999999893,
+          "peakCommitBytes": 7933952,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-15-stock-sessions",
+          "elapsedMs": 7417.840899999981,
+          "peakCommitBytes": 424112128,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-16-stock-sessions",
+          "elapsedMs": 7437.48980000001,
+          "peakCommitBytes": 425861120,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-16-rust-sessions",
+          "elapsedMs": 359.3934999999765,
+          "peakCommitBytes": 8032256,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-17-rust-sessions",
+          "elapsedMs": 416.3671000000031,
+          "peakCommitBytes": 8069120,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-17-stock-sessions",
+          "elapsedMs": 7346.090800000005,
+          "peakCommitBytes": 424833024,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-18-stock-sessions",
+          "elapsedMs": 7842.041700000002,
+          "peakCommitBytes": 421007360,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-18-rust-sessions",
+          "elapsedMs": 233.45860000001267,
+          "peakCommitBytes": 8052736,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-19-rust-sessions",
+          "elapsedMs": 427.2350999999908,
+          "peakCommitBytes": 8056832,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-19-stock-sessions",
+          "elapsedMs": 7726.410200000013,
+          "peakCommitBytes": 420880384,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      },
+      {
+        "stock": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-20-stock-sessions",
+          "elapsedMs": 7402.079300000012,
+          "peakCommitBytes": 424824832,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 59604,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 35903,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 36082,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        },
+        "rust": {
+          "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-VxDRYX\\bench-20-rust-sessions",
+          "elapsedMs": 284.9517000000051,
+          "peakCommitBytes": 8048640,
+          "requests": [
+            {
+              "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+              "bytes": 6768,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Persisted next-turn user input.",
+              "bytes": 6926,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input."
+              ],
+              "stepNoteBeforeChild": true
+            },
+            {
+              "input": "Make the new user request last.",
+              "bytes": 7086,
+              "context": [
+                "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+                "Persisted next-turn user input.",
+                "Make the new user request last."
+              ],
+              "stepNoteBeforeChild": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

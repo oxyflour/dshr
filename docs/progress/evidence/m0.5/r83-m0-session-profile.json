@@ -1,0 +1,36 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "platform": "win32",
+  "node": "v24.14.0",
+  "results": [
+    {
+      "mode": "none",
+      "profileRustDshRust": true,
+      "rustAndOriginalTurns": 3,
+      "profileOverrideAndFallbackInstallation": true,
+      "utf8BomProfile": true,
+      "namespaceAndReadParity": true,
+      "originalWriterFencesBothChoices": true,
+      "titleUsesSameDshPersistence": true,
+      "existingLegacyOnlyUpgradesOnWrite": true,
+      "originalCreatesNativeReadableSession": true
+    },
+    {
+      "mode": "zstd",
+      "profileRustDshRust": true,
+      "rustAndOriginalTurns": 3,
+      "profileOverrideAndFallbackInstallation": true,
+      "utf8BomProfile": true,
+      "namespaceAndReadParity": true,
+      "originalWriterFencesBothChoices": true,
+      "titleUsesSameDshPersistence": true,
+      "existingLegacyOnlyUpgradesOnWrite": true,
+      "originalCreatesNativeReadableSession": true
+    }
+  ],
+  "chunkedUnicodeBytes": 14191444,
+  "chunkedTitleSnapshot": true,
+  "wrongPackageVersionRejected": true,
+  "benchmarkScope": "same dshr history command, cold process, one provider, equivalent output and teardown",
+  "cliSha256": "12A19D0467A4107AB555AA2DAE848E9F0043D7D1AA2CE1339548B38470C11998"
+}

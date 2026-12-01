@@ -1,0 +1,103 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "543582ab578b91ace8a039244b78d3591f6988f7f14f5fe21dd0c02963ee2cef",
+  "controlCliSha256": "f14ed2c99f4965c123d82421b615891bcffc3809f2f4f1e31c2e1ba52e6d8f03",
+  "trials": 1,
+  "warmups": 0,
+  "initialBytesAndSourceMatchOriginal": true,
+  "resumeNoDuplicate": true,
+  "replacesAndRemoves": true,
+  "nestedInstructionsFollowAuthorizedToolResult": true,
+  "changedWorkingDirectoryReconciled": true,
+  "authorizedWriteReconciledInSameTurn": true,
+  "exportedHistoryReturnsFromHeadless": true,
+  "junctionCannotReadOutsideProject": true,
+  "profileDisableStartsNoNode": true,
+  "emptyProfileStartsNoNode": true,
+  "sourceSizeLimitHonored": true,
+  "baselineBudgetChangeReplacesInstructions": true,
+  "cancelledBeforeHttp": true,
+  "summaries": {
+    "instructions": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 198.62839999999778,
+          "p95": 198.62839999999778
+        },
+        "firstRequestMs": {
+          "p50": 171.90599999999904,
+          "p95": 171.90599999999904
+        }
+      },
+      "headless": {
+        "elapsedMs": {
+          "p50": 7960.386600000002,
+          "p95": 7960.386600000002
+        },
+        "firstRequestMs": {
+          "p50": 7842.224900000001,
+          "p95": 7842.224900000001
+        }
+      }
+    },
+    "empty": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 56.314800000000105,
+          "p95": 56.314800000000105
+        },
+        "firstRequestMs": {
+          "p50": 44.46770000000106,
+          "p95": 44.46770000000106
+        }
+      },
+      "control": {
+        "elapsedMs": {
+          "p50": 112.84820000000036,
+          "p95": 112.84820000000036
+        },
+        "firstRequestMs": {
+          "p50": 101.7010999999984,
+          "p95": 101.7010999999984
+        }
+      }
+    }
+  },
+  "samples": {
+    "instructions": [
+      {
+        "rust": {
+          "elapsedMs": 198.62839999999778,
+          "firstRequestMs": 171.90599999999904,
+          "workers": 1
+        },
+        "headless": {
+          "elapsedMs": 7960.386600000002,
+          "firstRequestMs": 7842.224900000001,
+          "workers": 0
+        }
+      }
+    ],
+    "empty": [
+      {
+        "rust": {
+          "elapsedMs": 56.314800000000105,
+          "firstRequestMs": 44.46770000000106,
+          "workers": 0
+        },
+        "control": {
+          "elapsedMs": 112.84820000000036,
+          "firstRequestMs": 101.7010999999984,
+          "workers": 0
+        }
+      }
+    ]
+  }
+}

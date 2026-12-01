@@ -1,0 +1,542 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "trials": 21,
+  "warmups": 2,
+  "binaries": {
+    "eager": "44b05fc7e37e7084d3379c85bfaf3415b5cfd4c9fc5da9322245a13807bac694",
+    "deferred": "39157366b3136740839422fd293c14b0afe9610e1ced7fa1b346e0390409f5dd"
+  },
+  "scenarios": {
+    "unused": {
+      "eager": {
+        "samples": [
+          {
+            "elapsedMs": 432.2972,
+            "turnMs": 383,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 502.10390000000007,
+            "turnMs": 384,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 585.0811999999996,
+            "turnMs": 414,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 463.95300000000043,
+            "turnMs": 424,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 427.0718999999999,
+            "turnMs": 386,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 549.6738000000005,
+            "turnMs": 387,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 425.64769999999953,
+            "turnMs": 384,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 434.16150000000016,
+            "turnMs": 384,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 436.811099999999,
+            "turnMs": 387,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 549.9603999999999,
+            "turnMs": 390,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 670.7355000000007,
+            "turnMs": 621,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 559.7338,
+            "turnMs": 519,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 466.8699000000015,
+            "turnMs": 408,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 441.288700000001,
+            "turnMs": 401,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 426.53420000000006,
+            "turnMs": 385,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 517.7378000000008,
+            "turnMs": 470,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 425.53729999999996,
+            "turnMs": 385,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 432.4302000000007,
+            "turnMs": 382,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 510.58030000000144,
+            "turnMs": 381,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 444.6098000000002,
+            "turnMs": 393,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 440.5108999999993,
+            "turnMs": 390,
+            "workers": 1
+          }
+        ],
+        "elapsedMs": {
+          "p50": 444.6098000000002,
+          "p95": 585.0811999999996
+        },
+        "turnMs": {
+          "p50": 387,
+          "p95": 519
+        }
+      },
+      "deferred": {
+        "samples": [
+          {
+            "elapsedMs": 55.362700000000586,
+            "turnMs": 31,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 54.12989999999991,
+            "turnMs": 31,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 145.1872999999996,
+            "turnMs": 94,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 131.10800000000017,
+            "turnMs": 81,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 54.21900000000005,
+            "turnMs": 30,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 56.08140000000003,
+            "turnMs": 30,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 59.36909999999989,
+            "turnMs": 35,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 59.22309999999925,
+            "turnMs": 32,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 54.736800000000585,
+            "turnMs": 31,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 56.272899999999936,
+            "turnMs": 31,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 54.72719999999936,
+            "turnMs": 30,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 85.89969999999994,
+            "turnMs": 31,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 71.59979999999996,
+            "turnMs": 41,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 69.69430000000102,
+            "turnMs": 41,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 57.198599999999715,
+            "turnMs": 32,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 65.22590000000127,
+            "turnMs": 37,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 52.63480000000163,
+            "turnMs": 30,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 54.53780000000006,
+            "turnMs": 30,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 84.47589999999946,
+            "turnMs": 53,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 66.28750000000036,
+            "turnMs": 40,
+            "workers": 0
+          },
+          {
+            "elapsedMs": 54.75720000000001,
+            "turnMs": 32,
+            "workers": 0
+          }
+        ],
+        "elapsedMs": {
+          "p50": 57.198599999999715,
+          "p95": 131.10800000000017
+        },
+        "turnMs": {
+          "p50": 32,
+          "p95": 81
+        }
+      }
+    },
+    "called": {
+      "eager": {
+        "samples": [
+          {
+            "elapsedMs": 611.2373999999982,
+            "turnMs": 429,
+            "toolMs": 51,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 770.5015999999996,
+            "turnMs": 566,
+            "toolMs": 54,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 793.5583999999981,
+            "turnMs": 691,
+            "toolMs": 17,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 718.1481999999996,
+            "turnMs": 586,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 501.4783000000025,
+            "turnMs": 432,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 601.4082999999991,
+            "turnMs": 465,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 664.2102000000014,
+            "turnMs": 595,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 508.2675999999992,
+            "turnMs": 433,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 528.7433999999994,
+            "turnMs": 445,
+            "toolMs": 15,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 684.446600000003,
+            "turnMs": 531,
+            "toolMs": 25,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 599.1848000000027,
+            "turnMs": 539,
+            "toolMs": 12,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 663.8757000000005,
+            "turnMs": 592,
+            "toolMs": 12,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 615.7602000000043,
+            "turnMs": 402,
+            "toolMs": 53,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 500.6192999999985,
+            "turnMs": 440,
+            "toolMs": 12,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 481.32770000000164,
+            "turnMs": 417,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 512.6704000000027,
+            "turnMs": 441,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 451.81379999999626,
+            "turnMs": 383,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 753.7949000000008,
+            "turnMs": 568,
+            "toolMs": 55,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 627.9746000000014,
+            "turnMs": 557,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 467.44450000000506,
+            "turnMs": 407,
+            "toolMs": 13,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 451.1136999999944,
+            "turnMs": 390,
+            "toolMs": 13,
+            "workers": 1
+          }
+        ],
+        "elapsedMs": {
+          "p50": 601.4082999999991,
+          "p95": 770.5015999999996
+        },
+        "turnMs": {
+          "p50": 445,
+          "p95": 595
+        },
+        "toolMs": {
+          "p50": 13,
+          "p95": 54
+        }
+      },
+      "deferred": {
+        "samples": [
+          {
+            "elapsedMs": 566.512700000003,
+            "turnMs": 80,
+            "toolMs": 421,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 637.0822000000007,
+            "turnMs": 31,
+            "toolMs": 473,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 688.745799999997,
+            "turnMs": 65,
+            "toolMs": 558,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 548.4159,
+            "turnMs": 40,
+            "toolMs": 396,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 788.3989000000001,
+            "turnMs": 30,
+            "toolMs": 614,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 855.0717999999979,
+            "turnMs": 159,
+            "toolMs": 514,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 445.28670000000056,
+            "turnMs": 31,
+            "toolMs": 368,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 521.0096999999987,
+            "turnMs": 30,
+            "toolMs": 385,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 609.0391000000018,
+            "turnMs": 68,
+            "toolMs": 483,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 550.5967999999993,
+            "turnMs": 33,
+            "toolMs": 398,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 541.8207999999977,
+            "turnMs": 31,
+            "toolMs": 383,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 595.0749999999971,
+            "turnMs": 70,
+            "toolMs": 385,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 676.9732000000004,
+            "turnMs": 161,
+            "toolMs": 404,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 553.5604999999996,
+            "turnMs": 30,
+            "toolMs": 403,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 482.91589999999997,
+            "turnMs": 31,
+            "toolMs": 406,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 528.1008000000002,
+            "turnMs": 31,
+            "toolMs": 371,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 469.99549999999726,
+            "turnMs": 34,
+            "toolMs": 389,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 554.5722999999998,
+            "turnMs": 30,
+            "toolMs": 392,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 543.5047999999952,
+            "turnMs": 37,
+            "toolMs": 455,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 543.5661999999938,
+            "turnMs": 30,
+            "toolMs": 466,
+            "workers": 1
+          },
+          {
+            "elapsedMs": 457.10599999999977,
+            "turnMs": 31,
+            "toolMs": 381,
+            "workers": 1
+          }
+        ],
+        "elapsedMs": {
+          "p50": 550.5967999999993,
+          "p95": 788.3989000000001
+        },
+        "turnMs": {
+          "p50": 31,
+          "p95": 159
+        },
+        "toolMs": {
+          "p50": 403,
+          "p95": 558
+        }
+      }
+    }
+  },
+  "deniedBeforeNodeStarts": true,
+  "singleInProgressSchemaVerifiedOnActivation": true,
+  "customMountStillEager": true,
+  "resultsAndWritesEqual": true
+}

@@ -1,0 +1,129 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "os": "10.0.26200",
+  "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "f291632ecd7b3ceb6051a86de9fbd3b08e26fd985fb39d8228c713cff2156512",
+  "workload": "Fresh CLI process, 429 with Retry-After 30 ms, 503 with local backoff 40 ms, todo_write, final text",
+  "successfulToolCallsPerRun": 1,
+  "verifiedHeadlessResumeAndRustReturn": true,
+  "reusedOpeningHeaderAcrossRetries": true,
+  "toolRegistryRebuildOnReturn": true,
+  "covered": [
+    "default-policy",
+    "normal-exhaustion",
+    "retry-after-cap",
+    "retry-after-http-date",
+    "always-mode",
+    "cancellation",
+    "auth-redaction",
+    "quota-redaction",
+    "stream-closed",
+    "disabled",
+    "sse-error",
+    "empty",
+    "unfinished-tool",
+    "visible-partial"
+  ],
+  "pairs": 1,
+  "warmupsPerCli": 0,
+  "statistics": {
+    "rust": {
+      "totalMs": {
+        "p50": 208.5013,
+        "p95": 208.5013
+      },
+      "firstRequestMs": {
+        "p50": 85.01929999999999,
+        "p95": 85.01929999999999
+      },
+      "retryGapsMs": [
+        {
+          "p50": 41.69630000000001,
+          "p95": 41.69630000000001
+        },
+        {
+          "p50": 50.187100000000015,
+          "p95": 50.187100000000015
+        }
+      ],
+      "cpuMs": {
+        "p50": 93.75,
+        "p95": 93.75
+      },
+      "peakCommitBytes": {
+        "p50": 7725056,
+        "p95": 7725056
+      }
+    },
+    "headless": {
+      "totalMs": {
+        "p50": 9023.7825,
+        "p95": 9023.7825
+      },
+      "firstRequestMs": {
+        "p50": 8683.642,
+        "p95": 8683.642
+      },
+      "retryGapsMs": [
+        {
+          "p50": 61.593300000000454,
+          "p95": 61.593300000000454
+        },
+        {
+          "p50": 64.25019999999859,
+          "p95": 64.25019999999859
+        }
+      ],
+      "cpuMs": {
+        "p50": 8093.75,
+        "p95": 8093.75
+      },
+      "peakCommitBytes": {
+        "p50": 404746240,
+        "p95": 404746240
+      }
+    }
+  },
+  "samples": [
+    {
+      "rust": {
+        "totalMs": 208.5013,
+        "firstRequestMs": 85.01929999999999,
+        "retryGapsMs": [
+          41.69630000000001,
+          50.187100000000015
+        ],
+        "tree": {
+          "kernelCpuMs": 31.25,
+          "otherBytes": 13569,
+          "peakCommitBytes": 7725056,
+          "processes": 2,
+          "readBytes": 41811,
+          "userCpuMs": 62.5,
+          "writeBytes": 4615
+        }
+      },
+      "headless": {
+        "totalMs": 9023.7825,
+        "firstRequestMs": 8683.642,
+        "retryGapsMs": [
+          61.593300000000454,
+          64.25019999999859
+        ],
+        "tree": {
+          "kernelCpuMs": 4296.875,
+          "otherBytes": 4383896,
+          "peakCommitBytes": 404746240,
+          "processes": 2,
+          "readBytes": 35242669,
+          "userCpuMs": 3796.875,
+          "writeBytes": 80535
+        }
+      }
+    }
+  ]
+}

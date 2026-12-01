@@ -1,0 +1,452 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "0cd8a982f99afdba621d3805dd7a8327c21cece42b1eeef46068b8819bd35ae9",
+  "node": "v24.14.0",
+  "turns": 40,
+  "toolCount": 6,
+  "prunedCount": 5,
+  "policy": {
+    "thresholdRatio": 0.028,
+    "headroomTokens": 8192,
+    "retainTokens": 0,
+    "maxTokens": 8192
+  },
+  "regularThreshold": 29360,
+  "uncutPressure": 33807,
+  "cutPressure": 13802,
+  "originalPrunes": {
+    "pruned": [
+      {
+        "originalSeq": 8,
+        "replacementSeq": 276,
+        "callId": "fixture-prior-1",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 19,
+        "replacementSeq": 278,
+        "callId": "fixture-prior-2",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 30,
+        "replacementSeq": 280,
+        "callId": "fixture-prior-3",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 41,
+        "replacementSeq": 282,
+        "callId": "fixture-prior-4",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 52,
+        "replacementSeq": 284,
+        "callId": "fixture-prior-5",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      }
+    ],
+    "charsRemoved": 59925
+  },
+  "comparison": "official Headless and Rust CLI each prunes the same old history",
+  "trials": 21,
+  "warmups": 2,
+  "summaries": {
+    "elapsedMs": {
+      "official": {
+        "p50": 8035.9156000000075,
+        "p95": 8522.195899999999
+      },
+      "pruned": {
+        "p50": 417.51230000000214,
+        "p95": 540.3647000000055
+      }
+    },
+    "firstRequestMs": {
+      "official": {
+        "p50": 7598.904900000009,
+        "p95": 8105.356099999997
+      },
+      "pruned": {
+        "p50": 222.63610000000335,
+        "p95": 303.6235000000015
+      }
+    },
+    "peakCommitBytes": {
+      "official": {
+        "p50": 473948160,
+        "p95": 474599424
+      },
+      "pruned": {
+        "p50": 9113600,
+        "p95": 9330688
+      }
+    },
+    "firstBytes": {
+      "official": {
+        "p50": 490627,
+        "p95": 490627
+      },
+      "pruned": {
+        "p50": 98970,
+        "p95": 98970
+      }
+    },
+    "transmittedBytes": {
+      "official": {
+        "p50": 1565859,
+        "p95": 1565859
+      },
+      "pruned": {
+        "p50": 902466,
+        "p95": 902466
+      }
+    }
+  },
+  "samples": [
+    {
+      "official": {
+        "elapsedMs": 8330.410900000003,
+        "firstRequestMs": 7529.6878,
+        "peakCommitBytes": 473272320,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 524.0593999999983,
+        "firstRequestMs": 286.01450000000114,
+        "peakCommitBytes": 9256960,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 284.82710000000225,
+        "firstRequestMs": 152.3559000000023,
+        "peakCommitBytes": 9207808,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 8409.9614,
+        "firstRequestMs": 8068.5818,
+        "peakCommitBytes": 474492928,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7803.025300000001,
+        "firstRequestMs": 7377.713199999998,
+        "peakCommitBytes": 462524416,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 451.37259999999515,
+        "firstRequestMs": 242.8246999999974,
+        "peakCommitBytes": 9089024,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 519.9303,
+        "firstRequestMs": 287.6918000000005,
+        "peakCommitBytes": 9113600,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 8462.535499999998,
+        "firstRequestMs": 8105.356099999997,
+        "peakCommitBytes": 474357760,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8522.195899999999,
+        "firstRequestMs": 7825.078799999996,
+        "peakCommitBytes": 473198592,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 296.57339999999385,
+        "firstRequestMs": 173.916999999994,
+        "peakCommitBytes": 9252864,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 532.3849999999948,
+        "firstRequestMs": 298.0092999999979,
+        "peakCommitBytes": 9109504,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 7997.929799999998,
+        "firstRequestMs": 7671.301600000006,
+        "peakCommitBytes": 473300992,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7607.683699999994,
+        "firstRequestMs": 7279.110000000001,
+        "peakCommitBytes": 474542080,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 417.51230000000214,
+        "firstRequestMs": 222.63610000000335,
+        "peakCommitBytes": 9211904,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 550.5801000000065,
+        "firstRequestMs": 320.8214000000007,
+        "peakCommitBytes": 9101312,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 7520.9951,
+        "firstRequestMs": 7152.911900000006,
+        "peakCommitBytes": 472715264,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8045.112500000003,
+        "firstRequestMs": 7470.705399999992,
+        "peakCommitBytes": 478183424,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 540.3647000000055,
+        "firstRequestMs": 303.6235000000015,
+        "peakCommitBytes": 9097216,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 321.3399000000063,
+        "firstRequestMs": 223.3984000000055,
+        "peakCommitBytes": 9117696,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 8589.8168,
+        "firstRequestMs": 8246.948699999994,
+        "peakCommitBytes": 474361856,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7576.613299999997,
+        "firstRequestMs": 7127.287599999996,
+        "peakCommitBytes": 472178688,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 346.2271999999939,
+        "firstRequestMs": 214.61039999999048,
+        "peakCommitBytes": 8986624,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 469.32570000000123,
+        "firstRequestMs": 230.5527000000002,
+        "peakCommitBytes": 9330688,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 7956.140799999994,
+        "firstRequestMs": 7374.833700000003,
+        "peakCommitBytes": 474443776,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7920.163099999991,
+        "firstRequestMs": 7598.904900000009,
+        "peakCommitBytes": 446898176,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 424.5213999999978,
+        "firstRequestMs": 187.89870000001974,
+        "peakCommitBytes": 9146368,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 536.758600000001,
+        "firstRequestMs": 299.448699999979,
+        "peakCommitBytes": 9093120,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 8335.000400000019,
+        "firstRequestMs": 7964.8086000000185,
+        "peakCommitBytes": 474324992,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8194.7065,
+        "firstRequestMs": 7767.623599999992,
+        "peakCommitBytes": 473591808,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 340.1479999999865,
+        "firstRequestMs": 171.53209999998217,
+        "peakCommitBytes": 9158656,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 148.69980000000214,
+        "firstRequestMs": 65.38479999999981,
+        "peakCommitBytes": 9129984,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 8035.9156000000075,
+        "firstRequestMs": 7703.134699999995,
+        "peakCommitBytes": 474324992,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7882.619600000005,
+        "firstRequestMs": 7351.7779000000155,
+        "peakCommitBytes": 473948160,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 476.83070000002044,
+        "firstRequestMs": 251.516100000008,
+        "peakCommitBytes": 8982528,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 240.65669999999227,
+        "firstRequestMs": 156.3686999999918,
+        "peakCommitBytes": 9089024,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 8076.701900000015,
+        "firstRequestMs": 7745.041800000006,
+        "peakCommitBytes": 473931776,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7799.5147,
+        "firstRequestMs": 7462.667600000015,
+        "peakCommitBytes": 473751552,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 349.3974000000162,
+        "firstRequestMs": 160.82700000001932,
+        "peakCommitBytes": 9052160,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 243.56240000002435,
+        "firstRequestMs": 124.90129999999772,
+        "peakCommitBytes": 9400320,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "official": {
+        "elapsedMs": 8186.9228,
+        "firstRequestMs": 7786.847200000018,
+        "peakCommitBytes": 474587136,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7569.9185,
+        "firstRequestMs": 7231.704299999983,
+        "peakCommitBytes": 474599424,
+        "firstBytes": 490627,
+        "transmittedBytes": 1565859
+      },
+      "pruned": {
+        "elapsedMs": 316.9273000000103,
+        "firstRequestMs": 183.10520000001998,
+        "peakCommitBytes": 9101312,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    }
+  ]
+}

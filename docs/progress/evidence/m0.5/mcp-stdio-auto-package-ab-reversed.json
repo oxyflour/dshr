@@ -1,0 +1,1093 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "e45c0221fec655296d3c31dd41b302ef71dbb1194836c223cc9bd011dfaaa9a6",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "trials": 21,
+  "warmups": 2,
+  "selection": "dsh-vs-default-rust",
+  "reversed": true,
+  "fixedLoopbackModelAndMcpFixture": true,
+  "sameSelectedToolDeclarationsAndResults": true,
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "dsh": {
+      "elapsedMs": {
+        "p50": 834.0721000000012,
+        "p95": 1296.1320000000005
+      },
+      "firstRequestMs": {
+        "p50": 723.4930999999997,
+        "p95": 1132.4401000000007
+      },
+      "peakCommitBytes": {
+        "p50": 93995008,
+        "p95": 94433280
+      },
+      "workers": {
+        "p50": 1,
+        "p95": 1
+      },
+      "workerConnectMs": {
+        "p50": 80.9641,
+        "p95": 266.8074
+      },
+      "totalStartupMs": {
+        "p50": 580.7932999999999,
+        "p95": 852.1062000000001
+      },
+      "clientImportMs": {
+        "p50": 229.9651,
+        "p95": 263.8899
+      },
+      "definitionsMs": {
+        "p50": 1.1825999999999794,
+        "p95": 1.3494000000000597
+      },
+      "serverStartupMs": {
+        "p50": 204.33029999999997,
+        "p95": 217.8059
+      },
+      "sharedImportMs": {
+        "p50": 45.3834,
+        "p95": 77.31470000000002
+      },
+      "sharedMountMs": {
+        "p50": 4.17349999999999,
+        "p95": 6.525800000000004
+      }
+    },
+    "native": {
+      "elapsedMs": {
+        "p50": 392.83190000000013,
+        "p95": 664.6771999999983
+      },
+      "firstRequestMs": {
+        "p50": 310.6761999999999,
+        "p95": 608.9615000000013
+      },
+      "peakCommitBytes": {
+        "p50": 40259584,
+        "p95": 40550400
+      },
+      "workers": {
+        "p50": 0,
+        "p95": 0
+      }
+    }
+  },
+  "samples": [
+    {
+      "native": {
+        "elapsedMs": 450.37390000000005,
+        "firstRequestMs": 293.6206000000002,
+        "peakCommitBytes": 40226816,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 1201.7351000000003,
+        "firstRequestMs": 870.815,
+        "peakCommitBytes": 94220288,
+        "workers": 1,
+        "workerConnectMs": 141.1096,
+        "totalStartupMs": 640.4953,
+        "clientImportMs": 229.74240000000003,
+        "definitionsMs": 1.1496999999999389,
+        "serverStartupMs": 215.6044,
+        "sharedImportMs": 44.839999999999996,
+        "sharedMountMs": 4.029899999999998,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 1296.1320000000005,
+        "firstRequestMs": 1132.4401000000007,
+        "peakCommitBytes": 93954048,
+        "workers": 1,
+        "workerConnectMs": 277.8142,
+        "totalStartupMs": 852.1062000000001,
+        "clientImportMs": 263.8899,
+        "definitionsMs": 1.1445999999999685,
+        "serverStartupMs": 217.8059,
+        "sharedImportMs": 77.31470000000002,
+        "sharedMountMs": 6.4846,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 360.72710000000006,
+        "firstRequestMs": 305.89350000000013,
+        "peakCommitBytes": 40345600,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 392.83190000000013,
+        "firstRequestMs": 310.6761999999999,
+        "peakCommitBytes": 40341504,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 928.7233000000006,
+        "firstRequestMs": 723.4930999999997,
+        "peakCommitBytes": 93745152,
+        "workers": 1,
+        "workerConnectMs": 89.2751,
+        "totalStartupMs": 583.6378,
+        "clientImportMs": 233.93400000000003,
+        "definitionsMs": 1.2069999999999936,
+        "serverStartupMs": 204.33029999999997,
+        "sharedImportMs": 46.949999999999996,
+        "sharedMountMs": 4.077200000000005,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 818.0570999999991,
+        "firstRequestMs": 734.7426999999998,
+        "peakCommitBytes": 93908992,
+        "workers": 1,
+        "workerConnectMs": 102.64280000000001,
+        "totalStartupMs": 608.5916,
+        "clientImportMs": 244.29950000000002,
+        "definitionsMs": 1.1888000000000147,
+        "serverStartupMs": 201.97589999999997,
+        "sharedImportMs": 50.2947,
+        "sharedMountMs": 4.1436999999999955,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 471.3829999999998,
+        "firstRequestMs": 336.8865999999998,
+        "peakCommitBytes": 40013824,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 423.97839999999997,
+        "firstRequestMs": 338.5659000000014,
+        "peakCommitBytes": 40259584,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 1132.7167000000009,
+        "firstRequestMs": 924.0632999999998,
+        "peakCommitBytes": 93749248,
+        "workers": 1,
+        "workerConnectMs": 116.4981,
+        "totalStartupMs": 663.8575,
+        "clientImportMs": 261.91999999999996,
+        "definitionsMs": 1.178199999999947,
+        "serverStartupMs": 203.89600000000002,
+        "sharedImportMs": 68.45320000000001,
+        "sharedMountMs": 6.525800000000004,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 935.5378000000001,
+        "firstRequestMs": 755.7121999999999,
+        "peakCommitBytes": 93896704,
+        "workers": 1,
+        "workerConnectMs": 91.70599999999999,
+        "totalStartupMs": 591.0271,
+        "clientImportMs": 240.79000000000002,
+        "definitionsMs": 1.2355000000000018,
+        "serverStartupMs": 204.11040000000003,
+        "sharedImportMs": 44.926899999999996,
+        "sharedMountMs": 4.368800000000007,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 445.04339999999866,
+        "firstRequestMs": 394.5496000000003,
+        "peakCommitBytes": 40243200,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 369.9157000000014,
+        "firstRequestMs": 317.95600000000013,
+        "peakCommitBytes": 40226816,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 740.2659999999996,
+        "firstRequestMs": 657.1011999999992,
+        "peakCommitBytes": 93802496,
+        "workers": 1,
+        "workerConnectMs": 74.9901,
+        "totalStartupMs": 563.4559999999999,
+        "clientImportMs": 229.98309999999998,
+        "definitionsMs": 1.1825999999999794,
+        "serverStartupMs": 204.72710000000006,
+        "sharedImportMs": 44.67,
+        "sharedMountMs": 4.087400000000002,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 819.5766999999996,
+        "firstRequestMs": 638.3808000000008,
+        "peakCommitBytes": 94085120,
+        "workers": 1,
+        "workerConnectMs": 74.6027,
+        "totalStartupMs": 549.9829000000001,
+        "clientImportMs": 222.01550000000003,
+        "definitionsMs": 1.179399999999987,
+        "serverStartupMs": 199.75149999999996,
+        "sharedImportMs": 44.5357,
+        "sharedMountMs": 4.128900000000002,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 363.78909999999996,
+        "firstRequestMs": 311.0133999999998,
+        "peakCommitBytes": 40148992,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 439.507599999999,
+        "firstRequestMs": 289.10149999999885,
+        "peakCommitBytes": 40259584,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 1051.7345999999998,
+        "firstRequestMs": 963.0079000000005,
+        "peakCommitBytes": 94429184,
+        "workers": 1,
+        "workerConnectMs": 130.5381,
+        "totalStartupMs": 630.0021999999999,
+        "clientImportMs": 224.33910000000003,
+        "definitionsMs": 1.201400000000035,
+        "serverStartupMs": 221.69979999999998,
+        "sharedImportMs": 44.7321,
+        "sharedMountMs": 3.9117999999999995,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 792.3469999999998,
+        "firstRequestMs": 710.1010000000006,
+        "peakCommitBytes": 93417472,
+        "workers": 1,
+        "workerConnectMs": 80.71589999999999,
+        "totalStartupMs": 618.1242,
+        "clientImportMs": 259.3344,
+        "definitionsMs": 1.9218000000000757,
+        "serverStartupMs": 214.86709999999994,
+        "sharedImportMs": 52.71379999999999,
+        "sharedMountMs": 4.719500000000011,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 363.8063000000002,
+        "firstRequestMs": 311.9434000000001,
+        "peakCommitBytes": 40308736,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 417.01910000000134,
+        "firstRequestMs": 300.5457000000024,
+        "peakCommitBytes": 40112128,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 758.0595999999969,
+        "firstRequestMs": 671.4342999999972,
+        "peakCommitBytes": 93745152,
+        "workers": 1,
+        "workerConnectMs": 75.7002,
+        "totalStartupMs": 561.1528999999999,
+        "clientImportMs": 223.47060000000002,
+        "definitionsMs": 1.2732999999999493,
+        "serverStartupMs": 208.0399,
+        "sharedImportMs": 44.6763,
+        "sharedMountMs": 4.238100000000003,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 731.1873000000014,
+        "firstRequestMs": 648.0362000000023,
+        "peakCommitBytes": 94236672,
+        "workers": 1,
+        "workerConnectMs": 75.6135,
+        "totalStartupMs": 557.545,
+        "clientImportMs": 224.66080000000002,
+        "definitionsMs": 1.2063999999999169,
+        "serverStartupMs": 203.93560000000002,
+        "sharedImportMs": 44.361799999999995,
+        "sharedMountMs": 4.178100000000001,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 351.0665999999983,
+        "firstRequestMs": 299.25930000000153,
+        "peakCommitBytes": 40550400,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 351.507999999998,
+        "firstRequestMs": 294.98839999999836,
+        "peakCommitBytes": 40132608,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 949.6480999999985,
+        "firstRequestMs": 663.351999999999,
+        "peakCommitBytes": 94117888,
+        "workers": 1,
+        "workerConnectMs": 76.54329999999999,
+        "totalStartupMs": 573.4213,
+        "clientImportMs": 231.3285,
+        "definitionsMs": 1.1960000000000264,
+        "serverStartupMs": 211.00400000000002,
+        "sharedImportMs": 45.3176,
+        "sharedMountMs": 4.299400000000006,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 1338.0000999999975,
+        "firstRequestMs": 1256.921199999997,
+        "peakCommitBytes": 93442048,
+        "workers": 1,
+        "workerConnectMs": 266.8074,
+        "totalStartupMs": 969.6082,
+        "clientImportMs": 368.2798,
+        "definitionsMs": 1.1995000000000573,
+        "serverStartupMs": 210.80459999999994,
+        "sharedImportMs": 105.36869999999996,
+        "sharedMountMs": 7.0733000000000175,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 443.52830000000176,
+        "firstRequestMs": 298.27969999999914,
+        "peakCommitBytes": 40259584,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 343.83970000000045,
+        "firstRequestMs": 287.720400000002,
+        "peakCommitBytes": 40300544,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 834.0721000000012,
+        "firstRequestMs": 746.5974000000024,
+        "peakCommitBytes": 94433280,
+        "workers": 1,
+        "workerConnectMs": 80.9641,
+        "totalStartupMs": 567.3814,
+        "clientImportMs": 226.8105,
+        "definitionsMs": 1.153699999999958,
+        "serverStartupMs": 201.48520000000008,
+        "sharedImportMs": 46.964299999999994,
+        "sharedMountMs": 4.699200000000005,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 996.2986000000019,
+        "firstRequestMs": 763.6262000000024,
+        "peakCommitBytes": 93995008,
+        "workers": 1,
+        "workerConnectMs": 74.6963,
+        "totalStartupMs": 580.7932999999999,
+        "clientImportMs": 246.3207,
+        "definitionsMs": 1.1685999999999694,
+        "serverStartupMs": 202.18190000000004,
+        "sharedImportMs": 48.43959999999999,
+        "sharedMountMs": 4.152799999999999,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 538.5800999999992,
+        "firstRequestMs": 479.8590000000004,
+        "peakCommitBytes": 40333312,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 664.6771999999983,
+        "firstRequestMs": 608.9615000000013,
+        "peakCommitBytes": 40267776,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 733.2207000000017,
+        "firstRequestMs": 649.7522000000026,
+        "peakCommitBytes": 93437952,
+        "workers": 1,
+        "workerConnectMs": 84.069,
+        "totalStartupMs": 561.4748000000001,
+        "clientImportMs": 221.46140000000003,
+        "definitionsMs": 1.1669000000000551,
+        "serverStartupMs": 201.88959999999997,
+        "sharedImportMs": 45.3834,
+        "sharedMountMs": 4.286599999999993,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 896.5904999999984,
+        "firstRequestMs": 812.0475000000006,
+        "peakCommitBytes": 94543872,
+        "workers": 1,
+        "workerConnectMs": 116.49170000000001,
+        "totalStartupMs": 602.5536000000001,
+        "clientImportMs": 222.08630000000002,
+        "definitionsMs": 1.1788999999999987,
+        "serverStartupMs": 204.28360000000004,
+        "sharedImportMs": 50.0257,
+        "sharedMountMs": 4.17349999999999,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 346.8397999999979,
+        "firstRequestMs": 297.35159999999814,
+        "peakCommitBytes": 40214528,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 349.91399999999703,
+        "firstRequestMs": 295.8199999999997,
+        "peakCommitBytes": 40579072,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 738.9571999999971,
+        "firstRequestMs": 655.4355999999971,
+        "peakCommitBytes": 94142464,
+        "workers": 1,
+        "workerConnectMs": 75.19109999999999,
+        "totalStartupMs": 566.4969,
+        "clientImportMs": 222.2228,
+        "definitionsMs": 1.1698000000000093,
+        "serverStartupMs": 215.75209999999998,
+        "sharedImportMs": 44.4618,
+        "sharedMountMs": 4.063900000000004,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "dsh": {
+        "elapsedMs": 737.8872999999985,
+        "firstRequestMs": 647.5950999999986,
+        "peakCommitBytes": 94076928,
+        "workers": 1,
+        "workerConnectMs": 75.8809,
+        "totalStartupMs": 557.346,
+        "clientImportMs": 223.4609,
+        "definitionsMs": 1.3494000000000597,
+        "serverStartupMs": 203.1606,
+        "sharedImportMs": 45.7762,
+        "sharedMountMs": 4.0319999999999965,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 391.70400000000154,
+        "firstRequestMs": 336.23099999999977,
+        "peakCommitBytes": 40173568,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 1269.9275000000016,
+        "firstRequestMs": 1158.2099000000017,
+        "peakCommitBytes": 40509440,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "dsh": {
+        "elapsedMs": 751.0532000000021,
+        "firstRequestMs": 665.105099999997,
+        "peakCommitBytes": 94117888,
+        "workers": 1,
+        "workerConnectMs": 74.8263,
+        "totalStartupMs": 575.5247,
+        "clientImportMs": 229.9651,
+        "definitionsMs": 1.159400000000005,
+        "serverStartupMs": 217.66519999999997,
+        "sharedImportMs": 44.14660000000001,
+        "sharedMountMs": 4.091499999999996,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    }
+  ]
+}

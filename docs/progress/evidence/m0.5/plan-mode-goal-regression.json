@@ -1,0 +1,29 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "cliSha256": "46165574ea34ee35c681316d976d6b4f8b46203cbfb9e578afc1d7bf3add3b8e",
+  "maxRounds": 2,
+  "matchesOriginalGoalProjection": true,
+  "durableLifecycle": [
+    "create",
+    "pause",
+    "resume",
+    "edit",
+    "complete",
+    "create",
+    "clear"
+  ],
+  "originalCommandPausesRustGoal": true,
+  "originalCompletesRustGoal": true,
+  "staleRevisionRejected": true,
+  "rustResumesWithOriginalPersistence": true,
+  "goalRoundCountsSurviveEditAndRestart": true,
+  "exhaustedResumeRejected": true,
+  "freshLifeDisarms": true,
+  "commandsDoNotOpenTurns": true,
+  "rawArgumentPreserved": true,
+  "cancelAndDisabledLeaveLogUnchanged": true
+}

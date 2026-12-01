@@ -1,0 +1,10 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "cliSha256": "dd150f4ae224c758b9e9a2092be764bbf31f0df26ddbc875a6aa29136344e445",
+  "automatic": true,
+  "explicitRefreshUsed": false,
+  "mainCompleted": true,
+  "sameSession": true,
+  "durableAuditAndProviderTitle": true
+}

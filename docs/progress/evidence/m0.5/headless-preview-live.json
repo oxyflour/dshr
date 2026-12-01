@@ -1,0 +1,37 @@
+{
+  "cliSha256": "C4666BDEA1933B0D7CD184085ABC9A9E649ACA0F2DFD43B193A295875197BA37",
+  "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+  "model": "deepseek-flash",
+  "completedTurns": 2,
+  "turnEndReasons": [
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "completed"
+    }
+  ],
+  "restartedCli": true,
+  "restartRetainedCode": true,
+  "persistedSystemHead": true,
+  "tokenUsage": [
+    {
+      "cacheReadTokens": 128,
+      "cacheWriteTokens": 0,
+      "inputTokens": 171,
+      "outputTokens": 2,
+      "totalTokens": 301
+    },
+    {
+      "cacheReadTokens": 128,
+      "cacheWriteTokens": 0,
+      "inputTokens": 200,
+      "outputTokens": 6,
+      "totalTokens": 334
+    }
+  ],
+  "turnEventWallMs": [
+    469,
+    433
+  ]
+}

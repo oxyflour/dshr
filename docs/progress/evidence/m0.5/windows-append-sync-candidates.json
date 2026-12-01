@@ -1,0 +1,154 @@
+{
+  "fileSystems": [
+    "NTFS"
+  ],
+  "writesPerTrial": 32,
+  "payloadBytes": 15824,
+  "warmups": 2,
+  "samples": [
+    {
+      "dataAndStorageSync": 67.9935,
+      "preallocatedAndSync": 64.0489,
+      "bufferedAndSync": 68.0004,
+      "bufferedWriteThrough": 20.8558
+    },
+    {
+      "preallocatedAndSync": 64.0762,
+      "bufferedAndSync": 73.7424,
+      "bufferedWriteThrough": 11.2394,
+      "dataAndStorageSync": 69.9104
+    },
+    {
+      "bufferedAndSync": 67.9202,
+      "bufferedWriteThrough": 21.9148,
+      "dataAndStorageSync": 67.952,
+      "preallocatedAndSync": 63.9882
+    },
+    {
+      "bufferedWriteThrough": 11.1432,
+      "dataAndStorageSync": 67.8325,
+      "preallocatedAndSync": 63.9633,
+      "bufferedAndSync": 67.909
+    },
+    {
+      "dataAndStorageSync": 67.9537,
+      "preallocatedAndSync": 64.0753,
+      "bufferedAndSync": 67.9238,
+      "bufferedWriteThrough": 25.3376
+    },
+    {
+      "preallocatedAndSync": 64.0226,
+      "bufferedAndSync": 68.0861,
+      "bufferedWriteThrough": 21.595,
+      "dataAndStorageSync": 67.9508
+    },
+    {
+      "bufferedAndSync": 69.9827,
+      "bufferedWriteThrough": 22.4914,
+      "dataAndStorageSync": 68.0033,
+      "preallocatedAndSync": 65.9747
+    },
+    {
+      "bufferedWriteThrough": 22.9239,
+      "dataAndStorageSync": 70.0201,
+      "preallocatedAndSync": 64.0873,
+      "bufferedAndSync": 67.951
+    },
+    {
+      "dataAndStorageSync": 67.959,
+      "preallocatedAndSync": 63.9356,
+      "bufferedAndSync": 68.2563,
+      "bufferedWriteThrough": 22.4317
+    },
+    {
+      "preallocatedAndSync": 64.0292,
+      "bufferedAndSync": 69.988,
+      "bufferedWriteThrough": 22.2247,
+      "dataAndStorageSync": 70.0748
+    },
+    {
+      "bufferedAndSync": 67.9496,
+      "bufferedWriteThrough": 21.2616,
+      "dataAndStorageSync": 69.9676,
+      "preallocatedAndSync": 66.2243
+    },
+    {
+      "bufferedWriteThrough": 22.5466,
+      "dataAndStorageSync": 67.9869,
+      "preallocatedAndSync": 65.9946,
+      "bufferedAndSync": 69.9258
+    },
+    {
+      "dataAndStorageSync": 67.9417,
+      "preallocatedAndSync": 64.0317,
+      "bufferedAndSync": 67.9725,
+      "bufferedWriteThrough": 14.6955
+    },
+    {
+      "preallocatedAndSync": 64.0638,
+      "bufferedAndSync": 67.845,
+      "bufferedWriteThrough": 21.0884,
+      "dataAndStorageSync": 69.9517
+    },
+    {
+      "bufferedAndSync": 67.7656,
+      "bufferedWriteThrough": 22.3792,
+      "dataAndStorageSync": 68.055,
+      "preallocatedAndSync": 63.9994
+    },
+    {
+      "bufferedWriteThrough": 21.4431,
+      "dataAndStorageSync": 67.9142,
+      "preallocatedAndSync": 66.0905,
+      "bufferedAndSync": 69.8386
+    },
+    {
+      "dataAndStorageSync": 69.926,
+      "preallocatedAndSync": 63.981,
+      "bufferedAndSync": 68.0903,
+      "bufferedWriteThrough": 23.6533
+    },
+    {
+      "preallocatedAndSync": 63.979,
+      "bufferedAndSync": 67.9436,
+      "bufferedWriteThrough": 22.0958,
+      "dataAndStorageSync": 68.01
+    },
+    {
+      "bufferedAndSync": 69.825,
+      "bufferedWriteThrough": 15.8569,
+      "dataAndStorageSync": 67.7811,
+      "preallocatedAndSync": 63.8642
+    },
+    {
+      "bufferedWriteThrough": 23.629,
+      "dataAndStorageSync": 67.9765,
+      "preallocatedAndSync": 64.0383,
+      "bufferedAndSync": 69.9223
+    },
+    {
+      "dataAndStorageSync": 68.0522,
+      "preallocatedAndSync": 63.9001,
+      "bufferedAndSync": 69.9485,
+      "bufferedWriteThrough": 21.8814
+    }
+  ],
+  "summary": {
+    "dataAndStorageSync": {
+      "p50": 67.9935,
+      "p95": 70.0201
+    },
+    "preallocatedAndSync": {
+      "p50": 64.0317,
+      "p95": 66.0905
+    },
+    "bufferedAndSync": {
+      "p50": 68.0861,
+      "p95": 69.988
+    },
+    "bufferedWriteThrough": {
+      "p50": 21.9148,
+      "p95": 23.6533
+    }
+  }
+}

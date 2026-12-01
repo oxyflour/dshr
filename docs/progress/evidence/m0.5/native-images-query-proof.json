@@ -1,0 +1,285 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "trials": 1,
+  "warmups": 2,
+  "cliSha256": "38837ccbe14a853e84c92727d8ac0abb293e489bc4474c85f9c5aa04be723039",
+  "exactChecks": 13,
+  "openAtNever": true,
+  "lazyFileIndex": true,
+  "startupFileIndex": true,
+  "disabledPluginRejected": true,
+  "utf8BomRequestFile": true,
+  "crossWorkspaceAndEventSearch": true,
+  "chineseSearch": true,
+  "originalCursorSemantics": true,
+  "committedRevisionInvalidatesCursor": true,
+  "newRevisionIndexed": true,
+  "sameProfileFallback": true,
+  "unchangedLogs": true,
+  "largeZstandardBodyBytes": 8750000,
+  "timings": {
+    "resident": {
+      "nativeStore": {
+        "p50": 5.464899999999943,
+        "p95": 5.464899999999943,
+        "samples": [
+          5.464899999999943
+        ]
+      },
+      "originalStore": {
+        "p50": 7.693499999999858,
+        "p95": 7.693499999999858,
+        "samples": [
+          7.693499999999858
+        ]
+      },
+      "directOriginal": {
+        "p50": 7.360999999999876,
+        "p95": 7.360999999999876,
+        "samples": [
+          7.360999999999876
+        ]
+      }
+    },
+    "coldList": {
+      "nativeStore": {
+        "p50": 27.74369999999999,
+        "p95": 27.74369999999999,
+        "samples": [
+          27.74369999999999
+        ]
+      },
+      "originalStore": {
+        "p50": 570.0730999999996,
+        "p95": 570.0730999999996,
+        "samples": [
+          570.0730999999996
+        ]
+      }
+    }
+  },
+  "nativeApi": {
+    "checks": 20,
+    "emptyPath": true,
+    "mixedBackends": true,
+    "bytesUnaffected": true,
+    "committedTitleUpdateVisible": true,
+    "largeAndReplacedZstandardSurfaceEqual": true,
+    "timings": {
+      "coldCatalog": {
+        "rust": {
+          "totalMs": {
+            "p50": 79.0020999999997,
+            "p95": 79.0020999999997,
+            "samples": [
+              79.0020999999997
+            ]
+          },
+          "peakCommitBytes": {
+            "p50": 2306048,
+            "p95": 2306048,
+            "samples": [
+              2306048
+            ]
+          },
+          "samples": [
+            {
+              "milliseconds": 79.0020999999997,
+              "tree": {
+                "kernelCpuMs": 15.625,
+                "otherBytes": 9272,
+                "peakCommitBytes": 2306048,
+                "processes": 2,
+                "readBytes": 4364,
+                "userCpuMs": 15.625,
+                "writeBytes": 736
+              }
+            }
+          ]
+        },
+        "dsh": {
+          "totalMs": {
+            "p50": 475.27310000000034,
+            "p95": 475.27310000000034,
+            "samples": [
+              475.27310000000034
+            ]
+          },
+          "peakCommitBytes": {
+            "p50": 42209280,
+            "p95": 42209280,
+            "samples": [
+              42209280
+            ]
+          },
+          "samples": [
+            {
+              "milliseconds": 475.27310000000034,
+              "ipc": {
+                "receivedBytes": 1132,
+                "receivedFrames": 4,
+                "sentBytes": 2072,
+                "sentFrames": 4
+              },
+              "tree": {
+                "kernelCpuMs": 109.375,
+                "otherBytes": 93800,
+                "peakCommitBytes": 42209280,
+                "processes": 3,
+                "readBytes": 1453545,
+                "userCpuMs": 250,
+                "writeBytes": 4028
+              }
+            }
+          ]
+        },
+        "pauseMs": 0
+      },
+      "coldTitles": {
+        "rust": {
+          "totalMs": {
+            "p50": 80.92360000000008,
+            "p95": 80.92360000000008,
+            "samples": [
+              80.92360000000008
+            ]
+          },
+          "peakCommitBytes": {
+            "p50": 2347008,
+            "p95": 2347008,
+            "samples": [
+              2347008
+            ]
+          },
+          "samples": [
+            {
+              "milliseconds": 80.92360000000008,
+              "tree": {
+                "kernelCpuMs": 46.875,
+                "otherBytes": 14508,
+                "peakCommitBytes": 2347008,
+                "processes": 2,
+                "readBytes": 7736,
+                "userCpuMs": 0,
+                "writeBytes": 991
+              }
+            }
+          ]
+        },
+        "dsh": {
+          "totalMs": {
+            "p50": 475.4391999999989,
+            "p95": 475.4391999999989,
+            "samples": [
+              475.4391999999989
+            ]
+          },
+          "peakCommitBytes": {
+            "p50": 41897984,
+            "p95": 41897984,
+            "samples": [
+              41897984
+            ]
+          },
+          "samples": [
+            {
+              "milliseconds": 475.4391999999989,
+              "ipc": {
+                "receivedBytes": 1650,
+                "receivedFrames": 6,
+                "sentBytes": 6280,
+                "sentFrames": 6
+              },
+              "tree": {
+                "kernelCpuMs": 93.75,
+                "otherBytes": 98272,
+                "peakCommitBytes": 41897984,
+                "processes": 3,
+                "readBytes": 1461643,
+                "userCpuMs": 312.5,
+                "writeBytes": 9009
+              }
+            }
+          ]
+        },
+        "pauseMs": 0
+      },
+      "wideSurface": {
+        "rust": {
+          "totalMs": {
+            "p50": 176.9902000000002,
+            "p95": 176.9902000000002,
+            "samples": [
+              176.9902000000002
+            ]
+          },
+          "peakCommitBytes": {
+            "p50": 31113216,
+            "p95": 31113216,
+            "samples": [
+              31113216
+            ]
+          },
+          "samples": [
+            {
+              "milliseconds": 176.9902000000002,
+              "tree": {
+                "kernelCpuMs": 46.875,
+                "otherBytes": 9166,
+                "peakCommitBytes": 31113216,
+                "processes": 2,
+                "readBytes": 2833,
+                "userCpuMs": 46.875,
+                "writeBytes": 8750721
+              }
+            }
+          ]
+        },
+        "dsh": {
+          "totalMs": {
+            "p50": 887.7492999999995,
+            "p95": 887.7492999999995,
+            "samples": [
+              887.7492999999995
+            ]
+          },
+          "peakCommitBytes": {
+            "p50": 170770432,
+            "p95": 170770432,
+            "samples": [
+              170770432
+            ]
+          },
+          "samples": [
+            {
+              "milliseconds": 887.7492999999995,
+              "ipc": {
+                "receivedBytes": 8754626,
+                "receivedFrames": 52,
+                "sentBytes": 8755679,
+                "sentFrames": 52
+              },
+              "tree": {
+                "kernelCpuMs": 281.25,
+                "otherBytes": 100848,
+                "peakCommitBytes": 170770432,
+                "processes": 3,
+                "readBytes": 18959115,
+                "userCpuMs": 515.625,
+                "writeBytes": 26261122
+              }
+            }
+          ]
+        },
+        "pauseMs": 0
+      }
+    },
+    "localeTieUsesOriginal": true,
+    "interruptedSurfaceUsesOriginal": true
+  }
+}

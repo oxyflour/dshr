@@ -1,0 +1,70 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "wallClock": "process launch to exit, including session persistence",
+  "workload": {
+    "warmups": 2,
+    "trials": 5,
+    "freshDataDirectoryPerProcess": true,
+    "tools": 0,
+    "fixedAnswerVerified": true,
+    "sameHttpMessagesFixture": true,
+    "bothLogsVerified": true
+  },
+  "paths": {
+    "dsh": "released Headless, title model disabled, Messages over loopback",
+    "rust": "native Windows CLI, WinHTTP Messages over same endpoint"
+  },
+  "comparableFeatureSet": false,
+  "mediansMs": {
+    "dsh": 7551.667599999997,
+    "rust": 57.68159999999625,
+    "dshFirstStdout": 7449.558699999998,
+    "rustFirstStdout": 46.80279999999766
+  },
+  "samples": [
+    {
+      "dshMs": 7394.980600000001,
+      "rustMs": 61.80589999999938,
+      "dshFirstStdoutMs": 7301.457499999999,
+      "rustFirstStdoutMs": 51.16759999999704,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7560.066599999998,
+      "rustMs": 56.52110000000175,
+      "dshFirstStdoutMs": 7463.780599999998,
+      "rustFirstStdoutMs": 45.81300000000192,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7551.667599999997,
+      "rustMs": 57.68159999999625,
+      "dshFirstStdoutMs": 7449.558699999998,
+      "rustFirstStdoutMs": 46.80279999999766,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7644.130000000005,
+      "rustMs": 58.61280000000261,
+      "dshFirstStdoutMs": 7543.5268,
+      "rustFirstStdoutMs": 47.920600000004924,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7406.821100000001,
+      "rustMs": 56.860899999999674,
+      "dshFirstStdoutMs": 7306.250500000002,
+      "rustFirstStdoutMs": 46.611299999996845,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    }
+  ]
+}

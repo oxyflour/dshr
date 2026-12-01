@@ -1,0 +1,36 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "comparisons": 11,
+  "cliSha256": "9816e399a8af36dc6ec95fe9dda4e45011e8990bb63ef379fe5fa82963c9748f",
+  "resultsAndNoticesMatch": true,
+  "nextToolUsesDirectory": true,
+  "originalReadsCommittedHistory": true,
+  "missingDirectoryRestored": true,
+  "deniedCallsDoNotChangeDirectory": true,
+  "pendingNoticeClaimedOnceAcrossProviders": true,
+  "junctionVerified": false,
+  "trials": 1,
+  "warmups": 2,
+  "resident": {
+    "scope": "read-only working_directory; mixed includes IPC and result commit",
+    "mixed": {
+      "samples": [
+        4
+      ],
+      "p50Ms": 4,
+      "p95Ms": 4
+    },
+    "directOriginal": {
+      "samples": [
+        1.1287999999995009
+      ],
+      "p50Ms": 1.1287999999995009,
+      "p95Ms": 1.1287999999995009
+    }
+  }
+}

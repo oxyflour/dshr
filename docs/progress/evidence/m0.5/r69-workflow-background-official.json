@@ -1,0 +1,2689 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "loopbackOnly": true,
+  "originalPersistenceReadBack": true,
+  "observed": [
+    {
+      "mode": "foreground",
+      "rootRequests": 2,
+      "childRequests": 1,
+      "elapsedMs": 7980.4443,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          22
+        ],
+        [
+          "tool-workflow/agent-end",
+          23
+        ],
+        [
+          "tool-workflow/run-end",
+          24
+        ]
+      ],
+      "turnEndSeq": 31,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "collectedResult": "workflow \"background-fixture\" completed (1 agent).\nReturn value:\n{\n  \"marker\": \"fixed background workflow value\",\n  \"child\": \"Fixture acknowledged.\"\n}",
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason, recorded in the log and forwarded to the job."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+              },
+              "meta": {
+                "type": "object",
+                "description": "The workflow identity as plain JSON, not code.",
+                "additionalProperties": true,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short kebab-case workflow name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One-line description of what the workflow does."
+                  },
+                  "whenToUse": {
+                    "type": "string",
+                    "description": "Optional guidance on when this workflow applies."
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "description": "The phase title phase() calls match by exact string."
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Optional one-line description of the phase."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Optional provider override this phase is expected to use."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Optional model override this phase is expected to use."
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "additionalProperties": true
+              },
+              "run_in_background": {
+                "type": "boolean",
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "collect",
+      "rootRequests": 5,
+      "childRequests": 1,
+      "elapsedMs": 9102.510199999999,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/agent-end",
+          36
+        ],
+        [
+          "tool-workflow/run-end",
+          37
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          38
+        ]
+      ],
+      "turnEndSeq": 51,
+      "jobStatus": "completed",
+      "jobCause": "producer",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "collectedResult": "workflow \"background-fixture\" completed (1 agent).\nReturn value:\n{\n  \"marker\": \"fixed background workflow value\",\n  \"child\": \"Fixture acknowledged.\"\n}\n[status: completed, 1 agent]",
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason, recorded in the log and forwarded to the job."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+              },
+              "meta": {
+                "type": "object",
+                "description": "The workflow identity as plain JSON, not code.",
+                "additionalProperties": true,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short kebab-case workflow name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One-line description of what the workflow does."
+                  },
+                  "whenToUse": {
+                    "type": "string",
+                    "description": "Optional guidance on when this workflow applies."
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "description": "The phase title phase() calls match by exact string."
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Optional one-line description of the phase."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Optional provider override this phase is expected to use."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Optional model override this phase is expected to use."
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "additionalProperties": true
+              },
+              "run_in_background": {
+                "type": "boolean",
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "kill",
+      "rootRequests": 4,
+      "childRequests": 1,
+      "elapsedMs": 8505.862700000001,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/agent-end",
+          36
+        ],
+        [
+          "tool-workflow/run-end",
+          37
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          38
+        ]
+      ],
+      "turnEndSeq": 45,
+      "jobStatus": "killed",
+      "jobCause": "kill",
+      "childSocketCancelled": true,
+      "childEndReason": "aborted",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason, recorded in the log and forwarded to the job."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+              },
+              "meta": {
+                "type": "object",
+                "description": "The workflow identity as plain JSON, not code.",
+                "additionalProperties": true,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short kebab-case workflow name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One-line description of what the workflow does."
+                  },
+                  "whenToUse": {
+                    "type": "string",
+                    "description": "Optional guidance on when this workflow applies."
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "description": "The phase title phase() calls match by exact string."
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Optional one-line description of the phase."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Optional provider override this phase is expected to use."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Optional model override this phase is expected to use."
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "additionalProperties": true
+              },
+              "run_in_background": {
+                "type": "boolean",
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "teardown",
+      "rootRequests": 2,
+      "childRequests": 1,
+      "elapsedMs": 10510.574799999999,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/run-end",
+          31
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          32
+        ]
+      ],
+      "turnEndSeq": 30,
+      "jobStatus": "killed",
+      "jobCause": "teardown",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason, recorded in the log and forwarded to the job."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+              },
+              "meta": {
+                "type": "object",
+                "description": "The workflow identity as plain JSON, not code.",
+                "additionalProperties": true,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short kebab-case workflow name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One-line description of what the workflow does."
+                  },
+                  "whenToUse": {
+                    "type": "string",
+                    "description": "Optional guidance on when this workflow applies."
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "description": "The phase title phase() calls match by exact string."
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Optional one-line description of the phase."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Optional provider override this phase is expected to use."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Optional model override this phase is expected to use."
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "additionalProperties": true
+              },
+              "run_in_background": {
+                "type": "boolean",
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "notify",
+      "rootRequests": 3,
+      "childRequests": 1,
+      "elapsedMs": 9589.432699999998,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/agent-end",
+          27
+        ],
+        [
+          "tool-workflow/run-end",
+          28
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          29
+        ]
+      ],
+      "turnEndSeq": 40,
+      "jobStatus": "completed",
+      "jobCause": "producer",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 1,
+      "sharedRegistry": false,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason, recorded in the log and forwarded to the job."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+              },
+              "meta": {
+                "type": "object",
+                "description": "The workflow identity as plain JSON, not code.",
+                "additionalProperties": true,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short kebab-case workflow name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One-line description of what the workflow does."
+                  },
+                  "whenToUse": {
+                    "type": "string",
+                    "description": "Optional guidance on when this workflow applies."
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "description": "The phase title phase() calls match by exact string."
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Optional one-line description of the phase."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Optional provider override this phase is expected to use."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Optional model override this phase is expected to use."
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "additionalProperties": true
+              },
+              "run_in_background": {
+                "type": "boolean",
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "shared",
+      "rootRequests": 4,
+      "childRequests": 1,
+      "elapsedMs": 10411.498999999996,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/run-end",
+          45
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          46
+        ]
+      ],
+      "turnEndSeq": 43,
+      "jobStatus": "killed",
+      "jobCause": "teardown",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": true,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason, recorded in the log and forwarded to the job."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+              },
+              "meta": {
+                "type": "object",
+                "description": "The workflow identity as plain JSON, not code.",
+                "additionalProperties": true,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short kebab-case workflow name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One-line description of what the workflow does."
+                  },
+                  "whenToUse": {
+                    "type": "string",
+                    "description": "Optional guidance on when this workflow applies."
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "description": "The phase title phase() calls match by exact string."
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Optional one-line description of the phase."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Optional provider override this phase is expected to use."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Optional model override this phase is expected to use."
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "additionalProperties": true
+              },
+              "run_in_background": {
+                "type": "boolean",
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "mode": "stalled",
+      "watchdogMs": 24000,
+      "rootRequests": 2,
+      "childRequests": 1,
+      "rootTurnCompleted": true,
+      "finalRecordEmitted": false,
+      "lifecycle": [
+        {
+          "type": "tool-workflow/run-start",
+          "seq": 20
+        },
+        {
+          "type": "job/registered",
+          "seq": 21
+        },
+        {
+          "type": "tool-workflow/agent-start",
+          "seq": 26
+        },
+        {
+          "type": "turn/end",
+          "seq": 30
+        }
+      ],
+      "elapsedMs": 24015.103600000002,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "reason": {
+                "type": "string",
+                "description": "Optional short reason, recorded in the log and forwarded to the job."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "job_id": {
+                "type": "string",
+                "description": "Job id returned by the tool that started the background work."
+              },
+              "wait": {
+                "type": "boolean",
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false."
+              },
+              "timeout_ms": {
+                "type": "number",
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration."
+              }
+            },
+            "required": [
+              "job_id"
+            ]
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "script": {
+                "type": "string",
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+              },
+              "meta": {
+                "type": "object",
+                "description": "The workflow identity as plain JSON, not code.",
+                "additionalProperties": true,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Short kebab-case workflow name."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "One-line description of what the workflow does."
+                  },
+                  "whenToUse": {
+                    "type": "string",
+                    "description": "Optional guidance on when this workflow applies."
+                  },
+                  "phases": {
+                    "type": "array",
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "description": "The phase title phase() calls match by exact string."
+                        },
+                        "detail": {
+                          "type": "string",
+                          "description": "Optional one-line description of the phase."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "Optional provider override this phase is expected to use."
+                        },
+                        "model": {
+                          "type": "string",
+                          "description": "Optional model override this phase is expected to use."
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "additionalProperties": true
+              },
+              "run_in_background": {
+                "type": "boolean",
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "trials": 11,
+  "warmups": 2,
+  "samples": [
+    {
+      "official": {
+        "elapsedMs": 8456.9807,
+        "processTree": {
+          "kernelCpuMs": 3625,
+          "otherBytes": 4525470,
+          "peakCommitBytes": 533479424,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 4109.375,
+          "writeBytes": 178915
+        }
+      },
+      "rust": {
+        "elapsedMs": 1991.0305999999982,
+        "processTree": {
+          "kernelCpuMs": 609.375,
+          "otherBytes": 240664,
+          "peakCommitBytes": 241233920,
+          "processes": 7,
+          "readBytes": 3525489,
+          "userCpuMs": 843.75,
+          "writeBytes": 138381
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1947.0476999999955,
+        "processTree": {
+          "kernelCpuMs": 593.75,
+          "otherBytes": 239470,
+          "peakCommitBytes": 244461568,
+          "processes": 7,
+          "readBytes": 3525762,
+          "userCpuMs": 578.125,
+          "writeBytes": 138650
+        }
+      },
+      "official": {
+        "elapsedMs": 9056.503999999986,
+        "processTree": {
+          "kernelCpuMs": 3890.625,
+          "otherBytes": 4525430,
+          "peakCommitBytes": 532926464,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 4125,
+          "writeBytes": 178923
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8296.782099999982,
+        "processTree": {
+          "kernelCpuMs": 3578.125,
+          "otherBytes": 4525510,
+          "peakCommitBytes": 532348928,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 3421.875,
+          "writeBytes": 178894
+        }
+      },
+      "rust": {
+        "elapsedMs": 1778.1794999999984,
+        "processTree": {
+          "kernelCpuMs": 515.625,
+          "otherBytes": 239398,
+          "peakCommitBytes": 243716096,
+          "processes": 7,
+          "readBytes": 3525075,
+          "userCpuMs": 687.5,
+          "writeBytes": 137957
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1792.4479999999749,
+        "processTree": {
+          "kernelCpuMs": 609.375,
+          "otherBytes": 236928,
+          "peakCommitBytes": 241614848,
+          "processes": 7,
+          "readBytes": 3524918,
+          "userCpuMs": 578.125,
+          "writeBytes": 137801
+        }
+      },
+      "official": {
+        "elapsedMs": 8399.612200000003,
+        "processTree": {
+          "kernelCpuMs": 3562.5,
+          "otherBytes": 4525470,
+          "peakCommitBytes": 532811776,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 3687.5,
+          "writeBytes": 178892
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8633.664799999999,
+        "processTree": {
+          "kernelCpuMs": 3656.25,
+          "otherBytes": 4525470,
+          "peakCommitBytes": 531460096,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 4062.5,
+          "writeBytes": 178941
+        }
+      },
+      "rust": {
+        "elapsedMs": 2022.7869000000064,
+        "processTree": {
+          "kernelCpuMs": 656.25,
+          "otherBytes": 237794,
+          "peakCommitBytes": 243421184,
+          "processes": 7,
+          "readBytes": 3525211,
+          "userCpuMs": 750,
+          "writeBytes": 138095
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2226.462599999999,
+        "processTree": {
+          "kernelCpuMs": 843.75,
+          "otherBytes": 240422,
+          "peakCommitBytes": 242524160,
+          "processes": 7,
+          "readBytes": 3525762,
+          "userCpuMs": 734.375,
+          "writeBytes": 138648
+        }
+      },
+      "official": {
+        "elapsedMs": 8520.796499999997,
+        "processTree": {
+          "kernelCpuMs": 3984.375,
+          "otherBytes": 4525510,
+          "peakCommitBytes": 532250624,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 3375,
+          "writeBytes": 178925
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8587.40849999999,
+        "processTree": {
+          "kernelCpuMs": 3843.75,
+          "otherBytes": 4525470,
+          "peakCommitBytes": 532144128,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 3500,
+          "writeBytes": 178884
+        }
+      },
+      "rust": {
+        "elapsedMs": 1935.2600000000093,
+        "processTree": {
+          "kernelCpuMs": 593.75,
+          "otherBytes": 241532,
+          "peakCommitBytes": 244277248,
+          "processes": 7,
+          "readBytes": 3525332,
+          "userCpuMs": 640.625,
+          "writeBytes": 138227
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2348.3282999999938,
+        "processTree": {
+          "kernelCpuMs": 781.25,
+          "otherBytes": 239888,
+          "peakCommitBytes": 242880512,
+          "processes": 7,
+          "readBytes": 3527427,
+          "userCpuMs": 1093.75,
+          "writeBytes": 140323
+        }
+      },
+      "official": {
+        "elapsedMs": 9587.649900000019,
+        "processTree": {
+          "kernelCpuMs": 4562.5,
+          "otherBytes": 4525510,
+          "peakCommitBytes": 530567168,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 4046.875,
+          "writeBytes": 178937
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8641.420199999993,
+        "processTree": {
+          "kernelCpuMs": 3687.5,
+          "otherBytes": 4525470,
+          "peakCommitBytes": 530743296,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 3750,
+          "writeBytes": 178909
+        }
+      },
+      "rust": {
+        "elapsedMs": 1928.2649999999849,
+        "processTree": {
+          "kernelCpuMs": 734.375,
+          "otherBytes": 237294,
+          "peakCommitBytes": 245174272,
+          "processes": 7,
+          "readBytes": 3525762,
+          "userCpuMs": 656.25,
+          "writeBytes": 138657
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2224.2929000000004,
+        "processTree": {
+          "kernelCpuMs": 687.5,
+          "otherBytes": 240838,
+          "peakCommitBytes": 242458624,
+          "processes": 7,
+          "readBytes": 3526956,
+          "userCpuMs": 859.375,
+          "writeBytes": 139844
+        }
+      },
+      "official": {
+        "elapsedMs": 8646.756399999984,
+        "processTree": {
+          "kernelCpuMs": 4000,
+          "otherBytes": 4525470,
+          "peakCommitBytes": 532520960,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 3375,
+          "writeBytes": 178944
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 9236.3315,
+        "processTree": {
+          "kernelCpuMs": 3875,
+          "otherBytes": 4525470,
+          "peakCommitBytes": 532238336,
+          "processes": 5,
+          "readBytes": 35289432,
+          "userCpuMs": 4468.75,
+          "writeBytes": 178926
+        }
+      },
+      "rust": {
+        "elapsedMs": 1754.0274999999965,
+        "processTree": {
+          "kernelCpuMs": 515.625,
+          "otherBytes": 237762,
+          "peakCommitBytes": 243425280,
+          "processes": 7,
+          "readBytes": 3524899,
+          "userCpuMs": 531.25,
+          "writeBytes": 137768
+        }
+      }
+    }
+  ],
+  "rust": [
+    {
+      "mode": "foreground",
+      "rootRequests": 2,
+      "childRequests": 1,
+      "elapsedMs": 1654.4593999999997,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          16
+        ],
+        [
+          "tool-workflow/agent-start",
+          17
+        ],
+        [
+          "tool-workflow/agent-end",
+          18
+        ],
+        [
+          "tool-workflow/run-end",
+          19
+        ]
+      ],
+      "turnEndSeq": 25,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "collectedResult": "workflow \"background-fixture\" completed (1 agent).\nReturn value:\n{\n  \"marker\": \"fixed background workflow value\",\n  \"child\": \"Fixture acknowledged.\"\n}",
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Optional short reason, recorded in the log and forwarded to the job.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.",
+                "type": "number"
+              },
+              "wait": {
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "properties": {
+              "args": {
+                "additionalProperties": true,
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "type": "object"
+              },
+              "meta": {
+                "additionalProperties": true,
+                "description": "The workflow identity as plain JSON, not code.",
+                "properties": {
+                  "description": {
+                    "description": "One-line description of what the workflow does.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Short kebab-case workflow name.",
+                    "type": "string"
+                  },
+                  "phases": {
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "detail": {
+                          "description": "Optional one-line description of the phase.",
+                          "type": "string"
+                        },
+                        "model": {
+                          "description": "Optional model override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "description": "Optional provider override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The phase title phase() calls match by exact string.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "whenToUse": {
+                    "description": "Optional guidance on when this workflow applies.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "run_in_background": {
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+                "type": "boolean"
+              },
+              "script": {
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    {
+      "mode": "collect",
+      "rootRequests": 5,
+      "childRequests": 1,
+      "elapsedMs": 2037.7308999999987,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          16
+        ],
+        [
+          "tool-workflow/agent-start",
+          23
+        ],
+        [
+          "tool-workflow/agent-end",
+          29
+        ],
+        [
+          "tool-workflow/run-end",
+          30
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          17
+        ],
+        [
+          "job/settled",
+          31
+        ]
+      ],
+      "turnEndSeq": 42,
+      "jobStatus": "completed",
+      "jobCause": "producer",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "collectedResult": "workflow \"background-fixture\" completed (1 agent).\nReturn value:\n{\n  \"marker\": \"fixed background workflow value\",\n  \"child\": \"Fixture acknowledged.\"\n}\n[status: completed, 1 agent]",
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Optional short reason, recorded in the log and forwarded to the job.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.",
+                "type": "number"
+              },
+              "wait": {
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "properties": {
+              "args": {
+                "additionalProperties": true,
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "type": "object"
+              },
+              "meta": {
+                "additionalProperties": true,
+                "description": "The workflow identity as plain JSON, not code.",
+                "properties": {
+                  "description": {
+                    "description": "One-line description of what the workflow does.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Short kebab-case workflow name.",
+                    "type": "string"
+                  },
+                  "phases": {
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "detail": {
+                          "description": "Optional one-line description of the phase.",
+                          "type": "string"
+                        },
+                        "model": {
+                          "description": "Optional model override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "description": "Optional provider override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The phase title phase() calls match by exact string.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "whenToUse": {
+                    "description": "Optional guidance on when this workflow applies.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "run_in_background": {
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+                "type": "boolean"
+              },
+              "script": {
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    {
+      "mode": "kill",
+      "rootRequests": 4,
+      "childRequests": 1,
+      "elapsedMs": 1149.438900000001,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          16
+        ],
+        [
+          "tool-workflow/agent-start",
+          23
+        ],
+        [
+          "tool-workflow/agent-end",
+          29
+        ],
+        [
+          "tool-workflow/run-end",
+          30
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          17
+        ],
+        [
+          "job/settled",
+          31
+        ]
+      ],
+      "turnEndSeq": 37,
+      "jobStatus": "killed",
+      "jobCause": "kill",
+      "childSocketCancelled": true,
+      "childEndReason": "aborted",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Optional short reason, recorded in the log and forwarded to the job.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.",
+                "type": "number"
+              },
+              "wait": {
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "properties": {
+              "args": {
+                "additionalProperties": true,
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "type": "object"
+              },
+              "meta": {
+                "additionalProperties": true,
+                "description": "The workflow identity as plain JSON, not code.",
+                "properties": {
+                  "description": {
+                    "description": "One-line description of what the workflow does.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Short kebab-case workflow name.",
+                    "type": "string"
+                  },
+                  "phases": {
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "detail": {
+                          "description": "Optional one-line description of the phase.",
+                          "type": "string"
+                        },
+                        "model": {
+                          "description": "Optional model override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "description": "Optional provider override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The phase title phase() calls match by exact string.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "whenToUse": {
+                    "description": "Optional guidance on when this workflow applies.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "run_in_background": {
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+                "type": "boolean"
+              },
+              "script": {
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    {
+      "mode": "teardown",
+      "rootRequests": 2,
+      "childRequests": 1,
+      "elapsedMs": 1222.521799999995,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          16
+        ],
+        [
+          "tool-workflow/agent-start",
+          22
+        ],
+        [
+          "tool-workflow/agent-end",
+          25
+        ],
+        [
+          "tool-workflow/run-end",
+          26
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          17
+        ],
+        [
+          "job/settled",
+          27
+        ]
+      ],
+      "turnEndSeq": 24,
+      "jobStatus": "killed",
+      "jobCause": "teardown",
+      "childSocketCancelled": true,
+      "childEndReason": "aborted",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Optional short reason, recorded in the log and forwarded to the job.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.",
+                "type": "number"
+              },
+              "wait": {
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "properties": {
+              "args": {
+                "additionalProperties": true,
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "type": "object"
+              },
+              "meta": {
+                "additionalProperties": true,
+                "description": "The workflow identity as plain JSON, not code.",
+                "properties": {
+                  "description": {
+                    "description": "One-line description of what the workflow does.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Short kebab-case workflow name.",
+                    "type": "string"
+                  },
+                  "phases": {
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "detail": {
+                          "description": "Optional one-line description of the phase.",
+                          "type": "string"
+                        },
+                        "model": {
+                          "description": "Optional model override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "description": "Optional provider override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The phase title phase() calls match by exact string.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "whenToUse": {
+                    "description": "Optional guidance on when this workflow applies.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "run_in_background": {
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+                "type": "boolean"
+              },
+              "script": {
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    {
+      "mode": "notify",
+      "rootRequests": 3,
+      "childRequests": 1,
+      "elapsedMs": 2095.2361999999994,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          16
+        ],
+        [
+          "tool-workflow/agent-start",
+          22
+        ],
+        [
+          "tool-workflow/agent-end",
+          23
+        ],
+        [
+          "tool-workflow/run-end",
+          24
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          17
+        ],
+        [
+          "job/settled",
+          25
+        ]
+      ],
+      "turnEndSeq": 33,
+      "jobStatus": "completed",
+      "jobCause": "producer",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 1,
+      "sharedRegistry": false,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Optional short reason, recorded in the log and forwarded to the job.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.",
+                "type": "number"
+              },
+              "wait": {
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "properties": {
+              "args": {
+                "additionalProperties": true,
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "type": "object"
+              },
+              "meta": {
+                "additionalProperties": true,
+                "description": "The workflow identity as plain JSON, not code.",
+                "properties": {
+                  "description": {
+                    "description": "One-line description of what the workflow does.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Short kebab-case workflow name.",
+                    "type": "string"
+                  },
+                  "phases": {
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "detail": {
+                          "description": "Optional one-line description of the phase.",
+                          "type": "string"
+                        },
+                        "model": {
+                          "description": "Optional model override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "description": "Optional provider override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The phase title phase() calls match by exact string.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "whenToUse": {
+                    "description": "Optional guidance on when this workflow applies.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "run_in_background": {
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+                "type": "boolean"
+              },
+              "script": {
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    {
+      "mode": "shared",
+      "rootRequests": 4,
+      "childRequests": 1,
+      "elapsedMs": 2147.7420000000056,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          16
+        ],
+        [
+          "tool-workflow/agent-start",
+          23
+        ],
+        [
+          "tool-workflow/agent-end",
+          37
+        ],
+        [
+          "tool-workflow/run-end",
+          38
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          17
+        ],
+        [
+          "job/settled",
+          39
+        ]
+      ],
+      "turnEndSeq": 35,
+      "jobStatus": "killed",
+      "jobCause": "teardown",
+      "childSocketCancelled": true,
+      "childEndReason": "aborted",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": true,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Optional short reason, recorded in the log and forwarded to the job.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.",
+                "type": "number"
+              },
+              "wait": {
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "properties": {
+              "args": {
+                "additionalProperties": true,
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "type": "object"
+              },
+              "meta": {
+                "additionalProperties": true,
+                "description": "The workflow identity as plain JSON, not code.",
+                "properties": {
+                  "description": {
+                    "description": "One-line description of what the workflow does.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Short kebab-case workflow name.",
+                    "type": "string"
+                  },
+                  "phases": {
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "detail": {
+                          "description": "Optional one-line description of the phase.",
+                          "type": "string"
+                        },
+                        "model": {
+                          "description": "Optional model override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "description": "Optional provider override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The phase title phase() calls match by exact string.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "whenToUse": {
+                    "description": "Optional guidance on when this workflow applies.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "run_in_background": {
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+                "type": "boolean"
+              },
+              "script": {
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    {
+      "mode": "stalled",
+      "rootRequests": 2,
+      "childRequests": 1,
+      "elapsedMs": 1774.319199999998,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          16
+        ],
+        [
+          "tool-workflow/agent-start",
+          22
+        ],
+        [
+          "tool-workflow/agent-end",
+          25
+        ],
+        [
+          "tool-workflow/run-end",
+          26
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          17
+        ],
+        [
+          "job/settled",
+          27
+        ]
+      ],
+      "turnEndSeq": 24,
+      "jobStatus": "killed",
+      "jobCause": "teardown",
+      "childSocketCancelled": true,
+      "childEndReason": "aborted",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "schemas": [
+        {
+          "name": "job_kill",
+          "description": "Request cancellation of a running background job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Optional short reason, recorded in the log and forwarded to the job.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_list",
+          "description": "List your background jobs (running and finished) with their ids, kinds, and statuses.",
+          "input_schema": {
+            "properties": {},
+            "type": "object"
+          }
+        },
+        {
+          "name": "job_output",
+          "description": "Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.",
+          "input_schema": {
+            "properties": {
+              "job_id": {
+                "description": "Job id returned by the tool that started the background work.",
+                "type": "string"
+              },
+              "timeout_ms": {
+                "description": "Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.",
+                "type": "number"
+              },
+              "wait": {
+                "description": "Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "job_id"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "workflow",
+          "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+          "input_schema": {
+            "properties": {
+              "args": {
+                "additionalProperties": true,
+                "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+                "type": "object"
+              },
+              "meta": {
+                "additionalProperties": true,
+                "description": "The workflow identity as plain JSON, not code.",
+                "properties": {
+                  "description": {
+                    "description": "One-line description of what the workflow does.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Short kebab-case workflow name.",
+                    "type": "string"
+                  },
+                  "phases": {
+                    "description": "Optional phase declarations matched by phase() calls.",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "detail": {
+                          "description": "Optional one-line description of the phase.",
+                          "type": "string"
+                        },
+                        "model": {
+                          "description": "Optional model override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "provider": {
+                          "description": "Optional provider override this phase is expected to use.",
+                          "type": "string"
+                        },
+                        "title": {
+                          "description": "The phase title phase() calls match by exact string.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "whenToUse": {
+                    "description": "Optional guidance on when this workflow applies.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "run_in_background": {
+                "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+                "type": "boolean"
+              },
+              "script": {
+                "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "script",
+              "meta"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ],
+  "cliSha256": "1a28f965bd5349638c22f94cb61f228bd061045006c638654d7c7361eda162cb"
+}

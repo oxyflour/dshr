@@ -1,0 +1,364 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "9816e399a8af36dc6ec95fe9dda4e45011e8990bb63ef379fe5fa82963c9748f",
+  "trials": 1,
+  "warmups": 0,
+  "priorTurns": 0,
+  "summary": {
+    "native": {
+      "elapsedMs": {
+        "p50": 75.2844,
+        "p95": 75.2844
+      },
+      "firstStepMs": {
+        "p50": 32,
+        "p95": 32
+      },
+      "firstCallMs": {
+        "p50": 48,
+        "p95": 48
+      },
+      "tools": {
+        "read": [
+          {
+            "p50": 3,
+            "p95": 3
+          },
+          {
+            "p50": 3,
+            "p95": 3
+          }
+        ]
+      }
+    },
+    "instructions": {
+      "elapsedMs": {
+        "p50": 92.34619999999998,
+        "p95": 92.34619999999998
+      },
+      "firstStepMs": {
+        "p50": 31,
+        "p95": 31
+      },
+      "firstCallMs": {
+        "p50": 56,
+        "p95": 56
+      },
+      "tools": {
+        "read": [
+          {
+            "p50": 3,
+            "p95": 3
+          },
+          {
+            "p50": 3,
+            "p95": 3
+          }
+        ]
+      }
+    },
+    "directory": {
+      "elapsedMs": {
+        "p50": 530.8272,
+        "p95": 530.8272
+      },
+      "firstStepMs": {
+        "p50": 35,
+        "p95": 35
+      },
+      "firstCallMs": {
+        "p50": 53,
+        "p95": 53
+      },
+      "tools": {
+        "working_directory": [
+          {
+            "p50": 410,
+            "p95": 410
+          },
+          {
+            "p50": 4,
+            "p95": 4
+          }
+        ],
+        "read": [
+          {
+            "p50": 3,
+            "p95": 3
+          },
+          {
+            "p50": 3,
+            "p95": 3
+          }
+        ]
+      },
+      "activation": {
+        "activateMs": {
+          "p50": 303.4498,
+          "p95": 303.4498
+        },
+        "connectMs": {
+          "p50": 98.0042,
+          "p95": 98.0042
+        }
+      }
+    },
+    "skill": {
+      "elapsedMs": {
+        "p50": 516.2358,
+        "p95": 516.2358
+      },
+      "firstStepMs": {
+        "p50": 28,
+        "p95": 28
+      },
+      "firstCallMs": {
+        "p50": 404,
+        "p95": 404
+      },
+      "tools": {
+        "skill": [
+          {
+            "p50": 10,
+            "p95": 10
+          },
+          {
+            "p50": 7,
+            "p95": 7
+          }
+        ],
+        "read": [
+          {
+            "p50": 3,
+            "p95": 3
+          },
+          {
+            "p50": 3,
+            "p95": 3
+          }
+        ]
+      }
+    },
+    "combined": {
+      "elapsedMs": {
+        "p50": 881.1817000000001,
+        "p95": 881.1817000000001
+      },
+      "firstStepMs": {
+        "p50": 36,
+        "p95": 36
+      },
+      "firstCallMs": {
+        "p50": 471,
+        "p95": 471
+      },
+      "tools": {
+        "working_directory": [
+          {
+            "p50": 249,
+            "p95": 249
+          },
+          {
+            "p50": 5,
+            "p95": 5
+          }
+        ],
+        "skill": [
+          {
+            "p50": 8,
+            "p95": 8
+          },
+          {
+            "p50": 7,
+            "p95": 7
+          }
+        ],
+        "read": [
+          {
+            "p50": 3,
+            "p95": 3
+          },
+          {
+            "p50": 3,
+            "p95": 3
+          }
+        ]
+      },
+      "activation": {
+        "activateMs": {
+          "p50": 237.31830000000002,
+          "p95": 237.31830000000002
+        },
+        "connectMs": {
+          "p50": 0.0047,
+          "p95": 0.0047
+        }
+      }
+    }
+  },
+  "samples": {
+    "native": [
+      {
+        "elapsedMs": 75.2844,
+        "firstStepMs": 32,
+        "firstCallMs": 48,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      }
+    ],
+    "instructions": [
+      {
+        "elapsedMs": 92.34619999999998,
+        "firstStepMs": 31,
+        "firstCallMs": 56,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      }
+    ],
+    "directory": [
+      {
+        "elapsedMs": 530.8272,
+        "firstStepMs": 35,
+        "firstCallMs": 53,
+        "toolMs": {
+          "working_directory": [
+            410,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 303.4498,
+          "connectMs": 98.0042
+        },
+        "pluginActivation": {
+          "prerequisiteLoadMs": 249.1805,
+          "totalMs": 299.78319999999997,
+          "packages": [
+            {
+              "name": "dsh-system-prompt",
+              "loadMs": 11.113900000000001,
+              "mountMs": 2.42289999999997
+            },
+            {
+              "name": "dsh-tools",
+              "loadMs": 11.519600000000025,
+              "mountMs": 1.0301999999999794
+            },
+            {
+              "name": "dsh-tool-executor-native",
+              "loadMs": 10.970300000000009,
+              "mountMs": 0.6813999999999965
+            },
+            {
+              "name": "dsh-tool-call-timeout-policy",
+              "loadMs": 4.831999999999994,
+              "mountMs": 0.40980000000001837
+            },
+            {
+              "name": "dsh-tool-working-directory",
+              "loadMs": 5.090899999999976,
+              "mountMs": 2.114900000000034
+            }
+          ]
+        }
+      }
+    ],
+    "skill": [
+      {
+        "elapsedMs": 516.2358,
+        "firstStepMs": 28,
+        "firstCallMs": 404,
+        "toolMs": {
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      }
+    ],
+    "combined": [
+      {
+        "elapsedMs": 881.1817000000001,
+        "firstStepMs": 36,
+        "firstCallMs": 471,
+        "toolMs": {
+          "working_directory": [
+            249,
+            5
+          ],
+          "skill": [
+            8,
+            7
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 237.31830000000002,
+          "connectMs": 0.0047
+        },
+        "pluginActivation": {
+          "prerequisiteLoadMs": 226.93130000000002,
+          "totalMs": 235.04019999999997,
+          "packages": [
+            {
+              "name": "dsh-system-prompt",
+              "loadMs": 0.008700000000089858,
+              "mountMs": 1.0057999999999083
+            },
+            {
+              "name": "dsh-tools",
+              "loadMs": 0.0027000000000043656,
+              "mountMs": 0.47649999999998727
+            },
+            {
+              "name": "dsh-tool-executor-native",
+              "loadMs": 0.0028000000000929504,
+              "mountMs": 0.30319999999994707
+            },
+            {
+              "name": "dsh-tool-call-timeout-policy",
+              "loadMs": 0.0014999999999645297,
+              "mountMs": 0.2218000000000302
+            },
+            {
+              "name": "dsh-tool-working-directory",
+              "loadMs": 5.3315000000000055,
+              "mountMs": 0.6474000000000615
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

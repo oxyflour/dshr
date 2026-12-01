@@ -1,0 +1,19 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "cliSha256": "1246ec1dbfdd61d74a6b6ea547e4940c5af95139896c0e0d1ed43791f4687f11",
+  "uploadedWithEmptyPathAndNoInstallation": true,
+  "sourceDigestPreserved": true,
+  "imageCameFromToolResult": true,
+  "resumedWithEmptyPathAndNoInstallation": true,
+  "providerDescribedStoredImage": true,
+  "durableHistoryPreserved": true,
+  "usage": {
+    "cacheReadTokens": 128,
+    "cacheWriteTokens": 0,
+    "inputTokens": 565,
+    "outputTokens": 1,
+    "totalTokens": 694
+  },
+  "workers": 0
+}

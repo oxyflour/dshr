@@ -1,0 +1,130 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "defaultEntries": {
+    "base": 99,
+    "headless": 101
+  },
+  "expandedUserProfileEntries": 103,
+  "runtime": {
+    "encoding": "jsonl",
+    "nativeAndOriginalHistoryEqual": true,
+    "title": {
+      "fallback": "one two",
+      "maxTitleBytes": 96
+    },
+    "disabledEntriesRejected": true
+  },
+  "verified": [
+    "ordered entries and config including unevaluated !!js",
+    "profile is read-only",
+    "legacy tuple",
+    "bundle patch array and install precedence",
+    "profile/home/argv precedence",
+    "replacement config, nested inserts and local file URL",
+    "warning on stale id and name mismatch",
+    "invalid patch, missing bundle, wrong release",
+    "default dump ignores broken user patch"
+  ],
+  "workload": "initialized Headless default config dump, process launch to exit, both entry lists verified",
+  "warmups": 2,
+  "trials": 21,
+  "pairs": [
+    {
+      "officialMs": 269.0531,
+      "rustMs": 27.5575
+    },
+    {
+      "rustMs": 27.7701,
+      "officialMs": 269.3859
+    },
+    {
+      "officialMs": 273.046,
+      "rustMs": 27.5658
+    },
+    {
+      "rustMs": 26.7149,
+      "officialMs": 268.6023
+    },
+    {
+      "officialMs": 267.1925,
+      "rustMs": 27.6516
+    },
+    {
+      "rustMs": 27.3921,
+      "officialMs": 272.0446
+    },
+    {
+      "officialMs": 268.02,
+      "rustMs": 27.7386
+    },
+    {
+      "rustMs": 28.4226,
+      "officialMs": 267.5862
+    },
+    {
+      "officialMs": 291.0795,
+      "rustMs": 30.0935
+    },
+    {
+      "rustMs": 29.4131,
+      "officialMs": 302.8743
+    },
+    {
+      "officialMs": 298.7714,
+      "rustMs": 31.8779
+    },
+    {
+      "rustMs": 30.1365,
+      "officialMs": 317.127
+    },
+    {
+      "officialMs": 282.1198,
+      "rustMs": 27.6766
+    },
+    {
+      "rustMs": 28.901,
+      "officialMs": 272.1012
+    },
+    {
+      "officialMs": 269.1073,
+      "rustMs": 28.2074
+    },
+    {
+      "rustMs": 28.2447,
+      "officialMs": 334.0781
+    },
+    {
+      "officialMs": 272.351,
+      "rustMs": 28.8544
+    },
+    {
+      "rustMs": 27.8362,
+      "officialMs": 271.7554
+    },
+    {
+      "officialMs": 274.9144,
+      "rustMs": 28.0875
+    },
+    {
+      "rustMs": 26.8772,
+      "officialMs": 272.4457
+    },
+    {
+      "officialMs": 268.5124,
+      "rustMs": 27.7726
+    }
+  ],
+  "p50Ms": {
+    "rustMs": 27.8362,
+    "officialMs": 272.1012
+  },
+  "p95Ms": {
+    "rustMs": 30.1365,
+    "officialMs": 317.127
+  }
+}

@@ -1,0 +1,387 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "mode": "compare",
+  "cases": {
+    "official": {
+      "first": {
+        "events": [
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session/title-llm-request",
+          "session-log-deepseek/delivery-accepted",
+          "session/title",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            8
+          ],
+          "source": {
+            "kind": "provider",
+            "model": {
+              "model": "deepseek-flash",
+              "provider": "deepseek-official"
+            },
+            "provider": "session-title-first-prompt-llm"
+          },
+          "title": "Title fixture 中文"
+        },
+        "auxiliary": 1,
+        "totalMs": 8472.4751
+      },
+      "rejected": {
+        "events": [
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session/title-llm-request",
+          "session-log-deepseek/delivery-accepted",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            8
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 1,
+        "totalMs": 8176.899699999998
+      },
+      "disabled": {
+        "events": [
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            8
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 0,
+        "totalMs": 11969.145700000001
+      },
+      "input-limit": {
+        "events": [
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            8
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 0,
+        "totalMs": 10191.208799999997
+      },
+      "resume": {
+        "auxiliary": 0,
+        "prefixPreserved": true
+      },
+      "slowTitle": {
+        "events": [
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session/title-llm-request",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            8
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 1,
+        "totalMs": 8437.464800000002
+      },
+      "unicodeFallback": "你😀"
+    },
+    "dshr": {
+      "first": {
+        "events": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session/title-llm-request",
+          "session/title",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            3
+          ],
+          "source": {
+            "kind": "provider",
+            "model": {
+              "model": "deepseek-flash",
+              "provider": "deepseek-official"
+            },
+            "provider": "session-title-first-prompt-llm"
+          },
+          "title": "Title fixture 中文"
+        },
+        "auxiliary": 1,
+        "totalMs": 1054.8251000000018
+      },
+      "rejected": {
+        "events": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session/title-llm-request",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            3
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 1,
+        "totalMs": 1040.9748000000036
+      },
+      "disabled": {
+        "events": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            3
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 0,
+        "totalMs": 1055.8508999999976
+      },
+      "input-limit": {
+        "events": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            3
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 0,
+        "totalMs": 1138.1131999999998
+      },
+      "resume": {
+        "auxiliary": 0,
+        "prefixPreserved": true
+      },
+      "slowTitle": {
+        "events": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session/title-llm-request",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "title": {
+          "messageSeqs": [
+            3
+          ],
+          "source": {
+            "kind": "fallback"
+          },
+          "title": "Check title behavior with this"
+        },
+        "auxiliary": 1,
+        "totalMs": 1016.6800999999978
+      },
+      "unicodeFallback": "你😀"
+    },
+    "explicit": {
+      "refreshed": {
+        "eventSeq": 19,
+        "messageSeqs": [
+          8
+        ],
+        "source": {
+          "kind": "provider",
+          "model": {
+            "model": "deepseek-flash",
+            "provider": "deepseek-official"
+          },
+          "provider": "session-title-first-prompt-llm"
+        },
+        "title": "Title fixture 中文",
+        "updatedAt": 1795992951302
+      },
+      "renamed": {
+        "eventSeq": 20,
+        "messageSeqs": [],
+        "source": {
+          "kind": "user"
+        },
+        "title": "Manually pinned 中文",
+        "updatedAt": 1795992951768
+      },
+      "failedRefreshKeptPin": true,
+      "unpinned": {
+        "eventSeq": 23,
+        "messageSeqs": [
+          8
+        ],
+        "source": {
+          "kind": "provider",
+          "model": {
+            "model": "deepseek-flash",
+            "provider": "deepseek-official"
+          },
+          "provider": "session-title-first-prompt-llm"
+        },
+        "title": "Title fixture 中文",
+        "updatedAt": 1795992953185
+      },
+      "auditFlushedBeforeRequest": true,
+      "prefixPreserved": true,
+      "resumedWithOfficial": true
+    }
+  },
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "dd150f4ae224c758b9e9a2092be764bbf31f0df26ddbc875a6aa29136344e445",
+  "fromExtractedArchive": true
+}

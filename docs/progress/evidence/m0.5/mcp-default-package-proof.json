@@ -1,0 +1,1186 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "cliSha256": "07e41037d8b480eac63c8d737d92f61fa94190947d9dc189be99e18d0f0f8de3",
+  "sameProfileAndToolResults": true,
+  "originalLogReadback": true,
+  "emptyPathForNative": true,
+  "original": {
+    "engine": "rust",
+    "transport": "streamable-http",
+    "elapsedMs": 592.5845,
+    "firstRequestMs": 531.0511,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject"
+    ]
+  },
+  "rust": {
+    "engine": "native",
+    "transport": "streamable-http",
+    "elapsedMs": 96.35730000000001,
+    "firstRequestMs": 72.93820000000005,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject"
+    ],
+    "noNodeWorker": true
+  },
+  "automatic": {
+    "engine": "auto-native",
+    "transport": "streamable-http",
+    "elapsedMs": 94.80480000000011,
+    "firstRequestMs": 69.67280000000005,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject"
+    ],
+    "noNodeWorker": true
+  },
+  "defaultNative": {
+    "engine": "default-native",
+    "transport": "streamable-http",
+    "elapsedMs": 94.87200000000007,
+    "firstRequestMs": 70.38379999999995,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject"
+    ],
+    "noNodeWorker": true
+  },
+  "profileSelectionAndFlagPrecedence": true,
+  "originalFallbacks": {
+    "defaultStdio": {
+      "engine": "default-original",
+      "transport": "stdio",
+      "elapsedMs": 864.4291999999987,
+      "firstRequestMs": 752.7121999999999,
+      "requests": 3,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "start",
+        "server/discover",
+        "start",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "tools/call",
+        "tool:echo:reject",
+        "close"
+      ]
+    },
+    "stdio": {
+      "engine": "auto-original",
+      "transport": "stdio",
+      "elapsedMs": 694.3685999999998,
+      "firstRequestMs": 621.0102999999999,
+      "requests": 3,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "start",
+        "server/discover",
+        "start",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "tools/call",
+        "tool:echo:reject",
+        "close"
+      ]
+    },
+    "resources": {
+      "engine": "auto-original",
+      "transport": "streamable-http",
+      "elapsedMs": 706.0084999999999,
+      "firstRequestMs": 593.3760000000002,
+      "requests": 7,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resources",
+          "description": "List resources available from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resource_templates",
+          "description": "List parameterized resource URI templates from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "read_mcp_resource",
+          "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+          "input_schema": {
+            "properties": {
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              },
+              "uri": {
+                "description": "Resource URI to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server",
+              "uri"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_1",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_2",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_3",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_4",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "resources/list",
+        "resources/list",
+        "resources/list",
+        "resources/templates/list",
+        "resources/read",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "reconnect": {
+      "engine": "auto-original",
+      "transport": "streamable-http",
+      "elapsedMs": 607.975199999999,
+      "firstRequestMs": 539.4825999999994,
+      "requests": 3,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "customToolchain": {
+      "engine": "auto-original",
+      "transport": "streamable-http",
+      "elapsedMs": 641.2438999999995,
+      "firstRequestMs": 519.5452000000005,
+      "requests": 3,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "mixedTransports": {
+      "engine": "auto-original",
+      "transport": "streamable-http",
+      "elapsedMs": 740.1252999999997,
+      "firstRequestMs": 651.0221000000001,
+      "requests": 4,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "mcp__stdiofixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        },
+        {
+          "id": "fixture_stdio",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo second service",
+              "type": "text"
+            }
+          ]
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "tools/call",
+        "tool:echo:reject"
+      ],
+      "secondaryWireMethods": [
+        "start",
+        "server/discover",
+        "start",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:second service",
+        "close"
+      ]
+    }
+  },
+  "orderedMediaDiagnosticsMatchOriginal": true,
+  "cancellation": {
+    "engine": "auto-native",
+    "transport": "streamable-http",
+    "elapsedMs": 1954.558,
+    "firstRequestMs": 156.22040000000015,
+    "requests": 1,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_wait",
+        "isError": true,
+        "content": [
+          {
+            "text": "turn cancelled",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_OUTCOME_UNKNOWN"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:wait",
+      "notifications/cancelled",
+      "DELETE"
+    ],
+    "noNodeWorker": true,
+    "exitCode": 1,
+    "remoteCancellationObserved": true,
+    "remoteSessionClosed": true
+  },
+  "narrowGrant": {
+    "allowedToolReachedServer": true,
+    "hiddenToolDeniedWithLiveServer": true,
+    "noNodeWorker": true
+  },
+  "invalidArguments": {
+    "argumentsRejectedLocally": true
+  },
+  "startupFailure": {
+    "startupRejected": true,
+    "noModelRequest": true,
+    "noBackendRetry": true
+  },
+  "defaultStartupFailure": {
+    "startupRejected": true,
+    "noModelRequest": true,
+    "noBackendRetry": true
+  },
+  "redirects": {
+    "startup": {
+      "engine": "default-original",
+      "transport": "streamable-http",
+      "elapsedMs": 747.5740000000001,
+      "firstRequestMs": 670.6821999999997,
+      "requests": 3,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "redirect:POST",
+        "redirect:POST",
+        "server/discover",
+        "redirect:POST",
+        "initialize",
+        "redirect:POST",
+        "notifications/initialized",
+        "redirect:GET",
+        "redirect:POST",
+        "tools/list",
+        "redirect:POST",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "redirect:POST",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "catalog": {
+      "engine": "default-original",
+      "transport": "streamable-http",
+      "elapsedMs": 803.7658000000001,
+      "firstRequestMs": 618.3106000000007,
+      "requests": 3,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "redirect:tools/list",
+        "DELETE",
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "redirect:tools/list",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "forcedRust": {
+      "startupRejected": true,
+      "noModelRequest": true,
+      "noBackendRetry": true
+    },
+    "call": {
+      "engine": "default-native",
+      "transport": "streamable-http",
+      "elapsedMs": 410.41139999999996,
+      "firstRequestMs": 336.9258999999993,
+      "requests": 2,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_call_redirect",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: MCP tool call failed",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 0,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:redirect"
+      ],
+      "noNodeWorker": true
+    }
+  },
+  "legacyTasks": {
+    "json": {
+      "original": {
+        "engine": "rust",
+        "transport": "streamable-http",
+        "elapsedMs": 701.7130999999999,
+        "firstRequestMs": 533.6104000000005,
+        "requests": 2,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_legacy_task",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: Tool \"echo\" requires task-based execution, which this bridge does not support",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/list"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "streamable-http",
+        "elapsedMs": 286.0453000000007,
+        "firstRequestMs": 250.76550000000043,
+        "requests": 2,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_legacy_task",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: Tool \"echo\" requires task-based execution, which this bridge does not support",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/list"
+        ],
+        "noNodeWorker": true
+      }
+    },
+    "sse": {
+      "original": {
+        "engine": "rust",
+        "transport": "streamable-http",
+        "elapsedMs": 1067.2135000000007,
+        "firstRequestMs": 873.6433000000006,
+        "requests": 2,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_legacy_task",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: Tool \"echo\" requires task-based execution, which this bridge does not support",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/list"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "streamable-http",
+        "elapsedMs": 123.53640000000087,
+        "firstRequestMs": 100.98940000000039,
+        "requests": 2,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_legacy_task",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: Tool \"echo\" requires task-based execution, which this bridge does not support",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/list"
+        ],
+        "noNodeWorker": true
+      }
+    }
+  },
+  "hashedNameCompatible": true,
+  "sameSessionFallbackAndReadoption": true
+}

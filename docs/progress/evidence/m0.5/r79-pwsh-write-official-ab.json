@@ -1,0 +1,1416 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "trials": 11,
+  "warmups": 2,
+  "permissionMode": "workspace-write",
+  "originalLogReadback": true,
+  "verifiedWorkspaceWrites": 4,
+  "defaultAclSelectionVerified": true,
+  "integratedCliSha256": "cd921647bf475954dec7338afe0596ccec54c064746c5c1fee60f04c43df0157",
+  "toolResultsAndMetadataMatch": true,
+  "summary": {
+    "stockElapsedMs": {
+      "p50": 10747.299100000004,
+      "p95": 11040.565000000002
+    },
+    "stockAfterFinalMs": {
+      "p50": 106.32220000000234,
+      "p95": 143.87959999998566
+    },
+    "stockFirstRequestMs": {
+      "p50": 7263.0408000000025,
+      "p95": 7470.4418000000005
+    },
+    "stockFirstCallToResultMs": {
+      "p50": 828,
+      "p95": 969
+    },
+    "stockLaterCallToResultMs": {
+      "p50": 808,
+      "p95": 849
+    },
+    "stockPeakCommitBytes": {
+      "p50": 536137728,
+      "p95": 538931200
+    },
+    "rust": {
+      "elapsedMs": {
+        "p50": 3387.7501000000047,
+        "p95": 3554.6503999999986
+      },
+      "afterFinalMs": {
+        "p50": 39.66820000000007,
+        "p95": 89.47829999999522
+      },
+      "firstRequestMs": {
+        "p50": 79.01199999998789,
+        "p95": 228.2613999999885
+      },
+      "firstCallToResultMs": {
+        "p50": 1045,
+        "p95": 1176
+      },
+      "laterCallToResultMs": {
+        "p50": 713,
+        "p95": 754
+      },
+      "shellStartupMs": {
+        "connect": {
+          "p50": 78.0777,
+          "p95": 219.56410000000002
+        },
+        "open": {
+          "p50": 295.0591,
+          "p95": 433.5269
+        },
+        "pluginImport": {
+          "p50": 191.5562,
+          "p95": 201.6084
+        },
+        "pluginMount": {
+          "p50": 11.488400000000013,
+          "p95": 13.058299999999974
+        },
+        "declaration": {
+          "p50": 2.3412999999999897,
+          "p95": 2.564300000000003
+        }
+      },
+      "peakCommitBytes": {
+        "p50": 134455296,
+        "p95": 135016448
+      }
+    },
+    "acl": {
+      "elapsedMs": {
+        "p50": 2587.1224999999977,
+        "p95": 2808.7718999999997
+      },
+      "afterFinalMs": {
+        "p50": 37.0114000000176,
+        "p95": 42.55590000000666
+      },
+      "firstRequestMs": {
+        "p50": 82.64969999997993,
+        "p95": 266.16359999999986
+      },
+      "firstCallToResultMs": {
+        "p50": 848,
+        "p95": 965
+      },
+      "laterCallToResultMs": {
+        "p50": 514,
+        "p95": 636
+      },
+      "shellStartupMs": {
+        "connect": {
+          "p50": 79.95049999999999,
+          "p95": 166.9709
+        },
+        "open": {
+          "p50": 295.76770000000005,
+          "p95": 395.5367
+        },
+        "pluginImport": {
+          "p50": 193.1576,
+          "p95": 221.13989999999995
+        },
+        "pluginMount": {
+          "p50": 11.403800000000018,
+          "p95": 12.768699999999967
+        },
+        "declaration": {
+          "p50": 2.337400000000031,
+          "p95": 3.6106000000000336
+        }
+      },
+      "peakCommitBytes": {
+        "p50": 100790272,
+        "p95": 101654528
+      }
+    }
+  },
+  "samples": [
+    {
+      "stock": {
+        "elapsedMs": 10642.0801,
+        "afterFinalMs": 106.32220000000234,
+        "firstRequestMs": 7157.023399999998,
+        "callToResultMs": [
+          828,
+          827,
+          831,
+          792
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 4890.625,
+          "otherBytes": 4767316,
+          "peakCommitBytes": 538931200,
+          "processes": 14,
+          "readBytes": 39111152,
+          "userCpuMs": 5984.375,
+          "writeBytes": 110528
+        }
+      },
+      "rust": {
+        "elapsedMs": 3309.3835000000036,
+        "afterFinalMs": 41.384600000004866,
+        "firstRequestMs": 76.60770000000048,
+        "callToResultMs": [
+          1027,
+          699,
+          725,
+          716
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 76.3709,
+          "node": {
+            "declarationMs": 2.3134999999999764,
+            "importMs": {
+              "pwsh-sandbox": 103.87819999999999,
+              "sandbox": 122.5104,
+              "shell-env": 95.71280000000002,
+              "subprocess": 148.01510000000002,
+              "system-prompt": 188.4325,
+              "timeout-policy": 71.34809999999999,
+              "tool-executor-native": 158.5924,
+              "tool-pwsh": 89.75719999999998,
+              "tools": 180.1022
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 189.2131,
+            "pluginMountMs": 11.584600000000023
+          },
+          "totalMs": 286.1449
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1593.75,
+          "otherBytes": 536296,
+          "peakCommitBytes": 134279168,
+          "processes": 19,
+          "readBytes": 4213534,
+          "userCpuMs": 2265.625,
+          "writeBytes": 74630
+        }
+      },
+      "acl": {
+        "elapsedMs": 2808.7718999999997,
+        "afterFinalMs": 37.02049999999872,
+        "firstRequestMs": 266.16359999999986,
+        "callToResultMs": [
+          938,
+          514,
+          518,
+          513
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 166.9709,
+          "node": {
+            "declarationMs": 2.8115000000000236,
+            "importMs": {
+              "pwsh-sandbox": 115.92020000000002,
+              "sandbox": 134.41099999999997,
+              "shell-env": 107.64919999999998,
+              "subprocess": 159.26640000000003,
+              "system-prompt": 203.24360000000001,
+              "timeout-policy": 69.86990000000002,
+              "tool-executor-native": 170.46540000000005,
+              "tool-pwsh": 101.8012,
+              "tools": 193.21089999999998
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 205.65980000000002,
+            "pluginMountMs": 11.651599999999974
+          },
+          "totalMs": 395.5367
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1515.625,
+          "otherBytes": 333472,
+          "peakCommitBytes": 101654528,
+          "processes": 15,
+          "readBytes": 1804459,
+          "userCpuMs": 1937.5,
+          "writeBytes": 73342
+        }
+      }
+    },
+    {
+      "acl": {
+        "elapsedMs": 2647.944000000003,
+        "afterFinalMs": 36.54290000000037,
+        "firstRequestMs": 81.50010000000475,
+        "callToResultMs": [
+          854,
+          515,
+          636,
+          499
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 81.599,
+          "node": {
+            "declarationMs": 2.337400000000031,
+            "importMs": {
+              "pwsh-sandbox": 106.2474,
+              "sandbox": 124.67370000000001,
+              "shell-env": 97.9494,
+              "subprocess": 150.08819999999997,
+              "system-prompt": 191.479,
+              "timeout-policy": 70.81439999999999,
+              "tool-executor-native": 160.6935,
+              "tool-pwsh": 91.49680000000001,
+              "tools": 182.7437
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 193.1576,
+            "pluginMountMs": 11.250399999999985
+          },
+          "totalMs": 295.76770000000005
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1187.5,
+          "otherBytes": 335512,
+          "peakCommitBytes": 100511744,
+          "processes": 15,
+          "readBytes": 1804677,
+          "userCpuMs": 2250,
+          "writeBytes": 73520
+        }
+      },
+      "rust": {
+        "elapsedMs": 3362.531599999995,
+        "afterFinalMs": 89.47829999999522,
+        "firstRequestMs": 77.06729999999516,
+        "callToResultMs": [
+          1050,
+          704,
+          713,
+          706
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 82.1211,
+          "node": {
+            "declarationMs": 2.525600000000054,
+            "importMs": {
+              "pwsh-sandbox": 113.0899,
+              "sandbox": 132.6019,
+              "shell-env": 104.7423,
+              "subprocess": 159.44889999999998,
+              "system-prompt": 200.87630000000001,
+              "timeout-policy": 75.16020000000002,
+              "tool-executor-native": 170.5689,
+              "tool-pwsh": 98.4838,
+              "tools": 192.4135
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 201.6084,
+            "pluginMountMs": 13.058299999999974
+          },
+          "totalMs": 306.0641
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1437.5,
+          "otherBytes": 537608,
+          "peakCommitBytes": 134520832,
+          "processes": 19,
+          "readBytes": 4213514,
+          "userCpuMs": 2500,
+          "writeBytes": 74580
+        }
+      },
+      "stock": {
+        "elapsedMs": 10705.4447,
+        "afterFinalMs": 106.23399999999674,
+        "firstRequestMs": 7263.0408000000025,
+        "callToResultMs": [
+          822,
+          813,
+          798,
+          801
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 4640.625,
+          "otherBytes": 4769616,
+          "peakCommitBytes": 535969792,
+          "processes": 14,
+          "readBytes": 39116352,
+          "userCpuMs": 5703.125,
+          "writeBytes": 110570
+        }
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 10732.525499999989,
+        "afterFinalMs": 103.79969999998866,
+        "firstRequestMs": 7201.271499999988,
+        "callToResultMs": [
+          892,
+          795,
+          805,
+          805
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 4781.25,
+          "otherBytes": 4770358,
+          "peakCommitBytes": 535490560,
+          "processes": 14,
+          "readBytes": 39121552,
+          "userCpuMs": 5828.125,
+          "writeBytes": 110531
+        }
+      },
+      "rust": {
+        "elapsedMs": 3387.7501000000047,
+        "afterFinalMs": 36.77980000000389,
+        "firstRequestMs": 77.97119999999995,
+        "callToResultMs": [
+          1042,
+          754,
+          737,
+          714
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 76.2858,
+          "node": {
+            "declarationMs": 2.564300000000003,
+            "importMs": {
+              "pwsh-sandbox": 103.92099999999999,
+              "sandbox": 122.55210000000001,
+              "shell-env": 95.7407,
+              "subprocess": 147.56920000000002,
+              "system-prompt": 190.66740000000001,
+              "timeout-policy": 71.6549,
+              "tool-executor-native": 159.2133,
+              "tool-pwsh": 89.79570000000001,
+              "tools": 181.5728
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 191.4172,
+            "pluginMountMs": 11.998899999999992
+          },
+          "totalMs": 288.9903
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1421.875,
+          "otherBytes": 540210,
+          "peakCommitBytes": 135016448,
+          "processes": 19,
+          "readBytes": 4213533,
+          "userCpuMs": 2562.5,
+          "writeBytes": 74613
+        }
+      },
+      "acl": {
+        "elapsedMs": 2577.4133,
+        "afterFinalMs": 39.02049999999872,
+        "firstRequestMs": 80.64900000000489,
+        "callToResultMs": [
+          853,
+          508,
+          509,
+          562
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 77.3754,
+          "node": {
+            "declarationMs": 2.3197000000000116,
+            "importMs": {
+              "pwsh-sandbox": 111.24260000000001,
+              "sandbox": 130.7022,
+              "shell-env": 102.30699999999999,
+              "subprocess": 155.30020000000002,
+              "system-prompt": 196.1813,
+              "timeout-policy": 74.4144,
+              "tool-executor-native": 166.6379,
+              "tool-pwsh": 95.39890000000003,
+              "tools": 187.81310000000002
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 197.80610000000001,
+            "pluginMountMs": 11.922799999999967
+          },
+          "totalMs": 296.15049999999997
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1078.125,
+          "otherBytes": 338398,
+          "peakCommitBytes": 101486592,
+          "processes": 15,
+          "readBytes": 1804700,
+          "userCpuMs": 2203.125,
+          "writeBytes": 73576
+        }
+      }
+    },
+    {
+      "acl": {
+        "elapsedMs": 2693.853799999997,
+        "afterFinalMs": 36.58759999999893,
+        "firstRequestMs": 79.26239999999234,
+        "callToResultMs": [
+          965,
+          554,
+          521,
+          514
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 161.4091,
+          "node": {
+            "declarationMs": 2.24939999999998,
+            "importMs": {
+              "pwsh-sandbox": 104.50049999999999,
+              "sandbox": 123.2773,
+              "shell-env": 96.37379999999999,
+              "subprocess": 148.58280000000002,
+              "system-prompt": 191.40709999999999,
+              "timeout-policy": 70.3182,
+              "tool-executor-native": 159.59029999999998,
+              "tool-pwsh": 90.51569999999998,
+              "tools": 182.7219
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 193.0932,
+            "pluginMountMs": 10.893100000000004
+          },
+          "totalMs": 374.8958
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1421.875,
+          "otherBytes": 338836,
+          "peakCommitBytes": 101343232,
+          "processes": 15,
+          "readBytes": 1804697,
+          "userCpuMs": 1937.5,
+          "writeBytes": 73549
+        }
+      },
+      "rust": {
+        "elapsedMs": 3408.9657000000007,
+        "afterFinalMs": 50.25590000000375,
+        "firstRequestMs": 82.33680000000459,
+        "callToResultMs": [
+          1030,
+          714,
+          754,
+          749
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 78.0777,
+          "node": {
+            "declarationMs": 2.2694999999999936,
+            "importMs": {
+              "pwsh-sandbox": 105.8628,
+              "sandbox": 124.553,
+              "shell-env": 97.5204,
+              "subprocess": 149.57850000000002,
+              "system-prompt": 190.18959999999998,
+              "timeout-policy": 71.5524,
+              "tool-executor-native": 160.56380000000001,
+              "tool-pwsh": 91.60449999999997,
+              "tools": 182.1737
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 190.9179,
+            "pluginMountMs": 11.41749999999999
+          },
+          "totalMs": 289.3812
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1531.25,
+          "otherBytes": 542674,
+          "peakCommitBytes": 134254592,
+          "processes": 19,
+          "readBytes": 4213526,
+          "userCpuMs": 2515.625,
+          "writeBytes": 74601
+        }
+      },
+      "stock": {
+        "elapsedMs": 11040.565000000002,
+        "afterFinalMs": 108.80500000000757,
+        "firstRequestMs": 7470.4418000000005,
+        "callToResultMs": [
+          863,
+          830,
+          808,
+          849
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 5312.5,
+          "otherBytes": 4772608,
+          "peakCommitBytes": 534519808,
+          "processes": 14,
+          "readBytes": 39126752,
+          "userCpuMs": 5765.625,
+          "writeBytes": 110549
+        }
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 10553.24089999999,
+        "afterFinalMs": 112.31719999999041,
+        "firstRequestMs": 7096.102099999989,
+        "callToResultMs": [
+          815,
+          800,
+          804,
+          815
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 5265.625,
+          "otherBytes": 4773466,
+          "peakCommitBytes": 536137728,
+          "processes": 14,
+          "readBytes": 39131952,
+          "userCpuMs": 5656.25,
+          "writeBytes": 110547
+        }
+      },
+      "rust": {
+        "elapsedMs": 3554.6503999999986,
+        "afterFinalMs": 35.84679999999935,
+        "firstRequestMs": 77.34339999999793,
+        "callToResultMs": [
+          1127,
+          827,
+          716,
+          748
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 77.2597,
+          "node": {
+            "declarationMs": 2.4388000000000147,
+            "importMs": {
+              "pwsh-sandbox": 110.5755,
+              "sandbox": 129.459,
+              "shell-env": 101.5974,
+              "subprocess": 155.6732,
+              "system-prompt": 198.0053,
+              "timeout-policy": 73.9438,
+              "tool-executor-native": 166.5476,
+              "tool-pwsh": 95.49100000000001,
+              "tools": 189.4699
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 198.7819,
+            "pluginMountMs": 12.505300000000005
+          },
+          "totalMs": 298.10589999999996
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1593.75,
+          "otherBytes": 545322,
+          "peakCommitBytes": 133967872,
+          "processes": 19,
+          "readBytes": 4213766,
+          "userCpuMs": 2734.375,
+          "writeBytes": 74839
+        }
+      },
+      "acl": {
+        "elapsedMs": 2664.6926999999996,
+        "afterFinalMs": 36.595799999995506,
+        "firstRequestMs": 77.2838000000047,
+        "callToResultMs": [
+          845,
+          668,
+          516,
+          502
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 77.314,
+          "node": {
+            "declarationMs": 2.439300000000003,
+            "importMs": {
+              "pwsh-sandbox": 103.3458,
+              "sandbox": 121.819,
+              "shell-env": 95.21110000000002,
+              "subprocess": 148.2255,
+              "system-prompt": 188.4049,
+              "timeout-policy": 71.06060000000001,
+              "tool-executor-native": 158.8056,
+              "tool-pwsh": 89.4109,
+              "tools": 180.61540000000002
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 190.01280000000003,
+            "pluginMountMs": 11.255799999999994
+          },
+          "totalMs": 287.72950000000003
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1312.5,
+          "otherBytes": 343996,
+          "peakCommitBytes": 99667968,
+          "processes": 15,
+          "readBytes": 1804811,
+          "userCpuMs": 2093.75,
+          "writeBytes": 73662
+        }
+      }
+    },
+    {
+      "acl": {
+        "elapsedMs": 2534.330700000006,
+        "afterFinalMs": 36.89860000000044,
+        "firstRequestMs": 82.18189999999595,
+        "callToResultMs": [
+          843,
+          514,
+          514,
+          519
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 85.2455,
+          "node": {
+            "declarationMs": 2.3858999999999924,
+            "importMs": {
+              "pwsh-sandbox": 102.4742,
+              "sandbox": 122.559,
+              "shell-env": 94.4007,
+              "subprocess": 149.02620000000002,
+              "system-prompt": 193.8845,
+              "timeout-policy": 74.2005,
+              "tool-executor-native": 160.95729999999998,
+              "tool-pwsh": 88.4616,
+              "tools": 184.971
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 195.55669999999998,
+            "pluginMountMs": 11.871400000000023
+          },
+          "totalMs": 302.7733
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1140.625,
+          "otherBytes": 341804,
+          "peakCommitBytes": 101335040,
+          "processes": 15,
+          "readBytes": 1804399,
+          "userCpuMs": 2078.125,
+          "writeBytes": 73214
+        }
+      },
+      "rust": {
+        "elapsedMs": 3297.001999999993,
+        "afterFinalMs": 39.66820000000007,
+        "firstRequestMs": 77.50089999999909,
+        "callToResultMs": [
+          1039,
+          714,
+          695,
+          704
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 76.45989999999999,
+          "node": {
+            "declarationMs": 2.470199999999977,
+            "importMs": {
+              "pwsh-sandbox": 104.6276,
+              "sandbox": 123.5451,
+              "shell-env": 96.4976,
+              "subprocess": 149.15659999999997,
+              "system-prompt": 189.3419,
+              "timeout-policy": 71.7855,
+              "tool-executor-native": 159.76749999999998,
+              "tool-pwsh": 90.73259999999999,
+              "tools": 180.90529999999998
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 190.0571,
+            "pluginMountMs": 11.356900000000024
+          },
+          "totalMs": 287.0897
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1500,
+          "otherBytes": 548806,
+          "peakCommitBytes": 134242304,
+          "processes": 19,
+          "readBytes": 4213527,
+          "userCpuMs": 2640.625,
+          "writeBytes": 74621
+        }
+      },
+      "stock": {
+        "elapsedMs": 10921.412400000001,
+        "afterFinalMs": 100.19060000000172,
+        "firstRequestMs": 7445.9377000000095,
+        "callToResultMs": [
+          833,
+          813,
+          808,
+          821
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 4937.5,
+          "otherBytes": 4775916,
+          "peakCommitBytes": 537231360,
+          "processes": 14,
+          "readBytes": 39137152,
+          "userCpuMs": 5968.75,
+          "writeBytes": 110524
+        }
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 10678.958700000017,
+        "afterFinalMs": 108.77650000000722,
+        "firstRequestMs": 7110.0848000000115,
+        "callToResultMs": [
+          916,
+          813,
+          807,
+          807
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 5125,
+          "otherBytes": 4776558,
+          "peakCommitBytes": 535732224,
+          "processes": 14,
+          "readBytes": 39142352,
+          "userCpuMs": 5968.75,
+          "writeBytes": 110560
+        }
+      },
+      "rust": {
+        "elapsedMs": 3315.6554999999935,
+        "afterFinalMs": 36.14559999998892,
+        "firstRequestMs": 79.01199999998789,
+        "callToResultMs": [
+          1036,
+          706,
+          712,
+          725
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 76.4378,
+          "node": {
+            "declarationMs": 2.369799999999998,
+            "importMs": {
+              "pwsh-sandbox": 104.29830000000001,
+              "sandbox": 123.15440000000001,
+              "shell-env": 96.24020000000002,
+              "subprocess": 147.9629,
+              "system-prompt": 188.9394,
+              "timeout-policy": 71.18809999999999,
+              "tool-executor-native": 158.54770000000002,
+              "tool-pwsh": 90.41380000000001,
+              "tools": 180.5209
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 189.6371,
+            "pluginMountMs": 11.249799999999993
+          },
+          "totalMs": 286.5525
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1500,
+          "otherBytes": 551270,
+          "peakCommitBytes": 134103040,
+          "processes": 19,
+          "readBytes": 4213539,
+          "userCpuMs": 2390.625,
+          "writeBytes": 74638
+        }
+      },
+      "acl": {
+        "elapsedMs": 2533.8512000000046,
+        "afterFinalMs": 37.0114000000176,
+        "firstRequestMs": 85.6070999999938,
+        "callToResultMs": [
+          848,
+          518,
+          524,
+          501
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 79.95049999999999,
+          "node": {
+            "declarationMs": 2.3107000000000255,
+            "importMs": {
+              "pwsh-sandbox": 105.3227,
+              "sandbox": 123.82639999999999,
+              "shell-env": 97.2492,
+              "subprocess": 148.8922,
+              "system-prompt": 189.4638,
+              "timeout-policy": 69.96880000000002,
+              "tool-executor-native": 159.5166,
+              "tool-pwsh": 91.2131,
+              "tools": 181.3222
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 191.0352,
+            "pluginMountMs": 11.285799999999995
+          },
+          "totalMs": 291.3109
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1140.625,
+          "otherBytes": 348412,
+          "peakCommitBytes": 100630528,
+          "processes": 15,
+          "readBytes": 1804525,
+          "userCpuMs": 2171.875,
+          "writeBytes": 73344
+        }
+      }
+    },
+    {
+      "acl": {
+        "elapsedMs": 2587.1224999999977,
+        "afterFinalMs": 38.23829999999725,
+        "firstRequestMs": 92.91950000001816,
+        "callToResultMs": [
+          833,
+          556,
+          520,
+          525
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 79.6396,
+          "node": {
+            "declarationMs": 2.316299999999984,
+            "importMs": {
+              "pwsh-sandbox": 104.6191,
+              "sandbox": 123.31900000000002,
+              "shell-env": 96.4556,
+              "subprocess": 148.4794,
+              "system-prompt": 188.63850000000002,
+              "timeout-policy": 70.2218,
+              "tool-executor-native": 159.07439999999997,
+              "tool-pwsh": 90.6746,
+              "tools": 180.6226
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 190.2105,
+            "pluginMountMs": 11.403800000000018
+          },
+          "totalMs": 290.3387
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1125,
+          "otherBytes": 349832,
+          "peakCommitBytes": 100790272,
+          "processes": 15,
+          "readBytes": 1804534,
+          "userCpuMs": 2156.25,
+          "writeBytes": 73363
+        }
+      },
+      "rust": {
+        "elapsedMs": 3455.226400000014,
+        "afterFinalMs": 40.19920000000275,
+        "firstRequestMs": 143.19940000001225,
+        "callToResultMs": [
+          1129,
+          713,
+          701,
+          705
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 145.6487,
+          "node": {
+            "declarationMs": 2.293299999999988,
+            "importMs": {
+              "pwsh-sandbox": 112.0387,
+              "sandbox": 130.6032,
+              "shell-env": 103.3774,
+              "subprocess": 156.06150000000002,
+              "system-prompt": 196.63510000000002,
+              "timeout-policy": 71.1371,
+              "tool-executor-native": 166.6783,
+              "tool-pwsh": 97.55449999999999,
+              "tools": 188.6492
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 197.4026,
+            "pluginMountMs": 11.380899999999997
+          },
+          "totalMs": 363.9703
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1609.375,
+          "otherBytes": 550676,
+          "peakCommitBytes": 134512640,
+          "processes": 19,
+          "readBytes": 4213518,
+          "userCpuMs": 2406.25,
+          "writeBytes": 74582
+        }
+      },
+      "stock": {
+        "elapsedMs": 10830.745800000004,
+        "afterFinalMs": 107.69510000001173,
+        "firstRequestMs": 7389.835699999996,
+        "callToResultMs": [
+          825,
+          798,
+          803,
+          807
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 4812.5,
+          "otherBytes": 4778758,
+          "peakCommitBytes": 536858624,
+          "processes": 14,
+          "readBytes": 39147552,
+          "userCpuMs": 5593.75,
+          "writeBytes": 110556
+        }
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11009.25569999998,
+        "afterFinalMs": 143.87959999998566,
+        "firstRequestMs": 7213.564199999993,
+        "callToResultMs": [
+          969,
+          844,
+          832,
+          823
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 5062.5,
+          "otherBytes": 4779234,
+          "peakCommitBytes": 534908928,
+          "processes": 14,
+          "readBytes": 39152752,
+          "userCpuMs": 6203.125,
+          "writeBytes": 110570
+        }
+      },
+      "rust": {
+        "elapsedMs": 3502.455799999996,
+        "afterFinalMs": 36.478999999992084,
+        "firstRequestMs": 142.2060000000056,
+        "callToResultMs": [
+          1176,
+          713,
+          708,
+          701
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 219.56410000000002,
+          "node": {
+            "declarationMs": 2.3412999999999897,
+            "importMs": {
+              "pwsh-sandbox": 102.15529999999998,
+              "sandbox": 120.99689999999998,
+              "shell-env": 93.6243,
+              "subprocess": 147.06900000000002,
+              "system-prompt": 191.8076,
+              "timeout-policy": 72.25170000000001,
+              "tool-executor-native": 158.6515,
+              "tool-pwsh": 87.4598,
+              "tools": 181.21050000000002
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 192.62599999999998,
+            "pluginMountMs": 11.554200000000037
+          },
+          "totalMs": 433.5269
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1593.75,
+          "otherBytes": 555044,
+          "peakCommitBytes": 134455296,
+          "processes": 19,
+          "readBytes": 4213540,
+          "userCpuMs": 2468.75,
+          "writeBytes": 74652
+        }
+      },
+      "acl": {
+        "elapsedMs": 2512.8261999999813,
+        "afterFinalMs": 36.818700000003446,
+        "firstRequestMs": 89.96889999997802,
+        "callToResultMs": [
+          837,
+          502,
+          503,
+          519
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 76.30449999999999,
+          "node": {
+            "declarationMs": 2.3241000000000156,
+            "importMs": {
+              "pwsh-sandbox": 105.42660000000001,
+              "sandbox": 124.059,
+              "shell-env": 97.44980000000001,
+              "subprocess": 148.6843,
+              "system-prompt": 188.9659,
+              "timeout-policy": 69.81700000000001,
+              "tool-executor-native": 159.7453,
+              "tool-pwsh": 91.231,
+              "tools": 180.74599999999998
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 190.6936,
+            "pluginMountMs": 11.333699999999993
+          },
+          "totalMs": 287.4648
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1171.875,
+          "otherBytes": 352944,
+          "peakCommitBytes": 100737024,
+          "processes": 15,
+          "readBytes": 1804409,
+          "userCpuMs": 2000,
+          "writeBytes": 73258
+        }
+      }
+    },
+    {
+      "acl": {
+        "elapsedMs": 2520.4967999999935,
+        "afterFinalMs": 42.55590000000666,
+        "firstRequestMs": 82.64969999997993,
+        "callToResultMs": [
+          842,
+          503,
+          512,
+          513
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 75.89450000000001,
+          "node": {
+            "declarationMs": 3.6106000000000336,
+            "importMs": {
+              "pwsh-sandbox": 110.68360000000001,
+              "sandbox": 129.65540000000001,
+              "shell-env": 102.54250000000002,
+              "subprocess": 154.5334,
+              "system-prompt": 194.4881,
+              "timeout-policy": 70.5455,
+              "tool-executor-native": 165.09019999999998,
+              "tool-pwsh": 96.4838,
+              "tools": 186.7592
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 196.2099,
+            "pluginMountMs": 12.768699999999967
+          },
+          "totalMs": 295.31469999999996
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1171.875,
+          "otherBytes": 352328,
+          "peakCommitBytes": 100986880,
+          "processes": 15,
+          "readBytes": 1804412,
+          "userCpuMs": 1890.625,
+          "writeBytes": 73276
+        }
+      },
+      "rust": {
+        "elapsedMs": 3487.39439999999,
+        "afterFinalMs": 38.27679999999236,
+        "firstRequestMs": 228.2613999999885,
+        "callToResultMs": [
+          1067,
+          725,
+          694,
+          714
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 92.1161,
+          "node": {
+            "declarationMs": 2.2525999999999726,
+            "importMs": {
+              "pwsh-sandbox": 104.9154,
+              "sandbox": 123.5929,
+              "shell-env": 96.79680000000002,
+              "subprocess": 148.95659999999998,
+              "system-prompt": 193.2142,
+              "timeout-policy": 71.0223,
+              "tool-executor-native": 159.6494,
+              "tool-pwsh": 90.77509999999998,
+              "tools": 182.9807
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 194.02069999999998,
+            "pluginMountMs": 11.103200000000015
+          },
+          "totalMs": 307.3094
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1546.875,
+          "otherBytes": 557566,
+          "peakCommitBytes": 134787072,
+          "processes": 19,
+          "readBytes": 4213528,
+          "userCpuMs": 2343.75,
+          "writeBytes": 74608
+        }
+      },
+      "stock": {
+        "elapsedMs": 10747.299100000004,
+        "afterFinalMs": 99.49119999998948,
+        "firstRequestMs": 7305.337399999989,
+        "callToResultMs": [
+          823,
+          814,
+          807,
+          800
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 5312.5,
+          "otherBytes": 4781584,
+          "peakCommitBytes": 536547328,
+          "processes": 14,
+          "readBytes": 39157952,
+          "userCpuMs": 5703.125,
+          "writeBytes": 110545
+        }
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 10876.443699999974,
+        "afterFinalMs": 102.89369999998598,
+        "firstRequestMs": 7389.553199999995,
+        "callToResultMs": [
+          820,
+          814,
+          854,
+          791
+        ],
+        "workers": 0,
+        "nativeLaunches": 0,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 4875,
+          "otherBytes": 4782402,
+          "peakCommitBytes": 538521600,
+          "processes": 14,
+          "readBytes": 39163152,
+          "userCpuMs": 5843.75,
+          "writeBytes": 110555
+        }
+      },
+      "rust": {
+        "elapsedMs": 3305.763799999986,
+        "afterFinalMs": 41.485699999990175,
+        "firstRequestMs": 81.23999999999069,
+        "callToResultMs": [
+          1045,
+          698,
+          711,
+          707
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 83.07390000000001,
+          "node": {
+            "declarationMs": 2.312300000000022,
+            "importMs": {
+              "pwsh-sandbox": 105.3854,
+              "sandbox": 123.9507,
+              "shell-env": 97.35589999999999,
+              "subprocess": 149.35860000000002,
+              "system-prompt": 190.7833,
+              "timeout-policy": 70.37950000000001,
+              "tool-executor-native": 160.10089999999997,
+              "tool-pwsh": 91.4743,
+              "tools": 182.2706
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 191.5562,
+            "pluginMountMs": 11.488400000000013
+          },
+          "totalMs": 295.0591
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 0,
+        "processTree": {
+          "kernelCpuMs": 1562.5,
+          "otherBytes": 557568,
+          "peakCommitBytes": 134836224,
+          "processes": 19,
+          "readBytes": 4213531,
+          "userCpuMs": 2421.875,
+          "writeBytes": 74629
+        }
+      },
+      "acl": {
+        "elapsedMs": 2736.12579999998,
+        "afterFinalMs": 38.42369999998482,
+        "firstRequestMs": 203.152299999987,
+        "callToResultMs": [
+          942,
+          510,
+          498,
+          524
+        ],
+        "workers": 1,
+        "shellStartup": {
+          "connectMs": 132.2027,
+          "node": {
+            "declarationMs": 2.475500000000011,
+            "importMs": {
+              "pwsh-sandbox": 111.49460000000002,
+              "sandbox": 130.4017,
+              "shell-env": 103.15280000000001,
+              "subprocess": 155.31759999999997,
+              "system-prompt": 218.51,
+              "timeout-policy": 71.04939999999999,
+              "tool-executor-native": 167.94549999999998,
+              "tool-pwsh": 97.28019999999998,
+              "tools": 203.9013
+            },
+            "nativeReadOnlySandbox": false,
+            "pluginImportMs": 221.13989999999995,
+            "pluginMountMs": 11.757900000000006
+          },
+          "totalMs": 379.2566
+        },
+        "nativeLaunches": 4,
+        "aclLaunches": 0,
+        "writeAclLaunches": 4,
+        "processTree": {
+          "kernelCpuMs": 1203.125,
+          "otherBytes": 358350,
+          "peakCommitBytes": 100380672,
+          "processes": 15,
+          "readBytes": 1804573,
+          "userCpuMs": 2234.375,
+          "writeBytes": 73443
+        }
+      }
+    }
+  ]
+}

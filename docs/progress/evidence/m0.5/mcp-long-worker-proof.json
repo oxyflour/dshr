@@ -1,0 +1,21 @@
+{
+  "cliSha256": "C542F5E821C521F6F1CD60E2A6069CA5848BD9BFE28E938EA2D76262D349C01D",
+  "previousCandidateCliSha256": "DAAD3F72D7A4494D399C5CB830F049DC3E4BEFF43EDC27AE01BB665F9C120B90",
+  "installationPathChars": 635,
+  "nativeOfflineWithEmptyPath": true,
+  "mixedOfflineWithLongInstallation": true,
+  "controlExit": 0,
+  "controlWindowsCommandLineLimit": true,
+  "startupSourceBytes": 20389,
+  "removedInlineFileAdapterBytes": 12301,
+  "extended": {
+    "installationPathChars": 2217,
+    "mixedOfflineWithLongInstallation": true,
+    "controlExit": 0,
+    "controlWindowsCommandLineLimit": true,
+    "controlToolError": "TOOL_EXECUTION_FAILED",
+    "candidateOriginalTodoSucceeded": true
+  },
+  "controlToolError": "TOOL_EXECUTION_FAILED",
+  "candidateOriginalTodoSucceeded": true
+}

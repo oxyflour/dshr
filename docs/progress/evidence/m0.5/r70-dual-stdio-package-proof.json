@@ -1,0 +1,664 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "7c11de8b5f95c7c8582016428c9f6afdfe97b17b6f8559fb08e48b32806f8045",
+  "originalLogReadback": true,
+  "sameSessionFallbackAndReadoption": true,
+  "stdioChildrenReaped": true,
+  "reference": {
+    "engine": "rust",
+    "transport": "stdio",
+    "elapsedMs": 838.8933,
+    "firstRequestMs": 678.3989999999999,
+    "requests": 4,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "mcp__stdiofixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      },
+      {
+        "id": "fixture_stdio",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo second service",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "start",
+      "pid:31096",
+      "server/discover",
+      "start",
+      "pid:38484",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "secondaryWireMethods": [
+      "start",
+      "pid:37780",
+      "server/discover",
+      "start",
+      "pid:36840",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:second service",
+      "close"
+    ]
+  },
+  "automatic": {
+    "engine": "default-native",
+    "transport": "stdio",
+    "elapsedMs": 687.6000999999999,
+    "firstRequestMs": 475.42830000000004,
+    "requests": 4,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "mcp__stdiofixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      },
+      {
+        "id": "fixture_stdio",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo second service",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "pid:13412",
+      "server/discover",
+      "close",
+      "start",
+      "pid:41136",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "noNodeWorker": true,
+    "secondaryWireMethods": [
+      "start",
+      "pid:25072",
+      "server/discover",
+      "close",
+      "start",
+      "pid:38140",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:second service",
+      "close"
+    ]
+  },
+  "switched": {
+    "engine": "rust",
+    "transport": "stdio",
+    "elapsedMs": 847.0141999999998,
+    "firstRequestMs": 760.4921000000002,
+    "requests": 4,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "mcp__stdiofixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "dual-stdio-resume-dsh_fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "dual-stdio-resume-dsh_fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      },
+      {
+        "id": "dual-stdio-resume-dsh_fixture_stdio",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo second service",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "start",
+      "pid:36724",
+      "server/discover",
+      "start",
+      "pid:37544",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "secondaryWireMethods": [
+      "start",
+      "pid:35544",
+      "server/discover",
+      "start",
+      "pid:33328",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:second service",
+      "close"
+    ]
+  },
+  "resumed": {
+    "engine": "default-native",
+    "transport": "stdio",
+    "elapsedMs": 530.4612000000002,
+    "firstRequestMs": 460.29309999999987,
+    "requests": 4,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "mcp__stdiofixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "dual-stdio-resume-rust_fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "dual-stdio-resume-rust_fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      },
+      {
+        "id": "dual-stdio-resume-rust_fixture_stdio",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo second service",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "pid:30712",
+      "server/discover",
+      "close",
+      "start",
+      "pid:41896",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "noNodeWorker": true,
+    "secondaryWireMethods": [
+      "start",
+      "pid:41176",
+      "server/discover",
+      "close",
+      "start",
+      "pid:38792",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:second service",
+      "close"
+    ]
+  },
+  "dynamicFallback": {
+    "engine": "default-original",
+    "transport": "stdio",
+    "elapsedMs": 1210.3662000000004,
+    "firstRequestMs": 1112.1800000000003,
+    "requests": 4,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "mcp__stdiofixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      },
+      {
+        "id": "fixture_stdio",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo second service",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "start",
+      "pid:24900",
+      "server/discover",
+      "close",
+      "start",
+      "pid:32732",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "close",
+      "start",
+      "pid:42716",
+      "server/discover",
+      "start",
+      "pid:37576",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "secondaryWireMethods": [
+      "start",
+      "pid:35404",
+      "server/discover",
+      "close",
+      "start",
+      "pid:31184",
+      "initialize",
+      "notifications/initialized",
+      "close",
+      "start",
+      "pid:27216",
+      "server/discover",
+      "start",
+      "pid:37124",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:second service",
+      "close"
+    ]
+  },
+  "startupFailure": {
+    "startupRejected": true,
+    "noModelRequest": true,
+    "noBackendRetry": true,
+    "childExited": true
+  },
+  "cancellation": {
+    "engine": "default-native",
+    "transport": "stdio",
+    "elapsedMs": 2369.2256000000007,
+    "firstRequestMs": 482.89649999999983,
+    "requests": 1,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "mcp__stdiofixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_wait",
+        "isError": true,
+        "content": [
+          {
+            "text": "turn cancelled",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_OUTCOME_UNKNOWN"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "pid:22840",
+      "server/discover",
+      "close",
+      "start",
+      "pid:29236",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "close"
+    ],
+    "noNodeWorker": true,
+    "secondaryWireMethods": [
+      "start",
+      "pid:24972",
+      "server/discover",
+      "close",
+      "start",
+      "pid:40608",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:wait",
+      "notifications/cancelled",
+      "close"
+    ],
+    "exitCode": 1,
+    "remoteCancellationObserved": true
+  }
+}

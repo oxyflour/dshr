@@ -1,0 +1,9 @@
+{
+  "exitCode": 130,
+  "nativeSearchStarted": true,
+  "ripgrepGoneBeforeReturn": true,
+  "turnReason": "aborted",
+  "toolError": "TOOL_OUTCOME_UNKNOWN",
+  "usedAdjacentRipgrep": true,
+  "nodeAbsentFromPath": true
+}

@@ -1,0 +1,540 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "tool": {
+    "name": "read_image",
+    "description": "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "file_path": {
+          "type": "string",
+          "description": "Path to the image file, resolved by the filesystem backend."
+        }
+      },
+      "required": [
+        "file_path"
+      ]
+    }
+  },
+  "sourceImage": {
+    "sha256": "70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+    "bytes": 3403,
+    "width": 512,
+    "height": 384
+  },
+  "durableContent": [
+    {
+      "type": "text",
+      "text": "<path><workspace>\\fixture.png</path>\n<type>image</type>\n<content>\nimage/png image, 512x384 px, 3403 bytes\n</content>"
+    },
+    {
+      "type": "image",
+      "attachment": {
+        "attachmentId": "sha256:70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+        "mediaType": "image/png",
+        "bytes": 3403,
+        "width": 512,
+        "height": 384,
+        "name": "fixture.png"
+      }
+    }
+  ],
+  "wireTypes": [
+    "text",
+    "text",
+    "image"
+  ],
+  "fileUploadMatchesSource": true,
+  "uploads": [
+    {
+      "mediaType": "image/png",
+      "bytes": 3403
+    }
+  ],
+  "fileIdUsedInToolResult": true,
+  "modelRequests": 2,
+  "cliSha256": "f6182e1becd61097b916cd752128d3fdce3e1afc4514126ac8fa034825072295",
+  "native": {
+    "tool": {
+      "name": "read_image",
+      "description": "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
+      "input_schema": {
+        "properties": {
+          "file_path": {
+            "description": "Path to the image file, resolved by the filesystem backend.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "type": "object"
+      }
+    },
+    "sourceImage": {
+      "sha256": "70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+      "bytes": 3403,
+      "width": 512,
+      "height": 384
+    },
+    "durableContent": [
+      {
+        "type": "text",
+        "text": "<path><workspace>\\fixture.png</path>\n<type>image</type>\n<content>\nimage/png image, 512x384 px, 3403 bytes\n</content>"
+      },
+      {
+        "attachment": {
+          "attachmentId": "sha256:70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+          "bytes": 3403,
+          "height": 384,
+          "mediaType": "image/png",
+          "name": "fixture.png",
+          "width": 512
+        },
+        "type": "image"
+      }
+    ],
+    "wireTypes": [
+      "text",
+      "text",
+      "image"
+    ],
+    "inlineImageMatchesSource": true,
+    "modelRequests": 2,
+    "workers": 0,
+    "officialAdoptsNative": true,
+    "nativeAdoptsOfficial": true,
+    "originalAdmissionMatches": true,
+    "gifOriginalNormalizationMatches": true,
+    "denials": [
+      {
+        "label": "outside",
+        "code": "FS_SANDBOX_DENIED"
+      },
+      {
+        "label": "junction",
+        "code": "FS_SANDBOX_DENIED"
+      },
+      {
+        "label": "not-found",
+        "code": "FS_NOT_FOUND"
+      },
+      {
+        "label": "mismatch",
+        "code": "IMAGE_TYPE_MISMATCH"
+      },
+      {
+        "label": "source-size-cap",
+        "code": "FS_TOO_LARGE"
+      },
+      {
+        "label": "text-only",
+        "code": "IMAGE_UNSUPPORTED_MODEL"
+      },
+      {
+        "label": "unadvertised",
+        "code": "TOOL_NOT_FOUND"
+      }
+    ]
+  },
+  "officialReusesFileIdAfterRestart": true,
+  "benchmark": {
+    "trials": 11,
+    "warmups": 2,
+    "fixture": "Pinned official Files endpoint responds with 400 to exercise inline fallback. The tool schema, durable result and inline payload are compared.",
+    "equalToolSchemaDurableResultAndInlineImageBytes": true,
+    "normalizedObjectPathHintsDiffer": true,
+    "summary": {
+      "originalImages": {
+        "totalMs": {
+          "p50": 550.0773999999947,
+          "p95": 828.2329000000027
+        },
+        "firstModelMs": {
+          "p50": 194.64770000000135,
+          "p95": 326.3078000000096
+        },
+        "toolRoundTripMs": {
+          "p50": 316.5940000000119,
+          "p95": 461.1785000000091
+        },
+        "peakCommitBytes": {
+          "p50": 84275200,
+          "p95": 84856832
+        },
+        "cpuMs": {
+          "p50": 484.375,
+          "p95": 750
+        }
+      },
+      "native": {
+        "totalMs": {
+          "p50": 195.63039999999455,
+          "p95": 406.8152000000118
+        },
+        "firstModelMs": {
+          "p50": 147.32679999999527,
+          "p95": 326.886599999998
+        },
+        "toolRoundTripMs": {
+          "p50": 15.834099999992759,
+          "p95": 39.73219999999856
+        },
+        "peakCommitBytes": {
+          "p50": 7688192,
+          "p95": 7716864
+        },
+        "cpuMs": {
+          "p50": 109.375,
+          "p95": 281.25
+        }
+      },
+      "official": {
+        "totalMs": {
+          "p50": 7558.066899999991,
+          "p95": 7856.125200000002
+        },
+        "firstModelMs": {
+          "p50": 7251.4856,
+          "p95": 7570.930999999997
+        },
+        "toolRoundTripMs": {
+          "p50": 129.15750000000116,
+          "p95": 369.5667000000103
+        },
+        "peakCommitBytes": {
+          "p50": 419344384,
+          "p95": 422174720
+        },
+        "cpuMs": {
+          "p50": 7078.125,
+          "p95": 7359.375
+        }
+      }
+    },
+    "samples": [
+      {
+        "originalImages": {
+          "totalMs": 739.7695999999996,
+          "firstModelMs": 243.148199999996,
+          "toolRoundTripMs": 457.81610000000364,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 83607552,
+          "cpuMs": 625
+        },
+        "native": {
+          "totalMs": 138.93209999999817,
+          "firstModelMs": 96.81420000000071,
+          "toolRoundTripMs": 15.428599999999278,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7684096,
+          "cpuMs": 78.125
+        },
+        "official": {
+          "totalMs": 7856.125200000002,
+          "firstModelMs": 7374.580900000001,
+          "toolRoundTripMs": 268.59300000000076,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 421126144,
+          "cpuMs": 7031.25
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7558.066899999991,
+          "firstModelMs": 7340.292499999996,
+          "toolRoundTripMs": 103.49199999999837,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 420753408,
+          "cpuMs": 7078.125
+        },
+        "native": {
+          "totalMs": 115.19710000000487,
+          "firstModelMs": 74.58879999999772,
+          "toolRoundTripMs": 14.479300000006333,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7688192,
+          "cpuMs": 46.875
+        },
+        "originalImages": {
+          "totalMs": 649.8203000000067,
+          "firstModelMs": 265.8191000000079,
+          "toolRoundTripMs": 347.35729999998875,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84238336,
+          "cpuMs": 531.25
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 743.0287000000098,
+          "firstModelMs": 246.1594000000041,
+          "toolRoundTripMs": 444.6493000000046,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84856832,
+          "cpuMs": 687.5
+        },
+        "native": {
+          "totalMs": 107.96869999999763,
+          "firstModelMs": 71.1140999999916,
+          "toolRoundTripMs": 15.489000000001397,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7626752,
+          "cpuMs": 78.125
+        },
+        "official": {
+          "totalMs": 7815.190000000002,
+          "firstModelMs": 7570.930999999997,
+          "toolRoundTripMs": 129.15750000000116,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 422174720,
+          "cpuMs": 7125
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7779.648000000001,
+          "firstModelMs": 7173.545199999993,
+          "toolRoundTripMs": 369.5667000000103,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 416862208,
+          "cpuMs": 7093.75
+        },
+        "native": {
+          "totalMs": 195.63039999999455,
+          "firstModelMs": 147.32679999999527,
+          "toolRoundTripMs": 21.52390000000014,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7671808,
+          "cpuMs": 171.875
+        },
+        "originalImages": {
+          "totalMs": 368.70550000001094,
+          "firstModelMs": 71.08750000000873,
+          "toolRoundTripMs": 261.7005999999965,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84275200,
+          "cpuMs": 328.125
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 534.3889999999956,
+          "firstModelMs": 192.0002999999997,
+          "toolRoundTripMs": 303.9481999999989,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84361216,
+          "cpuMs": 468.75
+        },
+        "native": {
+          "totalMs": 104.14890000000014,
+          "firstModelMs": 69.95049999999173,
+          "toolRoundTripMs": 15.905400000003283,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7696384,
+          "cpuMs": 93.75
+        },
+        "official": {
+          "totalMs": 7474.067299999995,
+          "firstModelMs": 7251.4856,
+          "toolRoundTripMs": 108.74049999999988,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 417902592,
+          "cpuMs": 6609.375
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7416.681100000002,
+          "firstModelMs": 7207.034200000009,
+          "toolRoundTripMs": 102.15780000000086,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 419344384,
+          "cpuMs": 6468.75
+        },
+        "native": {
+          "totalMs": 205.0125999999873,
+          "firstModelMs": 173.12089999999444,
+          "toolRoundTripMs": 15.834099999992759,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7708672,
+          "cpuMs": 109.375
+        },
+        "originalImages": {
+          "totalMs": 389.8819999999978,
+          "firstModelMs": 74.84200000000419,
+          "toolRoundTripMs": 275.9143999999942,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84459520,
+          "cpuMs": 343.75
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 541.6654999999882,
+          "firstModelMs": 229.97409999999218,
+          "toolRoundTripMs": 270.5109999999986,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84062208,
+          "cpuMs": 484.375
+        },
+        "native": {
+          "totalMs": 238.4262000000017,
+          "firstModelMs": 193.69599999999627,
+          "toolRoundTripMs": 18.328800000002957,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7700480,
+          "cpuMs": 140.625
+        },
+        "official": {
+          "totalMs": 7548.9070000000065,
+          "firstModelMs": 7322.5188999999955,
+          "toolRoundTripMs": 106.74689999999828,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 421953536,
+          "cpuMs": 6875
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7639.400899999993,
+          "firstModelMs": 7208.223199999993,
+          "toolRoundTripMs": 296.8801000000094,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 417767424,
+          "cpuMs": 7078.125
+        },
+        "native": {
+          "totalMs": 107.13760000000184,
+          "firstModelMs": 72.58950000000186,
+          "toolRoundTripMs": 15.66700000000128,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7696384,
+          "cpuMs": 46.875
+        },
+        "originalImages": {
+          "totalMs": 650.8502000000008,
+          "firstModelMs": 145.13999999999942,
+          "toolRoundTripMs": 452.05590000000666,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84066304,
+          "cpuMs": 656.25
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 550.0773999999947,
+          "firstModelMs": 167.12349999998696,
+          "toolRoundTripMs": 316.5940000000119,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84348928,
+          "cpuMs": 437.5
+        },
+        "native": {
+          "totalMs": 244.8646000000008,
+          "firstModelMs": 210.6125999999931,
+          "toolRoundTripMs": 14.285700000007637,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7655424,
+          "cpuMs": 203.125
+        },
+        "official": {
+          "totalMs": 7542.455700000006,
+          "firstModelMs": 7181.7549,
+          "toolRoundTripMs": 210.91160000000673,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 417497088,
+          "cpuMs": 7078.125
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7373.919900000008,
+          "firstModelMs": 7151.545400000003,
+          "toolRoundTripMs": 103.45089999999618,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 418394112,
+          "cpuMs": 6640.625
+        },
+        "native": {
+          "totalMs": 406.8152000000118,
+          "firstModelMs": 326.886599999998,
+          "toolRoundTripMs": 39.73219999999856,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7716864,
+          "cpuMs": 281.25
+        },
+        "originalImages": {
+          "totalMs": 511.10880000001634,
+          "firstModelMs": 194.64770000000135,
+          "toolRoundTripMs": 278.645199999999,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84275200,
+          "cpuMs": 421.875
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 828.2329000000027,
+          "firstModelMs": 326.3078000000096,
+          "toolRoundTripMs": 461.1785000000091,
+          "workers": 1,
+          "filesRequests": 0,
+          "peakCommitBytes": 84348928,
+          "cpuMs": 750
+        },
+        "native": {
+          "totalMs": 368.3592999999819,
+          "firstModelMs": 288.3085999999894,
+          "toolRoundTripMs": 20.400499999988824,
+          "workers": 0,
+          "filesRequests": 0,
+          "peakCommitBytes": 7688192,
+          "cpuMs": 250
+        },
+        "official": {
+          "totalMs": 7826.5027999999875,
+          "firstModelMs": 7501.532700000011,
+          "toolRoundTripMs": 129.26919999998063,
+          "workers": 0,
+          "filesRequests": 1,
+          "peakCommitBytes": 421658624,
+          "cpuMs": 7359.375
+        }
+      }
+    ]
+  }
+}

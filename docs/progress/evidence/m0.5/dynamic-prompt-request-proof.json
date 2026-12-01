@@ -1,0 +1,16 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "2d8a8dc09c91aa5b79a0f2d0ddf1912adc2a5259573808df62424ac250f1c675",
+  "node": "v24.14.0",
+  "initialConfigAndContextMatchOriginal": true,
+  "persistedEffortAndCliOverrideVerified": true,
+  "pendingThenSettledModelSelectionVerified": true,
+  "toolChangesAndSourceHeaderVerified": true,
+  "noDuplicateHeadersWithinTurn": true,
+  "modelSwitchNoticeAndContextVerified": true,
+  "customCatalogResolutionVerified": true,
+  "officialContinuesRust": true,
+  "nativeWithEmptyPath": true
+}

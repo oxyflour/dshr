@@ -1,0 +1,22 @@
+{
+  "cliSha256": "f9da65a800660e14763bdc879c4f79d97b8243052596a3fa7349efc9e00775bb",
+  "fixture": "https://example.com/",
+  "backends": {
+    "dsh": {
+      "success": true,
+      "status": 200,
+      "finalUrl": "https://example.com/",
+      "expectedContent": true,
+      "code": null,
+      "workers": 1
+    },
+    "rust": {
+      "success": true,
+      "status": 200,
+      "finalUrl": "https://example.com/",
+      "expectedContent": true,
+      "code": null,
+      "workers": 1
+    }
+  }
+}

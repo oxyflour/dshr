@@ -1,0 +1,139 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "platform": "win32",
+  "node": "v24.14.0",
+  "results": [
+    {
+      "mode": "none",
+      "prefixEvents": 8,
+      "resumedEvents": 18,
+      "continuedTurn": 2,
+      "originalParities": [
+        "read-torn",
+        "read-after-resume"
+      ],
+      "preservedImmutablePrefix": true,
+      "invalidAndEmptyAppendDoNotRepair": true,
+      "atomicReplacementFailureRetainsSource": true,
+      "noToolReplayed": true,
+      "recoveryCodes": [
+        "TOOL_OUTCOME_UNKNOWN",
+        "TOOL_NOT_STARTED"
+      ],
+      "completeMalformedRawSuffixRecovered": true,
+      "refusals": [
+        "committed",
+        "retired"
+      ]
+    },
+    {
+      "mode": "zstd",
+      "prefixEvents": 8,
+      "resumedEvents": 18,
+      "continuedTurn": 2,
+      "originalParities": [
+        "read-torn",
+        "read-after-resume"
+      ],
+      "preservedImmutablePrefix": true,
+      "invalidAndEmptyAppendDoNotRepair": true,
+      "atomicReplacementFailureRetainsSource": true,
+      "noToolReplayed": true,
+      "recoveryCodes": [
+        "TOOL_OUTCOME_UNKNOWN",
+        "TOOL_NOT_STARTED"
+      ],
+      "refusals": [
+        "checksum",
+        "complete-invalid"
+      ]
+    }
+  ],
+  "benchmarkScope": "cold process open, tail recovery, durable append, and exit",
+  "benchmarks": [
+    {
+      "mode": "none",
+      "cases": 12,
+      "samplesMs": {
+        "rust": [
+          30.191500000000133,
+          31.222399999999652,
+          32.3119999999999,
+          36.371399999999994,
+          36.159000000000106,
+          34.47699999999986,
+          32.26170000000002,
+          32.88140000000021,
+          34.27809999999954,
+          34.05379999999968,
+          32.39639999999963,
+          36.21649999999954
+        ],
+        "officialNode": [
+          320.40110000000004,
+          322.14260000000013,
+          339.69299999999976,
+          385.5082000000002,
+          360.8591000000001,
+          341.6916999999994,
+          319.8923999999997,
+          335.28350000000046,
+          347.70740000000023,
+          319.34670000000006,
+          333.16079999999965,
+          335.7588000000005
+        ]
+      },
+      "summary": {
+        "rust": {
+          "median": 33.46759999999995
+        },
+        "officialNode": {
+          "median": 335.5211500000005
+        }
+      }
+    },
+    {
+      "mode": "zstd",
+      "cases": 12,
+      "samplesMs": {
+        "rust": [
+          34.029200000000856,
+          37.50250000000051,
+          33.751500000000306,
+          32.958699999999226,
+          33.862600000000384,
+          34.78089999999975,
+          32.13959999999861,
+          32.894900000001144,
+          36.85119999999915,
+          32.38719999999921,
+          38.77490000000034,
+          33.808499999999185
+        ],
+        "officialNode": [
+          330.77240000000074,
+          328.83740000000125,
+          319.03079999999864,
+          320.1224000000002,
+          330.26820000000043,
+          329.61179999999877,
+          326.610200000001,
+          332.3793000000005,
+          340.90899999999965,
+          330.6211999999996,
+          335.5152999999991,
+          334.7336000000014
+        ]
+      },
+      "summary": {
+        "rust": {
+          "median": 33.835549999999785
+        },
+        "officialNode": {
+          "median": 330.4447
+        }
+      }
+    }
+  ]
+}

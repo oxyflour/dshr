@@ -1,0 +1,101 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "8119f19663f888c69f2843eedd4891e8b708daa3c74033f918ae9e0c710ad7a9",
+  "defaultDisabledAndInvalidCommandsStayLocal": true,
+  "cancellationPreservedLog": true,
+  "authorizationRequiresNewOwnedFeedback": true,
+  "originalEventListenerMatches": true,
+  "originalPersistenceReadback": true,
+  "sessionWriterReleasedBeforeTransport": true,
+  "failedTransportPreservedFeedback": true,
+  "sameWorkerForCommandAndTelemetry": true,
+  "restoredSessionDoesNotResendHistoricalFeedback": true,
+  "stalledCollectorDoesNotBlockCommand": true,
+  "inheritedEvents": 18,
+  "canonicalFeedbackEvents": 17,
+  "submittedBytesByEndpoint": {
+    "/rust": [
+      2882,
+      2878,
+      2806,
+      2961,
+      2966,
+      2930
+    ],
+    "/stock": [
+      2882,
+      2878,
+      2806,
+      2961,
+      2966,
+      2930
+    ],
+    "/original-store": [
+      2882,
+      2878,
+      2806,
+      2961,
+      2966,
+      2930,
+      2912,
+      2725,
+      2825,
+      2784,
+      2812,
+      1216
+    ],
+    "/hold": [
+      2882,
+      2878,
+      2806,
+      2961,
+      2966,
+      2930,
+      2912,
+      2725,
+      2825,
+      2784,
+      2812,
+      2985,
+      1208
+    ],
+    "/failure": [
+      2882,
+      2878,
+      2806,
+      2961,
+      2966,
+      2930,
+      2912,
+      2725,
+      2825,
+      2784,
+      2812,
+      2985,
+      2900,
+      2126,
+      2703,
+      2855
+    ],
+    "/timeout": [
+      2882
+    ],
+    "/child": [
+      2273,
+      2629,
+      3035,
+      2371,
+      2454,
+      2376,
+      2503,
+      2452,
+      2474,
+      2363,
+      2504,
+      2398
+    ]
+  }
+}

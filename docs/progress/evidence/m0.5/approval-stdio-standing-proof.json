@@ -1,0 +1,289 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cases": [
+    {
+      "label": "write-allowed",
+      "preset": "workspace-write",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-allowed",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "workspace-write"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "workspace-write"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "ask"
+          }
+        }
+      ]
+    },
+    {
+      "label": "deny-explicit",
+      "preset": "read-only",
+      "policy": "never",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-allowed",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]\n[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "read-only"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "read-only"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "never"
+          }
+        }
+      ]
+    },
+    {
+      "label": "deny-adopted-rust",
+      "backend": "rust",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-allowed",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "deny-adopted-node",
+      "backend": "dsh",
+      "allowed": false,
+      "tool": "edit",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-allowed",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "deny-never-approval",
+      "backend": "rust",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-allowed",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: sandbox escalation to \"workspace-write\" was rejected; the operation remains denied"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [],
+      "auditedOutcome": "rejected",
+      "nodeWorkers": 0
+    },
+    {
+      "label": "deny-ask-approval",
+      "backend": "dsh",
+      "policy": "ask",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-allowed",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: sandbox escalation to \"workspace-write\" requires approval, but no approval channel is available"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "ask"
+          }
+        }
+      ],
+      "auditedOutcome": "unavailable",
+      "nodeWorkers": 0
+    },
+    {
+      "label": "write-restored",
+      "backend": "rust",
+      "preset": "workspace-write",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-restored",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "workspace-write"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "workspace-write"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "write-restored-node",
+      "backend": "dsh",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-restored-node",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [],
+      "nodeWorkers": 1
+    },
+    {
+      "label": "write-official-adopts",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-official-adopts",
+      "historyPrefixPreserved": true,
+      "permissionEvents": []
+    },
+    {
+      "label": "readonly-default-environment",
+      "backend": "rust",
+      "defaultSource": "environment",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-official-adopts",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "read-only"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "read-only"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "ask"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "readonly-default-profile",
+      "backend": "rust",
+      "defaultSource": "profile",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "write-official-adopts",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "read-only"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "read-only"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "ask"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    }
+  ],
+  "cliSha256": "7bb921eb979e3a53c39a728a40dbb8715e07471d71503fd99f42b7110a0ae18b",
+  "recovery": {
+    "originalStoreReadsRestart": true,
+    "approvalOutcome": "cancelled",
+    "olderAuditUnchanged": true,
+    "originalFileUnchanged": true,
+    "interruptedToolCode": "TOOL_OUTCOME_UNKNOWN"
+  }
+}

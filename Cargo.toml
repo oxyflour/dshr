@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/session-log", "crates/agent-core", "crates/plugin-host"]
+resolver = "3"

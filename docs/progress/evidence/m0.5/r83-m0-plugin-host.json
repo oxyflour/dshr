@@ -1,0 +1,20 @@
+{
+  "cordisRust": "0.6.1",
+  "cordisNode": "4.1.0",
+  "dsh": "0.2.2-rc.5",
+  "rustGatesActivation": true,
+  "withdrawalClearsRegistration": true,
+  "duplicateMountHasOneHook": true,
+  "workerCrashRevokesServices": true,
+  "workerReconnectRestartsOneGeneration": true,
+  "toolChainReconnectsWithTitle": true,
+  "originalFallbackAndSynchronousHook": true,
+  "originalRenamePersistsThroughRust": true,
+  "originalReaderSeesNativeCommit": true,
+  "invalidRenameDidNotAppend": true,
+  "liveCheckpointKeepsOriginalTitleReferences": true,
+  "liveCheckpointUsesProfileBackend": true,
+  "emptyCheckpointDidNotAppend": true,
+  "workerRestartWithinTurn": true,
+  "cliSha256": "12A19D0467A4107AB555AA2DAE848E9F0043D7D1AA2CE1339548B38470C11998"
+}

@@ -1,0 +1,81 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "trials": 1,
+  "warmups": 0,
+  "permissionMode": "read-only",
+  "directIsUnsandboxedProcessReference": true,
+  "runnerTrace": true,
+  "summary": {
+    "stockElapsedMs": {
+      "p50": 11493.7793,
+      "p95": 11493.7793
+    },
+    "stockFirstRequestMs": {
+      "p50": 7092.1714999999995,
+      "p95": 7092.1714999999995
+    },
+    "stockFirstCallToResultMs": {
+      "p50": 1228,
+      "p95": 1228
+    },
+    "stockLaterCallToResultMs": {
+      "p50": 985,
+      "p95": 999
+    },
+    "directProcessMs": {
+      "p50": 506.5084000000006,
+      "p95": 568.3467999999993
+    }
+  },
+  "samples": [
+    {
+      "stock": {
+        "elapsedMs": 11493.7793,
+        "firstRequestMs": 7092.1714999999995,
+        "callToResultMs": [
+          1228,
+          985,
+          999,
+          962
+        ],
+        "runners": [
+          {
+            "callToRunnerMs": 82.611328125,
+            "launchToSpawnMs": 64.07780000000002,
+            "launchToResultMs": 1142.666400000001,
+            "runnerResultToToolResultMs": 2.7222718749990236
+          },
+          {
+            "callToRunnerMs": 6.734130859375,
+            "launchToSpawnMs": 10.814800000000105,
+            "launchToResultMs": 977.6370999999999,
+            "runnerResultToToolResultMs": 0.6287691406250815
+          },
+          {
+            "callToRunnerMs": 8.52490234375,
+            "launchToSpawnMs": 10.494500000000698,
+            "launchToResultMs": 990.0046000000002,
+            "runnerResultToToolResultMs": 0.47049765624979045
+          },
+          {
+            "callToRunnerMs": 8.018798828125,
+            "launchToSpawnMs": 10.345699999999852,
+            "launchToResultMs": 953.6489000000001,
+            "runnerResultToToolResultMs": 0.3323011718748603
+          }
+        ]
+      },
+      "direct": [
+        506.6746999999996,
+        506.5084000000006,
+        568.3467999999993,
+        487.7520000000004
+      ]
+    }
+  ]
+}

@@ -1,0 +1,284 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "3514d1f6bddd0e2498487672ae4ac3515831c032382efb5c2864575c63232bc8",
+  "originalLogReadback": true,
+  "sameSessionFallbackAndReadoption": true,
+  "original": {
+    "engine": "default-original",
+    "transport": "stdio",
+    "elapsedMs": 713.3161,
+    "firstRequestMs": 633.6098,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "start",
+      "server/discover",
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ]
+  },
+  "rust": {
+    "engine": "native",
+    "transport": "stdio",
+    "elapsedMs": 311.6382000000001,
+    "firstRequestMs": 162.12159999999994,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "noNodeWorker": true
+  },
+  "cancellation": {
+    "engine": "native",
+    "transport": "stdio",
+    "elapsedMs": 2068.7523000000006,
+    "firstRequestMs": 160.7802999999999,
+    "requests": 1,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_wait",
+        "isError": true,
+        "content": [
+          {
+            "text": "turn cancelled",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_OUTCOME_UNKNOWN"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:wait",
+      "notifications/cancelled",
+      "close"
+    ],
+    "noNodeWorker": true,
+    "exitCode": 1,
+    "remoteCancellationObserved": true
+  },
+  "ungranted": {
+    "noServerStarted": true,
+    "toolDenied": true
+  },
+  "narrowGrant": {
+    "allowedToolReachedServer": true,
+    "hiddenToolDeniedWithLiveServer": true,
+    "noNodeWorker": true
+  },
+  "invalidArguments": {
+    "argumentsRejectedLocally": true
+  },
+  "legacyNative": {
+    "engine": "native",
+    "transport": "stdio",
+    "elapsedMs": 196.4327999999996,
+    "firstRequestMs": 158.61639999999989,
+    "requests": 2,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_legacy_task",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: Tool \"echo\" requires task-based execution, which this bridge does not support",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/list",
+      "close"
+    ],
+    "noNodeWorker": true
+  },
+  "relativeCommand": {
+    "startupRejected": true,
+    "noModelRequest": true,
+    "noBackendRetry": true
+  },
+  "earlyExit": {
+    "startupRejected": true,
+    "noModelRequest": true,
+    "noBackendRetry": true
+  },
+  "startupTimeout": {
+    "startupRejected": true,
+    "noModelRequest": true,
+    "noBackendRetry": true,
+    "childExited": true
+  },
+  "closeTimeout": {
+    "inputClosed": true,
+    "childExited": true,
+    "cleanupTimeoutReported": true
+  }
+}

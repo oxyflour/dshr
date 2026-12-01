@@ -1,0 +1,21 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "cliSha256": "55008dacc6a622c2ad77a3427acee8f773932e81d87185b61d59b073bf656164",
+  "originalRegistryOrderingAndUnload": true,
+  "originalRawArgumentPreservation": true,
+  "originalCompactUsageAndStandaloneLifecycle": true,
+  "originalReadsRustFeedback": true,
+  "runFeedbackWithoutModelKey": true,
+  "pairedLifecycle": true,
+  "feedbackTextOnlyInFeedbackEvent": true,
+  "originalAndRustPersistenceShareFeedbackLifecycle": true,
+  "blankAndAttachmentRejectedWithoutRecord": true,
+  "configuredDshHomeUsed": true,
+  "cancelAndDisabledLeaveLogUnchanged": true,
+  "unknownInputsAreOrdinaryPromptsWithEmptyPath": true,
+  "originalAndRustHeadlessForwardSlashTask": true
+}

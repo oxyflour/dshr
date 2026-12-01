@@ -1,0 +1,99 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "cliSha256": "9a9e03dfb8bda7ea2071afbae5f112c2844c1b6135e7f73606009cc10b5ca29a",
+  "native": {
+    "complete": {
+      "operations": [
+        "create",
+        "complete"
+      ],
+      "requests": 5,
+      "rounds": 1,
+      "phase": "complete",
+      "milliseconds": 139.45119999999997,
+      "originalPersistenceReadback": true,
+      "startsRequestSeries": true
+    },
+    "roundLimit": {
+      "operations": [
+        "create",
+        "block"
+      ],
+      "requests": 3,
+      "rounds": 1,
+      "phase": "blocked",
+      "milliseconds": 71.77300000000002,
+      "originalPersistenceReadback": true,
+      "startsRequestSeries": true
+    },
+    "blockedTooEarly": {
+      "operations": [
+        "create",
+        "block"
+      ],
+      "requests": 4,
+      "rounds": 1,
+      "phase": "blocked",
+      "milliseconds": 79.19200000000001,
+      "originalPersistenceReadback": true,
+      "startsRequestSeries": true
+    },
+    "staleRevision": {
+      "operations": [
+        "create",
+        "block"
+      ],
+      "requests": 4,
+      "rounds": 1,
+      "phase": "blocked",
+      "milliseconds": 86.10540000000003,
+      "originalPersistenceReadback": true,
+      "startsRequestSeries": true
+    },
+    "pausedResumeRejected": true,
+    "cancel": {
+      "operations": [
+        "create",
+        "pause"
+      ],
+      "requests": 3,
+      "rounds": 1,
+      "phase": "paused",
+      "milliseconds": 2308.7694,
+      "originalPersistenceReadback": true,
+      "startsRequestSeries": true
+    },
+    "park": {
+      "operations": [
+        "create"
+      ],
+      "requests": 2,
+      "rounds": 0,
+      "phase": "active",
+      "milliseconds": 131.82400000000007,
+      "originalPersistenceReadback": true
+    },
+    "reopen": {
+      "requests": 2,
+      "phase": "active",
+      "processActivation": "disarmed",
+      "staleReservationCanceled": true
+    },
+    "rearm": {
+      "requests": 4,
+      "admittedRevision": 2,
+      "phase": "blocked"
+    },
+    "disabledDriver": {
+      "requests": 2,
+      "toolsCanCreateGoal": true,
+      "admittedRounds": 0
+    }
+  },
+  "emptyPath": true,
+  "fixedLocalMessagesFixture": true
+}

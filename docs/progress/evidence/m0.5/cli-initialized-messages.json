@@ -1,0 +1,253 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "wallClock": "process launch to exit, including session persistence",
+  "workload": {
+    "warmups": 2,
+    "trials": 21,
+    "freshDataDirectoryPerProcess": true,
+    "initializedDshProfile": true,
+    "tools": 0,
+    "fixedAnswerVerified": true,
+    "sameHttpMessagesFixture": true,
+    "bothLogsVerified": true,
+    "logicalLogsRead": 42,
+    "initialSetupMs": 12927.8997
+  },
+  "paths": {
+    "dsh": "released Headless, title model disabled, Messages over loopback",
+    "rust": "native Windows CLI, WinHTTP Messages over same endpoint"
+  },
+  "comparableFeatureSet": false,
+  "mediansMs": {
+    "dsh": 8518.770600000003,
+    "rust": 58.0344000000041,
+    "dshFirstStdout": 8409.475299999991,
+    "rustFirstStdout": 46.43039999998291,
+    "dshFirstRequest": 8387.708499999979,
+    "rustFirstRequest": 46.133499999996275
+  },
+  "p95Ms": {
+    "dsh": 10896.803799999994,
+    "rust": 69.27429999999003,
+    "dshFirstStdout": 10738.651100000003,
+    "rustFirstStdout": 56.75789999999688,
+    "dshFirstRequest": 10709.555399999997,
+    "rustFirstRequest": 56.45900000000256
+  },
+  "samples": [
+    {
+      "dshMs": 9083.954100000003,
+      "rustMs": 53.023199999995995,
+      "dshFirstStdoutMs": 8988.486600000004,
+      "rustFirstStdoutMs": 41.197699999996985,
+      "dshFirstRequestMs": 8968.8894,
+      "rustFirstRequestMs": 40.851699999999255,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 11431.448899999996,
+      "rustMs": 57.883499999996275,
+      "dshFirstStdoutMs": 11321.392899999999,
+      "rustFirstStdoutMs": 46.42319999999745,
+      "dshFirstRequestMs": 11299.753399999994,
+      "rustFirstRequestMs": 46.06470000000263,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 10392.076099999998,
+      "rustMs": 66.66129999999248,
+      "dshFirstStdoutMs": 10264.789500000006,
+      "rustFirstStdoutMs": 53.49069999999483,
+      "dshFirstRequestMs": 10240.79140000001,
+      "rustFirstRequestMs": 53.18499999999767,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 9356.4657,
+      "rustMs": 67.56899999998859,
+      "dshFirstStdoutMs": 9188.660900000003,
+      "rustFirstStdoutMs": 52.194699999992736,
+      "dshFirstRequestMs": 9153.820299999992,
+      "rustFirstRequestMs": 51.799299999998766,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 10495.028000000006,
+      "rustMs": 57.2497999999905,
+      "dshFirstStdoutMs": 10388.5665,
+      "rustFirstStdoutMs": 46.84339999999793,
+      "dshFirstRequestMs": 10360.392999999996,
+      "rustFirstRequestMs": 46.56099999998696,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8518.770600000003,
+      "rustMs": 56.734599999996135,
+      "dshFirstStdoutMs": 8416.528399999996,
+      "rustFirstStdoutMs": 46.00639999999839,
+      "dshFirstRequestMs": 8396.795100000003,
+      "rustFirstRequestMs": 45.71270000000368,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8090.195000000007,
+      "rustMs": 58.88670000000275,
+      "dshFirstStdoutMs": 7993.2456999999995,
+      "rustFirstStdoutMs": 45.822000000000116,
+      "dshFirstRequestMs": 7970.5947000000015,
+      "rustFirstRequestMs": 45.40920000000915,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8144.670400000003,
+      "rustMs": 57.69969999999739,
+      "dshFirstStdoutMs": 8047.9407000000065,
+      "rustFirstStdoutMs": 46.37799999999697,
+      "dshFirstRequestMs": 8029.2358000000095,
+      "rustFirstRequestMs": 46.11389999999665,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7938.82680000001,
+      "rustMs": 52.494200000001,
+      "dshFirstStdoutMs": 7843.306200000006,
+      "rustFirstStdoutMs": 42.32749999999942,
+      "dshFirstRequestMs": 7821.392200000002,
+      "rustFirstRequestMs": 41.997500000012224,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 10896.803799999994,
+      "rustMs": 68.24240000000282,
+      "dshFirstStdoutMs": 10738.651100000003,
+      "rustFirstStdoutMs": 56.75789999999688,
+      "dshFirstRequestMs": 10709.555399999997,
+      "rustFirstRequestMs": 56.45900000000256,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 9244.979499999987,
+      "rustMs": 54.85680000000866,
+      "dshFirstStdoutMs": 9144.168799999985,
+      "rustFirstStdoutMs": 43.62579999997979,
+      "dshFirstRequestMs": 9126.37089999998,
+      "rustFirstRequestMs": 43.312000000005355,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7572.728999999992,
+      "rustMs": 57.053599999984726,
+      "dshFirstStdoutMs": 7476.848100000003,
+      "rustFirstStdoutMs": 45.78639999998268,
+      "dshFirstRequestMs": 7453.569499999983,
+      "rustFirstRequestMs": 45.45660000000498,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7363.41810000001,
+      "rustMs": 62.849500000011176,
+      "dshFirstStdoutMs": 7268.713400000008,
+      "rustFirstStdoutMs": 50.12030000000959,
+      "dshFirstRequestMs": 7249.870400000014,
+      "rustFirstRequestMs": 49.78210000001127,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7487.401600000012,
+      "rustMs": 58.53839999999036,
+      "dshFirstStdoutMs": 7397.176999999996,
+      "rustFirstStdoutMs": 46.43039999998291,
+      "dshFirstRequestMs": 7376.8793000000005,
+      "rustFirstRequestMs": 46.133499999996275,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 7201.391700000007,
+      "rustMs": 57.758399999991525,
+      "dshFirstStdoutMs": 7098.429200000013,
+      "rustFirstStdoutMs": 45.76780000000144,
+      "dshFirstRequestMs": 7080.178100000019,
+      "rustFirstRequestMs": 45.4661999999953,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 9521.73669999998,
+      "rustMs": 58.67990000001737,
+      "dshFirstStdoutMs": 9396.858699999982,
+      "rustFirstStdoutMs": 46.83160000000498,
+      "dshFirstRequestMs": 9371.338699999993,
+      "rustFirstRequestMs": 46.45600000000559,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8660.452900000004,
+      "rustMs": 58.0344000000041,
+      "dshFirstStdoutMs": 8550.094400000002,
+      "rustFirstStdoutMs": 46.74079999999958,
+      "dshFirstRequestMs": 8530.320999999996,
+      "rustFirstRequestMs": 46.38980000000447,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8479.956199999986,
+      "rustMs": 73.00909999999567,
+      "dshFirstStdoutMs": 8375.5147,
+      "rustFirstStdoutMs": 59.4432000000088,
+      "dshFirstRequestMs": 8347.217199999985,
+      "rustFirstRequestMs": 59.149800000013784,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8400.344099999988,
+      "rustMs": 62.91520000001765,
+      "dshFirstStdoutMs": 8288.80170000001,
+      "rustFirstStdoutMs": 51.54000000000815,
+      "dshFirstRequestMs": 8268.819900000002,
+      "rustFirstRequestMs": 51.029000000009546,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8459.325200000021,
+      "rustMs": 56.507400000002235,
+      "dshFirstStdoutMs": 8360.429900000017,
+      "rustFirstStdoutMs": 44.20569999999134,
+      "dshFirstRequestMs": 8335.7684,
+      "rustFirstRequestMs": 43.891399999993155,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    },
+    {
+      "dshMs": 8527.035299999989,
+      "rustMs": 69.27429999999003,
+      "dshFirstStdoutMs": 8409.475299999991,
+      "rustFirstStdoutMs": 52.525699999998324,
+      "dshFirstRequestMs": 8387.708499999979,
+      "rustFirstRequestMs": 51.995799999975134,
+      "dshProviderRequests": 1,
+      "rustProviderRequests": 1
+    }
+  ]
+}

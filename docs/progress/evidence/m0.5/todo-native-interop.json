@@ -1,0 +1,18 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "cliSha256": "38ad75259712fa8236f566dafb25f7b9e18f53e3d86fca57be163dcb734f59fb",
+  "matchingInputsAndResultsPerPolicy": 23,
+  "modelResultTextErrorsAndEventsEqual": true,
+  "standardDefaultWithoutNodeOrInstallation": true,
+  "customProfileUsesOriginalWorker": true,
+  "explicitNativeRejectsCustomDependencies": true,
+  "unicodeSeparatorsCrossOriginalIpcInOneFrame": true,
+  "deniedAndCancelledDoNotWrite": true,
+  "originalReadsJsonlAndZstandard": true,
+  "rustDshRustSameSessionVerified": true
+}

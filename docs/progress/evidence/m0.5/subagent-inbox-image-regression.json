@@ -1,0 +1,275 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "f7a9825c99a31c5bbaace0d9685f6b9f8b4917a512b5da022997816ca219e7d6",
+  "attachmentBytes": 923793,
+  "duplicatedAttachment": true,
+  "cases": {
+    "native": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\native-sessions",
+      "ms": 185.7643,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    },
+    "original": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\original-sessions",
+      "ms": 7979.9179,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330754,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1
+    },
+    "stockContinues": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\native-sessions",
+      "ms": 7655.420400000001,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1312715,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1
+    },
+    "rustContinues": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\original-sessions",
+      "ms": 91.52279999999882,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1242549,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    },
+    "inline": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\inline-budget-sessions",
+      "ms": 227.94140000000334,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 2
+    },
+    "stockInline": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\stock-inline-budget-sessions",
+      "ms": 7408.0324,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330757,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 2
+    },
+    "raw": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\raw-budget-sessions",
+      "ms": 101.44290000000183,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    },
+    "stockRaw": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\stock-raw-budget-sessions",
+      "ms": 7201.3446,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330754,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1
+    },
+    "disabled": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\disabled-sessions",
+      "ms": 149.7548999999999,
+      "decisions": [],
+      "messages": [],
+      "uploads": 0
+    },
+    "manual": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\manual-sessions",
+      "ms": 200.5596000000005,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1235972,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": true
+        }
+      ],
+      "uploads": 0
+    },
+    "generous": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-gtjfev\\generous-sessions",
+      "ms": 145.66219999999885,
+      "decisions": [],
+      "messages": [
+        {
+          "bytes": 3700655,
+          "placeholders": [],
+          "imageCount": 3,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    }
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "release": "10.0.26200",
+    "node": "v24.14.0",
+    "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz"
+  },
+  "workload": {
+    "events": 1024,
+    "batchSize": 8,
+    "batchCount": 128,
+    "warmups": 2,
+    "trials": 9
+  },
+  "columns": {
+    "write": "create and durably append all batches, including close; excludes runtime start and input parsing",
+    "read": "open and read the same freshly written upstream artifact in a fresh backend; OS file cache is warm",
+    "runtimeScope": "DSH persistence service and Rust physical file layer; both exclude Agent Core, model, and tools"
+  },
+  "mediansMs": {
+    "jsonl": {
+      "dshWrite": 305.22090000000026,
+      "rustWrite": 268.2118,
+      "dshRead": 14.121700000000601,
+      "rustRead": 10.2872
+    },
+    "zstd": {
+      "dshWrite": 468.47320000000036,
+      "rustWrite": 270.6922,
+      "dshRead": 14.952800000002753,
+      "rustRead": 9.9279
+    }
+  },
+  "samplesMs": {
+    "jsonl": [
+      {
+        "dshWrite": 310.8142,
+        "rustWrite": 269.185,
+        "dshRead": 14.978700000000117,
+        "rustRead": 10.1436,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 305.22090000000026,
+        "rustWrite": 267.4022,
+        "dshRead": 13.919399999999769,
+        "rustRead": 10.6252,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 297.4706000000001,
+        "rustWrite": 268.2118,
+        "dshRead": 13.341300000000047,
+        "rustRead": 10.2872,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 305.2751000000003,
+        "rustWrite": 267.48179999999996,
+        "dshRead": 13.019800000000032,
+        "rustRead": 11.0724,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 312.28439999999955,
+        "rustWrite": 268.93580000000003,
+        "dshRead": 15.010600000000522,
+        "rustRead": 9.6973,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 296.7411000000002,
+        "rustWrite": 268.0901,
+        "dshRead": 13.623800000000301,
+        "rustRead": 9.4558,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 290.4809000000005,
+        "rustWrite": 270.1811,
+        "dshRead": 14.706200000000536,
+        "rustRead": 12.176599999999999,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 296.2413999999999,
+        "rustWrite": 267.4286,
+        "dshRead": 14.121700000000601,
+        "rustRead": 9.8223,
+        "upstreamBytes": 550850
+      },
+      {
+        "dshWrite": 379.2492000000002,
+        "rustWrite": 273.3234,
+        "dshRead": 22.63839999999982,
+        "rustRead": 13.0093,
+        "upstreamBytes": 550850
+      }
+    ],
+    "zstd": [
+      {
+        "dshWrite": 493.77219999999943,
+        "rustWrite": 274.6055,
+        "dshRead": 26.822699999998804,
+        "rustRead": 9.524899999999999,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 478.8616000000002,
+        "rustWrite": 270.6293,
+        "dshRead": 14.834199999999328,
+        "rustRead": 9.825800000000001,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 480.0724999999984,
+        "rustWrite": 269.98299999999995,
+        "dshRead": 12.684799999999086,
+        "rustRead": 17.6881,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 454.0077999999994,
+        "rustWrite": 278.61469999999997,
+        "dshRead": 12.759100000001126,
+        "rustRead": 9.9139,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 443.88980000000083,
+        "rustWrite": 270.16459999999995,
+        "dshRead": 13.27599999999984,
+        "rustRead": 9.658,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 460.0086999999985,
+        "rustWrite": 270.5433,
+        "dshRead": 21.740700000000288,
+        "rustRead": 10.7506,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 436.21050000000105,
+        "rustWrite": 271.9926,
+        "dshRead": 24.164099999999962,
+        "rustRead": 9.9279,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 468.47320000000036,
+        "rustWrite": 270.6922,
+        "dshRead": 30.72899999999936,
+        "rustRead": 10.9874,
+        "upstreamBytes": 59181
+      },
+      {
+        "dshWrite": 495.3755999999994,
+        "rustWrite": 270.7925,
+        "dshRead": 14.952800000002753,
+        "rustRead": 11.894,
+        "upstreamBytes": 59181
+      }
+    ]
+  }
+}

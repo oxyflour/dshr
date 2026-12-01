@@ -1,0 +1,13 @@
+{
+  "cliSha256": "29836DF10F25A3C97F78683D4FD2FC22B7030C172AEA06F14CE69F4DBF5EC254",
+  "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+  "model": "deepseek-flash",
+  "reasoningEffort": "low",
+  "completedTurns": 2,
+  "assistantSteps": 3,
+  "reasoningBlocks": 3,
+  "returnedSignatures": 3,
+  "todoToolRoundTrip": true,
+  "restartRetainedCode": true,
+  "nodeWorkers": 0
+}

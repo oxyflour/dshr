@@ -1,0 +1,250 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "c3b76e9ef302a966ee4da42b2c8c9957eb381b7b8bbec24bb73eba6f9d6ad728",
+  "trials": 1,
+  "warmups": 0,
+  "fixedLoopbackModelAndServices": true,
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "mcpResourceCache": {
+      "candidate": {
+        "elapsedMs": {
+          "p50": 575.369,
+          "p95": 575.369
+        },
+        "firstRequestMs": {
+          "p50": 505.16960000000006,
+          "p95": 505.16960000000006
+        },
+        "firstCallMs": {
+          "p50": 10,
+          "p95": 10
+        },
+        "secondCallMs": {
+          "p50": 2,
+          "p95": 2
+        },
+        "callsMs": [
+          {
+            "tool": "read_mcp_resource",
+            "p50": 10,
+            "p95": 10
+          },
+          {
+            "tool": "read_mcp_resource",
+            "p50": 2,
+            "p95": 2
+          }
+        ],
+        "loopbackResponseMs": {
+          "p50": 1.8638999999999442,
+          "p95": 1.8638999999999442
+        },
+        "firstUpstreamMs": {
+          "p50": 432.3556,
+          "p95": 432.3556
+        },
+        "workers": {
+          "p50": 1,
+          "p95": 1
+        },
+        "peakCommitBytes": {
+          "p50": 87482368,
+          "p95": 87482368
+        },
+        "mcpStartup": {
+          "connectMs": {
+            "p50": 79.164,
+            "p95": 79.164
+          },
+          "totalMs": {
+            "p50": 428.3456,
+            "p95": 428.3456
+          },
+          "clientImportMs": {
+            "p50": 218.17680000000001,
+            "p95": 218.17680000000001
+          },
+          "definitionsMs": {
+            "p50": 1.2344000000000506,
+            "p95": 1.2344000000000506
+          },
+          "serverStartupMs": {
+            "p50": 74.01099999999997,
+            "p95": 74.01099999999997
+          },
+          "sharedImportMs": {
+            "p50": 42.82449999999999,
+            "p95": 42.82449999999999
+          },
+          "sharedMountMs": {
+            "p50": 9.368400000000008,
+            "p95": 9.368400000000008
+          }
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "mcpResourceCache": {
+        "candidate": {
+          "elapsedMs": 575.369,
+          "firstRequestMs": 505.16960000000006,
+          "callsMs": [
+            10,
+            2
+          ],
+          "schemaSha256": "6d5dd720fae4bbd8bf5f6c3ad29e25b86e470e972167b8f6eec29b68c127fcce",
+          "systemSha256": "d4a2829fcf5b906e67d4f627d02229b1dea9f7c0c7118b3433d37e14db607298",
+          "toolResultSha256": "5ee41b93853e3e19991611f2a27711754836811bbd588635638c536f83e4912a",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 432.3556,
+              "responseMs": 1.135499999999979
+            },
+            {
+              "method": "initialize",
+              "ms": 453.086,
+              "responseMs": 0.19880000000000564
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 457.8763,
+              "responseMs": 0.177599999999984
+            },
+            {
+              "method": "tools/list",
+              "ms": 462.05010000000004,
+              "responseMs": 0.19279999999992015
+            },
+            {
+              "method": "resources/read",
+              "ms": 513.4123,
+              "responseMs": 0.1592000000000553
+            }
+          ],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 2560,
+              "receivedFrames": 5,
+              "sentBytes": 7424,
+              "sentFrames": 5
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 250,
+            "otherBytes": 126884,
+            "peakCommitBytes": 87482368,
+            "processes": 3,
+            "readBytes": 2516295,
+            "userCpuMs": 359.375,
+            "writeBytes": 16510
+          },
+          "mcpStartup": {
+            "connectMs": 79.164,
+            "node": {
+              "clientImportMs": 218.17680000000001,
+              "definitionsMs": 1.2344000000000506,
+              "serverStartupMs": 74.01099999999997,
+              "sharedImportMs": 42.82449999999999,
+              "sharedMountMs": 9.368400000000008
+            },
+            "totalMs": 428.3456
+          },
+          "rustShellCalls": 0,
+          "nativeMcp": false,
+          "mcpMode": "dsh",
+          "contract": {
+            "tools": [
+              {
+                "name": "count_chars",
+                "description": "Count Unicode scalar values in a string.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "name": "mcp__fixture__echo",
+                "description": "Echo fixture text.",
+                "input_schema": {
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "name": "read_mcp_resource",
+                "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+                "input_schema": {
+                  "properties": {
+                    "server": {
+                      "description": "Configured MCP server name.",
+                      "type": "string"
+                    },
+                    "uri": {
+                      "description": "Resource URI to read.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "server",
+                    "uri"
+                  ],
+                  "type": "object"
+                }
+              }
+            ],
+            "system": [
+              {
+                "type": "text",
+                "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nLocal fixture MCP instructions."
+              }
+            ],
+            "outputs": [
+              {
+                "content": [
+                  {
+                    "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"fixture://item/cache\",\"mimeType\":\"text/plain\",\"text\":\"fixture-cache-text\"}],\"ttlMs\":60000,\"cacheScope\":\"public\",\"fixtureExtension\":{\"value\":\"fixture-extension-value\"}}",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "content": [
+                  {
+                    "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"fixture://item/cache\",\"mimeType\":\"text/plain\",\"text\":\"fixture-cache-text\"}],\"ttlMs\":60000,\"cacheScope\":\"public\",\"fixtureExtension\":{\"value\":\"fixture-extension-value\"}}",
+                    "type": "text"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1305 @@
+{
+  "rmcp": "3.12.0",
+  "windowsBuild": "10.0.26200",
+  "executableSha256": "0493f498d8f4799ef76843db199721828f2c5955cccd57d14feb31339c3e3d24",
+  "trials": 21,
+  "warmups": 2,
+  "localFixtureOnly": true,
+  "summary": {
+    "legacy": {
+      "elapsedMs": {
+        "p50": 73.0634,
+        "p95": 113.33649999999943
+      },
+      "connectMs": {
+        "p50": 10.0483,
+        "p95": 25.0819
+      },
+      "discoverMs": {
+        "p50": 18.833,
+        "p95": 31.3287
+      },
+      "callMs": {
+        "p50": 2.1187000000000005,
+        "p95": 18.2572
+      },
+      "closeMs": {
+        "p50": 0.22060000000000457,
+        "p95": 0.4734999999999978
+      }
+    },
+    "modern": {
+      "elapsedMs": {
+        "p50": 63.53449999999975,
+        "p95": 111.22910000000002
+      },
+      "connectMs": {
+        "p50": 6.1206000000000005,
+        "p95": 11.925699999999999
+      },
+      "discoverMs": {
+        "p50": 8.0895,
+        "p95": 24.291
+      },
+      "callMs": {
+        "p50": 1.4571000000000005,
+        "p95": 16.520599999999998
+      },
+      "closeMs": {
+        "p50": 0.17149999999999999,
+        "p95": 0.41740000000000066
+      }
+    },
+    "stateful": {
+      "elapsedMs": {
+        "p50": 81.64510000000155,
+        "p95": 143.1822999999995
+      },
+      "connectMs": {
+        "p50": 16.029600000000002,
+        "p95": 30.749100000000002
+      },
+      "discoverMs": {
+        "p50": 18.8637,
+        "p95": 35.0654
+      },
+      "callMs": {
+        "p50": 2.1576999999999984,
+        "p95": 4.052199999999996
+      },
+      "closeMs": {
+        "p50": 1.6795000000000009,
+        "p95": 3.3089999999999975
+      }
+    },
+    "cancel": {
+      "elapsedMs": {
+        "p50": 248.69770000000062,
+        "p95": 294.0063999999984
+      },
+      "connectMs": {
+        "p50": 11.1561,
+        "p95": 24.429699999999997
+      },
+      "discoverMs": {
+        "p50": 14.4587,
+        "p95": 29.241300000000003
+      },
+      "callMs": {
+        "p50": 164.189,
+        "p95": 168.31150000000002
+      },
+      "closeMs": {
+        "p50": 2.778099999999995,
+        "p95": 3.189700000000016
+      }
+    }
+  },
+  "samples": {
+    "legacy": [
+      {
+        "elapsedMs": 78.96630000000005,
+        "callMs": 3.311,
+        "closeMs": 0.4282000000000039,
+        "connectMs": 8.0503,
+        "discoverMs": 30.0407,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 61.65960000000018,
+        "callMs": 15.104700000000001,
+        "closeMs": 0.11419999999999675,
+        "connectMs": 23.1261,
+        "discoverMs": 24.0967,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 63.24739999999974,
+        "callMs": 24.2984,
+        "closeMs": 0.15230000000000388,
+        "connectMs": 7.2153,
+        "discoverMs": 8.4779,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 90.05060000000003,
+        "callMs": 2.088000000000001,
+        "closeMs": 0.29820000000000135,
+        "connectMs": 16.2514,
+        "discoverMs": 18.833,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 92.2485999999999,
+        "callMs": 2.1187000000000005,
+        "closeMs": 0.25689999999999813,
+        "connectMs": 16.8179,
+        "discoverMs": 19.1792,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 86.03720000000021,
+        "callMs": 15.636700000000001,
+        "closeMs": 0.12929999999999353,
+        "connectMs": 7.168500000000001,
+        "discoverMs": 21.6039,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 33.78719999999976,
+        "callMs": 0.8831999999999995,
+        "closeMs": 0.09460000000000157,
+        "connectMs": 6.364599999999999,
+        "discoverMs": 7.3052,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 57.673000000000684,
+        "callMs": 1.2112000000000016,
+        "closeMs": 0.18269999999999875,
+        "connectMs": 9.8605,
+        "discoverMs": 11.2526,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 53.53659999999945,
+        "callMs": 1.1786999999999992,
+        "closeMs": 0.16130000000000067,
+        "connectMs": 9.4806,
+        "discoverMs": 10.871,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 36.05749999999989,
+        "callMs": 0.894000000000001,
+        "closeMs": 0.11050000000000004,
+        "connectMs": 6.3195,
+        "discoverMs": 7.3542,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 73.0634,
+        "callMs": 3.1619999999999955,
+        "closeMs": 0.45600000000000307,
+        "connectMs": 27.595499999999998,
+        "discoverMs": 31.3287,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 89.27360000000044,
+        "callMs": 2.0866000000000007,
+        "closeMs": 0.30059999999999576,
+        "connectMs": 15.9037,
+        "discoverMs": 18.3316,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 82.40520000000015,
+        "callMs": 1.5139999999999976,
+        "closeMs": 0.22060000000000457,
+        "connectMs": 13.5332,
+        "discoverMs": 15.392100000000001,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 61.45669999999973,
+        "callMs": 18.2572,
+        "closeMs": 0.4734999999999978,
+        "connectMs": 5.43,
+        "discoverMs": 6.1985,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 91.5574000000006,
+        "callMs": 1.1984999999999992,
+        "closeMs": 0.19950000000000045,
+        "connectMs": 10.0483,
+        "discoverMs": 11.4635,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 62.85689999999886,
+        "callMs": 0.948599999999999,
+        "closeMs": 0.11749999999999972,
+        "connectMs": 20.9663,
+        "discoverMs": 35.507,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 65.50410000000011,
+        "callMs": 3.596700000000002,
+        "closeMs": 0.509800000000002,
+        "connectMs": 6.5076,
+        "discoverMs": 21.7534,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 113.33649999999943,
+        "callMs": 3.752200000000002,
+        "closeMs": 0.4698999999999991,
+        "connectMs": 8.3319,
+        "discoverMs": 26.0723,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 126.33119999999872,
+        "callMs": 2.0955000000000013,
+        "closeMs": 0.2920999999999978,
+        "connectMs": 22.3525,
+        "discoverMs": 25.148,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 71.28470000000016,
+        "callMs": 3.2063999999999986,
+        "closeMs": 0.44420000000000215,
+        "connectMs": 25.0819,
+        "discoverMs": 29.174200000000003,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 106.15530000000035,
+        "callMs": 2.1462999999999983,
+        "closeMs": 0.1847000000000012,
+        "connectMs": 11.0838,
+        "discoverMs": 13.054400000000001,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call"
+        ]
+      }
+    ],
+    "modern": [
+      {
+        "elapsedMs": 111.22910000000002,
+        "callMs": 2.3905999999999974,
+        "closeMs": 0.273100000000003,
+        "connectMs": 11.925699999999999,
+        "discoverMs": 15.0054,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 53.42610000000013,
+        "callMs": 1.1220000000000034,
+        "closeMs": 0.09949999999999903,
+        "connectMs": 3.7066,
+        "discoverMs": 25.250999999999998,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 42.21680000000015,
+        "callMs": 1.4571000000000005,
+        "closeMs": 0.14199999999999946,
+        "connectMs": 5.7744,
+        "discoverMs": 7.354699999999999,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 85.08429999999998,
+        "callMs": 2.340399999999999,
+        "closeMs": 0.2743000000000002,
+        "connectMs": 11.5904,
+        "discoverMs": 14.3853,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 86.0592999999999,
+        "callMs": 2.3293999999999997,
+        "closeMs": 0.2741000000000007,
+        "connectMs": 11.6155,
+        "discoverMs": 14.6189,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 84.81719999999996,
+        "callMs": 2.480600000000001,
+        "closeMs": 0.33429999999999893,
+        "connectMs": 11.5982,
+        "discoverMs": 14.4321,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 25.754100000000108,
+        "callMs": 0.8248999999999995,
+        "closeMs": 0.13040000000000074,
+        "connectMs": 3.5617,
+        "discoverMs": 4.3967,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 120.18009999999958,
+        "callMs": 2.360599999999998,
+        "closeMs": 0.2699999999999996,
+        "connectMs": 15.4766,
+        "discoverMs": 18.374000000000002,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 49.142900000000736,
+        "callMs": 1.3062999999999985,
+        "closeMs": 0.17149999999999999,
+        "connectMs": 7.384499999999999,
+        "discoverMs": 9.040700000000001,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 46.16960000000017,
+        "callMs": 1.0645000000000007,
+        "closeMs": 0.13089999999999957,
+        "connectMs": 5.1719,
+        "discoverMs": 6.3976,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 83.10530000000017,
+        "callMs": 1.6828999999999983,
+        "closeMs": 0.22410000000000174,
+        "connectMs": 8.9215,
+        "discoverMs": 10.9549,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 79.74549999999999,
+        "callMs": 25.7111,
+        "closeMs": 0.29430000000000334,
+        "connectMs": 4.5904,
+        "discoverMs": 5.6865,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 63.53449999999975,
+        "callMs": 1.6264000000000003,
+        "closeMs": 0.19819999999999816,
+        "connectMs": 9.0244,
+        "discoverMs": 11.027800000000001,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 67.39789999999994,
+        "callMs": 1.2599000000000018,
+        "closeMs": 0.14599999999999902,
+        "connectMs": 6.5765,
+        "discoverMs": 8.0895,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 67.07229999999981,
+        "callMs": 3.7813000000000017,
+        "closeMs": 0.4267999999999965,
+        "connectMs": 3.8804999999999996,
+        "discoverMs": 24.291,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 32.936399999998685,
+        "callMs": 0.8520999999999992,
+        "closeMs": 0.11080000000000023,
+        "connectMs": 4.5884,
+        "discoverMs": 5.7349000000000006,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 79.89740000000165,
+        "callMs": 1.0294999999999996,
+        "closeMs": 0.12009999999999899,
+        "connectMs": 6.1206000000000005,
+        "discoverMs": 7.433000000000001,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 55.49079999999958,
+        "callMs": 16.520599999999998,
+        "closeMs": 0.41740000000000066,
+        "connectMs": 3.7419,
+        "discoverMs": 4.6615,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 46.32760000000053,
+        "callMs": 1.2475000000000014,
+        "closeMs": 0.15069999999999872,
+        "connectMs": 6.2635,
+        "discoverMs": 7.791799999999999,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 35.47580000000016,
+        "callMs": 0.8636999999999997,
+        "closeMs": 0.11110000000000042,
+        "connectMs": 4.6456,
+        "discoverMs": 5.7809,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      },
+      {
+        "elapsedMs": 40.974200000000565,
+        "callMs": 1.1408000000000005,
+        "closeMs": 0.10660000000000025,
+        "connectMs": 5.2195,
+        "discoverMs": 6.4811,
+        "methods": [
+          "server/discover",
+          "tools/list",
+          "tools/call"
+        ]
+      }
+    ],
+    "stateful": [
+      {
+        "elapsedMs": 92.21090000000004,
+        "callMs": 2.1576999999999984,
+        "closeMs": 1.7300000000000004,
+        "connectMs": 16.029600000000002,
+        "discoverMs": 18.8637,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 98.05770000000007,
+        "callMs": 1.1636000000000006,
+        "closeMs": 0.9635999999999978,
+        "connectMs": 10.2849,
+        "discoverMs": 11.6834,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 64.27120000000014,
+        "callMs": 0.7221000000000002,
+        "closeMs": 14.9587,
+        "connectMs": 5.9797,
+        "discoverMs": 6.8965,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 107.48270000000002,
+        "callMs": 2.3812999999999995,
+        "closeMs": 1.8260000000000005,
+        "connectMs": 16.492,
+        "discoverMs": 19.3564,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 65.51440000000002,
+        "callMs": 1.4806999999999988,
+        "closeMs": 1.3394000000000013,
+        "connectMs": 10.093599999999999,
+        "discoverMs": 11.8596,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 137.42630000000008,
+        "callMs": 4.052199999999996,
+        "closeMs": 2.857300000000002,
+        "connectMs": 24.192999999999998,
+        "discoverMs": 28.241200000000003,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 76.27220000000034,
+        "callMs": 3.7805999999999997,
+        "closeMs": 2.8718999999999966,
+        "connectMs": 31.5873,
+        "discoverMs": 35.8995,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 142.7449000000006,
+        "callMs": 3.811599999999995,
+        "closeMs": 2.803200000000004,
+        "connectMs": 26.1384,
+        "discoverMs": 31.6395,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 55.97850000000017,
+        "callMs": 1.3634000000000004,
+        "closeMs": 1.1782000000000004,
+        "connectMs": 10.0655,
+        "discoverMs": 11.754199999999999,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 143.91070000000036,
+        "callMs": 3.381700000000002,
+        "closeMs": 3.0667999999999935,
+        "connectMs": 28.870199999999997,
+        "discoverMs": 33.1081,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 69.28930000000037,
+        "callMs": 1.7591000000000019,
+        "closeMs": 1.2799000000000014,
+        "connectMs": 12.6383,
+        "discoverMs": 14.741999999999999,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 143.1822999999995,
+        "callMs": 3.3245000000000005,
+        "closeMs": 2.5630000000000024,
+        "connectMs": 26.0764,
+        "discoverMs": 31.0028,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 68.64230000000043,
+        "callMs": 13.951700000000002,
+        "closeMs": 0.6581999999999937,
+        "connectMs": 23.134800000000002,
+        "discoverMs": 24.1562,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 114.57549999999992,
+        "callMs": 2.299699999999998,
+        "closeMs": 1.745000000000001,
+        "connectMs": 16.462600000000002,
+        "discoverMs": 19.1401,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 93.31420000000071,
+        "callMs": 2.187899999999999,
+        "closeMs": 1.6795000000000009,
+        "connectMs": 16.575599999999998,
+        "discoverMs": 19.3892,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 81.64510000000155,
+        "callMs": 0.9172999999999991,
+        "closeMs": 0.7160000000000011,
+        "connectMs": 8.9754,
+        "discoverMs": 10.1791,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 30.75589999999829,
+        "callMs": 0.6251999999999995,
+        "closeMs": 0.4922000000000004,
+        "connectMs": 5.231000000000001,
+        "discoverMs": 6.014,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 44.184799999999086,
+        "callMs": 1.1149999999999984,
+        "closeMs": 0.8162000000000003,
+        "connectMs": 7.835399999999999,
+        "discoverMs": 9.163900000000002,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 46.52070000000094,
+        "callMs": 1.0582999999999991,
+        "closeMs": 0.8140000000000001,
+        "connectMs": 8.482899999999999,
+        "discoverMs": 9.8885,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 111.95230000000083,
+        "callMs": 1.364799999999999,
+        "closeMs": 1.0370000000000026,
+        "connectMs": 15.528500000000001,
+        "discoverMs": 17.1829,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 78.41640000000007,
+        "callMs": 3.3160000000000096,
+        "closeMs": 3.3089999999999975,
+        "connectMs": 30.749100000000002,
+        "discoverMs": 35.0654,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "DELETE"
+        ]
+      }
+    ],
+    "cancel": [
+      {
+        "elapsedMs": 249.57580000000007,
+        "callMs": 164.78680000000003,
+        "closeMs": 0.7769999999999868,
+        "connectMs": 16.8293,
+        "discoverMs": 19.7916,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 218.27880000000005,
+        "callMs": 164.2727,
+        "closeMs": 2.8034999999999854,
+        "connectMs": 7.3605,
+        "discoverMs": 8.6537,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 273.26229999999987,
+        "callMs": 160.59380000000002,
+        "closeMs": 2.8719000000000108,
+        "connectMs": 16.3933,
+        "discoverMs": 19.0734,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 289.4470000000001,
+        "callMs": 156.9854,
+        "closeMs": 2.510400000000004,
+        "connectMs": 20.303,
+        "discoverMs": 22.456400000000002,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 216.08640000000014,
+        "callMs": 157.427,
+        "closeMs": 1.9814000000000362,
+        "connectMs": 9.861099999999999,
+        "discoverMs": 11.5665,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 223.48739999999998,
+        "callMs": 169.7627,
+        "closeMs": 2.723799999999983,
+        "connectMs": 6.482500000000001,
+        "discoverMs": 7.5243,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 269.6415999999999,
+        "callMs": 159.1505,
+        "closeMs": 2.823599999999999,
+        "connectMs": 16.1815,
+        "discoverMs": 18.8247,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 248.34329999999954,
+        "callMs": 161.18959999999998,
+        "closeMs": 2.685900000000032,
+        "connectMs": 5.1831000000000005,
+        "discoverMs": 5.9863,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 233.64360000000033,
+        "callMs": 167.88600000000002,
+        "closeMs": 2.564199999999971,
+        "connectMs": 9.7927,
+        "discoverMs": 11.3877,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 294.53719999999976,
+        "callMs": 164.5401,
+        "closeMs": 2.6996000000000038,
+        "connectMs": 16.3085,
+        "discoverMs": 18.698800000000002,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 246.02869999999984,
+        "callMs": 166.44230000000002,
+        "closeMs": 2.778099999999995,
+        "connectMs": 12.3169,
+        "discoverMs": 14.4587,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 277.97980000000007,
+        "callMs": 165.6791,
+        "closeMs": 2.6119999999999948,
+        "connectMs": 11.1561,
+        "discoverMs": 12.564300000000001,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 236.4262000000008,
+        "callMs": 168.31150000000002,
+        "closeMs": 2.593800000000016,
+        "connectMs": 24.5961,
+        "discoverMs": 28.9876,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 248.3085000000001,
+        "callMs": 162.8606,
+        "closeMs": 3.320399999999978,
+        "connectMs": 4.992800000000001,
+        "discoverMs": 5.8497,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 263.90580000000045,
+        "callMs": 167.0422,
+        "closeMs": 3.029699999999991,
+        "connectMs": 16.512999999999998,
+        "discoverMs": 19.3293,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 269.21969999999965,
+        "callMs": 161.1648,
+        "closeMs": 3.044099999999986,
+        "connectMs": 9.712399999999999,
+        "discoverMs": 11.1582,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 200.60969999999907,
+        "callMs": 156.4146,
+        "closeMs": 2.8187999999999818,
+        "connectMs": 4.831099999999999,
+        "discoverMs": 5.6124,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 248.69770000000062,
+        "callMs": 164.189,
+        "closeMs": 1.9431000000000154,
+        "connectMs": 12.5274,
+        "discoverMs": 14.6258,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 227.54479999999967,
+        "callMs": 167.7156,
+        "closeMs": 3.17440000000002,
+        "connectMs": 8.5456,
+        "discoverMs": 10.0623,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 294.0063999999984,
+        "callMs": 157.4234,
+        "closeMs": 3.189700000000016,
+        "connectMs": 24.429699999999997,
+        "discoverMs": 29.241300000000003,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      },
+      {
+        "elapsedMs": 254.55539999999928,
+        "callMs": 155.96520000000004,
+        "closeMs": 2.99969999999999,
+        "connectMs": 5.0344,
+        "discoverMs": 29.7881,
+        "methods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "notifications/cancelled",
+          "DELETE"
+        ]
+      }
+    ]
+  }
+}

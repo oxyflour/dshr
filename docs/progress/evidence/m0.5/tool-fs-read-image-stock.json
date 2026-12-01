@@ -1,0 +1,59 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "tool": {
+    "name": "read_image",
+    "description": "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "file_path": {
+          "type": "string",
+          "description": "Path to the image file, resolved by the filesystem backend."
+        }
+      },
+      "required": [
+        "file_path"
+      ]
+    }
+  },
+  "sourceImage": {
+    "sha256": "70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+    "bytes": 3403,
+    "width": 512,
+    "height": 384
+  },
+  "durableContent": [
+    {
+      "type": "text",
+      "text": "<path><workspace>\\fixture.png</path>\n<type>image</type>\n<content>\nimage/png image, 512x384 px, 3403 bytes\n</content>"
+    },
+    {
+      "type": "image",
+      "attachment": {
+        "attachmentId": "sha256:70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+        "mediaType": "image/png",
+        "bytes": 3403,
+        "width": 512,
+        "height": 384,
+        "name": "fixture.png"
+      }
+    }
+  ],
+  "wireTypes": [
+    "text",
+    "text",
+    "image"
+  ],
+  "fileUploadMatchesSource": true,
+  "uploads": [
+    {
+      "mediaType": "image/png",
+      "bytes": 3403
+    }
+  ],
+  "fileIdUsedInToolResult": true,
+  "modelRequests": 2
+}

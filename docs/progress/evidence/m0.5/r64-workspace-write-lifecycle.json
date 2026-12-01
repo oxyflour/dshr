@@ -1,0 +1,59 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "candidateSha256": "c622860f9fd7ba79f77b0debe71b31b22129feeb15b8312eb6f5abfba5162144",
+  "cases": {
+    "stock": {
+      "unicodeCwdArgsEnvAndStdio": true,
+      "nonzeroExit": true,
+      "missingExecutable": true,
+      "abortBeforeStart": true,
+      "abortedResult": {
+        "exitCode": 1,
+        "signal": null
+      },
+      "rootExitBeforeTree": true,
+      "terminateDescendants": true,
+      "hostExitReapsTree": true
+    },
+    "native": {
+      "unicodeCwdArgsEnvAndStdio": true,
+      "nonzeroExit": true,
+      "missingExecutable": true,
+      "abortBeforeStart": true,
+      "abortedResult": {
+        "exitCode": 1,
+        "signal": null
+      },
+      "rootExitBeforeTree": true,
+      "terminateDescendants": true,
+      "hostExitReapsTree": true
+    },
+    "originalReadOnlyAcl": {
+      "descendantReapedOnNormalExit": true,
+      "descendantReapedOnCancel": true,
+      "spawnFailureIsAclUnavailable": true
+    },
+    "nativeReadOnlyAcl": {
+      "descendantReapedOnNormalExit": true,
+      "descendantReapedOnCancel": true,
+      "spawnFailureIsAclUnavailable": true
+    },
+    "originalWriteAcl": {
+      "descendantReapedOnNormalExit": true,
+      "descendantReapedOnCancel": true,
+      "spawnFailureIsAclUnavailable": true,
+      "mismatchedGrantFailsBeforeSpawn": true,
+      "siblingSessionTempWriteDenied": true
+    },
+    "nativeWriteAcl": {
+      "descendantReapedOnNormalExit": true,
+      "descendantReapedOnCancel": true,
+      "spawnFailureIsAclUnavailable": true,
+      "mismatchedGrantFailsBeforeSpawn": true,
+      "siblingSessionTempWriteDenied": true
+    }
+  }
+}

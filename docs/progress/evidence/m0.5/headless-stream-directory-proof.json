@@ -1,0 +1,108 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "comparisons": 15,
+  "cliSha256": "f2b7c74ad9c2c851b2c88e205e0611376ac9abc85054feb80c4d363bf2c933af",
+  "lockedSchemaMatchesOriginal": true,
+  "resultsAndNoticesMatch": true,
+  "nextToolUsesDirectory": true,
+  "originalReadsCommittedHistory": true,
+  "missingDirectoryRestored": true,
+  "deniedCallsDoNotChangeDirectory": true,
+  "pendingNoticeClaimedOnceAcrossProviders": true,
+  "junctionVerified": true,
+  "trials": 1,
+  "warmups": 2,
+  "nativeWithoutNodeOrInstall": true,
+  "directoryBackendsSwitchAcrossRestarts": true,
+  "cancellationLeavesDirectoryUnchanged": true,
+  "customDependenciesFallBackToOriginal": true,
+  "disabledRegistrationRejected": true,
+  "resident": {
+    "scope": "read-only working_directory; CLI measurements include dispatch and result commit",
+    "native": {
+      "samples": [
+        2
+      ],
+      "p50Ms": 2,
+      "p95Ms": 2
+    },
+    "mixed": {
+      "samples": [
+        4
+      ],
+      "p50Ms": 4,
+      "p95Ms": 4
+    },
+    "directOriginal": {
+      "samples": [
+        1.0502000000005864
+      ],
+      "p50Ms": 1.0502000000005864,
+      "p95Ms": 1.0502000000005864
+    }
+  },
+  "cold": {
+    "scope": "Same DSHR binary with a single authorized directory query, fixed scripted model, alternating backends",
+    "summary": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 92.44540000000052,
+          "p95": 92.44540000000052
+        },
+        "callMs": {
+          "p50": 4,
+          "p95": 4
+        }
+      },
+      "dsh": {
+        "elapsedMs": {
+          "p50": 421.8755000000001,
+          "p95": 421.8755000000001
+        },
+        "callMs": {
+          "p50": 317,
+          "p95": 317
+        }
+      }
+    },
+    "samples": [
+      {
+        "rust": {
+          "elapsedMs": 92.44540000000052,
+          "callMs": 4,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 23582,
+            "peakCommitBytes": 6135808,
+            "processes": 2,
+            "readBytes": 98,
+            "userCpuMs": 15.625,
+            "writeBytes": 5778
+          }
+        },
+        "dsh": {
+          "elapsedMs": 421.8755000000001,
+          "callMs": 317,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 203.125,
+            "otherBytes": 116454,
+            "peakCommitBytes": 45326336,
+            "processes": 3,
+            "readBytes": 1378162,
+            "userCpuMs": 203.125,
+            "writeBytes": 7375
+          }
+        }
+      }
+    ]
+  }
+}

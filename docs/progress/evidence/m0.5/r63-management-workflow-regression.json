@@ -1,0 +1,32 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "004EDFD5672DD1EE4C90ACFADE9EC268C88F1728160DDD93840A3906385BC77B",
+  "packages": [
+    "dsh-agent-team",
+    "dsh-tool-agent-team",
+    "dsh-tool-subagent-control",
+    "dsh-ptc-runtime-node",
+    "dsh-workflow-ptc",
+    "dsh-tool-workflow",
+    "dsh-tool-executor-ptc"
+  ],
+  "scope": "profile-admin-worker",
+  "scriptedModelNoExternalRequests": true,
+  "identicalOfficialAndWorkerChecks": true,
+  "unsupportedHeadlessTools": [
+    "run_code"
+  ],
+  "results": {
+    "teamToolModeAndCas": true,
+    "subagentControlDefaultMissingTargetAndCancelledWait": true,
+    "ptcProviderArithmetic": true,
+    "workflowChildResult": true,
+    "runningWorkflowCancelAndDispose": true,
+    "teamReopened": true,
+    "explicitPtcNestedToolReturned": true,
+    "workflowAndTeamEventsReadBack": true,
+    "rustContinuedOriginalHistoryAndOriginalReadBack": true
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "fixture": "original JSONL, 192 v4 headers, 8 workspaces, same filesystem root",
+  "trialCount": 21,
+  "warmups": 2,
+  "before": {
+    "enumerationMs": {
+      "p50": 35.244699999999995,
+      "p95": 35.795500000000004
+    },
+    "headersMs": {
+      "p50": 34.3771,
+      "p95": 34.951
+    },
+    "samples": [
+      {
+        "enumerationMs": 35.399100000000004,
+        "headersMs": 34.148900000000005,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.5684,
+        "headersMs": 34.6729,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 34.4619,
+        "headersMs": 34.7475,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.4193,
+        "headersMs": 34.4381,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 34.913,
+        "headersMs": 33.918200000000006,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 34.5038,
+        "headersMs": 33.7497,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.179500000000004,
+        "headersMs": 34.3633,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 34.8983,
+        "headersMs": 34.5994,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 36.7898,
+        "headersMs": 34.338899999999995,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.795500000000004,
+        "headersMs": 34.951,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.560500000000005,
+        "headersMs": 34.427,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.4191,
+        "headersMs": 34.5602,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.1582,
+        "headersMs": 34.1703,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.5942,
+        "headersMs": 35.088300000000004,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.244699999999995,
+        "headersMs": 34.586600000000004,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 34.261100000000006,
+        "headersMs": 33.427,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.0361,
+        "headersMs": 33.7218,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 34.0041,
+        "headersMs": 34.2205,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.131,
+        "headersMs": 34.5197,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.3308,
+        "headersMs": 34.3771,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 35.7954,
+        "headersMs": 34.3213,
+        "sessions": 192
+      }
+    ]
+  },
+  "after": {
+    "enumerationMs": {
+      "p50": 11.8397,
+      "p95": 12.6359
+    },
+    "headersMs": {
+      "p50": 9.9974,
+      "p95": 11.5068
+    },
+    "samples": [
+      {
+        "enumerationMs": 12.0659,
+        "headersMs": 9.9331,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.863900000000001,
+        "headersMs": 9.9974,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 12.1634,
+        "headersMs": 9.6067,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.472,
+        "headersMs": 10.5868,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.5198,
+        "headersMs": 9.5705,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.8397,
+        "headersMs": 9.599,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.5734,
+        "headersMs": 11.5068,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.8865,
+        "headersMs": 9.8986,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 13.1673,
+        "headersMs": 9.8551,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.606200000000001,
+        "headersMs": 10.3582,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.317499999999999,
+        "headersMs": 11.9298,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.952300000000001,
+        "headersMs": 9.7766,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 12.6359,
+        "headersMs": 10.7519,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.6883,
+        "headersMs": 10.0772,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.7988,
+        "headersMs": 9.7256,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 12.0251,
+        "headersMs": 9.9405,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 12.2572,
+        "headersMs": 10.4012,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.6852,
+        "headersMs": 10.7849,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.7807,
+        "headersMs": 9.7107,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 12.1498,
+        "headersMs": 10.2706,
+        "sessions": 192
+      },
+      {
+        "enumerationMs": 11.716199999999999,
+        "headersMs": 10.3017,
+        "sessions": 192
+      }
+    ]
+  }
+}

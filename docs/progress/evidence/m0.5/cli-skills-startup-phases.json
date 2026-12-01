@@ -1,0 +1,1631 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "0ce8da151259592065c9027b65ddb0097b82b09188eea467e96c2bb81eca69d3",
+  "trials": 21,
+  "warmups": 2,
+  "priorTurns": 0,
+  "pauseMs": 125,
+  "summary": {
+    "skill": {
+      "elapsedMs": {
+        "p50": 780.3522000000012,
+        "p95": 1041.0227000000014
+      },
+      "firstStepMs": {
+        "p50": 196,
+        "p95": 352
+      },
+      "firstCallMs": {
+        "p50": 537,
+        "p95": 915
+      },
+      "tools": {
+        "skill": [
+          {
+            "p50": 10,
+            "p95": 43
+          },
+          {
+            "p50": 11,
+            "p95": 24
+          }
+        ],
+        "read": [
+          {
+            "p50": 5,
+            "p95": 10
+          },
+          {
+            "p50": 5,
+            "p95": 10
+          }
+        ]
+      },
+      "skillActivation": {
+        "activateMs": {
+          "p50": 216.48329999999999,
+          "p95": 335.7121
+        },
+        "connectMs": {
+          "p50": 86.6237,
+          "p95": 213.0496
+        }
+      },
+      "skillPluginActivation": {
+        "importsMs": {
+          "p50": 203.9825,
+          "p95": 315.6488
+        },
+        "mountMs": {
+          "p50": 8.71240000000006,
+          "p95": 13.316100000000006
+        }
+      },
+      "cpuMs": {
+        "p50": 640.625,
+        "p95": 890.625
+      },
+      "peakCommitBytes": {
+        "p50": 45109248,
+        "p95": 45568000
+      }
+    },
+    "combined": {
+      "elapsedMs": {
+        "p50": 882.8357000000015,
+        "p95": 1088.574199999999
+      },
+      "firstStepMs": {
+        "p50": 198,
+        "p95": 309
+      },
+      "firstCallMs": {
+        "p50": 616,
+        "p95": 816
+      },
+      "tools": {
+        "working_directory": [
+          {
+            "p50": 3,
+            "p95": 7
+          },
+          {
+            "p50": 3,
+            "p95": 8
+          }
+        ],
+        "skill": [
+          {
+            "p50": 10,
+            "p95": 43
+          },
+          {
+            "p50": 7,
+            "p95": 22
+          }
+        ],
+        "read": [
+          {
+            "p50": 4,
+            "p95": 9
+          },
+          {
+            "p50": 4,
+            "p95": 10
+          }
+        ]
+      },
+      "skillActivation": {
+        "activateMs": {
+          "p50": 217.25900000000001,
+          "p95": 254.10909999999998
+        },
+        "connectMs": {
+          "p50": 114.1562,
+          "p95": 198.7701
+        }
+      },
+      "skillPluginActivation": {
+        "importsMs": {
+          "p50": 203.9964,
+          "p95": 238.03219999999993
+        },
+        "mountMs": {
+          "p50": 8.790099999999995,
+          "p95": 10.124600000000044
+        }
+      },
+      "cpuMs": {
+        "p50": 703.125,
+        "p95": 1031.25
+      },
+      "peakCommitBytes": {
+        "p50": 45289472,
+        "p95": 45830144
+      }
+    }
+  },
+  "samples": {
+    "skill": [
+      {
+        "elapsedMs": 779.3257999999996,
+        "firstStepMs": 283,
+        "firstCallMs": 666,
+        "toolMs": {
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 216.45839999999998,
+          "connectMs": 90.822
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.47639999999996,
+          "mountMs": 8.591900000000066
+        },
+        "tree": {
+          "kernelCpuMs": 265.625,
+          "otherBytes": 143524,
+          "peakCommitBytes": 45248512,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 328.125,
+          "writeBytes": 49887
+        }
+      },
+      {
+        "elapsedMs": 518.6935000000003,
+        "firstStepMs": 66,
+        "firstCallMs": 421,
+        "toolMs": {
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            2,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 224.6441,
+          "connectMs": 86.4152
+        },
+        "skillPluginActivation": {
+          "importsMs": 212.06750000000002,
+          "mountMs": 8.679099999999977
+        },
+        "tree": {
+          "kernelCpuMs": 312.5,
+          "otherBytes": 143524,
+          "peakCommitBytes": 45817856,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 140.625,
+          "writeBytes": 49887
+        }
+      },
+      {
+        "elapsedMs": 581.4363000000003,
+        "firstStepMs": 141,
+        "firstCallMs": 483,
+        "toolMs": {
+          "skill": [
+            9,
+            7
+          ],
+          "read": [
+            2,
+            4
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 219.9168,
+          "connectMs": 90.70830000000001
+        },
+        "skillPluginActivation": {
+          "importsMs": 206.32569999999998,
+          "mountMs": 8.827600000000018
+        },
+        "tree": {
+          "kernelCpuMs": 359.375,
+          "otherBytes": 143524,
+          "peakCommitBytes": 45568000,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 78.125,
+          "writeBytes": 49899
+        }
+      },
+      {
+        "elapsedMs": 775.5084999999999,
+        "firstStepMs": 143,
+        "firstCallMs": 487,
+        "toolMs": {
+          "skill": [
+            10,
+            22
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 225.1226,
+          "connectMs": 85.1836
+        },
+        "skillPluginActivation": {
+          "importsMs": 211.97050000000002,
+          "mountMs": 8.699899999999985
+        },
+        "tree": {
+          "kernelCpuMs": 406.25,
+          "otherBytes": 143574,
+          "peakCommitBytes": 45424640,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 296.875,
+          "writeBytes": 49883
+        }
+      },
+      {
+        "elapsedMs": 834.0584999999992,
+        "firstStepMs": 233,
+        "firstCallMs": 565,
+        "toolMs": {
+          "skill": [
+            9,
+            7
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.9564,
+          "connectMs": 85.25580000000001
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.43040000000002,
+          "mountMs": 8.81299999999996
+        },
+        "tree": {
+          "kernelCpuMs": 343.75,
+          "otherBytes": 143592,
+          "peakCommitBytes": 45494272,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 312.5,
+          "writeBytes": 49894
+        }
+      },
+      {
+        "elapsedMs": 821.7264999999989,
+        "firstStepMs": 176,
+        "firstCallMs": 518,
+        "toolMs": {
+          "skill": [
+            43,
+            22
+          ],
+          "read": [
+            9,
+            7
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.6017,
+          "connectMs": 83.9828
+        },
+        "skillPluginActivation": {
+          "importsMs": 202.5412,
+          "mountMs": 8.467700000000008
+        },
+        "tree": {
+          "kernelCpuMs": 406.25,
+          "otherBytes": 143592,
+          "peakCommitBytes": 44900352,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 218.75,
+          "writeBytes": 49869
+        }
+      },
+      {
+        "elapsedMs": 854.4426999999996,
+        "firstStepMs": 196,
+        "firstCallMs": 537,
+        "toolMs": {
+          "skill": [
+            9,
+            23
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.1517,
+          "connectMs": 83.8372
+        },
+        "skillPluginActivation": {
+          "importsMs": 202.1183,
+          "mountMs": 8.542999999999978
+        },
+        "tree": {
+          "kernelCpuMs": 343.75,
+          "otherBytes": 143592,
+          "peakCommitBytes": 45015040,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 296.875,
+          "writeBytes": 49880
+        }
+      },
+      {
+        "elapsedMs": 780.3522000000012,
+        "firstStepMs": 203,
+        "firstCallMs": 544,
+        "toolMs": {
+          "skill": [
+            9,
+            23
+          ],
+          "read": [
+            6,
+            5
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.18280000000001,
+          "connectMs": 83.6233
+        },
+        "skillPluginActivation": {
+          "importsMs": 201.77029999999993,
+          "mountMs": 9.094500000000096
+        },
+        "tree": {
+          "kernelCpuMs": 312.5,
+          "otherBytes": 143660,
+          "peakCommitBytes": 44830720,
+          "processes": 3,
+          "readBytes": 1016660,
+          "userCpuMs": 234.375,
+          "writeBytes": 49890
+        }
+      },
+      {
+        "elapsedMs": 930.0498000000007,
+        "firstStepMs": 274,
+        "firstCallMs": 616,
+        "toolMs": {
+          "skill": [
+            9,
+            21
+          ],
+          "read": [
+            10,
+            10
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 216.48329999999999,
+          "connectMs": 84.4871
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.9825,
+          "mountMs": 8.729700000000008
+        },
+        "tree": {
+          "kernelCpuMs": 312.5,
+          "otherBytes": 143696,
+          "peakCommitBytes": 44707840,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 296.875,
+          "writeBytes": 49924
+        }
+      },
+      {
+        "elapsedMs": 1001.0674999999974,
+        "firstStepMs": 332,
+        "firstCallMs": 749,
+        "toolMs": {
+          "skill": [
+            41,
+            24
+          ],
+          "read": [
+            11,
+            4
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.4698,
+          "connectMs": 124.1417
+        },
+        "skillPluginActivation": {
+          "importsMs": 202.8232,
+          "mountMs": 8.634599999999978
+        },
+        "tree": {
+          "kernelCpuMs": 468.75,
+          "otherBytes": 143696,
+          "peakCommitBytes": 45137920,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 359.375,
+          "writeBytes": 49918
+        }
+      },
+      {
+        "elapsedMs": 725.8156000000017,
+        "firstStepMs": 82,
+        "firstCallMs": 414,
+        "toolMs": {
+          "skill": [
+            39,
+            23
+          ],
+          "read": [
+            9,
+            9
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 216.358,
+          "connectMs": 83.40549999999999
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.4803,
+          "mountMs": 8.434500000000014
+        },
+        "tree": {
+          "kernelCpuMs": 421.875,
+          "otherBytes": 143628,
+          "peakCommitBytes": 44896256,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 265.625,
+          "writeBytes": 49926
+        }
+      },
+      {
+        "elapsedMs": 720.0174000000006,
+        "firstStepMs": 243,
+        "firstCallMs": 615,
+        "toolMs": {
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 224.95239999999998,
+          "connectMs": 100.99980000000001
+        },
+        "skillPluginActivation": {
+          "importsMs": 211.38250000000002,
+          "mountMs": 9.13689999999994
+        },
+        "tree": {
+          "kernelCpuMs": 328.125,
+          "otherBytes": 143628,
+          "peakCommitBytes": 44744704,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 234.375,
+          "writeBytes": 49937
+        }
+      },
+      {
+        "elapsedMs": 906.0293999999994,
+        "firstStepMs": 172,
+        "firstCallMs": 522,
+        "toolMs": {
+          "skill": [
+            43,
+            25
+          ],
+          "read": [
+            10,
+            11
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 213.8956,
+          "connectMs": 86.8062
+        },
+        "skillPluginActivation": {
+          "importsMs": 200.8188,
+          "mountMs": 8.760299999999972
+        },
+        "tree": {
+          "kernelCpuMs": 312.5,
+          "otherBytes": 143696,
+          "peakCommitBytes": 45334528,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 437.5,
+          "writeBytes": 49920
+        }
+      },
+      {
+        "elapsedMs": 585.9000999999989,
+        "firstStepMs": 135,
+        "firstCallMs": 475,
+        "toolMs": {
+          "skill": [
+            10,
+            8
+          ],
+          "read": [
+            5,
+            5
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 213.98229999999998,
+          "connectMs": 82.7999
+        },
+        "skillPluginActivation": {
+          "importsMs": 200.8478,
+          "mountMs": 8.681899999999985
+        },
+        "tree": {
+          "kernelCpuMs": 343.75,
+          "otherBytes": 143628,
+          "peakCommitBytes": 45203456,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 171.875,
+          "writeBytes": 49932
+        }
+      },
+      {
+        "elapsedMs": 760.3630000000012,
+        "firstStepMs": 169,
+        "firstCallMs": 522,
+        "toolMs": {
+          "skill": [
+            43,
+            12
+          ],
+          "read": [
+            5,
+            3
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.5428,
+          "connectMs": 87.94340000000001
+        },
+        "skillPluginActivation": {
+          "importsMs": 202.5813,
+          "mountMs": 8.542099999999976
+        },
+        "tree": {
+          "kernelCpuMs": 296.875,
+          "otherBytes": 143628,
+          "peakCommitBytes": 45109248,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 375,
+          "writeBytes": 49916
+        }
+      },
+      {
+        "elapsedMs": 873.7402000000002,
+        "firstStepMs": 207,
+        "firstCallMs": 695,
+        "toolMs": {
+          "skill": [
+            8,
+            6
+          ],
+          "read": [
+            2,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 224.2965,
+          "connectMs": 201.7051
+        },
+        "skillPluginActivation": {
+          "importsMs": 210.17860000000002,
+          "mountMs": 9.481399999999951
+        },
+        "tree": {
+          "kernelCpuMs": 453.125,
+          "otherBytes": 143628,
+          "peakCommitBytes": 45273088,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 281.25,
+          "writeBytes": 49929
+        }
+      },
+      {
+        "elapsedMs": 1041.0227000000014,
+        "firstStepMs": 283,
+        "firstCallMs": 915,
+        "toolMs": {
+          "skill": [
+            13,
+            7
+          ],
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 335.7121,
+          "connectMs": 213.0496
+        },
+        "skillPluginActivation": {
+          "importsMs": 315.6488,
+          "mountMs": 13.316100000000006
+        },
+        "tree": {
+          "kernelCpuMs": 531.25,
+          "otherBytes": 143628,
+          "peakCommitBytes": 45273088,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 359.375,
+          "writeBytes": 49911
+        }
+      },
+      {
+        "elapsedMs": 885.5275000000038,
+        "firstStepMs": 378,
+        "firstCallMs": 786,
+        "toolMs": {
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            4,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 227.6705,
+          "connectMs": 134.672
+        },
+        "skillPluginActivation": {
+          "importsMs": 213.22959999999998,
+          "mountMs": 9.228600000000029
+        },
+        "tree": {
+          "kernelCpuMs": 265.625,
+          "otherBytes": 143552,
+          "peakCommitBytes": 44961792,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 296.875,
+          "writeBytes": 49915
+        }
+      },
+      {
+        "elapsedMs": 589.5631999999969,
+        "firstStepMs": 64,
+        "firstCallMs": 398,
+        "toolMs": {
+          "skill": [
+            10,
+            5
+          ],
+          "read": [
+            2,
+            8
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 218.5396,
+          "connectMs": 83.53869999999999
+        },
+        "skillPluginActivation": {
+          "importsMs": 205.75010000000003,
+          "mountMs": 8.524099999999947
+        },
+        "tree": {
+          "kernelCpuMs": 390.625,
+          "otherBytes": 143628,
+          "peakCommitBytes": 44826624,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 187.5,
+          "writeBytes": 49928
+        }
+      },
+      {
+        "elapsedMs": 1909.479999999996,
+        "firstStepMs": 352,
+        "firstCallMs": 1763,
+        "toolMs": {
+          "skill": [
+            17,
+            11
+          ],
+          "read": [
+            4,
+            5
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 841.9231000000001,
+          "connectMs": 459.3829
+        },
+        "skillPluginActivation": {
+          "importsMs": 777.2897,
+          "mountMs": 39.64489999999989
+        },
+        "tree": {
+          "kernelCpuMs": 937.5,
+          "otherBytes": 143560,
+          "peakCommitBytes": 44744704,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 781.25,
+          "writeBytes": 49919
+        }
+      },
+      {
+        "elapsedMs": 681.2288000000044,
+        "firstStepMs": 67,
+        "firstCallMs": 403,
+        "toolMs": {
+          "skill": [
+            10,
+            22
+          ],
+          "read": [
+            9,
+            7
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 218.2867,
+          "connectMs": 86.6237
+        },
+        "skillPluginActivation": {
+          "importsMs": 205.22549999999995,
+          "mountMs": 8.71240000000006
+        },
+        "tree": {
+          "kernelCpuMs": 437.5,
+          "otherBytes": 143628,
+          "peakCommitBytes": 44212224,
+          "processes": 3,
+          "readBytes": 1016668,
+          "userCpuMs": 234.375,
+          "writeBytes": 49928
+        }
+      }
+    ],
+    "combined": [
+      {
+        "elapsedMs": 879.4303,
+        "firstStepMs": 309,
+        "firstCallMs": 740,
+        "toolMs": {
+          "working_directory": [
+            3,
+            3
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            4,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 221.17129999999997,
+          "connectMs": 137.71249999999998
+        },
+        "skillPluginActivation": {
+          "importsMs": 206.9862,
+          "mountMs": 8.745000000000005
+        },
+        "tree": {
+          "kernelCpuMs": 437.5,
+          "otherBytes": 203000,
+          "peakCommitBytes": 45223936,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 234.375,
+          "writeBytes": 64393
+        }
+      },
+      {
+        "elapsedMs": 560.9156000000003,
+        "firstStepMs": 71,
+        "firstCallMs": 423,
+        "toolMs": {
+          "working_directory": [
+            3,
+            3
+          ],
+          "skill": [
+            9,
+            7
+          ],
+          "read": [
+            4,
+            3
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 224.9674,
+          "connectMs": 91.0038
+        },
+        "skillPluginActivation": {
+          "importsMs": 211.2242,
+          "mountMs": 9.065499999999986
+        },
+        "tree": {
+          "kernelCpuMs": 265.625,
+          "otherBytes": 202940,
+          "peakCommitBytes": 45830144,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 218.75,
+          "writeBytes": 64377
+        }
+      },
+      {
+        "elapsedMs": 1088.574199999999,
+        "firstStepMs": 167,
+        "firstCallMs": 587,
+        "toolMs": {
+          "working_directory": [
+            8,
+            7
+          ],
+          "skill": [
+            42,
+            22
+          ],
+          "read": [
+            9,
+            8
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.9941,
+          "connectMs": 142.56730000000002
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.6922,
+          "mountMs": 8.475099999999998
+        },
+        "tree": {
+          "kernelCpuMs": 625,
+          "otherBytes": 203058,
+          "peakCommitBytes": 45264896,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 453.125,
+          "writeBytes": 64398
+        }
+      },
+      {
+        "elapsedMs": 936.7671999999984,
+        "firstStepMs": 136,
+        "firstCallMs": 475,
+        "toolMs": {
+          "working_directory": [
+            2,
+            3
+          ],
+          "skill": [
+            40,
+            28
+          ],
+          "read": [
+            10,
+            8
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 219.2595,
+          "connectMs": 85.7443
+        },
+        "skillPluginActivation": {
+          "importsMs": 205.9579,
+          "mountMs": 8.5719
+        },
+        "tree": {
+          "kernelCpuMs": 562.5,
+          "otherBytes": 202940,
+          "peakCommitBytes": 45346816,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 296.875,
+          "writeBytes": 64366
+        }
+      },
+      {
+        "elapsedMs": 882.8357000000015,
+        "firstStepMs": 119,
+        "firstCallMs": 467,
+        "toolMs": {
+          "working_directory": [
+            7,
+            7
+          ],
+          "skill": [
+            41,
+            9
+          ],
+          "read": [
+            4,
+            8
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.7579,
+          "connectMs": 85.2714
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.24169999999998,
+          "mountMs": 8.420900000000046
+        },
+        "tree": {
+          "kernelCpuMs": 515.625,
+          "otherBytes": 202940,
+          "peakCommitBytes": 45113344,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 234.375,
+          "writeBytes": 64396
+        }
+      },
+      {
+        "elapsedMs": 843.1453999999994,
+        "firstStepMs": 142,
+        "firstCallMs": 485,
+        "toolMs": {
+          "working_directory": [
+            3,
+            3
+          ],
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            9,
+            10
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 214.5529,
+          "connectMs": 83.3767
+        },
+        "skillPluginActivation": {
+          "importsMs": 201.57260000000002,
+          "mountMs": 8.42089999999996
+        },
+        "tree": {
+          "kernelCpuMs": 437.5,
+          "otherBytes": 203000,
+          "peakCommitBytes": 45416448,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 359.375,
+          "writeBytes": 64386
+        }
+      },
+      {
+        "elapsedMs": 619.220800000001,
+        "firstStepMs": 131,
+        "firstCallMs": 478,
+        "toolMs": {
+          "working_directory": [
+            3,
+            4
+          ],
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            4,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.8849,
+          "connectMs": 86.01209999999999
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.3365,
+          "mountMs": 8.790099999999995
+        },
+        "tree": {
+          "kernelCpuMs": 296.875,
+          "otherBytes": 203076,
+          "peakCommitBytes": 45338624,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 171.875,
+          "writeBytes": 64397
+        }
+      },
+      {
+        "elapsedMs": 943.8574999999983,
+        "firstStepMs": 283,
+        "firstCallMs": 802,
+        "toolMs": {
+          "working_directory": [
+            3,
+            4
+          ],
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            4,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 220.2431,
+          "connectMs": 200.9868
+        },
+        "skillPluginActivation": {
+          "importsMs": 206.07520000000005,
+          "mountMs": 8.765499999999946
+        },
+        "tree": {
+          "kernelCpuMs": 531.25,
+          "otherBytes": 203008,
+          "peakCommitBytes": 45068288,
+          "processes": 3,
+          "readBytes": 1024695,
+          "userCpuMs": 203.125,
+          "writeBytes": 64397
+        }
+      },
+      {
+        "elapsedMs": 806.8636000000006,
+        "firstStepMs": 280,
+        "firstCallMs": 665,
+        "toolMs": {
+          "working_directory": [
+            3,
+            4
+          ],
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 216.2596,
+          "connectMs": 85.3835
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.0935,
+          "mountMs": 8.73139999999998
+        },
+        "tree": {
+          "kernelCpuMs": 437.5,
+          "otherBytes": 203112,
+          "peakCommitBytes": 45039616,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 250,
+          "writeBytes": 64445
+        }
+      },
+      {
+        "elapsedMs": 818.2055999999975,
+        "firstStepMs": 271,
+        "firstCallMs": 679,
+        "toolMs": {
+          "working_directory": [
+            2,
+            3
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            4,
+            3
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 217.25900000000001,
+          "connectMs": 132.667
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.6223,
+          "mountMs": 8.996299999999962
+        },
+        "tree": {
+          "kernelCpuMs": 343.75,
+          "otherBytes": 203036,
+          "peakCommitBytes": 45760512,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 265.625,
+          "writeBytes": 64442
+        }
+      },
+      {
+        "elapsedMs": 1145.0663999999997,
+        "firstStepMs": 218,
+        "firstCallMs": 712,
+        "toolMs": {
+          "working_directory": [
+            7,
+            7
+          ],
+          "skill": [
+            43,
+            17
+          ],
+          "read": [
+            8,
+            7
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.60090000000002,
+          "connectMs": 191.2593
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.0668,
+          "mountMs": 8.800700000000006
+        },
+        "tree": {
+          "kernelCpuMs": 640.625,
+          "otherBytes": 203162,
+          "peakCommitBytes": 45813760,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 390.625,
+          "writeBytes": 64438
+        }
+      },
+      {
+        "elapsedMs": 850.6260000000002,
+        "firstStepMs": 198,
+        "firstCallMs": 531,
+        "toolMs": {
+          "working_directory": [
+            2,
+            7
+          ],
+          "skill": [
+            34,
+            12
+          ],
+          "read": [
+            5,
+            5
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 214.76069999999999,
+          "connectMs": 82.9646
+        },
+        "skillPluginActivation": {
+          "importsMs": 201.0511,
+          "mountMs": 9.029699999999991
+        },
+        "tree": {
+          "kernelCpuMs": 281.25,
+          "otherBytes": 202976,
+          "peakCommitBytes": 45580288,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 421.875,
+          "writeBytes": 64440
+        }
+      },
+      {
+        "elapsedMs": 656.7322000000022,
+        "firstStepMs": 139,
+        "firstCallMs": 517,
+        "toolMs": {
+          "working_directory": [
+            3,
+            3
+          ],
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 214.892,
+          "connectMs": 109.8858
+        },
+        "skillPluginActivation": {
+          "importsMs": 202.0366,
+          "mountMs": 8.409300000000002
+        },
+        "tree": {
+          "kernelCpuMs": 281.25,
+          "otherBytes": 203044,
+          "peakCommitBytes": 45670400,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 265.625,
+          "writeBytes": 64439
+        }
+      },
+      {
+        "elapsedMs": 1054.9844999999987,
+        "firstStepMs": 259,
+        "firstCallMs": 680,
+        "toolMs": {
+          "working_directory": [
+            6,
+            9
+          ],
+          "skill": [
+            47,
+            14
+          ],
+          "read": [
+            6,
+            5
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 226.0852,
+          "connectMs": 133.5386
+        },
+        "skillPluginActivation": {
+          "importsMs": 210.75280000000004,
+          "mountMs": 9.297099999999944
+        },
+        "tree": {
+          "kernelCpuMs": 531.25,
+          "otherBytes": 203044,
+          "peakCommitBytes": 44789760,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 453.125,
+          "writeBytes": 64438
+        }
+      },
+      {
+        "elapsedMs": 958.9527999999991,
+        "firstStepMs": 286,
+        "firstCallMs": 816,
+        "toolMs": {
+          "working_directory": [
+            3,
+            3
+          ],
+          "skill": [
+            10,
+            7
+          ],
+          "read": [
+            4,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 255.52399999999997,
+          "connectMs": 198.7701
+        },
+        "skillPluginActivation": {
+          "importsMs": 238.94579999999996,
+          "mountMs": 10.124600000000044
+        },
+        "tree": {
+          "kernelCpuMs": 437.5,
+          "otherBytes": 203036,
+          "peakCommitBytes": 45744128,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 265.625,
+          "writeBytes": 64445
+        }
+      },
+      {
+        "elapsedMs": 897.2235999999975,
+        "firstStepMs": 306,
+        "firstCallMs": 712,
+        "toolMs": {
+          "working_directory": [
+            2,
+            3
+          ],
+          "skill": [
+            14,
+            8
+          ],
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 217.2192,
+          "connectMs": 114.1562
+        },
+        "skillPluginActivation": {
+          "importsMs": 203.9964,
+          "mountMs": 8.594300000000004
+        },
+        "tree": {
+          "kernelCpuMs": 421.875,
+          "otherBytes": 203044,
+          "peakCommitBytes": 45174784,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 171.875,
+          "writeBytes": 64436
+        }
+      },
+      {
+        "elapsedMs": 959.2583999999988,
+        "firstStepMs": 250,
+        "firstCallMs": 640,
+        "toolMs": {
+          "working_directory": [
+            3,
+            3
+          ],
+          "skill": [
+            10,
+            5
+          ],
+          "read": [
+            2,
+            10
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 215.2346,
+          "connectMs": 111.0048
+        },
+        "skillPluginActivation": {
+          "importsMs": 201.74299999999997,
+          "mountMs": 8.799200000000042
+        },
+        "tree": {
+          "kernelCpuMs": 484.375,
+          "otherBytes": 203044,
+          "peakCommitBytes": 44920832,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 281.25,
+          "writeBytes": 64449
+        }
+      },
+      {
+        "elapsedMs": 684.397100000002,
+        "firstStepMs": 182,
+        "firstCallMs": 537,
+        "toolMs": {
+          "working_directory": [
+            5,
+            3
+          ],
+          "skill": [
+            12,
+            5
+          ],
+          "read": [
+            3,
+            4
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 228.4346,
+          "connectMs": 86.5747
+        },
+        "skillPluginActivation": {
+          "importsMs": 215.46379999999996,
+          "mountMs": 8.86360000000002
+        },
+        "tree": {
+          "kernelCpuMs": 296.875,
+          "otherBytes": 203112,
+          "peakCommitBytes": 45289472,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 296.875,
+          "writeBytes": 64459
+        }
+      },
+      {
+        "elapsedMs": 988.5080000000016,
+        "firstStepMs": 334,
+        "firstCallMs": 846,
+        "toolMs": {
+          "working_directory": [
+            3,
+            2
+          ],
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 254.10909999999998,
+          "connectMs": 140.4809
+        },
+        "skillPluginActivation": {
+          "importsMs": 238.03219999999993,
+          "mountMs": 10.285000000000082
+        },
+        "tree": {
+          "kernelCpuMs": 515.625,
+          "otherBytes": 203112,
+          "peakCommitBytes": 45101056,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 250,
+          "writeBytes": 64466
+        }
+      },
+      {
+        "elapsedMs": 1058.3887999999934,
+        "firstStepMs": 183,
+        "firstCallMs": 584,
+        "toolMs": {
+          "working_directory": [
+            7,
+            8
+          ],
+          "skill": [
+            42,
+            22
+          ],
+          "read": [
+            9,
+            6
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 217.3448,
+          "connectMs": 119.7139
+        },
+        "skillPluginActivation": {
+          "importsMs": 204.03610000000003,
+          "mountMs": 8.50959999999995
+        },
+        "tree": {
+          "kernelCpuMs": 593.75,
+          "otherBytes": 203112,
+          "peakCommitBytes": 45236224,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 250,
+          "writeBytes": 64445
+        }
+      },
+      {
+        "elapsedMs": 756.9182999999975,
+        "firstStepMs": 181,
+        "firstCallMs": 616,
+        "toolMs": {
+          "working_directory": [
+            2,
+            3
+          ],
+          "skill": [
+            11,
+            7
+          ],
+          "read": [
+            4,
+            2
+          ]
+        },
+        "workers": 1,
+        "skillActivation": {
+          "activateMs": 228.9036,
+          "connectMs": 140.5197
+        },
+        "skillPluginActivation": {
+          "importsMs": 214.06800000000004,
+          "mountMs": 9.22079999999994
+        },
+        "tree": {
+          "kernelCpuMs": 265.625,
+          "otherBytes": 203044,
+          "peakCommitBytes": 45916160,
+          "processes": 3,
+          "readBytes": 1024705,
+          "userCpuMs": 375,
+          "writeBytes": 64441
+        }
+      }
+    ]
+  }
+}

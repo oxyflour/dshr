@@ -1,0 +1,323 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "wallClock": "process launch to exit, including session persistence",
+  "workload": {
+    "warmups": 0,
+    "trials": 1,
+    "freshDataDirectoryPerProcess": false,
+    "initializedDshProfile": true,
+    "seededDirectoryPerProcess": true,
+    "priorTurns": 4500,
+    "priorEvents": 27001,
+    "seedZstandardBytes": 368748,
+    "originalEventsAndRequestHistoryVerified": true,
+    "tools": 1,
+    "sameToolUsed": "todo_write",
+    "todoBackend": "dsh",
+    "toolCallAndResultVerified": true,
+    "fixedAnswerVerified": true,
+    "sameHttpMessagesFixture": true,
+    "bothLogsVerified": true,
+    "logicalLogsRead": 2,
+    "initialSetupMs": 7188.7426,
+    "modelRequestJsonEqual": true
+  },
+  "paths": {
+    "control": "control build of the Rust CLI with the same workload",
+    "rust": "Rust Core with dsh todo tool, WinHTTP Messages over same endpoint"
+  },
+  "comparableFeatureSet": true,
+  "rustToolPhaseSummary": {
+    "connectMs": {
+      "p50": 283.3862,
+      "p95": 283.3862
+    },
+    "hostCommitMs": {
+      "p50": 12.1219,
+      "p95": 12.1219
+    },
+    "hostSnapshotMs": {
+      "p50": 49.361200000000004,
+      "p95": 49.361200000000004
+    },
+    "flushMs": {
+      "p50": 12.807800000000045,
+      "p95": 12.807800000000045
+    },
+    "historyIngestMs": {
+      "p50": 8.838099999999997,
+      "p95": 8.838099999999997
+    },
+    "historyRestoreMs": {
+      "p50": 25.95150000000001,
+      "p95": 25.95150000000001
+    },
+    "toolMs": {
+      "p50": 5.3916999999999575,
+      "p95": 5.3916999999999575
+    },
+    "totalMs": {
+      "p50": 53.357500000000016,
+      "p95": 53.357500000000016
+    },
+    "transportAndEncodingMs": {
+      "p50": 156.3787,
+      "p95": 156.3787
+    }
+  },
+  "controlToolPhaseSummary": {
+    "connectMs": {
+      "p50": 272.89799999999997,
+      "p95": 272.89799999999997
+    },
+    "hostCommitMs": {
+      "p50": 12.2592,
+      "p95": 12.2592
+    },
+    "hostSnapshotMs": {
+      "p50": 46.4186,
+      "p95": 46.4186
+    },
+    "flushMs": {
+      "p50": 14.098100000000043,
+      "p95": 14.098100000000043
+    },
+    "historyIngestMs": {
+      "p50": 9.009000000000016,
+      "p95": 9.009000000000016
+    },
+    "historyRestoreMs": {
+      "p50": 25.79230000000001,
+      "p95": 25.79230000000001
+    },
+    "toolMs": {
+      "p50": 6.582599999999957,
+      "p95": 6.582599999999957
+    },
+    "totalMs": {
+      "p50": 57.325199999999995,
+      "p95": 57.325199999999995
+    },
+    "transportAndEncodingMs": {
+      "p50": 200.5804,
+      "p95": 200.5804
+    }
+  },
+  "resourceSummary": {
+    "scope": "Windows Job Object from prior to process resume through complete process-tree exit; IPC from complete Rust/Node frames",
+    "control": {
+      "kernelCpuMs": {
+        "p50": 359.375,
+        "p95": 359.375
+      },
+      "otherBytes": {
+        "p50": 102944,
+        "p95": 102944
+      },
+      "peakCommitBytes": {
+        "p50": 308998144,
+        "p95": 308998144
+      },
+      "processes": {
+        "p50": 3,
+        "p95": 3
+      },
+      "readBytes": {
+        "p50": 11820117,
+        "p95": 11820117
+      },
+      "userCpuMs": {
+        "p50": 609.375,
+        "p95": 609.375
+      },
+      "writeBytes": {
+        "p50": 9962283,
+        "p95": 9962283
+      }
+    },
+    "rust": {
+      "kernelCpuMs": {
+        "p50": 296.875,
+        "p95": 296.875
+      },
+      "otherBytes": {
+        "p50": 102818,
+        "p95": 102818
+      },
+      "peakCommitBytes": {
+        "p50": 239394816,
+        "p95": 239394816
+      },
+      "processes": {
+        "p50": 3,
+        "p95": 3
+      },
+      "readBytes": {
+        "p50": 11820118,
+        "p95": 11820118
+      },
+      "userCpuMs": {
+        "p50": 625,
+        "p95": 625
+      },
+      "writeBytes": {
+        "p50": 9962297,
+        "p95": 9962297
+      }
+    },
+    "rustNodeIpc": {
+      "workers": {
+        "p50": 1,
+        "p95": 1
+      },
+      "sentBytes": {
+        "p50": 9956661,
+        "p95": 9956661
+      },
+      "receivedBytes": {
+        "p50": 3076,
+        "p95": 3076
+      },
+      "sentFrames": {
+        "p50": 25,
+        "p95": 25
+      },
+      "receivedFrames": {
+        "p50": 25,
+        "p95": 25
+      }
+    },
+    "controlNodeIpc": {
+      "workers": {
+        "p50": 1,
+        "p95": 1
+      },
+      "sentBytes": {
+        "p50": 9956661,
+        "p95": 9956661
+      },
+      "receivedBytes": {
+        "p50": 3075,
+        "p95": 3075
+      },
+      "sentFrames": {
+        "p50": 25,
+        "p95": 25
+      },
+      "receivedFrames": {
+        "p50": 25,
+        "p95": 25
+      }
+    }
+  },
+  "mediansMs": {
+    "control": 1150.6140999999989,
+    "rust": 959.9812999999995,
+    "controlFirstStdout": 1086.9840000000004,
+    "rustFirstStdout": 895.6810999999998,
+    "controlToolRoundTrip": 705.6423999999988,
+    "rustToolRoundTrip": 656.1786999999986,
+    "controlFirstToolEvent": 949,
+    "rustFirstToolEvent": 810,
+    "controlFirstToolCall": 580,
+    "rustFirstToolCall": 545,
+    "controlFirstRequest": 293.4874,
+    "rustFirstRequest": 174.91790000000037
+  },
+  "p95Ms": {
+    "control": 1150.6140999999989,
+    "rust": 959.9812999999995,
+    "controlFirstStdout": 1086.9840000000004,
+    "rustFirstStdout": 895.6810999999998,
+    "controlToolRoundTrip": 705.6423999999988,
+    "rustToolRoundTrip": 656.1786999999986,
+    "controlFirstToolEvent": 949,
+    "rustFirstToolEvent": 810,
+    "controlFirstToolCall": 580,
+    "rustFirstToolCall": 545,
+    "controlFirstRequest": 293.4874,
+    "rustFirstRequest": 174.91790000000037
+  },
+  "samples": [
+    {
+      "controlMs": 1150.6140999999989,
+      "rustMs": 959.9812999999995,
+      "controlFirstStdoutMs": 1086.9840000000004,
+      "rustFirstStdoutMs": 895.6810999999998,
+      "controlFirstRequestMs": 293.4874,
+      "rustFirstRequestMs": 174.91790000000037,
+      "controlToolRoundTripMs": 705.6423999999988,
+      "rustToolRoundTripMs": 656.1786999999986,
+      "controlFirstToolEventMs": 949,
+      "rustFirstToolEventMs": 810,
+      "controlFirstToolCallMs": 580,
+      "rustFirstToolCallMs": 545,
+      "controlFirstRequestBytes": 6173500,
+      "rustFirstRequestBytes": 6173500,
+      "controlProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "rustToolPhases": {
+        "connectMs": 283.3862,
+        "hostCommitMs": 12.1219,
+        "hostSnapshotMs": 49.361200000000004,
+        "flushMs": 12.807800000000045,
+        "historyIngestMs": 8.838099999999997,
+        "historyRestoreMs": 25.95150000000001,
+        "toolMs": 5.3916999999999575,
+        "totalMs": 53.357500000000016,
+        "transportAndEncodingMs": 156.3787
+      },
+      "controlToolPhases": {
+        "connectMs": 272.89799999999997,
+        "hostCommitMs": 12.2592,
+        "hostSnapshotMs": 46.4186,
+        "flushMs": 14.098100000000043,
+        "historyIngestMs": 9.009000000000016,
+        "historyRestoreMs": 25.79230000000001,
+        "toolMs": 6.582599999999957,
+        "totalMs": 57.325199999999995,
+        "transportAndEncodingMs": 200.5804
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 359.375,
+        "otherBytes": 102944,
+        "peakCommitBytes": 308998144,
+        "processes": 3,
+        "readBytes": 11820117,
+        "userCpuMs": 609.375,
+        "writeBytes": 9962283
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 296.875,
+        "otherBytes": 102818,
+        "peakCommitBytes": 239394816,
+        "processes": 3,
+        "readBytes": 11820118,
+        "userCpuMs": 625,
+        "writeBytes": 9962297
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 9956661,
+        "receivedBytes": 3076,
+        "sentFrames": 25,
+        "receivedFrames": 25
+      },
+      "controlNodeIpc": {
+        "workers": 1,
+        "sentBytes": 9956661,
+        "receivedBytes": 3075,
+        "sentFrames": 25,
+        "receivedFrames": 25
+      }
+    }
+  ],
+  "controlCliSha256": "CC104354D0C51C4AADD3B46466B78F9822399EB270F3C8C84C132DBF42FE91D3",
+  "candidateCliSha256": "E7D0FD7C4F00ED34DC06FF7A56BFBC18151029F2F9D4521B93391CBCE8AA85A4"
+}

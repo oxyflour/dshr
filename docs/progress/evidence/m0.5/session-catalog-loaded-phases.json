@@ -1,0 +1,225 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "windows": "10.0.26200.0",
+  "workspaces": 8,
+  "sessions": 768,
+  "maxReaders": 4,
+  "warmups": 2,
+  "trials": 21,
+  "modes": {
+    "none": [
+      {
+        "enumerationMs": 24.9902,
+        "headersMs": 23.7823,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.447400000000002,
+        "headersMs": 23.0559,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.502,
+        "headersMs": 23.537499999999998,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.2192,
+        "headersMs": 25.0999,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.3779,
+        "headersMs": 23.2962,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.7608,
+        "headersMs": 22.4174,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.8263,
+        "headersMs": 23.9034,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.726499999999998,
+        "headersMs": 22.289199999999997,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.7362,
+        "headersMs": 22.2969,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.5444,
+        "headersMs": 22.7664,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.5318,
+        "headersMs": 25.406299999999998,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 25.541,
+        "headersMs": 22.6258,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.8344,
+        "headersMs": 22.8616,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.1444,
+        "headersMs": 23.3321,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.3118,
+        "headersMs": 22.9384,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.215899999999998,
+        "headersMs": 23.348,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.7118,
+        "headersMs": 22.9186,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 25.051299999999998,
+        "headersMs": 22.6009,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.8497,
+        "headersMs": 22.202800000000003,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.3962,
+        "headersMs": 22.4688,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.4038,
+        "headersMs": 22.7421,
+        "sessions": 768
+      }
+    ],
+    "zstd": [
+      {
+        "enumerationMs": 26.0137,
+        "headersMs": 65.2879,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.5844,
+        "headersMs": 57.0671,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.1742,
+        "headersMs": 53.3845,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.9021,
+        "headersMs": 51.1254,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.8263,
+        "headersMs": 48.019800000000004,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.5137,
+        "headersMs": 43.7766,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.3174,
+        "headersMs": 42.876200000000004,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 25.6753,
+        "headersMs": 43.3093,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.87,
+        "headersMs": 41.139500000000005,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 25.1724,
+        "headersMs": 38.8335,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 26.7375,
+        "headersMs": 39.4456,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.290200000000002,
+        "headersMs": 38.981,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.518700000000003,
+        "headersMs": 39.1788,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.648400000000002,
+        "headersMs": 39.4255,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.2393,
+        "headersMs": 41.5521,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 25.325899999999997,
+        "headersMs": 38.3949,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 23.6657,
+        "headersMs": 38.9208,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.3647,
+        "headersMs": 40.3279,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.669,
+        "headersMs": 40.9635,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 24.185100000000002,
+        "headersMs": 40.2988,
+        "sessions": 768
+      },
+      {
+        "enumerationMs": 23.955000000000002,
+        "headersMs": 41.3191,
+        "sessions": 768
+      }
+    ]
+  }
+}

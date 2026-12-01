@@ -1,0 +1,9 @@
+{
+  "cliSha256": "3B8064966B230C9779B95DAFCFF87F7A7DB20633760E73DFE55D550CDED80F7F",
+  "model": "deepseek-flash",
+  "instructionBackend": "rust",
+  "filesystemScope": "synthetic fixture",
+  "responseMatchesWorkspaceInstruction": true,
+  "instructionPersisted": true,
+  "wallMs": 1078.0
+}

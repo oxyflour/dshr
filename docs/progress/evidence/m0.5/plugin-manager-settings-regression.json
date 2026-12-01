@@ -1,0 +1,23 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "cordis": "4.1.0",
+  "cliSha256": "1D85D59A015C2278B388E83F2C6539705D1E38F535714B276C97578E4FBD5925",
+  "scenarios": [
+    "initialized-headless",
+    "read-only-config-files",
+    "official-effective-base-and-user-values",
+    "path-edit",
+    "original-reopen",
+    "stale-revision",
+    "invalid-value-keeps-patch",
+    "command-line-override",
+    "unset-restores-inherited-value",
+    "secret-redaction-and-preservation",
+    "concurrent-writers"
+  ],
+  "values": {
+    "initial": 512,
+    "edited": 1024,
+    "inherited": 256000
+  }
+}

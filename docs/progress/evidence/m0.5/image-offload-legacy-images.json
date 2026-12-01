@@ -1,0 +1,255 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cliSha256": "12c8d64ddf68ae3cb2525271575f0b341a4226df072334c2f64dc6103365f721",
+  "requestsVerified": 31,
+  "files": 5,
+  "uniqueNormalizedObjects": 4,
+  "formats": [
+    "PNG",
+    "JPEG",
+    "WebP",
+    "GIF"
+  ],
+  "originalStoreVerifiesObjects": true,
+  "inlineBytesMatchOriginalProjection": true,
+  "originalFilesEndpointAttempts": 2,
+  "restartAndRustToHeadlessToRust": true,
+  "missingAndInvalidRejectedBeforeHttp": true,
+  "v4ProUsesTextPlaceholder": true,
+  "nativeTextPathStartsNoNode": true,
+  "pagedImage": {
+    "encodedBytes": 1051236,
+    "inlineBudgetRejectsBeforeHttp": true,
+    "originalProjectionBytesEqual": true
+  },
+  "nativeImages": {
+    "identicalFullRequests": true,
+    "noNodeOrInstallation": true,
+    "timings": {
+      "formats": {
+        "trials": 1,
+        "warmups": 0,
+        "pauseMs": 0,
+        "samples": {
+          "rust": [
+            {
+              "totalMs": 135.54320000000007,
+              "firstMs": 93.72209999999995,
+              "ipc": []
+            }
+          ],
+          "dsh": [
+            {
+              "totalMs": 316.9305999999999,
+              "firstMs": 284.5816,
+              "ipc": [
+                {
+                  "receivedBytes": 3758,
+                  "receivedFrames": 8,
+                  "sentBytes": 2826,
+                  "sentFrames": 8
+                }
+              ]
+            }
+          ]
+        },
+        "summaries": {
+          "rust": {
+            "totalMs": {
+              "p50": 135.54320000000007,
+              "p95": 135.54320000000007
+            },
+            "firstMs": {
+              "p50": 93.72209999999995,
+              "p95": 93.72209999999995
+            }
+          },
+          "dsh": {
+            "totalMs": {
+              "p50": 316.9305999999999,
+              "p95": 316.9305999999999
+            },
+            "firstMs": {
+              "p50": 284.5816,
+              "p95": 284.5816
+            }
+          }
+        }
+      },
+      "large": {
+        "trials": 1,
+        "warmups": 0,
+        "pauseMs": 0,
+        "samples": {
+          "rust": [
+            {
+              "totalMs": 116.01800000000003,
+              "firstMs": 96.93349999999919,
+              "ipc": []
+            }
+          ],
+          "dsh": [
+            {
+              "totalMs": 358.23099999999977,
+              "firstMs": 326.0496999999996,
+              "ipc": [
+                {
+                  "receivedBytes": 1052261,
+                  "receivedFrames": 8,
+                  "sentBytes": 1088,
+                  "sentFrames": 8
+                }
+              ]
+            }
+          ]
+        },
+        "summaries": {
+          "rust": {
+            "totalMs": {
+              "p50": 116.01800000000003,
+              "p95": 116.01800000000003
+            },
+            "firstMs": {
+              "p50": 96.93349999999919,
+              "p95": 96.93349999999919
+            }
+          },
+          "dsh": {
+            "totalMs": {
+              "p50": 358.23099999999977,
+              "p95": 358.23099999999977
+            },
+            "firstMs": {
+              "p50": 326.0496999999996,
+              "p95": 326.0496999999996
+            }
+          }
+        }
+      }
+    },
+    "localIntegrityAndPathVerified": true,
+    "textAndOffloadedPlaceholdersWithoutNode": true,
+    "existingCacheVariantUsesOriginal": true,
+    "resizeUsesOriginal": true,
+    "defaultResumeUsesNoNode": true
+  },
+  "nativeIngest": {
+    "nativeDefaultWithEmptyPath": true,
+    "originalStoreReadsNativeObject": true,
+    "invalidBatchPublishesNothing": true,
+    "corruptionWithCompleteHeaderRejected": true,
+    "orientedBatchUsesSameOriginalAdmission": true,
+    "corruptedDedupRejected": true,
+    "junctionRejected": true,
+    "concurrentWritersReuseObject": true,
+    "switchesOnSameObjects": true,
+    "alphaAndProgressiveIdentity": true,
+    "timings": {
+      "formats": {
+        "trials": 1,
+        "warmups": 0,
+        "pauseMs": 0,
+        "samples": {
+          "rust": [
+            {
+              "totalMs": 162.3818000000001,
+              "firstMs": 147.04230000000007,
+              "ipc": []
+            }
+          ],
+          "dsh": [
+            {
+              "totalMs": 356.2966999999999,
+              "firstMs": 325.4341000000004,
+              "ipc": [
+                {
+                  "receivedBytes": 988,
+                  "receivedFrames": 3,
+                  "sentBytes": 636,
+                  "sentFrames": 3
+                }
+              ]
+            }
+          ]
+        },
+        "summaries": {
+          "rust": {
+            "totalMs": {
+              "p50": 162.3818000000001,
+              "p95": 162.3818000000001
+            },
+            "firstMs": {
+              "p50": 147.04230000000007,
+              "p95": 147.04230000000007
+            }
+          },
+          "dsh": {
+            "totalMs": {
+              "p50": 356.2966999999999,
+              "p95": 356.2966999999999
+            },
+            "firstMs": {
+              "p50": 325.4341000000004,
+              "p95": 325.4341000000004
+            }
+          }
+        }
+      },
+      "large": {
+        "trials": 1,
+        "warmups": 0,
+        "pauseMs": 0,
+        "samples": {
+          "rust": [
+            {
+              "totalMs": 107.48919999999998,
+              "firstMs": 65.86490000000049,
+              "ipc": []
+            }
+          ],
+          "dsh": [
+            {
+              "totalMs": 345.759399999999,
+              "firstMs": 314.5722999999998,
+              "ipc": [
+                {
+                  "receivedBytes": 482,
+                  "receivedFrames": 3,
+                  "sentBytes": 382,
+                  "sentFrames": 3
+                }
+              ]
+            }
+          ]
+        },
+        "summaries": {
+          "rust": {
+            "totalMs": {
+              "p50": 107.48919999999998,
+              "p95": 107.48919999999998
+            },
+            "firstMs": {
+              "p50": 65.86490000000049,
+              "p95": 65.86490000000049
+            }
+          },
+          "dsh": {
+            "totalMs": {
+              "p50": 345.759399999999,
+              "p95": 345.759399999999
+            },
+            "firstMs": {
+              "p50": 314.5722999999998,
+              "p95": 314.5722999999998
+            }
+          }
+        }
+      }
+    },
+    "officialAndRustResume": true
+  }
+}

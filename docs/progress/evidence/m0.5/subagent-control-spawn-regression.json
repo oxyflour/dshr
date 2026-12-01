@@ -1,0 +1,69 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "9a870a21d7da86836a177ea0f82338ca071fd6450596aca41942b03d458f92f5",
+  "oneShot": {
+    "idle": {
+      "childId": "ec499ad4-22b7-4f08-bd45-a81f8f4fa2e1",
+      "notification": {
+        "form": "notice",
+        "kind": "subagent-settled",
+        "senderSessionId": "ec499ad4-22b7-4f08-bd45-a81f8f4fa2e1",
+        "stopReason": "completed",
+        "summary": "Background subagent check-child finished. It cannot receive follow-up messages."
+      },
+      "queue": "next-turn",
+      "modelRequests": {
+        "parent": 3,
+        "child": 1
+      },
+      "elapsedMs": 300.7181,
+      "firstChildRequestMs": 53.202799999999996
+    },
+    "busy": {
+      "childId": "6cbcfd14-30cf-4641-8979-a01695eaa061",
+      "notification": {
+        "form": "notice",
+        "kind": "subagent-settled",
+        "senderSessionId": "6cbcfd14-30cf-4641-8979-a01695eaa061",
+        "stopReason": "completed",
+        "summary": "Background subagent check-child finished. It cannot receive follow-up messages."
+      },
+      "queue": "next-step",
+      "modelRequests": {
+        "parent": 3,
+        "child": 1
+      },
+      "elapsedMs": 949.7084999999998,
+      "firstChildRequestMs": 21.30880000000002
+    },
+    "readOnly": {
+      "childId": "66679185-d567-4fcb-9247-bdfddcafef58",
+      "notification": {
+        "form": "notice",
+        "kind": "subagent-settled",
+        "senderSessionId": "66679185-d567-4fcb-9247-bdfddcafef58",
+        "stopReason": "completed",
+        "summary": "Background subagent check-child finished. It cannot receive follow-up messages."
+      },
+      "queue": "next-turn",
+      "modelRequests": {
+        "parent": 3,
+        "child": 2
+      },
+      "elapsedMs": 220.2256,
+      "firstChildRequestMs": 16.936500000000024
+    },
+    "nodeOffPath": true,
+    "standaloneChildTools": true,
+    "readOnlyChildWriteRejected": true,
+    "parentResumedByStock": true,
+    "deniedOutsideWorkspace": true,
+    "parentCancelTerminatesChild": true
+  }
+}

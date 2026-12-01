@@ -1,0 +1,36 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "7568cfcbc5317686e00f19a13592fd08ffa0b397d09f57e2565cfce26362119c",
+  "fixture": {
+    "width": 640,
+    "height": 480,
+    "mediaType": "image/png",
+    "bytes": 923793
+  },
+  "wire": {
+    "inline": 1232441,
+    "files": 712
+  },
+  "verified": {
+    "nativeUpload": true,
+    "explicitV1RootReuse": true,
+    "twoWayOriginalCacheInteroperability": true,
+    "restartReusesFileId": true,
+    "toolResultImages": true,
+    "nodeProjection": true,
+    "uploadFailureFallsBackInline": true,
+    "staleIdRefreshesOnce": true,
+    "keyAndEndpointScoped": true,
+    "textUsesNoFiles": true,
+    "credentialsAbsentFromIndex": true,
+    "combinedBetas": true,
+    "boundedStaleRetries": true,
+    "concurrentWinnerAndDuplicateCleanup": true,
+    "unknownIndexPreserved": true,
+    "refreshMarginTriggersUploadBeforeMessages": true,
+    "uploadTimeoutFallsBackBeforeStalledResponse": true
+  }
+}

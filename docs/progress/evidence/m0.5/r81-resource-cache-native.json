@@ -1,0 +1,207 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "c3b76e9ef302a966ee4da42b2c8c9957eb381b7b8bbec24bb73eba6f9d6ad728",
+  "trials": 1,
+  "warmups": 0,
+  "fixedLoopbackModelAndServices": true,
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "mcpResourceCache": {
+      "candidate": {
+        "elapsedMs": {
+          "p50": 118.3648,
+          "p95": 118.3648
+        },
+        "firstRequestMs": {
+          "p50": 84.23590000000002,
+          "p95": 84.23590000000002
+        },
+        "firstCallMs": {
+          "p50": 4,
+          "p95": 4
+        },
+        "secondCallMs": {
+          "p50": 2,
+          "p95": 2
+        },
+        "callsMs": [
+          {
+            "tool": "read_mcp_resource",
+            "p50": 4,
+            "p95": 4
+          },
+          {
+            "tool": "read_mcp_resource",
+            "p50": 2,
+            "p95": 2
+          }
+        ],
+        "loopbackResponseMs": {
+          "p50": 1.79789999999997,
+          "p95": 1.79789999999997
+        },
+        "firstUpstreamMs": {
+          "p50": 43.61680000000001,
+          "p95": 43.61680000000001
+        },
+        "workers": {
+          "p50": 0,
+          "p95": 0
+        },
+        "peakCommitBytes": {
+          "p50": 8314880,
+          "p95": 8314880
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "mcpResourceCache": {
+        "candidate": {
+          "elapsedMs": 118.3648,
+          "firstRequestMs": 84.23590000000002,
+          "callsMs": [
+            4,
+            2
+          ],
+          "schemaSha256": "6d5dd720fae4bbd8bf5f6c3ad29e25b86e470e972167b8f6eec29b68c127fcce",
+          "systemSha256": "d4a2829fcf5b906e67d4f627d02229b1dea9f7c0c7118b3433d37e14db607298",
+          "toolResultSha256": "f5b7a650d612cc8cd5b7d71e2ebfec7fccf68b33039407fc2b4ab16966741748",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 43.61680000000001,
+              "responseMs": 1.1049999999999898
+            },
+            {
+              "method": "initialize",
+              "ms": 47.941,
+              "responseMs": 0.16329999999999245
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 48.564700000000016,
+              "responseMs": 0.12609999999997967
+            },
+            {
+              "method": "tools/list",
+              "ms": 49.16589999999999,
+              "responseMs": 0.14080000000001291
+            },
+            {
+              "method": "resources/read",
+              "ms": 88.7971,
+              "responseMs": 0.1338000000000079
+            },
+            {
+              "method": "resources/read",
+              "ms": 94.83850000000001,
+              "responseMs": 0.12889999999998736
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 17240,
+            "peakCommitBytes": 8314880,
+            "processes": 2,
+            "readBytes": 41899,
+            "userCpuMs": 31.25,
+            "writeBytes": 6015
+          },
+          "rustShellCalls": 0,
+          "nativeMcp": true,
+          "mcpMode": "rust",
+          "contract": {
+            "tools": [
+              {
+                "name": "count_chars",
+                "description": "Count Unicode scalar values in a string.",
+                "input_schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "name": "mcp__fixture__echo",
+                "description": "Echo fixture text.",
+                "input_schema": {
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "type": "object"
+                }
+              },
+              {
+                "name": "read_mcp_resource",
+                "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+                "input_schema": {
+                  "properties": {
+                    "server": {
+                      "description": "Configured MCP server name.",
+                      "type": "string"
+                    },
+                    "uri": {
+                      "description": "Resource URI to read.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "server",
+                    "uri"
+                  ],
+                  "type": "object"
+                }
+              }
+            ],
+            "system": [
+              {
+                "type": "text",
+                "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nLocal fixture MCP instructions."
+              }
+            ],
+            "outputs": [
+              {
+                "content": [
+                  {
+                    "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"fixture://item/cache\",\"mimeType\":\"text/plain\",\"text\":\"fixture-cache-text\"}],\"ttlMs\":60000,\"cacheScope\":\"public\"}",
+                    "type": "text"
+                  }
+                ]
+              },
+              {
+                "content": [
+                  {
+                    "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"fixture://item/cache\",\"mimeType\":\"text/plain\",\"text\":\"fixture-cache-text\"}],\"ttlMs\":60000,\"cacheScope\":\"public\"}",
+                    "type": "text"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

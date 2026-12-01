@@ -1,0 +1,187 @@
+{
+  "locked": "0.2.2-rc.5",
+  "registry": "IPv4 loopback only",
+  "expected": {
+    "install": {
+      "application": "applied",
+      "changed": true,
+      "stage": "enable",
+      "bundle": "dshr-fixture-bundle",
+      "version": "1.0.0",
+      "ms": 13427.047900000001
+    },
+    "equalVersion": {
+      "application": "failed",
+      "changed": false,
+      "stage": "install",
+      "error": "invalid-spec",
+      "from": "1.0.0",
+      "to": "1.0.0",
+      "step": "check",
+      "ms": 6001.121999999999
+    },
+    "update": {
+      "application": "applied",
+      "changed": true,
+      "stage": "enable",
+      "bundle": "dshr-fixture-bundle",
+      "version": "2.0.0",
+      "from": "1.0.0",
+      "to": "2.0.0",
+      "step": "install",
+      "ms": 16853.319699999996
+    },
+    "invalidUpgrade": {
+      "application": "failed",
+      "changed": false,
+      "stage": "install",
+      "error": "operation-error",
+      "from": "2.0.0",
+      "to": "3.0.0",
+      "step": "install",
+      "restore": {
+        "application": "applied",
+        "changed": true,
+        "stage": "enable",
+        "bundle": "dshr-fixture-bundle",
+        "version": "2.0.0"
+      },
+      "ms": 19568.06889999999
+    },
+    "noHmrRemoval": {
+      "application": "failed",
+      "changed": false,
+      "stage": "remove",
+      "error": "stop-profile",
+      "ms": 3629.2592000000004
+    },
+    "remove": {
+      "application": "applied",
+      "changed": true,
+      "stage": "remove",
+      "ms": 8881.504700000005
+    }
+  },
+  "actual": {
+    "install": {
+      "application": "applied",
+      "changed": true,
+      "stage": "enable",
+      "bundle": "dshr-fixture-bundle",
+      "version": "1.0.0",
+      "ms": 14124.08170000001
+    },
+    "equalVersion": {
+      "application": "failed",
+      "changed": false,
+      "stage": "install",
+      "error": "invalid-spec",
+      "from": "1.0.0",
+      "to": "1.0.0",
+      "step": "check",
+      "ms": 11673.663000000015
+    },
+    "update": {
+      "application": "applied",
+      "changed": true,
+      "stage": "enable",
+      "bundle": "dshr-fixture-bundle",
+      "version": "2.0.0",
+      "from": "1.0.0",
+      "to": "2.0.0",
+      "step": "install",
+      "ms": 23383.0931
+    },
+    "invalidUpgrade": {
+      "application": "failed",
+      "changed": false,
+      "stage": "install",
+      "error": "operation-error",
+      "from": "2.0.0",
+      "to": "3.0.0",
+      "step": "install",
+      "restore": {
+        "application": "applied",
+        "changed": true,
+        "stage": "enable",
+        "bundle": "dshr-fixture-bundle",
+        "version": "2.0.0"
+      },
+      "ms": 27305.99530000001
+    },
+    "noHmrRemoval": {
+      "application": "failed",
+      "changed": false,
+      "stage": "remove",
+      "error": "stop-profile",
+      "ms": 10708.612899999978
+    },
+    "remove": {
+      "application": "applied",
+      "changed": true,
+      "stage": "remove",
+      "ms": 16234.306499999977
+    }
+  },
+  "approvedTool": {
+    "outcomes": [
+      "rejected",
+      "allowed-once",
+      "allowed-once"
+    ],
+    "workers": 2,
+    "changes": [
+      {
+        "application": "applied",
+        "changed": true,
+        "stage": "enable",
+        "bundle": "dshr-fixture-bundle",
+        "version": "1.0.0"
+      },
+      {
+        "application": "applied",
+        "changed": true,
+        "stage": "remove"
+      }
+    ],
+    "installedThenRemoved": true,
+    "originalV4Readback": true
+  },
+  "registryRequests": [
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle",
+    "GET /dshr-fixture-bundle/-/dshr-fixture-bundle-1.0.0.tgz",
+    "GET /dshr-fixture-bundle",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle/-/dshr-fixture-bundle-2.0.0.tgz",
+    "GET /dshr-fixture-bundle",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle/-/dshr-fixture-bundle-3.0.0.tgz",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle/-/dshr-fixture-bundle-1.0.0.tgz",
+    "GET /dshr-fixture-bundle",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle/-/dshr-fixture-bundle-2.0.0.tgz",
+    "GET /dshr-fixture-bundle",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle/-/dshr-fixture-bundle-3.0.0.tgz",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle",
+    "GET /pnpm",
+    "GET /dshr-fixture-bundle/-/dshr-fixture-bundle-1.0.0.tgz"
+  ],
+  "officialReopenAfterEachChange": true,
+  "disposalMarkersMatched": true,
+  "cliSha256": "CD921647BF475954DEC7338AFE0596CCEC54C064746C5C1FEE60F04C43DF0157"
+}

@@ -1,0 +1,9 @@
+{
+  "cliSha256": "BD1BCD6E7C503C43AFBA0E6D28C2CFBDDCCFDE0909407FB3F4573393BCFFE5CD",
+  "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+  "model": "deepseek-flash",
+  "completedTurns": 2,
+  "imageReferences": 2,
+  "syntheticColorsRecognizedInOrder": true,
+  "restartVerified": true
+}

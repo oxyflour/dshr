@@ -1,0 +1,12 @@
+{
+  "cliSha256": "3b2bb4ea9a6e3527010ad252e0dfbb9a66116bc38dfb6481d3723fb37c37d481",
+  "model": "deepseek-v4-pro",
+  "maxTokens": 128,
+  "requestHeaderVerified": true,
+  "usesEmptyPath": true,
+  "responseContainsSystemPromptCode": true,
+  "exactCodeOnly": true,
+  "systemHeadAndRuntimeSnapshotUniqueAfterResume": true,
+  "workers": 0,
+  "wallMs": 1071
+}

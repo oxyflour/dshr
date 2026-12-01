@@ -1,0 +1,135 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "3b2bb4ea9a6e3527010ad252e0dfbb9a66116bc38dfb6481d3723fb37c37d481",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "workload": "Fresh CLI processes, the same filesystem skill fixtures and a fixed localhost Messages response. Both profiles disable session-title-llm, agent-instructions and the separate sandbox skill provider.",
+  "trials": 1,
+  "warmups": 0,
+  "schemaCatalogAndBodyEqualToHeadless": true,
+  "gestureAndModelPolicyVerified": true,
+  "customAndBundledRootsValidated": true,
+  "updatesAndPriorityFallback": true,
+  "errorsValidated": true,
+  "originalReadsAndResumesCatalog": true,
+  "largeBodyPaged": true,
+  "junctionConfined": true,
+  "emptyStartsNoNode": true,
+  "cancellationBeforeHttp": true,
+  "summaries": {
+    "call": {
+      "rust": {
+        "totalMs": {
+          "p50": 418.10639999999694,
+          "p95": 418.10639999999694
+        },
+        "firstMs": {
+          "p50": 351.40109999999913,
+          "p95": 351.40109999999913
+        }
+      },
+      "headless": {
+        "totalMs": {
+          "p50": 7497.390099999997,
+          "p95": 7497.390099999997
+        },
+        "firstMs": {
+          "p50": 7348.975400000003,
+          "p95": 7348.975400000003
+        }
+      }
+    },
+    "empty": {
+      "enabled": {
+        "totalMs": {
+          "p50": 88.65589999999793,
+          "p95": 88.65589999999793
+        },
+        "firstMs": {
+          "p50": 68.48159999999916,
+          "p95": 68.48159999999916
+        }
+      },
+      "disabled": {
+        "totalMs": {
+          "p50": 90.02790000000095,
+          "p95": 90.02790000000095
+        },
+        "firstMs": {
+          "p50": 70.43289999999979,
+          "p95": 70.43289999999979
+        }
+      }
+    }
+  },
+  "samples": {
+    "call": [
+      {
+        "rust": {
+          "totalMs": 418.10639999999694,
+          "firstMs": 351.40109999999913,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 187.5,
+            "otherBytes": 145924,
+            "peakCommitBytes": 47202304,
+            "processes": 3,
+            "readBytes": 1018948,
+            "userCpuMs": 250,
+            "writeBytes": 34914
+          }
+        },
+        "headless": {
+          "totalMs": 7497.390099999997,
+          "firstMs": 7348.975400000003,
+          "tree": {
+            "kernelCpuMs": 3531.25,
+            "otherBytes": 4364194,
+            "peakCommitBytes": 416776192,
+            "processes": 2,
+            "readBytes": 34962212,
+            "userCpuMs": 3250,
+            "writeBytes": 23446
+          }
+        }
+      }
+    ],
+    "empty": [
+      {
+        "enabled": {
+          "totalMs": 88.65589999999793,
+          "firstMs": 68.48159999999916,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 0,
+            "otherBytes": 13622,
+            "peakCommitBytes": 7753728,
+            "processes": 2,
+            "readBytes": 41938,
+            "userCpuMs": 46.875,
+            "writeBytes": 1871
+          }
+        },
+        "disabled": {
+          "totalMs": 90.02790000000095,
+          "firstMs": 70.43289999999979,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 13792,
+            "peakCommitBytes": 7569408,
+            "processes": 2,
+            "readBytes": 41941,
+            "userCpuMs": 31.25,
+            "writeBytes": 1735
+          }
+        }
+      }
+    ]
+  }
+}

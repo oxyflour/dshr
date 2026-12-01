@@ -1,0 +1,9 @@
+[
+  {
+    "text": ["开始", "计数"],
+    "calls": [{ "name": "count_chars", "arguments": { "text": "汉😀x" } }]
+  },
+  {
+    "text": ["确认", "完成"]
+  }
+]

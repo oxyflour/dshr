@@ -1,0 +1,2098 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "undici": "8.11.2",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "trials": 21,
+  "warmups": 2,
+  "summaries": {
+    "text": {
+      "cold": {
+        "calls": [
+          {
+            "providerMs": {
+              "p50": 183.1422,
+              "p95": 209.19599999999997
+            },
+            "beforeRequestMs": {
+              "p50": 169.29360000000003,
+              "p95": 190.04129999999998
+            },
+            "headersMs": {
+              "p50": 9.84680000000003,
+              "p95": 11.718000000000018
+            },
+            "bodyWireMs": {
+              "p50": 0.7758000000000038,
+              "p95": 1.2035000000000196
+            },
+            "afterWireMs": {
+              "p50": 3.466899999999953,
+              "p95": 5.3478000000000065
+            },
+            "renderMs": {
+              "p50": 0.1179000000000201,
+              "p95": 0.1897000000000162
+            }
+          },
+          {
+            "providerMs": {
+              "p50": 4.565099999999973,
+              "p95": 5.836900000000014
+            },
+            "beforeRequestMs": {
+              "p50": 0.582300000000032,
+              "p95": 0.8587999999999738
+            },
+            "headersMs": {
+              "p50": 3.5165000000000077,
+              "p95": 4.2346
+            },
+            "bodyWireMs": {
+              "p50": 0.0957000000000221,
+              "p95": 0.13859999999999673
+            },
+            "afterWireMs": {
+              "p50": 0.37740000000002283,
+              "p95": 0.4946000000000481
+            },
+            "renderMs": {
+              "p50": 0.009500000000002728,
+              "p95": 0.011700000000018917
+            }
+          }
+        ]
+      },
+      "preload": {
+        "importMs": {
+          "p50": 162.97629999999998,
+          "p95": 171.9528
+        },
+        "calls": [
+          {
+            "providerMs": {
+              "p50": 20.319999999999993,
+              "p95": 21.059900000000027
+            },
+            "beforeRequestMs": {
+              "p50": 6.220399999999984,
+              "p95": 6.43810000000002
+            },
+            "headersMs": {
+              "p50": 9.778400000000033,
+              "p95": 10.56170000000003
+            },
+            "bodyWireMs": {
+              "p50": 0.7664000000000328,
+              "p95": 0.8041999999999803
+            },
+            "afterWireMs": {
+              "p50": 3.521599999999978,
+              "p95": 3.8256000000000085
+            },
+            "renderMs": {
+              "p50": 0.11560000000002901,
+              "p95": 0.12240000000002738
+            }
+          },
+          {
+            "providerMs": {
+              "p50": 4.758699999999976,
+              "p95": 5.173000000000002
+            },
+            "beforeRequestMs": {
+              "p50": 0.6050999999999931,
+              "p95": 0.6423999999999523
+            },
+            "headersMs": {
+              "p50": 3.6680999999999813,
+              "p95": 4.040099999999995
+            },
+            "bodyWireMs": {
+              "p50": 0.09499999999997044,
+              "p95": 0.10430000000002337
+            },
+            "afterWireMs": {
+              "p50": 0.38030000000003383,
+              "p95": 0.43909999999999627
+            },
+            "renderMs": {
+              "p50": 0.009999999999990905,
+              "p95": 0.011500000000012278
+            }
+          }
+        ]
+      }
+    },
+    "html": {
+      "cold": {
+        "calls": [
+          {
+            "providerMs": {
+              "p50": 184.04639999999998,
+              "p95": 197.6212
+            },
+            "beforeRequestMs": {
+              "p50": 169.8543,
+              "p95": 181.2978
+            },
+            "headersMs": {
+              "p50": 9.910599999999988,
+              "p95": 11.757999999999981
+            },
+            "bodyWireMs": {
+              "p50": 0.7746000000000208,
+              "p95": 0.8724000000000274
+            },
+            "afterWireMs": {
+              "p50": 3.474400000000003,
+              "p95": 3.7128999999999905
+            },
+            "renderMs": {
+              "p50": 13.70840000000004,
+              "p95": 15.258500000000026
+            }
+          },
+          {
+            "providerMs": {
+              "p50": 5.076600000000042,
+              "p95": 5.72139999999996
+            },
+            "beforeRequestMs": {
+              "p50": 0.589300000000037,
+              "p95": 0.6336000000000013
+            },
+            "headersMs": {
+              "p50": 4.0160000000000196,
+              "p95": 4.59190000000001
+            },
+            "bodyWireMs": {
+              "p50": 0.095799999999997,
+              "p95": 0.1017999999999688
+            },
+            "afterWireMs": {
+              "p50": 0.3854000000000042,
+              "p95": 0.427599999999984
+            },
+            "renderMs": {
+              "p50": 5.36239999999998,
+              "p95": 5.90500000000003
+            }
+          }
+        ]
+      },
+      "preload": {
+        "importMs": {
+          "p50": 162.9919,
+          "p95": 179.43519999999998
+        },
+        "calls": [
+          {
+            "providerMs": {
+              "p50": 20.448800000000006,
+              "p95": 22.215300000000013
+            },
+            "beforeRequestMs": {
+              "p50": 6.160000000000025,
+              "p95": 6.488200000000006
+            },
+            "headersMs": {
+              "p50": 9.81759999999997,
+              "p95": 11.388899999999978
+            },
+            "bodyWireMs": {
+              "p50": 0.7828999999999837,
+              "p95": 0.8648999999999774
+            },
+            "afterWireMs": {
+              "p50": 3.512800000000027,
+              "p95": 3.682700000000011
+            },
+            "renderMs": {
+              "p50": 13.845399999999984,
+              "p95": 14.782800000000009
+            }
+          },
+          {
+            "providerMs": {
+              "p50": 5.051600000000008,
+              "p95": 5.4375
+            },
+            "beforeRequestMs": {
+              "p50": 0.5991999999999962,
+              "p95": 0.6317999999999984
+            },
+            "headersMs": {
+              "p50": 3.9776999999999703,
+              "p95": 4.3507000000000176
+            },
+            "bodyWireMs": {
+              "p50": 0.09640000000001692,
+              "p95": 0.10369999999994661
+            },
+            "afterWireMs": {
+              "p50": 0.38440000000002783,
+              "p95": 0.4057999999999993
+            },
+            "renderMs": {
+              "p50": 5.340000000000032,
+              "p95": 6.010499999999979
+            }
+          }
+        ]
+      }
+    }
+  },
+  "samples": [
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.08869999999996,
+              "beforeRequestMs": 168.00579999999997,
+              "headersMs": 9.804400000000044,
+              "bodyWireMs": 0.7878000000000043,
+              "afterWireMs": 3.490699999999947,
+              "renderMs": 0.11970000000002301
+            },
+            {
+              "providerMs": 4.594800000000021,
+              "beforeRequestMs": 0.5821000000000254,
+              "headersMs": 3.537399999999991,
+              "bodyWireMs": 0.09420000000000073,
+              "afterWireMs": 0.38110000000000355,
+              "renderMs": 0.009899999999959164
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 164.4051,
+          "calls": [
+            {
+              "providerMs": 20.28280000000001,
+              "beforeRequestMs": 6.279999999999973,
+              "headersMs": 9.778400000000033,
+              "bodyWireMs": 0.8011999999999944,
+              "afterWireMs": 3.4232000000000085,
+              "renderMs": 0.113900000000001
+            },
+            {
+              "providerMs": 4.772800000000018,
+              "beforeRequestMs": 0.5716000000000463,
+              "headersMs": 3.733599999999967,
+              "bodyWireMs": 0.09440000000000737,
+              "afterWireMs": 0.3731999999999971,
+              "renderMs": 0.009999999999990905
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.16969999999998,
+              "beforeRequestMs": 167.93149999999997,
+              "headersMs": 9.750699999999995,
+              "bodyWireMs": 0.7746000000000208,
+              "afterWireMs": 3.7128999999999905,
+              "renderMs": 13.999700000000018
+            },
+            {
+              "providerMs": 5.106800000000021,
+              "beforeRequestMs": 0.5883000000000038,
+              "headersMs": 4.040300000000002,
+              "bodyWireMs": 0.09569999999996526,
+              "afterWireMs": 0.38250000000005,
+              "renderMs": 5.451199999999972
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 160.5715,
+          "calls": [
+            {
+              "providerMs": 20.448800000000006,
+              "beforeRequestMs": 6.1240999999999985,
+              "headersMs": 10.155599999999993,
+              "bodyWireMs": 0.7660000000000196,
+              "afterWireMs": 3.403099999999995,
+              "renderMs": 14.782800000000009
+            },
+            {
+              "providerMs": 5.074700000000007,
+              "beforeRequestMs": 0.6002000000000294,
+              "headersMs": 3.9776999999999703,
+              "bodyWireMs": 0.1027000000000271,
+              "afterWireMs": 0.39409999999998035,
+              "renderMs": 5.472100000000012
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 161.592,
+          "calls": [
+            {
+              "providerMs": 20.06909999999999,
+              "beforeRequestMs": 6.072000000000003,
+              "headersMs": 9.752099999999984,
+              "bodyWireMs": 0.7604000000000042,
+              "afterWireMs": 3.4846000000000004,
+              "renderMs": 0.11480000000000246
+            },
+            {
+              "providerMs": 4.788199999999961,
+              "beforeRequestMs": 0.6129999999999995,
+              "headersMs": 3.702099999999973,
+              "bodyWireMs": 0.09410000000002583,
+              "afterWireMs": 0.37899999999996226,
+              "renderMs": 0.009999999999990905
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 273.95849999999996,
+              "beforeRequestMs": 252.65830000000003,
+              "headersMs": 14.770199999999988,
+              "bodyWireMs": 1.1821999999999662,
+              "afterWireMs": 5.3478000000000065,
+              "renderMs": 0.1897000000000162
+            },
+            {
+              "providerMs": 6.812299999999993,
+              "beforeRequestMs": 0.8587999999999738,
+              "headersMs": 5.245900000000006,
+              "bodyWireMs": 0.13859999999999673,
+              "afterWireMs": 0.5690000000000168,
+              "renderMs": 0.013800000000003365
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 191.03879999999998,
+          "calls": [
+            {
+              "providerMs": 20.55830000000003,
+              "beforeRequestMs": 6.267699999999991,
+              "headersMs": 9.787000000000035,
+              "bodyWireMs": 0.8208999999999946,
+              "afterWireMs": 3.682700000000011,
+              "renderMs": 13.567799999999977
+            },
+            {
+              "providerMs": 5.098599999999976,
+              "beforeRequestMs": 0.6020999999999503,
+              "headersMs": 4.027600000000007,
+              "bodyWireMs": 0.09550000000001546,
+              "afterWireMs": 0.37340000000000373,
+              "renderMs": 5.246699999999976
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.1843,
+              "beforeRequestMs": 167.6506,
+              "headersMs": 10.305700000000002,
+              "bodyWireMs": 0.7612000000000307,
+              "afterWireMs": 3.466799999999978,
+              "renderMs": 17.480500000000006
+            },
+            {
+              "providerMs": 5.343999999999994,
+              "beforeRequestMs": 0.5951000000000022,
+              "headersMs": 4.259899999999959,
+              "bodyWireMs": 0.09850000000000136,
+              "afterWireMs": 0.3905000000000314,
+              "renderMs": 5.368799999999965
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 181.53820000000002,
+              "beforeRequestMs": 167.51569999999998,
+              "headersMs": 9.84680000000003,
+              "bodyWireMs": 0.7538000000000125,
+              "afterWireMs": 3.4218999999999937,
+              "renderMs": 0.11719999999996844
+            },
+            {
+              "providerMs": 4.614500000000021,
+              "beforeRequestMs": 0.5742999999999938,
+              "headersMs": 3.5359000000000265,
+              "bodyWireMs": 0.09159999999997126,
+              "afterWireMs": 0.4127000000000294,
+              "renderMs": 0.009599999999977626
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 162.8083,
+          "calls": [
+            {
+              "providerMs": 20.503899999999987,
+              "beforeRequestMs": 6.43810000000002,
+              "headersMs": 9.618999999999971,
+              "bodyWireMs": 0.7588000000000079,
+              "afterWireMs": 3.687999999999988,
+              "renderMs": 0.12240000000002738
+            },
+            {
+              "providerMs": 4.819299999999998,
+              "beforeRequestMs": 0.6486999999999625,
+              "headersMs": 3.698400000000049,
+              "bodyWireMs": 0.091700000000003,
+              "afterWireMs": 0.38049999999998363,
+              "renderMs": 0.010099999999965803
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 186.2239,
+              "beforeRequestMs": 169.8543,
+              "headersMs": 12.251000000000033,
+              "bodyWireMs": 0.7556999999999903,
+              "afterWireMs": 3.362899999999968,
+              "renderMs": 11.836400000000026
+            },
+            {
+              "providerMs": 2.9657000000000266,
+              "beforeRequestMs": 0.5839000000000283,
+              "headersMs": 1.8769999999999527,
+              "bodyWireMs": 0.10160000000001901,
+              "afterWireMs": 0.40320000000002665,
+              "renderMs": 5.36239999999998
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 163.5901,
+          "calls": [
+            {
+              "providerMs": 21.7312,
+              "beforeRequestMs": 6.155499999999961,
+              "headersMs": 11.561000000000035,
+              "bodyWireMs": 0.7828999999999837,
+              "afterWireMs": 3.231800000000021,
+              "renderMs": 12.2808
+            },
+            {
+              "providerMs": 2.8636000000000195,
+              "beforeRequestMs": 0.5986000000000331,
+              "headersMs": 1.8220000000000027,
+              "bodyWireMs": 0.08869999999996026,
+              "afterWireMs": 0.3543000000000234,
+              "renderMs": 5.2561000000000035
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 162.25900000000001,
+          "calls": [
+            {
+              "providerMs": 20.257900000000006,
+              "beforeRequestMs": 6.286299999999983,
+              "headersMs": 9.585300000000018,
+              "bodyWireMs": 0.8647000000000276,
+              "afterWireMs": 3.521599999999978,
+              "renderMs": 0.11930000000000973
+            },
+            {
+              "providerMs": 4.6211999999999875,
+              "beforeRequestMs": 0.6134000000000128,
+              "headersMs": 3.494799999999998,
+              "bodyWireMs": 0.10140000000001237,
+              "afterWireMs": 0.41159999999996444,
+              "renderMs": 0.00980000000004111
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 183.78959999999998,
+              "beforeRequestMs": 169.5517,
+              "headersMs": 9.986999999999966,
+              "bodyWireMs": 0.7840000000000487,
+              "afterWireMs": 3.466899999999953,
+              "renderMs": 0.12870000000003756
+            },
+            {
+              "providerMs": 4.5452000000000226,
+              "beforeRequestMs": 0.582300000000032,
+              "headersMs": 3.489599999999996,
+              "bodyWireMs": 0.0958999999999719,
+              "afterWireMs": 0.37740000000002283,
+              "renderMs": 0.00929999999999609
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 161.4944,
+          "calls": [
+            {
+              "providerMs": 20.339,
+              "beforeRequestMs": 6.367399999999975,
+              "headersMs": 9.644200000000012,
+              "bodyWireMs": 0.758199999999988,
+              "afterWireMs": 3.5692000000000235,
+              "renderMs": 13.737199999999973
+            },
+            {
+              "providerMs": 4.910799999999995,
+              "beforeRequestMs": 0.5871000000000208,
+              "headersMs": 3.825499999999977,
+              "bodyWireMs": 0.09370000000001255,
+              "afterWireMs": 0.40449999999998454,
+              "renderMs": 5.11020000000002
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 197.6212,
+              "beforeRequestMs": 181.2978,
+              "headersMs": 11.757999999999981,
+              "bodyWireMs": 0.830600000000004,
+              "afterWireMs": 3.734800000000007,
+              "renderMs": 15.258500000000026
+            },
+            {
+              "providerMs": 5.573399999999992,
+              "beforeRequestMs": 0.6336000000000013,
+              "headersMs": 4.42470000000003,
+              "bodyWireMs": 0.10489999999998645,
+              "afterWireMs": 0.4101999999999748,
+              "renderMs": 5.90500000000003
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 183.1422,
+              "beforeRequestMs": 169.29360000000003,
+              "headersMs": 9.518999999999949,
+              "bodyWireMs": 0.75750000000005,
+              "afterWireMs": 3.5720999999999776,
+              "renderMs": 0.11930000000000973
+            },
+            {
+              "providerMs": 4.518899999999974,
+              "beforeRequestMs": 0.6044999999999732,
+              "headersMs": 3.460300000000018,
+              "bodyWireMs": 0.09239999999999782,
+              "afterWireMs": 0.3616999999999848,
+              "renderMs": 0.009399999999970987
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 163.269,
+          "calls": [
+            {
+              "providerMs": 20.313199999999995,
+              "beforeRequestMs": 6.220399999999984,
+              "headersMs": 9.902600000000007,
+              "bodyWireMs": 0.7550999999999704,
+              "afterWireMs": 3.435100000000034,
+              "renderMs": 0.11269999999996116
+            },
+            {
+              "providerMs": 4.627800000000036,
+              "beforeRequestMs": 0.5711000000000013,
+              "headersMs": 3.5925000000000296,
+              "bodyWireMs": 0.09549999999995862,
+              "afterWireMs": 0.36870000000004666,
+              "renderMs": 0.00929999999999609
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 193.93579999999997,
+              "beforeRequestMs": 179.19029999999998,
+              "headersMs": 10.38050000000004,
+              "bodyWireMs": 0.8071999999999662,
+              "afterWireMs": 3.557799999999986,
+              "renderMs": 13.595900000000029
+            },
+            {
+              "providerMs": 5.79830000000004,
+              "beforeRequestMs": 0.6138000000000261,
+              "headersMs": 4.695100000000025,
+              "bodyWireMs": 0.09729999999996153,
+              "afterWireMs": 0.39210000000002765,
+              "renderMs": 5.249500000000012
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 171.66660000000002,
+          "calls": [
+            {
+              "providerMs": 22.570400000000006,
+              "beforeRequestMs": 6.581700000000012,
+              "headersMs": 11.388899999999978,
+              "bodyWireMs": 0.8135000000000332,
+              "afterWireMs": 3.786299999999983,
+              "renderMs": 13.906999999999982
+            },
+            {
+              "providerMs": 5.4375,
+              "beforeRequestMs": 0.6053999999999746,
+              "headersMs": 4.3507000000000176,
+              "bodyWireMs": 0.09640000000001692,
+              "afterWireMs": 0.3849999999999909,
+              "renderMs": 5.9845000000000255
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 170.9669,
+          "calls": [
+            {
+              "providerMs": 21.059900000000027,
+              "beforeRequestMs": 6.26479999999998,
+              "headersMs": 10.049900000000036,
+              "bodyWireMs": 0.790300000000002,
+              "afterWireMs": 3.954900000000009,
+              "renderMs": 0.12340000000000373
+            },
+            {
+              "providerMs": 5.072299999999984,
+              "beforeRequestMs": 0.6410999999999945,
+              "headersMs": 3.91579999999999,
+              "bodyWireMs": 0.11570000000000391,
+              "afterWireMs": 0.3996999999999957,
+              "renderMs": 0.010000000000047748
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.563,
+              "beforeRequestMs": 168.0655,
+              "headersMs": 10.304200000000037,
+              "bodyWireMs": 0.7661999999999694,
+              "afterWireMs": 3.427099999999996,
+              "renderMs": 0.11360000000001946
+            },
+            {
+              "providerMs": 4.775100000000009,
+              "beforeRequestMs": 0.5649999999999977,
+              "headersMs": 3.712099999999964,
+              "bodyWireMs": 0.1068000000000211,
+              "afterWireMs": 0.3912000000000262,
+              "renderMs": 0.010400000000004184
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 162.05630000000002,
+          "calls": [
+            {
+              "providerMs": 22.215300000000013,
+              "beforeRequestMs": 6.488200000000006,
+              "headersMs": 11.37779999999998,
+              "bodyWireMs": 0.8702999999999861,
+              "afterWireMs": 3.479000000000042,
+              "renderMs": 13.649099999999976
+            },
+            {
+              "providerMs": 4.977899999999977,
+              "beforeRequestMs": 0.7084999999999582,
+              "headersMs": 3.8006000000000313,
+              "bodyWireMs": 0.09510000000000218,
+              "afterWireMs": 0.37369999999998527,
+              "renderMs": 5.817600000000027
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 180.67929999999998,
+              "beforeRequestMs": 166.7907,
+              "headersMs": 9.723900000000015,
+              "bodyWireMs": 0.7728999999999928,
+              "afterWireMs": 3.3917999999999893,
+              "renderMs": 13.5779
+            },
+            {
+              "providerMs": 5.148399999999981,
+              "beforeRequestMs": 0.5989000000000146,
+              "headersMs": 4.084799999999973,
+              "bodyWireMs": 0.09350000000000591,
+              "afterWireMs": 0.37119999999998754,
+              "renderMs": 5.281600000000026
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 184.30040000000002,
+              "beforeRequestMs": 169.7296,
+              "headersMs": 10.43180000000001,
+              "bodyWireMs": 0.7568999999999733,
+              "afterWireMs": 3.3821000000000367,
+              "renderMs": 0.11750000000000682
+            },
+            {
+              "providerMs": 4.467799999999954,
+              "beforeRequestMs": 0.5770999999999731,
+              "headersMs": 3.428800000000024,
+              "bodyWireMs": 0.09249999999997272,
+              "afterWireMs": 0.36939999999998463,
+              "renderMs": 0.009500000000002728
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 162.97629999999998,
+          "calls": [
+            {
+              "providerMs": 20.880100000000027,
+              "beforeRequestMs": 6.142499999999984,
+              "headersMs": 10.56170000000003,
+              "bodyWireMs": 0.7576999999999998,
+              "afterWireMs": 3.418200000000013,
+              "renderMs": 0.11549999999999727
+            },
+            {
+              "providerMs": 4.6440000000000055,
+              "beforeRequestMs": 0.5812000000000239,
+              "headersMs": 3.5983999999999696,
+              "bodyWireMs": 0.09200000000004138,
+              "afterWireMs": 0.37239999999997053,
+              "renderMs": 0.009900000000016007
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 183.86830000000003,
+              "beforeRequestMs": 169.70409999999998,
+              "headersMs": 9.845600000000047,
+              "bodyWireMs": 0.7600999999999658,
+              "afterWireMs": 3.5585000000000377,
+              "renderMs": 13.508099999999956
+            },
+            {
+              "providerMs": 5.169999999999959,
+              "beforeRequestMs": 0.6911999999999807,
+              "headersMs": 4.005999999999972,
+              "bodyWireMs": 0.09610000000003538,
+              "afterWireMs": 0.37669999999997117,
+              "renderMs": 5.154899999999998
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 164.2435,
+          "calls": [
+            {
+              "providerMs": 20.779299999999978,
+              "beforeRequestMs": 6.134199999999964,
+              "headersMs": 10.211500000000001,
+              "bodyWireMs": 0.7708000000000084,
+              "afterWireMs": 3.6628000000000043,
+              "renderMs": 14.716600000000028
+            },
+            {
+              "providerMs": 5.279799999999966,
+              "beforeRequestMs": 0.5991999999999962,
+              "headersMs": 4.1952,
+              "bodyWireMs": 0.09929999999997108,
+              "afterWireMs": 0.386099999999999,
+              "renderMs": 5.340000000000032
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 159.82640000000004,
+          "calls": [
+            {
+              "providerMs": 20.30590000000001,
+              "beforeRequestMs": 5.992600000000039,
+              "headersMs": 9.683499999999981,
+              "bodyWireMs": 0.8041999999999803,
+              "afterWireMs": 3.8256000000000085,
+              "renderMs": 0.11860000000001492
+            },
+            {
+              "providerMs": 4.553100000000029,
+              "beforeRequestMs": 0.5986000000000331,
+              "headersMs": 3.480899999999963,
+              "bodyWireMs": 0.09329999999999927,
+              "afterWireMs": 0.38030000000003383,
+              "renderMs": 0.010099999999965803
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 181.42979999999997,
+              "beforeRequestMs": 167.59189999999998,
+              "headersMs": 9.664500000000032,
+              "bodyWireMs": 0.7589999999999577,
+              "afterWireMs": 3.4144000000000005,
+              "renderMs": 0.11630000000002383
+            },
+            {
+              "providerMs": 4.516899999999964,
+              "beforeRequestMs": 0.5843999999999596,
+              "headersMs": 3.470100000000002,
+              "bodyWireMs": 0.09340000000003101,
+              "afterWireMs": 0.36899999999997135,
+              "renderMs": 0.009500000000002728
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 163.6034,
+          "calls": [
+            {
+              "providerMs": 20.160699999999963,
+              "beforeRequestMs": 6.0808999999999855,
+              "headersMs": 9.81759999999997,
+              "bodyWireMs": 0.8091000000000008,
+              "afterWireMs": 3.4531000000000063,
+              "renderMs": 13.522100000000023
+            },
+            {
+              "providerMs": 5.089500000000044,
+              "beforeRequestMs": 0.587600000000009,
+              "headersMs": 4.0283000000000015,
+              "bodyWireMs": 0.10040000000003602,
+              "afterWireMs": 0.3731999999999971,
+              "renderMs": 5.15179999999998
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 185.06459999999998,
+              "beforeRequestMs": 170.54650000000004,
+              "headersMs": 10.227799999999945,
+              "bodyWireMs": 0.7572000000000116,
+              "afterWireMs": 3.5330999999999904,
+              "renderMs": 13.391100000000051
+            },
+            {
+              "providerMs": 5.264499999999998,
+              "beforeRequestMs": 0.5810999999999922,
+              "headersMs": 4.196300000000008,
+              "bodyWireMs": 0.09979999999995925,
+              "afterWireMs": 0.38730000000003884,
+              "renderMs": 5.6089999999999804
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 181.81740000000002,
+              "beforeRequestMs": 167.89190000000002,
+              "headersMs": 9.761499999999955,
+              "bodyWireMs": 0.7678999999999974,
+              "afterWireMs": 3.3961000000000467,
+              "renderMs": 0.11599999999998545
+            },
+            {
+              "providerMs": 4.4214000000000055,
+              "beforeRequestMs": 0.5720000000000027,
+              "headersMs": 3.3916000000000395,
+              "bodyWireMs": 0.0917999999999779,
+              "afterWireMs": 0.36599999999998545,
+              "renderMs": 0.009200000000021191
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 162.061,
+          "calls": [
+            {
+              "providerMs": 20.055600000000027,
+              "beforeRequestMs": 6.130999999999972,
+              "headersMs": 9.576100000000054,
+              "bodyWireMs": 0.7705999999999449,
+              "afterWireMs": 3.5779000000000565,
+              "renderMs": 0.11899999999997135
+            },
+            {
+              "providerMs": 4.792499999999961,
+              "beforeRequestMs": 0.6050999999999931,
+              "headersMs": 3.6995000000000005,
+              "bodyWireMs": 0.09499999999997044,
+              "afterWireMs": 0.39289999999999736,
+              "renderMs": 0.00960000000003447
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 184.55129999999997,
+              "beforeRequestMs": 170.43739999999997,
+              "headersMs": 9.872500000000002,
+              "bodyWireMs": 0.7669999999999959,
+              "afterWireMs": 3.474400000000003,
+              "renderMs": 14.396400000000028
+            },
+            {
+              "providerMs": 4.935799999999972,
+              "beforeRequestMs": 0.6052999999999997,
+              "headersMs": 3.852199999999982,
+              "bodyWireMs": 0.094600000000014,
+              "afterWireMs": 0.38369999999997617,
+              "renderMs": 5.447200000000009
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 165.5226,
+          "calls": [
+            {
+              "providerMs": 20.9255,
+              "beforeRequestMs": 6.163499999999999,
+              "headersMs": 10.291800000000023,
+              "bodyWireMs": 0.8204000000000065,
+              "afterWireMs": 3.6497999999999706,
+              "renderMs": 14.011799999999994
+            },
+            {
+              "providerMs": 5.2601999999999975,
+              "beforeRequestMs": 0.617999999999995,
+              "headersMs": 4.1603999999999814,
+              "bodyWireMs": 0.09780000000000655,
+              "afterWireMs": 0.38400000000001455,
+              "renderMs": 6.010499999999979
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 171.9528,
+          "calls": [
+            {
+              "providerMs": 20.473299999999995,
+              "beforeRequestMs": 6.054900000000032,
+              "headersMs": 10.052899999999966,
+              "bodyWireMs": 0.8029999999999973,
+              "afterWireMs": 3.5625,
+              "renderMs": 0.11529999999999063
+            },
+            {
+              "providerMs": 5.173000000000002,
+              "beforeRequestMs": 0.6169999999999618,
+              "headersMs": 4.040099999999995,
+              "bodyWireMs": 0.09890000000001464,
+              "afterWireMs": 0.41700000000003,
+              "renderMs": 0.011199999999973898
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 181.11130000000003,
+              "beforeRequestMs": 166.96769999999998,
+              "headersMs": 9.926800000000014,
+              "bodyWireMs": 0.7758000000000038,
+              "afterWireMs": 3.441000000000031,
+              "renderMs": 0.11499999999995225
+            },
+            {
+              "providerMs": 4.4191000000000145,
+              "beforeRequestMs": 0.57650000000001,
+              "headersMs": 3.3847999999999843,
+              "bodyWireMs": 0.0957000000000221,
+              "afterWireMs": 0.3620999999999981,
+              "renderMs": 0.00929999999999609
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 161.65939999999998,
+          "calls": [
+            {
+              "providerMs": 19.89949999999999,
+              "beforeRequestMs": 6.036999999999978,
+              "headersMs": 9.674500000000023,
+              "bodyWireMs": 0.7617999999999938,
+              "afterWireMs": 3.4261999999999944,
+              "renderMs": 13.549800000000005
+            },
+            {
+              "providerMs": 5.051600000000008,
+              "beforeRequestMs": 0.5889000000000237,
+              "headersMs": 3.983099999999979,
+              "bodyWireMs": 0.09519999999997708,
+              "afterWireMs": 0.38440000000002783,
+              "renderMs": 5.380499999999984
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 184.04639999999998,
+              "beforeRequestMs": 169.86190000000002,
+              "headersMs": 9.7543,
+              "bodyWireMs": 0.841700000000003,
+              "afterWireMs": 3.5884999999999536,
+              "renderMs": 13.69440000000003
+            },
+            {
+              "providerMs": 5.067000000000007,
+              "beforeRequestMs": 0.5786999999999694,
+              "headersMs": 4.0160000000000196,
+              "bodyWireMs": 0.09499999999997044,
+              "afterWireMs": 0.37730000000004793,
+              "renderMs": 5.43629999999996
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.71579999999997,
+              "beforeRequestMs": 168.59849999999997,
+              "headersMs": 9.759299999999996,
+              "bodyWireMs": 0.8135000000000332,
+              "afterWireMs": 3.544499999999971,
+              "renderMs": 0.11930000000000973
+            },
+            {
+              "providerMs": 4.427499999999952,
+              "beforeRequestMs": 0.584199999999953,
+              "headersMs": 3.388500000000022,
+              "bodyWireMs": 0.09519999999997708,
+              "afterWireMs": 0.35960000000000036,
+              "renderMs": 0.00940000000002783
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 165.5684,
+          "calls": [
+            {
+              "providerMs": 20.319999999999993,
+              "beforeRequestMs": 6.27030000000002,
+              "headersMs": 9.854499999999973,
+              "bodyWireMs": 0.7576999999999998,
+              "afterWireMs": 3.4375,
+              "renderMs": 0.11820000000000164
+            },
+            {
+              "providerMs": 4.821700000000021,
+              "beforeRequestMs": 0.6371000000000322,
+              "headersMs": 3.7069999999999936,
+              "bodyWireMs": 0.09309999999999263,
+              "afterWireMs": 0.38450000000000273,
+              "renderMs": 0.009199999999964348
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.4508,
+              "beforeRequestMs": 167.61890000000002,
+              "headersMs": 10.51479999999998,
+              "bodyWireMs": 0.7468999999999824,
+              "afterWireMs": 3.5702,
+              "renderMs": 13.822600000000023
+            },
+            {
+              "providerMs": 5.478399999999965,
+              "beforeRequestMs": 0.6074999999999591,
+              "headersMs": 4.392500000000041,
+              "bodyWireMs": 0.09429999999997563,
+              "afterWireMs": 0.38409999999998945,
+              "renderMs": 5.3700000000000045
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 162.5902,
+          "calls": [
+            {
+              "providerMs": 19.9658,
+              "beforeRequestMs": 6.166499999999985,
+              "headersMs": 9.516200000000026,
+              "bodyWireMs": 0.7611999999999739,
+              "afterWireMs": 3.5219000000000165,
+              "renderMs": 14.041499999999985
+            },
+            {
+              "providerMs": 5.31899999999996,
+              "beforeRequestMs": 0.6053999999999746,
+              "headersMs": 4.2041000000000395,
+              "bodyWireMs": 0.10369999999994661,
+              "afterWireMs": 0.4057999999999993,
+              "renderMs": 5.2152000000000385
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 180.4154,
+          "calls": [
+            {
+              "providerMs": 21.49060000000003,
+              "beforeRequestMs": 6.2531999999999925,
+              "headersMs": 10.888900000000035,
+              "bodyWireMs": 0.7955000000000041,
+              "afterWireMs": 3.5529999999999973,
+              "renderMs": 0.11829999999997654
+            },
+            {
+              "providerMs": 5.46569999999997,
+              "beforeRequestMs": 0.6423999999999523,
+              "headersMs": 4.290700000000015,
+              "bodyWireMs": 0.10430000000002337,
+              "afterWireMs": 0.4282999999999788,
+              "renderMs": 0.011500000000012278
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 209.19599999999997,
+              "beforeRequestMs": 190.04129999999998,
+              "headersMs": 11.718000000000018,
+              "bodyWireMs": 1.3523000000000138,
+              "afterWireMs": 6.08439999999996,
+              "renderMs": 0.2074000000000069
+            },
+            {
+              "providerMs": 5.836900000000014,
+              "beforeRequestMs": 0.9739000000000146,
+              "headersMs": 4.2346,
+              "bodyWireMs": 0.15289999999998827,
+              "afterWireMs": 0.4755000000000109,
+              "renderMs": 0.010799999999960619
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 171.3494,
+          "calls": [
+            {
+              "providerMs": 20.55709999999999,
+              "beforeRequestMs": 6.048000000000002,
+              "headersMs": 10.326999999999998,
+              "bodyWireMs": 0.7661999999999694,
+              "afterWireMs": 3.415900000000022,
+              "renderMs": 14.652099999999962
+            },
+            {
+              "providerMs": 5.3507999999999925,
+              "beforeRequestMs": 0.6154000000000224,
+              "headersMs": 4.238499999999988,
+              "bodyWireMs": 0.09909999999996444,
+              "afterWireMs": 0.3978000000000179,
+              "renderMs": 6.70089999999999
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.70639999999997,
+              "beforeRequestMs": 168.6214,
+              "headersMs": 9.82850000000002,
+              "bodyWireMs": 0.8143000000000029,
+              "afterWireMs": 3.442199999999957,
+              "renderMs": 14.223500000000001
+            },
+            {
+              "providerMs": 5.024699999999996,
+              "beforeRequestMs": 0.589300000000037,
+              "headersMs": 3.898899999999969,
+              "bodyWireMs": 0.09360000000003765,
+              "afterWireMs": 0.4428999999999519,
+              "renderMs": 5.207900000000052
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 185.7563,
+              "beforeRequestMs": 171.48430000000002,
+              "headersMs": 9.903300000000002,
+              "bodyWireMs": 0.7764999999999986,
+              "afterWireMs": 3.592199999999991,
+              "renderMs": 0.12160000000000082
+            },
+            {
+              "providerMs": 4.643799999999999,
+              "beforeRequestMs": 0.6442000000000121,
+              "headersMs": 3.525800000000004,
+              "bodyWireMs": 0.095799999999997,
+              "afterWireMs": 0.3779999999999859,
+              "renderMs": 0.009000000000014552
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 160.35559999999998,
+          "calls": [
+            {
+              "providerMs": 20.01189999999997,
+              "beforeRequestMs": 6.180999999999983,
+              "headersMs": 9.664899999999989,
+              "bodyWireMs": 0.7528000000000361,
+              "afterWireMs": 3.4131999999999607,
+              "renderMs": 0.11330000000003793
+            },
+            {
+              "providerMs": 4.609800000000007,
+              "beforeRequestMs": 0.5667000000000257,
+              "headersMs": 3.5756999999999834,
+              "bodyWireMs": 0.094600000000014,
+              "afterWireMs": 0.3727999999999838,
+              "renderMs": 0.009900000000016007
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 181.415,
+              "beforeRequestMs": 167.57449999999997,
+              "headersMs": 9.610900000000015,
+              "bodyWireMs": 0.7660000000000196,
+              "afterWireMs": 3.4635999999999854,
+              "renderMs": 13.795000000000016
+            },
+            {
+              "providerMs": 5.011599999999987,
+              "beforeRequestMs": 0.5821000000000254,
+              "headersMs": 3.950499999999977,
+              "bodyWireMs": 0.09359999999998081,
+              "afterWireMs": 0.3854000000000042,
+              "renderMs": 5.526400000000024
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 161.1885,
+          "calls": [
+            {
+              "providerMs": 20.116300000000024,
+              "beforeRequestMs": 6.160000000000025,
+              "headersMs": 9.672499999999957,
+              "bodyWireMs": 0.771000000000015,
+              "afterWireMs": 3.512800000000027,
+              "renderMs": 13.391099999999994
+            },
+            {
+              "providerMs": 4.88760000000002,
+              "beforeRequestMs": 0.5867000000000075,
+              "headersMs": 3.834000000000003,
+              "bodyWireMs": 0.09360000000003765,
+              "afterWireMs": 0.373299999999972,
+              "renderMs": 5.135699999999986
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 161.3745,
+          "calls": [
+            {
+              "providerMs": 20.112899999999968,
+              "beforeRequestMs": 6.196100000000001,
+              "headersMs": 9.624699999999962,
+              "bodyWireMs": 0.7579000000000065,
+              "afterWireMs": 3.5341999999999985,
+              "renderMs": 0.11439999999998918
+            },
+            {
+              "providerMs": 4.434699999999964,
+              "beforeRequestMs": 0.5986999999999512,
+              "headersMs": 3.3835000000000264,
+              "bodyWireMs": 0.09239999999999782,
+              "afterWireMs": 0.36009999999998854,
+              "renderMs": 0.009000000000014552
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 183.1479,
+              "beforeRequestMs": 169.3306,
+              "headersMs": 9.679699999999968,
+              "bodyWireMs": 0.7537000000000376,
+              "afterWireMs": 3.383899999999983,
+              "renderMs": 0.11340000000001282
+            },
+            {
+              "providerMs": 4.56329999999997,
+              "beforeRequestMs": 0.5867999999999824,
+              "headersMs": 3.5086000000000013,
+              "bodyWireMs": 0.0946999999999889,
+              "afterWireMs": 0.3731999999999971,
+              "renderMs": 0.00909999999998945
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 162.20340000000002,
+          "calls": [
+            {
+              "providerMs": 20.3245,
+              "beforeRequestMs": 6.094800000000021,
+              "headersMs": 9.740000000000009,
+              "bodyWireMs": 0.8648999999999774,
+              "afterWireMs": 3.6247999999999934,
+              "renderMs": 13.57510000000002
+            },
+            {
+              "providerMs": 4.9336999999999875,
+              "beforeRequestMs": 0.5815999999999804,
+              "headersMs": 3.878399999999999,
+              "bodyWireMs": 0.09379999999998745,
+              "afterWireMs": 0.37990000000002055,
+              "renderMs": 5.536599999999964
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 192.0401,
+              "beforeRequestMs": 177.88510000000002,
+              "headersMs": 9.910599999999988,
+              "bodyWireMs": 0.7839999999999918,
+              "afterWireMs": 3.460399999999993,
+              "renderMs": 13.839999999999975
+            },
+            {
+              "providerMs": 5.006400000000042,
+              "beforeRequestMs": 0.6206999999999994,
+              "headersMs": 3.9209000000000174,
+              "bodyWireMs": 0.09379999999998745,
+              "afterWireMs": 0.37100000000003774,
+              "renderMs": 5.253599999999949
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 185.9491,
+              "beforeRequestMs": 171.8807,
+              "headersMs": 9.71629999999999,
+              "bodyWireMs": 0.7825000000000273,
+              "afterWireMs": 3.56959999999998,
+              "renderMs": 0.11570000000000391
+            },
+            {
+              "providerMs": 4.966499999999996,
+              "beforeRequestMs": 0.6154999999999973,
+              "headersMs": 3.85469999999998,
+              "bodyWireMs": 0.10410000000001673,
+              "afterWireMs": 0.39220000000000255,
+              "renderMs": 0.010299999999972442
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 162.5151,
+          "calls": [
+            {
+              "providerMs": 20.61759999999998,
+              "beforeRequestMs": 6.244799999999998,
+              "headersMs": 10.020199999999988,
+              "bodyWireMs": 0.7855999999999881,
+              "afterWireMs": 3.5670000000000073,
+              "renderMs": 0.11560000000002901
+            },
+            {
+              "providerMs": 4.592299999999966,
+              "beforeRequestMs": 0.578899999999976,
+              "headersMs": 3.430999999999983,
+              "bodyWireMs": 0.09300000000001774,
+              "afterWireMs": 0.4893999999999892,
+              "renderMs": 0.010100000000022646
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 201.2397,
+              "beforeRequestMs": 185.5028,
+              "headersMs": 11.249799999999993,
+              "bodyWireMs": 0.8344999999999914,
+              "afterWireMs": 3.6526000000000067,
+              "renderMs": 14.826000000000022
+            },
+            {
+              "providerMs": 5.72139999999996,
+              "beforeRequestMs": 0.6236999999999853,
+              "headersMs": 4.59190000000001,
+              "bodyWireMs": 0.1017999999999688,
+              "afterWireMs": 0.40399999999999636,
+              "renderMs": 5.626700000000028
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 162.3978,
+          "calls": [
+            {
+              "providerMs": 20.005899999999997,
+              "beforeRequestMs": 6.030999999999949,
+              "headersMs": 9.697699999999998,
+              "bodyWireMs": 0.7653999999999996,
+              "afterWireMs": 3.5118000000000507,
+              "renderMs": 14.148699999999963
+            },
+            {
+              "providerMs": 5.0084999999999695,
+              "beforeRequestMs": 0.6019000000000005,
+              "headersMs": 3.9443999999999733,
+              "bodyWireMs": 0.09420000000000073,
+              "afterWireMs": 0.367999999999995,
+              "renderMs": 5.2923999999999864
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 164.5209,
+          "calls": [
+            {
+              "providerMs": 20.398600000000044,
+              "beforeRequestMs": 6.327200000000005,
+              "headersMs": 9.844100000000026,
+              "bodyWireMs": 0.7939999999999827,
+              "afterWireMs": 3.433300000000031,
+              "renderMs": 0.11159999999995307
+            },
+            {
+              "providerMs": 4.4728000000000065,
+              "beforeRequestMs": 0.5899000000000001,
+              "headersMs": 3.43100000000004,
+              "bodyWireMs": 0.09119999999995798,
+              "afterWireMs": 0.36070000000000846,
+              "renderMs": 0.00909999999998945
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.60870000000003,
+              "beforeRequestMs": 168.5932,
+              "headersMs": 9.800400000000025,
+              "bodyWireMs": 0.7749999999999773,
+              "afterWireMs": 3.4401000000000295,
+              "renderMs": 0.11469999999997071
+            },
+            {
+              "providerMs": 4.550099999999986,
+              "beforeRequestMs": 0.570699999999988,
+              "headersMs": 3.5260000000000105,
+              "bodyWireMs": 0.09539999999998372,
+              "afterWireMs": 0.3580000000000041,
+              "renderMs": 0.00929999999999609
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 160.5378,
+          "calls": [
+            {
+              "providerMs": 20.486099999999965,
+              "beforeRequestMs": 6.382999999999981,
+              "headersMs": 9.71550000000002,
+              "bodyWireMs": 0.8365999999999758,
+              "afterWireMs": 3.5509999999999877,
+              "renderMs": 13.895200000000045
+            },
+            {
+              "providerMs": 4.966799999999978,
+              "beforeRequestMs": 0.605700000000013,
+              "headersMs": 3.876699999999971,
+              "bodyWireMs": 0.09559999999999036,
+              "afterWireMs": 0.38880000000000337,
+              "renderMs": 5.15300000000002
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 190.23029999999997,
+              "beforeRequestMs": 175.8124,
+              "headersMs": 10.096900000000005,
+              "bodyWireMs": 0.8077999999999861,
+              "afterWireMs": 3.5131999999999834,
+              "renderMs": 13.70840000000004
+            },
+            {
+              "providerMs": 5.076600000000042,
+              "beforeRequestMs": 0.5729000000000042,
+              "headersMs": 4.033200000000022,
+              "bodyWireMs": 0.09390000000001919,
+              "afterWireMs": 0.37659999999999627,
+              "renderMs": 5.304299999999955
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 198.0976,
+              "beforeRequestMs": 181.40820000000002,
+              "headersMs": 11.35899999999998,
+              "bodyWireMs": 1.2035000000000196,
+              "afterWireMs": 4.126899999999978,
+              "renderMs": 0.13150000000001683
+            },
+            {
+              "providerMs": 5.3408000000000015,
+              "beforeRequestMs": 0.68100000000004,
+              "headersMs": 4.160499999999956,
+              "bodyWireMs": 0.09829999999999472,
+              "afterWireMs": 0.40100000000001046,
+              "renderMs": 0.011700000000018917
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 164.18329999999997,
+          "calls": [
+            {
+              "providerMs": 20.777800000000013,
+              "beforeRequestMs": 6.571900000000028,
+              "headersMs": 9.75509999999997,
+              "bodyWireMs": 0.7664000000000328,
+              "afterWireMs": 3.6843999999999824,
+              "renderMs": 0.11619999999999209
+            },
+            {
+              "providerMs": 4.676400000000001,
+              "beforeRequestMs": 0.6091999999999871,
+              "headersMs": 3.599899999999991,
+              "bodyWireMs": 0.09750000000002501,
+              "afterWireMs": 0.3697999999999979,
+              "renderMs": 0.010299999999972442
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 183.52200000000002,
+              "beforeRequestMs": 169.74500000000003,
+              "headersMs": 9.584599999999966,
+              "bodyWireMs": 0.7744999999999891,
+              "afterWireMs": 3.4179000000000315,
+              "renderMs": 13.536000000000001
+            },
+            {
+              "providerMs": 4.831099999999992,
+              "beforeRequestMs": 0.5844999999999914,
+              "headersMs": 3.7683999999999855,
+              "bodyWireMs": 0.09930000000002792,
+              "afterWireMs": 0.37889999999998736,
+              "renderMs": 5.228000000000009
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 160.9266,
+          "calls": [
+            {
+              "providerMs": 19.944999999999993,
+              "beforeRequestMs": 6.041899999999998,
+              "headersMs": 9.681899999999985,
+              "bodyWireMs": 0.7869000000000028,
+              "afterWireMs": 3.4343000000000075,
+              "renderMs": 13.892600000000016
+            },
+            {
+              "providerMs": 4.9576999999999884,
+              "beforeRequestMs": 0.5990999999999644,
+              "headersMs": 3.9005000000000223,
+              "bodyWireMs": 0.09159999999997126,
+              "afterWireMs": 0.36650000000003047,
+              "renderMs": 5.2047999999999774
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 160.43920000000003,
+          "calls": [
+            {
+              "providerMs": 20.21849999999995,
+              "beforeRequestMs": 6.218299999999999,
+              "headersMs": 9.601099999999974,
+              "bodyWireMs": 0.7604000000000042,
+              "afterWireMs": 3.6386999999999716,
+              "renderMs": 0.11410000000000764
+            },
+            {
+              "providerMs": 4.955299999999966,
+              "beforeRequestMs": 0.5792000000000144,
+              "headersMs": 3.8362999999999943,
+              "bodyWireMs": 0.10069999999996071,
+              "afterWireMs": 0.43909999999999627,
+              "renderMs": 0.011500000000012278
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 184.7183,
+              "beforeRequestMs": 170.83780000000002,
+              "headersMs": 9.668499999999995,
+              "bodyWireMs": 0.7788999999999646,
+              "afterWireMs": 3.4331000000000245,
+              "renderMs": 0.11829999999997654
+            },
+            {
+              "providerMs": 4.476699999999994,
+              "beforeRequestMs": 0.5774999999999864,
+              "headersMs": 3.4431999999999903,
+              "bodyWireMs": 0.09180000000003474,
+              "afterWireMs": 0.36419999999998254,
+              "renderMs": 0.009200000000021191
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 163.07049999999998,
+          "calls": [
+            {
+              "providerMs": 20.842300000000023,
+              "beforeRequestMs": 6.429700000000025,
+              "headersMs": 10.17410000000001,
+              "bodyWireMs": 0.7965999999999553,
+              "afterWireMs": 3.4419000000000324,
+              "renderMs": 13.77600000000001
+            },
+            {
+              "providerMs": 5.052199999999971,
+              "beforeRequestMs": 0.5883000000000038,
+              "headersMs": 3.990099999999984,
+              "bodyWireMs": 0.10160000000001901,
+              "afterWireMs": 0.3721999999999639,
+              "renderMs": 5.679100000000005
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 181.96859999999998,
+              "beforeRequestMs": 167.9223,
+              "headersMs": 9.687700000000007,
+              "bodyWireMs": 0.8786999999999807,
+              "afterWireMs": 3.4798999999999864,
+              "renderMs": 13.57080000000002
+            },
+            {
+              "providerMs": 5.064700000000016,
+              "beforeRequestMs": 0.5871000000000208,
+              "headersMs": 3.9501999999999953,
+              "bodyWireMs": 0.0998000000000161,
+              "afterWireMs": 0.427599999999984,
+              "renderMs": 5.3349999999999795
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 181.9096,
+              "beforeRequestMs": 167.8499,
+              "headersMs": 9.875800000000027,
+              "bodyWireMs": 0.7538000000000125,
+              "afterWireMs": 3.4300999999999817,
+              "renderMs": 0.11700000000001864
+            },
+            {
+              "providerMs": 4.608000000000004,
+              "beforeRequestMs": 0.5749999999999886,
+              "headersMs": 3.4407999999999674,
+              "bodyWireMs": 0.09759999999999991,
+              "afterWireMs": 0.4946000000000481,
+              "renderMs": 0.011099999999999
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 160.7919,
+          "calls": [
+            {
+              "providerMs": 19.91179999999997,
+              "beforeRequestMs": 6.063600000000008,
+              "headersMs": 9.61809999999997,
+              "bodyWireMs": 0.7619000000000256,
+              "afterWireMs": 3.4681999999999675,
+              "renderMs": 0.12100000000003774
+            },
+            {
+              "providerMs": 4.758699999999976,
+              "beforeRequestMs": 0.6198999999999728,
+              "headersMs": 3.6680999999999813,
+              "bodyWireMs": 0.0957000000000221,
+              "afterWireMs": 0.375,
+              "renderMs": 0.009799999999984266
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 183.80159999999998,
+              "beforeRequestMs": 169.78279999999998,
+              "headersMs": 9.765800000000013,
+              "bodyWireMs": 0.7859000000000265,
+              "afterWireMs": 3.4670999999999594,
+              "renderMs": 13.746399999999994
+            },
+            {
+              "providerMs": 5.129500000000007,
+              "beforeRequestMs": 0.6052999999999997,
+              "headersMs": 4.036600000000021,
+              "bodyWireMs": 0.09440000000000737,
+              "afterWireMs": 0.3931999999999789,
+              "renderMs": 5.319000000000017
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 162.9919,
+          "calls": [
+            {
+              "providerMs": 20.05600000000004,
+              "beforeRequestMs": 6.134700000000009,
+              "headersMs": 9.628500000000031,
+              "bodyWireMs": 0.760599999999954,
+              "afterWireMs": 3.5322000000000457,
+              "renderMs": 13.640099999999961
+            },
+            {
+              "providerMs": 4.9325000000000045,
+              "beforeRequestMs": 0.5851000000000113,
+              "headersMs": 3.854499999999973,
+              "bodyWireMs": 0.09649999999999181,
+              "afterWireMs": 0.3964000000000283,
+              "renderMs": 5.270699999999977
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "preload": {
+          "importMs": 163.3315,
+          "calls": [
+            {
+              "providerMs": 20.3211,
+              "beforeRequestMs": 6.124899999999968,
+              "headersMs": 9.890100000000018,
+              "bodyWireMs": 0.7860000000000014,
+              "afterWireMs": 3.5201000000000136,
+              "renderMs": 0.11639999999999873
+            },
+            {
+              "providerMs": 4.915900000000022,
+              "beforeRequestMs": 0.6046999999999798,
+              "headersMs": 3.82000000000005,
+              "bodyWireMs": 0.10139999999995553,
+              "afterWireMs": 0.38980000000003656,
+              "renderMs": 0.010699999999985721
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 182.43409999999997,
+              "beforeRequestMs": 168.40309999999997,
+              "headersMs": 9.659000000000049,
+              "bodyWireMs": 0.7647999999999797,
+              "afterWireMs": 3.6071999999999775,
+              "renderMs": 0.1179000000000201
+            },
+            {
+              "providerMs": 4.565099999999973,
+              "beforeRequestMs": 0.5792999999999893,
+              "headersMs": 3.5165000000000077,
+              "bodyWireMs": 0.09749999999996817,
+              "afterWireMs": 0.37180000000000746,
+              "renderMs": 0.009500000000002728
+            }
+          ]
+        }
+      },
+      "html": {
+        "preload": {
+          "importMs": 179.43519999999998,
+          "calls": [
+            {
+              "providerMs": 20.989000000000033,
+              "beforeRequestMs": 6.324300000000051,
+              "headersMs": 10.254099999999994,
+              "bodyWireMs": 0.8093999999999824,
+              "afterWireMs": 3.6012000000000057,
+              "renderMs": 17.17379999999997
+            },
+            {
+              "providerMs": 5.687700000000007,
+              "beforeRequestMs": 0.6317999999999984,
+              "headersMs": 4.537300000000016,
+              "bodyWireMs": 0.10739999999998417,
+              "afterWireMs": 0.411200000000008,
+              "renderMs": 5.443100000000015
+            }
+          ]
+        },
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 187.2063,
+              "beforeRequestMs": 172.45170000000002,
+              "headersMs": 10.565699999999993,
+              "bodyWireMs": 0.7583000000000197,
+              "afterWireMs": 3.43059999999997,
+              "renderMs": 13.408299999999997
+            },
+            {
+              "providerMs": 4.9375,
+              "beforeRequestMs": 0.5668000000000006,
+              "headersMs": 3.8922000000000025,
+              "bodyWireMs": 0.09669999999999845,
+              "afterWireMs": 0.38179999999999836,
+              "renderMs": 5.934200000000033
+            }
+          ]
+        }
+      }
+    },
+    {
+      "text": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 196.2264,
+              "beforeRequestMs": 180.2847,
+              "headersMs": 11.383399999999995,
+              "bodyWireMs": 0.8428000000000111,
+              "afterWireMs": 3.71550000000002,
+              "renderMs": 0.13449999999994589
+            },
+            {
+              "providerMs": 5.018000000000029,
+              "beforeRequestMs": 0.6585000000000036,
+              "headersMs": 3.8432999999999993,
+              "bodyWireMs": 0.10290000000003374,
+              "afterWireMs": 0.41329999999999245,
+              "renderMs": 0.010499999999979082
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 164.40559999999996,
+          "calls": [
+            {
+              "providerMs": 20.508399999999995,
+              "beforeRequestMs": 6.353999999999985,
+              "headersMs": 9.9803,
+              "bodyWireMs": 0.7649999999999864,
+              "afterWireMs": 3.4091000000000236,
+              "renderMs": 0.11169999999998481
+            },
+            {
+              "providerMs": 4.542700000000025,
+              "beforeRequestMs": 0.6063000000000329,
+              "headersMs": 3.4594999999999914,
+              "bodyWireMs": 0.10259999999999536,
+              "afterWireMs": 0.3743000000000052,
+              "renderMs": 0.009599999999977626
+            }
+          ]
+        }
+      },
+      "html": {
+        "cold": {
+          "calls": [
+            {
+              "providerMs": 186.0658,
+              "beforeRequestMs": 171.20680000000002,
+              "headersMs": 10.550599999999974,
+              "bodyWireMs": 0.8724000000000274,
+              "afterWireMs": 3.4359999999999786,
+              "renderMs": 13.464200000000005
+            },
+            {
+              "providerMs": 5.056500000000028,
+              "beforeRequestMs": 0.5631000000000199,
+              "headersMs": 4.009700000000009,
+              "bodyWireMs": 0.095799999999997,
+              "afterWireMs": 0.3879000000000019,
+              "renderMs": 5.2029
+            }
+          ]
+        },
+        "preload": {
+          "importMs": 173.9071,
+          "calls": [
+            {
+              "providerMs": 20.3519,
+              "beforeRequestMs": 6.1947999999999865,
+              "headersMs": 9.876500000000021,
+              "bodyWireMs": 0.7765999999999735,
+              "afterWireMs": 3.504000000000019,
+              "renderMs": 13.845399999999984
+            },
+            {
+              "providerMs": 4.915099999999995,
+              "beforeRequestMs": 0.5822999999999752,
+              "headersMs": 3.8489000000000146,
+              "bodyWireMs": 0.09649999999999181,
+              "afterWireMs": 0.38740000000001373,
+              "renderMs": 5.3629999999999995
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

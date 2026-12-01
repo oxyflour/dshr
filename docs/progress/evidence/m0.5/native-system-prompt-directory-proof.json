@@ -1,0 +1,90 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "comparisons": 15,
+  "cliSha256": "8e099d622817bd4abd19560bbfa9bf51f46a14715dcb7d49df23e71ae4aa1b95",
+  "lockedSchemaMatchesOriginal": true,
+  "resultsAndNoticesMatch": true,
+  "nextToolUsesDirectory": true,
+  "originalReadsCommittedHistory": true,
+  "missingDirectoryRestored": true,
+  "deniedCallsDoNotChangeDirectory": true,
+  "pendingNoticeClaimedOnceAcrossProviders": true,
+  "junctionVerified": false,
+  "trials": 1,
+  "warmups": 2,
+  "nativeWithoutNodeOrInstall": true,
+  "directoryBackendsSwitchAcrossRestarts": true,
+  "cancellationLeavesDirectoryUnchanged": true,
+  "customDependenciesFallBackToOriginal": true,
+  "disabledRegistrationRejected": true,
+  "resident": {
+    "scope": "read-only working_directory; CLI measurements include dispatch and result commit",
+    "native": {
+      "samples": [
+        3
+      ],
+      "p50Ms": 3,
+      "p95Ms": 3
+    },
+    "mixed": {
+      "samples": [
+        5
+      ],
+      "p50Ms": 5,
+      "p95Ms": 5
+    },
+    "directOriginal": {
+      "samples": [
+        1.09309999999914
+      ],
+      "p50Ms": 1.09309999999914,
+      "p95Ms": 1.09309999999914
+    }
+  },
+  "cold": {
+    "scope": "Same DSHR binary with a single authorized directory query, fixed scripted model, alternating backends",
+    "summary": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 72.61419999999998,
+          "p95": 72.61419999999998
+        },
+        "callMs": {
+          "p50": 3,
+          "p95": 3
+        }
+      },
+      "dsh": {
+        "elapsedMs": {
+          "p50": 633.2753000000002,
+          "p95": 633.2753000000002
+        },
+        "callMs": {
+          "p50": 540,
+          "p95": 540
+        }
+      }
+    },
+    "samples": [
+      {
+        "rust": {
+          "elapsedMs": 72.61419999999998,
+          "callMs": 3,
+          "workers": 0
+        },
+        "dsh": {
+          "elapsedMs": 633.2753000000002,
+          "callMs": 540,
+          "workers": 1
+        }
+      }
+    ]
+  }
+}

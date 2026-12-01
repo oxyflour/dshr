@@ -1,0 +1,142 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "casesCompared": 15,
+  "sameTextErrorsAndMetadata": true,
+  "largeFileBytes": 11812163,
+  "originalAndRustPersistenceReadback": true,
+  "junctionVerified": true,
+  "explicitDenyBeforeRead": true,
+  "noAccessToPathsOutsideWorkspace": true,
+  "bothSearchBackendsThenReadAndResume": true,
+  "owningSessionReadSpill": true,
+  "otherSessionDeniedSpill": true,
+  "cancelledFileHandleReleased": true,
+  "residentBenchmark": {
+    "warmups": 2,
+    "trials": 21,
+    "lengthBytes": [
+      3900,
+      11812163
+    ],
+    "scope": "same files/offsets and original read package, both workers already active; mixed interval includes IPC and session event commits",
+    "mixedClockResolutionMs": 1,
+    "ipc": "Rust sends file bytes as hexadecimal strings in bounded callbacks; 2 text bytes per file byte before framing",
+    "original": {
+      "small": {
+        "samplesMs": [
+          2.0970000000002074,
+          1.8578999999999724,
+          1.5933999999997468,
+          1.5949000000000524,
+          1.5668000000005122,
+          1.5929999999998472,
+          1.5713000000005195,
+          1.5486000000000786,
+          1.644999999999527,
+          1.77179999999953,
+          1.5882000000001426,
+          1.5239999999994325,
+          1.5594999999993888,
+          1.6278999999994994,
+          1.4966999999996915,
+          1.615299999999479,
+          1.530999999999949,
+          1.6185999999997875,
+          1.5218000000004395,
+          1.623199999999997,
+          1.6405000000004293
+        ],
+        "p50": 1.5933999999997468,
+        "p95": 1.8578999999999724
+      },
+      "large": {
+        "samplesMs": [
+          90.42939999999999,
+          83.68209999999999,
+          84.1237000000001,
+          84.36260000000038,
+          84.29950000000008,
+          84.16330000000016,
+          83.20020000000022,
+          84.15440000000035,
+          83.76460000000043,
+          84.70319999999992,
+          83.31970000000001,
+          84.29860000000008,
+          85.85379999999986,
+          86.98379999999997,
+          83.90570000000025,
+          83.78989999999976,
+          84.07790000000023,
+          84.12940000000071,
+          81.4423999999999,
+          81.73970000000008,
+          85.65709999999945
+        ],
+        "p50": 84.12940000000071,
+        "p95": 86.98379999999997
+      }
+    },
+    "mixed": {
+      "small": {
+        "samplesMs": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "p50": 4,
+        "p95": 4
+      },
+      "large": {
+        "samplesMs": [
+          193,
+          192,
+          191,
+          183,
+          181,
+          182,
+          177,
+          186,
+          184,
+          189,
+          187,
+          169,
+          199,
+          185,
+          192,
+          183,
+          189,
+          184,
+          186,
+          181,
+          186
+        ],
+        "p50": 186,
+        "p95": 193
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "f291632ecd7b3ceb6051a86de9fbd3b08e26fd985fb39d8228c713cff2156512",
+  "node": "v24.14.0",
+  "officialSurfaceFoldVerified": true,
+  "compactionReplacementVerified": true,
+  "opaqueEventIgnored": true,
+  "flashKeepsActiveUpdate": true,
+  "dormantUpdatesOmitted": true,
+  "proUsesLatestAsLeadingPrompt": true,
+  "originalReadAndWriteAfterRust": true,
+  "nativeWithEmptyPath": true
+}

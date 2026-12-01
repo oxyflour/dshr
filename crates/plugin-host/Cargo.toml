@@ -1,0 +1,12 @@
+[package]
+name = "dshr-plugin-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+cordis-core = "=0.6.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+tokio = { version = "1", features = ["io-util", "process", "rt", "sync", "time"] }
+yaml-rust2 = { version = "=0.10.4", default-features = false }

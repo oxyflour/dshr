@@ -1,0 +1,359 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "f291632ecd7b3ceb6051a86de9fbd3b08e26fd985fb39d8228c713cff2156512",
+  "model": "deepseek-flash",
+  "fixtureTurns": 1000,
+  "policy": {
+    "thresholdRatio": 0.04,
+    "headroomTokens": 8192,
+    "retainTokens": 3000,
+    "maxTokens": 8192
+  },
+  "trials": 21,
+  "warmups": 2,
+  "totalOrdinaryRequests": 9,
+  "toolsPerTask": 8,
+  "comparison": "official Headless with auto compaction",
+  "toolResultsAndStoredPrefixesVerified": true,
+  "summaries": {
+    "elapsedMs": {
+      "control": {
+        "p50": 8210.521700000012,
+        "p95": 8740.284600000014
+      },
+      "rust": {
+        "p50": 388.14970000000903,
+        "p95": 560.2908999999927
+      }
+    },
+    "firstOrdinaryBytes": {
+      "control": {
+        "p50": 113877,
+        "p95": 113877
+      },
+      "rust": {
+        "p50": 29695,
+        "p95": 29695
+      }
+    },
+    "transmittedBodyBytes": {
+      "control": {
+        "p50": 3992071,
+        "p95": 3992071
+      },
+      "rust": {
+        "p50": 1591608,
+        "p95": 1591608
+      }
+    },
+    "summaryBytes": {
+      "control": {
+        "p50": 3337586,
+        "p95": 3337586
+      },
+      "rust": {
+        "p50": 1312329,
+        "p95": 1312329
+      }
+    }
+  },
+  "samples": [
+    {
+      "control": {
+        "elapsedMs": 7847.714200000002,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 371.1931000000004,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 633.3602000000028,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 7849.9872,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 8357.193,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 381.8452000000034,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 162.6672000000035,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8585.580999999998,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 8103.907100000004,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 462.8787999999986,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 469.09019999999146,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8311.399300000005,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 7948.968399999998,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 348.7642999999953,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 262.77840000001015,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8185.1224000000075,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 8099.967300000004,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 493.844299999997,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 227.82180000000517,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 7987.113000000012,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 7950.27919999999,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 196.13450000000012,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 330.5048999999999,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8022.0383,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 8210.521700000012,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 388.14970000000903,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 167.3929000000062,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8318.79389999999,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 8539.9767,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 560.2908999999927,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 544.1724000000104,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8740.284600000014,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 9241.772800000006,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 416.81179999999586,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 525.6891000000178,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8343.085899999976,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 8206.733600000007,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 337.875,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 504.3640000000014,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      },
+      "control": {
+        "elapsedMs": 8506.265199999994,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      }
+    },
+    {
+      "control": {
+        "elapsedMs": 8275.536099999998,
+        "firstOrdinaryBytes": 113877,
+        "transmittedBodyBytes": 3992071,
+        "summaryBytes": 3337586
+      },
+      "rust": {
+        "elapsedMs": 406.15690000000177,
+        "firstOrdinaryBytes": 29695,
+        "transmittedBodyBytes": 1591608,
+        "summaryBytes": 1312329
+      }
+    }
+  ]
+}

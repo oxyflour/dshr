@@ -1,0 +1,567 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "7b4299aed485f1946ab680f6ddc39a3f2fba1082b3d1e25fd327c316d01f3e9f",
+  "cases": [
+    {
+      "mode": "resumed",
+      "original": {
+        "id": "session-d0362771-aeec-430c-a94d-f9d4943bf715",
+        "size": 91,
+        "elapsedMs": 7640.379199999999,
+        "requests": 3,
+        "calls": 2,
+        "reminders": [
+          {
+            "source": {
+              "kind": "repeat-tool-reminder",
+              "form": "notice",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+              }
+            ]
+          }
+        ],
+        "wireReminders": [
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ]
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      },
+      "rust": {
+        "id": "session-2086c153-fe2c-4d1d-9441-d5321115b13b",
+        "size": 75,
+        "elapsedMs": 66.63070000000153,
+        "requests": 3,
+        "calls": 2,
+        "reminders": [
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "wireReminders": [
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ]
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      }
+    },
+    {
+      "mode": "mixed",
+      "rust": {
+        "id": "session-1a370ac4-1b4c-44a4-870c-22e9ccf31656",
+        "size": 55,
+        "elapsedMs": 371.2344000000012,
+        "requests": 7,
+        "calls": 7,
+        "reminders": [
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 4"
+            },
+            "content": [
+              {
+                "text": "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "wireReminders": [
+          [],
+          [],
+          [],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ]
+        ],
+        "originalLogReadback": true,
+        "workers": 1
+      }
+    },
+    {
+      "mode": "custom",
+      "original": {
+        "id": "session-d0362771-aeec-430c-a94d-f9d4943bf715",
+        "size": 65,
+        "elapsedMs": 8396.7368,
+        "requests": 7,
+        "calls": 7,
+        "reminders": [
+          {
+            "source": {
+              "kind": "repeat-tool-reminder",
+              "form": "notice",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+              }
+            ]
+          },
+          {
+            "source": {
+              "kind": "repeat-tool-reminder",
+              "form": "notice",
+              "summary": "read × 4"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+              }
+            ]
+          },
+          {
+            "source": {
+              "kind": "repeat-tool-reminder",
+              "form": "notice",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+              }
+            ]
+          }
+        ],
+        "wireReminders": [
+          [],
+          [],
+          [],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ]
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      },
+      "rust": {
+        "id": "session-2086c153-fe2c-4d1d-9441-d5321115b13b",
+        "size": 55,
+        "elapsedMs": 156.6277000000009,
+        "requests": 7,
+        "calls": 7,
+        "reminders": [
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 4"
+            },
+            "content": [
+              {
+                "text": "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 2"
+            },
+            "content": [
+              {
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "wireReminders": [
+          [],
+          [],
+          [],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 4\n- arguments: {\"file_path\":\"sample.… (+26 more chars)\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ]
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      }
+    },
+    {
+      "mode": "default",
+      "original": {
+        "id": "session-f0f05cb5-5250-4e68-b4a1-19117fadb099",
+        "size": 75,
+        "elapsedMs": 7733.236799999999,
+        "requests": 9,
+        "calls": 8,
+        "reminders": [
+          {
+            "source": {
+              "kind": "repeat-tool-reminder",
+              "form": "notice",
+              "summary": "read × 3"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+              }
+            ]
+          },
+          {
+            "source": {
+              "kind": "repeat-tool-reminder",
+              "form": "notice",
+              "summary": "read × 5"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+              }
+            ]
+          },
+          {
+            "source": {
+              "kind": "repeat-tool-reminder",
+              "form": "notice",
+              "summary": "read × 8"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 8\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+              }
+            ]
+          }
+        ],
+        "wireReminders": [
+          [],
+          [],
+          [],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 8\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ]
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      },
+      "rust": {
+        "id": "session-53e407ef-84cd-4968-93d2-07e9b22c09d4",
+        "size": 63,
+        "elapsedMs": 162.83559999999852,
+        "requests": 9,
+        "calls": 8,
+        "reminders": [
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 3"
+            },
+            "content": [
+              {
+                "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 5"
+            },
+            "content": [
+              {
+                "text": "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "source": {
+              "form": "notice",
+              "kind": "repeat-tool-reminder",
+              "summary": "read × 8"
+            },
+            "content": [
+              {
+                "text": "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 8\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "wireReminders": [
+          [],
+          [],
+          [],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ],
+          [
+            "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 5\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered.",
+            "Repeated tool call detected:\n- tool: read\n- consecutive_calls: 8\n- arguments: {\"file_path\":\"sample.txt\",\"limit\":1,\"offset\":1}\nThe repeated calls are not making progress. Do not call this tool with these exact arguments again. Inspect the latest result and choose a different action, different arguments, or finish the task if enough evidence has been gathered."
+          ]
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      }
+    },
+    {
+      "mode": "disabled",
+      "original": {
+        "id": "session-769581e8-ee2d-4105-9120-ff508997b4f9",
+        "size": 36,
+        "elapsedMs": 7719.8533000000025,
+        "requests": 4,
+        "calls": 3,
+        "reminders": [],
+        "wireReminders": [
+          [],
+          [],
+          [],
+          []
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      },
+      "rust": {
+        "id": "session-5d173c6e-01eb-456c-af9d-371cfc40ce1f",
+        "size": 29,
+        "elapsedMs": 95.55359999999928,
+        "requests": 4,
+        "calls": 3,
+        "reminders": [],
+        "wireReminders": [
+          [],
+          [],
+          [],
+          []
+        ],
+        "originalLogReadback": true,
+        "workers": 0
+      }
+    }
+  ],
+  "fixtureModelStopsOnlyWhenReminded": {
+    "enabled": {
+      "id": "session-be84b625-c8fe-4f8e-834b-3368a3c968e4",
+      "size": 32,
+      "elapsedMs": 97.76640000000043,
+      "requests": 4,
+      "calls": 3,
+      "reminders": [
+        {
+          "source": {
+            "form": "notice",
+            "kind": "repeat-tool-reminder",
+            "summary": "read × 3"
+          },
+          "content": [
+            {
+              "text": "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call.",
+              "type": "text"
+            }
+          ]
+        }
+      ],
+      "wireReminders": [
+        [],
+        [],
+        [],
+        [
+          "You are repeating the exact same tool call with identical arguments. Carefully analyze the previous result before calling again: if the task is not complete, try a different approach or different arguments instead of repeating the call."
+        ]
+      ],
+      "originalLogReadback": true,
+      "workers": 0
+    },
+    "disabled": {
+      "id": "session-3169d3f4-9e3a-4dd0-9fe8-74b02aa09ae4",
+      "size": 54,
+      "elapsedMs": 127.83559999999852,
+      "requests": 9,
+      "calls": 8,
+      "reminders": [],
+      "wireReminders": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "originalLogReadback": true,
+      "workers": 0
+    }
+  },
+  "invalidConfig": {
+    "invalidConfigRejectedBeforeProviderCall": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "transport": "WinHTTP loopback with synthetic credential",
+  "cliSha256": "f2b7c74ad9c2c851b2c88e205e0611376ac9abc85054feb80c4d363bf2c933af",
+  "requestsVerified": 8,
+  "nativeToolRoundTrip": true,
+  "resumedHistorySent": true,
+  "originalDshReadsNativeUsageAndEvents": true,
+  "cancelledStreamClosed": true,
+  "truncatedStreamFailsTurn": true,
+  "maxTokensDoesNotDispatchPartialTool": true,
+  "http401HidesCredential": true,
+  "redirectsNotFollowed": true
+}

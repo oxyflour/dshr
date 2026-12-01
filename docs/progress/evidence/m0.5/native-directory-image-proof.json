@@ -1,0 +1,59 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cliSha256": "141733dc33c26fff08184bbb50ec78f020f03aad8965d38440aac5aeeaeddc92",
+  "requestsVerified": 12,
+  "files": 5,
+  "uniqueNormalizedObjects": 4,
+  "formats": [
+    "PNG",
+    "JPEG",
+    "WebP",
+    "GIF"
+  ],
+  "originalStoreVerifiesObjects": true,
+  "inlineBytesMatchOriginalProjection": true,
+  "originalFilesEndpointAttempts": 4,
+  "restartAndRustToHeadlessToRust": true,
+  "missingAndInvalidRejectedBeforeHttp": true,
+  "v4ProUsesTextPlaceholder": true,
+  "nativeTextPathStartsNoNode": true,
+  "benchmark": {
+    "trials": 1,
+    "warmups": 2,
+    "originalFilesEndpointAttempts": 3,
+    "scope": "cold process on copied history with five image occurrences; both send identical normalized inline image bytes to a loopback provider",
+    "originalFilesFixtureReturns404": true,
+    "comparableFeatureSet": false,
+    "logsVerified": 2,
+    "implementations": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 336.5882000000056,
+          "p95": 336.5882000000056
+        },
+        "samples": [
+          {
+            "elapsedMs": 336.5882000000056,
+            "workers": 1
+          }
+        ]
+      },
+      "dsh": {
+        "elapsedMs": {
+          "p50": 8198.6521,
+          "p95": 8198.6521
+        },
+        "samples": [
+          {
+            "elapsedMs": 8198.6521,
+            "workers": 0
+          }
+        ]
+      }
+    }
+  }
+}

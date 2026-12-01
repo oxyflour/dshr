@@ -1,0 +1,945 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "1541782a7ffbf6e9c4fe6bfd89aaeadabda6874fdf2771acc65b74dc328ffedb",
+  "trials": 7,
+  "warmups": 2,
+  "fixedLoopbackModelAndServices": true,
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "shell": {
+      "candidate": {
+        "elapsedMs": {
+          "p50": 1801.4278999999988,
+          "p95": 2083.5051999999996
+        },
+        "firstRequestMs": {
+          "p50": 82.3065000000006,
+          "p95": 163.41849999999977
+        },
+        "firstCallMs": {
+          "p50": 993,
+          "p95": 1121
+        },
+        "secondCallMs": {
+          "p50": 664,
+          "p95": 734
+        },
+        "firstUpstreamMs": null,
+        "workers": {
+          "p50": 1,
+          "p95": 1
+        },
+        "peakCommitBytes": {
+          "p50": 93339648,
+          "p95": 93917184
+        },
+        "shellOpen": {
+          "connectMs": {
+            "p50": 80.07849999999999,
+            "p95": 185.1541
+          },
+          "totalMs": {
+            "p50": 298.0528,
+            "p95": 415.6168
+          },
+          "declarationMs": {
+            "p50": 2.8541999999999916,
+            "p95": 3.509800000000041
+          },
+          "pluginImportMs": {
+            "p50": 196.7126,
+            "p95": 208.60070000000002
+          },
+          "pluginMountMs": {
+            "p50": 11.764199999999988,
+            "p95": 12.071699999999993
+          }
+        },
+        "shellImports": {
+          "pwsh-sandbox": {
+            "p50": 108.2423,
+            "p95": 117.03219999999999
+          },
+          "sandbox": {
+            "p50": 127.04659999999998,
+            "p95": 135.9371
+          },
+          "shell-env": {
+            "p50": 99.57329999999999,
+            "p95": 107.76650000000001
+          },
+          "subprocess": {
+            "p50": 154.63379999999998,
+            "p95": 162.8057
+          },
+          "system-prompt": {
+            "p50": 196.0088,
+            "p95": 207.6818
+          },
+          "timeout-policy": {
+            "p50": 74.4292,
+            "p95": 78.94599999999998
+          },
+          "tool-executor-native": {
+            "p50": 165.2066,
+            "p95": 174.21659999999997
+          },
+          "tool-pwsh": {
+            "p50": 93.5889,
+            "p95": 101.55700000000002
+          },
+          "tools": {
+            "p50": 187.7373,
+            "p95": 199.2125
+          }
+        }
+      }
+    },
+    "sharedShell": {
+      "candidate": {
+        "elapsedMs": {
+          "p50": 1965.9390000000003,
+          "p95": 2639.925800000001
+        },
+        "firstRequestMs": {
+          "p50": 89.79880000000048,
+          "p95": 415.145199999999
+        },
+        "firstCallMs": {
+          "p50": 205,
+          "p95": 543
+        },
+        "secondCallMs": {
+          "p50": 852,
+          "p95": 977
+        },
+        "firstUpstreamMs": null,
+        "workers": {
+          "p50": 1,
+          "p95": 1
+        },
+        "peakCommitBytes": {
+          "p50": 104579072,
+          "p95": 104914944
+        },
+        "shellOpen": {
+          "connectMs": {
+            "p50": 0.006,
+            "p95": 0.0108
+          },
+          "totalMs": {
+            "p50": 155.61630000000002,
+            "p95": 269.2562
+          },
+          "declarationMs": {
+            "p50": 2.608099999999979,
+            "p95": 2.922799999999995
+          },
+          "pluginImportMs": {
+            "p50": 142.63799999999998,
+            "p95": 252.18789999999996
+          },
+          "pluginMountMs": {
+            "p50": 6.649900000000002,
+            "p95": 7.460300000000075
+          }
+        },
+        "shellImports": {
+          "pwsh-sandbox": {
+            "p50": 103.15440000000001,
+            "p95": 166.12679999999995
+          },
+          "sandbox": {
+            "p50": 118.81280000000001,
+            "p95": 202.62369999999999
+          },
+          "shell-env": {
+            "p50": 94.613,
+            "p95": 146.8995
+          },
+          "subprocess": {
+            "p50": 141.8428,
+            "p95": 250.9522
+          },
+          "system-prompt": {
+            "p50": 63.09379999999999,
+            "p95": 137.6963
+          },
+          "timeout-policy": {
+            "p50": 63.11129999999997,
+            "p95": 137.73309999999998
+          },
+          "tool-executor-native": {
+            "p50": 63.110600000000034,
+            "p95": 137.73240000000004
+          },
+          "tool-pwsh": {
+            "p50": 88.69569999999996,
+            "p95": 133.59140000000008
+          },
+          "tools": {
+            "p50": 63.106100000000026,
+            "p95": 137.72340000000003
+          }
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "shell": {
+        "candidate": {
+          "elapsedMs": 1774.043700000001,
+          "firstRequestMs": 83.95520000000033,
+          "callsMs": [
+            991,
+            650
+          ],
+          "schemaSha256": "4836ff6d7f4ebda0e72eadc44c8286881a1a2f03e010b4478f9d5cb4f8e6a507",
+          "systemSha256": "8f15837732db46ec7a7f56a66c7329534aee2c2378a9d8e84a58d349aef629a3",
+          "toolResultSha256": "0c0300e0ba22120a26ac28ffcf679fdd17f18ed68e7c1b03730a174e8f66a16f",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 6755,
+              "receivedFrames": 15,
+              "sentBytes": 21289,
+              "sentFrames": 15
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 765.625,
+            "otherBytes": 209890,
+            "peakCommitBytes": 93245440,
+            "processes": 9,
+            "readBytes": 1775652,
+            "userCpuMs": 1390.625,
+            "writeBytes": 47788
+          },
+          "shellOpen": {
+            "connectMs": 81.32889999999999,
+            "node": {
+              "declarationMs": 2.828000000000003,
+              "importMs": {
+                "pwsh-sandbox": 107.6328,
+                "sandbox": 125.4332,
+                "shell-env": 99.57329999999999,
+                "subprocess": 150.6869,
+                "system-prompt": 192.59959999999998,
+                "timeout-policy": 70.7628,
+                "tool-executor-native": 162.6993,
+                "tool-pwsh": 93.13080000000002,
+                "tools": 183.91
+              },
+              "pluginImportMs": 193.4463,
+              "pluginMountMs": 12.071699999999993
+            },
+            "totalMs": 295.5178
+          }
+        }
+      },
+      "sharedShell": {
+        "candidate": {
+          "elapsedMs": 1843.8994999999995,
+          "firstRequestMs": 89.79880000000048,
+          "callsMs": [
+            205,
+            841,
+            650
+          ],
+          "schemaSha256": "427aad3c70909238e79e835aa36cbfef043be68607fd0aeadb51d22ccc365e81",
+          "systemSha256": "1d3d3e15a115b91bf109dd0fcc94d812925fab2f26bb8f3f2d29f31e08a71874",
+          "toolResultSha256": "cfafffc3a17dc14d93cc915f29a98554180fd9c3c91de6e48efcaffed9b9b000",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 8253,
+              "receivedFrames": 20,
+              "sentBytes": 35403,
+              "sentFrames": 20
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 671.875,
+            "otherBytes": 232321,
+            "peakCommitBytes": 104230912,
+            "processes": 9,
+            "readBytes": 2055912,
+            "userCpuMs": 1375,
+            "writeBytes": 65188
+          },
+          "shellOpen": {
+            "connectMs": 0.007700000000000001,
+            "node": {
+              "declarationMs": 2.66579999999999,
+              "importMs": {
+                "pwsh-sandbox": 99.66490000000002,
+                "sandbox": 116.9454,
+                "shell-env": 91.47989999999999,
+                "subprocess": 139.8941,
+                "system-prompt": 62.57390000000001,
+                "timeout-policy": 62.5924,
+                "tool-executor-native": 62.592299999999994,
+                "tool-pwsh": 85.66080000000002,
+                "tools": 62.58759999999998
+              },
+              "pluginImportMs": 140.4532,
+              "pluginMountMs": 6.24939999999998
+            },
+            "totalMs": 153.3658
+          }
+        }
+      }
+    },
+    {
+      "sharedShell": {
+        "candidate": {
+          "elapsedMs": 1965.9390000000003,
+          "firstRequestMs": 82.10339999999997,
+          "callsMs": [
+            198,
+            855,
+            765
+          ],
+          "schemaSha256": "427aad3c70909238e79e835aa36cbfef043be68607fd0aeadb51d22ccc365e81",
+          "systemSha256": "1d3d3e15a115b91bf109dd0fcc94d812925fab2f26bb8f3f2d29f31e08a71874",
+          "toolResultSha256": "cfafffc3a17dc14d93cc915f29a98554180fd9c3c91de6e48efcaffed9b9b000",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 8348,
+              "receivedFrames": 21,
+              "sentBytes": 35463,
+              "sentFrames": 21
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 906.25,
+            "otherBytes": 232337,
+            "peakCommitBytes": 104042496,
+            "processes": 9,
+            "readBytes": 2059043,
+            "userCpuMs": 1359.375,
+            "writeBytes": 65353
+          },
+          "shellOpen": {
+            "connectMs": 0.0063,
+            "node": {
+              "declarationMs": 2.922799999999995,
+              "importMs": {
+                "pwsh-sandbox": 108.01030000000003,
+                "sandbox": 126.08160000000001,
+                "shell-env": 99.76719999999997,
+                "subprocess": 149.34619999999998,
+                "system-prompt": 64.86670000000001,
+                "timeout-policy": 64.8879,
+                "tool-executor-native": 64.88830000000002,
+                "tool-pwsh": 93.65299999999996,
+                "tools": 64.88379999999998
+              },
+              "pluginImportMs": 149.97150000000002,
+              "pluginMountMs": 6.9572
+            },
+            "totalMs": 163.6302
+          }
+        }
+      },
+      "shell": {
+        "candidate": {
+          "elapsedMs": 1783.2582000000002,
+          "firstRequestMs": 82.3065000000006,
+          "callsMs": [
+            993,
+            658
+          ],
+          "schemaSha256": "4836ff6d7f4ebda0e72eadc44c8286881a1a2f03e010b4478f9d5cb4f8e6a507",
+          "systemSha256": "8f15837732db46ec7a7f56a66c7329534aee2c2378a9d8e84a58d349aef629a3",
+          "toolResultSha256": "0c0300e0ba22120a26ac28ffcf679fdd17f18ed68e7c1b03730a174e8f66a16f",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 6757,
+              "receivedFrames": 15,
+              "sentBytes": 21289,
+              "sentFrames": 15
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 906.25,
+            "otherBytes": 210082,
+            "peakCommitBytes": 93917184,
+            "processes": 9,
+            "readBytes": 1778630,
+            "userCpuMs": 1328.125,
+            "writeBytes": 47781
+          },
+          "shellOpen": {
+            "connectMs": 76.4333,
+            "node": {
+              "declarationMs": 2.812400000000025,
+              "importMs": {
+                "pwsh-sandbox": 113.4428,
+                "sandbox": 132.65609999999998,
+                "shell-env": 104.99889999999999,
+                "subprocess": 159.5367,
+                "system-prompt": 200.44650000000001,
+                "timeout-policy": 75.7893,
+                "tool-executor-native": 170.2379,
+                "tool-pwsh": 97.982,
+                "tools": 191.9737
+              },
+              "pluginImportMs": 201.1866,
+              "pluginMountMs": 12.033799999999985
+            },
+            "totalMs": 298.2722
+          }
+        }
+      }
+    },
+    {
+      "shell": {
+        "candidate": {
+          "elapsedMs": 1925.0742999999984,
+          "firstRequestMs": 80.48359999999957,
+          "callsMs": [
+            1004,
+            693
+          ],
+          "schemaSha256": "4836ff6d7f4ebda0e72eadc44c8286881a1a2f03e010b4478f9d5cb4f8e6a507",
+          "systemSha256": "8f15837732db46ec7a7f56a66c7329534aee2c2378a9d8e84a58d349aef629a3",
+          "toolResultSha256": "0c0300e0ba22120a26ac28ffcf679fdd17f18ed68e7c1b03730a174e8f66a16f",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 6851,
+              "receivedFrames": 16,
+              "sentBytes": 21349,
+              "sentFrames": 16
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 859.375,
+            "otherBytes": 209998,
+            "peakCommitBytes": 93339648,
+            "processes": 9,
+            "readBytes": 1778784,
+            "userCpuMs": 1312.5,
+            "writeBytes": 47960
+          },
+          "shellOpen": {
+            "connectMs": 78.0445,
+            "node": {
+              "declarationMs": 2.8734000000000037,
+              "importMs": {
+                "pwsh-sandbox": 107.50200000000001,
+                "sandbox": 126.54419999999999,
+                "shell-env": 99.49370000000002,
+                "subprocess": 153.31210000000002,
+                "system-prompt": 194.9703,
+                "timeout-policy": 73.29260000000001,
+                "tool-executor-native": 164.5731,
+                "tool-pwsh": 93.5889,
+                "tools": 186.566
+              },
+              "pluginImportMs": 195.7782,
+              "pluginMountMs": 11.764199999999988
+            },
+            "totalMs": 294.1922
+          }
+        }
+      },
+      "sharedShell": {
+        "candidate": {
+          "elapsedMs": 2639.925800000001,
+          "firstRequestMs": 395.4989999999998,
+          "callsMs": [
+            543,
+            977,
+            662
+          ],
+          "schemaSha256": "427aad3c70909238e79e835aa36cbfef043be68607fd0aeadb51d22ccc365e81",
+          "systemSha256": "1d3d3e15a115b91bf109dd0fcc94d812925fab2f26bb8f3f2d29f31e08a71874",
+          "toolResultSha256": "cfafffc3a17dc14d93cc915f29a98554180fd9c3c91de6e48efcaffed9b9b000",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 8346,
+              "receivedFrames": 21,
+              "sentBytes": 35463,
+              "sentFrames": 21
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 1265.625,
+            "otherBytes": 232071,
+            "peakCommitBytes": 104579072,
+            "processes": 9,
+            "readBytes": 2059041,
+            "userCpuMs": 1531.25,
+            "writeBytes": 65359
+          },
+          "shellOpen": {
+            "connectMs": 0.0108,
+            "node": {
+              "declarationMs": 2.7823999999999387,
+              "importMs": {
+                "pwsh-sandbox": 166.12679999999995,
+                "sandbox": 202.62369999999999,
+                "shell-env": 146.8995,
+                "subprocess": 250.9522,
+                "system-prompt": 137.6963,
+                "timeout-policy": 137.73309999999998,
+                "tool-executor-native": 137.73240000000004,
+                "tool-pwsh": 133.59140000000008,
+                "tools": 137.72340000000003
+              },
+              "pluginImportMs": 252.18789999999996,
+              "pluginMountMs": 7.460300000000075
+            },
+            "totalMs": 269.2562
+          }
+        }
+      }
+    },
+    {
+      "sharedShell": {
+        "candidate": {
+          "elapsedMs": 1895.7752,
+          "firstRequestMs": 82.47780000000057,
+          "callsMs": [
+            200,
+            847,
+            712
+          ],
+          "schemaSha256": "427aad3c70909238e79e835aa36cbfef043be68607fd0aeadb51d22ccc365e81",
+          "systemSha256": "1d3d3e15a115b91bf109dd0fcc94d812925fab2f26bb8f3f2d29f31e08a71874",
+          "toolResultSha256": "cfafffc3a17dc14d93cc915f29a98554180fd9c3c91de6e48efcaffed9b9b000",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 8350,
+              "receivedFrames": 21,
+              "sentBytes": 35463,
+              "sentFrames": 21
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 968.75,
+            "otherBytes": 230451,
+            "peakCommitBytes": 104267776,
+            "processes": 9,
+            "readBytes": 2059045,
+            "userCpuMs": 1421.875,
+            "writeBytes": 65355
+          },
+          "shellOpen": {
+            "connectMs": 0.0053,
+            "node": {
+              "declarationMs": 2.4472000000000094,
+              "importMs": {
+                "pwsh-sandbox": 103.15440000000001,
+                "sandbox": 118.81280000000001,
+                "shell-env": 94.613,
+                "subprocess": 141.67429999999996,
+                "system-prompt": 61.3099,
+                "timeout-policy": 61.33109999999999,
+                "tool-executor-native": 61.328900000000004,
+                "tool-pwsh": 88.69569999999996,
+                "tools": 61.32409999999999
+              },
+              "pluginImportMs": 142.23020000000002,
+              "pluginMountMs": 6.177499999999952
+            },
+            "totalMs": 154.0802
+          }
+        }
+      },
+      "shell": {
+        "candidate": {
+          "elapsedMs": 1800.8145000000004,
+          "firstRequestMs": 79.56459999999788,
+          "callsMs": [
+            983,
+            691
+          ],
+          "schemaSha256": "4836ff6d7f4ebda0e72eadc44c8286881a1a2f03e010b4478f9d5cb4f8e6a507",
+          "systemSha256": "8f15837732db46ec7a7f56a66c7329534aee2c2378a9d8e84a58d349aef629a3",
+          "toolResultSha256": "0c0300e0ba22120a26ac28ffcf679fdd17f18ed68e7c1b03730a174e8f66a16f",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 6830,
+              "receivedFrames": 16,
+              "sentBytes": 21349,
+              "sentFrames": 16
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 859.375,
+            "otherBytes": 208890,
+            "peakCommitBytes": 93642752,
+            "processes": 9,
+            "readBytes": 1778763,
+            "userCpuMs": 1234.375,
+            "writeBytes": 47916
+          },
+          "shellOpen": {
+            "connectMs": 78.6567,
+            "node": {
+              "declarationMs": 3.509800000000041,
+              "importMs": {
+                "pwsh-sandbox": 106.37270000000001,
+                "sandbox": 126.01030000000002,
+                "shell-env": 97.7661,
+                "subprocess": 153.958,
+                "system-prompt": 196.0088,
+                "timeout-policy": 77.11270000000002,
+                "tool-executor-native": 165.1222,
+                "tool-pwsh": 90.8375,
+                "tools": 187.7373
+              },
+              "pluginImportMs": 196.7126,
+              "pluginMountMs": 11.097099999999983
+            },
+            "totalMs": 295.9338
+          }
+        }
+      }
+    },
+    {
+      "shell": {
+        "candidate": {
+          "elapsedMs": 2083.5051999999996,
+          "firstRequestMs": 78.9922000000006,
+          "callsMs": [
+            1121,
+            734
+          ],
+          "schemaSha256": "4836ff6d7f4ebda0e72eadc44c8286881a1a2f03e010b4478f9d5cb4f8e6a507",
+          "systemSha256": "8f15837732db46ec7a7f56a66c7329534aee2c2378a9d8e84a58d349aef629a3",
+          "toolResultSha256": "0c0300e0ba22120a26ac28ffcf679fdd17f18ed68e7c1b03730a174e8f66a16f",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 6854,
+              "receivedFrames": 16,
+              "sentBytes": 21349,
+              "sentFrames": 16
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 875,
+            "otherBytes": 209882,
+            "peakCommitBytes": 93863936,
+            "processes": 9,
+            "readBytes": 1778787,
+            "userCpuMs": 1500,
+            "writeBytes": 47966
+          },
+          "shellOpen": {
+            "connectMs": 185.1541,
+            "node": {
+              "declarationMs": 2.9780999999999835,
+              "importMs": {
+                "pwsh-sandbox": 117.03219999999999,
+                "sandbox": 135.9371,
+                "shell-env": 107.76650000000001,
+                "subprocess": 162.8057,
+                "system-prompt": 207.6818,
+                "timeout-policy": 74.4292,
+                "tool-executor-native": 174.21659999999997,
+                "tool-pwsh": 101.55700000000002,
+                "tools": 199.2125
+              },
+              "pluginImportMs": 208.60070000000002,
+              "pluginMountMs": 12.013599999999997
+            },
+            "totalMs": 415.6168
+          }
+        }
+      },
+      "sharedShell": {
+        "candidate": {
+          "elapsedMs": 2442.092199999999,
+          "firstRequestMs": 415.145199999999,
+          "callsMs": [
+            454,
+            852,
+            661
+          ],
+          "schemaSha256": "427aad3c70909238e79e835aa36cbfef043be68607fd0aeadb51d22ccc365e81",
+          "systemSha256": "1d3d3e15a115b91bf109dd0fcc94d812925fab2f26bb8f3f2d29f31e08a71874",
+          "toolResultSha256": "cfafffc3a17dc14d93cc915f29a98554180fd9c3c91de6e48efcaffed9b9b000",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 8362,
+              "receivedFrames": 21,
+              "sentBytes": 35463,
+              "sentFrames": 21
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 1078.125,
+            "otherBytes": 232259,
+            "peakCommitBytes": 104914944,
+            "processes": 9,
+            "readBytes": 2059057,
+            "userCpuMs": 1609.375,
+            "writeBytes": 65380
+          },
+          "shellOpen": {
+            "connectMs": 0.006,
+            "node": {
+              "declarationMs": 2.608099999999979,
+              "importMs": {
+                "pwsh-sandbox": 109.21809999999999,
+                "sandbox": 125.66660000000002,
+                "shell-env": 100.66460000000001,
+                "subprocess": 149.81190000000004,
+                "system-prompt": 63.09379999999999,
+                "timeout-policy": 63.11129999999997,
+                "tool-executor-native": 63.110600000000034,
+                "tool-pwsh": 94.74770000000001,
+                "tools": 63.106100000000026
+              },
+              "pluginImportMs": 150.3741,
+              "pluginMountMs": 6.823100000000011
+            },
+            "totalMs": 163.25609999999998
+          }
+        }
+      }
+    },
+    {
+      "sharedShell": {
+        "candidate": {
+          "elapsedMs": 1914.7927999999993,
+          "firstRequestMs": 80.62299999999959,
+          "callsMs": [
+            190,
+            871,
+            713
+          ],
+          "schemaSha256": "427aad3c70909238e79e835aa36cbfef043be68607fd0aeadb51d22ccc365e81",
+          "systemSha256": "1d3d3e15a115b91bf109dd0fcc94d812925fab2f26bb8f3f2d29f31e08a71874",
+          "toolResultSha256": "cfafffc3a17dc14d93cc915f29a98554180fd9c3c91de6e48efcaffed9b9b000",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 8342,
+              "receivedFrames": 21,
+              "sentBytes": 35463,
+              "sentFrames": 21
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 781.25,
+            "otherBytes": 232337,
+            "peakCommitBytes": 104652800,
+            "processes": 9,
+            "readBytes": 2059037,
+            "userCpuMs": 1406.25,
+            "writeBytes": 65348
+          },
+          "shellOpen": {
+            "connectMs": 0.0059,
+            "node": {
+              "declarationMs": 2.4518000000000484,
+              "importMs": {
+                "pwsh-sandbox": 100.41470000000004,
+                "sandbox": 115.9084,
+                "shell-env": 92.44310000000002,
+                "subprocess": 138.73649999999998,
+                "system-prompt": 59.9778,
+                "timeout-policy": 59.994500000000016,
+                "tool-executor-native": 59.994200000000006,
+                "tool-pwsh": 86.83269999999999,
+                "tools": 59.9898
+              },
+              "pluginImportMs": 139.31830000000002,
+              "pluginMountMs": 6.191299999999956
+            },
+            "totalMs": 151.27599999999998
+          }
+        }
+      },
+      "shell": {
+        "candidate": {
+          "elapsedMs": 1801.4278999999988,
+          "firstRequestMs": 90.61709999999948,
+          "callsMs": [
+            995,
+            664
+          ],
+          "schemaSha256": "4836ff6d7f4ebda0e72eadc44c8286881a1a2f03e010b4478f9d5cb4f8e6a507",
+          "systemSha256": "8f15837732db46ec7a7f56a66c7329534aee2c2378a9d8e84a58d349aef629a3",
+          "toolResultSha256": "0c0300e0ba22120a26ac28ffcf679fdd17f18ed68e7c1b03730a174e8f66a16f",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 6789,
+              "receivedFrames": 15,
+              "sentBytes": 21289,
+              "sentFrames": 15
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 750,
+            "otherBytes": 207882,
+            "peakCommitBytes": 93200384,
+            "processes": 9,
+            "readBytes": 1778662,
+            "userCpuMs": 1281.25,
+            "writeBytes": 47840
+          },
+          "shellOpen": {
+            "connectMs": 80.7336,
+            "node": {
+              "declarationMs": 2.8297000000000025,
+              "importMs": {
+                "pwsh-sandbox": 109.1044,
+                "sandbox": 127.04659999999998,
+                "shell-env": 100.35489999999999,
+                "subprocess": 154.63379999999998,
+                "system-prompt": 195.92540000000002,
+                "timeout-policy": 73.20100000000001,
+                "tool-executor-native": 165.2066,
+                "tool-pwsh": 94.4333,
+                "tools": 187.24810000000002
+              },
+              "pluginImportMs": 196.6994,
+              "pluginMountMs": 11.411500000000018
+            },
+            "totalMs": 298.0528
+          }
+        }
+      }
+    },
+    {
+      "shell": {
+        "candidate": {
+          "elapsedMs": 1916.4082999999991,
+          "firstRequestMs": 163.41849999999977,
+          "callsMs": [
+            983,
+            649
+          ],
+          "schemaSha256": "4836ff6d7f4ebda0e72eadc44c8286881a1a2f03e010b4478f9d5cb4f8e6a507",
+          "systemSha256": "8f15837732db46ec7a7f56a66c7329534aee2c2378a9d8e84a58d349aef629a3",
+          "toolResultSha256": "0c0300e0ba22120a26ac28ffcf679fdd17f18ed68e7c1b03730a174e8f66a16f",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 6767,
+              "receivedFrames": 15,
+              "sentBytes": 21289,
+              "sentFrames": 15
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 781.25,
+            "otherBytes": 209192,
+            "peakCommitBytes": 93143040,
+            "processes": 9,
+            "readBytes": 1778640,
+            "userCpuMs": 1328.125,
+            "writeBytes": 47812
+          },
+          "shellOpen": {
+            "connectMs": 80.07849999999999,
+            "node": {
+              "declarationMs": 2.8541999999999916,
+              "importMs": {
+                "pwsh-sandbox": 108.2423,
+                "sandbox": 129.79019999999997,
+                "shell-env": 99.41460000000001,
+                "subprocess": 157.6141,
+                "system-prompt": 199.913,
+                "timeout-policy": 78.94599999999998,
+                "tool-executor-native": 168.7306,
+                "tool-pwsh": 92.7884,
+                "tools": 191.19060000000002
+              },
+              "pluginImportMs": 200.6242,
+              "pluginMountMs": 11.510399999999976
+            },
+            "totalMs": 301.0421
+          }
+        }
+      },
+      "sharedShell": {
+        "candidate": {
+          "elapsedMs": 2210.3246,
+          "firstRequestMs": 219.58729999999923,
+          "callsMs": [
+            383,
+            847,
+            704
+          ],
+          "schemaSha256": "427aad3c70909238e79e835aa36cbfef043be68607fd0aeadb51d22ccc365e81",
+          "systemSha256": "1d3d3e15a115b91bf109dd0fcc94d812925fab2f26bb8f3f2d29f31e08a71874",
+          "toolResultSha256": "cfafffc3a17dc14d93cc915f29a98554180fd9c3c91de6e48efcaffed9b9b000",
+          "upstream": [],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 8340,
+              "receivedFrames": 21,
+              "sentBytes": 35463,
+              "sentFrames": 21
+            }
+          ],
+          "processTree": {
+            "kernelCpuMs": 875,
+            "otherBytes": 232287,
+            "peakCommitBytes": 104796160,
+            "processes": 9,
+            "readBytes": 2059035,
+            "userCpuMs": 1687.5,
+            "writeBytes": 65354
+          },
+          "shellOpen": {
+            "connectMs": 0.005699999999999999,
+            "node": {
+              "declarationMs": 2.4361999999999853,
+              "importMs": {
+                "pwsh-sandbox": 100.02859999999998,
+                "sandbox": 116.63319999999999,
+                "shell-env": 91.39499999999998,
+                "subprocess": 141.8428,
+                "system-prompt": 64.6945,
+                "timeout-policy": 64.7113,
+                "tool-executor-native": 64.71169999999995,
+                "tool-pwsh": 85.33570000000003,
+                "tools": 64.70710000000003
+              },
+              "pluginImportMs": 142.63799999999998,
+              "pluginMountMs": 6.649900000000002
+            },
+            "totalMs": 155.61630000000002
+          }
+        }
+      }
+    }
+  ]
+}

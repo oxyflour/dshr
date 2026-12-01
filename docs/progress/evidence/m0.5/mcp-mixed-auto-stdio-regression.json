@@ -1,0 +1,2123 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "f6182e1becd61097b916cd752128d3fdce3e1afc4514126ac8fa034825072295",
+  "originalLogReadback": true,
+  "sameSessionFallbackAndReadoption": true,
+  "emptyPathForNative": true,
+  "matchingDeclarationsInstructionsAndResults": true,
+  "subprocessExitVerified": true,
+  "matched": {
+    "roundtrip": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 769.7760000000001,
+        "firstRequestMs": 685.9233,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "stdio",
+        "elapsedMs": 309.46349999999995,
+        "firstRequestMs": 261.4515,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ],
+        "noNodeWorker": true
+      }
+    },
+    "stdio-probe-reject": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 868.1498999999999,
+        "firstRequestMs": 678.1206999999999,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:25272",
+          "server/discover",
+          "start",
+          "pid:42340",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "stdio",
+        "elapsedMs": 306.42779999999993,
+        "firstRequestMs": 263.6628999999998,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "pid:35120",
+          "server/discover",
+          "close",
+          "start",
+          "pid:41524",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ],
+        "noNodeWorker": true
+      }
+    },
+    "stdio-probe-exit": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 687.1347000000001,
+        "firstRequestMs": 611.9906000000001,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:42716",
+          "server/discover",
+          "start",
+          "pid:13452",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "stdio",
+        "elapsedMs": 314.0162999999998,
+        "firstRequestMs": 268.5034999999998,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "pid:38452",
+          "server/discover",
+          "start",
+          "pid:39020",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ],
+        "noNodeWorker": true
+      }
+    },
+    "stdio-modern": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 702.9966,
+        "firstRequestMs": 626.4369000000002,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:37052",
+          "server/discover",
+          "start",
+          "pid:14924",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "stdio",
+        "elapsedMs": 203.32589999999982,
+        "firstRequestMs": 159.5568000000003,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "pid:7768",
+          "server/discover",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ],
+        "noNodeWorker": true
+      }
+    },
+    "legacy-task-auto": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 855.8194999999996,
+        "firstRequestMs": 607.0461999999998,
+        "requests": 2,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_legacy_task",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: Tool \"echo\" requires task-based execution, which this bridge does not support",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/list",
+          "close"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "stdio",
+        "elapsedMs": 385.4965000000002,
+        "firstRequestMs": 346.9238999999998,
+        "requests": 2,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_legacy_task",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: Tool \"echo\" requires task-based execution, which this bridge does not support",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "close",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/list",
+          "close"
+        ],
+        "noNodeWorker": true
+      }
+    }
+  },
+  "explicitAuto": {
+    "engine": "auto-native",
+    "transport": "stdio",
+    "elapsedMs": 449.9260000000004,
+    "firstRequestMs": 325.28349999999955,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "server/discover",
+      "close",
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "noNodeWorker": true
+  },
+  "switched": {
+    "engine": "rust",
+    "transport": "stdio",
+    "elapsedMs": 776.0069999999996,
+    "firstRequestMs": 626.0941999999995,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "switched-dsh_fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "switched-dsh_fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "start",
+      "server/discover",
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ]
+  },
+  "resumed": {
+    "engine": "default-native",
+    "transport": "stdio",
+    "elapsedMs": 287.71119999999974,
+    "firstRequestMs": 246.0065999999997,
+    "requests": 3,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "switched-rust_fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "switched-rust_fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "server/discover",
+      "close",
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject",
+      "close"
+    ],
+    "noNodeWorker": true
+  },
+  "fallbacks": {
+    "stdio-dynamic": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 849.9336999999996,
+        "firstRequestMs": 632.7704000000003,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:38352",
+          "server/discover",
+          "start",
+          "pid:36948",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "selected": {
+        "engine": "default-original",
+        "transport": "stdio",
+        "elapsedMs": 1030.1341000000011,
+        "firstRequestMs": 877.9057000000012,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:37648",
+          "server/discover",
+          "close",
+          "start",
+          "pid:29836",
+          "initialize",
+          "notifications/initialized",
+          "close",
+          "start",
+          "pid:36784",
+          "server/discover",
+          "start",
+          "pid:25160",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    "stdio-legacy-discovery": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 712.0366000000013,
+        "firstRequestMs": 638.2362000000012,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:42612",
+          "server/discover",
+          "start",
+          "pid:41080",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "selected": {
+        "engine": "default-original",
+        "transport": "stdio",
+        "elapsedMs": 808.6209999999992,
+        "firstRequestMs": 735.1452000000008,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:42924",
+          "server/discover",
+          "close",
+          "start",
+          "pid:33976",
+          "server/discover",
+          "start",
+          "pid:39784",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    "stdio-path-command": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 711.6345000000001,
+        "firstRequestMs": 637.466699999999,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "selected": {
+        "engine": "default-original",
+        "transport": "stdio",
+        "elapsedMs": 720.8496000000014,
+        "firstRequestMs": 646.460000000001,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    "enabled-reconnect": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 830.4637000000002,
+        "firstRequestMs": 630.4714000000004,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "selected": {
+        "engine": "default-original",
+        "transport": "stdio",
+        "elapsedMs": 818.9880000000012,
+        "firstRequestMs": 742.3827000000001,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    "custom-toolchain": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 747.7281999999996,
+        "firstRequestMs": 650.3638999999985,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nFixture custom persona.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "selected": {
+        "engine": "default-original",
+        "transport": "stdio",
+        "elapsedMs": 690.1758000000009,
+        "firstRequestMs": 614.3051000000014,
+        "requests": 3,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nFixture custom persona.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    },
+    "resources": {
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 971.4465999999993,
+        "firstRequestMs": 630.3441000000003,
+        "requests": 7,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resources",
+            "description": "List resources available from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resource_templates",
+            "description": "List parameterized resource URI templates from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "read_mcp_resource",
+            "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+            "input_schema": {
+              "properties": {
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Resource URI to read.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "uri"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_1",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_2",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_3",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_4",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "resources/list",
+          "resources/list",
+          "resources/list",
+          "resources/templates/list",
+          "resources/read",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      },
+      "selected": {
+        "engine": "default-original",
+        "transport": "stdio",
+        "elapsedMs": 926.5140000000029,
+        "firstRequestMs": 629.5024000000012,
+        "requests": 7,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resources",
+            "description": "List resources available from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resource_templates",
+            "description": "List parameterized resource URI templates from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "read_mcp_resource",
+            "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+            "input_schema": {
+              "properties": {
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Resource URI to read.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "uri"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "fixture_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo 跨进程 🦀",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_1",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_2",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_3",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_4",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "fixture_5",
+            "isError": true,
+            "content": [
+              {
+                "text": "Error: fixture rejected the call",
+                "type": "text"
+              }
+            ],
+            "code": "TOOL_EXECUTION_FAILED"
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "server/discover",
+          "start",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "resources/list",
+          "resources/list",
+          "resources/list",
+          "resources/templates/list",
+          "resources/read",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ]
+      }
+    }
+  },
+  "mixed": {
+    "engine": "rust",
+    "transport": "streamable-http",
+    "elapsedMs": 1016.3693000000021,
+    "firstRequestMs": 721.0372000000025,
+    "requests": 4,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "mcp__stdiofixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      },
+      {
+        "id": "fixture_stdio",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo second service",
+            "type": "text"
+          }
+        ]
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "tools/call",
+      "tool:echo:reject"
+    ],
+    "secondaryWireMethods": [
+      "start",
+      "pid:33408",
+      "server/discover",
+      "start",
+      "pid:29836",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:second service",
+      "close"
+    ]
+  },
+  "cancellation": {
+    "engine": "default-native",
+    "transport": "stdio",
+    "elapsedMs": 2146.453599999997,
+    "firstRequestMs": 334.29149999999936,
+    "requests": 1,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_wait",
+        "isError": true,
+        "content": [
+          {
+            "text": "turn cancelled",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_OUTCOME_UNKNOWN"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "start",
+      "server/discover",
+      "close",
+      "start",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:wait",
+      "notifications/cancelled",
+      "close"
+    ],
+    "noNodeWorker": true,
+    "exitCode": 1,
+    "remoteCancellationObserved": true
+  },
+  "ungranted": {
+    "noServerStarted": true,
+    "toolDenied": true
+  },
+  "narrowGrant": {
+    "allowedToolReachedServer": true,
+    "hiddenToolDeniedWithLiveServer": true,
+    "noNodeWorker": true
+  },
+  "invalidArguments": {
+    "argumentsRejectedLocally": true
+  },
+  "startupTimeout": {
+    "startupRejected": true,
+    "noModelRequest": true,
+    "noBackendRetry": true,
+    "childExited": true
+  },
+  "closeTimeout": {
+    "inputClosed": true,
+    "childExited": true,
+    "cleanupTimeoutReported": true
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cases": [
+    {
+      "mode": "none",
+      "matchedInitialSnapshots": 7,
+      "matchedFinalSnapshots": 8,
+      "revisionsMatch": true,
+      "historicalCorpusRevisionChanges": true,
+      "bodyNotRead": true,
+      "validV0ThroughV4": true,
+      "resumeAcrossWorkspaces": true,
+      "newSessionUsesRootEncoding": true,
+      "duplicateIdsRejected": true,
+      "futureSkippedByList": true,
+      "invalidHeaderDiagnostic": true,
+      "uncanonicalGenerationIgnored": true,
+      "mixedEncodingAndFlatLayoutRejected": true
+    },
+    {
+      "mode": "zstd",
+      "matchedInitialSnapshots": 7,
+      "matchedFinalSnapshots": 8,
+      "revisionsMatch": true,
+      "historicalCorpusRevisionChanges": true,
+      "bodyNotRead": true,
+      "validV0ThroughV4": true,
+      "resumeAcrossWorkspaces": true,
+      "newSessionUsesRootEncoding": true,
+      "duplicateIdsRejected": true,
+      "futureSkippedByList": true,
+      "invalidHeaderDiagnostic": true,
+      "uncanonicalGenerationIgnored": true,
+      "mixedEncodingAndFlatLayoutRejected": true
+    }
+  ],
+  "benchmarkScope": "cold process start, list headers, serialize matching snapshots, and exit",
+  "benchmarks": [
+    {
+      "mode": "none",
+      "pairs": 12,
+      "sessions": 97,
+      "largestBodyBytes": 8388608,
+      "samplesMs": {
+        "rust": [
+          81.22159999999985,
+          78.35470000000078,
+          76.01709999999912,
+          74.95049999999992,
+          68.12159999999949,
+          73.5706999999993,
+          67,
+          66.87970000000132,
+          67.28030000000035,
+          71.13000000000102,
+          69.53780000000006,
+          67.79550000000017
+        ],
+        "original": [
+          440.10049999999956,
+          373.5811999999996,
+          424.03719999999976,
+          354.14429999999993,
+          365.7056999999995,
+          384.3006000000005,
+          365.2363999999998,
+          357.1817999999994,
+          349.8226999999988,
+          360.2703999999994,
+          366.39310000000114,
+          375.4993999999988
+        ]
+      },
+      "medianMs": {
+        "rust": 70.33390000000054,
+        "original": 366.04940000000033
+      }
+    },
+    {
+      "mode": "zstd",
+      "pairs": 12,
+      "sessions": 97,
+      "largestBodyBytes": 8388608,
+      "samplesMs": {
+        "rust": [
+          78.23509999999987,
+          77.8073000000004,
+          78.72000000000116,
+          83.6880999999994,
+          81.91330000000016,
+          89.22619999999915,
+          82.36750000000029,
+          90.46010000000024,
+          98.92640000000029,
+          93.04740000000311,
+          105.16170000000056,
+          116.90069999999832
+        ],
+        "original": [
+          402.17409999999836,
+          378.16560000000027,
+          409.8166000000001,
+          413.66709999999875,
+          386.71160000000054,
+          370.22519999999895,
+          372.2128999999986,
+          399.67749999999796,
+          614.2907999999989,
+          498.46410000000105,
+          591.2456999999995,
+          469.59600000000137
+        ]
+      },
+      "medianMs": {
+        "rust": 86.45714999999927,
+        "original": 405.99534999999923
+      }
+    }
+  ]
+}

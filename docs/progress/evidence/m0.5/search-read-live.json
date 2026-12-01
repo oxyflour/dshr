@@ -1,0 +1,58 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.14.0",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "model": "deepseek-flash",
+  "scope": "one synthetic workspace, actual DeepSeek API, two separate CLI processes",
+  "queries": [
+    "grep",
+    "read"
+  ],
+  "exactValueFromFile": true,
+  "returnedFromHistoryAfterRestart": true,
+  "resumedFromDifferentDirectory": true,
+  "originalPersistenceReadBack": true,
+  "logicalEvents": 22,
+  "initial": {
+    "ms": 2260.6715,
+    "usage": [
+      {
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "inputTokens": 822,
+        "outputTokens": 52,
+        "totalTokens": 874
+      },
+      {
+        "cacheReadTokens": 768,
+        "cacheWriteTokens": 0,
+        "inputTokens": 144,
+        "outputTokens": 77,
+        "totalTokens": 989
+      },
+      {
+        "cacheReadTokens": 896,
+        "cacheWriteTokens": 0,
+        "inputTokens": 200,
+        "outputTokens": 24,
+        "totalTokens": 1120
+      }
+    ]
+  },
+  "resumed": {
+    "ms": 2411.6373,
+    "usage": [
+      {
+        "cacheReadTokens": 128,
+        "cacheWriteTokens": 0,
+        "inputTokens": 533,
+        "outputTokens": 24,
+        "totalTokens": 685
+      }
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "platform": "win32",
+  "node": "v24.14.0",
+  "results": [
+    {
+      "mode": "none",
+      "prefixEvents": 8,
+      "resumedEvents": 18,
+      "continuedTurn": 2,
+      "originalParities": [
+        "read-torn",
+        "read-after-resume"
+      ],
+      "preservedImmutablePrefix": true,
+      "invalidAndEmptyAppendDoNotRepair": true,
+      "atomicReplacementFailureRetainsSource": true,
+      "noToolReplayed": true,
+      "recoveryCodes": [
+        "TOOL_OUTCOME_UNKNOWN",
+        "TOOL_NOT_STARTED"
+      ],
+      "completeMalformedRawSuffixRecovered": true,
+      "refusals": [
+        "committed",
+        "retired"
+      ]
+    },
+    {
+      "mode": "zstd",
+      "prefixEvents": 8,
+      "resumedEvents": 18,
+      "continuedTurn": 2,
+      "originalParities": [
+        "read-torn",
+        "read-after-resume"
+      ],
+      "preservedImmutablePrefix": true,
+      "invalidAndEmptyAppendDoNotRepair": true,
+      "atomicReplacementFailureRetainsSource": true,
+      "noToolReplayed": true,
+      "recoveryCodes": [
+        "TOOL_OUTCOME_UNKNOWN",
+        "TOOL_NOT_STARTED"
+      ],
+      "refusals": [
+        "checksum",
+        "complete-invalid"
+      ]
+    }
+  ]
+}

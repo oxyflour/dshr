@@ -1,0 +1,27 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "os": "Windows x64 10.0.26200",
+  "profile": "initialized Headless, separate session directory",
+  "fixture": "tools/m0.2/dsh-messages-fixture.mjs",
+  "method": "node --cpu-prof --import fixture, main process, one in-memory Messages turn",
+  "attribution": "Sum timeDeltas by nearest @deepseek-ai call frame for each sample. Includes sampled native and builtin callees. Excludes special V8 frames such as idle and GC. This is diagnostic attribution, not a causal estimate of savings.",
+  "profiledRuns": 1,
+  "fixedAnswerVerified": true,
+  "captureElapsedMs": 11620,
+  "sampleCount": 7454,
+  "nearestDshPackageSampleMs": {
+    "@deepseek-ai/dsh-app-boot": 6743,
+    "@deepseek-ai/cordis-plugin-loader": 2818,
+    "@deepseek-ai/dsh-typert-loader": 647,
+    "@deepseek-ai/cordis": 163,
+    "@deepseek-ai/dsh": 105,
+    "@deepseek-ai/dsh-plugin-package-inventory-deepseek": 30,
+    "@deepseek-ai/dsh-llm-deepseek": 28,
+    "@deepseek-ai/schemastery": 25,
+    "@deepseek-ai/dsh-session-persistence-jsonl": 15,
+    "@deepseek-ai/dsh-storage-domain": 13
+  }
+}

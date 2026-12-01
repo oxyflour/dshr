@@ -1,0 +1,181 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "9a9e03dfb8bda7ea2071afbae5f112c2844c1b6135e7f73606009cc10b5ca29a",
+  "controlCliSha256": "f617108cae260e5964fc0998a105fd37334133b57d71ecf40dd217ec0865674e",
+  "trials": 1,
+  "warmups": 0,
+  "fixedLoopbackModelAndServices": true,
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "mixed": {
+      "control": {
+        "elapsedMs": {
+          "p50": 1177.2022000000002,
+          "p95": 1177.2022000000002
+        },
+        "firstRequestMs": {
+          "p50": 864.0413,
+          "p95": 864.0413
+        },
+        "firstCallMs": {
+          "p50": 219,
+          "p95": 219
+        },
+        "secondCallMs": {
+          "p50": 11,
+          "p95": 11
+        },
+        "firstUpstreamMs": {
+          "p50": 578.6505,
+          "p95": 578.6505
+        },
+        "workers": {
+          "p50": 1,
+          "p95": 1
+        },
+        "peakCommitBytes": null
+      },
+      "candidate": {
+        "elapsedMs": {
+          "p50": 1012.5055000000002,
+          "p95": 1012.5055000000002
+        },
+        "firstRequestMs": {
+          "p50": 628.2397999999998,
+          "p95": 628.2397999999998
+        },
+        "firstCallMs": {
+          "p50": 287,
+          "p95": 287
+        },
+        "secondCallMs": {
+          "p50": 8,
+          "p95": 8
+        },
+        "firstUpstreamMs": {
+          "p50": 546.4329000000002,
+          "p95": 546.4329000000002
+        },
+        "workers": {
+          "p50": 1,
+          "p95": 1
+        },
+        "peakCommitBytes": null
+      }
+    }
+  },
+  "samples": [
+    {
+      "mixed": {
+        "control": {
+          "elapsedMs": 1177.2022000000002,
+          "firstRequestMs": 864.0413,
+          "callsMs": [
+            219,
+            11,
+            7
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "c4582b4b56661475428deeda3af17d384e5cfb93f32b76ef4babd2aa2bdde90d",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 578.6505
+            },
+            {
+              "method": "initialize",
+              "ms": 598.6392
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 603.0832
+            },
+            {
+              "method": "tools/list",
+              "ms": 607.3856
+            },
+            {
+              "method": "http-fetch",
+              "ms": 1078.3881000000001
+            },
+            {
+              "method": "tools/call",
+              "ms": 1097.2278000000001
+            },
+            {
+              "method": "http-fetch",
+              "ms": 1112.0626000000002
+            }
+          ],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 5767,
+              "receivedFrames": 10,
+              "sentBytes": 29571,
+              "sentFrames": 10
+            }
+          ]
+        },
+        "candidate": {
+          "elapsedMs": 1012.5055000000002,
+          "firstRequestMs": 628.2397999999998,
+          "callsMs": [
+            287,
+            8,
+            5
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "c4582b4b56661475428deeda3af17d384e5cfb93f32b76ef4babd2aa2bdde90d",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 546.4329000000002
+            },
+            {
+              "method": "initialize",
+              "ms": 563.6277
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 568.1842999999999
+            },
+            {
+              "method": "tools/list",
+              "ms": 573.0617000000002
+            },
+            {
+              "method": "http-fetch",
+              "ms": 910.2485999999999
+            },
+            {
+              "method": "tools/call",
+              "ms": 936.5942
+            },
+            {
+              "method": "http-fetch",
+              "ms": 948.9605999999999
+            }
+          ],
+          "workers": 1,
+          "ipc": [
+            {
+              "receivedBytes": 5767,
+              "receivedFrames": 10,
+              "sentBytes": 29446,
+              "sentFrames": 10
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

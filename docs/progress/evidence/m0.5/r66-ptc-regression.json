@@ -1,0 +1,19 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "7dabd188ab99bc9cd914c8587a96c390ae53b5e5ad557f8ec14192d29cdccb8c",
+  "matchesOriginalSchemaAndResult": true,
+  "teamWriteAndReadback": true,
+  "orderedDispatchReadback": true,
+  "limitedSdk": true,
+  "escalationDenied": true,
+  "cancellation": true,
+  "originalResumedRustLog": true,
+  "deniedWithoutNode": true,
+  "programWithoutNestedTools": true,
+  "directNestedToolDenied": true,
+  "trials": 0,
+  "warmups": 0,
+  "samples": []
+}

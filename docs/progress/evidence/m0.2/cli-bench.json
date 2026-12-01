@@ -1,0 +1,58 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "wallClock": "process launch to exit, including session persistence",
+  "workload": {
+    "warmups": 2,
+    "trials": 5,
+    "freshDataDirectoryPerProcess": true,
+    "tools": 0,
+    "fixedAnswerVerified": true
+  },
+  "paths": {
+    "dsh": "released full headless profile and provider adapter with in-memory Messages SSE",
+    "rust": "current native CLI and in-process scripted adapter"
+  },
+  "comparableFeatureSet": false,
+  "mediansMs": {
+    "dsh": 10503.694199999998,
+    "rust": 42.988100000002305
+  },
+  "samples": [
+    {
+      "dshMs": 10491.812699999999,
+      "rustMs": 44.58690000000206,
+      "dshProviderRequests": 2
+    },
+    {
+      "dshMs": 10580.956499999997,
+      "rustMs": 41.068200000001525,
+      "dshProviderRequests": 2
+    },
+    {
+      "dshMs": 10503.694199999998,
+      "rustMs": 43.96770000000106,
+      "dshProviderRequests": 2
+    },
+    {
+      "dshMs": 10547.0599,
+      "rustMs": 41.85059999999794,
+      "dshProviderRequests": 2
+    },
+    {
+      "dshMs": 10385.460900000005,
+      "rustMs": 42.988100000002305,
+      "dshProviderRequests": 2
+    }
+  ],
+  "firstStdoutDiagnostic": {
+    "dshMs": 10665.7802,
+    "rustMs": 50.47530000000006,
+    "dshFirstStdoutMs": 10568.7495,
+    "rustFirstStdoutMs": 43.49749999999949,
+    "dshProviderRequests": 2
+  }
+}

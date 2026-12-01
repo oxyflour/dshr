@@ -1,0 +1,39 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "cliSha256": "5c144ceb156aaebe2563b1d9fd6e83da0817b2b8c82e83cb8fd44e589ea884b1",
+  "controlCliSha256": "2d8a8dc09c91aa5b79a0f2d0ddf1912adc2a5259573808df62424ac250f1c675",
+  "fixture": "one pair using copies of one completed priming turn; candidate runs first",
+  "primingUsage": {
+    "cacheReadTokens": 128,
+    "cacheWriteTokens": 0,
+    "inputTokens": 1780,
+    "outputTokens": 2,
+    "totalTokens": 1910
+  },
+  "candidate": {
+    "firstUsage": {
+      "cacheReadTokens": 1792,
+      "cacheWriteTokens": 0,
+      "inputTokens": 271,
+      "outputTokens": 41,
+      "totalTokens": 2104
+    },
+    "startsSeries": false,
+    "reads": 1
+  },
+  "control": {
+    "firstUsage": {
+      "cacheReadTokens": 256,
+      "cacheWriteTokens": 0,
+      "inputTokens": 1799,
+      "outputTokens": 41,
+      "totalTokens": 2096
+    },
+    "startsSeries": true,
+    "reads": 1
+  },
+  "providerVerifiedDeferredRead": true,
+  "usesEmptyPath": true,
+  "workers": 0
+}

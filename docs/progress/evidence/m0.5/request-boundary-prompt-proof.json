@@ -1,0 +1,134 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "230d42779ef28a7b63eed6ab0d8d66afa3cb1d129ea5516f8b365d0815d8093f",
+  "controlCliSha256": "141733dc33c26fff08184bbb50ec78f020f03aad8965d38440aac5aeeaeddc92",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "trials": 1,
+  "warmups": 0,
+  "originalSupportedSectionsMatch": true,
+  "toolOrderVerified": true,
+  "initialAndChangedCwdMatchOriginal": true,
+  "contextClearsWithoutDuplication": true,
+  "preservesExistingSystemHead": true,
+  "profileDisableAndInvalidTemplatesVerified": true,
+  "originalAndNativeHistoriesCrossReadable": true,
+  "nativeProfileWithNoNode": true,
+  "comparableFeatureSet": false,
+  "summaries": {
+    "official": {
+      "rust": {
+        "firstMs": {
+          "p50": 422.0443000000014,
+          "p95": 422.0443000000014
+        },
+        "elapsedMs": {
+          "p50": 455.1739000000016,
+          "p95": 455.1739000000016
+        }
+      },
+      "headless": {
+        "firstMs": {
+          "p50": 7601.582300000002,
+          "p95": 7601.582300000002
+        },
+        "elapsedMs": {
+          "p50": 7747.372199999998,
+          "p95": 7747.372199999998
+        }
+      }
+    },
+    "regression": {
+      "rust": {
+        "firstMs": {
+          "p50": 72.05049999999756,
+          "p95": 72.05049999999756
+        },
+        "elapsedMs": {
+          "p50": 102.85919999999896,
+          "p95": 102.85919999999896
+        }
+      },
+      "previous": {
+        "firstMs": {
+          "p50": 66.27709999999934,
+          "p95": 66.27709999999934
+        },
+        "elapsedMs": {
+          "p50": 152.5780999999988,
+          "p95": 152.5780999999988
+        }
+      }
+    }
+  },
+  "samples": {
+    "official": [
+      {
+        "rust": {
+          "elapsedMs": 455.1739000000016,
+          "firstMs": 422.0443000000014,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 16182,
+            "peakCommitBytes": 7802880,
+            "processes": 2,
+            "readBytes": 42583,
+            "userCpuMs": 46.875,
+            "writeBytes": 4130
+          }
+        },
+        "headless": {
+          "elapsedMs": 7747.372199999998,
+          "firstMs": 7601.582300000002,
+          "tree": {
+            "kernelCpuMs": 3828.125,
+            "otherBytes": 4364298,
+            "peakCommitBytes": 417026048,
+            "processes": 2,
+            "readBytes": 35183109,
+            "userCpuMs": 2765.625,
+            "writeBytes": 78668
+          }
+        }
+      }
+    ],
+    "regression": [
+      {
+        "rust": {
+          "elapsedMs": 102.85919999999896,
+          "firstMs": 72.05049999999756,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 16234,
+            "peakCommitBytes": 7716864,
+            "processes": 2,
+            "readBytes": 42589,
+            "userCpuMs": 15.625,
+            "writeBytes": 4138
+          }
+        },
+        "previous": {
+          "elapsedMs": 152.5780999999988,
+          "firstMs": 66.27709999999934,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 16558,
+            "peakCommitBytes": 7786496,
+            "processes": 2,
+            "readBytes": 42601,
+            "userCpuMs": 31.25,
+            "writeBytes": 2089
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,1018 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "permission": "read-only",
+  "officialLogReadback": true,
+  "cases": [
+    {
+      "mode": "collect",
+      "requests": 5,
+      "exitCode": 0,
+      "outputCollectedOnce": true,
+      "calls": [
+        {
+          "name": "pwsh",
+          "seq": 19
+        },
+        {
+          "name": "job_list",
+          "seq": 26
+        },
+        {
+          "name": "job_output",
+          "seq": 32
+        },
+        {
+          "name": "job_output",
+          "seq": 39
+        }
+      ],
+      "lifecycle": [
+        {
+          "type": "job/registered",
+          "seq": 20,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014398122,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            }
+          }
+        },
+        {
+          "type": "job/settled",
+          "seq": 33,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014398122,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            },
+            "finishedAt": 1796014401557,
+            "status": "completed",
+            "cause": "producer",
+            "producerReported": true,
+            "detail": "exit code: 0"
+          }
+        }
+      ],
+      "completionNoticeCount": 0,
+      "lastTurnEnd": 46,
+      "streamLifecycle": []
+    },
+    {
+      "mode": "kill",
+      "requests": 4,
+      "exitCode": 0,
+      "outputCollectedOnce": false,
+      "calls": [
+        {
+          "name": "pwsh",
+          "seq": 19
+        },
+        {
+          "name": "job_kill",
+          "seq": 26
+        },
+        {
+          "name": "job_output",
+          "seq": 32
+        }
+      ],
+      "lifecycle": [
+        {
+          "type": "job/registered",
+          "seq": 20,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014409837,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            }
+          }
+        },
+        {
+          "type": "job/settled",
+          "seq": 33,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014409837,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            },
+            "finishedAt": 1796014409986,
+            "status": "killed",
+            "cause": "kill",
+            "producerReported": true,
+            "detail": "killed before exit"
+          }
+        }
+      ],
+      "completionNoticeCount": 0,
+      "lastTurnEnd": 40,
+      "streamLifecycle": []
+    },
+    {
+      "mode": "exit",
+      "requests": 2,
+      "exitCode": 0,
+      "outputCollectedOnce": false,
+      "calls": [
+        {
+          "name": "pwsh",
+          "seq": 19
+        }
+      ],
+      "lifecycle": [
+        {
+          "type": "job/registered",
+          "seq": 20,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014417376,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            }
+          }
+        },
+        {
+          "type": "job/settled",
+          "seq": 28,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014417376,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            },
+            "finishedAt": 1796014417530,
+            "status": "killed",
+            "cause": "teardown",
+            "producerReported": true,
+            "detail": "killed before exit"
+          }
+        }
+      ],
+      "completionNoticeCount": 0,
+      "lastTurnEnd": 27,
+      "streamLifecycle": []
+    },
+    {
+      "mode": "notice",
+      "requests": 3,
+      "exitCode": 0,
+      "outputCollectedOnce": false,
+      "calls": [
+        {
+          "name": "pwsh",
+          "seq": 19
+        }
+      ],
+      "lifecycle": [
+        {
+          "type": "job/registered",
+          "seq": 20,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014424701,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            }
+          }
+        },
+        {
+          "type": "job/settled",
+          "seq": 24,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014424701,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            },
+            "finishedAt": 1796014427905,
+            "status": "completed",
+            "cause": "producer",
+            "producerReported": true,
+            "detail": "exit code: 0"
+          }
+        }
+      ],
+      "completionNoticeCount": 1,
+      "notice": {
+        "seq": 31,
+        "source": {
+          "kind": "tool-jobs",
+          "form": "notice",
+          "summary": "pwsh Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker' [status: completed, exit code: 0]"
+        },
+        "inlineOutputVerified": true
+      },
+      "lastTurnEnd": 35,
+      "streamLifecycle": []
+    },
+    {
+      "mode": "promote",
+      "requests": 3,
+      "exitCode": 0,
+      "outputCollectedOnce": true,
+      "calls": [
+        {
+          "name": "pwsh",
+          "seq": 19
+        },
+        {
+          "name": "job_output",
+          "seq": 26
+        }
+      ],
+      "lifecycle": [
+        {
+          "type": "job/registered",
+          "seq": 20,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Write-Output 'dshr_before_promotion'; Start-Sleep -Seconds 7; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014438204,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            }
+          }
+        },
+        {
+          "type": "job/settled",
+          "seq": 27,
+          "data": {
+            "jobId": "job",
+            "owner": "session",
+            "kind": "pwsh",
+            "label": "Write-Output 'dshr_before_promotion'; Start-Sleep -Seconds 7; Write-Output 'dshr_background_marker'",
+            "startedAt": 1796014438204,
+            "toolCall": {
+              "callId": "fixture_0_pwsh",
+              "rootCallId": "fixture_0_pwsh"
+            },
+            "finishedAt": 1796014446164,
+            "status": "completed",
+            "cause": "producer",
+            "producerReported": true,
+            "detail": "exit code: 0"
+          }
+        }
+      ],
+      "completionNoticeCount": 0,
+      "lastTurnEnd": 34,
+      "streamLifecycle": []
+    }
+  ],
+  "compatibility": {
+    "cliSha256": "c542f5e821c521f6f1cd60e2a6069ca5848bd9bfe28e938ea2d76262d349c01d",
+    "exactToolsAndTerminalBehavior": true,
+    "rust": [
+      {
+        "mode": "collect",
+        "requests": 5,
+        "exitCode": 0,
+        "outputCollectedOnce": true,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_list",
+            "seq": 21
+          },
+          {
+            "name": "job_output",
+            "seq": 26
+          },
+          {
+            "name": "job_output",
+            "seq": 32
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014446799,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 27,
+            "data": {
+              "cause": "producer",
+              "detail": "exit code: 0",
+              "finishedAt": 1796014449825,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014446799,
+              "status": "completed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 38,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "kill",
+        "requests": 4,
+        "exitCode": 0,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_kill",
+            "seq": 21
+          },
+          {
+            "name": "job_output",
+            "seq": 26
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014450414,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 27,
+            "data": {
+              "cause": "kill",
+              "detail": "killed before exit",
+              "finishedAt": 1796014450472,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014450414,
+              "status": "killed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 33,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "exit",
+        "requests": 2,
+        "exitCode": 0,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014450901,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 23,
+            "data": {
+              "cause": "teardown",
+              "detail": "killed before exit",
+              "finishedAt": 1796014450946,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014450901,
+              "status": "killed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 22,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "notice",
+        "requests": 3,
+        "exitCode": 0,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014451359,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 21,
+            "data": {
+              "cause": "producer",
+              "detail": "exit code: 0",
+              "finishedAt": 1796014454314,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014451359,
+              "status": "completed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 1,
+        "notice": {
+          "seq": 26,
+          "source": {
+            "form": "notice",
+            "kind": "tool-jobs",
+            "summary": "pwsh Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker' [status: completed, exit code: 0]"
+          },
+          "inlineOutputVerified": true
+        },
+        "lastTurnEnd": 29,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "promote",
+        "requests": 3,
+        "exitCode": 0,
+        "outputCollectedOnce": true,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_output",
+            "seq": 21
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Write-Output 'dshr_before_promotion'; Start-Sleep -Seconds 7; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014458145,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 22,
+            "data": {
+              "cause": "producer",
+              "detail": "exit code: 0",
+              "finishedAt": 1796014466067,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Write-Output 'dshr_before_promotion'; Start-Sleep -Seconds 7; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014458145,
+              "status": "completed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 28,
+        "streamLifecycle": []
+      }
+    ],
+    "original": [
+      {
+        "mode": "collect",
+        "requests": 5,
+        "exitCode": 0,
+        "outputCollectedOnce": true,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_list",
+            "seq": 21
+          },
+          {
+            "name": "job_output",
+            "seq": 26
+          },
+          {
+            "name": "job_output",
+            "seq": 32
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014466486,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 27,
+            "data": {
+              "cause": "producer",
+              "detail": "exit code: 0",
+              "finishedAt": 1796014469583,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014466486,
+              "status": "completed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 38,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "kill",
+        "requests": 4,
+        "exitCode": 0,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_kill",
+            "seq": 21
+          },
+          {
+            "name": "job_output",
+            "seq": 26
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014470115,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 27,
+            "data": {
+              "cause": "kill",
+              "detail": "killed before exit",
+              "finishedAt": 1796014470286,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014470115,
+              "status": "killed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 33,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "exit",
+        "requests": 2,
+        "exitCode": 0,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014470778,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 23,
+            "data": {
+              "cause": "teardown",
+              "detail": "killed before exit",
+              "finishedAt": 1796014470980,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014470778,
+              "status": "killed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 22,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "notice",
+        "requests": 3,
+        "exitCode": 0,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014471468,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 21,
+            "data": {
+              "cause": "producer",
+              "detail": "exit code: 0",
+              "finishedAt": 1796014474504,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014471468,
+              "status": "completed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 1,
+        "notice": {
+          "seq": 26,
+          "source": {
+            "form": "notice",
+            "kind": "tool-jobs",
+            "summary": "pwsh Start-Sleep -Seconds 2; Write-Output 'dshr_background_marker' [status: completed, exit code: 0]"
+          },
+          "inlineOutputVerified": true
+        },
+        "lastTurnEnd": 29,
+        "streamLifecycle": []
+      },
+      {
+        "mode": "promote",
+        "requests": 3,
+        "exitCode": 0,
+        "outputCollectedOnce": true,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_output",
+            "seq": 21
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Write-Output 'dshr_before_promotion'; Start-Sleep -Seconds 7; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014478093,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 22,
+            "data": {
+              "cause": "producer",
+              "detail": "exit code: 0",
+              "finishedAt": 1796014486354,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Write-Output 'dshr_before_promotion'; Start-Sleep -Seconds 7; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014478093,
+              "status": "completed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 28,
+        "streamLifecycle": []
+      }
+    ],
+    "cancellation": {
+      "rust": {
+        "mode": "cancel",
+        "requests": 2,
+        "exitCode": 1,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_output",
+            "seq": 21
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014486847,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 25,
+            "data": {
+              "cause": "teardown",
+              "detail": "killed before exit",
+              "finishedAt": 1796014491437,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014486847,
+              "status": "killed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 24,
+        "streamLifecycle": []
+      },
+      "original": {
+        "mode": "cancel",
+        "requests": 2,
+        "exitCode": 1,
+        "outputCollectedOnce": false,
+        "calls": [
+          {
+            "name": "pwsh",
+            "seq": 15
+          },
+          {
+            "name": "job_output",
+            "seq": 21
+          }
+        ],
+        "lifecycle": [
+          {
+            "type": "job/registered",
+            "seq": 16,
+            "data": {
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "startedAt": 1796014491950,
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          },
+          {
+            "type": "job/settled",
+            "seq": 25,
+            "data": {
+              "cause": "teardown",
+              "detail": "killed before exit",
+              "finishedAt": 1796014496417,
+              "jobId": "job",
+              "kind": "pwsh",
+              "label": "Start-Sleep -Seconds 25; Write-Output 'dshr_background_marker'",
+              "owner": "session",
+              "producerReported": true,
+              "startedAt": 1796014491950,
+              "status": "killed",
+              "toolCall": {
+                "callId": "fixture_0_pwsh",
+                "rootCallId": "fixture_0_pwsh"
+              }
+            }
+          }
+        ],
+        "completionNoticeCount": 0,
+        "lastTurnEnd": 24,
+        "streamLifecycle": []
+      }
+    },
+    "explicitGrants": {
+      "allowed": "job_list",
+      "emptyList": true,
+      "pwshDenied": true,
+      "jobKillDenied": true
+    }
+  }
+}

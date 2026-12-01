@@ -1,0 +1,211 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "9ae7139f8af4578941ac8e5f07e13c8c6e2fd6f9d30e606c71e8ecb58952e8ec",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "trials": 11,
+  "warmups": 2,
+  "fixedLoopbackModelAndServices": true,
+  "sameSelectedToolDeclarationsAndVisibleResults": true,
+  "mcpSelection": "default",
+  "transport": "stdio",
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "stock": {
+      "elapsedMs": {
+        "p50": 8023.2644,
+        "p95": 8257.885899999994
+      },
+      "firstRequestMs": {
+        "p50": 7687.722199999989,
+        "p95": 8023.011299999998
+      },
+      "peakCommitBytes": {
+        "p50": 454721536,
+        "p95": 455303168
+      },
+      "workers": {
+        "p50": 0,
+        "p95": 0
+      }
+    },
+    "rust": {
+      "elapsedMs": {
+        "p50": 606.1092999999964,
+        "p95": 896.7097999999969
+      },
+      "firstRequestMs": {
+        "p50": 549.7734999999957,
+        "p95": 840.1690999999992
+      },
+      "peakCommitBytes": {
+        "p50": 40095744,
+        "p95": 40554496
+      },
+      "workers": {
+        "p50": 0,
+        "p95": 0
+      }
+    }
+  },
+  "samples": [
+    {
+      "stock": {
+        "elapsedMs": 7630.5543,
+        "firstRequestMs": 7242.029300000002,
+        "peakCommitBytes": 454635520,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 711.6914999999972,
+        "firstRequestMs": 557.9915999999976,
+        "peakCommitBytes": 40218624,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 8119.044200000004,
+        "firstRequestMs": 7917.7739,
+        "peakCommitBytes": 455229440,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 505.77670000000217,
+        "firstRequestMs": 452.852600000002,
+        "peakCommitBytes": 40095744,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 7816.285100000001,
+        "firstRequestMs": 7617.291900000004,
+        "peakCommitBytes": 454893568,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 529.2729000000036,
+        "firstRequestMs": 478.45330000000104,
+        "peakCommitBytes": 40001536,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 7913.736700000001,
+        "firstRequestMs": 7621.830500000004,
+        "peakCommitBytes": 454721536,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 467.48279999999795,
+        "firstRequestMs": 369.9991999999984,
+        "peakCommitBytes": 40202240,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 8094.334800000004,
+        "firstRequestMs": 7492.957700000006,
+        "peakCommitBytes": 454533120,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 470.518799999998,
+        "firstRequestMs": 415.2170999999944,
+        "peakCommitBytes": 40157184,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 8223.151899999997,
+        "firstRequestMs": 8023.011299999998,
+        "peakCommitBytes": 455303168,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 606.1092999999964,
+        "firstRequestMs": 549.7734999999957,
+        "peakCommitBytes": 40235008,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 8023.2644,
+        "firstRequestMs": 7834.036399999997,
+        "peakCommitBytes": 454799360,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 896.7097999999969,
+        "firstRequestMs": 840.1690999999992,
+        "peakCommitBytes": 40079360,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 8257.885899999994,
+        "firstRequestMs": 7878.689400000003,
+        "peakCommitBytes": 455262208,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 625.019100000005,
+        "firstRequestMs": 574.7486000000063,
+        "peakCommitBytes": 39997440,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 7884.488799999992,
+        "firstRequestMs": 7687.722199999989,
+        "peakCommitBytes": 453574656,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 606.6665999999968,
+        "firstRequestMs": 552.4600999999966,
+        "peakCommitBytes": 40034304,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 8073.2448,
+        "firstRequestMs": 7825.420900000012,
+        "peakCommitBytes": 453824512,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 569.6523999999918,
+        "firstRequestMs": 515.277900000001,
+        "peakCommitBytes": 40001536,
+        "workers": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 7870.231199999995,
+        "firstRequestMs": 7672.001099999994,
+        "peakCommitBytes": 454057984,
+        "workers": 0
+      },
+      "rust": {
+        "elapsedMs": 724.6434000000008,
+        "firstRequestMs": 664.3482999999978,
+        "peakCommitBytes": 40554496,
+        "workers": 0
+      }
+    }
+  ]
+}

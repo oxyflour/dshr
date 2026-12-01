@@ -1,0 +1,132 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "trials": 21,
+  "warmups": 2,
+  "useAclSandbox": false,
+  "summary": {
+    "rustJobMeter": {
+      "p50": 518.0569999999934,
+      "p95": 667.6864000000005
+    },
+    "direct": {
+      "p50": 486.52070000000094,
+      "p95": 574.9452999999994
+    },
+    "originalJob": {
+      "p50": 680.5688000000009,
+      "p95": 817.4845999999998
+    }
+  },
+  "samples": [
+    {
+      "rustJobMeter": 517.2284,
+      "direct": 483.9276,
+      "originalJob": 714.7950000000001
+    },
+    {
+      "direct": 486.40819999999985,
+      "originalJob": 681.7888999999996,
+      "rustJobMeter": 511.7539000000006
+    },
+    {
+      "originalJob": 871.8050999999996,
+      "rustJobMeter": 667.6864000000005,
+      "direct": 480.96899999999914
+    },
+    {
+      "rustJobMeter": 510.89410000000134,
+      "direct": 484.35180000000037,
+      "originalJob": 798.4171000000006
+    },
+    {
+      "direct": 486.52070000000094,
+      "originalJob": 731.6435999999994,
+      "rustJobMeter": 544.1957000000002
+    },
+    {
+      "originalJob": 658.3838000000014,
+      "rustJobMeter": 546.1209999999992,
+      "direct": 477.70180000000073
+    },
+    {
+      "rustJobMeter": 558.9308999999994,
+      "direct": 483.8274999999994,
+      "originalJob": 650.272500000001
+    },
+    {
+      "direct": 486.6351999999988,
+      "originalJob": 633.0564999999988,
+      "rustJobMeter": 508.8101999999999
+    },
+    {
+      "originalJob": 663.7248999999974,
+      "rustJobMeter": 676.160899999999,
+      "direct": 499.60949999999866
+    },
+    {
+      "rustJobMeter": 504.03600000000006,
+      "direct": 491.1078000000016,
+      "originalJob": 702.6021000000001
+    },
+    {
+      "direct": 679.106200000002,
+      "originalJob": 689.428899999999,
+      "rustJobMeter": 537.4248999999982
+    },
+    {
+      "originalJob": 817.4845999999998,
+      "rustJobMeter": 531.3786999999975,
+      "direct": 520.1378000000004
+    },
+    {
+      "rustJobMeter": 542.6165000000001,
+      "direct": 533.1072000000022,
+      "originalJob": 649.5339999999997
+    },
+    {
+      "direct": 499.8097999999991,
+      "originalJob": 715.7524000000012,
+      "rustJobMeter": 513.1186000000016
+    },
+    {
+      "originalJob": 641.6513999999988,
+      "rustJobMeter": 519.0869999999995,
+      "direct": 484.74449999999706
+    },
+    {
+      "rustJobMeter": 509.48109999999724,
+      "direct": 485.84360000000015,
+      "originalJob": 680.5688000000009
+    },
+    {
+      "direct": 507.84939999999915,
+      "originalJob": 640.6604000000007,
+      "rustJobMeter": 509.1898000000001
+    },
+    {
+      "originalJob": 649.4982999999993,
+      "rustJobMeter": 518.0569999999934,
+      "direct": 485.8804999999993
+    },
+    {
+      "rustJobMeter": 509.62279999999737,
+      "direct": 483.8980999999985,
+      "originalJob": 697.2854999999981
+    },
+    {
+      "direct": 574.9452999999994,
+      "originalJob": 657.9409000000014,
+      "rustJobMeter": 615.6164999999964
+    },
+    {
+      "originalJob": 645.1070000000036,
+      "rustJobMeter": 516.0209000000032,
+      "direct": 493.22269999999844
+    }
+  ]
+}

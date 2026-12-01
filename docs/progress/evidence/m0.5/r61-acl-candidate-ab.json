@@ -1,0 +1,280 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "trials": 21,
+  "warmups": 2,
+  "useAclSandbox": true,
+  "permissionMode": "read-only",
+  "aclOverheadMs": {
+    "direct": {
+      "p50": 218.81780000000435,
+      "p95": 271.887000000017
+    },
+    "originalJob": {
+      "p50": 224.379399999998,
+      "p95": 314.39680000000226
+    },
+    "nativeRunner": {
+      "p50": 209.41820000000007,
+      "p95": 258.4441999999981
+    }
+  },
+  "cliSha256": "7863fa840318e24ce484c835c8c76caf5da388e013e3b8838ec089415fab07ec",
+  "nativeAclCliSha256": "ed7666d164e0736d5a255eee2284d59a8ccbb3cdeec2a563aba26d5318c30075",
+  "testedWriteDenialAndPipedDescendant": true,
+  "nativeAclPairedSavingsMs": {
+    "p50": 203.45629999999073,
+    "p95": 244.37300000000323
+  },
+  "summary": {
+    "rustJobMeter": {
+      "p50": 522.2612000000008,
+      "p95": 633.8608000000095
+    },
+    "nativeRunner": {
+      "p50": 575.9686999999976,
+      "p95": 773.0906000000032
+    },
+    "aclDirect": {
+      "p50": 714.2428999999975,
+      "p95": 760.041000000012
+    },
+    "aclOriginalJob": {
+      "p50": 889.0274999999965,
+      "p95": 982.8652000000002
+    },
+    "aclNativeRunner": {
+      "p50": 786.5502999999953,
+      "p95": 839.3277000000016
+    },
+    "aclNativeToken": {
+      "p50": 577.0988999999972,
+      "p95": 682.571100000001
+    },
+    "direct": {
+      "p50": 491.9134000000049,
+      "p95": 522.8637999999992
+    },
+    "originalJob": {
+      "p50": 666.193299999999,
+      "p95": 820.5620999999956
+    }
+  },
+  "samples": [
+    {
+      "rustJobMeter": 515.0194999999985,
+      "nativeRunner": 544.838099999999,
+      "aclDirect": 714.2428999999975,
+      "aclOriginalJob": 882.2334999999985,
+      "aclNativeRunner": 775.0755000000026,
+      "aclNativeToken": 579.7503999999972,
+      "direct": 497.08200000000215,
+      "originalJob": 786.4398999999976
+    },
+    {
+      "nativeRunner": 555.4097000000002,
+      "aclDirect": 711.2390000000014,
+      "aclOriginalJob": 928.1718000000001,
+      "aclNativeRunner": 800.9161999999997,
+      "aclNativeToken": 572.8263999999981,
+      "direct": 493.04049999999916,
+      "originalJob": 641.2972999999984,
+      "rustJobMeter": 516.4647000000004
+    },
+    {
+      "aclDirect": 715.4036999999989,
+      "aclOriginalJob": 885.1511000000028,
+      "aclNativeRunner": 766.0174000000006,
+      "aclNativeToken": 597.600699999999,
+      "direct": 481.71110000000044,
+      "originalJob": 726.1454000000012,
+      "rustJobMeter": 530.7992999999988,
+      "nativeRunner": 589.5407999999989
+    },
+    {
+      "aclOriginalJob": 917.5273000000016,
+      "aclNativeRunner": 839.3277000000016,
+      "aclNativeToken": 594.9546999999984,
+      "direct": 522.8637999999992,
+      "originalJob": 876.6242999999959,
+      "rustJobMeter": 528.9335999999967,
+      "nativeRunner": 773.0906000000032,
+      "aclDirect": 820.6601999999984
+    },
+    {
+      "aclNativeRunner": 795.734000000004,
+      "aclNativeToken": 564.0829999999987,
+      "direct": 510.90000000000146,
+      "originalJob": 666.193299999999,
+      "rustJobMeter": 518.8415999999997,
+      "nativeRunner": 565.7952000000005,
+      "aclDirect": 727.4347999999954,
+      "aclOriginalJob": 890.572699999997
+    },
+    {
+      "aclNativeToken": 572.9861999999994,
+      "direct": 489.42869999999675,
+      "originalJob": 666.4311999999991,
+      "rustJobMeter": 508.21570000000065,
+      "nativeRunner": 565.066899999998,
+      "aclDirect": 709.036199999995,
+      "aclOriginalJob": 863.0019000000029,
+      "aclNativeRunner": 782.7137000000002
+    },
+    {
+      "direct": 487.3136999999988,
+      "originalJob": 644.8525000000009,
+      "rustJobMeter": 522.2612000000008,
+      "nativeRunner": 899.0915999999997,
+      "aclDirect": 702.7739000000001,
+      "aclOriginalJob": 875.8119999999981,
+      "aclNativeRunner": 773.1883000000016,
+      "aclNativeToken": 566.3450000000012
+    },
+    {
+      "originalJob": 637.4038999999975,
+      "rustJobMeter": 550.0072,
+      "nativeRunner": 547.0397999999986,
+      "aclDirect": 728.8147000000026,
+      "aclOriginalJob": 939.9828000000052,
+      "aclNativeRunner": 786.5502999999953,
+      "aclNativeToken": 560.7508999999991,
+      "direct": 499.6901999999973
+    },
+    {
+      "rustJobMeter": 505.68790000000445,
+      "nativeRunner": 614.8587000000043,
+      "aclDirect": 710.0597999999954,
+      "aclOriginalJob": 865.4968999999983,
+      "aclNativeRunner": 805.3666000000012,
+      "aclNativeToken": 612.4533999999985,
+      "direct": 490.2523000000001,
+      "originalJob": 655.4988000000012
+    },
+    {
+      "nativeRunner": 575.9686999999976,
+      "aclDirect": 736.5337,
+      "aclOriginalJob": 982.8652000000002,
+      "aclNativeRunner": 834.4128999999957,
+      "aclNativeToken": 682.571100000001,
+      "direct": 485.79129999999714,
+      "originalJob": 668.4683999999979,
+      "rustJobMeter": 523.678700000004
+    },
+    {
+      "aclDirect": 702.6877999999997,
+      "aclOriginalJob": 878.4834000000119,
+      "aclNativeRunner": 805.8091999999888,
+      "aclNativeToken": 577.0988999999972,
+      "direct": 510.1658999999927,
+      "originalJob": 672.164499999999,
+      "rustJobMeter": 510.7262000000046,
+      "nativeRunner": 657.626299999989
+    },
+    {
+      "aclOriginalJob": 995.2682999999961,
+      "aclNativeRunner": 798.9736999999877,
+      "aclNativeToken": 595.517399999997,
+      "direct": 501.52799999999115,
+      "originalJob": 637.3407999999908,
+      "rustJobMeter": 633.8608000000095,
+      "nativeRunner": 759.1508999999933,
+      "aclDirect": 715.2860999999975
+    },
+    {
+      "aclNativeRunner": 783.9556000000011,
+      "aclNativeToken": 737.0804999999964,
+      "direct": 481.9158000000025,
+      "originalJob": 729.7641000000003,
+      "rustJobMeter": 743.2780000000057,
+      "nativeRunner": 543.6175999999978,
+      "aclDirect": 723.7872999999963,
+      "aclOriginalJob": 863.1065999999992
+    },
+    {
+      "aclNativeToken": 567.5160000000033,
+      "direct": 507.5991999999969,
+      "originalJob": 789.4856,
+      "rustJobMeter": 569.4565000000002,
+      "nativeRunner": 566.858699999997,
+      "aclDirect": 723.4455000000016,
+      "aclOriginalJob": 960.7300000000105,
+      "aclNativeRunner": 901.4731000000029
+    },
+    {
+      "direct": 488.153999999995,
+      "originalJob": 653.3825999999972,
+      "rustJobMeter": 516.3940000000002,
+      "nativeRunner": 701.7788,
+      "aclDirect": 760.041000000012,
+      "aclOriginalJob": 885.1325999999972,
+      "aclNativeRunner": 784.2084000000032,
+      "aclNativeToken": 600.8764999999985
+    },
+    {
+      "originalJob": 639.3091999999888,
+      "rustJobMeter": 518.187300000005,
+      "nativeRunner": 602.8155999999872,
+      "aclDirect": 745.119399999996,
+      "aclOriginalJob": 889.0274999999965,
+      "aclNativeRunner": 802.2407999999996,
+      "aclNativeToken": 664.738599999997,
+      "direct": 482.2296999999962
+    },
+    {
+      "rustJobMeter": 522.7445999999909,
+      "nativeRunner": 555.6970999999903,
+      "aclDirect": 714.0197000000044,
+      "aclOriginalJob": 865.4124000000011,
+      "aclNativeRunner": 765.1152999999904,
+      "aclNativeToken": 562.132099999988,
+      "direct": 484.57850000000326,
+      "originalJob": 756.7196000000113
+    },
+    {
+      "nativeRunner": 595.344299999997,
+      "aclDirect": 701.1334000000061,
+      "aclOriginalJob": 901.0673000000097,
+      "aclNativeRunner": 784.7301000000007,
+      "aclNativeToken": 620.4689999999973,
+      "direct": 483.5613000000012,
+      "originalJob": 647.9830999999976,
+      "rustJobMeter": 572.6570000000065
+    },
+    {
+      "aclDirect": 706.1232000000018,
+      "aclOriginalJob": 873.5046999999904,
+      "aclNativeRunner": 779.5191999999952,
+      "aclNativeToken": 561.2494000000006,
+      "direct": 496.57279999999446,
+      "originalJob": 820.5620999999956,
+      "rustJobMeter": 510.06600000000617,
+      "nativeRunner": 683.7375000000029
+    },
+    {
+      "aclOriginalJob": 906.1195000000007,
+      "aclNativeRunner": 769.9686999999976,
+      "aclNativeToken": 567.2157000000007,
+      "direct": 491.9134000000049,
+      "originalJob": 643.8243999999977,
+      "rustJobMeter": 543.5299999999988,
+      "nativeRunner": 554.178899999999,
+      "aclDirect": 710.7312000000093
+    },
+    {
+      "aclNativeRunner": 797.6554000000033,
+      "aclNativeToken": 569.2407999999996,
+      "direct": 568.9848999999958,
+      "originalJob": 652.455999999991,
+      "rustJobMeter": 519.5141000000003,
+      "nativeRunner": 562.6823999999906,
+      "aclDirect": 702.2874000000011,
+      "aclOriginalJob": 892.4391000000032
+    }
+  ]
+}

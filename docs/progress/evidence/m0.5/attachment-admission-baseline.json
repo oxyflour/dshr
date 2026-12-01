@@ -1,0 +1,38 @@
+{
+  "version": "0.2.2-rc.5",
+  "cases": [
+    {
+      "format": "png",
+      "metadata": false,
+      "identical": true,
+      "storedType": "image/png"
+    },
+    {
+      "format": "jpeg",
+      "metadata": false,
+      "identical": true,
+      "storedType": "image/jpeg"
+    },
+    {
+      "format": "webp",
+      "metadata": false,
+      "identical": true,
+      "storedType": "image/webp"
+    },
+    {
+      "format": "gif",
+      "metadata": false,
+      "identical": false,
+      "storedType": "image/webp"
+    },
+    {
+      "format": "jpeg",
+      "metadata": true,
+      "identical": false,
+      "storedType": "image/jpeg"
+    }
+  ],
+  "rejectedBatchPublishedNoObjects": true,
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb"
+}

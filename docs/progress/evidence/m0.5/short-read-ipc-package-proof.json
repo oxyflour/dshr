@@ -1,0 +1,42 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "cliSha256": "f232332788282a76a3e60c1533fb0ab834e2db6250980a84020b734acfebafc0",
+  "ipcBoundaries": {
+    "empty.txt": {
+      "bytes": 0,
+      "sentFrames": 4,
+      "receivedFrames": 4
+    },
+    "inline-limit.txt": {
+      "bytes": 8192,
+      "sentFrames": 4,
+      "receivedFrames": 4
+    },
+    "stream-limit.txt": {
+      "bytes": 8193,
+      "sentFrames": 6,
+      "receivedFrames": 6
+    }
+  },
+  "casesCompared": 25,
+  "sameTextErrorsAndMetadata": true,
+  "largeFileBytes": 11812163,
+  "originalAndRustPersistenceReadback": true,
+  "junctionVerified": true,
+  "explicitDenyBeforeRead": true,
+  "noAccessToPathsOutsideWorkspace": true,
+  "bothSearchBackendsThenReadAndResume": true,
+  "languageHintsCompared": 119,
+  "nativeWithoutNodeOrInstallation": true,
+  "sameProfileReadSwitch": true,
+  "disabledSharedDependencyRejected": true,
+  "optionalTimeoutPolicyHonored": true,
+  "owningSessionReadSpill": true,
+  "otherSessionDeniedSpill": true,
+  "cancelledFileHandleReleased": true
+}

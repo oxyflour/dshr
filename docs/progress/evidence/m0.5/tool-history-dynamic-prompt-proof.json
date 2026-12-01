@@ -1,0 +1,21 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "8fbf2ff9a7026093414435e57a6bafef38c3017df1cd165c925907834af7f03c",
+  "controlCliSha256": "3b2bb4ea9a6e3527010ad252e0dfbb9a66116bc38dfb6481d3723fb37c37d481",
+  "node": "v24.14.0",
+  "hardware": {
+    "arch": "x64",
+    "windows": "10.0.26200",
+    "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz"
+  },
+  "flashAppendMatchesOriginal": true,
+  "proRewriteMatchesOriginal": true,
+  "prefixUnchangedWhenEffectivePromptUnchanged": true,
+  "flashAppendsWhenToolGuidanceChanges": true,
+  "disabledPromptClearedAndReenabled": true,
+  "originalAdoptsManagedSession": true,
+  "originalAndLegacyPromptsPreserved": true,
+  "nativeWithEmptyPath": true
+}

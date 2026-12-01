@@ -1,0 +1,207 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "loopbackOnly": true,
+  "originalPersistenceReadBack": true,
+  "observed": [
+    {
+      "mode": "collect",
+      "rootRequests": 5,
+      "childRequests": 1,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/agent-end",
+          36
+        ],
+        [
+          "tool-workflow/run-end",
+          37
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          38
+        ]
+      ],
+      "turnEndSeq": 51,
+      "jobStatus": "completed",
+      "jobCause": "producer",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false,
+      "collectedResult": "workflow \"background-fixture\" completed (1 agent).\nReturn value:\n{\n  \"marker\": \"fixed background workflow value\",\n  \"child\": \"Fixture acknowledged.\"\n}\n[status: completed, 1 agent]"
+    },
+    {
+      "mode": "kill",
+      "rootRequests": 4,
+      "childRequests": 1,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/agent-end",
+          36
+        ],
+        [
+          "tool-workflow/run-end",
+          37
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          38
+        ]
+      ],
+      "turnEndSeq": 45,
+      "jobStatus": "killed",
+      "jobCause": "kill",
+      "childSocketCancelled": true,
+      "childEndReason": "aborted",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false
+    },
+    {
+      "mode": "teardown",
+      "rootRequests": 2,
+      "childRequests": 1,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/run-end",
+          31
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          32
+        ]
+      ],
+      "turnEndSeq": 30,
+      "jobStatus": "killed",
+      "jobCause": "teardown",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": false
+    },
+    {
+      "mode": "notify",
+      "rootRequests": 3,
+      "childRequests": 1,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/agent-end",
+          27
+        ],
+        [
+          "tool-workflow/run-end",
+          28
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          29
+        ]
+      ],
+      "turnEndSeq": 40,
+      "jobStatus": "completed",
+      "jobCause": "producer",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 1,
+      "sharedRegistry": false
+    },
+    {
+      "mode": "shared",
+      "rootRequests": 4,
+      "childRequests": 1,
+      "workflowOrder": [
+        [
+          "tool-workflow/run-start",
+          20
+        ],
+        [
+          "tool-workflow/agent-start",
+          26
+        ],
+        [
+          "tool-workflow/run-end",
+          45
+        ]
+      ],
+      "jobOrder": [
+        [
+          "job/registered",
+          21
+        ],
+        [
+          "job/settled",
+          46
+        ]
+      ],
+      "turnEndSeq": 43,
+      "jobStatus": "killed",
+      "jobCause": "teardown",
+      "childSocketCancelled": false,
+      "childEndReason": "completed",
+      "childHistoryReadBack": true,
+      "notices": 0,
+      "sharedRegistry": true
+    }
+  ]
+}

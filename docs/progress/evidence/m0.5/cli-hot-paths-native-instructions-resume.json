@@ -1,0 +1,1982 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "3b8064966b230c9779b95dafcff87f7a7db20633760e73dfe55d550cded80f7f",
+  "trials": 21,
+  "warmups": 2,
+  "priorTurns": 1000,
+  "summary": {
+    "native": {
+      "elapsedMs": {
+        "p50": 168.82270000000426,
+        "p95": 320.89740000000165
+      },
+      "firstStepMs": {
+        "p50": 94,
+        "p95": 201
+      },
+      "firstCallMs": {
+        "p50": 101,
+        "p95": 212
+      },
+      "tools": {
+        "read": [
+          {
+            "p50": 4,
+            "p95": 8
+          },
+          {
+            "p50": 4,
+            "p95": 9
+          }
+        ]
+      }
+    },
+    "instructions": {
+      "elapsedMs": {
+        "p50": 235.46719999999914,
+        "p95": 378.0216999999975
+      },
+      "firstStepMs": {
+        "p50": 139,
+        "p95": 242
+      },
+      "firstCallMs": {
+        "p50": 158,
+        "p95": 277
+      },
+      "tools": {
+        "read": [
+          {
+            "p50": 4,
+            "p95": 8
+          },
+          {
+            "p50": 4,
+            "p95": 9
+          }
+        ]
+      }
+    },
+    "directory": {
+      "elapsedMs": {
+        "p50": 651.2782999999981,
+        "p95": 856.4068000000116
+      },
+      "firstStepMs": {
+        "p50": 125,
+        "p95": 237
+      },
+      "firstCallMs": {
+        "p50": 132,
+        "p95": 262
+      },
+      "tools": {
+        "working_directory": [
+          {
+            "p50": 386,
+            "p95": 491
+          },
+          {
+            "p50": 4,
+            "p95": 15
+          }
+        ],
+        "read": [
+          {
+            "p50": 3,
+            "p95": 10
+          },
+          {
+            "p50": 3,
+            "p95": 10
+          }
+        ]
+      },
+      "activation": {
+        "activateMs": {
+          "p50": 269.7283,
+          "p95": 289.6288
+        },
+        "connectMs": {
+          "p50": 96.7211,
+          "p95": 192.3494
+        }
+      }
+    },
+    "skill": {
+      "elapsedMs": {
+        "p50": 668.837400000004,
+        "p95": 903.9595999999947
+      },
+      "firstStepMs": {
+        "p50": 130,
+        "p95": 228
+      },
+      "firstCallMs": {
+        "p50": 466,
+        "p95": 632
+      },
+      "tools": {
+        "skill": [
+          {
+            "p50": 10,
+            "p95": 43
+          },
+          {
+            "p50": 6,
+            "p95": 24
+          }
+        ],
+        "read": [
+          {
+            "p50": 3,
+            "p95": 10
+          },
+          {
+            "p50": 3,
+            "p95": 9
+          }
+        ]
+      }
+    },
+    "combined": {
+      "elapsedMs": {
+        "p50": 1002.478200000005,
+        "p95": 2182.8239999999932
+      },
+      "firstStepMs": {
+        "p50": 62,
+        "p95": 301
+      },
+      "firstCallMs": {
+        "p50": 413,
+        "p95": 1122
+      },
+      "tools": {
+        "working_directory": [
+          {
+            "p50": 375,
+            "p95": 459
+          },
+          {
+            "p50": 4,
+            "p95": 15
+          }
+        ],
+        "skill": [
+          {
+            "p50": 9,
+            "p95": 43
+          },
+          {
+            "p50": 6,
+            "p95": 22
+          }
+        ],
+        "read": [
+          {
+            "p50": 3,
+            "p95": 9
+          },
+          {
+            "p50": 3,
+            "p95": 9
+          }
+        ]
+      },
+      "activation": {
+        "activateMs": {
+          "p50": 272.8578,
+          "p95": 302.5045
+        },
+        "connectMs": {
+          "p50": 86.8623,
+          "p95": 171.013
+        }
+      }
+    }
+  },
+  "samples": {
+    "native": [
+      {
+        "elapsedMs": 134.3011000000006,
+        "firstStepMs": 84,
+        "firstCallMs": 92,
+        "toolMs": {
+          "read": [
+            4,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 233.1828999999998,
+        "firstStepMs": 179,
+        "firstCallMs": 186,
+        "toolMs": {
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 103.56910000000062,
+        "firstStepMs": 57,
+        "firstCallMs": 63,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 250.98979999999938,
+        "firstStepMs": 181,
+        "firstCallMs": 190,
+        "toolMs": {
+          "read": [
+            5,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 103.11180000000604,
+        "firstStepMs": 57,
+        "firstCallMs": 63,
+        "toolMs": {
+          "read": [
+            3,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 415.8238999999958,
+        "firstStepMs": 272,
+        "firstCallMs": 299,
+        "toolMs": {
+          "read": [
+            9,
+            9
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 94.66240000000107,
+        "firstStepMs": 52,
+        "firstCallMs": 57,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 320.89740000000165,
+        "firstStepMs": 200,
+        "firstCallMs": 212,
+        "toolMs": {
+          "read": [
+            8,
+            10
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 135.1498999999967,
+        "firstStepMs": 54,
+        "firstCallMs": 60,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 143.94809999999416,
+        "firstStepMs": 51,
+        "firstCallMs": 57,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 169.11420000000362,
+        "firstStepMs": 79,
+        "firstCallMs": 85,
+        "toolMs": {
+          "read": [
+            3,
+            9
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 251.10589999999502,
+        "firstStepMs": 178,
+        "firstCallMs": 191,
+        "toolMs": {
+          "read": [
+            7,
+            7
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 181.79460000000836,
+        "firstStepMs": 130,
+        "firstCallMs": 139,
+        "toolMs": {
+          "read": [
+            4,
+            5
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 193.0384000000049,
+        "firstStepMs": 130,
+        "firstCallMs": 140,
+        "toolMs": {
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 264.3104999999923,
+        "firstStepMs": 177,
+        "firstCallMs": 189,
+        "toolMs": {
+          "read": [
+            7,
+            7
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 152.88940000000002,
+        "firstStepMs": 94,
+        "firstCallMs": 101,
+        "toolMs": {
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 264.64130000000296,
+        "firstStepMs": 201,
+        "firstCallMs": 209,
+        "toolMs": {
+          "read": [
+            5,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 111.17050000000745,
+        "firstStepMs": 65,
+        "firstCallMs": 72,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 96.3521999999939,
+        "firstStepMs": 52,
+        "firstCallMs": 59,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 168.82270000000426,
+        "firstStepMs": 123,
+        "firstCallMs": 131,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 98.93129999999655,
+        "firstStepMs": 51,
+        "firstCallMs": 58,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      }
+    ],
+    "instructions": [
+      {
+        "elapsedMs": 467.4500000000007,
+        "firstStepMs": 274,
+        "firstCallMs": 312,
+        "toolMs": {
+          "read": [
+            9,
+            9
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 242.99890000000232,
+        "firstStepMs": 139,
+        "firstCallMs": 158,
+        "toolMs": {
+          "read": [
+            7,
+            5
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 256.19460000000254,
+        "firstStepMs": 184,
+        "firstCallMs": 200,
+        "toolMs": {
+          "read": [
+            4,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 127.20149999999921,
+        "firstStepMs": 71,
+        "firstCallMs": 84,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 107.77499999999782,
+        "firstStepMs": 52,
+        "firstCallMs": 63,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 285.18789999999717,
+        "firstStepMs": 179,
+        "firstCallMs": 205,
+        "toolMs": {
+          "read": [
+            6,
+            6
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 179.38029999999708,
+        "firstStepMs": 50,
+        "firstCallMs": 61,
+        "toolMs": {
+          "read": [
+            2,
+            7
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 246.04679999999644,
+        "firstStepMs": 143,
+        "firstCallMs": 163,
+        "toolMs": {
+          "read": [
+            4,
+            7
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 123.97260000000097,
+        "firstStepMs": 66,
+        "firstCallMs": 78,
+        "toolMs": {
+          "read": [
+            4,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 110.62890000000334,
+        "firstStepMs": 58,
+        "firstCallMs": 68,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 228.15030000000115,
+        "firstStepMs": 143,
+        "firstCallMs": 160,
+        "toolMs": {
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 332.8220999999903,
+        "firstStepMs": 211,
+        "firstCallMs": 220,
+        "toolMs": {
+          "read": [
+            3,
+            2
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 235.46719999999914,
+        "firstStepMs": 135,
+        "firstCallMs": 156,
+        "toolMs": {
+          "read": [
+            6,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 189.35499999999593,
+        "firstStepMs": 106,
+        "firstCallMs": 124,
+        "toolMs": {
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 182.91300000000047,
+        "firstStepMs": 121,
+        "firstCallMs": 133,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 354.7465999999986,
+        "firstStepMs": 215,
+        "firstCallMs": 245,
+        "toolMs": {
+          "read": [
+            8,
+            9
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 102.55070000000705,
+        "firstStepMs": 50,
+        "firstCallMs": 60,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 106.46169999999984,
+        "firstStepMs": 52,
+        "firstCallMs": 62,
+        "toolMs": {
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 310.32560000001104,
+        "firstStepMs": 186,
+        "firstCallMs": 212,
+        "toolMs": {
+          "read": [
+            5,
+            5
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 378.0216999999975,
+        "firstStepMs": 242,
+        "firstCallMs": 277,
+        "toolMs": {
+          "read": [
+            5,
+            5
+          ]
+        },
+        "workers": 0
+      },
+      {
+        "elapsedMs": 311.9866000000038,
+        "firstStepMs": 178,
+        "firstCallMs": 205,
+        "toolMs": {
+          "read": [
+            5,
+            5
+          ]
+        },
+        "workers": 0
+      }
+    ],
+    "directory": [
+      {
+        "elapsedMs": 795.7684999999983,
+        "firstStepMs": 166,
+        "firstCallMs": 175,
+        "toolMs": {
+          "working_directory": [
+            418,
+            15
+          ],
+          "read": [
+            9,
+            9
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 267.9955,
+          "connectMs": 141.0922
+        }
+      },
+      {
+        "elapsedMs": 532.5838000000003,
+        "firstStepMs": 84,
+        "firstCallMs": 90,
+        "toolMs": {
+          "working_directory": [
+            361,
+            5
+          ],
+          "read": [
+            3,
+            2
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 269.1243,
+          "connectMs": 83.0978
+        }
+      },
+      {
+        "elapsedMs": 706.4497999999985,
+        "firstStepMs": 184,
+        "firstCallMs": 192,
+        "toolMs": {
+          "working_directory": [
+            401,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 265.38820000000004,
+          "connectMs": 128.62480000000002
+        }
+      },
+      {
+        "elapsedMs": 508.08729999999923,
+        "firstStepMs": 57,
+        "firstCallMs": 62,
+        "toolMs": {
+          "working_directory": [
+            372,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 276.5844,
+          "connectMs": 88.1168
+        }
+      },
+      {
+        "elapsedMs": 510.6596000000027,
+        "firstStepMs": 56,
+        "firstCallMs": 62,
+        "toolMs": {
+          "working_directory": [
+            374,
+            5
+          ],
+          "read": [
+            4,
+            2
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 276.2337,
+          "connectMs": 89.64189999999999
+        }
+      },
+      {
+        "elapsedMs": 511.09389999999985,
+        "firstStepMs": 56,
+        "firstCallMs": 62,
+        "toolMs": {
+          "working_directory": [
+            375,
+            5
+          ],
+          "read": [
+            2,
+            4
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 280.9257,
+          "connectMs": 85.52759999999999
+        }
+      },
+      {
+        "elapsedMs": 614.6067000000039,
+        "firstStepMs": 105,
+        "firstCallMs": 113,
+        "toolMs": {
+          "working_directory": [
+            413,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 289.6288,
+          "connectMs": 116.47670000000001
+        }
+      },
+      {
+        "elapsedMs": 651.2782999999981,
+        "firstStepMs": 82,
+        "firstCallMs": 87,
+        "toolMs": {
+          "working_directory": [
+            384,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 286.0045,
+          "connectMs": 90.0798
+        }
+      },
+      {
+        "elapsedMs": 855.3516000000018,
+        "firstStepMs": 237,
+        "firstCallMs": 262,
+        "toolMs": {
+          "working_directory": [
+            517,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 315.81949999999995,
+          "connectMs": 192.3494
+        }
+      },
+      {
+        "elapsedMs": 517.527900000001,
+        "firstStepMs": 64,
+        "firstCallMs": 71,
+        "toolMs": {
+          "working_directory": [
+            355,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 263.5554,
+          "connectMs": 83.6447
+        }
+      },
+      {
+        "elapsedMs": 760.7422000000006,
+        "firstStepMs": 146,
+        "firstCallMs": 154,
+        "toolMs": {
+          "working_directory": [
+            394,
+            15
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 269.7283,
+          "connectMs": 117.1242
+        }
+      },
+      {
+        "elapsedMs": 924.7207999999955,
+        "firstStepMs": 288,
+        "firstCallMs": 316,
+        "toolMs": {
+          "working_directory": [
+            463,
+            4
+          ],
+          "read": [
+            10,
+            10
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 266.2565,
+          "connectMs": 187.31529999999998
+        }
+      },
+      {
+        "elapsedMs": 666.8788999999961,
+        "firstStepMs": 137,
+        "firstCallMs": 148,
+        "toolMs": {
+          "working_directory": [
+            424,
+            5
+          ],
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 266.0346,
+          "connectMs": 149.924
+        }
+      },
+      {
+        "elapsedMs": 532.3943999999901,
+        "firstStepMs": 57,
+        "firstCallMs": 64,
+        "toolMs": {
+          "working_directory": [
+            387,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 281.7,
+          "connectMs": 97.4788
+        }
+      },
+      {
+        "elapsedMs": 616.5997999999963,
+        "firstStepMs": 80,
+        "firstCallMs": 85,
+        "toolMs": {
+          "working_directory": [
+            370,
+            14
+          ],
+          "read": [
+            9,
+            5
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 265.5845,
+          "connectMs": 96.7211
+        }
+      },
+      {
+        "elapsedMs": 661.4354999999923,
+        "firstStepMs": 186,
+        "firstCallMs": 193,
+        "toolMs": {
+          "working_directory": [
+            387,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 275.5169,
+          "connectMs": 104.6605
+        }
+      },
+      {
+        "elapsedMs": 856.4068000000116,
+        "firstStepMs": 125,
+        "firstCallMs": 132,
+        "toolMs": {
+          "working_directory": [
+            491,
+            4
+          ],
+          "read": [
+            9,
+            10
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 282.1781,
+          "connectMs": 200.3743
+        }
+      },
+      {
+        "elapsedMs": 610.4725999999937,
+        "firstStepMs": 53,
+        "firstCallMs": 60,
+        "toolMs": {
+          "working_directory": [
+            367,
+            13
+          ],
+          "read": [
+            10,
+            10
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 267.8611,
+          "connectMs": 91.78569999999999
+        }
+      },
+      {
+        "elapsedMs": 620.799199999994,
+        "firstStepMs": 173,
+        "firstCallMs": 180,
+        "toolMs": {
+          "working_directory": [
+            357,
+            4
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 266.0486,
+          "connectMs": 83.8052
+        }
+      },
+      {
+        "elapsedMs": 716.0524999999907,
+        "firstStepMs": 149,
+        "firstCallMs": 155,
+        "toolMs": {
+          "working_directory": [
+            357,
+            14
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 260.2278,
+          "connectMs": 89.0869
+        }
+      },
+      {
+        "elapsedMs": 743.3647000000055,
+        "firstStepMs": 155,
+        "firstCallMs": 162,
+        "toolMs": {
+          "working_directory": [
+            386,
+            4
+          ],
+          "read": [
+            3,
+            10
+          ]
+        },
+        "workers": 1,
+        "activation": {
+          "activateMs": 286.6332,
+          "connectMs": 92.658
+        }
+      }
+    ],
+    "skill": [
+      {
+        "elapsedMs": 793.1034999999993,
+        "firstStepMs": 55,
+        "firstCallMs": 380,
+        "toolMs": {
+          "skill": [
+            43,
+            24
+          ],
+          "read": [
+            9,
+            9
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 683.0194999999985,
+        "firstStepMs": 130,
+        "firstCallMs": 572,
+        "toolMs": {
+          "skill": [
+            10,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 509.3970999999983,
+        "firstStepMs": 64,
+        "firstCallMs": 392,
+        "toolMs": {
+          "skill": [
+            10,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 501.8846999999987,
+        "firstStepMs": 54,
+        "firstCallMs": 386,
+        "toolMs": {
+          "skill": [
+            10,
+            5
+          ],
+          "read": [
+            3,
+            2
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 498.4894000000022,
+        "firstStepMs": 54,
+        "firstCallMs": 380,
+        "toolMs": {
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            3,
+            2
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 492.3744999999981,
+        "firstStepMs": 53,
+        "firstCallMs": 377,
+        "toolMs": {
+          "skill": [
+            8,
+            6
+          ],
+          "read": [
+            3,
+            2
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 494.10899999999674,
+        "firstStepMs": 60,
+        "firstCallMs": 376,
+        "toolMs": {
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 787.4933999999994,
+        "firstStepMs": 180,
+        "firstCallMs": 666,
+        "toolMs": {
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 903.9595999999947,
+        "firstStepMs": 98,
+        "firstCallMs": 463,
+        "toolMs": {
+          "skill": [
+            43,
+            25
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 595.8493000000017,
+        "firstStepMs": 143,
+        "firstCallMs": 466,
+        "toolMs": {
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 532.0001000000047,
+        "firstStepMs": 88,
+        "firstCallMs": 412,
+        "toolMs": {
+          "skill": [
+            9,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 668.837400000004,
+        "firstStepMs": 184,
+        "firstCallMs": 553,
+        "toolMs": {
+          "skill": [
+            9,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 803.8092000000033,
+        "firstStepMs": 146,
+        "firstCallMs": 483,
+        "toolMs": {
+          "skill": [
+            10,
+            22
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 500.480899999995,
+        "firstStepMs": 56,
+        "firstCallMs": 382,
+        "toolMs": {
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 895.5367000000115,
+        "firstStepMs": 162,
+        "firstCallMs": 616,
+        "toolMs": {
+          "skill": [
+            41,
+            24
+          ],
+          "read": [
+            5,
+            4
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 501.29150000000664,
+        "firstStepMs": 56,
+        "firstCallMs": 386,
+        "toolMs": {
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 826.8748999999953,
+        "firstStepMs": 150,
+        "firstCallMs": 581,
+        "toolMs": {
+          "skill": [
+            11,
+            7
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 711.9238999999943,
+        "firstStepMs": 228,
+        "firstCallMs": 592,
+        "toolMs": {
+          "skill": [
+            9,
+            5
+          ],
+          "read": [
+            4,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 791.7663999999932,
+        "firstStepMs": 279,
+        "firstCallMs": 632,
+        "toolMs": {
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 940.9293000000034,
+        "firstStepMs": 206,
+        "firstCallMs": 541,
+        "toolMs": {
+          "skill": [
+            48,
+            23
+          ],
+          "read": [
+            9,
+            10
+          ]
+        },
+        "workers": 1
+      },
+      {
+        "elapsedMs": 648.0875999999989,
+        "firstStepMs": 130,
+        "firstCallMs": 476,
+        "toolMs": {
+          "skill": [
+            10,
+            10
+          ],
+          "read": [
+            4,
+            3
+          ]
+        },
+        "workers": 1
+      }
+    ],
+    "combined": [
+      {
+        "elapsedMs": 1530.2942000000003,
+        "firstStepMs": 218,
+        "firstCallMs": 709,
+        "toolMs": {
+          "working_directory": [
+            471,
+            4
+          ],
+          "skill": [
+            8,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 371.024,
+          "connectMs": 91.5306
+        }
+      },
+      {
+        "elapsedMs": 949.0599999999977,
+        "firstStepMs": 57,
+        "firstCallMs": 379,
+        "toolMs": {
+          "working_directory": [
+            364,
+            4
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 272.2204,
+          "connectMs": 84.9804
+        }
+      },
+      {
+        "elapsedMs": 969.4396000000015,
+        "firstStepMs": 56,
+        "firstCallMs": 387,
+        "toolMs": {
+          "working_directory": [
+            394,
+            4
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 302.5045,
+          "connectMs": 84.2282
+        }
+      },
+      {
+        "elapsedMs": 968.7152999999998,
+        "firstStepMs": 56,
+        "firstCallMs": 391,
+        "toolMs": {
+          "working_directory": [
+            383,
+            5
+          ],
+          "skill": [
+            10,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 283.0909,
+          "connectMs": 91.96300000000001
+        }
+      },
+      {
+        "elapsedMs": 988.0897000000004,
+        "firstStepMs": 55,
+        "firstCallMs": 400,
+        "toolMs": {
+          "working_directory": [
+            393,
+            3
+          ],
+          "skill": [
+            8,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 294.9461,
+          "connectMs": 90.21940000000001
+        }
+      },
+      {
+        "elapsedMs": 1002.478200000005,
+        "firstStepMs": 61,
+        "firstCallMs": 413,
+        "toolMs": {
+          "working_directory": [
+            383,
+            4
+          ],
+          "skill": [
+            9,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 286.37420000000003,
+          "connectMs": 88.544
+        }
+      },
+      {
+        "elapsedMs": 926.3742999999959,
+        "firstStepMs": 55,
+        "firstCallMs": 377,
+        "toolMs": {
+          "working_directory": [
+            360,
+            4
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            2,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 269.6805,
+          "connectMs": 83.0894
+        }
+      },
+      {
+        "elapsedMs": 1184.286699999997,
+        "firstStepMs": 93,
+        "firstCallMs": 420,
+        "toolMs": {
+          "working_directory": [
+            445,
+            13
+          ],
+          "skill": [
+            16,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 264.78479999999996,
+          "connectMs": 171.013
+        }
+      },
+      {
+        "elapsedMs": 1135.7422000000006,
+        "firstStepMs": 96,
+        "firstCallMs": 566,
+        "toolMs": {
+          "working_directory": [
+            367,
+            4
+          ],
+          "skill": [
+            9,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 272.8578,
+          "connectMs": 86.7155
+        }
+      },
+      {
+        "elapsedMs": 940.5676999999996,
+        "firstStepMs": 57,
+        "firstCallMs": 377,
+        "toolMs": {
+          "working_directory": [
+            364,
+            4
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            3,
+            5
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 270.03139999999996,
+          "connectMs": 86.8623
+        }
+      },
+      {
+        "elapsedMs": 1284.1163000000015,
+        "firstStepMs": 143,
+        "firstCallMs": 657,
+        "toolMs": {
+          "working_directory": [
+            363,
+            5
+          ],
+          "skill": [
+            14,
+            8
+          ],
+          "read": [
+            4,
+            4
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 265.7996,
+          "connectMs": 90.0335
+        }
+      },
+      {
+        "elapsedMs": 2182.8239999999932,
+        "firstStepMs": 301,
+        "firstCallMs": 1122,
+        "toolMs": {
+          "working_directory": [
+            381,
+            15
+          ],
+          "skill": [
+            41,
+            22
+          ],
+          "read": [
+            9,
+            9
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 282.57529999999997,
+          "connectMs": 90.25529999999999
+        }
+      },
+      {
+        "elapsedMs": 1091.252999999997,
+        "firstStepMs": 126,
+        "firstCallMs": 454,
+        "toolMs": {
+          "working_directory": [
+            437,
+            5
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            2,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 260.1619,
+          "connectMs": 166.78480000000002
+        }
+      },
+      {
+        "elapsedMs": 2384.9015999999974,
+        "firstStepMs": 307,
+        "firstCallMs": 1353,
+        "toolMs": {
+          "working_directory": [
+            454,
+            15
+          ],
+          "skill": [
+            43,
+            24
+          ],
+          "read": [
+            5,
+            5
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 289.6126,
+          "connectMs": 156.7958
+        }
+      },
+      {
+        "elapsedMs": 955.4888999999966,
+        "firstStepMs": 57,
+        "firstCallMs": 392,
+        "toolMs": {
+          "working_directory": [
+            372,
+            4
+          ],
+          "skill": [
+            9,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 279.72069999999997,
+          "connectMs": 84.9126
+        }
+      },
+      {
+        "elapsedMs": 1000.9498999999923,
+        "firstStepMs": 82,
+        "firstCallMs": 433,
+        "toolMs": {
+          "working_directory": [
+            361,
+            4
+          ],
+          "skill": [
+            9,
+            5
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 268.1549,
+          "connectMs": 85.4261
+        }
+      },
+      {
+        "elapsedMs": 953.2255000000005,
+        "firstStepMs": 56,
+        "firstCallMs": 393,
+        "toolMs": {
+          "working_directory": [
+            371,
+            5
+          ],
+          "skill": [
+            10,
+            6
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 277.9379,
+          "connectMs": 86.1785
+        }
+      },
+      {
+        "elapsedMs": 1470.7799999999988,
+        "firstStepMs": 159,
+        "firstCallMs": 482,
+        "toolMs": {
+          "working_directory": [
+            356,
+            14
+          ],
+          "skill": [
+            43,
+            6
+          ],
+          "read": [
+            10,
+            9
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 265.1567,
+          "connectMs": 83.79509999999999
+        }
+      },
+      {
+        "elapsedMs": 1474.7871000000014,
+        "firstStepMs": 204,
+        "firstCallMs": 542,
+        "toolMs": {
+          "working_directory": [
+            459,
+            15
+          ],
+          "skill": [
+            22,
+            11
+          ],
+          "read": [
+            5,
+            9
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 263.228,
+          "connectMs": 186.3048
+        }
+      },
+      {
+        "elapsedMs": 1112.3557,
+        "firstStepMs": 62,
+        "firstCallMs": 380,
+        "toolMs": {
+          "working_directory": [
+            355,
+            4
+          ],
+          "skill": [
+            26,
+            8
+          ],
+          "read": [
+            3,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 264.0223,
+          "connectMs": 84.22409999999999
+        }
+      },
+      {
+        "elapsedMs": 948.870299999995,
+        "firstStepMs": 55,
+        "firstCallMs": 387,
+        "toolMs": {
+          "working_directory": [
+            375,
+            5
+          ],
+          "skill": [
+            9,
+            7
+          ],
+          "read": [
+            2,
+            3
+          ]
+        },
+        "workers": 2,
+        "activation": {
+          "activateMs": 283.9758,
+          "connectMs": 83.6911
+        }
+      }
+    ]
+  }
+}

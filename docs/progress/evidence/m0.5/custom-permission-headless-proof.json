@@ -1,0 +1,60 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "d1ec579e27e07c668d8e0753811c0c322b68c7a4949d1e8479556ded85c25987",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "workload": "Cold headless JSON output with the same stdin, thinking, one working_directory call and fixed localhost Messages SSE. Agent instructions and automatic titles are disabled in both profiles.",
+  "explicitAndImplicitStdin": true,
+  "positionalWords": true,
+  "durableStreamMatchesOfficial": true,
+  "twoWayAdoptionPreservesLog": true,
+  "missingAndWrongWorkspaceRejected": true,
+  "existingWriterPresetAndSubagentRejected": true,
+  "missingAndExplicitZeroCacheUsageDistinguished": true,
+  "ordinaryAndLosslessOversizeOutput": true,
+  "errorsAndCancelledOutcomes": true,
+  "legacyRunJsonPreserved": true,
+  "rustWithEmptyPath": true,
+  "trials": 1,
+  "warmups": 0,
+  "pauseMs": 125,
+  "summaries": {
+    "rust": {
+      "totalMs": {
+        "p50": 261.2939000000006,
+        "p95": 261.2939000000006
+      },
+      "firstMs": {
+        "p50": 211.0721999999987,
+        "p95": 211.0721999999987
+      }
+    },
+    "official": {
+      "totalMs": {
+        "p50": 7264.771200000003,
+        "p95": 7264.771200000003
+      },
+      "firstMs": {
+        "p50": 7112.438300000002,
+        "p95": 7112.438300000002
+      }
+    }
+  },
+  "samples": [
+    {
+      "rust": {
+        "totalMs": 261.2939000000006,
+        "firstMs": 211.0721999999987
+      },
+      "official": {
+        "totalMs": 7264.771200000003,
+        "firstMs": 7112.438300000002
+      }
+    }
+  ]
+}

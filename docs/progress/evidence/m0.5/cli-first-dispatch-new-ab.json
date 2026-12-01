@@ -1,0 +1,3574 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "wallClock": "process launch to exit, including session persistence",
+  "cliSha256": "510661c9589da3b111c1752919485afdb82acf75ede9e3a45a7b65a7d3b10d21",
+  "agentPhaseSummaryMs": {
+    "sessionOpen": {
+      "minCalls": 1,
+      "maxCalls": 1,
+      "p50": 0.3345,
+      "p95": 0.88
+    },
+    "historySurface": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.0771,
+      "p95": 0.1506
+    },
+    "requestProjection": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.31010000000000004,
+      "p95": 0.5690999999999999
+    },
+    "requestJson": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.2566,
+      "p95": 0.46049999999999996
+    },
+    "httpPost": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 32.54639999999999,
+      "p95": 80.85820000000001
+    },
+    "httpSend": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 30.998,
+      "p95": 78.2582
+    },
+    "httpHeaders": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.3401,
+      "p95": 0.5987
+    },
+    "responseRead": {
+      "minCalls": 10,
+      "maxCalls": 10,
+      "p50": 0.5859,
+      "p95": 1.3664
+    },
+    "sseDecode": {
+      "minCalls": 10,
+      "maxCalls": 10,
+      "p50": 0.5074,
+      "p95": 0.9744
+    },
+    "toolInvoke": {
+      "minCalls": 8,
+      "maxCalls": 8,
+      "p50": 8.4652,
+      "p95": 15.3177
+    },
+    "sessionCommit": {
+      "minCalls": 27,
+      "maxCalls": 27,
+      "p50": 88.81309999999996,
+      "p95": 130.54290000000003
+    },
+    "persistenceAppend": {
+      "minCalls": 27,
+      "maxCalls": 27,
+      "p50": 88.6743,
+      "p95": 130.2524
+    }
+  },
+  "rustFixtureSummary": {
+    "connections": {
+      "p50": 1,
+      "p95": 1
+    },
+    "bodyMs": {
+      "p50": 2.400100000009843,
+      "p95": 3.8409999999930733
+    },
+    "fixtureMs": {
+      "p50": 1.3760000000038417,
+      "p95": 2.3612000000030093
+    }
+  },
+  "controlFixtureSummary": {
+    "connections": {
+      "p50": 1,
+      "p95": 1
+    },
+    "bodyMs": {
+      "p50": 2.899300000000949,
+      "p95": 4.979700000003504
+    },
+    "fixtureMs": {
+      "p50": 1.9081999999998516,
+      "p95": 2.9258999999965454
+    }
+  },
+  "controlAgentPhaseSummaryMs": {
+    "sessionOpen": {
+      "minCalls": 1,
+      "maxCalls": 1,
+      "p50": 0.4276,
+      "p95": 0.847
+    },
+    "historySurface": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.1069,
+      "p95": 0.1497
+    },
+    "requestProjection": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.4321,
+      "p95": 0.5710999999999999
+    },
+    "requestJson": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.34620000000000006,
+      "p95": 0.4934
+    },
+    "httpPost": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 38.9943,
+      "p95": 90.12040000000002
+    },
+    "httpSend": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 37.184400000000004,
+      "p95": 87.13790000000002
+    },
+    "httpHeaders": {
+      "minCalls": 9,
+      "maxCalls": 9,
+      "p50": 0.4569,
+      "p95": 0.6910999999999999
+    },
+    "responseRead": {
+      "minCalls": 10,
+      "maxCalls": 10,
+      "p50": 0.8076000000000001,
+      "p95": 1.3061999999999998
+    },
+    "sseDecode": {
+      "minCalls": 10,
+      "maxCalls": 10,
+      "p50": 0.6829000000000001,
+      "p95": 1.0613000000000001
+    },
+    "toolInvoke": {
+      "minCalls": 8,
+      "maxCalls": 8,
+      "p50": 11.910499999999999,
+      "p95": 17.217599999999997
+    },
+    "sessionCommit": {
+      "minCalls": 35,
+      "maxCalls": 35,
+      "p50": 132.25740000000002,
+      "p95": 177.85999999999996
+    },
+    "persistenceAppend": {
+      "minCalls": 35,
+      "maxCalls": 35,
+      "p50": 131.9556,
+      "p95": 177.44129999999998
+    }
+  },
+  "controlCliSha256": "7c1d6586f490740317643967908fa3fb574e09b1ef1a6ac77b16e4b7fd03de06",
+  "workload": {
+    "warmups": 2,
+    "trials": 21,
+    "interRunDelayMs": 125,
+    "freshDataDirectoryPerProcess": true,
+    "initializedDshProfile": true,
+    "tools": 8,
+    "sameToolUsed": "working_directory",
+    "toolCallAndResultVerified": true,
+    "sequentialToolCalls": 8,
+    "requestsPerRun": 9,
+    "fixedAnswerVerified": true,
+    "sameHttpMessagesFixture": true,
+    "bothLogsVerified": true,
+    "logicalLogsRead": 42,
+    "initialSetupMs": 7995.4992,
+    "modelRequestJsonEqual": true
+  },
+  "paths": {
+    "control": "control build of the Rust CLI with the same workload",
+    "rust": "native Windows CLI, WinHTTP Messages over same endpoint"
+  },
+  "comparableFeatureSet": true,
+  "resourceSummary": {
+    "scope": "Windows Job Object from prior to process resume through complete process-tree exit; IPC from complete Rust/Node frames",
+    "control": {
+      "kernelCpuMs": {
+        "p50": 140.625,
+        "p95": 328.125
+      },
+      "otherBytes": {
+        "p50": 28540,
+        "p95": 28624
+      },
+      "peakCommitBytes": {
+        "p50": 7364608,
+        "p95": 7413760
+      },
+      "processes": {
+        "p50": 2,
+        "p95": 2
+      },
+      "readBytes": {
+        "p50": 0,
+        "p95": 0
+      },
+      "userCpuMs": {
+        "p50": 78.125,
+        "p95": 140.625
+      },
+      "writeBytes": {
+        "p50": 9975,
+        "p95": 10011
+      }
+    },
+    "rust": {
+      "kernelCpuMs": {
+        "p50": 125,
+        "p95": 250
+      },
+      "otherBytes": {
+        "p50": 28362,
+        "p95": 28384
+      },
+      "peakCommitBytes": {
+        "p50": 7368704,
+        "p95": 7434240
+      },
+      "processes": {
+        "p50": 2,
+        "p95": 2
+      },
+      "readBytes": {
+        "p50": 0,
+        "p95": 0
+      },
+      "userCpuMs": {
+        "p50": 62.5,
+        "p95": 109.375
+      },
+      "writeBytes": {
+        "p50": 9104,
+        "p95": 9132
+      }
+    },
+    "rustNodeIpc": {
+      "workers": {
+        "p50": 0,
+        "p95": 0
+      },
+      "sentBytes": {
+        "p50": 0,
+        "p95": 0
+      },
+      "receivedBytes": {
+        "p50": 0,
+        "p95": 0
+      },
+      "sentFrames": {
+        "p50": 0,
+        "p95": 0
+      },
+      "receivedFrames": {
+        "p50": 0,
+        "p95": 0
+      }
+    },
+    "controlNodeIpc": {
+      "workers": {
+        "p50": 0,
+        "p95": 0
+      },
+      "sentBytes": {
+        "p50": 0,
+        "p95": 0
+      },
+      "receivedBytes": {
+        "p50": 0,
+        "p95": 0
+      },
+      "sentFrames": {
+        "p50": 0,
+        "p95": 0
+      },
+      "receivedFrames": {
+        "p50": 0,
+        "p95": 0
+      }
+    }
+  },
+  "mediansMs": {
+    "control": 362.6684000000005,
+    "rust": 317.40599999999904,
+    "controlFirstStdout": 315.6911,
+    "rustFirstStdout": 285.2917000000016,
+    "controlToolRoundTrip": 127.40000000000146,
+    "rustToolRoundTrip": 83.54609999999957,
+    "controlFirstRequest": 200.1133000000009,
+    "rustFirstRequest": 176.71529999999984
+  },
+  "p95Ms": {
+    "control": 533.9277000000002,
+    "rust": 471.0012999999999,
+    "controlFirstStdout": 474.40159999999923,
+    "rustFirstStdout": 426.1386999999995,
+    "controlToolRoundTrip": 169.5588000000007,
+    "rustToolRoundTrip": 124.31110000000263,
+    "controlFirstRequest": 311.8742999999995,
+    "rustFirstRequest": 327.0500000000011
+  },
+  "samples": [
+    {
+      "controlMs": 533.9277000000002,
+      "rustMs": 317.40599999999904,
+      "controlFirstStdoutMs": 474.40159999999923,
+      "rustFirstStdoutMs": 290.08460000000014,
+      "controlFirstRequestMs": 303.73009999999886,
+      "rustFirstRequestMs": 209.0067999999992,
+      "controlToolRoundTripMs": 169.5588000000007,
+      "rustToolRoundTripMs": 80.54280000000108,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.3433
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.06
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.2556
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.19180000000000003
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 37.1168
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 35.7626
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.29499999999999993
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.4776
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.4042
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 6.6043
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 86.84540000000001
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 86.7064
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.9699000000000524,
+        "fixtureMs": 1.0892999999996391
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 5.153900000001158,
+        "fixtureMs": 2.9258999999965454
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.8407
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.166
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.6521
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.4934
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 90.12040000000002
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 86.86680000000001
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.6910999999999999
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.1584999999999999
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 1.0155
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 17.4954
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 177.85999999999996
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 177.44129999999998
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 328.125,
+        "otherBytes": 28522,
+        "peakCommitBytes": 7307264,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 62.5,
+        "writeBytes": 9989
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 109.375,
+        "otherBytes": 28294,
+        "peakCommitBytes": 7340032,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 93.75,
+        "writeBytes": 9056
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 323.424500000001,
+      "rustMs": 306.46630000000005,
+      "controlFirstStdoutMs": 264.0051000000003,
+      "rustFirstStdoutMs": 260.5169999999998,
+      "controlFirstRequestMs": 110.24799999999959,
+      "rustFirstRequestMs": 169.23049999999967,
+      "controlToolRoundTripMs": 152.47400000000016,
+      "rustToolRoundTripMs": 90.58940000000075,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.3379
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0758
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.3201
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.2566
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 25.254799999999996
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 24.047399999999996
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.3401
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.6428999999999999
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.4933
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 10.525699999999999
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 84.2901
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 84.08919999999999
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.389500000004773,
+        "fixtureMs": 1.475799999998344
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.63430000000335,
+        "fixtureMs": 2.605599999997139
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.2063
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.12179999999999999
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.4908
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.4286
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 32.4829
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 30.803500000000003
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.5376000000000001
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.0232
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.7854
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 15.537999999999998
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 132.25740000000002
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 131.9556
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 171.875,
+        "otherBytes": 28606,
+        "peakCommitBytes": 7405568,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 78.125,
+        "writeBytes": 9976
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 93.75,
+        "otherBytes": 28362,
+        "peakCommitBytes": 7356416,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 62.5,
+        "writeBytes": 9104
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 362.6684000000005,
+      "rustMs": 471.0012999999999,
+      "controlFirstStdoutMs": 315.6911,
+      "rustFirstStdoutMs": 426.1386999999995,
+      "controlFirstRequestMs": 196.33810000000085,
+      "rustFirstRequestMs": 327.0500000000011,
+      "controlToolRoundTripMs": 118.58789999999863,
+      "rustToolRoundTripMs": 98.26999999999862,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.8746999999999999
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.09759999999999999
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.41200000000000003
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.3399999999999999
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 80.85820000000001
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 78.2582
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.45080000000000003
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.7682
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.7608
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 11.1295
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 124.21800000000005
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 123.65859999999998
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.8112999999993917,
+        "fixtureMs": 1.7353999999959342
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.899300000000949,
+        "fixtureMs": 1.9081999999998516
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.4347
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0864
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.3583
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.28780000000000006
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 31.828599999999998
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 30.213699999999996
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.4569
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.7445
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.6149
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 11.798499999999999
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 113.5211
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 113.2495
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 46.875,
+        "otherBytes": 28606,
+        "peakCommitBytes": 7307264,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 140.625,
+        "writeBytes": 9943
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 250,
+        "otherBytes": 28362,
+        "peakCommitBytes": 7352320,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 109.375,
+        "writeBytes": 9132
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 425.0612000000001,
+      "rustMs": 285.19840000000113,
+      "controlFirstStdoutMs": 366.1317999999992,
+      "rustFirstStdoutMs": 258.071100000001,
+      "controlFirstRequestMs": 200.1133000000009,
+      "rustFirstRequestMs": 176.71529999999984,
+      "controlToolRoundTripMs": 164.91399999999885,
+      "rustToolRoundTripMs": 80.87200000000121,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.3415
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.06380000000000001
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.2802
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.21290000000000003
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 36.3699
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 35.0043
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.297
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.46860000000000007
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.4308
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 6.606299999999999
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 88.81309999999996
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 88.6743
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.7153999999973166,
+        "fixtureMs": 1.0650000000005093
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.851699999999255,
+        "fixtureMs": 2.453700000001845
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.3384
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.13079999999999997
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.48710000000000003
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.42299999999999993
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 43.895199999999996
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 41.885200000000005
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.6157999999999999
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.0859
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.9154000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 15.328000000000001
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 146.96890000000002
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 146.64069999999998
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 234.375,
+        "otherBytes": 28538,
+        "peakCommitBytes": 7372800,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 78.125,
+        "writeBytes": 10035
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 78.125,
+        "otherBytes": 28362,
+        "peakCommitBytes": 7426048,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 78.125,
+        "writeBytes": 9107
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 332.9509999999991,
+      "rustMs": 437.7639999999992,
+      "controlFirstStdoutMs": 305.79099999999926,
+      "rustFirstStdoutMs": 408.90200000000004,
+      "controlFirstRequestMs": 206.6322,
+      "rustFirstRequestMs": 285.65719999999965,
+      "controlToolRoundTripMs": 98.56049999999959,
+      "rustToolRoundTripMs": 122.70609999999942,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.8063
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.11989999999999999
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.505
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.4429
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 51.8554
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 49.39939999999999
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.561
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.9989
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.7800000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 15.110200000000003
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 116.87450000000001
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 116.56900000000002
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.505799999998999,
+        "fixtureMs": 2.3579999999983556
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.1762000000035187,
+        "fixtureMs": 1.3685999999979686
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.4276
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.08000000000000002
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.31320000000000003
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.24609999999999999
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 46.3089
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 44.5242
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.3472
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.5974
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.5326000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 8.3906
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 104.73010000000004
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 104.5309
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 93.75,
+        "otherBytes": 26230,
+        "peakCommitBytes": 7380992,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 46.875,
+        "writeBytes": 9966
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 250,
+        "otherBytes": 25616,
+        "peakCommitBytes": 7417856,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 93.75,
+        "writeBytes": 9118
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 146.14310000000114,
+      "rustMs": 422.60050000000047,
+      "controlFirstStdoutMs": 127.42900000000009,
+      "rustFirstStdoutMs": 359.2779999999984,
+      "controlFirstRequestMs": 62.36939999999959,
+      "rustFirstRequestMs": 261.6424999999981,
+      "controlToolRoundTripMs": 64.78110000000015,
+      "rustToolRoundTripMs": 96.4333000000006,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.5843
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0928
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.3861
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.3163
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 47.060900000000004
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 45.065400000000004
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.45419999999999994
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.6746000000000001
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.6223
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 9.0089
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 110.45580000000001
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 110.2429
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.899199999999837,
+        "fixtureMs": 1.7084999999970023
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.0980999999992491,
+        "fixtureMs": 0.6233000000065658
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1691
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.041199999999999994
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.13579999999999998
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.10619999999999999
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 19.317300000000003
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 18.580300000000005
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.12329999999999999
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.22929999999999998
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.20899999999999996
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.2822
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 67.7183
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 67.64240000000001
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 31.25,
+        "otherBytes": 28538,
+        "peakCommitBytes": 7331840,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 15.625,
+        "writeBytes": 10011
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 187.5,
+        "otherBytes": 28278,
+        "peakCommitBytes": 7417856,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 62.5,
+        "writeBytes": 9091
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 493.2072999999982,
+      "rustMs": 332.8637999999992,
+      "controlFirstStdoutMs": 448.09490000000005,
+      "rustFirstStdoutMs": 285.2917000000016,
+      "controlFirstRequestMs": 311.8742999999995,
+      "rustFirstRequestMs": 168.21700000000055,
+      "controlToolRoundTripMs": 135.47999999999956,
+      "rustToolRoundTripMs": 116.37350000000151,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.2863
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.09359999999999999
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.4001
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.3245
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 32.328700000000005
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 30.544100000000004
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.4751999999999999
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.8399
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.6829000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 14.1495
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 103.12310000000002
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 102.88080000000002
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.6925000000046566,
+        "fixtureMs": 1.9544999999998254
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.5965999999971245,
+        "fixtureMs": 2.0979000000006636
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 1.3646
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1069
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.4551
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.36639999999999995
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 90.11520000000002
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 87.13790000000002
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.6994
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.9312000000000001
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.8301000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 12.8324
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 152.6155
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 152.2801
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 218.75,
+        "otherBytes": 28606,
+        "peakCommitBytes": 7380992,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 109.375,
+        "writeBytes": 9948
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 125,
+        "otherBytes": 28362,
+        "peakCommitBytes": 7348224,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 31.25,
+        "writeBytes": 9126
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 554.8989000000001,
+      "rustMs": 353.83530000000246,
+      "controlFirstStdoutMs": 488.9484999999986,
+      "rustFirstStdoutMs": 289.1100000000006,
+      "controlFirstRequestMs": 313.17659999999887,
+      "rustFirstRequestMs": 164.77920000000086,
+      "controlToolRoundTripMs": 174.65260000000126,
+      "rustToolRoundTripMs": 123.24880000000121,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.2427
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.14049999999999999
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.5690999999999999
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.46049999999999996
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 36.281600000000005
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 34.4493
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.5987
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.1227
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.9744
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 15.3177
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 106.25990000000002
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 105.96719999999998
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.8409999999930733,
+        "fixtureMs": 2.4527000000125554
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 4.542299999986426,
+        "fixtureMs": 2.569500000005064
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.8281999999999999
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1393
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.5710999999999999
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.4686
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 90.51729999999998
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 87.3231
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.6854
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.3061999999999998
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 1.0613000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 17.217599999999997
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 186.46219999999997
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 186.03479999999993
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 328.125,
+        "otherBytes": 28606,
+        "peakCommitBytes": 7307264,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 46.875,
+        "writeBytes": 9998
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 187.5,
+        "otherBytes": 28362,
+        "peakCommitBytes": 7434240,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 93.75,
+        "writeBytes": 9122
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 460.5745999999999,
+      "rustMs": 412.63590000000113,
+      "controlFirstStdoutMs": 409.8230000000003,
+      "rustFirstStdoutMs": 381.7381999999998,
+      "controlFirstRequestMs": 250.6136000000006,
+      "rustFirstRequestMs": 297.58550000000105,
+      "controlToolRoundTripMs": 158.0040999999983,
+      "rustToolRoundTripMs": 83.54609999999957,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.88
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0766
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.30870000000000003
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.2394
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 45.019400000000005
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 43.381699999999995
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.3456
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.5859
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.5074
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 8.4652
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 105.96170000000004
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 105.73780000000001
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.400100000009843,
+        "fixtureMs": 1.3760000000038417
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 4.69629999999961,
+        "fixtureMs": 2.970900000000256
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.5683
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1321
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.4991000000000001
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.42350000000000004
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 67.0171
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 64.3482
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.6604000000000001
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.2047
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 1.0862
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 16.217200000000002
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 155.4685
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 155.08750000000003
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 156.25,
+        "otherBytes": 26180,
+        "peakCommitBytes": 7348224,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 140.625,
+        "writeBytes": 9986
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 218.75,
+        "otherBytes": 28300,
+        "peakCommitBytes": 7368704,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 125,
+        "writeBytes": 9086
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 461.8847999999998,
+      "rustMs": 293.0907999999981,
+      "controlFirstStdoutMs": 401.0803999999989,
+      "rustFirstStdoutMs": 230.92749999999796,
+      "controlFirstRequestMs": 252.34000000000015,
+      "rustFirstRequestMs": 120.45089999999982,
+      "controlToolRoundTripMs": 147.60459999999875,
+      "rustToolRoundTripMs": 109.29260000000068,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.17479999999999998
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1128
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.4242
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.33740000000000003
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 29.681899999999995
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 28.254499999999997
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.47119999999999995
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.4312000000000002
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.7017
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 11.7422
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 95.13440000000001
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 94.89630000000004
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.237699999997858,
+        "fixtureMs": 2.1076000000066415
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.9098999999951047,
+        "fixtureMs": 2.354399999996531
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.5505
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.12639999999999998
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.5136000000000001
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.4591
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 63.3787
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 60.90260000000001
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.5750000000000001
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.9993000000000001
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.8851
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 14.7082
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 149.9015
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 149.5352
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 156.25,
+        "otherBytes": 28624,
+        "peakCommitBytes": 7315456,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 93.75,
+        "writeBytes": 9975
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 109.375,
+        "otherBytes": 28384,
+        "peakCommitBytes": 7335936,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 46.875,
+        "writeBytes": 9142
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 447.4142000000029,
+      "rustMs": 261.46800000000076,
+      "controlFirstStdoutMs": 385.3048000000017,
+      "rustFirstStdoutMs": 243.56360000000132,
+      "controlFirstRequestMs": 229.13080000000264,
+      "rustFirstRequestMs": 167.80709999999817,
+      "controlToolRoundTripMs": 155.07790000000023,
+      "rustToolRoundTripMs": 75.46570000000065,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.4271
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.058
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.1932
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.18420000000000003
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 30.5274
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 29.476
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.2041
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.34259999999999996
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.3281
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 4.4817
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 87.9652
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 87.8025
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.4937000000063563,
+        "fixtureMs": 0.7375999999894702
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 4.080199999993056,
+        "fixtureMs": 2.748200000009092
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.6129
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1286
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.5239
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.4297
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 64.64469999999999
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 62.22439999999999
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.5701
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.0543
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.8501
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 14.342100000000002
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 156.29080000000002
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 155.95310000000003
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 171.875,
+        "otherBytes": 28624,
+        "peakCommitBytes": 7364608,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 140.625,
+        "writeBytes": 9969
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 93.75,
+        "otherBytes": 25856,
+        "peakCommitBytes": 7434240,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 62.5,
+        "writeBytes": 9061
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 229.09029999999984,
+      "rustMs": 142.28190000000177,
+      "controlFirstStdoutMs": 173.7587999999996,
+      "rustFirstStdoutMs": 126.19380000000092,
+      "controlFirstRequestMs": 63.366799999999785,
+      "rustFirstRequestMs": 68.31990000000224,
+      "controlToolRoundTripMs": 109.1877999999997,
+      "rustToolRoundTripMs": 57.63159999999698,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1691
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.053700000000000005
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.1721
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.1201
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 18.979000000000003
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 18.1032
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.1456
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.243
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.2322
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.4650000000000003
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 61.70530000000001
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 61.5984
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.2247999999890453,
+        "fixtureMs": 0.6156000000046333
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.3687000000063563,
+        "fixtureMs": 1.503500000002532
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.178
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0877
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.36979999999999996
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.2774
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 25.8984
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 24.6738
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.37589999999999996
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.603
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.6829000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 8.0746
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 104.3175
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 104.11210000000001
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 78.125,
+        "otherBytes": 26164,
+        "peakCommitBytes": 7331840,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 46.875,
+        "writeBytes": 9945
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 15.625,
+        "otherBytes": 25856,
+        "peakCommitBytes": 7413760,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 31.25,
+        "writeBytes": 9100
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 185.7000999999982,
+      "rustMs": 540.9517999999989,
+      "controlFirstStdoutMs": 163.1221000000005,
+      "rustFirstStdoutMs": 483.09939999999915,
+      "controlFirstRequestMs": 82.16690000000017,
+      "rustFirstRequestMs": 334.97899999999936,
+      "controlToolRoundTripMs": 80.62700000000041,
+      "rustToolRoundTripMs": 146.88999999999942,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.894
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1506
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.5857
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.4626
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 90.57469999999999
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 87.4022
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.7110000000000001
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.3664
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 1.0545000000000002
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 18.818700000000003
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 159.59819999999996
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 159.23019999999997
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 4.79670000000624,
+        "fixtureMs": 2.3612000000030093
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.6605999999992491,
+        "fixtureMs": 0.8615000000063446
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1848
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0676
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.2392
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.1671
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 36.6432
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 35.688
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.1956
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.3557
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.3575
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 4.9544
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 81.36069999999998
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 81.17620000000002
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 78.125,
+        "otherBytes": 28540,
+        "peakCommitBytes": 7413760,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 0,
+        "writeBytes": 9921
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 281.25,
+        "otherBytes": 26008,
+        "peakCommitBytes": 7393280,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 62.5,
+        "writeBytes": 9118
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 146.99559999999838,
+      "rustMs": 169.3708000000006,
+      "controlFirstStdoutMs": 128.65029999999751,
+      "rustFirstStdoutMs": 149.94390000000203,
+      "controlFirstRequestMs": 60.42559999999867,
+      "rustFirstRequestMs": 85.9288000000015,
+      "controlToolRoundTripMs": 67.94189999999799,
+      "rustToolRoundTripMs": 63.73999999999796,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.2164
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.047799999999999995
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.1769
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.12639999999999998
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 23.817700000000002
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 22.963099999999994
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.1664
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.32020000000000004
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.2652
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 4.4276
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 66.8372
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 66.74559999999998
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.3712000000014086,
+        "fixtureMs": 0.808999999997468
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.0457000000060361,
+        "fixtureMs": 0.5742999999929452
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.16349999999999998
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.041499999999999995
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.15240000000000004
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.10880000000000001
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 18.625300000000003
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 17.9294
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.1285
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.246
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.2066
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.5429000000000004
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 72.32059999999998
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 72.2315
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 46.875,
+        "otherBytes": 26180,
+        "peakCommitBytes": 7380992,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 31.25,
+        "writeBytes": 10002
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 62.5,
+        "otherBytes": 28300,
+        "peakCommitBytes": 7368704,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 46.875,
+        "writeBytes": 9113
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 147.93329999999696,
+      "rustMs": 137.7458000000006,
+      "controlFirstStdoutMs": 130.53449999999793,
+      "rustFirstStdoutMs": 117.98170000000027,
+      "controlFirstRequestMs": 62.676400000000285,
+      "rustFirstRequestMs": 66.7489999999998,
+      "controlToolRoundTripMs": 67.60459999999875,
+      "rustToolRoundTripMs": 50.97999999999956,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1742
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.040999999999999995
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.13069999999999998
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.09799999999999999
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 18.645699999999998
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 17.988000000000003
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.13510000000000003
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.2309
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.208
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.2743
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 56.94979999999999
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 56.88270000000001
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 0.8834999999962747,
+        "fixtureMs": 0.5354999999908614
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 0.8940999999977066,
+        "fixtureMs": 0.5447999999996682
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1695
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0424
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.1322
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.10549999999999998
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 18.532399999999996
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 17.8372
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.14389999999999997
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.24880000000000002
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.21070000000000003
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.399
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 71.1769
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 71.10130000000002
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 31.25,
+        "otherBytes": 28472,
+        "peakCommitBytes": 7303168,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 31.25,
+        "writeBytes": 9974
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 93.75,
+        "otherBytes": 28384,
+        "peakCommitBytes": 7376896,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 15.625,
+        "writeBytes": 9125
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 146.9813000000031,
+      "rustMs": 135.11839999999938,
+      "controlFirstStdoutMs": 128.95140000000174,
+      "rustFirstStdoutMs": 119.3148000000001,
+      "controlFirstRequestMs": 62.340000000000146,
+      "rustFirstRequestMs": 67.65639999999985,
+      "controlToolRoundTripMs": 66.35050000000047,
+      "rustToolRoundTripMs": 51.40109999999913,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1718
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0387
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.1456
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.099
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 18.3503
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 17.645
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.1304
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.2481
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.22810000000000002
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.3977999999999997
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 56.3467
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 56.2765
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 0.8964999999989232,
+        "fixtureMs": 0.5512999999991735
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 0.903600000005099,
+        "fixtureMs": 0.556799999991199
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1707
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.04700000000000001
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.16140000000000002
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.1207
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 18.1258
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 17.4475
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.12219999999999999
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.251
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.2217
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.402
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 70.61029999999998
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 70.5287
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 93.75,
+        "otherBytes": 28540,
+        "peakCommitBytes": 7364608,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 0,
+        "writeBytes": 9953
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 78.125,
+        "otherBytes": 26008,
+        "peakCommitBytes": 7364608,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 31.25,
+        "writeBytes": 9062
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 148.0547000000006,
+      "rustMs": 397.6286999999975,
+      "controlFirstStdoutMs": 129.80010000000038,
+      "rustFirstStdoutMs": 331.92779999999766,
+      "controlFirstRequestMs": 63.38509999999951,
+      "rustFirstRequestMs": 230.96909999999843,
+      "controlToolRoundTripMs": 66.14270000000033,
+      "rustToolRoundTripMs": 99.96240000000034,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.3345
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1414
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.4488
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.3736
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 32.54639999999999
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 30.998
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.4347
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.804
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.6553
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 10.249699999999999
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 95.29610000000001
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 95.0756
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.7190000000009604,
+        "fixtureMs": 1.820899999998801
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 0.9431000000076892,
+        "fixtureMs": 0.5544999999983702
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.16540000000000002
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0399
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.1377
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.10529999999999998
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 18.135199999999998
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 17.471600000000002
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.11739999999999998
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.2598
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.2065
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.3599
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 70.1157
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 70.03200000000001
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 0,
+        "otherBytes": 28556,
+        "peakCommitBytes": 7368704,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 46.875,
+        "writeBytes": 9966
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 125,
+        "otherBytes": 28384,
+        "peakCommitBytes": 7426048,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 62.5,
+        "writeBytes": 9077
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 155.6144000000022,
+      "rustMs": 253.82500000000073,
+      "controlFirstStdoutMs": 136.9174000000021,
+      "rustFirstStdoutMs": 191.46120000000155,
+      "controlFirstRequestMs": 69.65340000000288,
+      "rustFirstRequestMs": 138.56139999999868,
+      "controlToolRoundTripMs": 66.99749999999767,
+      "rustToolRoundTripMs": 51.94930000000022,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.1834
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.102
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.20739999999999997
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.1532
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 20.922899999999995
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 19.935000000000002
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.18610000000000002
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.3117
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.353
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 3.3195
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 61.01769999999999
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 60.90490000000001
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.2093999999960943,
+        "fixtureMs": 0.8012000000053376
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 0.8981999999923573,
+        "fixtureMs": 0.5894000000043889
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.20249999999999999
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.039799999999999995
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.15549999999999997
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.13040000000000002
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 21.0087
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 20.1487
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.1394
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.2977
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.22490000000000002
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 4.0482
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 71.704
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 71.57600000000001
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 15.625,
+        "otherBytes": 28540,
+        "peakCommitBytes": 7311360,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 93.75,
+        "writeBytes": 9986
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 140.625,
+        "otherBytes": 28316,
+        "peakCommitBytes": 7319552,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 0,
+        "writeBytes": 9111
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 388.1408999999985,
+      "rustMs": 445.59360000000015,
+      "controlFirstStdoutMs": 343.08799999999974,
+      "rustFirstStdoutMs": 385.84439999999813,
+      "controlFirstRequestMs": 214.58929999999964,
+      "rustFirstRequestMs": 260.47689999999784,
+      "controlToolRoundTripMs": 127.40000000000146,
+      "rustToolRoundTripMs": 124.31110000000263,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.5467
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.16549999999999998
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.5116
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.421
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 62.4371
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 59.9833
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.5553
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.9879000000000001
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.8334000000000001
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 13.8425
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 130.54290000000003
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 130.2524
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 3.4886999999944237,
+        "fixtureMs": 2.1983000000036554
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.8755999999957567,
+        "fixtureMs": 1.781200000004901
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.5828
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.10840000000000001
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.4321
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.34620000000000006
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 38.9943
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 37.184400000000004
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.4354
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.8076000000000001
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.6537999999999999
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 11.910499999999999
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 135.32310000000004
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 135.0241
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 140.625,
+        "otherBytes": 28624,
+        "peakCommitBytes": 7421952,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 78.125,
+        "writeBytes": 9986
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 218.75,
+        "otherBytes": 28384,
+        "peakCommitBytes": 7352320,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 62.5,
+        "writeBytes": 9101
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 503.88050000000294,
+      "rustMs": 371.2921000000024,
+      "controlFirstStdoutMs": 439.47229999999763,
+      "rustFirstStdoutMs": 308.71800000000076,
+      "controlFirstRequestMs": 269.67619999999806,
+      "rustFirstRequestMs": 224.4375,
+      "controlToolRoundTripMs": 168.7367000000013,
+      "rustToolRoundTripMs": 82.97409999999945,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.3278
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0771
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.31010000000000004
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.3376
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 34.04579999999999
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 32.724399999999996
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.32880000000000004
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.5644
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.516
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 7.0815
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 88.2017
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 88.0305
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 2.453400000005786,
+        "fixtureMs": 1.361799999987852
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 4.103600000005827,
+        "fixtureMs": 2.3456999999907566
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.8146
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1273
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.537
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.44239999999999996
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 64.76520000000001
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 62.225300000000004
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.6527999999999999
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.1181999999999999
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.9291
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 16.1527
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 170.01239999999999
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 169.63239999999996
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 234.375,
+        "otherBytes": 28556,
+        "peakCommitBytes": 7405568,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 156.25,
+        "writeBytes": 9987
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 125,
+        "otherBytes": 28384,
+        "peakCommitBytes": 7364608,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 78.125,
+        "writeBytes": 9095
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    },
+    {
+      "controlMs": 496.2104000000036,
+      "rustMs": 281.1594000000041,
+      "controlFirstStdoutMs": 430.3245999999999,
+      "rustFirstStdoutMs": 253.57979999999952,
+      "controlFirstRequestMs": 265.938900000001,
+      "rustFirstRequestMs": 181.95320000000356,
+      "controlToolRoundTripMs": 163.3752999999997,
+      "rustToolRoundTripMs": 71.26260000000184,
+      "controlProviderRequests": 9,
+      "rustProviderRequests": 9,
+      "rustAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.3004
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.0563
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.23089999999999997
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.1767
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 30.8919
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 29.829499999999996
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.21819999999999995
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 0.3883
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.3531
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 5.4636
+        },
+        "sessionCommit": {
+          "calls": 27,
+          "totalMs": 78.76629999999997
+        },
+        "persistenceAppend": {
+          "calls": 27,
+          "totalMs": 78.6541
+        }
+      },
+      "rustFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 1.6647999999986496,
+        "fixtureMs": 0.9395000000076834
+      },
+      "controlFixtureTimings": {
+        "connections": 1,
+        "bodyMs": 4.979700000003504,
+        "fixtureMs": 2.4235999999873457
+      },
+      "controlAgentPhases": {
+        "sessionOpen": {
+          "calls": 1,
+          "totalMs": 0.847
+        },
+        "historySurface": {
+          "calls": 9,
+          "totalMs": 0.1497
+        },
+        "requestProjection": {
+          "calls": 9,
+          "totalMs": 0.5315000000000001
+        },
+        "requestJson": {
+          "calls": 9,
+          "totalMs": 0.5305
+        },
+        "httpPost": {
+          "calls": 9,
+          "totalMs": 68.4973
+        },
+        "httpSend": {
+          "calls": 9,
+          "totalMs": 65.9259
+        },
+        "httpHeaders": {
+          "calls": 9,
+          "totalMs": 0.633
+        },
+        "responseRead": {
+          "calls": 10,
+          "totalMs": 1.315
+        },
+        "sseDecode": {
+          "calls": 10,
+          "totalMs": 0.9640000000000002
+        },
+        "toolInvoke": {
+          "calls": 8,
+          "totalMs": 16.6313
+        },
+        "sessionCommit": {
+          "calls": 35,
+          "totalMs": 159.1479
+        },
+        "persistenceAppend": {
+          "calls": 35,
+          "totalMs": 158.78039999999996
+        }
+      },
+      "controlProcessTree": {
+        "kernelCpuMs": 218.75,
+        "otherBytes": 28624,
+        "peakCommitBytes": 7340032,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 78.125,
+        "writeBytes": 9956
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 93.75,
+        "otherBytes": 28384,
+        "peakCommitBytes": 7376896,
+        "processes": 2,
+        "readBytes": 0,
+        "userCpuMs": 31.25,
+        "writeBytes": 9086
+      },
+      "rustNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      },
+      "controlNodeIpc": {
+        "workers": 0,
+        "sentBytes": 0,
+        "receivedBytes": 0,
+        "sentFrames": 0,
+        "receivedFrames": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "315DD7222493143228E3F84C80A539FAFA613CC0938198D4393234FCA88C0794",
+  "scope": "run and Headless with the original pi-ai OpenAI Completions adapter and a fixed loopback provider",
+  "syntheticCredentialsAndLoopbackOnly": true,
+  "requestCredentialSanitized": true,
+  "workerCount": 1,
+  "toolRoundTripAndUsage": true,
+  "originalV4Readback": true,
+  "cancelledStreamClosed": true,
+  "missingCredentialMadeNoRequest": true,
+  "managedCredentialWithoutEnvironment": true,
+  "originalToRust": true,
+  "rustToOriginal": true,
+  "runEntryToolRoundTrip": true,
+  "warmups": 0,
+  "samples": []
+}

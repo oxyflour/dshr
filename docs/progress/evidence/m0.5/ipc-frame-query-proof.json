@@ -1,0 +1,66 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "trials": 1,
+  "warmups": 2,
+  "cliSha256": "E7D0FD7C4F00ED34DC06FF7A56BFBC18151029F2F9D4521B93391CBCE8AA85A4",
+  "exactChecks": 13,
+  "openAtNever": true,
+  "lazyFileIndex": true,
+  "startupFileIndex": true,
+  "disabledPluginRejected": true,
+  "utf8BomRequestFile": true,
+  "crossWorkspaceAndEventSearch": true,
+  "chineseSearch": true,
+  "originalCursorSemantics": true,
+  "committedRevisionInvalidatesCursor": true,
+  "newRevisionIndexed": true,
+  "sameProfileFallback": true,
+  "unchangedLogs": true,
+  "largeZstandardBodyBytes": 8750000,
+  "timings": {
+    "resident": {
+      "nativeStore": {
+        "p50": 6.121700000000146,
+        "p95": 6.121700000000146,
+        "samples": [
+          6.121700000000146
+        ]
+      },
+      "originalStore": {
+        "p50": 6.6469999999999345,
+        "p95": 6.6469999999999345,
+        "samples": [
+          6.6469999999999345
+        ]
+      },
+      "directOriginal": {
+        "p50": 6.2228000000000065,
+        "p95": 6.2228000000000065,
+        "samples": [
+          6.2228000000000065
+        ]
+      }
+    },
+    "coldList": {
+      "nativeStore": {
+        "p50": 385.4306000000006,
+        "p95": 385.4306000000006,
+        "samples": [
+          385.4306000000006
+        ]
+      },
+      "originalStore": {
+        "p50": 491.6406999999999,
+        "p95": 491.6406999999999,
+        "samples": [
+          491.6406999999999
+        ]
+      }
+    }
+  }
+}

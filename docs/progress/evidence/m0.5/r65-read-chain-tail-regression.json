@@ -1,0 +1,56 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "38F0B1ECAE3A76F09203690579047714E694A03784E7C0F3809C0935089E91F9",
+  "rebuiltCliSha256": "61E47C647526D0E5A39A5DC428013B4EC51BFEF07A694A3862FF627D3B69D748",
+  "probeSha256": "7DB1F34BFB08A4FD10DE8A9971B3ED36E66D6104A6198DF78D5FCE44F711848C",
+  "sameLogicalBehaviorAcrossBuilds": true,
+  "results": [
+    {
+      "mode": "none",
+      "prefixEvents": 8,
+      "resumedEvents": 18,
+      "continuedTurn": 2,
+      "originalParities": [
+        "read-torn",
+        "read-after-resume"
+      ],
+      "preservedImmutablePrefix": true,
+      "invalidAndEmptyAppendDoNotRepair": true,
+      "atomicReplacementFailureRetainsSource": true,
+      "noToolReplayed": true,
+      "recoveryCodes": [
+        "TOOL_OUTCOME_UNKNOWN",
+        "TOOL_NOT_STARTED"
+      ],
+      "completeMalformedRawSuffixRecovered": true,
+      "refusals": [
+        "committed",
+        "retired"
+      ]
+    },
+    {
+      "mode": "zstd",
+      "prefixEvents": 8,
+      "resumedEvents": 18,
+      "continuedTurn": 2,
+      "originalParities": [
+        "read-torn",
+        "read-after-resume"
+      ],
+      "preservedImmutablePrefix": true,
+      "invalidAndEmptyAppendDoNotRepair": true,
+      "atomicReplacementFailureRetainsSource": true,
+      "noToolReplayed": true,
+      "recoveryCodes": [
+        "TOOL_OUTCOME_UNKNOWN",
+        "TOOL_NOT_STARTED"
+      ],
+      "refusals": [
+        "checksum",
+        "complete-invalid"
+      ]
+    }
+  ]
+}

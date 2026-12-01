@@ -1,0 +1,10 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "cliSha256": "8a8754d202df1d24811d37c9c31a5841b85482671cc3aba5fd104553b0ead996",
+  "usedNativeSkill": true,
+  "durableCatalogAndToolResult": true,
+  "returnedMarkerFromSkillBody": true,
+  "workers": 0,
+  "ranWithoutDshInstall": true
+}

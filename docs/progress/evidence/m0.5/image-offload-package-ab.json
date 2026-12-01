@@ -1,0 +1,668 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "12c8d64ddf68ae3cb2525271575f0b341a4226df072334c2f64dc6103365f721",
+  "attachmentBytes": 923793,
+  "duplicatedAttachment": true,
+  "cases": {
+    "native": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\native-sessions",
+      "ms": 193.84120000000001,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0,
+      "peakCommitBytes": 12632064
+    },
+    "original": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\original-sessions",
+      "ms": 7865.7559,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330754,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1,
+      "peakCommitBytes": 433324032
+    },
+    "stockContinues": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\native-sessions",
+      "ms": 7371.059800000001,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1312715,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1,
+      "peakCommitBytes": 424296448
+    },
+    "rustContinues": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\original-sessions",
+      "ms": 112.93899999999849,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1242549,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0,
+      "peakCommitBytes": 12853248
+    },
+    "inline": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\inline-budget-sessions",
+      "ms": 183.52049999999872,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 2,
+      "peakCommitBytes": 15163392
+    },
+    "stockInline": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\stock-inline-budget-sessions",
+      "ms": 7652.179199999999,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330757,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 2,
+      "peakCommitBytes": 429244416
+    },
+    "raw": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\raw-budget-sessions",
+      "ms": 159.37200000000303,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0,
+      "peakCommitBytes": 12623872
+    },
+    "stockRaw": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\stock-raw-budget-sessions",
+      "ms": 7722.433499999999,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330754,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1,
+      "peakCommitBytes": 434106368
+    },
+    "disabled": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\disabled-sessions",
+      "ms": 95.98429999999644,
+      "decisions": [],
+      "messages": [],
+      "uploads": 0,
+      "peakCommitBytes": 11378688
+    },
+    "manual": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\manual-sessions",
+      "ms": 125.97760000000198,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1235972,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": true
+        }
+      ],
+      "uploads": 0,
+      "peakCommitBytes": 12627968
+    },
+    "generous": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-mjRUtt\\generous-sessions",
+      "ms": 140.66619999999966,
+      "decisions": [],
+      "messages": [
+        {
+          "bytes": 3700655,
+          "placeholders": [],
+          "imageCount": 3,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0,
+      "peakCommitBytes": 18804736
+    }
+  },
+  "performance": {
+    "trials": 21,
+    "summary": {
+      "original": {
+        "p50Ms": 7556.814299999998,
+        "p95Ms": 7960.204099999974,
+        "requestBytes": 1330754,
+        "peakCommitBytesP50": 433340416
+      },
+      "rust": {
+        "p50Ms": 355.6799000000028,
+        "p95Ms": 456.86140000000887,
+        "requestBytes": 1237077,
+        "peakCommitBytesP50": 12636160
+      },
+      "generous": {
+        "p50Ms": 350.44169999999576,
+        "p95Ms": 475.8577000000005,
+        "requestBytes": 3700655,
+        "peakCommitBytesP50": 18767872
+      }
+    },
+    "samples": [
+      {
+        "generous": {
+          "ms": 340.411500000002,
+          "bytes": 3700655,
+          "peakCommitBytes": 18833408
+        },
+        "original": {
+          "ms": 7556.792300000001,
+          "bytes": 1330754,
+          "peakCommitBytes": 418754560
+        },
+        "rust": {
+          "ms": 188.39709999999468,
+          "bytes": 1237077,
+          "peakCommitBytes": 12648448
+        }
+      },
+      {
+        "generous": {
+          "ms": 475.8577000000005,
+          "bytes": 3700655,
+          "peakCommitBytes": 17649664
+        },
+        "rust": {
+          "ms": 396.6074000000008,
+          "bytes": 1237077,
+          "peakCommitBytes": 12619776
+        },
+        "original": {
+          "ms": 8075.855300000003,
+          "bytes": 1330754,
+          "peakCommitBytes": 433942528
+        }
+      },
+      {
+        "rust": {
+          "ms": 249.22110000000976,
+          "bytes": 1237077,
+          "peakCommitBytes": 12668928
+        },
+        "generous": {
+          "ms": 249.82540000000154,
+          "bytes": 3700655,
+          "peakCommitBytes": 18808832
+        },
+        "original": {
+          "ms": 7556.814299999998,
+          "bytes": 1330754,
+          "peakCommitBytes": 431509504
+        }
+      },
+      {
+        "rust": {
+          "ms": 330.78190000000177,
+          "bytes": 1237077,
+          "peakCommitBytes": 12652544
+        },
+        "original": {
+          "ms": 7426.370900000009,
+          "bytes": 1330754,
+          "peakCommitBytes": 411807744
+        },
+        "generous": {
+          "ms": 354.87339999999676,
+          "bytes": 3700655,
+          "peakCommitBytes": 18767872
+        }
+      },
+      {
+        "original": {
+          "ms": 7576.152800000011,
+          "bytes": 1330754,
+          "peakCommitBytes": 433504256
+        },
+        "rust": {
+          "ms": 239.50070000000414,
+          "bytes": 1237077,
+          "peakCommitBytes": 12619776
+        },
+        "generous": {
+          "ms": 352.50079999999434,
+          "bytes": 3700655,
+          "peakCommitBytes": 18817024
+        }
+      },
+      {
+        "original": {
+          "ms": 7384.349600000001,
+          "bytes": 1330754,
+          "peakCommitBytes": 434659328
+        },
+        "generous": {
+          "ms": 373.7121999999945,
+          "bytes": 3700655,
+          "peakCommitBytes": 18587648
+        },
+        "rust": {
+          "ms": 234.22639999999956,
+          "bytes": 1237077,
+          "peakCommitBytes": 12636160
+        }
+      },
+      {
+        "generous": {
+          "ms": 252.23709999999846,
+          "bytes": 3700655,
+          "peakCommitBytes": 18796544
+        },
+        "original": {
+          "ms": 7506.243100000007,
+          "bytes": 1330754,
+          "peakCommitBytes": 433340416
+        },
+        "rust": {
+          "ms": 355.6799000000028,
+          "bytes": 1237077,
+          "peakCommitBytes": 12705792
+        }
+      },
+      {
+        "generous": {
+          "ms": 426.5008999999991,
+          "bytes": 3700655,
+          "peakCommitBytes": 18804736
+        },
+        "rust": {
+          "ms": 352.8859000000084,
+          "bytes": 1237077,
+          "peakCommitBytes": 12648448
+        },
+        "original": {
+          "ms": 7902.249299999996,
+          "bytes": 1330754,
+          "peakCommitBytes": 433405952
+        }
+      },
+      {
+        "rust": {
+          "ms": 456.86140000000887,
+          "bytes": 1237077,
+          "peakCommitBytes": 12656640
+        },
+        "generous": {
+          "ms": 242.88950000000477,
+          "bytes": 3700655,
+          "peakCommitBytes": 18837504
+        },
+        "original": {
+          "ms": 7956.4637000000075,
+          "bytes": 1330754,
+          "peakCommitBytes": 430710784
+        }
+      },
+      {
+        "rust": {
+          "ms": 341.95350000000326,
+          "bytes": 1237077,
+          "peakCommitBytes": 12644352
+        },
+        "original": {
+          "ms": 7960.204099999974,
+          "bytes": 1330754,
+          "peakCommitBytes": 433156096
+        },
+        "generous": {
+          "ms": 460.6206999999995,
+          "bytes": 3700655,
+          "peakCommitBytes": 18591744
+        }
+      },
+      {
+        "original": {
+          "ms": 7444.327099999995,
+          "bytes": 1330754,
+          "peakCommitBytes": 433491968
+        },
+        "rust": {
+          "ms": 370.5072999999975,
+          "bytes": 1237077,
+          "peakCommitBytes": 12623872
+        },
+        "generous": {
+          "ms": 330.05139999999665,
+          "bytes": 3700655,
+          "peakCommitBytes": 18825216
+        }
+      },
+      {
+        "original": {
+          "ms": 7593.771999999997,
+          "bytes": 1330754,
+          "peakCommitBytes": 433283072
+        },
+        "generous": {
+          "ms": 512.7491000000155,
+          "bytes": 3700655,
+          "peakCommitBytes": 18575360
+        },
+        "rust": {
+          "ms": 451.8466999999946,
+          "bytes": 1237077,
+          "peakCommitBytes": 12685312
+        }
+      },
+      {
+        "generous": {
+          "ms": 283.6877000000095,
+          "bytes": 3700655,
+          "peakCommitBytes": 18776064
+        },
+        "original": {
+          "ms": 7661.684099999984,
+          "bytes": 1330754,
+          "peakCommitBytes": 433549312
+        },
+        "rust": {
+          "ms": 394.003400000016,
+          "bytes": 1237077,
+          "peakCommitBytes": 12636160
+        }
+      },
+      {
+        "generous": {
+          "ms": 390.687900000019,
+          "bytes": 3700655,
+          "peakCommitBytes": 17629184
+        },
+        "rust": {
+          "ms": 420.35879999998724,
+          "bytes": 1237077,
+          "peakCommitBytes": 12595200
+        },
+        "original": {
+          "ms": 7214.947199999995,
+          "bytes": 1330754,
+          "peakCommitBytes": 433594368
+        }
+      },
+      {
+        "rust": {
+          "ms": 311.28880000000936,
+          "bytes": 1237077,
+          "peakCommitBytes": 12578816
+        },
+        "generous": {
+          "ms": 305.3740000000107,
+          "bytes": 3700655,
+          "peakCommitBytes": 18579456
+        },
+        "original": {
+          "ms": 7626.182399999991,
+          "bytes": 1330754,
+          "peakCommitBytes": 434470912
+        }
+      },
+      {
+        "rust": {
+          "ms": 369.1383999999962,
+          "bytes": 1237077,
+          "peakCommitBytes": 12607488
+        },
+        "original": {
+          "ms": 7428.710699999996,
+          "bytes": 1330754,
+          "peakCommitBytes": 433119232
+        },
+        "generous": {
+          "ms": 284.56729999999516,
+          "bytes": 3700655,
+          "peakCommitBytes": 18624512
+        }
+      },
+      {
+        "original": {
+          "ms": 7345.94279999999,
+          "bytes": 1330754,
+          "peakCommitBytes": 433287168
+        },
+        "rust": {
+          "ms": 323.0194999999949,
+          "bytes": 1237077,
+          "peakCommitBytes": 12623872
+        },
+        "generous": {
+          "ms": 232.4649999999965,
+          "bytes": 3700655,
+          "peakCommitBytes": 18808832
+        }
+      },
+      {
+        "original": {
+          "ms": 7935.236800000013,
+          "bytes": 1330754,
+          "peakCommitBytes": 429617152
+        },
+        "generous": {
+          "ms": 333.70269999999437,
+          "bytes": 3700655,
+          "peakCommitBytes": 18595840
+        },
+        "rust": {
+          "ms": 501.33739999998943,
+          "bytes": 1237077,
+          "peakCommitBytes": 12636160
+        }
+      },
+      {
+        "generous": {
+          "ms": 429.79549999997835,
+          "bytes": 3700655,
+          "peakCommitBytes": 18595840
+        },
+        "original": {
+          "ms": 7746.905299999984,
+          "bytes": 1330754,
+          "peakCommitBytes": 433803264
+        },
+        "rust": {
+          "ms": 346.1217999999935,
+          "bytes": 1237077,
+          "peakCommitBytes": 12681216
+        }
+      },
+      {
+        "generous": {
+          "ms": 350.44169999999576,
+          "bytes": 3700655,
+          "peakCommitBytes": 18821120
+        },
+        "rust": {
+          "ms": 413.34519999998156,
+          "bytes": 1237077,
+          "peakCommitBytes": 12656640
+        },
+        "original": {
+          "ms": 7402.185700000002,
+          "bytes": 1330754,
+          "peakCommitBytes": 429449216
+        }
+      },
+      {
+        "rust": {
+          "ms": 423.2411999999895,
+          "bytes": 1237077,
+          "peakCommitBytes": 12451840
+        },
+        "generous": {
+          "ms": 391.04650000002584,
+          "bytes": 3700655,
+          "peakCommitBytes": 18767872
+        },
+        "original": {
+          "ms": 7358.972699999984,
+          "bytes": 1330754,
+          "peakCommitBytes": 434008064
+        }
+      }
+    ]
+  }
+}

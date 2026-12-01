@@ -1,0 +1,1977 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "3b8064966b230c9779b95dafcff87f7a7db20633760e73dfe55d550cded80f7f",
+  "controlCliSha256": "543582ab578b91ace8a039244b78d3591f6988f7f14f5fe21dd0c02963ee2cef",
+  "trials": 21,
+  "warmups": 2,
+  "initialBytesAndSourceMatchOriginal": true,
+  "resumeNoDuplicate": true,
+  "replacesAndRemoves": true,
+  "nestedInstructionsFollowAuthorizedToolResult": true,
+  "changedWorkingDirectoryReconciled": true,
+  "authorizedWriteReconciledInSameTurn": true,
+  "exportedHistoryReturnsFromHeadless": true,
+  "junctionCannotReadOutsideProject": true,
+  "profileDisableStartsNoNode": true,
+  "emptyProfileStartsNoNode": true,
+  "sourceSizeLimitHonored": true,
+  "baselineBudgetChangeReplacesInstructions": true,
+  "nativeModelRequestCancellation": true,
+  "nativeInstructionsWithEmptyPath": true,
+  "nodeFallbackRequestMatchesNative": true,
+  "constrainedBudgetFallsBack": true,
+  "unicodeAndReminderEscapingMatchDsh": true,
+  "multipleToolResultsFallBack": true,
+  "summaries": {
+    "instructions": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 100.63549999997485,
+          "p95": 228.62200000000303
+        },
+        "firstRequestMs": {
+          "p50": 80.50029999998515,
+          "p95": 163.79810000001453
+        }
+      },
+      "headless": {
+        "elapsedMs": {
+          "p50": 7531.035900000003,
+          "p95": 8039.70239999998
+        },
+        "firstRequestMs": {
+          "p50": 7397.31700000001,
+          "p95": 7806.987399999984
+        }
+      }
+    },
+    "backend": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 125.09760000000824,
+          "p95": 219.89830000000075
+        },
+        "firstRequestMs": {
+          "p50": 72.6585999999952,
+          "p95": 202.4942999999912
+        }
+      },
+      "dsh": {
+        "elapsedMs": {
+          "p50": 221.48199999998906,
+          "p95": 439.45629999999073
+        },
+        "firstRequestMs": {
+          "p50": 187.94229999999516,
+          "p95": 407.3457000000053
+        }
+      }
+    },
+    "empty": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 88.60629999998491,
+          "p95": 189.09699999997974
+        },
+        "firstRequestMs": {
+          "p50": 67.3920999999973,
+          "p95": 152.99770000000717
+        }
+      },
+      "control": {
+        "elapsedMs": {
+          "p50": 89.26920000000973,
+          "p95": 212.0893999999971
+        },
+        "firstRequestMs": {
+          "p50": 67.87309999999707,
+          "p95": 184.9503000000259
+        }
+      }
+    }
+  },
+  "samples": {
+    "instructions": [
+      {
+        "rust": {
+          "elapsedMs": 94.7757999999958,
+          "firstRequestMs": 76.0688999999984,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 28474,
+            "peakCommitBytes": 7553024,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 31.25,
+            "writeBytes": 1819
+          }
+        },
+        "headless": {
+          "elapsedMs": 7322.182099999998,
+          "firstRequestMs": 7209.606999999996,
+          "tree": {
+            "kernelCpuMs": 3671.875,
+            "otherBytes": 4375712,
+            "peakCommitBytes": 385458176,
+            "processes": 2,
+            "readBytes": 35268368,
+            "userCpuMs": 2687.5,
+            "writeBytes": 78249
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7556.435000000005,
+          "firstRequestMs": 7379.6944,
+          "tree": {
+            "kernelCpuMs": 3656.25,
+            "otherBytes": 4375958,
+            "peakCommitBytes": 383434752,
+            "processes": 2,
+            "readBytes": 35273468,
+            "userCpuMs": 3140.625,
+            "writeBytes": 78250
+          }
+        },
+        "rust": {
+          "elapsedMs": 93.20029999999679,
+          "firstRequestMs": 74.75450000000274,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 28390,
+            "peakCommitBytes": 7516160,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 46.875,
+            "writeBytes": 1816
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 90.36649999999645,
+          "firstRequestMs": 73.53809999999794,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 26098,
+            "peakCommitBytes": 7348224,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 0,
+            "writeBytes": 1813
+          }
+        },
+        "headless": {
+          "elapsedMs": 7800.3673999999955,
+          "firstRequestMs": 7450.5508000000045,
+          "tree": {
+            "kernelCpuMs": 3765.625,
+            "otherBytes": 4376208,
+            "peakCommitBytes": 382922752,
+            "processes": 2,
+            "readBytes": 35278568,
+            "userCpuMs": 3484.375,
+            "writeBytes": 78264
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7691.937399999995,
+          "firstRequestMs": 7427.19219999999,
+          "tree": {
+            "kernelCpuMs": 4046.875,
+            "otherBytes": 4376578,
+            "peakCommitBytes": 386338816,
+            "processes": 2,
+            "readBytes": 35283668,
+            "userCpuMs": 3046.875,
+            "writeBytes": 78258
+          }
+        },
+        "rust": {
+          "elapsedMs": 172.77479999999923,
+          "firstRequestMs": 144.92439999998896,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 28458,
+            "peakCommitBytes": 7553024,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 46.875,
+            "writeBytes": 1820
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 141.0054999999993,
+          "firstRequestMs": 122.78519999999844,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 25518,
+            "peakCommitBytes": 7401472,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 62.5,
+            "writeBytes": 1819
+          }
+        },
+        "headless": {
+          "elapsedMs": 7421.103999999992,
+          "firstRequestMs": 7306.140499999994,
+          "tree": {
+            "kernelCpuMs": 3656.25,
+            "otherBytes": 4376828,
+            "peakCommitBytes": 363773952,
+            "processes": 2,
+            "readBytes": 35288768,
+            "userCpuMs": 2796.875,
+            "writeBytes": 78250
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7531.035900000003,
+          "firstRequestMs": 7415.916500000007,
+          "tree": {
+            "kernelCpuMs": 3578.125,
+            "otherBytes": 4377118,
+            "peakCommitBytes": 385761280,
+            "processes": 2,
+            "readBytes": 35293868,
+            "userCpuMs": 3093.75,
+            "writeBytes": 78250
+          }
+        },
+        "rust": {
+          "elapsedMs": 89.91990000000806,
+          "firstRequestMs": 71.14740000000165,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 0,
+            "otherBytes": 28458,
+            "peakCommitBytes": 7393280,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 62.5,
+            "writeBytes": 1818
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 91.38120000000345,
+          "firstRequestMs": 72.2381000000023,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 28542,
+            "peakCommitBytes": 7385088,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 0,
+            "writeBytes": 1813
+          }
+        },
+        "headless": {
+          "elapsedMs": 7741.04310000001,
+          "firstRequestMs": 7515.7762000000075,
+          "tree": {
+            "kernelCpuMs": 3562.5,
+            "otherBytes": 4377492,
+            "peakCommitBytes": 384274432,
+            "processes": 2,
+            "readBytes": 35298968,
+            "userCpuMs": 3390.625,
+            "writeBytes": 78262
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7399.599199999997,
+          "firstRequestMs": 7276.566299999991,
+          "tree": {
+            "kernelCpuMs": 3203.125,
+            "otherBytes": 4377698,
+            "peakCommitBytes": 386359296,
+            "processes": 2,
+            "readBytes": 35304068,
+            "userCpuMs": 3296.875,
+            "writeBytes": 78243
+          }
+        },
+        "rust": {
+          "elapsedMs": 112.22479999999632,
+          "firstRequestMs": 91.99889999999141,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 28390,
+            "peakCommitBytes": 7430144,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 46.875,
+            "writeBytes": 1815
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 108.57979999999225,
+          "firstRequestMs": 88.68479999998817,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 28560,
+            "peakCommitBytes": 7487488,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 31.25,
+            "writeBytes": 1816
+          }
+        },
+        "headless": {
+          "elapsedMs": 7509.6761000000115,
+          "firstRequestMs": 7397.31700000001,
+          "tree": {
+            "kernelCpuMs": 3718.75,
+            "otherBytes": 4378072,
+            "peakCommitBytes": 386744320,
+            "processes": 2,
+            "readBytes": 35309169,
+            "userCpuMs": 3125,
+            "writeBytes": 78242
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7371.6682,
+          "firstRequestMs": 7259.288400000005,
+          "tree": {
+            "kernelCpuMs": 3656.25,
+            "otherBytes": 4378278,
+            "peakCommitBytes": 384499712,
+            "processes": 2,
+            "readBytes": 35314269,
+            "userCpuMs": 2796.875,
+            "writeBytes": 78251
+          }
+        },
+        "rust": {
+          "elapsedMs": 159.9082999999955,
+          "firstRequestMs": 127.47069999999076,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28476,
+            "peakCommitBytes": 7532544,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 46.875,
+            "writeBytes": 1814
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 228.62200000000303,
+          "firstRequestMs": 162.17750000000524,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 28492,
+            "peakCommitBytes": 7553024,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 46.875,
+            "writeBytes": 1815
+          }
+        },
+        "headless": {
+          "elapsedMs": 7853.689800000007,
+          "firstRequestMs": 7741.219300000012,
+          "tree": {
+            "kernelCpuMs": 3781.25,
+            "otherBytes": 4378652,
+            "peakCommitBytes": 386330624,
+            "processes": 2,
+            "readBytes": 35319369,
+            "userCpuMs": 2968.75,
+            "writeBytes": 78240
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7212.629199999981,
+          "firstRequestMs": 7090.701499999981,
+          "tree": {
+            "kernelCpuMs": 3421.875,
+            "otherBytes": 4378858,
+            "peakCommitBytes": 386076672,
+            "processes": 2,
+            "readBytes": 35324469,
+            "userCpuMs": 2906.25,
+            "writeBytes": 78248
+          }
+        },
+        "rust": {
+          "elapsedMs": 108.11509999999544,
+          "firstRequestMs": 87.14639999999781,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 28476,
+            "peakCommitBytes": 7536640,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 62.5,
+            "writeBytes": 1818
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 197.17829999999958,
+          "firstRequestMs": 136.32670000000508,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 28492,
+            "peakCommitBytes": 7503872,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 46.875,
+            "writeBytes": 1814
+          }
+        },
+        "headless": {
+          "elapsedMs": 8039.70239999998,
+          "firstRequestMs": 7806.987399999984,
+          "tree": {
+            "kernelCpuMs": 3734.375,
+            "otherBytes": 4379272,
+            "peakCommitBytes": 386043904,
+            "processes": 2,
+            "readBytes": 35329569,
+            "userCpuMs": 3421.875,
+            "writeBytes": 78260
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7267.222399999999,
+          "firstRequestMs": 7154.474799999996,
+          "tree": {
+            "kernelCpuMs": 3875,
+            "otherBytes": 4379438,
+            "peakCommitBytes": 387198976,
+            "processes": 2,
+            "readBytes": 35334669,
+            "userCpuMs": 2671.875,
+            "writeBytes": 78250
+          }
+        },
+        "rust": {
+          "elapsedMs": 91.26800000001094,
+          "firstRequestMs": 71.60990000001038,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28408,
+            "peakCommitBytes": 7544832,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 46.875,
+            "writeBytes": 1814
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 94.73299999997835,
+          "firstRequestMs": 75.36599999997998,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28560,
+            "peakCommitBytes": 7528448,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 46.875,
+            "writeBytes": 1821
+          }
+        },
+        "headless": {
+          "elapsedMs": 7570.720299999986,
+          "firstRequestMs": 7457.982099999994,
+          "tree": {
+            "kernelCpuMs": 3781.25,
+            "otherBytes": 4379812,
+            "peakCommitBytes": 386400256,
+            "processes": 2,
+            "readBytes": 35339769,
+            "userCpuMs": 2921.875,
+            "writeBytes": 78243
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7156.551600000006,
+          "firstRequestMs": 7035.994200000016,
+          "tree": {
+            "kernelCpuMs": 3390.625,
+            "otherBytes": 4380018,
+            "peakCommitBytes": 386174976,
+            "processes": 2,
+            "readBytes": 35344869,
+            "userCpuMs": 2890.625,
+            "writeBytes": 78248
+          }
+        },
+        "rust": {
+          "elapsedMs": 100.63549999997485,
+          "firstRequestMs": 80.50029999998515,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 28408,
+            "peakCommitBytes": 7557120,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 62.5,
+            "writeBytes": 1811
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 226.04360000000452,
+          "firstRequestMs": 163.87119999999413,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 28560,
+            "peakCommitBytes": 7532544,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 78.125,
+            "writeBytes": 1812
+          }
+        },
+        "headless": {
+          "elapsedMs": 7753.654299999995,
+          "firstRequestMs": 7586.964899999992,
+          "tree": {
+            "kernelCpuMs": 3828.125,
+            "otherBytes": 4380392,
+            "peakCommitBytes": 385871872,
+            "processes": 2,
+            "readBytes": 35349969,
+            "userCpuMs": 3031.25,
+            "writeBytes": 78242
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7638.396800000017,
+          "firstRequestMs": 7442.417800000025,
+          "tree": {
+            "kernelCpuMs": 3906.25,
+            "otherBytes": 4380558,
+            "peakCommitBytes": 387256320,
+            "processes": 2,
+            "readBytes": 35355069,
+            "userCpuMs": 3156.25,
+            "writeBytes": 78264
+          }
+        },
+        "rust": {
+          "elapsedMs": 98.8526000000129,
+          "firstRequestMs": 80.39300000001094,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28476,
+            "peakCommitBytes": 7524352,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 15.625,
+            "writeBytes": 1810
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 236.2319000000134,
+          "firstRequestMs": 163.79810000001453,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 28492,
+            "peakCommitBytes": 7368704,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 46.875,
+            "writeBytes": 1814
+          }
+        },
+        "headless": {
+          "elapsedMs": 9155.589199999988,
+          "firstRequestMs": 8997.714299999992,
+          "tree": {
+            "kernelCpuMs": 4390.625,
+            "otherBytes": 4380972,
+            "peakCommitBytes": 387358720,
+            "processes": 2,
+            "readBytes": 35360169,
+            "userCpuMs": 3906.25,
+            "writeBytes": 78248
+          }
+        }
+      },
+      {
+        "headless": {
+          "elapsedMs": 7176.029900000023,
+          "firstRequestMs": 7063.371600000013,
+          "tree": {
+            "kernelCpuMs": 3515.625,
+            "otherBytes": 4381178,
+            "peakCommitBytes": 388337664,
+            "processes": 2,
+            "readBytes": 35365269,
+            "userCpuMs": 2812.5,
+            "writeBytes": 78240
+          }
+        },
+        "rust": {
+          "elapsedMs": 91.36879999999655,
+          "firstRequestMs": 71.47519999998622,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 28408,
+            "peakCommitBytes": 7528448,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 31.25,
+            "writeBytes": 1816
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 89.73670000000857,
+          "firstRequestMs": 70.69229999999516,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 28560,
+            "peakCommitBytes": 7364608,
+            "processes": 2,
+            "readBytes": 42382,
+            "userCpuMs": 62.5,
+            "writeBytes": 1816
+          }
+        },
+        "headless": {
+          "elapsedMs": 7488.990900000004,
+          "firstRequestMs": 7378.380499999999,
+          "tree": {
+            "kernelCpuMs": 3640.625,
+            "otherBytes": 4381552,
+            "peakCommitBytes": 387543040,
+            "processes": 2,
+            "readBytes": 35370369,
+            "userCpuMs": 3296.875,
+            "writeBytes": 78258
+          }
+        }
+      }
+    ],
+    "backend": [
+      {
+        "rust": {
+          "elapsedMs": 125.09760000000824,
+          "firstRequestMs": 72.10510000001523,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 28420,
+            "peakCommitBytes": 7532544,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 15.625,
+            "writeBytes": 1814
+          }
+        },
+        "dsh": {
+          "elapsedMs": 371.3085999999894,
+          "firstRequestMs": 286.3710999999894,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 187.5,
+            "otherBytes": 53688,
+            "peakCommitBytes": 37105664,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 93.75,
+            "writeBytes": 9998
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 292.6212999999989,
+          "firstRequestMs": 259.9161000000022,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 53856,
+            "peakCommitBytes": 37470208,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 93.75,
+            "writeBytes": 9996
+          }
+        },
+        "rust": {
+          "elapsedMs": 91.83580000000075,
+          "firstRequestMs": 72.4151000000129,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28488,
+            "peakCommitBytes": 7548928,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 15.625,
+            "writeBytes": 1817
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 90.47060000000056,
+          "firstRequestMs": 70.59459999998217,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 28488,
+            "peakCommitBytes": 7532544,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 46.875,
+            "writeBytes": 1817
+          }
+        },
+        "dsh": {
+          "elapsedMs": 218.39629999999306,
+          "firstRequestMs": 187.94229999999516,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 48896,
+            "peakCommitBytes": 37011456,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 125,
+            "writeBytes": 10001
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 220.1032000000123,
+          "firstRequestMs": 188.85970000000088,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 46992,
+            "peakCommitBytes": 37453824,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 156.25,
+            "writeBytes": 10001
+          }
+        },
+        "rust": {
+          "elapsedMs": 95.36819999999716,
+          "firstRequestMs": 75.44569999998203,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 28404,
+            "peakCommitBytes": 7573504,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 46.875,
+            "writeBytes": 1818
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 91.06089999998221,
+          "firstRequestMs": 72.30799999998999,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 25846,
+            "peakCommitBytes": 7512064,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 31.25,
+            "writeBytes": 1815
+          }
+        },
+        "dsh": {
+          "elapsedMs": 217.50109999999404,
+          "firstRequestMs": 186.77249999999185,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 46976,
+            "peakCommitBytes": 37355520,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 125,
+            "writeBytes": 10001
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 215.60509999998612,
+          "firstRequestMs": 183.8295999999973,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 53672,
+            "peakCommitBytes": 37126144,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 93.75,
+            "writeBytes": 9998
+          }
+        },
+        "rust": {
+          "elapsedMs": 137.97159999998985,
+          "firstRequestMs": 117.10599999999977,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 28420,
+            "peakCommitBytes": 7524352,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 31.25,
+            "writeBytes": 1814
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 188.30850000001374,
+          "firstRequestMs": 125.3644000000204,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 28488,
+            "peakCommitBytes": 7561216,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 31.25,
+            "writeBytes": 1822
+          }
+        },
+        "dsh": {
+          "elapsedMs": 443.88509999998496,
+          "firstRequestMs": 415.12059999999474,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 171.875,
+            "otherBytes": 48396,
+            "peakCommitBytes": 37351424,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 171.875,
+            "writeBytes": 9998
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 367.7479999999923,
+          "firstRequestMs": 238.2048000000068,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 218.75,
+            "otherBytes": 53604,
+            "peakCommitBytes": 37449728,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 171.875,
+            "writeBytes": 9998
+          }
+        },
+        "rust": {
+          "elapsedMs": 189.06259999997565,
+          "firstRequestMs": 161.60069999998086,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 28488,
+            "peakCommitBytes": 7553024,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 46.875,
+            "writeBytes": 1814
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 105.6313000000082,
+          "firstRequestMs": 85.38370000000577,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28506,
+            "peakCommitBytes": 7573504,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 15.625,
+            "writeBytes": 1812
+          }
+        },
+        "dsh": {
+          "elapsedMs": 214.61670000001322,
+          "firstRequestMs": 183.0338000000047,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 53766,
+            "peakCommitBytes": 37228544,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 140.625,
+            "writeBytes": 9996
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 217.75789999999688,
+          "firstRequestMs": 186.3238999999885,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 53766,
+            "peakCommitBytes": 37203968,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 93.75,
+            "writeBytes": 9996
+          }
+        },
+        "rust": {
+          "elapsedMs": 91.04379999998491,
+          "firstRequestMs": 72.40229999998701,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 28438,
+            "peakCommitBytes": 7507968,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 46.875,
+            "writeBytes": 1813
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 89.12570000000414,
+          "firstRequestMs": 70.08779999997932,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 28438,
+            "peakCommitBytes": 7524352,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 15.625,
+            "writeBytes": 1816
+          }
+        },
+        "dsh": {
+          "elapsedMs": 217.29409999999916,
+          "firstRequestMs": 182.48319999998785,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 49230,
+            "peakCommitBytes": 37273600,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 125,
+            "writeBytes": 10000
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 235.12210000000778,
+          "firstRequestMs": 203.45279999999912,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 53614,
+            "peakCommitBytes": 37421056,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 78.125,
+            "writeBytes": 9999
+          }
+        },
+        "rust": {
+          "elapsedMs": 94.04610000000685,
+          "firstRequestMs": 74.92519999999786,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 28506,
+            "peakCommitBytes": 7569408,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 15.625,
+            "writeBytes": 1817
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 90.9835000000021,
+          "firstRequestMs": 71.92750000001979,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28438,
+            "peakCommitBytes": 7389184,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 15.625,
+            "writeBytes": 1814
+          }
+        },
+        "dsh": {
+          "elapsedMs": 216.23420000000624,
+          "firstRequestMs": 185.02350000001024,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 53766,
+            "peakCommitBytes": 37310464,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 109.375,
+            "writeBytes": 9996
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 211.87320000000182,
+          "firstRequestMs": 182.3877999999968,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 48906,
+            "peakCommitBytes": 37355520,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 125,
+            "writeBytes": 10002
+          }
+        },
+        "rust": {
+          "elapsedMs": 90.14790000001085,
+          "firstRequestMs": 70.94449999998324,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 28354,
+            "peakCommitBytes": 7393280,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 0,
+            "writeBytes": 1815
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 128.30329999999958,
+          "firstRequestMs": 69.75909999999567,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 28506,
+            "peakCommitBytes": 7540736,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 78.125,
+            "writeBytes": 1813
+          }
+        },
+        "dsh": {
+          "elapsedMs": 439.45629999999073,
+          "firstRequestMs": 407.3457000000053,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 218.75,
+            "otherBytes": 53698,
+            "peakCommitBytes": 37310464,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 125,
+            "writeBytes": 9994
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 221.48199999998906,
+          "firstRequestMs": 183.27580000000307,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 53766,
+            "peakCommitBytes": 37654528,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 62.5,
+            "writeBytes": 9997
+          }
+        },
+        "rust": {
+          "elapsedMs": 159.62679999999818,
+          "firstRequestMs": 136.0915999999852,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 28438,
+            "peakCommitBytes": 7524352,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 15.625,
+            "writeBytes": 1815
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 246.09940000000643,
+          "firstRequestMs": 227.08580000000075,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 28506,
+            "peakCommitBytes": 7512064,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 78.125,
+            "writeBytes": 1816
+          }
+        },
+        "dsh": {
+          "elapsedMs": 216.87270000000717,
+          "firstRequestMs": 182.91070000000764,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 156.25,
+            "otherBytes": 53698,
+            "peakCommitBytes": 37326848,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 109.375,
+            "writeBytes": 9995
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 256.27470000000903,
+          "firstRequestMs": 223.86509999999544,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 53766,
+            "peakCommitBytes": 37376000,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 140.625,
+            "writeBytes": 9996
+          }
+        },
+        "rust": {
+          "elapsedMs": 128.51519999999437,
+          "firstRequestMs": 72.6585999999952,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 28506,
+            "peakCommitBytes": 7544832,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 15.625,
+            "writeBytes": 1814
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 219.89830000000075,
+          "firstRequestMs": 202.4942999999912,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 26130,
+            "peakCommitBytes": 7495680,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 62.5,
+            "writeBytes": 1815
+          }
+        },
+        "dsh": {
+          "elapsedMs": 280.8142999999982,
+          "firstRequestMs": 186.87950000001,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 171.875,
+            "otherBytes": 53614,
+            "peakCommitBytes": 37683200,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 109.375,
+            "writeBytes": 10001
+          }
+        }
+      },
+      {
+        "dsh": {
+          "elapsedMs": 380.66929999997956,
+          "firstRequestMs": 325.39609999998356,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 203.125,
+            "otherBytes": 53766,
+            "peakCommitBytes": 37326848,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 171.875,
+            "writeBytes": 10000
+          }
+        },
+        "rust": {
+          "elapsedMs": 162.14509999999427,
+          "firstRequestMs": 135.52150000000256,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 28438,
+            "peakCommitBytes": 7376896,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 93.75,
+            "writeBytes": 1813
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 130.441599999991,
+          "firstRequestMs": 72.19200000001001,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 28438,
+            "peakCommitBytes": 7524352,
+            "processes": 2,
+            "readBytes": 42373,
+            "userCpuMs": 15.625,
+            "writeBytes": 1813
+          }
+        },
+        "dsh": {
+          "elapsedMs": 331.071100000001,
+          "firstRequestMs": 240.8531999999832,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 203.125,
+            "otherBytes": 53698,
+            "peakCommitBytes": 37376000,
+            "processes": 3,
+            "readBytes": 445434,
+            "userCpuMs": 93.75,
+            "writeBytes": 9999
+          }
+        }
+      }
+    ],
+    "empty": [
+      {
+        "rust": {
+          "elapsedMs": 172.8574999999837,
+          "firstRequestMs": 152.99770000000717,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 12820,
+            "peakCommitBytes": 7512064,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 46.875,
+            "writeBytes": 1034
+          }
+        },
+        "control": {
+          "elapsedMs": 89.26920000000973,
+          "firstRequestMs": 64.60699999998906,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12500,
+            "peakCommitBytes": 7380992,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 31.25,
+            "writeBytes": 1032
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 290.2584999999963,
+          "firstRequestMs": 257.29330000001937,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 187.5,
+            "otherBytes": 12500,
+            "peakCommitBytes": 7360512,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 15.625,
+            "writeBytes": 1031
+          }
+        },
+        "rust": {
+          "elapsedMs": 90.20709999999963,
+          "firstRequestMs": 69.98410000000149,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 9796,
+            "peakCommitBytes": 7348224,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 15.625,
+            "writeBytes": 1029
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 85.70339999999851,
+          "firstRequestMs": 68.10109999999986,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 9712,
+            "peakCommitBytes": 7520256,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 31.25,
+            "writeBytes": 1034
+          }
+        },
+        "control": {
+          "elapsedMs": 87.91589999999269,
+          "firstRequestMs": 70.69020000001183,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 10094,
+            "peakCommitBytes": 7340032,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 31.25,
+            "writeBytes": 1034
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 85.67230000000563,
+          "firstRequestMs": 67.87309999999707,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 9446,
+            "peakCommitBytes": 7352320,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 15.625,
+            "writeBytes": 1031
+          }
+        },
+        "rust": {
+          "elapsedMs": 84.81610000002547,
+          "firstRequestMs": 67.3920999999973,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12736,
+            "peakCommitBytes": 7393280,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 31.25,
+            "writeBytes": 1033
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 83.20800000001327,
+          "firstRequestMs": 65.29240000000573,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12752,
+            "peakCommitBytes": 7499776,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 0,
+            "writeBytes": 1032
+          }
+        },
+        "control": {
+          "elapsedMs": 86.340200000006,
+          "firstRequestMs": 67.11639999999898,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12500,
+            "peakCommitBytes": 7516160,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 0,
+            "writeBytes": 1036
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 85.3859999999986,
+          "firstRequestMs": 67.62109999998938,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12416,
+            "peakCommitBytes": 7303168,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 31.25,
+            "writeBytes": 1033
+          }
+        },
+        "rust": {
+          "elapsedMs": 89.63649999999325,
+          "firstRequestMs": 70.49210000000312,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 11296,
+            "peakCommitBytes": 7532544,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 31.25,
+            "writeBytes": 1032
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 153.6007999999856,
+          "firstRequestMs": 107.84750000000349,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 12752,
+            "peakCommitBytes": 7331840,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 46.875,
+            "writeBytes": 1036
+          }
+        },
+        "control": {
+          "elapsedMs": 92.67889999999898,
+          "firstRequestMs": 66.77709999997751,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 12500,
+            "peakCommitBytes": 7487488,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 15.625,
+            "writeBytes": 1032
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 131.78840000001946,
+          "firstRequestMs": 112.83790000001318,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 12500,
+            "peakCommitBytes": 7311360,
+            "processes": 2,
+            "readBytes": 41825,
+            "userCpuMs": 15.625,
+            "writeBytes": 1033
+          }
+        },
+        "rust": {
+          "elapsedMs": 90.312900000019,
+          "firstRequestMs": 64.79970000000321,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12752,
+            "peakCommitBytes": 7471104,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 15.625,
+            "writeBytes": 1028
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 195.54300000000512,
+          "firstRequestMs": 162.7433000000019,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7376896,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 78.125,
+            "writeBytes": 1031
+          }
+        },
+        "control": {
+          "elapsedMs": 207.6303000000189,
+          "firstRequestMs": 184.9503000000259,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 10034,
+            "peakCommitBytes": 7344128,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 78.125,
+            "writeBytes": 1032
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 81.15439999999944,
+          "firstRequestMs": 63.68280000000959,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12434,
+            "peakCommitBytes": 7487488,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 15.625,
+            "writeBytes": 1032
+          }
+        },
+        "rust": {
+          "elapsedMs": 85.71189999999478,
+          "firstRequestMs": 66.56349999998929,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7372800,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 0,
+            "writeBytes": 1033
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 81.82509999998729,
+          "firstRequestMs": 64.3354999999865,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7491584,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 31.25,
+            "writeBytes": 1033
+          }
+        },
+        "control": {
+          "elapsedMs": 85.93880000000354,
+          "firstRequestMs": 66.60959999999614,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7352320,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 0,
+            "writeBytes": 1037
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 84.87330000000657,
+          "firstRequestMs": 65.26639999999315,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7471104,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 31.25,
+            "writeBytes": 1034
+          }
+        },
+        "rust": {
+          "elapsedMs": 84.9155000000028,
+          "firstRequestMs": 65.789300000004,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7524352,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 15.625,
+            "writeBytes": 1037
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 84.30079999999725,
+          "firstRequestMs": 64.88199999998324,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7479296,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 31.25,
+            "writeBytes": 1029
+          }
+        },
+        "control": {
+          "elapsedMs": 83.13099999999395,
+          "firstRequestMs": 65.61470000000554,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7364608,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 15.625,
+            "writeBytes": 1033
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 85.38740000000689,
+          "firstRequestMs": 66.00109999999404,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7319552,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 31.25,
+            "writeBytes": 1031
+          }
+        },
+        "rust": {
+          "elapsedMs": 84.30189999999129,
+          "firstRequestMs": 64.84179999999469,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7327744,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 46.875,
+            "writeBytes": 1030
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 189.09699999997974,
+          "firstRequestMs": 124.42739999998594,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7503872,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 46.875,
+            "writeBytes": 1036
+          }
+        },
+        "control": {
+          "elapsedMs": 186.73159999999916,
+          "firstRequestMs": 156.58209999999963,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7536640,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 78.125,
+            "writeBytes": 1037
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 154.13229999999749,
+          "firstRequestMs": 128.08640000000014,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7475200,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 78.125,
+            "writeBytes": 1035
+          }
+        },
+        "rust": {
+          "elapsedMs": 161.43820000000414,
+          "firstRequestMs": 129.91099999999278,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7507968,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 62.5,
+            "writeBytes": 1032
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 160.62340000001132,
+          "firstRequestMs": 132.09870000000228,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7340032,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 78.125,
+            "writeBytes": 1030
+          }
+        },
+        "control": {
+          "elapsedMs": 192.4383000000089,
+          "firstRequestMs": 129.16419999999925,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7311360,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 46.875,
+            "writeBytes": 1033
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 212.0893999999971,
+          "firstRequestMs": 169.9095999999845,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7303168,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 46.875,
+            "writeBytes": 1032
+          }
+        },
+        "rust": {
+          "elapsedMs": 85.11540000000969,
+          "firstRequestMs": 67.10860000000685,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7532544,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 46.875,
+            "writeBytes": 1034
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 92.2282000000123,
+          "firstRequestMs": 66.7048000000068,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7495680,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 31.25,
+            "writeBytes": 1030
+          }
+        },
+        "control": {
+          "elapsedMs": 198.83269999999902,
+          "firstRequestMs": 179.87019999997574,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7352320,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 46.875,
+            "writeBytes": 1032
+          }
+        }
+      },
+      {
+        "control": {
+          "elapsedMs": 95.57570000001579,
+          "firstRequestMs": 75.80290000000969,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7487488,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 31.25,
+            "writeBytes": 1039
+          }
+        },
+        "rust": {
+          "elapsedMs": 85.00750000000698,
+          "firstRequestMs": 65.75709999998799,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12770,
+            "peakCommitBytes": 7540736,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 31.25,
+            "writeBytes": 1032
+          }
+        }
+      },
+      {
+        "rust": {
+          "elapsedMs": 88.60629999998491,
+          "firstRequestMs": 69.64280000000144,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 12838,
+            "peakCommitBytes": 7307264,
+            "processes": 2,
+            "readBytes": 41819,
+            "userCpuMs": 15.625,
+            "writeBytes": 1032
+          }
+        },
+        "control": {
+          "elapsedMs": 84.69399999998859,
+          "firstRequestMs": 66.46659999998519,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12518,
+            "peakCommitBytes": 7450624,
+            "processes": 2,
+            "readBytes": 41828,
+            "userCpuMs": 15.625,
+            "writeBytes": 1031
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,1301 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "loopbackOnly": true,
+  "observed": [
+    {
+      "mode": "foreground",
+      "elapsedMs": 7964.3683,
+      "children": {
+        "inherit": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "same": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "other": {
+          "model": "fixture-analysis-model",
+          "thinking": {
+            "type": "enabled"
+          },
+          "outputConfig": {
+            "effort": "high"
+          },
+          "maxTokens": 701
+        }
+      },
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "fixture-analysis-model",
+          "provider": "deepseek-official",
+          "effort": "high",
+          "defaultEffort": true,
+          "contextWindow": 30000
+        }
+      ],
+      "childCancelled": false,
+      "result": {
+        "failed": false,
+        "text": "workflow \"model-fixture\" completed (3 agents).\nReturn value:\n{\n  \"inherited\": \"Fixture acknowledged.\",\n  \"same\": \"Fixture acknowledged.\",\n  \"other\": \"Fixture acknowledged.\"\n}"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "script": {
+              "type": "string",
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+            },
+            "meta": {
+              "type": "object",
+              "description": "The workflow identity as plain JSON, not code.",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Short kebab-case workflow name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One-line description of what the workflow does."
+                },
+                "whenToUse": {
+                  "type": "string",
+                  "description": "Optional guidance on when this workflow applies."
+                },
+                "phases": {
+                  "type": "array",
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "description": "The phase title phase() calls match by exact string."
+                      },
+                      "detail": {
+                        "type": "string",
+                        "description": "Optional one-line description of the phase."
+                      },
+                      "provider": {
+                        "type": "string",
+                        "description": "Optional provider override this phase is expected to use."
+                      },
+                      "model": {
+                        "type": "string",
+                        "description": "Optional model override this phase is expected to use."
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ]
+            },
+            "args": {
+              "type": "object",
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ]
+        }
+      }
+    },
+    {
+      "mode": "background",
+      "elapsedMs": 8242.633800000001,
+      "children": {
+        "inherit": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "same": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "other": {
+          "model": "fixture-analysis-model",
+          "thinking": {
+            "type": "enabled"
+          },
+          "outputConfig": {
+            "effort": "high"
+          },
+          "maxTokens": 701
+        }
+      },
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "fixture-analysis-model",
+          "provider": "deepseek-official",
+          "effort": "high",
+          "defaultEffort": true,
+          "contextWindow": 30000
+        }
+      ],
+      "childCancelled": false,
+      "result": {
+        "failed": false,
+        "text": "workflow \"model-fixture\" completed (3 agents).\nReturn value:\n{\n  \"inherited\": \"Fixture acknowledged.\",\n  \"same\": \"Fixture acknowledged.\",\n  \"other\": \"Fixture acknowledged.\"\n}\n[status: completed, 3 agents]"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "script": {
+              "type": "string",
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+            },
+            "meta": {
+              "type": "object",
+              "description": "The workflow identity as plain JSON, not code.",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Short kebab-case workflow name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One-line description of what the workflow does."
+                },
+                "whenToUse": {
+                  "type": "string",
+                  "description": "Optional guidance on when this workflow applies."
+                },
+                "phases": {
+                  "type": "array",
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "description": "The phase title phase() calls match by exact string."
+                      },
+                      "detail": {
+                        "type": "string",
+                        "description": "Optional one-line description of the phase."
+                      },
+                      "provider": {
+                        "type": "string",
+                        "description": "Optional provider override this phase is expected to use."
+                      },
+                      "model": {
+                        "type": "string",
+                        "description": "Optional model override this phase is expected to use."
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ]
+            },
+            "args": {
+              "type": "object",
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "additionalProperties": true
+            },
+            "run_in_background": {
+              "type": "boolean",
+              "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ]
+        }
+      }
+    },
+    {
+      "mode": "kill",
+      "elapsedMs": 7631.085800000001,
+      "children": {
+        "other": {
+          "model": "fixture-analysis-model",
+          "thinking": {
+            "type": "enabled"
+          },
+          "outputConfig": {
+            "effort": "high"
+          },
+          "maxTokens": 701
+        }
+      },
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [
+        {
+          "model": "fixture-analysis-model",
+          "provider": "deepseek-official",
+          "effort": "high",
+          "defaultEffort": true,
+          "contextWindow": 30000
+        }
+      ],
+      "childCancelled": true,
+      "result": {
+        "failed": false,
+        "text": "(no new output)\n[status: killed]"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "script": {
+              "type": "string",
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+            },
+            "meta": {
+              "type": "object",
+              "description": "The workflow identity as plain JSON, not code.",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Short kebab-case workflow name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One-line description of what the workflow does."
+                },
+                "whenToUse": {
+                  "type": "string",
+                  "description": "Optional guidance on when this workflow applies."
+                },
+                "phases": {
+                  "type": "array",
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "description": "The phase title phase() calls match by exact string."
+                      },
+                      "detail": {
+                        "type": "string",
+                        "description": "Optional one-line description of the phase."
+                      },
+                      "provider": {
+                        "type": "string",
+                        "description": "Optional provider override this phase is expected to use."
+                      },
+                      "model": {
+                        "type": "string",
+                        "description": "Optional model override this phase is expected to use."
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ]
+            },
+            "args": {
+              "type": "object",
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "additionalProperties": true
+            },
+            "run_in_background": {
+              "type": "boolean",
+              "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ]
+        }
+      }
+    },
+    {
+      "mode": "invalid-provider",
+      "elapsedMs": 8018.914400000005,
+      "children": {},
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [
+        {
+          "model": "deepseek-flash",
+          "provider": "fixture-unregistered-provider",
+          "defaultEffort": false
+        }
+      ],
+      "childCancelled": false,
+      "result": {
+        "failed": false,
+        "text": "workflow \"model-fixture\" completed (1 agent).\nReturn value:\nnull"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "script": {
+              "type": "string",
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
+            },
+            "meta": {
+              "type": "object",
+              "description": "The workflow identity as plain JSON, not code.",
+              "additionalProperties": true,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Short kebab-case workflow name."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One-line description of what the workflow does."
+                },
+                "whenToUse": {
+                  "type": "string",
+                  "description": "Optional guidance on when this workflow applies."
+                },
+                "phases": {
+                  "type": "array",
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "description": "The phase title phase() calls match by exact string."
+                      },
+                      "detail": {
+                        "type": "string",
+                        "description": "Optional one-line description of the phase."
+                      },
+                      "provider": {
+                        "type": "string",
+                        "description": "Optional provider override this phase is expected to use."
+                      },
+                      "model": {
+                        "type": "string",
+                        "description": "Optional model override this phase is expected to use."
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ]
+            },
+            "args": {
+              "type": "object",
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "additionalProperties": true
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ]
+        }
+      }
+    }
+  ],
+  "rust": [
+    {
+      "mode": "foreground",
+      "elapsedMs": 2051.1720000000005,
+      "children": {
+        "inherit": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "same": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "other": {
+          "model": "fixture-analysis-model",
+          "thinking": {
+            "type": "enabled"
+          },
+          "outputConfig": {
+            "effort": "high"
+          },
+          "maxTokens": 701
+        }
+      },
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "fixture-analysis-model",
+          "provider": "deepseek-official",
+          "effort": "high",
+          "defaultEffort": true,
+          "contextWindow": 30000
+        }
+      ],
+      "childCancelled": false,
+      "result": {
+        "failed": false,
+        "text": "workflow \"model-fixture\" completed (3 agents).\nReturn value:\n{\n  \"inherited\": \"Fixture acknowledged.\",\n  \"same\": \"Fixture acknowledged.\",\n  \"other\": \"Fixture acknowledged.\"\n}"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "properties": {
+            "args": {
+              "additionalProperties": true,
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "type": "object"
+            },
+            "meta": {
+              "additionalProperties": true,
+              "description": "The workflow identity as plain JSON, not code.",
+              "properties": {
+                "description": {
+                  "description": "One-line description of what the workflow does.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Short kebab-case workflow name.",
+                  "type": "string"
+                },
+                "phases": {
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "detail": {
+                        "description": "Optional one-line description of the phase.",
+                        "type": "string"
+                      },
+                      "model": {
+                        "description": "Optional model override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "provider": {
+                        "description": "Optional provider override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "The phase title phase() calls match by exact string.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "whenToUse": {
+                  "description": "Optional guidance on when this workflow applies.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "type": "object"
+            },
+            "script": {
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "mode": "background",
+      "elapsedMs": 2067.266200000002,
+      "children": {
+        "inherit": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "same": {
+          "model": "deepseek-flash",
+          "thinking": {
+            "type": "disabled"
+          },
+          "outputConfig": null,
+          "maxTokens": 401
+        },
+        "other": {
+          "model": "fixture-analysis-model",
+          "thinking": {
+            "type": "enabled"
+          },
+          "outputConfig": {
+            "effort": "high"
+          },
+          "maxTokens": 701
+        }
+      },
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "deepseek-flash",
+          "provider": "deepseek-official",
+          "effort": "off",
+          "defaultEffort": false,
+          "contextWindow": 20000
+        },
+        {
+          "model": "fixture-analysis-model",
+          "provider": "deepseek-official",
+          "effort": "high",
+          "defaultEffort": true,
+          "contextWindow": 30000
+        }
+      ],
+      "childCancelled": false,
+      "result": {
+        "failed": false,
+        "text": "workflow \"model-fixture\" completed (3 agents).\nReturn value:\n{\n  \"inherited\": \"Fixture acknowledged.\",\n  \"same\": \"Fixture acknowledged.\",\n  \"other\": \"Fixture acknowledged.\"\n}\n[status: completed, 3 agents]"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "properties": {
+            "args": {
+              "additionalProperties": true,
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "type": "object"
+            },
+            "meta": {
+              "additionalProperties": true,
+              "description": "The workflow identity as plain JSON, not code.",
+              "properties": {
+                "description": {
+                  "description": "One-line description of what the workflow does.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Short kebab-case workflow name.",
+                  "type": "string"
+                },
+                "phases": {
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "detail": {
+                        "description": "Optional one-line description of the phase.",
+                        "type": "string"
+                      },
+                      "model": {
+                        "description": "Optional model override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "provider": {
+                        "description": "Optional provider override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "The phase title phase() calls match by exact string.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "whenToUse": {
+                  "description": "Optional guidance on when this workflow applies.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "type": "object"
+            },
+            "run_in_background": {
+              "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+              "type": "boolean"
+            },
+            "script": {
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "mode": "kill",
+      "elapsedMs": 1329.0606000000007,
+      "children": {
+        "other": {
+          "model": "fixture-analysis-model",
+          "thinking": {
+            "type": "enabled"
+          },
+          "outputConfig": {
+            "effort": "high"
+          },
+          "maxTokens": 701
+        }
+      },
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [
+        {
+          "model": "fixture-analysis-model",
+          "provider": "deepseek-official",
+          "effort": "high",
+          "defaultEffort": true,
+          "contextWindow": 30000
+        }
+      ],
+      "childCancelled": true,
+      "result": {
+        "failed": false,
+        "text": "(no new output)\n[status: killed]"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "properties": {
+            "args": {
+              "additionalProperties": true,
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "type": "object"
+            },
+            "meta": {
+              "additionalProperties": true,
+              "description": "The workflow identity as plain JSON, not code.",
+              "properties": {
+                "description": {
+                  "description": "One-line description of what the workflow does.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Short kebab-case workflow name.",
+                  "type": "string"
+                },
+                "phases": {
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "detail": {
+                        "description": "Optional one-line description of the phase.",
+                        "type": "string"
+                      },
+                      "model": {
+                        "description": "Optional model override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "provider": {
+                        "description": "Optional provider override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "The phase title phase() calls match by exact string.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "whenToUse": {
+                  "description": "Optional guidance on when this workflow applies.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "type": "object"
+            },
+            "run_in_background": {
+              "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice.",
+              "type": "boolean"
+            },
+            "script": {
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ],
+          "type": "object"
+        }
+      }
+    },
+    {
+      "mode": "invalid-provider",
+      "elapsedMs": 1969.5738999999958,
+      "children": {},
+      "root": {
+        "model": "deepseek-flash",
+        "thinking": {
+          "type": "disabled"
+        },
+        "outputConfig": null,
+        "maxTokens": 401
+      },
+      "routes": [],
+      "childCancelled": false,
+      "result": {
+        "failed": false,
+        "text": "workflow \"model-fixture\" completed (1 agent).\nReturn value:\nnull"
+      },
+      "schema": {
+        "name": "workflow",
+        "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
+        "input_schema": {
+          "properties": {
+            "args": {
+              "additionalProperties": true,
+              "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
+              "type": "object"
+            },
+            "meta": {
+              "additionalProperties": true,
+              "description": "The workflow identity as plain JSON, not code.",
+              "properties": {
+                "description": {
+                  "description": "One-line description of what the workflow does.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Short kebab-case workflow name.",
+                  "type": "string"
+                },
+                "phases": {
+                  "description": "Optional phase declarations matched by phase() calls.",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "detail": {
+                        "description": "Optional one-line description of the phase.",
+                        "type": "string"
+                      },
+                      "model": {
+                        "description": "Optional model override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "provider": {
+                        "description": "Optional provider override this phase is expected to use.",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "The phase title phase() calls match by exact string.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "whenToUse": {
+                  "description": "Optional guidance on when this workflow applies.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "type": "object"
+            },
+            "script": {
+              "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "script",
+            "meta"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  ],
+  "cliSha256": "7c369c91626ac48060e3722bc4451376931896cce75aa27ed76d673b007e6069",
+  "trials": 11,
+  "warmups": 2,
+  "samples": [
+    {
+      "official": {
+        "elapsedMs": 8198.653900000005,
+        "processTree": {
+          "kernelCpuMs": 3921.875,
+          "otherBytes": 4573388,
+          "peakCommitBytes": 548909056,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3890.625,
+          "writeBytes": 230028
+        }
+      },
+      "rust": {
+        "elapsedMs": 2098.019100000005,
+        "processTree": {
+          "kernelCpuMs": 921.875,
+          "otherBytes": 531608,
+          "peakCommitBytes": 284921856,
+          "processes": 6,
+          "readBytes": 8428354,
+          "userCpuMs": 984.375,
+          "writeBytes": 120766
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1930.5011999999988,
+        "processTree": {
+          "kernelCpuMs": 828.125,
+          "otherBytes": 531592,
+          "peakCommitBytes": 285167616,
+          "processes": 6,
+          "readBytes": 8428093,
+          "userCpuMs": 890.625,
+          "writeBytes": 120500
+        }
+      },
+      "official": {
+        "elapsedMs": 8040.0965,
+        "processTree": {
+          "kernelCpuMs": 3562.5,
+          "otherBytes": 4573524,
+          "peakCommitBytes": 552628224,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3781.25,
+          "writeBytes": 230125
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8000.877100000012,
+        "processTree": {
+          "kernelCpuMs": 3484.375,
+          "otherBytes": 4573700,
+          "peakCommitBytes": 553336832,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3937.5,
+          "writeBytes": 230330
+        }
+      },
+      "rust": {
+        "elapsedMs": 2068.306799999991,
+        "processTree": {
+          "kernelCpuMs": 890.625,
+          "otherBytes": 531608,
+          "peakCommitBytes": 286113792,
+          "processes": 6,
+          "readBytes": 8428354,
+          "userCpuMs": 953.125,
+          "writeBytes": 120752
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2083.525800000003,
+        "processTree": {
+          "kernelCpuMs": 890.625,
+          "otherBytes": 534828,
+          "peakCommitBytes": 285937664,
+          "processes": 6,
+          "readBytes": 8428354,
+          "userCpuMs": 921.875,
+          "writeBytes": 120770
+        }
+      },
+      "official": {
+        "elapsedMs": 8058.162700000001,
+        "processTree": {
+          "kernelCpuMs": 3812.5,
+          "otherBytes": 4573512,
+          "peakCommitBytes": 543014912,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3328.125,
+          "writeBytes": 230003
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7781.154599999994,
+        "processTree": {
+          "kernelCpuMs": 3546.875,
+          "otherBytes": 4573428,
+          "peakCommitBytes": 544464896,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3234.375,
+          "writeBytes": 230009
+        }
+      },
+      "rust": {
+        "elapsedMs": 1995.7832000000053,
+        "processTree": {
+          "kernelCpuMs": 859.375,
+          "otherBytes": 531608,
+          "peakCommitBytes": 285806592,
+          "processes": 6,
+          "readBytes": 8428354,
+          "userCpuMs": 875,
+          "writeBytes": 120768
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2017.739699999991,
+        "processTree": {
+          "kernelCpuMs": 906.25,
+          "otherBytes": 531676,
+          "peakCommitBytes": 285941760,
+          "processes": 6,
+          "readBytes": 8428354,
+          "userCpuMs": 968.75,
+          "writeBytes": 120800
+        }
+      },
+      "official": {
+        "elapsedMs": 8038.557700000005,
+        "processTree": {
+          "kernelCpuMs": 3640.625,
+          "otherBytes": 4573428,
+          "peakCommitBytes": 547950592,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3343.75,
+          "writeBytes": 229970
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7683.271500000003,
+        "processTree": {
+          "kernelCpuMs": 3796.875,
+          "otherBytes": 4573388,
+          "peakCommitBytes": 544874496,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3218.75,
+          "writeBytes": 229991
+        }
+      },
+      "rust": {
+        "elapsedMs": 2136.02429999999,
+        "processTree": {
+          "kernelCpuMs": 937.5,
+          "otherBytes": 532272,
+          "peakCommitBytes": 285593600,
+          "processes": 6,
+          "readBytes": 8428615,
+          "userCpuMs": 812.5,
+          "writeBytes": 121010
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2020.077099999995,
+        "processTree": {
+          "kernelCpuMs": 765.625,
+          "otherBytes": 530584,
+          "peakCommitBytes": 286511104,
+          "processes": 6,
+          "readBytes": 8428354,
+          "userCpuMs": 937.5,
+          "writeBytes": 120752
+        }
+      },
+      "official": {
+        "elapsedMs": 7939.757400000002,
+        "processTree": {
+          "kernelCpuMs": 3734.375,
+          "otherBytes": 4573388,
+          "peakCommitBytes": 548077568,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3468.75,
+          "writeBytes": 229996
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 8653.230499999976,
+        "processTree": {
+          "kernelCpuMs": 3718.75,
+          "otherBytes": 4573388,
+          "peakCommitBytes": 549564416,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 4484.375,
+          "writeBytes": 230183
+        }
+      },
+      "rust": {
+        "elapsedMs": 2194.012000000017,
+        "processTree": {
+          "kernelCpuMs": 843.75,
+          "otherBytes": 534108,
+          "peakCommitBytes": 284930048,
+          "processes": 6,
+          "readBytes": 8428615,
+          "userCpuMs": 1156.25,
+          "writeBytes": 121036
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2148.593900000007,
+        "processTree": {
+          "kernelCpuMs": 859.375,
+          "otherBytes": 532702,
+          "peakCommitBytes": 285163520,
+          "processes": 6,
+          "readBytes": 8428615,
+          "userCpuMs": 1218.75,
+          "writeBytes": 121022
+        }
+      },
+      "official": {
+        "elapsedMs": 8112.9170999999915,
+        "processTree": {
+          "kernelCpuMs": 3843.75,
+          "otherBytes": 4573388,
+          "peakCommitBytes": 549289984,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3593.75,
+          "writeBytes": 230191
+        }
+      }
+    },
+    {
+      "official": {
+        "elapsedMs": 7860.53939999998,
+        "processTree": {
+          "kernelCpuMs": 3281.25,
+          "otherBytes": 4573604,
+          "peakCommitBytes": 551743488,
+          "processes": 5,
+          "readBytes": 35292714,
+          "userCpuMs": 3718.75,
+          "writeBytes": 230255
+        }
+      },
+      "rust": {
+        "elapsedMs": 2102.7798000000184,
+        "processTree": {
+          "kernelCpuMs": 671.875,
+          "otherBytes": 533460,
+          "peakCommitBytes": 285405184,
+          "processes": 6,
+          "readBytes": 8428615,
+          "userCpuMs": 1078.125,
+          "writeBytes": 121023
+        }
+      }
+    }
+  ]
+}

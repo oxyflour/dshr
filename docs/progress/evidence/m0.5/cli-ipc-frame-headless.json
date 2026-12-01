@@ -1,0 +1,1054 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "wallClock": "process launch to exit, including session persistence",
+  "workload": {
+    "warmups": 2,
+    "trials": 21,
+    "freshDataDirectoryPerProcess": false,
+    "initializedDshProfile": true,
+    "seededDirectoryPerProcess": true,
+    "priorTurns": 1000,
+    "priorEvents": 6001,
+    "seedZstandardBytes": 84306,
+    "originalEventsAndRequestHistoryVerified": true,
+    "tools": 1,
+    "sameToolUsed": "todo_write",
+    "todoBackend": "dsh",
+    "toolCallAndResultVerified": true,
+    "fixedAnswerVerified": true,
+    "sameHttpMessagesFixture": true,
+    "bothLogsVerified": true,
+    "logicalLogsRead": 42,
+    "initialSetupMs": 7627.1311000000005
+  },
+  "paths": {
+    "dsh": "released Headless, title model disabled, Messages over loopback",
+    "rust": "Rust Core with dsh todo tool, WinHTTP Messages over same endpoint"
+  },
+  "comparableFeatureSet": false,
+  "resourceSummary": {
+    "scope": "Windows Job Object from prior to process resume through complete process-tree exit; IPC from complete Rust/Node frames",
+    "dsh": {
+      "kernelCpuMs": {
+        "p50": 3625,
+        "p95": 4078.125
+      },
+      "otherBytes": {
+        "p50": 4387776,
+        "p95": 4387992
+      },
+      "peakCommitBytes": {
+        "p50": 406401024,
+        "p95": 407470080
+      },
+      "processes": {
+        "p50": 2,
+        "p95": 2
+      },
+      "readBytes": {
+        "p50": 35345733,
+        "p95": 35345733
+      },
+      "userCpuMs": {
+        "p50": 3593.75,
+        "p95": 4156.25
+      },
+      "writeBytes": {
+        "p50": 78410,
+        "p95": 78420
+      }
+    },
+    "rust": {
+      "kernelCpuMs": {
+        "p50": 234.375,
+        "p95": 359.375
+      },
+      "otherBytes": {
+        "p50": 100498,
+        "p95": 100498
+      },
+      "peakCommitBytes": {
+        "p50": 102150144,
+        "p95": 104288256
+      },
+      "processes": {
+        "p50": 3,
+        "p95": 3
+      },
+      "readBytes": {
+        "p50": 3602956,
+        "p95": 3602956
+      },
+      "userCpuMs": {
+        "p50": 265.625,
+        "p95": 375
+      },
+      "writeBytes": {
+        "p50": 2029265,
+        "p95": 2029274
+      }
+    },
+    "rustNodeIpc": {
+      "workers": {
+        "p50": 1,
+        "p95": 1
+      },
+      "sentBytes": {
+        "p50": 2024961,
+        "p95": 2024961
+      },
+      "receivedBytes": {
+        "p50": 2056,
+        "p95": 2056
+      },
+      "sentFrames": {
+        "p50": 7,
+        "p95": 7
+      },
+      "receivedFrames": {
+        "p50": 7,
+        "p95": 7
+      }
+    }
+  },
+  "mediansMs": {
+    "dsh": 7889.360100000005,
+    "rust": 534.0646999999881,
+    "dshFirstStdout": 7785.128499999999,
+    "rustFirstStdout": 491.2274000000034,
+    "dshToolRoundTrip": 131.8536000000022,
+    "rustToolRoundTrip": 388.30360000001383,
+    "dshFirstToolEvent": 7683,
+    "rustFirstToolEvent": 466,
+    "dshFirstToolCall": 9,
+    "rustFirstToolCall": 359,
+    "dshFirstRequest": 7631.226899999994,
+    "rustFirstRequest": 86.13889999999083
+  },
+  "p95Ms": {
+    "dsh": 8574.212899999984,
+    "rust": 663.7688999999955,
+    "dshFirstStdout": 8454.832599999994,
+    "rustFirstStdout": 592.4150999999983,
+    "dshToolRoundTrip": 246.49789999998757,
+    "rustToolRoundTrip": 487.2655999999988,
+    "dshFirstToolEvent": 8341,
+    "rustFirstToolEvent": 571,
+    "dshFirstToolCall": 22,
+    "rustFirstToolCall": 421,
+    "dshFirstRequest": 8281.883399999992,
+    "rustFirstRequest": 114.50229999999283
+  },
+  "samples": [
+    {
+      "dshMs": 8051.228400000004,
+      "rustMs": 632.1869999999981,
+      "dshFirstStdoutMs": 7876.622299999999,
+      "rustFirstStdoutMs": 592.4150999999983,
+      "dshFirstRequestMs": 7554.2323,
+      "rustFirstRequestMs": 165.44150000000081,
+      "dshToolRoundTripMs": 299.55540000000474,
+      "rustToolRoundTripMs": 413.37119999999413,
+      "dshFirstToolEventMs": 7625,
+      "rustFirstToolEventMs": 571,
+      "dshFirstToolCallMs": 25,
+      "rustFirstToolCallMs": 374,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3843.75,
+        "otherBytes": 4387600,
+        "peakCommitBytes": 404828160,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 3765.625,
+        "writeBytes": 78410
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 250,
+        "otherBytes": 100498,
+        "peakCommitBytes": 103940096,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 328.125,
+        "writeBytes": 2029261
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7760.030599999998,
+      "rustMs": 646.0332999999955,
+      "dshFirstStdoutMs": 7604.7952000000005,
+      "rustFirstStdoutMs": 555.9831999999951,
+      "dshFirstRequestMs": 7450.925799999997,
+      "rustFirstRequestMs": 82.11059999999998,
+      "dshToolRoundTripMs": 132.60550000000512,
+      "rustToolRoundTripMs": 388.6985999999961,
+      "dshFirstToolEventMs": 7510,
+      "rustFirstToolEventMs": 452,
+      "dshFirstToolCallMs": 9,
+      "rustFirstToolCallMs": 353,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3437.5,
+        "otherBytes": 4387600,
+        "peakCommitBytes": 406401024,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 3468.75,
+        "writeBytes": 78414
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 171.875,
+        "otherBytes": 100498,
+        "peakCommitBytes": 97026048,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 359.375,
+        "writeBytes": 2029274
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7546.537099999994,
+      "rustMs": 508.06840000000375,
+      "dshFirstStdoutMs": 7447.676699999996,
+      "rustFirstStdoutMs": 468.6663000000044,
+      "dshFirstRequestMs": 7296.0669999999955,
+      "rustFirstRequestMs": 86.94350000000122,
+      "dshToolRoundTripMs": 127.81380000000354,
+      "rustToolRoundTripMs": 368.94190000000526,
+      "dshFirstToolEventMs": 7348,
+      "rustFirstToolEventMs": 447,
+      "dshFirstToolCallMs": 10,
+      "rustFirstToolCallMs": 344,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3609.375,
+        "otherBytes": 4387600,
+        "peakCommitBytes": 406544384,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 3234.375,
+        "writeBytes": 78401
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 218.75,
+        "otherBytes": 100498,
+        "peakCommitBytes": 104288256,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 375,
+        "writeBytes": 2029270
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7881.543100000003,
+      "rustMs": 627.9663999999975,
+      "dshFirstStdoutMs": 7785.128499999999,
+      "rustFirstStdoutMs": 582.1561999999976,
+      "dshFirstRequestMs": 7635.0556,
+      "rustFirstRequestMs": 80.9340000000011,
+      "dshToolRoundTripMs": 127.22899999999936,
+      "rustToolRoundTripMs": 487.2655999999988,
+      "dshFirstToolEventMs": 7686,
+      "rustFirstToolEventMs": 560,
+      "dshFirstToolCallMs": 10,
+      "rustFirstToolCallMs": 411,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3609.375,
+        "otherBytes": 4387600,
+        "peakCommitBytes": 406327296,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 3609.375,
+        "writeBytes": 78414
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 187.5,
+        "otherBytes": 100498,
+        "peakCommitBytes": 101978112,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 312.5,
+        "writeBytes": 2029265
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7647.425199999998,
+      "rustMs": 709.8194999999978,
+      "dshFirstStdoutMs": 7550.836599999995,
+      "rustFirstStdoutMs": 544.7404999999999,
+      "dshFirstRequestMs": 7403.233300000007,
+      "rustFirstRequestMs": 81.32529999999679,
+      "dshToolRoundTripMs": 125.68509999998787,
+      "rustToolRoundTripMs": 395.9898000000103,
+      "dshFirstToolEventMs": 7453,
+      "rustFirstToolEventMs": 452,
+      "dshFirstToolCallMs": 8,
+      "rustFirstToolCallMs": 355,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3437.5,
+        "otherBytes": 4387560,
+        "peakCommitBytes": 408117248,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 3656.25,
+        "writeBytes": 78417
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 265.625,
+        "otherBytes": 100498,
+        "peakCommitBytes": 99233792,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 390.625,
+        "writeBytes": 2029272
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7687.9407000000065,
+      "rustMs": 502.87029999999504,
+      "dshFirstStdoutMs": 7587.069300000003,
+      "rustFirstStdoutMs": 456.7768999999971,
+      "dshFirstRequestMs": 7435.990600000005,
+      "rustFirstRequestMs": 83.12020000000484,
+      "dshToolRoundTripMs": 127.45179999999527,
+      "rustToolRoundTripMs": 359.59619999999995,
+      "dshFirstToolEventMs": 7489,
+      "rustFirstToolEventMs": 433,
+      "dshFirstToolCallMs": 9,
+      "rustFirstToolCallMs": 335,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3437.5,
+        "otherBytes": 4387640,
+        "peakCommitBytes": 402178048,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 3531.25,
+        "writeBytes": 78404
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 234.375,
+        "otherBytes": 100498,
+        "peakCommitBytes": 103690240,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 218.75,
+        "writeBytes": 2029267
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7809.663199999995,
+      "rustMs": 587.7358999999997,
+      "dshFirstStdoutMs": 7714.059999999998,
+      "rustFirstStdoutMs": 546.4551999999967,
+      "dshFirstRequestMs": 7568.412299999996,
+      "rustFirstRequestMs": 83.09750000000349,
+      "dshToolRoundTripMs": 123.6021999999939,
+      "rustToolRoundTripMs": 450.6166999999987,
+      "dshFirstToolEventMs": 7619,
+      "rustFirstToolEventMs": 520,
+      "dshFirstToolCallMs": 8,
+      "rustFirstToolCallMs": 421,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3562.5,
+        "otherBytes": 4387600,
+        "peakCommitBytes": 406142976,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 3593.75,
+        "writeBytes": 78418
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 375,
+        "otherBytes": 100498,
+        "peakCommitBytes": 104095744,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 140.625,
+        "writeBytes": 2029274
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8676.821499999991,
+      "rustMs": 537.6315000000031,
+      "dshFirstStdoutMs": 8581.6008,
+      "rustFirstStdoutMs": 491.5558999999921,
+      "dshFirstRequestMs": 8411.245299999995,
+      "rustFirstRequestMs": 89.164300000004,
+      "dshToolRoundTripMs": 148.3862000000081,
+      "rustToolRoundTripMs": 390.18339999999444,
+      "dshFirstToolEventMs": 8485,
+      "rustFirstToolEventMs": 470,
+      "dshFirstToolCallMs": 9,
+      "rustFirstToolCallMs": 366,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 4109.375,
+        "otherBytes": 4387776,
+        "peakCommitBytes": 405958656,
+        "processes": 2,
+        "readBytes": 35345732,
+        "userCpuMs": 4156.25,
+        "writeBytes": 78413
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 218.75,
+        "otherBytes": 100498,
+        "peakCommitBytes": 104329216,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 343.75,
+        "writeBytes": 2029259
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7612.598699999988,
+      "rustMs": 507.59599999999045,
+      "dshFirstStdoutMs": 7515.044999999998,
+      "rustFirstStdoutMs": 465.5766999999905,
+      "dshFirstRequestMs": 7367.3238999999885,
+      "rustFirstRequestMs": 81.5627999999997,
+      "dshToolRoundTripMs": 124.13030000000435,
+      "rustToolRoundTripMs": 371.54009999999835,
+      "dshFirstToolEventMs": 7418,
+      "rustFirstToolEventMs": 445,
+      "dshFirstToolCallMs": 9,
+      "rustFirstToolCallMs": 349,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3640.625,
+        "otherBytes": 4387916,
+        "peakCommitBytes": 407470080,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3453.125,
+        "writeBytes": 78412
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 265.625,
+        "otherBytes": 100498,
+        "peakCommitBytes": 99418112,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 250,
+        "writeBytes": 2029267
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8409.064199999993,
+      "rustMs": 604.8713999999891,
+      "dshFirstStdoutMs": 8310.488700000002,
+      "rustFirstStdoutMs": 532.7070999999996,
+      "dshFirstRequestMs": 8081.239099999992,
+      "rustFirstRequestMs": 82.62039999999979,
+      "dshToolRoundTripMs": 208.2115000000049,
+      "rustToolRoundTripMs": 379.8759999999893,
+      "dshFirstToolEventMs": 8187,
+      "rustFirstToolEventMs": 440,
+      "dshFirstToolCallMs": 16,
+      "rustFirstToolCallMs": 343,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3625,
+        "otherBytes": 4387816,
+        "peakCommitBytes": 407306240,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 4578.125,
+        "writeBytes": 78427
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 171.875,
+        "otherBytes": 100498,
+        "peakCommitBytes": 98689024,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 375,
+        "writeBytes": 2029272
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7746.139899999995,
+      "rustMs": 506.03379999999015,
+      "dshFirstStdoutMs": 7647.338399999993,
+      "rustFirstStdoutMs": 466.0926999999938,
+      "dshFirstRequestMs": 7486.00529999999,
+      "rustFirstRequestMs": 82.97499999999127,
+      "dshToolRoundTripMs": 140.03300000001036,
+      "rustToolRoundTripMs": 370.93940000000293,
+      "dshFirstToolEventMs": 7552,
+      "rustFirstToolEventMs": 446,
+      "dshFirstToolCallMs": 8,
+      "rustFirstToolCallMs": 347,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3468.75,
+        "otherBytes": 4387776,
+        "peakCommitBytes": 406900736,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3656.25,
+        "writeBytes": 78404
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 140.625,
+        "otherBytes": 100498,
+        "peakCommitBytes": 102150144,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 343.75,
+        "writeBytes": 2029260
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7807.866200000004,
+      "rustMs": 521.8237999999983,
+      "dshFirstStdoutMs": 7708.2546,
+      "rustFirstStdoutMs": 479.91979999998875,
+      "dshFirstRequestMs": 7555.732900000003,
+      "rustFirstRequestMs": 87.01179999999295,
+      "dshToolRoundTripMs": 129.93060000000696,
+      "rustToolRoundTripMs": 379.93420000000333,
+      "dshFirstToolEventMs": 7607,
+      "rustFirstToolEventMs": 457,
+      "dshFirstToolCallMs": 10,
+      "rustFirstToolCallMs": 353,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3656.25,
+        "otherBytes": 4387912,
+        "peakCommitBytes": 406364160,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3328.125,
+        "writeBytes": 78403
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 250,
+        "otherBytes": 100498,
+        "peakCommitBytes": 102801408,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 250,
+        "writeBytes": 2029261
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7889.360100000005,
+      "rustMs": 534.0646999999881,
+      "dshFirstStdoutMs": 7784.3562999999995,
+      "rustFirstStdoutMs": 491.2274000000034,
+      "dshFirstRequestMs": 7631.226899999994,
+      "rustFirstRequestMs": 86.13889999999083,
+      "dshToolRoundTripMs": 131.6374000000069,
+      "rustToolRoundTripMs": 391.7997000000032,
+      "dshFirstToolEventMs": 7683,
+      "rustFirstToolEventMs": 469,
+      "dshFirstToolCallMs": 9,
+      "rustFirstToolCallMs": 367,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3406.25,
+        "otherBytes": 4387952,
+        "peakCommitBytes": 407027712,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3437.5,
+        "writeBytes": 78411
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 187.5,
+        "otherBytes": 100498,
+        "peakCommitBytes": 97423360,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 281.25,
+        "writeBytes": 2029275
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7986.439800000022,
+      "rustMs": 523.927400000015,
+      "dshFirstStdoutMs": 7883.5249000000185,
+      "rustFirstStdoutMs": 483.8087999999989,
+      "dshFirstRequestMs": 7721.349400000006,
+      "rustFirstRequestMs": 85.23589999999967,
+      "dshToolRoundTripMs": 139.59739999999874,
+      "rustToolRoundTripMs": 386.2621999999974,
+      "dshFirstToolEventMs": 7783,
+      "rustFirstToolEventMs": 461,
+      "dshFirstToolCallMs": 8,
+      "rustFirstToolCallMs": 359,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3859.375,
+        "otherBytes": 4387912,
+        "peakCommitBytes": 407216128,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3343.75,
+        "writeBytes": 78408
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 203.125,
+        "otherBytes": 100498,
+        "peakCommitBytes": 103534592,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 187.5,
+        "writeBytes": 2029269
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8084.8217,
+      "rustMs": 545.9409999999916,
+      "dshFirstStdoutMs": 7976.361399999994,
+      "rustFirstStdoutMs": 506.6316999999981,
+      "dshFirstRequestMs": 7820.880800000014,
+      "rustFirstRequestMs": 94.84409999998752,
+      "dshToolRoundTripMs": 131.8536000000022,
+      "rustToolRoundTripMs": 391.59760000000824,
+      "dshFirstToolEventMs": 7872,
+      "rustFirstToolEventMs": 478,
+      "dshFirstToolCallMs": 10,
+      "rustFirstToolCallMs": 367,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 4078.125,
+        "otherBytes": 4387952,
+        "peakCommitBytes": 403808256,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3359.375,
+        "writeBytes": 78404
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 234.375,
+        "otherBytes": 100498,
+        "peakCommitBytes": 102658048,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 250,
+        "writeBytes": 2029262
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8196.369799999986,
+      "rustMs": 663.7688999999955,
+      "dshFirstStdoutMs": 7999.944099999993,
+      "rustFirstStdoutMs": 614.7112999999954,
+      "dshFirstRequestMs": 7730.059199999989,
+      "rustFirstRequestMs": 114.50229999999283,
+      "dshToolRoundTripMs": 246.49789999998757,
+      "rustToolRoundTripMs": 487.8990000000049,
+      "dshFirstToolEventMs": 7793,
+      "rustFirstToolEventMs": 593,
+      "dshFirstToolCallMs": 22,
+      "rustFirstToolCallMs": 453,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3421.875,
+        "otherBytes": 4387776,
+        "peakCommitBytes": 406167552,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3843.75,
+        "writeBytes": 78408
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 281.25,
+        "otherBytes": 100498,
+        "peakCommitBytes": 95240192,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 281.25,
+        "writeBytes": 2029259
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8041.044600000023,
+      "rustMs": 530.0852000000014,
+      "dshFirstStdoutMs": 7935.929000000004,
+      "rustFirstStdoutMs": 490.10169999999925,
+      "dshFirstRequestMs": 7778.430400000012,
+      "rustFirstRequestMs": 91.19650000002002,
+      "dshToolRoundTripMs": 134.2948000000033,
+      "rustToolRoundTripMs": 386.717799999984,
+      "dshFirstToolEventMs": 7833,
+      "rustFirstToolEventMs": 468,
+      "dshFirstToolCallMs": 10,
+      "rustFirstToolCallMs": 359,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3843.75,
+        "otherBytes": 4387776,
+        "peakCommitBytes": 406622208,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3250,
+        "writeBytes": 78396
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 359.375,
+        "otherBytes": 100448,
+        "peakCommitBytes": 101908480,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 171.875,
+        "writeBytes": 2029263
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8124.135800000018,
+      "rustMs": 529.2747999999847,
+      "dshFirstStdoutMs": 8018.242900000012,
+      "rustFirstStdoutMs": 489.01149999999325,
+      "dshFirstRequestMs": 7848.76370000001,
+      "rustFirstRequestMs": 88.55979999998817,
+      "dshToolRoundTripMs": 143.35349999999744,
+      "rustToolRoundTripMs": 385.51010000001406,
+      "dshFirstToolEventMs": 7909,
+      "rustFirstToolEventMs": 466,
+      "dshFirstToolCallMs": 10,
+      "rustFirstToolCallMs": 363,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3625,
+        "otherBytes": 4387776,
+        "peakCommitBytes": 407367680,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3968.75,
+        "writeBytes": 78420
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 265.625,
+        "otherBytes": 100498,
+        "peakCommitBytes": 101871616,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 265.625,
+        "writeBytes": 2029257
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8574.212899999984,
+      "rustMs": 561.0580999999947,
+      "dshFirstStdoutMs": 8454.832599999994,
+      "rustFirstStdoutMs": 519.101399999985,
+      "dshFirstRequestMs": 8281.883399999992,
+      "rustFirstRequestMs": 91.52640000000247,
+      "dshToolRoundTripMs": 151.85989999998128,
+      "rustToolRoundTripMs": 415.351399999985,
+      "dshFirstToolEventMs": 8341,
+      "rustFirstToolEventMs": 497,
+      "dshFirstToolCallMs": 15,
+      "rustFirstToolCallMs": 389,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3734.375,
+        "otherBytes": 4387992,
+        "peakCommitBytes": 405889024,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3984.375,
+        "writeBytes": 78413
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 250,
+        "otherBytes": 100498,
+        "peakCommitBytes": 102604800,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 203.125,
+        "writeBytes": 2029265
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 8418.491399999999,
+      "rustMs": 529.2018999999855,
+      "dshFirstStdoutMs": 8314.375,
+      "rustFirstStdoutMs": 487.81099999998696,
+      "dshFirstRequestMs": 8163.323699999979,
+      "rustFirstRequestMs": 86.6532999999763,
+      "dshToolRoundTripMs": 127.87180000002263,
+      "rustToolRoundTripMs": 388.30360000001383,
+      "dshFirstToolEventMs": 8212,
+      "rustFirstToolEventMs": 466,
+      "dshFirstToolCallMs": 7,
+      "rustFirstToolCallMs": 365,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 4031.25,
+        "otherBytes": 4388132,
+        "peakCommitBytes": 406683648,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 4015.625,
+        "writeBytes": 78410
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 171.875,
+        "otherBytes": 100498,
+        "peakCommitBytes": 102780928,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 218.75,
+        "writeBytes": 2029263
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    },
+    {
+      "dshMs": 7820.11069999999,
+      "rustMs": 513.3267000000051,
+      "dshFirstStdoutMs": 7716.326700000005,
+      "rustFirstStdoutMs": 474.23889999999665,
+      "dshFirstRequestMs": 7571.120999999985,
+      "rustFirstRequestMs": 85.04759999999078,
+      "dshToolRoundTripMs": 123.11860000001616,
+      "rustToolRoundTripMs": 376.52050000001327,
+      "dshFirstToolEventMs": 7620,
+      "rustFirstToolEventMs": 453,
+      "dshFirstToolCallMs": 7,
+      "rustFirstToolCallMs": 352,
+      "dshFirstRequestBytes": 3420412,
+      "rustFirstRequestBytes": 1343500,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshProcessTree": {
+        "kernelCpuMs": 3796.875,
+        "otherBytes": 4387952,
+        "peakCommitBytes": 405823488,
+        "processes": 2,
+        "readBytes": 35345733,
+        "userCpuMs": 3453.125,
+        "writeBytes": 78402
+      },
+      "rustProcessTree": {
+        "kernelCpuMs": 203.125,
+        "otherBytes": 100498,
+        "peakCommitBytes": 98107392,
+        "processes": 3,
+        "readBytes": 3602956,
+        "userCpuMs": 234.375,
+        "writeBytes": 2029265
+      },
+      "rustNodeIpc": {
+        "workers": 1,
+        "sentBytes": 2024961,
+        "receivedBytes": 2056,
+        "sentFrames": 7,
+        "receivedFrames": 7
+      }
+    }
+  ],
+  "candidateCliSha256": "E7D0FD7C4F00ED34DC06FF7A56BFBC18151029F2F9D4521B93391CBCE8AA85A4"
+}

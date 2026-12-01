@@ -1,0 +1,335 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "ripgrepVersion": "ripgrep 15.0.0 (rev 3a612f88b8)",
+  "compatibleCases": 14,
+  "junctionVerified": true,
+  "profileSwitch": {
+    "turns": [
+      "rust",
+      "dsh",
+      "rust"
+    ],
+    "sameHistory": true,
+    "originalReadback": true,
+    "restoredDirectory": true,
+    "missingDirectoryReset": true,
+    "outsideDirectoryDenied": true,
+    "chunkedUnicodeResultBytes": 840048
+  },
+  "spill": {
+    "exactLockedStoreBytes": true,
+    "normalizedTextAndMetadataEqual": true,
+    "globBytes": 20,
+    "grepBytes": 840088,
+    "sameSessionCrossBackendGrep": true,
+    "distinctSessionDenied": true,
+    "sameIdOtherProfileDenied": true,
+    "stableSessionLocations": true,
+    "originalHistoryReadback": true,
+    "disabledBackendAndStorageFailure": true,
+    "lazyDefaultRoot": true,
+    "noImpactOnSessionListing": true,
+    "offStoreJunctionDenied": true
+  },
+  "verified": [
+    "defaults, ordered glob results and VCS exclusion",
+    "unicode line cuts and bounded persisted metadata",
+    "search errors, timeout and result caps",
+    "canonical workspace and denied tool calls",
+    "native execution with Node absent from PATH",
+    "original persistence reads the search metadata"
+  ],
+  "pairs": 21,
+  "warmups": 2,
+  "files": 4096,
+  "spillEnabledDuringTimings": true,
+  "scope": "same mixed CLI, profile settings, ripgrep, two queries, authorization, output and persistence; Rust rendering vs original DSH plugin",
+  "comparisons": [
+    {
+      "rustMs": 480.5522999999994,
+      "originalMs": 645.0216999999975,
+      "rustToolMs": [
+        394.1093000000001,
+        30.16070000000036
+      ],
+      "originalToolMs": [
+        414.23349999999846,
+        34.049299999998766
+      ]
+    },
+    {
+      "rustMs": 483.2631999999976,
+      "originalMs": 640.7756999999983,
+      "rustToolMs": [
+        396.95780000000013,
+        30.019499999998516
+      ],
+      "originalToolMs": [
+        408.0583999999981,
+        34.091999999996915
+      ]
+    },
+    {
+      "rustMs": 487.0601999999999,
+      "originalMs": 662.4636000000028,
+      "rustToolMs": [
+        399.2875000000022,
+        30.09400000000096
+      ],
+      "originalToolMs": [
+        425.9236000000019,
+        34.0627999999997
+      ]
+    },
+    {
+      "rustMs": 485.46280000000115,
+      "originalMs": 641.6674000000021,
+      "rustToolMs": [
+        397.9382000000005,
+        29.994000000002416
+      ],
+      "originalToolMs": [
+        411.03700000000026,
+        34.018700000000536
+      ]
+    },
+    {
+      "rustMs": 485.2510000000002,
+      "originalMs": 643.7620999999999,
+      "rustToolMs": [
+        400.5907999999981,
+        30.057599999996455
+      ],
+      "originalToolMs": [
+        411.64979999999923,
+        33.871399999999994
+      ]
+    },
+    {
+      "rustMs": 474.4566999999988,
+      "originalMs": 640.607,
+      "rustToolMs": [
+        385.9121000000014,
+        34.0679999999993
+      ],
+      "originalToolMs": [
+        411.59699999999793,
+        31.956099999999424
+      ]
+    },
+    {
+      "rustMs": 473.96169999999984,
+      "originalMs": 645.7821999999978,
+      "rustToolMs": [
+        386.7507000000005,
+        30.12710000000152
+      ],
+      "originalToolMs": [
+        412.83200000000215,
+        34.079900000000634
+      ]
+    },
+    {
+      "rustMs": 487.9623999999967,
+      "originalMs": 639.6746999999996,
+      "rustToolMs": [
+        401.7706999999973,
+        30.04099999999744
+      ],
+      "originalToolMs": [
+        409.7386000000006,
+        31.97410000000309
+      ]
+    },
+    {
+      "rustMs": 481.85419999999795,
+      "originalMs": 642.2014000000017,
+      "rustToolMs": [
+        393.757999999998,
+        32.096800000002986
+      ],
+      "originalToolMs": [
+        409.6287999999986,
+        33.96940000000177
+      ]
+    },
+    {
+      "rustMs": 474.7684999999983,
+      "originalMs": 647.9513000000006,
+      "rustToolMs": [
+        392.47839999999997,
+        30.01299999999901
+      ],
+      "originalToolMs": [
+        415.3624999999993,
+        34.082399999999325
+      ]
+    },
+    {
+      "rustMs": 491.8091999999997,
+      "originalMs": 649.3886999999995,
+      "rustToolMs": [
+        404.02649999999994,
+        30.08220000000074
+      ],
+      "originalToolMs": [
+        413.34860000000117,
+        32.10049999999683
+      ]
+    },
+    {
+      "rustMs": 484.0537000000004,
+      "originalMs": 645.2455000000009,
+      "rustToolMs": [
+        396.2599000000009,
+        32.18660000000091
+      ],
+      "originalToolMs": [
+        410.2740999999987,
+        34.039600000000064
+      ]
+    },
+    {
+      "rustMs": 475.4448999999986,
+      "originalMs": 639.6439999999966,
+      "rustToolMs": [
+        390.5310000000027,
+        30.234800000001997
+      ],
+      "originalToolMs": [
+        408.373599999999,
+        32.06980000000112
+      ]
+    },
+    {
+      "rustMs": 482.04199999999764,
+      "originalMs": 648.4286999999968,
+      "rustToolMs": [
+        396.0756000000001,
+        30.032700000003388
+      ],
+      "originalToolMs": [
+        413.1376999999993,
+        34.047499999993306
+      ]
+    },
+    {
+      "rustMs": 484.80979999999545,
+      "originalMs": 645.280399999996,
+      "rustToolMs": [
+        398.3724999999977,
+        29.992899999997462
+      ],
+      "originalToolMs": [
+        412.5813999999955,
+        31.953999999997905
+      ]
+    },
+    {
+      "rustMs": 490.2399000000005,
+      "originalMs": 645.2237999999998,
+      "rustToolMs": [
+        402.26430000000255,
+        30.036000000000058
+      ],
+      "originalToolMs": [
+        411.2427000000025,
+        33.98559999999998
+      ]
+    },
+    {
+      "rustMs": 484.9372999999978,
+      "originalMs": 645.5682000000015,
+      "rustToolMs": [
+        397.28080000000045,
+        30.23439999999391
+      ],
+      "originalToolMs": [
+        413.4875000000029,
+        34.0876999999964
+      ]
+    },
+    {
+      "rustMs": 484.48250000000553,
+      "originalMs": 640.2972000000009,
+      "rustToolMs": [
+        392.79769999999553,
+        32.008999999998196
+      ],
+      "originalToolMs": [
+        406.1247000000003,
+        33.95599999999831
+      ]
+    },
+    {
+      "rustMs": 486.29500000000553,
+      "originalMs": 644.8438999999998,
+      "rustToolMs": [
+        400.0439000000042,
+        30.072900000006484
+      ],
+      "originalToolMs": [
+        412.4375,
+        34.10070000000269
+      ]
+    },
+    {
+      "rustMs": 490.2846999999965,
+      "originalMs": 648.5332000000053,
+      "rustToolMs": [
+        399.9531999999963,
+        34.2980000000025
+      ],
+      "originalToolMs": [
+        414.9369999999981,
+        34.04679999999644
+      ]
+    },
+    {
+      "rustMs": 484.9186999999947,
+      "originalMs": 639.392200000002,
+      "rustToolMs": [
+        397.2421000000031,
+        30.045500000000175
+      ],
+      "originalToolMs": [
+        409.1061999999947,
+        34.07250000000204
+      ]
+    }
+  ],
+  "summary": {
+    "rust": {
+      "exitMs": {
+        "p50": 484.80979999999545,
+        "p95": 490.2846999999965
+      },
+      "globMs": {
+        "p50": 397.2421000000031,
+        "p95": 402.26430000000255
+      },
+      "grepMs": {
+        "p50": 30.08220000000074,
+        "p95": 34.0679999999993
+      }
+    },
+    "original": {
+      "exitMs": {
+        "p50": 645.0216999999975,
+        "p95": 649.3886999999995
+      },
+      "globMs": {
+        "p50": 411.64979999999923,
+        "p95": 415.3624999999993
+      },
+      "grepMs": {
+        "p50": 34.039600000000064,
+        "p95": 34.091999999996915
+      }
+    }
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "3b8064966b230c9779b95dafcff87f7a7db20633760e73dfe55d550cded80f7f",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "workload": "Fresh CLI processes, the same filesystem skill fixtures and a fixed localhost Messages response. Both profiles disable session-title-llm, agent-instructions and the separate sandbox skill provider.",
+  "trials": 1,
+  "warmups": 0,
+  "schemaCatalogAndBodyEqualToHeadless": true,
+  "gestureAndModelPolicyVerified": true,
+  "customAndBundledRootsValidated": true,
+  "updatesAndPriorityFallback": true,
+  "errorsValidated": true,
+  "originalReadsAndResumesCatalog": true,
+  "largeBodyPaged": true,
+  "junctionConfined": true,
+  "emptyStartsNoNode": true,
+  "cancellationBeforeHttp": true,
+  "summaries": {
+    "call": {
+      "rust": {
+        "totalMs": {
+          "p50": 408.4953000000023,
+          "p95": 408.4953000000023
+        },
+        "firstMs": {
+          "p50": 341.52880000000005,
+          "p95": 341.52880000000005
+        }
+      },
+      "headless": {
+        "totalMs": {
+          "p50": 7700.875699999997,
+          "p95": 7700.875699999997
+        },
+        "firstMs": {
+          "p50": 7463.886899999998,
+          "p95": 7463.886899999998
+        }
+      }
+    },
+    "empty": {
+      "enabled": {
+        "totalMs": {
+          "p50": 79.98939999999857,
+          "p95": 79.98939999999857
+        },
+        "firstMs": {
+          "p50": 65.5737999999983,
+          "p95": 65.5737999999983
+        }
+      },
+      "disabled": {
+        "totalMs": {
+          "p50": 75.67020000000048,
+          "p95": 75.67020000000048
+        },
+        "firstMs": {
+          "p50": 60.38259999999718,
+          "p95": 60.38259999999718
+        }
+      }
+    }
+  },
+  "samples": {
+    "call": [
+      {
+        "rust": {
+          "totalMs": 408.4953000000023,
+          "firstMs": 341.52880000000005,
+          "workers": 1
+        },
+        "headless": {
+          "totalMs": 7700.875699999997,
+          "firstMs": 7463.886899999998
+        }
+      }
+    ],
+    "empty": [
+      {
+        "enabled": {
+          "totalMs": 79.98939999999857,
+          "firstMs": 65.5737999999983,
+          "workers": 0
+        },
+        "disabled": {
+          "totalMs": 75.67020000000048,
+          "firstMs": 60.38259999999718,
+          "workers": 0
+        }
+      }
+    ]
+  }
+}

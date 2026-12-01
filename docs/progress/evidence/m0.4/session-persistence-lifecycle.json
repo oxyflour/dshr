@@ -1,0 +1,39 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cases": [
+    {
+      "mode": "zstd",
+      "pendingHeaderRevisionMatches": true,
+      "pendingNoDiskOrCrossProcessVisibility": true,
+      "duplicateAndSequenceGapRejected": true,
+      "backendFlushMaterializesPending": true,
+      "backendFlushAttemptsEveryWriter": true,
+      "durableFirstBatchAndEmptyFlush": true,
+      "pendingCloseDiscards": true,
+      "nodeFirstWriteProtected": true,
+      "nativeFirstWriteProtected": true,
+      "nativeAppendInvalidatesReadSnapshot": true,
+      "failedPublicationPreservesBytesAndRetries": true,
+      "cordisDisposeRevokesServiceAndLeases": true,
+      "originalReopensAndAppendsAfterNative": true
+    },
+    {
+      "mode": "none",
+      "pendingHeaderRevisionMatches": true,
+      "pendingNoDiskOrCrossProcessVisibility": true,
+      "duplicateAndSequenceGapRejected": true,
+      "backendFlushMaterializesPending": true,
+      "backendFlushAttemptsEveryWriter": true,
+      "durableFirstBatchAndEmptyFlush": true,
+      "pendingCloseDiscards": true,
+      "nodeFirstWriteProtected": true,
+      "nativeFirstWriteProtected": true,
+      "nativeAppendInvalidatesReadSnapshot": true,
+      "failedPublicationPreservesBytesAndRetries": true,
+      "cordisDisposeRevokesServiceAndLeases": true,
+      "originalReopensAndAppendsAfterNative": true
+    }
+  ]
+}

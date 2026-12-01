@@ -1,0 +1,11 @@
+{
+  "cliSha256": "0387588abe20551aaaf9ff992e7605750c1f78d908d8312cea7c5bc5e29be31f",
+  "rebuiltCliSha256": "a6961e8bd680dc804fb1270c12c23dd0ef5581f32c2bed52edf47f8c321a7f9f",
+  "sizeBytes": 9181696,
+  "exactOutsideLinkerMetadata": true,
+  "excludedPeFields": [
+    "COFF timestamp",
+    "debug directory timestamps",
+    "CodeView PDB GUID"
+  ]
+}

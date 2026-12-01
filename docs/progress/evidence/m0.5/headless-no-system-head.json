@@ -1,0 +1,11 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "route": "official Headless --session-id bench on a copy of a 1,000-turn v4 fixture with no system/message",
+  "seedEvents": 6000,
+  "seedReopenedWithOriginalPersistence": true,
+  "seedHasProtectedSystemHead": false,
+  "originalReadbackAfterHeadless": "system/message requires a protected first surface head",
+  "rustReadbackAfterHeadless": "dshr: system message requires a protected surface head"
+}

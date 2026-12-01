@@ -1,0 +1,197 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "8fbf2ff9a7026093414435e57a6bafef38c3017df1cd165c925907834af7f03c",
+  "controlCliSha256": "543582ab578b91ace8a039244b78d3591f6988f7f14f5fe21dd0c02963ee2cef",
+  "trials": 1,
+  "warmups": 0,
+  "initialBytesAndSourceMatchOriginal": true,
+  "resumeNoDuplicate": true,
+  "replacesAndRemoves": true,
+  "nestedInstructionsFollowAuthorizedToolResult": true,
+  "changedWorkingDirectoryReconciled": true,
+  "authorizedWriteReconciledInSameTurn": true,
+  "exportedHistoryReturnsFromHeadless": true,
+  "junctionCannotReadOutsideProject": true,
+  "profileDisableStartsNoNode": true,
+  "emptyProfileStartsNoNode": true,
+  "sourceSizeLimitHonored": true,
+  "baselineBudgetChangeReplacesInstructions": true,
+  "nativeModelRequestCancellation": true,
+  "nativeInstructionsWithEmptyPath": true,
+  "nodeFallbackRequestMatchesNative": true,
+  "constrainedBudgetFallsBack": true,
+  "unicodeAndReminderEscapingMatchDsh": true,
+  "multipleToolResultsFallBack": true,
+  "summaries": {
+    "instructions": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 105.05559999999969,
+          "p95": 105.05559999999969
+        },
+        "firstRequestMs": {
+          "p50": 85.08740000000034,
+          "p95": 85.08740000000034
+        }
+      },
+      "headless": {
+        "elapsedMs": {
+          "p50": 8595.835400000004,
+          "p95": 8595.835400000004
+        },
+        "firstRequestMs": {
+          "p50": 8455.3874,
+          "p95": 8455.3874
+        }
+      }
+    },
+    "backend": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 111.19129999999859,
+          "p95": 111.19129999999859
+        },
+        "firstRequestMs": {
+          "p50": 92.16839999999502,
+          "p95": 92.16839999999502
+        }
+      },
+      "dsh": {
+        "elapsedMs": {
+          "p50": 249.13100000000122,
+          "p95": 249.13100000000122
+        },
+        "firstRequestMs": {
+          "p50": 211.82160000000295,
+          "p95": 211.82160000000295
+        }
+      }
+    },
+    "empty": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 95.60169999999925,
+          "p95": 95.60169999999925
+        },
+        "firstRequestMs": {
+          "p50": 75.36409999999887,
+          "p95": 75.36409999999887
+        }
+      },
+      "control": {
+        "elapsedMs": {
+          "p50": 108.7213000000047,
+          "p95": 108.7213000000047
+        },
+        "firstRequestMs": {
+          "p50": 85.48820000000705,
+          "p95": 85.48820000000705
+        }
+      }
+    }
+  },
+  "samples": {
+    "instructions": [
+      {
+        "rust": {
+          "elapsedMs": 105.05559999999969,
+          "firstRequestMs": 85.08740000000034,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 30878,
+            "peakCommitBytes": 7553024,
+            "processes": 2,
+            "readBytes": 42379,
+            "userCpuMs": 62.5,
+            "writeBytes": 2367
+          }
+        },
+        "headless": {
+          "elapsedMs": 8595.835400000004,
+          "firstRequestMs": 8455.3874,
+          "tree": {
+            "kernelCpuMs": 3968.75,
+            "otherBytes": 4377022,
+            "peakCommitBytes": 385474560,
+            "processes": 2,
+            "readBytes": 35258250,
+            "userCpuMs": 3859.375,
+            "writeBytes": 78240
+          }
+        }
+      }
+    ],
+    "backend": [
+      {
+        "rust": {
+          "elapsedMs": 111.19129999999859,
+          "firstRequestMs": 92.16839999999502,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 28570,
+            "peakCommitBytes": 7434240,
+            "processes": 2,
+            "readBytes": 42370,
+            "userCpuMs": 46.875,
+            "writeBytes": 2359
+          }
+        },
+        "dsh": {
+          "elapsedMs": 249.13100000000122,
+          "firstRequestMs": 211.82160000000295,
+          "workers": 1,
+          "tree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 54812,
+            "peakCommitBytes": 37142528,
+            "processes": 3,
+            "readBytes": 445431,
+            "userCpuMs": 93.75,
+            "writeBytes": 10541
+          }
+        }
+      }
+    ],
+    "empty": [
+      {
+        "rust": {
+          "elapsedMs": 95.60169999999925,
+          "firstRequestMs": 75.36409999999887,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 13858,
+            "peakCommitBytes": 7507968,
+            "processes": 2,
+            "readBytes": 41816,
+            "userCpuMs": 15.625,
+            "writeBytes": 1747
+          }
+        },
+        "control": {
+          "elapsedMs": 108.7213000000047,
+          "firstRequestMs": 85.48820000000705,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 12084,
+            "peakCommitBytes": 7344128,
+            "processes": 2,
+            "readBytes": 50031,
+            "userCpuMs": 31.25,
+            "writeBytes": 1033
+          }
+        }
+      }
+    ]
+  }
+}

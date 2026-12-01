@@ -1,0 +1,9 @@
+{
+  "cliSha256": "236544a1c3c9656b48be3a29849d6999b5d902595600003fd405f8816a2b8073",
+  "model": "deepseek-flash",
+  "usesEmptyPath": true,
+  "responseMatchesSystemPrompt": true,
+  "systemHeadAndRuntimeSnapshotUniqueAfterResume": true,
+  "workers": 0,
+  "wallMs": 617
+}

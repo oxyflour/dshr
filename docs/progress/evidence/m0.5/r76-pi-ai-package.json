@@ -1,0 +1,64 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "62BF6E268D0D59C89CF5FA57C2E13B638F7204AEE410341B4B103C64EA3F1E91",
+  "scope": "Headless with the original pi-ai OpenAI Completions adapter and a fixed loopback provider",
+  "syntheticCredentialsAndLoopbackOnly": true,
+  "requestCredentialSanitized": true,
+  "workerCount": 1,
+  "toolRoundTripAndUsage": true,
+  "originalV4Readback": true,
+  "cancelledStreamClosed": true,
+  "missingCredentialMadeNoRequest": true,
+  "managedCredentialWithoutEnvironment": true,
+  "originalToRust": true,
+  "rustToOriginal": true,
+  "warmups": 2,
+  "samples": [
+    {
+      "candidateMs": 1113.4003000000012,
+      "officialMs": 7720.379000000001
+    },
+    {
+      "officialMs": 7724.7936000000045,
+      "candidateMs": 985.8035999999993
+    },
+    {
+      "candidateMs": 1131.8254000000015,
+      "officialMs": 7828.3799
+    },
+    {
+      "officialMs": 7544.628199999999,
+      "candidateMs": 916.2116999999998
+    },
+    {
+      "candidateMs": 1052.234500000006,
+      "officialMs": 7773.12950000001
+    },
+    {
+      "officialMs": 7460.059999999998,
+      "candidateMs": 1223.511200000008
+    },
+    {
+      "candidateMs": 957.4948000000004,
+      "officialMs": 8075.303100000005
+    },
+    {
+      "officialMs": 8267.957599999994,
+      "candidateMs": 1132.0935999999929
+    },
+    {
+      "candidateMs": 944.0537999999942,
+      "officialMs": 7804.590800000005
+    },
+    {
+      "officialMs": 7487.9715,
+      "candidateMs": 893.6562999999878
+    },
+    {
+      "candidateMs": 963.8858999999939,
+      "officialMs": 7845.163400000005
+    }
+  ]
+}

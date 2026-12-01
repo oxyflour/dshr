@@ -1,0 +1,32 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "E45C0221FEC655296D3C31DD41B302EF71DBB1194836C223CC9BD011DFAAA9A6",
+  "timerPackageVersion": "1.2.0",
+  "scenarios": [
+    "official-plugin-and-bundle-list-parity",
+    "protected-and-unknown-entry",
+    "default-restart-and-two-way-profile-readback",
+    "local-bundle-toggle-retains-installation",
+    "explicit-hmr-applies-and-higher-layer-overrides",
+    "timer-fired-and-released-with-worker"
+  ],
+  "typert": {
+    "packages": {
+      "dsh-typert-registry": "0.2.2-rc.5",
+      "dsh-typert-loader": "0.2.2-rc.5",
+      "dsh-api-gateway": "0.2.2-rc.5",
+      "dsh-api-remote-access": "0.2.2-rc.5"
+    },
+    "identicalOfficialAndWorkerChecks": true,
+    "fixtureUnloadedByBoth": true,
+    "autoDiscoveredManagerHostManifest": true,
+    "schemaRegisterAndRelease": true,
+    "ownerRpcMatchesService": true,
+    "unexpectedArgumentsRejected": true,
+    "guestDenied": true,
+    "ownerAccessStreamCancelled": true
+  },
+  "fixtureActivations": 12
+}

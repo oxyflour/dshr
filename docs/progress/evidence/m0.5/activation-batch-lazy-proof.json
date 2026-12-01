@@ -1,0 +1,102 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "trials": 1,
+  "warmups": 2,
+  "binaries": {
+    "eager": "44b05fc7e37e7084d3379c85bfaf3415b5cfd4c9fc5da9322245a13807bac694",
+    "deferred": "cc104354d0c51c4aadd3b46466b78f9822399eb270f3c8c84c132dbf42fe91d3"
+  },
+  "scenarios": {
+    "unused": {
+      "eager": {
+        "samples": [
+          {
+            "elapsedMs": 479.8704000000007,
+            "turnMs": 439,
+            "workers": 1
+          }
+        ],
+        "elapsedMs": {
+          "p50": 479.8704000000007,
+          "p95": 479.8704000000007
+        },
+        "turnMs": {
+          "p50": 439,
+          "p95": 439
+        }
+      },
+      "deferred": {
+        "samples": [
+          {
+            "elapsedMs": 53.468800000000556,
+            "turnMs": 30,
+            "workers": 0
+          }
+        ],
+        "elapsedMs": {
+          "p50": 53.468800000000556,
+          "p95": 53.468800000000556
+        },
+        "turnMs": {
+          "p50": 30,
+          "p95": 30
+        }
+      }
+    },
+    "called": {
+      "eager": {
+        "samples": [
+          {
+            "elapsedMs": 485.2647999999999,
+            "turnMs": 418,
+            "toolMs": 15,
+            "workers": 1
+          }
+        ],
+        "elapsedMs": {
+          "p50": 485.2647999999999,
+          "p95": 485.2647999999999
+        },
+        "turnMs": {
+          "p50": 418,
+          "p95": 418
+        },
+        "toolMs": {
+          "p50": 15,
+          "p95": 15
+        }
+      },
+      "deferred": {
+        "samples": [
+          {
+            "elapsedMs": 469.8233,
+            "turnMs": 36,
+            "toolMs": 383,
+            "workers": 1
+          }
+        ],
+        "elapsedMs": {
+          "p50": 469.8233,
+          "p95": 469.8233
+        },
+        "turnMs": {
+          "p50": 36,
+          "p95": 36
+        },
+        "toolMs": {
+          "p50": 383,
+          "p95": 383
+        }
+      }
+    }
+  },
+  "deniedBeforeNodeStarts": true,
+  "singleInProgressSchemaVerifiedOnActivation": true,
+  "customMountStillEager": true,
+  "resultsAndWritesEqual": true
+}

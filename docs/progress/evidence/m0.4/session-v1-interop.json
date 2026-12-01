@@ -1,0 +1,147 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "platform": "win32",
+  "node": "v24.14.0",
+  "sourceVersion": 1,
+  "results": [
+    {
+      "mode": "none",
+      "physicalRows": 26,
+      "sourceEvents": 29,
+      "migratedEvents": 18,
+      "afterResumeEvents": 29,
+      "continuedTurn": 2,
+      "seededChildCut": 17,
+      "attemptsFolded": true,
+      "inheritedMarkerStored": false,
+      "originalParity": true,
+      "originalBytesRetained": true,
+      "terminalParity": [
+        "interrupted",
+        "max-tokens"
+      ],
+      "refusals": [
+        "cut",
+        "partial",
+        "chunk-ref",
+        "content",
+        "usage",
+        "replay"
+      ]
+    },
+    {
+      "mode": "zstd",
+      "physicalRows": 26,
+      "sourceEvents": 29,
+      "migratedEvents": 18,
+      "afterResumeEvents": 29,
+      "continuedTurn": 2,
+      "seededChildCut": 17,
+      "attemptsFolded": true,
+      "inheritedMarkerStored": true,
+      "originalParity": true,
+      "originalBytesRetained": true,
+      "terminalParity": [
+        "interrupted",
+        "max-tokens"
+      ],
+      "refusals": [
+        "cut",
+        "partial",
+        "chunk-ref",
+        "content",
+        "usage",
+        "replay"
+      ]
+    }
+  ],
+  "benchmarkScope": "cold process launch to exit, migration and file publication",
+  "benchmarks": [
+    {
+      "mode": "none",
+      "cases": 12,
+      "sourceEvents": 29,
+      "samplesMs": {
+        "rust": [
+          32.522899999999936,
+          32.81469999999945,
+          33.54920000000038,
+          32.50550000000021,
+          33.38850000000002,
+          34.09430000000066,
+          31.620499999999993,
+          33.77340000000004,
+          33.030400000000554,
+          32.32470000000012,
+          35.203199999999924,
+          33.237199999999575
+        ],
+        "officialNode": [
+          399.317,
+          398.37969999999996,
+          392.5039999999999,
+          405.9319999999998,
+          392.5736000000006,
+          395.2635,
+          409.7533000000003,
+          417.1234000000004,
+          390.23030000000017,
+          408.27949999999964,
+          423.5470999999998,
+          405.3734000000004
+        ]
+      },
+      "summary": {
+        "rust": {
+          "median": 33.133800000000065
+        },
+        "officialNode": {
+          "median": 402.3452000000002
+        }
+      }
+    },
+    {
+      "mode": "zstd",
+      "cases": 12,
+      "sourceEvents": 29,
+      "samplesMs": {
+        "rust": [
+          33.74039999999877,
+          35.17330000000038,
+          33.87039999999979,
+          31.993000000000393,
+          33.87409999999909,
+          35.574500000000626,
+          33.59059999999954,
+          38.08020000000033,
+          34.842899999999645,
+          34.392000000001644,
+          32.246399999999994,
+          33.67100000000028
+        ],
+        "officialNode": [
+          419.02510000000075,
+          403.22229999999945,
+          405.5082000000002,
+          404.09729999999945,
+          412.9475000000002,
+          477.0553,
+          397.08250000000044,
+          418.40619999999944,
+          400.5555000000004,
+          413.1426999999985,
+          402.47569999999905,
+          413.2469999999994
+        ]
+      },
+      "summary": {
+        "rust": {
+          "median": 33.87224999999944
+        },
+        "officialNode": {
+          "median": 409.2278500000002
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "d1ec579e27e07c668d8e0753811c0c322b68c7a4949d1e8479556ded85c25987",
+  "cases": [
+    {
+      "name": "official-headless-default",
+      "exitCode": 1,
+      "reason": "dsh: permission: unknown preset \"auto\" (known: read-only, workspace-write, danger-full-access)",
+      "modelRequests": 0,
+      "fileUnchanged": true
+    },
+    {
+      "name": "dshr",
+      "exitCode": 1,
+      "reason": "dshr: unknown permission preset \"auto\"",
+      "modelRequests": 0,
+      "fileUnchanged": true
+    }
+  ]
+}

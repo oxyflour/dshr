@@ -1,0 +1,110 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "59cae32cc63e405621bcdcd42e4306dea8c7b520075353d74264ba665921388f",
+  "stockSubagent": {
+    "separateUnseededChild": true,
+    "sameModelWithoutParentPrompt": true,
+    "startReceipt": "started subagent check-child",
+    "parentWaitsAfterFirstTurn": true,
+    "noticeSource": {
+      "kind": "subagent-settled",
+      "form": "notice",
+      "summary": "Background subagent check-child finished and will do no further work unless you send it more.",
+      "stopReason": "completed",
+      "senderSessionId": "b6393a81-5e63-4ffb-abb7-1794780f2659"
+    },
+    "counts": {
+      "parent": 3,
+      "child": 1
+    },
+    "parentLogEvents": 34,
+    "childLogEvents": 18,
+    "firstChildRequestAfterParentToolResponseMs": 102.86319999999978,
+    "activeParent": {
+      "requests": 3,
+      "nextStepNotice": true,
+      "sameTurn": true,
+      "firstChildRequestAfterParentToolResponseMs": 88.11620000000039
+    }
+  },
+  "resumed": {
+    "original": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-CVTmAB\\original-resumes-sessions",
+      "elapsedMs": 7256.7189,
+      "requests": [
+        {
+          "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+          "bytes": 59604,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Persisted next-turn user input.",
+          "bytes": 35903,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input."
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Make the new user request last.",
+          "bytes": 36082,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input.",
+            "Make the new user request last."
+          ],
+          "stepNoteBeforeChild": true
+        }
+      ]
+    },
+    "native": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-CVTmAB\\rust-resumes-sessions",
+      "elapsedMs": 83.5811999999969,
+      "requests": [
+        {
+          "input": "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+          "bytes": 6768,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文"
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Persisted next-turn user input.",
+          "bytes": 6926,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input."
+          ],
+          "stepNoteBeforeChild": true
+        },
+        {
+          "input": "Make the new user request last.",
+          "bytes": 7086,
+          "context": [
+            "CHILD_FINISHED_WITH_THE_FIXTURE_中文",
+            "Persisted next-turn user input.",
+            "Make the new user request last."
+          ],
+          "stepNoteBeforeChild": true
+        }
+      ]
+    },
+    "sameInputOrder": true,
+    "nextStepBeforeOriginalNotice": true,
+    "stockAdoptsRust": true,
+    "failurePreservedUnclaimed": true,
+    "cancellationDiscardedUnclaimed": true,
+    "originalNoticePreserved": true
+  }
+}

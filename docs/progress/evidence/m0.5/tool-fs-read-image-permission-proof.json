@@ -1,0 +1,288 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "1246ec1dbfdd61d74a6b6ea547e4940c5af95139896c0e0d1ed43791f4687f11",
+  "cases": [
+    {
+      "label": "named-default",
+      "backend": "rust",
+      "variant": "pinned",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "before",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "z-locked"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "read-only"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "never"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "same-knobs-different-name",
+      "backend": "rust",
+      "preset": "a-locked",
+      "variant": "pinned",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "before",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "a-locked"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "resume-with-changed-default",
+      "backend": "rust",
+      "variant": "changed",
+      "allowed": false,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "before",
+      "refusal": [
+        {
+          "type": "text",
+          "text": "Error: [sandbox: file access denied under read-only mode]"
+        }
+      ],
+      "historyPrefixPreserved": true,
+      "permissionEvents": [],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "switch-to-write",
+      "backend": "rust",
+      "preset": "quiet-write",
+      "variant": "changed",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "switch-to-write",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "quiet-write"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "workspace-write"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "permission-then-policy-override",
+      "backend": "rust",
+      "preset": "a-review",
+      "policy": "never",
+      "variant": "pinned",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "permission-then-policy-override",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "a-review"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "ask"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "never"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "preserve-on-original-readback",
+      "variant": "pinned",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "preserve-on-original-readback",
+      "historyPrefixPreserved": true,
+      "permissionEvents": []
+    },
+    {
+      "label": "infer-first-configured-alias",
+      "backend": "rust",
+      "variant": "inferred",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "infer-first-configured-alias",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "z-review"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "workspace-write"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "ask"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "reselect-effective-name",
+      "backend": "rust",
+      "preset": "z-review",
+      "variant": "inferred",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "reselect-effective-name",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "fresh-explicit-after-default",
+      "backend": "rust",
+      "preset": "quiet-write",
+      "variant": "pinned",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "fresh-explicit-after-default",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "z-locked"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "read-only"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "never"
+          }
+        },
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "quiet-write"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "workspace-write"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    },
+    {
+      "label": "ordered-index-keys-from-yaml-alias",
+      "backend": "rust",
+      "variant": "numbered",
+      "allowed": true,
+      "tool": "write",
+      "toolAdvertised": true,
+      "requestCount": 2,
+      "finalContent": "ordered-index-keys-from-yaml-alias",
+      "historyPrefixPreserved": true,
+      "permissionEvents": [
+        {
+          "type": "permission/preset",
+          "data": {
+            "preset": "2"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "data": {
+            "mode": "workspace-write"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "data": {
+            "policy": "ask"
+          }
+        }
+      ],
+      "nodeWorkers": 0
+    }
+  ]
+}

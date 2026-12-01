@@ -1,0 +1,28 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "A3E984E24A61AA96301A4517DBE2CA888DAE6A5DCAAE091A2955572CB9EDB9CE",
+  "packages": [
+    "dsh-authorization",
+    "dsh-credentials-local",
+    "dsh-deepseek-account",
+    "dsh-llm-deepseek-account",
+    "dsh-llm-pi-ai"
+  ],
+  "scope": "profile-admin-worker",
+  "syntheticCredentialsAndLoopbackOnly": true,
+  "identicalOfficialAndWorkerChecks": true,
+  "results": {
+    "authorizationCancelAndCommit": true,
+    "piAiRotatedWithoutReload": true,
+    "accountOriginAndRedaction": true,
+    "account401ClearedStoredGrant": true,
+    "reopenedAndRemoved": true,
+    "requests": {
+      "catalog": 1,
+      "account": 2,
+      "pi": 2
+    }
+  }
+}

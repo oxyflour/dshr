@@ -1,0 +1,367 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "7568cfcbc5317686e00f19a13592fd08ffa0b397d09f57e2565cfce26362119c",
+  "fixture": {
+    "width": 640,
+    "height": 480,
+    "mediaType": "image/png",
+    "bytes": 923793
+  },
+  "wire": {
+    "inline": 1232441,
+    "files": 712
+  },
+  "verified": {
+    "nativeUpload": true,
+    "explicitV1RootReuse": true,
+    "twoWayOriginalCacheInteroperability": true,
+    "restartReusesFileId": true,
+    "toolResultImages": true,
+    "nodeProjection": true,
+    "uploadFailureFallsBackInline": true,
+    "staleIdRefreshesOnce": true,
+    "keyAndEndpointScoped": true,
+    "textUsesNoFiles": true,
+    "credentialsAbsentFromIndex": true,
+    "combinedBetas": true,
+    "boundedStaleRetries": true,
+    "concurrentWinnerAndDuplicateCleanup": true,
+    "unknownIndexPreserved": true,
+    "refreshMarginTriggersUploadBeforeMessages": true
+  },
+  "benchmark": {
+    "warmups": 2,
+    "trials": 21,
+    "samples": [
+      {
+        "official": {
+          "totalMs": 7273.083500000001,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 247.16769999999815,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 209.23519999999553,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 183.42379999999685,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 239.12770000000455,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7260.423699999999,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7951.291499999999,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 192.6895000000004,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 207.26380000000063,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 120.83250000000407,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 242.00690000000031,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7398.652699999999,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7726.749100000001,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 257.69740000000456,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 181.9146999999939,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 194.35119999999006,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 270.89770000000135,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7583.1791000000085,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7370.476899999994,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 209.41310000000522,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 222.2280000000028,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 205.56990000000224,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 186.03319999999076,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7262.7629000000015,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7274.498000000007,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 105.32829999999376,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 195.5899000000063,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 222.02300000000105,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 172.65729999999166,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7265.694199999998,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7401.678599999999,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 238.24739999999292,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 218.05419999999867,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 115.25299999999697,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 271.1183999999921,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7236.9715,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7406.2311000000045,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 241.35570000001462,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 193.95530000000144,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 67.28119999999763,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 271.1244000000006,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7458.580799999996,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7372.165000000008,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 179.74220000000787,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 264.4228000000003,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 146.27610000001732,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 159.8534000000218,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 8144.833699999988,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7308.138999999996,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 289.96689999999944,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 268.54979999997886,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 180.51189999998314,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 232.88279999999213,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7354.060500000021,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7385.570599999977,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 214.4890000000014,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 196.17539999997825,
+          "requestBytes": 6934
+        }
+      },
+      {
+        "files": {
+          "totalMs": 262.71790000001783,
+          "requestBytes": 6934
+        },
+        "inline": {
+          "totalMs": 130.49669999998878,
+          "requestBytes": 1238662
+        },
+        "official": {
+          "totalMs": 7413.2688999999955,
+          "requestBytes": 65287
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7857.548299999995,
+          "requestBytes": 65287
+        },
+        "inline": {
+          "totalMs": 235.6984999999986,
+          "requestBytes": 1238662
+        },
+        "files": {
+          "totalMs": 205.88889999999083,
+          "requestBytes": 6934
+        }
+      }
+    ],
+    "summary": {
+      "official": {
+        "totalMs": {
+          "p50": 7385.570599999977,
+          "p95": 7951.291499999999
+        },
+        "requestBytes": {
+          "p50": 65287,
+          "p95": 65287
+        }
+      },
+      "inline": {
+        "totalMs": {
+          "p50": 235.6984999999986,
+          "p95": 271.1244000000006
+        },
+        "requestBytes": {
+          "p50": 1238662,
+          "p95": 1238662
+        }
+      },
+      "files": {
+        "totalMs": {
+          "p50": 196.17539999997825,
+          "p95": 264.4228000000003
+        },
+        "requestBytes": {
+          "p50": 6934,
+          "p95": 6934
+        }
+      }
+    }
+  }
+}

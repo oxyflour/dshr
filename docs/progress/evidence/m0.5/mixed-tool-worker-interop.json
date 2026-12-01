@@ -1,0 +1,993 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "trials": 21,
+  "warmups": 2,
+  "binaries": {
+    "separate": "39157366b3136740839422fd293c14b0afe9610e1ced7fa1b346e0390409f5dd",
+    "shared": "7dff12d5b6dc4739eb7b9c25e37318830942b2f671f66f4c1833129111c22ccc"
+  },
+  "scope": "same DSHR profile and original read/todo_write packages, fresh process and session each time",
+  "originalPersistenceReadback": true,
+  "bothToolOrdersChecked": true,
+  "resultsAndMetadataEqual": true,
+  "bothGroupsRecoverAfterSharedWorkerExit": true,
+  "scenarios": {
+    "fileFirst": {
+      "separate": {
+        "samples": [
+          {
+            "elapsedMs": 1329.6505000000002,
+            "firstToolMs": 384,
+            "otherGroupFirstToolMs": 705,
+            "peakCommitMiB": 86.5078125,
+            "cpuMs": 1140.625,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 852.9540999999999,
+            "firstToolMs": 243,
+            "otherGroupFirstToolMs": 408,
+            "peakCommitMiB": 78.82421875,
+            "cpuMs": 828.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 906.1151,
+            "firstToolMs": 228,
+            "otherGroupFirstToolMs": 369,
+            "peakCommitMiB": 87.46484375,
+            "cpuMs": 765.625,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 932.3006999999998,
+            "firstToolMs": 260,
+            "otherGroupFirstToolMs": 399,
+            "peakCommitMiB": 77.93359375,
+            "cpuMs": 843.75,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 931.6327000000001,
+            "firstToolMs": 226,
+            "otherGroupFirstToolMs": 536,
+            "peakCommitMiB": 78.1015625,
+            "cpuMs": 890.625,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1324.9033999999992,
+            "firstToolMs": 425,
+            "otherGroupFirstToolMs": 395,
+            "peakCommitMiB": 87.99609375,
+            "cpuMs": 1000,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 788.7527000000009,
+            "firstToolMs": 237,
+            "otherGroupFirstToolMs": 385,
+            "peakCommitMiB": 86.05078125,
+            "cpuMs": 656.25,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 990.5120999999999,
+            "firstToolMs": 229,
+            "otherGroupFirstToolMs": 500,
+            "peakCommitMiB": 88.078125,
+            "cpuMs": 937.5,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 760.7353000000003,
+            "firstToolMs": 227,
+            "otherGroupFirstToolMs": 367,
+            "peakCommitMiB": 78.8828125,
+            "cpuMs": 703.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1061.9552000000003,
+            "firstToolMs": 232,
+            "otherGroupFirstToolMs": 510,
+            "peakCommitMiB": 86.58203125,
+            "cpuMs": 921.875,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1335.298899999998,
+            "firstToolMs": 434,
+            "otherGroupFirstToolMs": 436,
+            "peakCommitMiB": 87.4765625,
+            "cpuMs": 1203.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1362.2078000000001,
+            "firstToolMs": 328,
+            "otherGroupFirstToolMs": 378,
+            "peakCommitMiB": 77.484375,
+            "cpuMs": 1140.625,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 993.1355000000003,
+            "firstToolMs": 270,
+            "otherGroupFirstToolMs": 376,
+            "peakCommitMiB": 79.1875,
+            "cpuMs": 875,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 843.2723000000005,
+            "firstToolMs": 244,
+            "otherGroupFirstToolMs": 389,
+            "peakCommitMiB": 79.6171875,
+            "cpuMs": 703.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 976.6840000000011,
+            "firstToolMs": 232,
+            "otherGroupFirstToolMs": 418,
+            "peakCommitMiB": 78.2734375,
+            "cpuMs": 906.25,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 813.9874999999956,
+            "firstToolMs": 247,
+            "otherGroupFirstToolMs": 378,
+            "peakCommitMiB": 87.5078125,
+            "cpuMs": 703.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1028.464,
+            "firstToolMs": 367,
+            "otherGroupFirstToolMs": 434,
+            "peakCommitMiB": 87.30078125,
+            "cpuMs": 875,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 863.7392000000036,
+            "firstToolMs": 243,
+            "otherGroupFirstToolMs": 439,
+            "peakCommitMiB": 78.24609375,
+            "cpuMs": 718.75,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 779.6428999999989,
+            "firstToolMs": 233,
+            "otherGroupFirstToolMs": 373,
+            "peakCommitMiB": 80.10546875,
+            "cpuMs": 671.875,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1112.7872999999963,
+            "firstToolMs": 315,
+            "otherGroupFirstToolMs": 394,
+            "peakCommitMiB": 86.99609375,
+            "cpuMs": 937.5,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1473.7028999999966,
+            "firstToolMs": 510,
+            "otherGroupFirstToolMs": 503,
+            "peakCommitMiB": 79.2109375,
+            "cpuMs": 1375,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          }
+        ],
+        "elapsedMs": {
+          "p50": 976.6840000000011,
+          "p95": 1362.2078000000001
+        },
+        "firstToolMs": {
+          "p50": 244,
+          "p95": 434
+        },
+        "otherGroupFirstToolMs": {
+          "p50": 399,
+          "p95": 536
+        },
+        "peakCommitMiB": {
+          "p50": 80.10546875,
+          "p95": 87.99609375
+        },
+        "cpuMs": {
+          "p50": 875,
+          "p95": 1203.125
+        },
+        "ipcFrames": {
+          "p50": 38,
+          "p95": 38
+        },
+        "processes": {
+          "p50": 4,
+          "p95": 4
+        }
+      },
+      "shared": {
+        "samples": [
+          {
+            "elapsedMs": 640.1559000000007,
+            "firstToolMs": 237,
+            "otherGroupFirstToolMs": 213,
+            "peakCommitMiB": 54.1484375,
+            "cpuMs": 484.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 596.4736000000003,
+            "firstToolMs": 234,
+            "otherGroupFirstToolMs": 212,
+            "peakCommitMiB": 55.09375,
+            "cpuMs": 562.5,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 634.8528000000006,
+            "firstToolMs": 234,
+            "otherGroupFirstToolMs": 225,
+            "peakCommitMiB": 54.625,
+            "cpuMs": 500,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 648.8653000000013,
+            "firstToolMs": 244,
+            "otherGroupFirstToolMs": 234,
+            "peakCommitMiB": 54.609375,
+            "cpuMs": 546.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 895.9588000000003,
+            "firstToolMs": 234,
+            "otherGroupFirstToolMs": 395,
+            "peakCommitMiB": 54.7265625,
+            "cpuMs": 828.125,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 825.2109,
+            "firstToolMs": 236,
+            "otherGroupFirstToolMs": 217,
+            "peakCommitMiB": 54.2421875,
+            "cpuMs": 625,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1272.1377999999986,
+            "firstToolMs": 333,
+            "otherGroupFirstToolMs": 685,
+            "peakCommitMiB": 54.0859375,
+            "cpuMs": 1046.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 944.9125999999997,
+            "firstToolMs": 355,
+            "otherGroupFirstToolMs": 311,
+            "peakCommitMiB": 54.9609375,
+            "cpuMs": 843.75,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1501.0218000000023,
+            "firstToolMs": 351,
+            "otherGroupFirstToolMs": 824,
+            "peakCommitMiB": 54.5078125,
+            "cpuMs": 1218.75,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1007.5316000000021,
+            "firstToolMs": 351,
+            "otherGroupFirstToolMs": 226,
+            "peakCommitMiB": 54.578125,
+            "cpuMs": 828.125,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1307.7681999999986,
+            "firstToolMs": 288,
+            "otherGroupFirstToolMs": 618,
+            "peakCommitMiB": 54.12109375,
+            "cpuMs": 1156.25,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1216.6211999999978,
+            "firstToolMs": 258,
+            "otherGroupFirstToolMs": 666,
+            "peakCommitMiB": 54.60546875,
+            "cpuMs": 1109.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 664.4395000000004,
+            "firstToolMs": 262,
+            "otherGroupFirstToolMs": 217,
+            "peakCommitMiB": 54.26171875,
+            "cpuMs": 578.125,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 802.5927999999985,
+            "firstToolMs": 316,
+            "otherGroupFirstToolMs": 218,
+            "peakCommitMiB": 54.28515625,
+            "cpuMs": 796.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 810.0974999999999,
+            "firstToolMs": 237,
+            "otherGroupFirstToolMs": 230,
+            "peakCommitMiB": 55.05859375,
+            "cpuMs": 656.25,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 731.5833000000057,
+            "firstToolMs": 318,
+            "otherGroupFirstToolMs": 211,
+            "peakCommitMiB": 54.62109375,
+            "cpuMs": 687.5,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1007.0917999999947,
+            "firstToolMs": 292,
+            "otherGroupFirstToolMs": 422,
+            "peakCommitMiB": 54.77734375,
+            "cpuMs": 875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 902.7420999999958,
+            "firstToolMs": 353,
+            "otherGroupFirstToolMs": 221,
+            "peakCommitMiB": 55.125,
+            "cpuMs": 781.25,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1611.1622999999963,
+            "firstToolMs": 287,
+            "otherGroupFirstToolMs": 1017,
+            "peakCommitMiB": 54.7890625,
+            "cpuMs": 1421.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 929.9809000000023,
+            "firstToolMs": 332,
+            "otherGroupFirstToolMs": 245,
+            "peakCommitMiB": 54.8984375,
+            "cpuMs": 703.125,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1275.1863000000012,
+            "firstToolMs": 411,
+            "otherGroupFirstToolMs": 589,
+            "peakCommitMiB": 54.3046875,
+            "cpuMs": 1109.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          }
+        ],
+        "elapsedMs": {
+          "p50": 902.7420999999958,
+          "p95": 1501.0218000000023
+        },
+        "firstToolMs": {
+          "p50": 288,
+          "p95": 355
+        },
+        "otherGroupFirstToolMs": {
+          "p50": 234,
+          "p95": 824
+        },
+        "peakCommitMiB": {
+          "p50": 54.609375,
+          "p95": 55.09375
+        },
+        "cpuMs": {
+          "p50": 796.875,
+          "p95": 1218.75
+        },
+        "ipcFrames": {
+          "p50": 40,
+          "p95": 40
+        },
+        "processes": {
+          "p50": 3,
+          "p95": 3
+        }
+      }
+    },
+    "todoFirst": {
+      "separate": {
+        "samples": [
+          {
+            "elapsedMs": 1234.4208999999973,
+            "firstToolMs": 718,
+            "otherGroupFirstToolMs": 224,
+            "peakCommitMiB": 86.51953125,
+            "cpuMs": 1187.5,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1032.0864999999976,
+            "firstToolMs": 443,
+            "otherGroupFirstToolMs": 315,
+            "peakCommitMiB": 87.12890625,
+            "cpuMs": 937.5,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 992.5726000000068,
+            "firstToolMs": 379,
+            "otherGroupFirstToolMs": 360,
+            "peakCommitMiB": 78.07421875,
+            "cpuMs": 812.5,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1111.809500000003,
+            "firstToolMs": 535,
+            "otherGroupFirstToolMs": 316,
+            "peakCommitMiB": 78.2109375,
+            "cpuMs": 968.75,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 767.4567000000025,
+            "firstToolMs": 369,
+            "otherGroupFirstToolMs": 224,
+            "peakCommitMiB": 78.3515625,
+            "cpuMs": 843.75,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1043.871699999996,
+            "firstToolMs": 386,
+            "otherGroupFirstToolMs": 328,
+            "peakCommitMiB": 79.4453125,
+            "cpuMs": 968.75,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 977.5767000000051,
+            "firstToolMs": 391,
+            "otherGroupFirstToolMs": 227,
+            "peakCommitMiB": 78.25390625,
+            "cpuMs": 796.875,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1330.033500000005,
+            "firstToolMs": 581,
+            "otherGroupFirstToolMs": 337,
+            "peakCommitMiB": 78.23046875,
+            "cpuMs": 1078.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1188.4936000000016,
+            "firstToolMs": 529,
+            "otherGroupFirstToolMs": 341,
+            "peakCommitMiB": 78.4921875,
+            "cpuMs": 1031.25,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1020.0593999999983,
+            "firstToolMs": 448,
+            "otherGroupFirstToolMs": 227,
+            "peakCommitMiB": 77.73046875,
+            "cpuMs": 921.875,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1193.1132999999973,
+            "firstToolMs": 433,
+            "otherGroupFirstToolMs": 315,
+            "peakCommitMiB": 77.84765625,
+            "cpuMs": 1093.75,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1058.7654000000039,
+            "firstToolMs": 434,
+            "otherGroupFirstToolMs": 229,
+            "peakCommitMiB": 86.6875,
+            "cpuMs": 859.375,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 803.9366999999911,
+            "firstToolMs": 379,
+            "otherGroupFirstToolMs": 229,
+            "peakCommitMiB": 87.19921875,
+            "cpuMs": 671.875,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 867.4296000000031,
+            "firstToolMs": 457,
+            "otherGroupFirstToolMs": 227,
+            "peakCommitMiB": 86.71484375,
+            "cpuMs": 828.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 956.2357999999949,
+            "firstToolMs": 400,
+            "otherGroupFirstToolMs": 352,
+            "peakCommitMiB": 87.8125,
+            "cpuMs": 859.375,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1177.1860000000015,
+            "firstToolMs": 511,
+            "otherGroupFirstToolMs": 367,
+            "peakCommitMiB": 88.69921875,
+            "cpuMs": 937.5,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1063.8600000000006,
+            "firstToolMs": 454,
+            "otherGroupFirstToolMs": 331,
+            "peakCommitMiB": 78.23046875,
+            "cpuMs": 953.125,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1135.824099999998,
+            "firstToolMs": 498,
+            "otherGroupFirstToolMs": 274,
+            "peakCommitMiB": 78.83984375,
+            "cpuMs": 984.375,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1104.0786999999982,
+            "firstToolMs": 630,
+            "otherGroupFirstToolMs": 285,
+            "peakCommitMiB": 88.01953125,
+            "cpuMs": 1031.25,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 1084.7357000000047,
+            "firstToolMs": 394,
+            "otherGroupFirstToolMs": 434,
+            "peakCommitMiB": 77.98046875,
+            "cpuMs": 1000,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          },
+          {
+            "elapsedMs": 989.9599000000017,
+            "firstToolMs": 463,
+            "otherGroupFirstToolMs": 328,
+            "peakCommitMiB": 87.82421875,
+            "cpuMs": 859.375,
+            "ipcFrames": 38,
+            "workers": 2,
+            "processes": 4
+          }
+        ],
+        "elapsedMs": {
+          "p50": 1058.7654000000039,
+          "p95": 1234.4208999999973
+        },
+        "firstToolMs": {
+          "p50": 448,
+          "p95": 630
+        },
+        "otherGroupFirstToolMs": {
+          "p50": 315,
+          "p95": 367
+        },
+        "peakCommitMiB": {
+          "p50": 78.83984375,
+          "p95": 88.01953125
+        },
+        "cpuMs": {
+          "p50": 937.5,
+          "p95": 1093.75
+        },
+        "ipcFrames": {
+          "p50": 38,
+          "p95": 38
+        },
+        "processes": {
+          "p50": 4,
+          "p95": 4
+        }
+      },
+      "shared": {
+        "samples": [
+          {
+            "elapsedMs": 707.3156000000017,
+            "firstToolMs": 382,
+            "otherGroupFirstToolMs": 96,
+            "peakCommitMiB": 54.359375,
+            "cpuMs": 609.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 632.3715000000011,
+            "firstToolMs": 383,
+            "otherGroupFirstToolMs": 73,
+            "peakCommitMiB": 53.6328125,
+            "cpuMs": 515.625,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 836.3758999999991,
+            "firstToolMs": 463,
+            "otherGroupFirstToolMs": 84,
+            "peakCommitMiB": 53.73046875,
+            "cpuMs": 687.5,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 992.844600000004,
+            "firstToolMs": 425,
+            "otherGroupFirstToolMs": 341,
+            "peakCommitMiB": 53.48828125,
+            "cpuMs": 796.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 750.3605000000025,
+            "firstToolMs": 484,
+            "otherGroupFirstToolMs": 72,
+            "peakCommitMiB": 53.01953125,
+            "cpuMs": 656.25,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 830.9006999999983,
+            "firstToolMs": 480,
+            "otherGroupFirstToolMs": 98,
+            "peakCommitMiB": 53.15234375,
+            "cpuMs": 562.5,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 969.9455000000016,
+            "firstToolMs": 381,
+            "otherGroupFirstToolMs": 378,
+            "peakCommitMiB": 54.578125,
+            "cpuMs": 906.25,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 747.7583999999988,
+            "firstToolMs": 381,
+            "otherGroupFirstToolMs": 72,
+            "peakCommitMiB": 53.84375,
+            "cpuMs": 671.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 625.3672999999981,
+            "firstToolMs": 374,
+            "otherGroupFirstToolMs": 73,
+            "peakCommitMiB": 54.4609375,
+            "cpuMs": 640.625,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 631.2751999999891,
+            "firstToolMs": 376,
+            "otherGroupFirstToolMs": 72,
+            "peakCommitMiB": 53.26953125,
+            "cpuMs": 437.5,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 870.2609999999986,
+            "firstToolMs": 396,
+            "otherGroupFirstToolMs": 212,
+            "peakCommitMiB": 53.66015625,
+            "cpuMs": 703.125,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1061.0521000000008,
+            "firstToolMs": 410,
+            "otherGroupFirstToolMs": 364,
+            "peakCommitMiB": 53.2734375,
+            "cpuMs": 890.625,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 763.1242999999959,
+            "firstToolMs": 386,
+            "otherGroupFirstToolMs": 72,
+            "peakCommitMiB": 53.8671875,
+            "cpuMs": 609.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 822.9351999999926,
+            "firstToolMs": 427,
+            "otherGroupFirstToolMs": 75,
+            "peakCommitMiB": 53.3046875,
+            "cpuMs": 750,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 625.6404000000039,
+            "firstToolMs": 384,
+            "otherGroupFirstToolMs": 73,
+            "peakCommitMiB": 53.42578125,
+            "cpuMs": 484.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 811.7118000000046,
+            "firstToolMs": 384,
+            "otherGroupFirstToolMs": 219,
+            "peakCommitMiB": 54.15625,
+            "cpuMs": 796.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1081.204700000002,
+            "firstToolMs": 530,
+            "otherGroupFirstToolMs": 326,
+            "peakCommitMiB": 54.60546875,
+            "cpuMs": 984.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 1237.5215000000026,
+            "firstToolMs": 415,
+            "otherGroupFirstToolMs": 395,
+            "peakCommitMiB": 53.75,
+            "cpuMs": 1000,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 870.804999999993,
+            "firstToolMs": 571,
+            "otherGroupFirstToolMs": 95,
+            "peakCommitMiB": 52.83203125,
+            "cpuMs": 734.375,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 910.7690999999904,
+            "firstToolMs": 495,
+            "otherGroupFirstToolMs": 94,
+            "peakCommitMiB": 53.40234375,
+            "cpuMs": 703.125,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          },
+          {
+            "elapsedMs": 981.8870000000024,
+            "firstToolMs": 639,
+            "otherGroupFirstToolMs": 178,
+            "peakCommitMiB": 53.48046875,
+            "cpuMs": 796.875,
+            "ipcFrames": 40,
+            "workers": 1,
+            "processes": 3
+          }
+        ],
+        "elapsedMs": {
+          "p50": 830.9006999999983,
+          "p95": 1081.204700000002
+        },
+        "firstToolMs": {
+          "p50": 410,
+          "p95": 571
+        },
+        "otherGroupFirstToolMs": {
+          "p50": 95,
+          "p95": 378
+        },
+        "peakCommitMiB": {
+          "p50": 53.6328125,
+          "p95": 54.578125
+        },
+        "cpuMs": {
+          "p50": 703.125,
+          "p95": 984.375
+        },
+        "ipcFrames": {
+          "p50": 40,
+          "p95": 40
+        },
+        "processes": {
+          "p50": 3,
+          "p95": 3
+        }
+      }
+    }
+  }
+}

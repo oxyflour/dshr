@@ -1,0 +1,17 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "A29355FB1430F6D930B609FD64E3D1704C5B979387E8A3B7DDC5D6080C2F2B77",
+  "persistence": "rust",
+  "liveNextStepReceipt": true,
+  "runningListMatchesRustChild": true,
+  "originalFormatCatalogAndReadback": true,
+  "coldRelayStartsNewTurnAndPreservesPrefix": true,
+  "noToolGrantGrowthOnResume": true,
+  "unrelatedTreeRejected": true,
+  "officialRunnerResumesRustChild": true,
+  "acceptedUnclaimedRelaySurvivedInterruptInOrder": true,
+  "targetedCancellationAndSameChildRestart": true,
+  "continuableForkPreservesInheritedHistory": true
+}

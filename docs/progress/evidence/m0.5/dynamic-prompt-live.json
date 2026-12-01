@@ -1,0 +1,12 @@
+{
+  "cliSha256": "2d8a8dc09c91aa5b79a0f2d0ddf1912adc2a5259573808df62424ac250f1c675",
+  "models": [
+    "deepseek-flash",
+    "deepseek-v4-pro"
+  ],
+  "usesEmptyPath": true,
+  "responseContainsCurrentSystemPromptCode": true,
+  "switchedLeadingPrompt": true,
+  "startsSeries": true,
+  "workers": 0
+}

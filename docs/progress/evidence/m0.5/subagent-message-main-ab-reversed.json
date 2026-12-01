@@ -1,0 +1,4837 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "9a870a21d7da86836a177ea0f82338ca071fd6450596aca41942b03d458f92f5",
+  "controlCliSha256": "7863fa840318e24ce484c835c8c76caf5da388e013e3b8838ec089415fab07ec",
+  "trials": 31,
+  "warmups": 2,
+  "fixedLoopbackModelAndServices": true,
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "plain": {
+      "control": {
+        "elapsedMs": {
+          "p50": 98.20709999999963,
+          "p95": 245.29719999999998
+        },
+        "firstRequestMs": {
+          "p50": 76.78530000000137,
+          "p95": 226.7561999999998
+        },
+        "firstCallMs": null,
+        "secondCallMs": null,
+        "firstUpstreamMs": null,
+        "workers": {
+          "p50": 0,
+          "p95": 0
+        },
+        "peakCommitBytes": {
+          "p50": 7839744,
+          "p95": 7856128
+        }
+      },
+      "candidate": {
+        "elapsedMs": {
+          "p50": 99.10919999999896,
+          "p95": 363.32840000000033
+        },
+        "firstRequestMs": {
+          "p50": 77.27690000000075,
+          "p95": 316.4871000000003
+        },
+        "firstCallMs": null,
+        "secondCallMs": null,
+        "firstUpstreamMs": null,
+        "workers": {
+          "p50": 0,
+          "p95": 0
+        },
+        "peakCommitBytes": {
+          "p50": 7823360,
+          "p95": 7876608
+        }
+      }
+    },
+    "mixed": {
+      "control": {
+        "elapsedMs": {
+          "p50": 152.27400000000125,
+          "p95": 314.89689999999973
+        },
+        "firstRequestMs": {
+          "p50": 90.32359999999971,
+          "p95": 231.54520000000048
+        },
+        "firstCallMs": {
+          "p50": 3,
+          "p95": 22
+        },
+        "secondCallMs": {
+          "p50": 2,
+          "p95": 5
+        },
+        "firstUpstreamMs": {
+          "p50": 47.23229999999967,
+          "p95": 174.32589999999982
+        },
+        "workers": {
+          "p50": 0,
+          "p95": 0
+        },
+        "peakCommitBytes": {
+          "p50": 8495104,
+          "p95": 8564736
+        }
+      },
+      "candidate": {
+        "elapsedMs": {
+          "p50": 155.0658000000003,
+          "p95": 356.2330000000002
+        },
+        "firstRequestMs": {
+          "p50": 93.03609999999753,
+          "p95": 274.6381000000001
+        },
+        "firstCallMs": {
+          "p50": 3,
+          "p95": 24
+        },
+        "secondCallMs": {
+          "p50": 2,
+          "p95": 6
+        },
+        "firstUpstreamMs": {
+          "p50": 51.126100000001315,
+          "p95": 205.79659999999967
+        },
+        "workers": {
+          "p50": 0,
+          "p95": 0
+        },
+        "peakCommitBytes": {
+          "p50": 8523776,
+          "p95": 8556544
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 94.7853,
+          "firstRequestMs": 74.62620000000015,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 14262,
+            "peakCommitBytes": 7843840,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2737
+          }
+        },
+        "candidate": {
+          "elapsedMs": 132.01119999999992,
+          "firstRequestMs": 74.18849999999998,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14298,
+            "peakCommitBytes": 7790592,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2741
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 352.1902,
+          "firstRequestMs": 260.9793999999997,
+          "callsMs": [
+            3,
+            4,
+            5
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 208.50289999999995
+            },
+            {
+              "method": "initialize",
+              "ms": 210.0250000000001
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 210.9294
+            },
+            {
+              "method": "tools/list",
+              "ms": 211.63139999999976
+            },
+            {
+              "method": "http-fetch",
+              "ms": 264.0846999999999
+            },
+            {
+              "method": "tools/call",
+              "ms": 271.74080000000004
+            },
+            {
+              "method": "http-fetch",
+              "ms": 282.04079999999976
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 20719,
+            "peakCommitBytes": 8495104,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 156.25,
+            "writeBytes": 8767
+          }
+        },
+        "candidate": {
+          "elapsedMs": 165.16629999999986,
+          "firstRequestMs": 127.10159999999996,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 84.31899999999996
+            },
+            {
+              "method": "initialize",
+              "ms": 85.3092999999999
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 85.98239999999987
+            },
+            {
+              "method": "tools/list",
+              "ms": 86.65379999999959
+            },
+            {
+              "method": "http-fetch",
+              "ms": 129.97509999999966
+            },
+            {
+              "method": "tools/call",
+              "ms": 135.77509999999984
+            },
+            {
+              "method": "http-fetch",
+              "ms": 141.67509999999993
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 17677,
+            "peakCommitBytes": 8531968,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8759
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 129.80229999999983,
+          "firstRequestMs": 91.55159999999978,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 51.45809999999983
+            },
+            {
+              "method": "initialize",
+              "ms": 52.085000000000036
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 52.46109999999999
+            },
+            {
+              "method": "tools/list",
+              "ms": 52.83899999999994
+            },
+            {
+              "method": "http-fetch",
+              "ms": 94.38490000000002
+            },
+            {
+              "method": "tools/call",
+              "ms": 100.25149999999985
+            },
+            {
+              "method": "http-fetch",
+              "ms": 106.16159999999991
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 19449,
+            "peakCommitBytes": 8495104,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 78.125,
+            "writeBytes": 8759
+          }
+        },
+        "control": {
+          "elapsedMs": 125.4665,
+          "firstRequestMs": 88.27039999999988,
+          "callsMs": [
+            2,
+            2,
+            1
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 47.23229999999967
+            },
+            {
+              "method": "initialize",
+              "ms": 47.82269999999971
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 48.197799999999916
+            },
+            {
+              "method": "tools/list",
+              "ms": 48.61369999999988
+            },
+            {
+              "method": "http-fetch",
+              "ms": 90.51229999999987
+            },
+            {
+              "method": "tools/call",
+              "ms": 96.07319999999982
+            },
+            {
+              "method": "http-fetch",
+              "ms": 102.0018
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 19205,
+            "peakCommitBytes": 8482816,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8758
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 133.36210000000028,
+          "firstRequestMs": 74.79320000000007,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 14298,
+            "peakCommitBytes": 7831552,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 62.5,
+            "writeBytes": 2738
+          }
+        },
+        "control": {
+          "elapsedMs": 238.73700000000008,
+          "firstRequestMs": 208.63020000000006,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 14262,
+            "peakCommitBytes": 7852032,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2738
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 245.29719999999998,
+          "firstRequestMs": 226.7561999999998,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 11508,
+            "peakCommitBytes": 7843840,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 78.125,
+            "writeBytes": 2740
+          }
+        },
+        "candidate": {
+          "elapsedMs": 97.42110000000002,
+          "firstRequestMs": 77.37329999999974,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12732,
+            "peakCommitBytes": 7823360,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2735
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 178.8487,
+          "firstRequestMs": 85.49629999999979,
+          "callsMs": [
+            3,
+            2,
+            3
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.77799999999979
+            },
+            {
+              "method": "initialize",
+              "ms": 46.56179999999995
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.032900000000154
+            },
+            {
+              "method": "tools/list",
+              "ms": 47.502300000000105
+            },
+            {
+              "method": "http-fetch",
+              "ms": 88.26620000000003
+            },
+            {
+              "method": "tools/call",
+              "ms": 94.0353
+            },
+            {
+              "method": "http-fetch",
+              "ms": 104.49659999999994
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 20719,
+            "peakCommitBytes": 8507392,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8770
+          }
+        },
+        "candidate": {
+          "elapsedMs": 356.2330000000002,
+          "firstRequestMs": 274.6381000000001,
+          "callsMs": [
+            4,
+            6,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 210.2555000000002
+            },
+            {
+              "method": "initialize",
+              "ms": 211.47209999999995
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 212.30469999999968
+            },
+            {
+              "method": "tools/list",
+              "ms": 213.09789999999975
+            },
+            {
+              "method": "http-fetch",
+              "ms": 279.04169999999976
+            },
+            {
+              "method": "tools/call",
+              "ms": 292.08709999999974
+            },
+            {
+              "method": "http-fetch",
+              "ms": 304.0684000000001
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 20755,
+            "peakCommitBytes": 8425472,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 78.125,
+            "writeBytes": 8778
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 267.08910000000014,
+          "firstRequestMs": 188.23400000000038,
+          "callsMs": [
+            3,
+            4,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 113.46190000000024
+            },
+            {
+              "method": "initialize",
+              "ms": 114.89199999999983
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 115.84109999999964
+            },
+            {
+              "method": "tools/list",
+              "ms": 116.7552999999998
+            },
+            {
+              "method": "http-fetch",
+              "ms": 192.20420000000013
+            },
+            {
+              "method": "tools/call",
+              "ms": 199.90580000000045
+            },
+            {
+              "method": "http-fetch",
+              "ms": 207.89009999999962
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 20755,
+            "peakCommitBytes": 8523776,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 125,
+            "writeBytes": 8772
+          }
+        },
+        "control": {
+          "elapsedMs": 154.60040000000026,
+          "firstRequestMs": 117.95340000000033,
+          "callsMs": [
+            2,
+            2,
+            1
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 76.78930000000037
+            },
+            {
+              "method": "initialize",
+              "ms": 77.46420000000035
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 77.83340000000044
+            },
+            {
+              "method": "tools/list",
+              "ms": 78.23170000000027
+            },
+            {
+              "method": "http-fetch",
+              "ms": 120.3082000000004
+            },
+            {
+              "method": "tools/call",
+              "ms": 126.15440000000035
+            },
+            {
+              "method": "http-fetch",
+              "ms": 131.9908000000005
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 18097,
+            "peakCommitBytes": 8417280,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8762
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 96.54179999999997,
+          "firstRequestMs": 75.05409999999938,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 11276,
+            "peakCommitBytes": 7835648,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2741
+          }
+        },
+        "control": {
+          "elapsedMs": 101.16830000000027,
+          "firstRequestMs": 77.41120000000046,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 12696,
+            "peakCommitBytes": 7811072,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2737
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 409.5762999999997,
+          "firstRequestMs": 347.0038999999997,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 250,
+            "otherBytes": 14262,
+            "peakCommitBytes": 7884800,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 109.375,
+            "writeBytes": 2745
+          }
+        },
+        "candidate": {
+          "elapsedMs": 422.2569999999996,
+          "firstRequestMs": 363.35189999999966,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 187.5,
+            "otherBytes": 11220,
+            "peakCommitBytes": 7852032,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 140.625,
+            "writeBytes": 2735
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 281.77509999999984,
+          "firstRequestMs": 178.76580000000013,
+          "callsMs": [
+            3,
+            4,
+            3
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 115.74340000000029
+            },
+            {
+              "method": "initialize",
+              "ms": 117.02549999999974
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 117.76900000000023
+            },
+            {
+              "method": "tools/list",
+              "ms": 118.48729999999978
+            },
+            {
+              "method": "http-fetch",
+              "ms": 182.94930000000022
+            },
+            {
+              "method": "tools/call",
+              "ms": 192.79950000000008
+            },
+            {
+              "method": "http-fetch",
+              "ms": 204.67469999999958
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 20635,
+            "peakCommitBytes": 8486912,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 125,
+            "writeBytes": 8762
+          }
+        },
+        "candidate": {
+          "elapsedMs": 360.67159999999967,
+          "firstRequestMs": 287.4387999999999,
+          "callsMs": [
+            4,
+            3,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 177.17289999999957
+            },
+            {
+              "method": "initialize",
+              "ms": 179.10479999999916
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 180.5003999999999
+            },
+            {
+              "method": "tools/list",
+              "ms": 181.7521999999999
+            },
+            {
+              "method": "http-fetch",
+              "ms": 292.4928999999993
+            },
+            {
+              "method": "tools/call",
+              "ms": 301.79599999999937
+            },
+            {
+              "method": "http-fetch",
+              "ms": 311.4966999999997
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 203.125,
+            "otherBytes": 20671,
+            "peakCommitBytes": 8523776,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8771
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 146.52999999999975,
+          "firstRequestMs": 109.53609999999935,
+          "callsMs": [
+            3,
+            2,
+            1
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 70.09869999999955
+            },
+            {
+              "method": "initialize",
+              "ms": 70.81790000000001
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 71.21799999999985
+            },
+            {
+              "method": "tools/list",
+              "ms": 71.59529999999995
+            },
+            {
+              "method": "http-fetch",
+              "ms": 112.30580000000009
+            },
+            {
+              "method": "tools/call",
+              "ms": 118.11029999999937
+            },
+            {
+              "method": "http-fetch",
+              "ms": 123.88900000000012
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 17899,
+            "peakCommitBytes": 8495104,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8762
+          }
+        },
+        "control": {
+          "elapsedMs": 122.02820000000065,
+          "firstRequestMs": 87.78830000000016,
+          "callsMs": [
+            4,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 46.22940000000017
+            },
+            {
+              "method": "initialize",
+              "ms": 46.85280000000057
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.21810000000005
+            },
+            {
+              "method": "tools/list",
+              "ms": 47.612700000000586
+            },
+            {
+              "method": "http-fetch",
+              "ms": 91.4945000000007
+            },
+            {
+              "method": "tools/call",
+              "ms": 97.28999999999996
+            },
+            {
+              "method": "http-fetch",
+              "ms": 103.17810000000009
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 17557,
+            "peakCommitBytes": 8527872,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8769
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 95.13519999999971,
+          "firstRequestMs": 75.30229999999938,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14214,
+            "peakCommitBytes": 7819264,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2733
+          }
+        },
+        "control": {
+          "elapsedMs": 91.69480000000021,
+          "firstRequestMs": 73.28240000000005,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 14262,
+            "peakCommitBytes": 7843840,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2737
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 156.13450000000012,
+          "firstRequestMs": 124.52999999999975,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 14262,
+            "peakCommitBytes": 7847936,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2740
+          }
+        },
+        "candidate": {
+          "elapsedMs": 161.14920000000075,
+          "firstRequestMs": 128.6783000000005,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 14298,
+            "peakCommitBytes": 7847936,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2736
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 227.26290000000063,
+          "firstRequestMs": 186.76230000000032,
+          "callsMs": [
+            2,
+            2,
+            1
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 146.08950000000004
+            },
+            {
+              "method": "initialize",
+              "ms": 146.72659999999996
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 147.13880000000063
+            },
+            {
+              "method": "tools/list",
+              "ms": 147.5536000000002
+            },
+            {
+              "method": "http-fetch",
+              "ms": 189.64699999999993
+            },
+            {
+              "method": "tools/call",
+              "ms": 195.39930000000004
+            },
+            {
+              "method": "http-fetch",
+              "ms": 201.17640000000029
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 20017,
+            "peakCommitBytes": 8536064,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8773
+          }
+        },
+        "candidate": {
+          "elapsedMs": 151.58790000000045,
+          "firstRequestMs": 85.63850000000002,
+          "callsMs": [
+            21,
+            5,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.975500000000466
+            },
+            {
+              "method": "initialize",
+              "ms": 46.76100000000042
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.19710000000032
+            },
+            {
+              "method": "tools/list",
+              "ms": 47.58010000000013
+            },
+            {
+              "method": "http-fetch",
+              "ms": 105.79690000000028
+            },
+            {
+              "method": "tools/call",
+              "ms": 118.8105000000005
+            },
+            {
+              "method": "http-fetch",
+              "ms": 127.87710000000061
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 20755,
+            "peakCommitBytes": 8544256,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8766
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 123.57030000000032,
+          "firstRequestMs": 85.34830000000056,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.34200000000055
+            },
+            {
+              "method": "initialize",
+              "ms": 45.94390000000021
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.33570000000054
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.750700000000506
+            },
+            {
+              "method": "http-fetch",
+              "ms": 88.09000000000015
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.84609999999975
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.79709999999977
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 20755,
+            "peakCommitBytes": 8531968,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8763
+          }
+        },
+        "control": {
+          "elapsedMs": 124.70669999999973,
+          "firstRequestMs": 85.51619999999912,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.5640999999996
+            },
+            {
+              "method": "initialize",
+              "ms": 45.23819999999978
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.66659999999956
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.084899999999834
+            },
+            {
+              "method": "http-fetch",
+              "ms": 88.14049999999952
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.84449999999924
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.76759999999922
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 20719,
+            "peakCommitBytes": 8503296,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8771
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 96.95190000000093,
+          "firstRequestMs": 76.39840000000095,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 14214,
+            "peakCommitBytes": 7798784,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2737
+          }
+        },
+        "control": {
+          "elapsedMs": 96.35950000000048,
+          "firstRequestMs": 76.78530000000137,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14262,
+            "peakCommitBytes": 7843840,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2735
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 98.19499999999971,
+          "firstRequestMs": 72.0622000000003,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7811072,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2738
+          }
+        },
+        "candidate": {
+          "elapsedMs": 98.69560000000092,
+          "firstRequestMs": 80.59619999999995,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 11886,
+            "peakCommitBytes": 7819264,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2736
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 123.50009999999929,
+          "firstRequestMs": 86.16379999999845,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.87419999999838
+            },
+            {
+              "method": "initialize",
+              "ms": 46.62799999999879
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.089899999999034
+            },
+            {
+              "method": "tools/list",
+              "ms": 47.581499999998414
+            },
+            {
+              "method": "http-fetch",
+              "ms": 89.1268999999993
+            },
+            {
+              "method": "tools/call",
+              "ms": 94.82259999999951
+            },
+            {
+              "method": "http-fetch",
+              "ms": 100.86179999999877
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 17687,
+            "peakCommitBytes": 8486912,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8762
+          }
+        },
+        "candidate": {
+          "elapsedMs": 127.32079999999951,
+          "firstRequestMs": 88.02700000000004,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 46.5586000000003
+            },
+            {
+              "method": "initialize",
+              "ms": 47.24719999999979
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.70329999999922
+            },
+            {
+              "method": "tools/list",
+              "ms": 48.13140000000021
+            },
+            {
+              "method": "http-fetch",
+              "ms": 90.34919999999875
+            },
+            {
+              "method": "tools/call",
+              "ms": 96.14149999999972
+            },
+            {
+              "method": "http-fetch",
+              "ms": 102.15790000000015
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 20689,
+            "peakCommitBytes": 8519680,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 0,
+            "writeBytes": 8772
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 160.47269999999844,
+          "firstRequestMs": 115.70229999999901,
+          "callsMs": [
+            3,
+            4,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 66.01869999999872
+            },
+            {
+              "method": "initialize",
+              "ms": 66.97779999999875
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 67.64339999999902
+            },
+            {
+              "method": "tools/list",
+              "ms": 68.20859999999993
+            },
+            {
+              "method": "http-fetch",
+              "ms": 119.01389999999992
+            },
+            {
+              "method": "tools/call",
+              "ms": 126.75829999999951
+            },
+            {
+              "method": "http-fetch",
+              "ms": 134.84229999999843
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8527872,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8767
+          }
+        },
+        "control": {
+          "elapsedMs": 182.51519999999982,
+          "firstRequestMs": 88.41009999999915,
+          "callsMs": [
+            3,
+            2,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 48.72429999999986
+            },
+            {
+              "method": "initialize",
+              "ms": 49.2544999999991
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 49.59149999999863
+            },
+            {
+              "method": "tools/list",
+              "ms": 49.993899999999485
+            },
+            {
+              "method": "http-fetch",
+              "ms": 91.28960000000006
+            },
+            {
+              "method": "tools/call",
+              "ms": 97.16729999999916
+            },
+            {
+              "method": "http-fetch",
+              "ms": 109.63919999999962
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8474624,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8776
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 204.33020000000033,
+          "firstRequestMs": 177.70290000000023,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14232,
+            "peakCommitBytes": 7708672,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 78.125,
+            "writeBytes": 2739
+          }
+        },
+        "control": {
+          "elapsedMs": 139.34740000000056,
+          "firstRequestMs": 120.64480000000003,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7815168,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2740
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 93.4357,
+          "firstRequestMs": 75.24039999999877,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 14196,
+            "peakCommitBytes": 7688192,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2739
+          }
+        },
+        "candidate": {
+          "elapsedMs": 92.35890000000109,
+          "firstRequestMs": 73.744200000001,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7823360,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2741
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 220.33569999999963,
+          "firstRequestMs": 145.29119999999966,
+          "callsMs": [
+            5,
+            3,
+            3
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 46.16910000000098
+            },
+            {
+              "method": "initialize",
+              "ms": 46.88730000000032
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.32440000000133
+            },
+            {
+              "method": "tools/list",
+              "ms": 47.73660000000018
+            },
+            {
+              "method": "http-fetch",
+              "ms": 153.17029999999977
+            },
+            {
+              "method": "tools/call",
+              "ms": 162.3114999999998
+            },
+            {
+              "method": "http-fetch",
+              "ms": 172.04130000000077
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8564736,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8775
+          }
+        },
+        "candidate": {
+          "elapsedMs": 310.04449999999997,
+          "firstRequestMs": 226.13370000000032,
+          "callsMs": [
+            4,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 145.76620000000003
+            },
+            {
+              "method": "initialize",
+              "ms": 146.63400000000001
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 147.2527000000009
+            },
+            {
+              "method": "tools/list",
+              "ms": 147.81850000000122
+            },
+            {
+              "method": "http-fetch",
+              "ms": 230.54520000000048
+            },
+            {
+              "method": "tools/call",
+              "ms": 237.619200000001
+            },
+            {
+              "method": "http-fetch",
+              "ms": 244.03610000000117
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 171.875,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8564736,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8767
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 299.28780000000006,
+          "firstRequestMs": 258.371000000001,
+          "callsMs": [
+            3,
+            4,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 205.79659999999967
+            },
+            {
+              "method": "initialize",
+              "ms": 206.77740000000085
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 207.60670000000027
+            },
+            {
+              "method": "tools/list",
+              "ms": 208.33020000000033
+            },
+            {
+              "method": "http-fetch",
+              "ms": 261.7913000000008
+            },
+            {
+              "method": "tools/call",
+              "ms": 269.5769
+            },
+            {
+              "method": "http-fetch",
+              "ms": 275.77340000000004
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 156.25,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8531968,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8770
+          }
+        },
+        "control": {
+          "elapsedMs": 128.21659999999974,
+          "firstRequestMs": 90.32359999999971,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 49.23959999999897
+            },
+            {
+              "method": "initialize",
+              "ms": 49.857200000000375
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 50.2471000000005
+            },
+            {
+              "method": "tools/list",
+              "ms": 50.71669999999904
+            },
+            {
+              "method": "http-fetch",
+              "ms": 93.10789999999906
+            },
+            {
+              "method": "tools/call",
+              "ms": 98.85199999999895
+            },
+            {
+              "method": "http-fetch",
+              "ms": 104.84479999999894
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 19011,
+            "peakCommitBytes": 8572928,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8759
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 94.65700000000106,
+          "firstRequestMs": 74.73270000000048,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 11462,
+            "peakCommitBytes": 7819264,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2738
+          }
+        },
+        "control": {
+          "elapsedMs": 93.35750000000007,
+          "firstRequestMs": 73.6768000000011,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 12766,
+            "peakCommitBytes": 7843840,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2739
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 99.92020000000048,
+          "firstRequestMs": 75.67929999999978,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7835648,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2739
+          }
+        },
+        "candidate": {
+          "elapsedMs": 363.32840000000033,
+          "firstRequestMs": 297.8071999999993,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7815168,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 109.375,
+            "writeBytes": 2748
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 220.1866000000009,
+          "firstRequestMs": 110.42480000000069,
+          "callsMs": [
+            4,
+            6,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 66.56860000000052
+            },
+            {
+              "method": "initialize",
+              "ms": 67.39180000000124
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 67.89010000000053
+            },
+            {
+              "method": "tools/list",
+              "ms": 68.3672000000006
+            },
+            {
+              "method": "http-fetch",
+              "ms": 114.92110000000139
+            },
+            {
+              "method": "tools/call",
+              "ms": 127.79260000000068
+            },
+            {
+              "method": "http-fetch",
+              "ms": 141.8752000000004
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8531968,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8766
+          }
+        },
+        "candidate": {
+          "elapsedMs": 276.5742000000009,
+          "firstRequestMs": 190.27570000000014,
+          "callsMs": [
+            3,
+            2,
+            5
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 141.70260000000053
+            },
+            {
+              "method": "initialize",
+              "ms": 142.54269999999997
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 143.1146000000008
+            },
+            {
+              "method": "tools/list",
+              "ms": 143.6898000000001
+            },
+            {
+              "method": "http-fetch",
+              "ms": 193.97149999999965
+            },
+            {
+              "method": "tools/call",
+              "ms": 199.6869000000006
+            },
+            {
+              "method": "http-fetch",
+              "ms": 210.1724000000013
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 19311,
+            "peakCommitBytes": 8491008,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8771
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 354.3850999999995,
+          "firstRequestMs": 251.6201000000001,
+          "callsMs": [
+            3,
+            6,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 164.54880000000048
+            },
+            {
+              "method": "initialize",
+              "ms": 165.97099999999955
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 167.0051999999996
+            },
+            {
+              "method": "tools/list",
+              "ms": 167.99129999999968
+            },
+            {
+              "method": "http-fetch",
+              "ms": 255.42549999999937
+            },
+            {
+              "method": "tools/call",
+              "ms": 267.2628999999997
+            },
+            {
+              "method": "http-fetch",
+              "ms": 278.84740000000056
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 156.25,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8556544,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 125,
+            "writeBytes": 8759
+          }
+        },
+        "control": {
+          "elapsedMs": 236.27579999999944,
+          "firstRequestMs": 198.6332999999995,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 157.33280000000013
+            },
+            {
+              "method": "initialize",
+              "ms": 157.96349999999984
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 158.39710000000014
+            },
+            {
+              "method": "tools/list",
+              "ms": 158.85230000000047
+            },
+            {
+              "method": "http-fetch",
+              "ms": 201.2433000000001
+            },
+            {
+              "method": "tools/call",
+              "ms": 206.9326000000001
+            },
+            {
+              "method": "http-fetch",
+              "ms": 212.8827000000001
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8486912,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8761
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 97.8018000000011,
+          "firstRequestMs": 76.34920000000056,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7819264,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 62.5,
+            "writeBytes": 2742
+          }
+        },
+        "control": {
+          "elapsedMs": 100.06550000000061,
+          "firstRequestMs": 78.18790000000081,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14264,
+            "peakCommitBytes": 7856128,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2734
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 92.98940000000039,
+          "firstRequestMs": 74.92419999999947,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 11472,
+            "peakCommitBytes": 7847936,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2733
+          }
+        },
+        "candidate": {
+          "elapsedMs": 99.10919999999896,
+          "firstRequestMs": 74.3195999999989,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 0,
+            "otherBytes": 14232,
+            "peakCommitBytes": 7823360,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 62.5,
+            "writeBytes": 2736
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 259.1184000000012,
+          "firstRequestMs": 173.25960000000123,
+          "callsMs": [
+            2,
+            2,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 135.60009999999966
+            },
+            {
+              "method": "initialize",
+              "ms": 136.26159999999982
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 136.71620000000075
+            },
+            {
+              "method": "tools/list",
+              "ms": 137.14850000000115
+            },
+            {
+              "method": "http-fetch",
+              "ms": 175.89780000000064
+            },
+            {
+              "method": "tools/call",
+              "ms": 181.64010000000053
+            },
+            {
+              "method": "http-fetch",
+              "ms": 192.0632999999998
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8531968,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8769
+          }
+        },
+        "candidate": {
+          "elapsedMs": 274.03540000000066,
+          "firstRequestMs": 233.82580000000053,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 188.63659999999982
+            },
+            {
+              "method": "initialize",
+              "ms": 189.54789999999957
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 190.1869999999999
+            },
+            {
+              "method": "tools/list",
+              "ms": 190.78039999999964
+            },
+            {
+              "method": "http-fetch",
+              "ms": 236.3775999999998
+            },
+            {
+              "method": "tools/call",
+              "ms": 242.14710000000014
+            },
+            {
+              "method": "http-fetch",
+              "ms": 247.83640000000014
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20723,
+            "peakCommitBytes": 8388608,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8776
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 189.76720000000023,
+          "firstRequestMs": 86.18339999999989,
+          "callsMs": [
+            4,
+            5,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.65970000000016
+            },
+            {
+              "method": "initialize",
+              "ms": 46.29520000000048
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.671400000001086
+            },
+            {
+              "method": "tools/list",
+              "ms": 47.090400000000955
+            },
+            {
+              "method": "http-fetch",
+              "ms": 90.16940000000068
+            },
+            {
+              "method": "tools/call",
+              "ms": 103.22880000000077
+            },
+            {
+              "method": "http-fetch",
+              "ms": 116.90129999999954
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8523776,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8773
+          }
+        },
+        "control": {
+          "elapsedMs": 314.89689999999973,
+          "firstRequestMs": 231.54520000000048,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 174.32589999999982
+            },
+            {
+              "method": "initialize",
+              "ms": 175.41779999999926
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 176.16970000000038
+            },
+            {
+              "method": "tools/list",
+              "ms": 176.94900000000052
+            },
+            {
+              "method": "http-fetch",
+              "ms": 234.5036999999993
+            },
+            {
+              "method": "tools/call",
+              "ms": 242.27440000000024
+            },
+            {
+              "method": "http-fetch",
+              "ms": 248.03479999999945
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 171.875,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8519680,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 78.125,
+            "writeBytes": 8771
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 342.7610999999997,
+          "firstRequestMs": 316.4871000000003,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 171.875,
+            "otherBytes": 11886,
+            "peakCommitBytes": 7876608,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 109.375,
+            "writeBytes": 2741
+          }
+        },
+        "control": {
+          "elapsedMs": 114.96889999999985,
+          "firstRequestMs": 96.58179999999993,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 11478,
+            "peakCommitBytes": 7733248,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2737
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 98.20709999999963,
+          "firstRequestMs": 78.45259999999871,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 11426,
+            "peakCommitBytes": 7843840,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2742
+          }
+        },
+        "candidate": {
+          "elapsedMs": 94.01649999999972,
+          "firstRequestMs": 77.27690000000075,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 11154,
+            "peakCommitBytes": 7876608,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2744
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 123.54820000000109,
+          "firstRequestMs": 84.66630000000077,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.302700000000186
+            },
+            {
+              "method": "initialize",
+              "ms": 44.911700000000565
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.34010000000126
+            },
+            {
+              "method": "tools/list",
+              "ms": 45.76040000000103
+            },
+            {
+              "method": "http-fetch",
+              "ms": 87.60900000000038
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.45760000000155
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.31460000000152
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 20653,
+            "peakCommitBytes": 8531968,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 78.125,
+            "writeBytes": 8778
+          }
+        },
+        "candidate": {
+          "elapsedMs": 155.0658000000003,
+          "firstRequestMs": 93.70880000000034,
+          "callsMs": [
+            24,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 49.84929999999986
+            },
+            {
+              "method": "initialize",
+              "ms": 50.65910000000076
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 51.11959999999999
+            },
+            {
+              "method": "tools/list",
+              "ms": 51.58530000000064
+            },
+            {
+              "method": "http-fetch",
+              "ms": 118.58810000000085
+            },
+            {
+              "method": "tools/call",
+              "ms": 126.00879999999961
+            },
+            {
+              "method": "http-fetch",
+              "ms": 131.92009999999937
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 18289,
+            "peakCommitBytes": 8531968,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8767
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 124.27980000000025,
+          "firstRequestMs": 87.95880000000034,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 46.78780000000006
+            },
+            {
+              "method": "initialize",
+              "ms": 47.39719999999943
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.77469999999994
+            },
+            {
+              "method": "tools/list",
+              "ms": 48.15029999999933
+            },
+            {
+              "method": "http-fetch",
+              "ms": 90.40970000000016
+            },
+            {
+              "method": "tools/call",
+              "ms": 96.34159999999974
+            },
+            {
+              "method": "http-fetch",
+              "ms": 102.10310000000027
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 17611,
+            "peakCommitBytes": 8544256,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8775
+          }
+        },
+        "control": {
+          "elapsedMs": 123.55079999999907,
+          "firstRequestMs": 86.08510000000024,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.701999999999316
+            },
+            {
+              "method": "initialize",
+              "ms": 46.285799999999654
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.66330000000016
+            },
+            {
+              "method": "tools/list",
+              "ms": 47.12119999999959
+            },
+            {
+              "method": "http-fetch",
+              "ms": 89.44830000000002
+            },
+            {
+              "method": "tools/call",
+              "ms": 95.00619999999981
+            },
+            {
+              "method": "http-fetch",
+              "ms": 101.01759999999922
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 17575,
+            "peakCommitBytes": 8486912,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8772
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 102.33410000000003,
+          "firstRequestMs": 81.42610000000059,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 11154,
+            "peakCommitBytes": 7847936,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2740
+          }
+        },
+        "control": {
+          "elapsedMs": 104.28039999999964,
+          "firstRequestMs": 84.79440000000068,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12974,
+            "peakCommitBytes": 7692288,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2739
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 96.71680000000015,
+          "firstRequestMs": 76.49619999999959,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 11796,
+            "peakCommitBytes": 7733248,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2737
+          }
+        },
+        "candidate": {
+          "elapsedMs": 93.14880000000085,
+          "firstRequestMs": 75.1828000000005,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 11154,
+            "peakCommitBytes": 7802880,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2738
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 129.10699999999997,
+          "firstRequestMs": 86.01950000000033,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.77549999999974
+            },
+            {
+              "method": "initialize",
+              "ms": 45.41600000000108
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.84180000000015
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.26170000000093
+            },
+            {
+              "method": "http-fetch",
+              "ms": 88.75480000000061
+            },
+            {
+              "method": "tools/call",
+              "ms": 94.51760000000104
+            },
+            {
+              "method": "http-fetch",
+              "ms": 100.71299999999974
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20653,
+            "peakCommitBytes": 8417280,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8770
+          }
+        },
+        "candidate": {
+          "elapsedMs": 128.51130000000194,
+          "firstRequestMs": 88.85770000000048,
+          "callsMs": [
+            4,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 46.79340000000229
+            },
+            {
+              "method": "initialize",
+              "ms": 47.6281999999992
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 48.09449999999924
+            },
+            {
+              "method": "tools/list",
+              "ms": 48.5522000000019
+            },
+            {
+              "method": "http-fetch",
+              "ms": 92.74209999999948
+            },
+            {
+              "method": "tools/call",
+              "ms": 98.52739999999903
+            },
+            {
+              "method": "http-fetch",
+              "ms": 104.45010000000184
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 19291,
+            "peakCommitBytes": 8486912,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 0,
+            "writeBytes": 8765
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 160.32719999999972,
+          "firstRequestMs": 88.15070000000196,
+          "callsMs": [
+            4,
+            5,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 47.658800000001065
+            },
+            {
+              "method": "initialize",
+              "ms": 48.23700000000099
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 48.60290000000168
+            },
+            {
+              "method": "tools/list",
+              "ms": 49.009799999999814
+            },
+            {
+              "method": "http-fetch",
+              "ms": 92.32229999999981
+            },
+            {
+              "method": "tools/call",
+              "ms": 105.41100000000006
+            },
+            {
+              "method": "http-fetch",
+              "ms": 117.1284999999989
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8511488,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8763
+          }
+        },
+        "control": {
+          "elapsedMs": 219.82169999999678,
+          "firstRequestMs": 156.6290999999983,
+          "callsMs": [
+            4,
+            4,
+            3
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 57.65389999999752
+            },
+            {
+              "method": "initialize",
+              "ms": 58.41049999999814
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 58.906199999997625
+            },
+            {
+              "method": "tools/list",
+              "ms": 59.42029999999795
+            },
+            {
+              "method": "http-fetch",
+              "ms": 161.98369999999704
+            },
+            {
+              "method": "tools/call",
+              "ms": 171.12769999999728
+            },
+            {
+              "method": "http-fetch",
+              "ms": 181.13549999999668
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 18253,
+            "peakCommitBytes": 8511488,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8779
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 102.09330000000045,
+          "firstRequestMs": 82.64419999999882,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 11462,
+            "peakCommitBytes": 7860224,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2739
+          }
+        },
+        "control": {
+          "elapsedMs": 99.42929999999978,
+          "firstRequestMs": 79.42410000000018,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 11314,
+            "peakCommitBytes": 7839744,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2741
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 98.59569999999803,
+          "firstRequestMs": 80.53610000000117,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 11118,
+            "peakCommitBytes": 7819264,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2740
+          }
+        },
+        "candidate": {
+          "elapsedMs": 89.81890000000203,
+          "firstRequestMs": 70.97409999999945,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14232,
+            "peakCommitBytes": 7823360,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2741
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 166.4571999999971,
+          "firstRequestMs": 84.28839999999764,
+          "callsMs": [
+            3,
+            2,
+            3
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.502300000000105
+            },
+            {
+              "method": "initialize",
+              "ms": 45.125599999999395
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.553799999997864
+            },
+            {
+              "method": "tools/list",
+              "ms": 45.96429999999964
+            },
+            {
+              "method": "http-fetch",
+              "ms": 87.66629999999714
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.3798999999999
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.72599999999875
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8523776,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 78.125,
+            "writeBytes": 8762
+          }
+        },
+        "candidate": {
+          "elapsedMs": 269.3703999999998,
+          "firstRequestMs": 185.14860000000044,
+          "callsMs": [
+            2,
+            2,
+            5
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 139.11249999999927
+            },
+            {
+              "method": "initialize",
+              "ms": 140.26020000000062
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 140.92799999999988
+            },
+            {
+              "method": "tools/list",
+              "ms": 141.5066999999981
+            },
+            {
+              "method": "http-fetch",
+              "ms": 188.09850000000006
+            },
+            {
+              "method": "tools/call",
+              "ms": 193.79509999999937
+            },
+            {
+              "method": "http-fetch",
+              "ms": 204.17209999999977
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 109.375,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8425472,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8767
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 139.0020000000004,
+          "firstRequestMs": 99.64040000000023,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 58.28009999999995
+            },
+            {
+              "method": "initialize",
+              "ms": 58.89919999999984
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 59.294999999998254
+            },
+            {
+              "method": "tools/list",
+              "ms": 59.73240000000078
+            },
+            {
+              "method": "http-fetch",
+              "ms": 102.20679999999993
+            },
+            {
+              "method": "tools/call",
+              "ms": 108.01800000000003
+            },
+            {
+              "method": "http-fetch",
+              "ms": 113.95019999999931
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8540160,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8771
+          }
+        },
+        "control": {
+          "elapsedMs": 152.27400000000125,
+          "firstRequestMs": 87.80169999999998,
+          "callsMs": [
+            27,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.651600000001054
+            },
+            {
+              "method": "initialize",
+              "ms": 46.19850000000224
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.52890000000116
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.96399999999994
+            },
+            {
+              "method": "http-fetch",
+              "ms": 114.95590000000084
+            },
+            {
+              "method": "tools/call",
+              "ms": 122.52990000000136
+            },
+            {
+              "method": "http-fetch",
+              "ms": 128.41630000000077
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8450048,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8764
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 94.33699999999953,
+          "firstRequestMs": 76.25089999999909,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7688192,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2742
+          }
+        },
+        "control": {
+          "elapsedMs": 90.62879999999859,
+          "firstRequestMs": 72.14249999999811,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7688192,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2742
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 95.2905000000028,
+          "firstRequestMs": 75.33250000000044,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7811072,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2740
+          }
+        },
+        "candidate": {
+          "elapsedMs": 93.96360000000277,
+          "firstRequestMs": 74.08220000000074,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7675904,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2737
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 123.74020000000019,
+          "firstRequestMs": 85.14160000000265,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.46570000000065
+            },
+            {
+              "method": "initialize",
+              "ms": 45.04119999999966
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.41120000000228
+            },
+            {
+              "method": "tools/list",
+              "ms": 45.83090000000084
+            },
+            {
+              "method": "http-fetch",
+              "ms": 87.79190000000017
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.59619999999995
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.55520000000251
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8491008,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8771
+          }
+        },
+        "candidate": {
+          "elapsedMs": 125.02590000000055,
+          "firstRequestMs": 85.30679999999847,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.867999999998574
+            },
+            {
+              "method": "initialize",
+              "ms": 45.442699999999604
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.80739999999787
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.198599999999715
+            },
+            {
+              "method": "http-fetch",
+              "ms": 87.76150000000052
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.51699999999983
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.42919999999867
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8478720,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8763
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 127.57879999999932,
+          "firstRequestMs": 89.47750000000087,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 50.863499999999476
+            },
+            {
+              "method": "initialize",
+              "ms": 51.54920000000129
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 51.94680000000153
+            },
+            {
+              "method": "tools/list",
+              "ms": 52.331200000000536
+            },
+            {
+              "method": "http-fetch",
+              "ms": 91.96650000000227
+            },
+            {
+              "method": "tools/call",
+              "ms": 97.58220000000074
+            },
+            {
+              "method": "http-fetch",
+              "ms": 103.53180000000066
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8499200,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8774
+          }
+        },
+        "control": {
+          "elapsedMs": 132.85680000000139,
+          "firstRequestMs": 91.33710000000065,
+          "callsMs": [
+            2,
+            2,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 47.83650000000125
+            },
+            {
+              "method": "initialize",
+              "ms": 48.49540000000343
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 49.04080000000249
+            },
+            {
+              "method": "tools/list",
+              "ms": 49.53280000000086
+            },
+            {
+              "method": "http-fetch",
+              "ms": 94.41949999999997
+            },
+            {
+              "method": "tools/call",
+              "ms": 99.96520000000237
+            },
+            {
+              "method": "http-fetch",
+              "ms": 107.8086000000003
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 19067,
+            "peakCommitBytes": 8458240,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8764
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 94.9822000000022,
+          "firstRequestMs": 76.78369999999995,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 0,
+            "otherBytes": 12600,
+            "peakCommitBytes": 7823360,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2739
+          }
+        },
+        "control": {
+          "elapsedMs": 94.7464,
+          "firstRequestMs": 74.56850000000122,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 14196,
+            "peakCommitBytes": 7811072,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2740
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 130.07990000000063,
+          "firstRequestMs": 73.41960000000108,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7839744,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2737
+          }
+        },
+        "candidate": {
+          "elapsedMs": 138.27270000000135,
+          "firstRequestMs": 117.82300000000032,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7675904,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2733
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 123.22699999999895,
+          "firstRequestMs": 85.39420000000246,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.70290000000023
+            },
+            {
+              "method": "initialize",
+              "ms": 45.2983000000022
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.70730000000185
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.14129999999932
+            },
+            {
+              "method": "http-fetch",
+              "ms": 88.13980000000083
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.81209999999919
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.5614999999998
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8441856,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 0,
+            "writeBytes": 8760
+          }
+        },
+        "candidate": {
+          "elapsedMs": 121.71129999999903,
+          "firstRequestMs": 83.16960000000108,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.332399999999325
+            },
+            {
+              "method": "initialize",
+              "ms": 46.028300000001764
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.44180000000051
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.84310000000187
+            },
+            {
+              "method": "http-fetch",
+              "ms": 86.35129999999845
+            },
+            {
+              "method": "tools/call",
+              "ms": 92.08290000000125
+            },
+            {
+              "method": "http-fetch",
+              "ms": 97.8830999999991
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 20773,
+            "peakCommitBytes": 8527872,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8775
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 131.68800000000192,
+          "firstRequestMs": 93.14770000000135,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 49.58350000000064
+            },
+            {
+              "method": "initialize",
+              "ms": 50.23020000000179
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 50.74880000000121
+            },
+            {
+              "method": "tools/list",
+              "ms": 51.39610000000175
+            },
+            {
+              "method": "http-fetch",
+              "ms": 97.03160000000207
+            },
+            {
+              "method": "tools/call",
+              "ms": 102.63280000000304
+            },
+            {
+              "method": "http-fetch",
+              "ms": 108.62910000000193
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 19467,
+            "peakCommitBytes": 8544256,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8769
+          }
+        },
+        "control": {
+          "elapsedMs": 207.22160000000076,
+          "firstRequestMs": 105.9411,
+          "callsMs": [
+            3,
+            5,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.600900000001275
+            },
+            {
+              "method": "initialize",
+              "ms": 46.17239999999947
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.580000000001746
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.96870000000126
+            },
+            {
+              "method": "http-fetch",
+              "ms": 109.02790000000095
+            },
+            {
+              "method": "tools/call",
+              "ms": 119.51239999999962
+            },
+            {
+              "method": "http-fetch",
+              "ms": 131.2410000000018
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 78.125,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8495104,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 78.125,
+            "writeBytes": 8775
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 123.11109999999826,
+          "firstRequestMs": 102.15620000000126,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 11238,
+            "peakCommitBytes": 7815168,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2734
+          }
+        },
+        "control": {
+          "elapsedMs": 96.3012000000017,
+          "firstRequestMs": 76.61779999999999,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 11226,
+            "peakCommitBytes": 7856128,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2736
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 97.68419999999969,
+          "firstRequestMs": 79.4481999999989,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 11118,
+            "peakCommitBytes": 7835648,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2732
+          }
+        },
+        "candidate": {
+          "elapsedMs": 94.1900999999998,
+          "firstRequestMs": 76.89580000000205,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 11424,
+            "peakCommitBytes": 7671808,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2740
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 122.8189999999995,
+          "firstRequestMs": 86.25110000000132,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.97239999999874
+            },
+            {
+              "method": "initialize",
+              "ms": 45.60320000000138
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 45.99750000000131
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.43579999999929
+            },
+            {
+              "method": "http-fetch",
+              "ms": 88.89180000000124
+            },
+            {
+              "method": "tools/call",
+              "ms": 94.55919999999969
+            },
+            {
+              "method": "http-fetch",
+              "ms": 100.51299999999901
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 17575,
+            "peakCommitBytes": 8466432,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8765
+          }
+        },
+        "candidate": {
+          "elapsedMs": 132.061099999999,
+          "firstRequestMs": 91.31369999999879,
+          "callsMs": [
+            3,
+            2,
+            3
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 46.34269999999742
+            },
+            {
+              "method": "initialize",
+              "ms": 47.30159999999887
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 47.830699999998615
+            },
+            {
+              "method": "tools/list",
+              "ms": 48.25379999999859
+            },
+            {
+              "method": "http-fetch",
+              "ms": 94.62609999999768
+            },
+            {
+              "method": "tools/call",
+              "ms": 100.3205999999991
+            },
+            {
+              "method": "http-fetch",
+              "ms": 108.20829999999842
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 20689,
+            "peakCommitBytes": 8507392,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 0,
+            "writeBytes": 8769
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 133.21960000000036,
+          "firstRequestMs": 90.45630000000165,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 51.126100000001315
+            },
+            {
+              "method": "initialize",
+              "ms": 51.706200000000536
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 52.07040000000052
+            },
+            {
+              "method": "tools/list",
+              "ms": 52.42550000000119
+            },
+            {
+              "method": "http-fetch",
+              "ms": 93.80069999999978
+            },
+            {
+              "method": "tools/call",
+              "ms": 99.56600000000253
+            },
+            {
+              "method": "http-fetch",
+              "ms": 109.5538000000015
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 17695,
+            "peakCommitBytes": 8495104,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8761
+          }
+        },
+        "control": {
+          "elapsedMs": 124.20959999999832,
+          "firstRequestMs": 90.50599999999758,
+          "callsMs": [
+            2,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 47.52839999999924
+            },
+            {
+              "method": "initialize",
+              "ms": 48.13839999999982
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 48.510599999997794
+            },
+            {
+              "method": "tools/list",
+              "ms": 48.90059999999721
+            },
+            {
+              "method": "http-fetch",
+              "ms": 93.7107999999971
+            },
+            {
+              "method": "tools/call",
+              "ms": 99.25439999999799
+            },
+            {
+              "method": "http-fetch",
+              "ms": 105.23869999999806
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 17575,
+            "peakCommitBytes": 8466432,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8768
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 103.79110000000219,
+          "firstRequestMs": 85.21190000000206,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 14232,
+            "peakCommitBytes": 7852032,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 0,
+            "writeBytes": 2735
+          }
+        },
+        "control": {
+          "elapsedMs": 97.24270000000251,
+          "firstRequestMs": 75.35180000000037,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 12798,
+            "peakCommitBytes": 7856128,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2737
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 177.19900000000052,
+          "firstRequestMs": 139.2257000000027,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7852032,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 78.125,
+            "writeBytes": 2741
+          }
+        },
+        "candidate": {
+          "elapsedMs": 103.61520000000019,
+          "firstRequestMs": 85.34140000000116,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 0,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7802880,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 46.875,
+            "writeBytes": 2738
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 125.59690000000046,
+          "firstRequestMs": 84.41920000000027,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 45.37619999999879
+            },
+            {
+              "method": "initialize",
+              "ms": 45.97439999999915
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.359700000000885
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.794300000001385
+            },
+            {
+              "method": "http-fetch",
+              "ms": 87.51940000000104
+            },
+            {
+              "method": "tools/call",
+              "ms": 93.21919999999955
+            },
+            {
+              "method": "http-fetch",
+              "ms": 99.1900999999998
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20737,
+            "peakCommitBytes": 8507392,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 15.625,
+            "writeBytes": 8762
+          }
+        },
+        "candidate": {
+          "elapsedMs": 129.45160000000033,
+          "firstRequestMs": 88.77419999999984,
+          "callsMs": [
+            2,
+            3,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 48.63409999999931
+            },
+            {
+              "method": "initialize",
+              "ms": 49.24250000000029
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 49.63460000000123
+            },
+            {
+              "method": "tools/list",
+              "ms": 50.034199999998236
+            },
+            {
+              "method": "http-fetch",
+              "ms": 91.28749999999854
+            },
+            {
+              "method": "tools/call",
+              "ms": 97.6298999999999
+            },
+            {
+              "method": "http-fetch",
+              "ms": 104.98709999999846
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 19311,
+            "peakCommitBytes": 8548352,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 31.25,
+            "writeBytes": 8771
+          }
+        }
+      }
+    },
+    {
+      "mixed": {
+        "candidate": {
+          "elapsedMs": 208.78260000000228,
+          "firstRequestMs": 86.04780000000028,
+          "callsMs": [
+            23,
+            5,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 44.807700000001205
+            },
+            {
+              "method": "initialize",
+              "ms": 45.52110000000175
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 46.06270000000222
+            },
+            {
+              "method": "tools/list",
+              "ms": 46.48199999999997
+            },
+            {
+              "method": "http-fetch",
+              "ms": 109.16730000000098
+            },
+            {
+              "method": "tools/call",
+              "ms": 121.1801000000014
+            },
+            {
+              "method": "http-fetch",
+              "ms": 135.10829999999987
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 93.75,
+            "otherBytes": 20155,
+            "peakCommitBytes": 8450048,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8776
+          }
+        },
+        "control": {
+          "elapsedMs": 253.70969999999943,
+          "firstRequestMs": 143.72959999999875,
+          "callsMs": [
+            22,
+            5,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 100.19859999999971
+            },
+            {
+              "method": "initialize",
+              "ms": 100.97269999999844
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 101.44739999999729
+            },
+            {
+              "method": "tools/list",
+              "ms": 101.95339999999851
+            },
+            {
+              "method": "http-fetch",
+              "ms": 165.33989999999903
+            },
+            {
+              "method": "tools/call",
+              "ms": 179.28839999999764
+            },
+            {
+              "method": "http-fetch",
+              "ms": 191.11149999999907
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 20653,
+            "peakCommitBytes": 8511488,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 93.75,
+            "writeBytes": 8780
+          }
+        }
+      },
+      "plain": {
+        "candidate": {
+          "elapsedMs": 130.1235000000015,
+          "firstRequestMs": 110.88540000000285,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 14316,
+            "peakCommitBytes": 7831552,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2733
+          }
+        },
+        "control": {
+          "elapsedMs": 92.34490000000005,
+          "firstRequestMs": 74.0669999999991,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 14280,
+            "peakCommitBytes": 7696384,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2734
+          }
+        }
+      }
+    },
+    {
+      "plain": {
+        "control": {
+          "elapsedMs": 161.9457999999977,
+          "firstRequestMs": 132.78570000000036,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 140.625,
+            "otherBytes": 11850,
+            "peakCommitBytes": 7847936,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 15.625,
+            "writeBytes": 2735
+          }
+        },
+        "candidate": {
+          "elapsedMs": 105.85220000000118,
+          "firstRequestMs": 87.05500000000029,
+          "callsMs": [],
+          "schemaSha256": "d68ef4ac5e178c78cb06343911c2efc628df84993d0de68407e21f496b6036e1",
+          "systemSha256": "c694ce8c942354f30a7fae571ebb2e636bd8dbadcf46eab500ee1d3811b5a74e",
+          "toolResultSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "upstream": [],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 31.25,
+            "otherBytes": 12292,
+            "peakCommitBytes": 7901184,
+            "processes": 2,
+            "readBytes": 41845,
+            "userCpuMs": 31.25,
+            "writeBytes": 2734
+          }
+        }
+      },
+      "mixed": {
+        "control": {
+          "elapsedMs": 131.43280000000232,
+          "firstRequestMs": 93.875,
+          "callsMs": [
+            3,
+            2,
+            2
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 53.38430000000153
+            },
+            {
+              "method": "initialize",
+              "ms": 54.01269999999931
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 54.407500000001164
+            },
+            {
+              "method": "tools/list",
+              "ms": 54.833300000002055
+            },
+            {
+              "method": "http-fetch",
+              "ms": 97.5614999999998
+            },
+            {
+              "method": "tools/call",
+              "ms": 103.23020000000179
+            },
+            {
+              "method": "http-fetch",
+              "ms": 109.12800000000061
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 62.5,
+            "otherBytes": 17687,
+            "peakCommitBytes": 8523776,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 62.5,
+            "writeBytes": 8765
+          }
+        },
+        "candidate": {
+          "elapsedMs": 221.1356999999989,
+          "firstRequestMs": 93.03609999999753,
+          "callsMs": [
+            25,
+            5,
+            4
+          ],
+          "schemaSha256": "04899a868e33d1542ccfb9f06ea3e0ce4ff195c8cdca785ac491711eb433e872",
+          "systemSha256": "721d5923318d0661899d271c27f7abf07f9406f8033ba3369b1f783098bfb507",
+          "toolResultSha256": "b68b8d08b3351cb4c282b0458c599987b3074d6767428543e884cfc63458e3aa",
+          "upstream": [
+            {
+              "method": "server/discover",
+              "ms": 54.04159999999683
+            },
+            {
+              "method": "initialize",
+              "ms": 54.81629999999859
+            },
+            {
+              "method": "notifications/initialized",
+              "ms": 55.216999999996915
+            },
+            {
+              "method": "tools/list",
+              "ms": 55.60739999999714
+            },
+            {
+              "method": "http-fetch",
+              "ms": 117.19049999999697
+            },
+            {
+              "method": "tools/call",
+              "ms": 130.54349999999977
+            },
+            {
+              "method": "http-fetch",
+              "ms": 144.25339999999778
+            }
+          ],
+          "workers": 0,
+          "ipc": [],
+          "processTree": {
+            "kernelCpuMs": 125,
+            "otherBytes": 20689,
+            "peakCommitBytes": 8503296,
+            "processes": 2,
+            "readBytes": 87659,
+            "userCpuMs": 46.875,
+            "writeBytes": 8777
+          }
+        }
+      }
+    }
+  ]
+}

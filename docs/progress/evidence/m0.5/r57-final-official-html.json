@@ -1,0 +1,180 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "9ae7139f8af4578941ac8e5f07e13c8c6e2fd6f9d30e606c71e8ecb58952e8ec",
+  "trials": 11,
+  "warmups": 2,
+  "matchedDeclarationsModelAndPersistedResults": true,
+  "originalLogReadback": true,
+  "fixedLoopbackServerAndModel": true,
+  "defaultRustNoNodeWorker": true,
+  "summaries": {
+    "original": {
+      "elapsedMs": {
+        "p50": 7799.36540000001,
+        "p95": 8248.280999999999
+      },
+      "firstRequestMs": {
+        "p50": 7355.749499999998,
+        "p95": 7665.597400000002
+      },
+      "peakCommitBytes": {
+        "p50": 432136192,
+        "p95": 433954816
+      }
+    },
+    "rust": {
+      "elapsedMs": {
+        "p50": 235.01920000000246,
+        "p95": 443.565300000002
+      },
+      "firstRequestMs": {
+        "p50": 151.9600000000064,
+        "p95": 359.7763999999952
+      },
+      "peakCommitBytes": {
+        "p50": 8613888,
+        "p95": 8658944
+      }
+    }
+  },
+  "samples": [
+    {
+      "original": {
+        "elapsedMs": 7655.036899999999,
+        "firstRequestMs": 7129.671699999999,
+        "peakCommitBytes": 430878720
+      },
+      "rust": {
+        "elapsedMs": 285.7446999999993,
+        "firstRequestMs": 240.37279999999737,
+        "peakCommitBytes": 8634368
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 142.74369999999908,
+        "firstRequestMs": 93.3250999999982,
+        "peakCommitBytes": 8622080
+      },
+      "original": {
+        "elapsedMs": 8248.280999999999,
+        "firstRequestMs": 7665.597400000002,
+        "peakCommitBytes": 432136192
+      }
+    },
+    {
+      "original": {
+        "elapsedMs": 7892.9666,
+        "firstRequestMs": 7355.749499999998,
+        "peakCommitBytes": 433721344
+      },
+      "rust": {
+        "elapsedMs": 151.97370000000228,
+        "firstRequestMs": 105.14040000000386,
+        "peakCommitBytes": 8626176
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 235.01920000000246,
+        "firstRequestMs": 151.9600000000064,
+        "peakCommitBytes": 8658944
+      },
+      "original": {
+        "elapsedMs": 8004.818899999998,
+        "firstRequestMs": 7546.250699999997,
+        "peakCommitBytes": 432652288
+      }
+    },
+    {
+      "original": {
+        "elapsedMs": 7609.393000000004,
+        "firstRequestMs": 7188.057500000003,
+        "peakCommitBytes": 431325184
+      },
+      "rust": {
+        "elapsedMs": 307.8294999999998,
+        "firstRequestMs": 192.5847999999969,
+        "peakCommitBytes": 8511488
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 411.2153999999937,
+        "firstRequestMs": 359.7763999999952,
+        "peakCommitBytes": 8605696
+      },
+      "original": {
+        "elapsedMs": 7633.115300000005,
+        "firstRequestMs": 7230.342100000009,
+        "peakCommitBytes": 432279552
+      }
+    },
+    {
+      "original": {
+        "elapsedMs": 7661.4908,
+        "firstRequestMs": 7146.304199999999,
+        "peakCommitBytes": 433954816
+      },
+      "rust": {
+        "elapsedMs": 407.9649999999965,
+        "firstRequestMs": 355.47110000000976,
+        "peakCommitBytes": 8609792
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 142.0326999999961,
+        "firstRequestMs": 94.27180000000226,
+        "peakCommitBytes": 8609792
+      },
+      "original": {
+        "elapsedMs": 7716.768400000001,
+        "firstRequestMs": 7302.804799999998,
+        "peakCommitBytes": 432926720
+      }
+    },
+    {
+      "original": {
+        "elapsedMs": 8104.796499999997,
+        "firstRequestMs": 7644.333199999994,
+        "peakCommitBytes": 432115712
+      },
+      "rust": {
+        "elapsedMs": 443.565300000002,
+        "firstRequestMs": 340.3686000000016,
+        "peakCommitBytes": 8626176
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 137.16509999999835,
+        "firstRequestMs": 89.97119999999995,
+        "peakCommitBytes": 8613888
+      },
+      "original": {
+        "elapsedMs": 8033.272799999992,
+        "firstRequestMs": 7619.3508,
+        "peakCommitBytes": 431013888
+      }
+    },
+    {
+      "original": {
+        "elapsedMs": 7799.36540000001,
+        "firstRequestMs": 7384.985100000005,
+        "peakCommitBytes": 431812608
+      },
+      "rust": {
+        "elapsedMs": 140.36109999999462,
+        "firstRequestMs": 94.46819999998843,
+        "peakCommitBytes": 8511488
+      }
+    }
+  ]
+}

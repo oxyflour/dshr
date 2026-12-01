@@ -1,0 +1,134 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "cliSha256": "126cca68432979db3c34bb88eb0118d4556fb21b5ffae2e9f917d16ee1d11625",
+  "exactCanonicalEventsReadByOriginalPackage": true,
+  "stockAndRustWatermarkAdoption": true,
+  "budgetPartialAndExactBoundary": true,
+  "noUploadWithoutExplicitEnabled": true,
+  "cases": {
+    "Official first turn": {
+      "original": true,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 0,
+      "afterSeq": -1,
+      "throughSeq": 13,
+      "events": 14,
+      "bytes": 30340
+    },
+    "Rust resumes official watermark": {
+      "original": false,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 0,
+      "afterSeq": 13,
+      "throughSeq": 23,
+      "events": 10,
+      "bytes": 4852
+    },
+    "Official resumes Rust watermark": {
+      "original": true,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 0,
+      "afterSeq": 23,
+      "throughSeq": 36,
+      "events": 13,
+      "bytes": 27670
+    },
+    "Rust with the untouched profile 中文 🚀": {
+      "original": false,
+      "uploaded": false,
+      "accepted": false,
+      "expectedExit": 0
+    },
+    "Rust with upload disabled": {
+      "original": false,
+      "uploaded": false,
+      "accepted": false,
+      "expectedExit": 0
+    },
+    "Rust with the plugin disabled": {
+      "original": false,
+      "uploaded": false,
+      "accepted": false,
+      "expectedExit": 0
+    },
+    "Oversized first pending event": {
+      "original": false,
+      "uploaded": false,
+      "accepted": false,
+      "expectedExit": 0
+    },
+    "Prefix with Unicode fits exactly": {
+      "original": false,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 0,
+      "afterSeq": 36,
+      "throughSeq": 43,
+      "events": 7,
+      "bytes": 2225
+    },
+    "Non success retains watermark": {
+      "original": false,
+      "uploaded": true,
+      "accepted": false,
+      "expectedExit": 1,
+      "afterSeq": 43,
+      "throughSeq": 82,
+      "events": 39,
+      "bytes": 12959
+    },
+    "HTTP 201 accepted with broken stream": {
+      "original": false,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 1,
+      "afterSeq": 43,
+      "throughSeq": 89,
+      "events": 46,
+      "bytes": 14413
+    },
+    "Independent process resumes after 201": {
+      "original": false,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 0,
+      "afterSeq": 89,
+      "throughSeq": 97,
+      "events": 8,
+      "bytes": 1876
+    },
+    "Cancelled before transport": {
+      "original": false,
+      "uploaded": false,
+      "accepted": false,
+      "expectedExit": 130
+    },
+    "Large user turn": {
+      "original": false,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 0,
+      "afterSeq": 97,
+      "throughSeq": 110,
+      "events": 13,
+      "bytes": 29431
+    },
+    "Manual compaction with metadata": {
+      "original": false,
+      "uploaded": true,
+      "accepted": true,
+      "expectedExit": 0,
+      "afterSeq": 110,
+      "throughSeq": 116,
+      "events": 6,
+      "bytes": 1955
+    }
+  }
+}

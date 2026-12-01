@@ -1,0 +1,553 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "trials": 21,
+  "warmups": 2,
+  "permissionMode": "read-only",
+  "candidateSha256": "85ce7be1e3db00ddb9d0db499c89741b09afe99459a893cfdffdfccd1c38ca93",
+  "toolResultsAndMetadataMatch": true,
+  "summary": {
+    "stockElapsedMs": {
+      "p50": 11306.6005,
+      "p95": 11774.0233
+    },
+    "stockFirstRequestMs": {
+      "p50": 7028.032899999991,
+      "p95": 7242.791100000002
+    },
+    "stockFirstCallToResultMs": {
+      "p50": 965,
+      "p95": 1211
+    },
+    "stockLaterCallToResultMs": {
+      "p50": 967,
+      "p95": 1113
+    },
+    "nativeElapsedMs": {
+      "p50": 10780.50499999999,
+      "p95": 11221.406799999997
+    },
+    "nativeFirstRequestMs": {
+      "p50": 7025.060700000002,
+      "p95": 7172.389900000009
+    },
+    "nativeFirstCallToResultMs": {
+      "p50": 873,
+      "p95": 1167
+    },
+    "nativeLaterCallToResultMs": {
+      "p50": 858,
+      "p95": 1028
+    }
+  },
+  "samples": [
+    {
+      "stock": {
+        "elapsedMs": 11209.941299999999,
+        "firstRequestMs": 7011.993300000002,
+        "callToResultMs": [
+          959,
+          998,
+          1078,
+          945
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10856.965000000004,
+        "firstRequestMs": 7109.949100000005,
+        "callToResultMs": [
+          997,
+          841,
+          847,
+          855
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10780.50499999999,
+        "firstRequestMs": 7044.191699999996,
+        "callToResultMs": [
+          857,
+          856,
+          882,
+          873
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11774.0233,
+        "firstRequestMs": 7242.791100000002,
+        "callToResultMs": [
+          1020,
+          998,
+          1069,
+          1062
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11310.627699999997,
+        "firstRequestMs": 7071.6003000000055,
+        "callToResultMs": [
+          954,
+          940,
+          972,
+          943
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10950.395300000004,
+        "firstRequestMs": 7120.8659999999945,
+        "callToResultMs": [
+          931,
+          841,
+          855,
+          961
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 11386.628499999992,
+        "firstRequestMs": 7110.03439999999,
+        "callToResultMs": [
+          1167,
+          906,
+          853,
+          1114
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11307.550499999998,
+        "firstRequestMs": 6926.258400000006,
+        "callToResultMs": [
+          963,
+          936,
+          1182,
+          1029
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11346.29819999999,
+        "firstRequestMs": 6964.614499999996,
+        "callToResultMs": [
+          963,
+          1005,
+          947,
+          1100
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10863.329100000003,
+        "firstRequestMs": 6976.189600000012,
+        "callToResultMs": [
+          867,
+          850,
+          883,
+          1049
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10880.758799999981,
+        "firstRequestMs": 7149.449199999974,
+        "callToResultMs": [
+          874,
+          883,
+          932,
+          840
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11064.402999999991,
+        "firstRequestMs": 6975.53389999998,
+        "callToResultMs": [
+          961,
+          953,
+          1005,
+          967
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11124.556400000001,
+        "firstRequestMs": 7066.593200000003,
+        "callToResultMs": [
+          1006,
+          953,
+          932,
+          962
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 11221.406799999997,
+        "firstRequestMs": 7025.060700000002,
+        "callToResultMs": [
+          1219,
+          869,
+          1010,
+          882
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10705.508499999996,
+        "firstRequestMs": 7026.049499999994,
+        "callToResultMs": [
+          864,
+          853,
+          883,
+          886
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11533.098299999983,
+        "firstRequestMs": 7028.6728,
+        "callToResultMs": [
+          1038,
+          961,
+          981,
+          1165
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11427.771299999993,
+        "firstRequestMs": 6907.079700000002,
+        "callToResultMs": [
+          964,
+          1107,
+          1220,
+          951
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10822.523099999991,
+        "firstRequestMs": 7216.829399999988,
+        "callToResultMs": [
+          866,
+          839,
+          852,
+          857
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10576.914499999984,
+        "firstRequestMs": 6993.695599999977,
+        "callToResultMs": [
+          861,
+          858,
+          835,
+          840
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 10848.488800000021,
+        "firstRequestMs": 6864.518100000016,
+        "callToResultMs": [
+          961,
+          956,
+          916,
+          932
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11278.14599999995,
+        "firstRequestMs": 7028.032899999991,
+        "callToResultMs": [
+          957,
+          946,
+          1105,
+          927
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10612.304799999984,
+        "firstRequestMs": 6949.6397,
+        "callToResultMs": [
+          882,
+          846,
+          894,
+          850
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10683.95610000001,
+        "firstRequestMs": 7052.357099999965,
+        "callToResultMs": [
+          869,
+          851,
+          876,
+          841
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11027.077399999951,
+        "firstRequestMs": 6900.890599999984,
+        "callToResultMs": [
+          991,
+          1086,
+          916,
+          932
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11371.43809999997,
+        "firstRequestMs": 6903.643999999971,
+        "callToResultMs": [
+          1007,
+          1111,
+          978,
+          1018
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10918.150699999998,
+        "firstRequestMs": 7017.306500000006,
+        "callToResultMs": [
+          863,
+          852,
+          1103,
+          862
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 11044.597699999984,
+        "firstRequestMs": 7163.683900000004,
+        "callToResultMs": [
+          859,
+          891,
+          859,
+          1028
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11248.227100000018,
+        "firstRequestMs": 7109.283999999985,
+        "callToResultMs": [
+          1121,
+          927,
+          929,
+          964
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11402.095499999996,
+        "firstRequestMs": 6999.873900000006,
+        "callToResultMs": [
+          991,
+          955,
+          1077,
+          1007
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10510.033200000005,
+        "firstRequestMs": 6898.893500000006,
+        "callToResultMs": [
+          880,
+          841,
+          843,
+          858
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10674.763899999962,
+        "firstRequestMs": 6962.807499999995,
+        "callToResultMs": [
+          870,
+          847,
+          879,
+          864
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11560.02919999999,
+        "firstRequestMs": 7236.400599999994,
+        "callToResultMs": [
+          1211,
+          943,
+          1002,
+          946
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11149.019899999956,
+        "firstRequestMs": 6931.482199999969,
+        "callToResultMs": [
+          965,
+          1063,
+          1008,
+          932
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10625.236199999985,
+        "firstRequestMs": 6938.971699999995,
+        "callToResultMs": [
+          873,
+          853,
+          914,
+          851
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10683.532799999986,
+        "firstRequestMs": 6880.532899999991,
+        "callToResultMs": [
+          860,
+          879,
+          956,
+          846
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11306.6005,
+        "firstRequestMs": 7077.071100000001,
+        "callToResultMs": [
+          961,
+          998,
+          1098,
+          931
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11985.179300000018,
+        "firstRequestMs": 7489.5949000000255,
+        "callToResultMs": [
+          1241,
+          941,
+          944,
+          1113
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10652.936899999972,
+        "firstRequestMs": 7009.48060000001,
+        "callToResultMs": [
+          883,
+          841,
+          848,
+          876
+        ],
+        "nativeLaunches": 4
+      }
+    },
+    {
+      "native": {
+        "elapsedMs": 10874.87559999997,
+        "firstRequestMs": 7172.389900000009,
+        "callToResultMs": [
+          876,
+          852,
+          867,
+          904
+        ],
+        "nativeLaunches": 4
+      },
+      "stock": {
+        "elapsedMs": 11254.80660000001,
+        "firstRequestMs": 7114.265199999965,
+        "callToResultMs": [
+          951,
+          979,
+          934,
+          1057
+        ],
+        "nativeLaunches": 0
+      }
+    },
+    {
+      "stock": {
+        "elapsedMs": 11151.236800000013,
+        "firstRequestMs": 7054.184999999998,
+        "callToResultMs": [
+          1038,
+          925,
+          932,
+          1009
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10701.171000000031,
+        "firstRequestMs": 6990.470499999996,
+        "callToResultMs": [
+          911,
+          839,
+          844,
+          897
+        ],
+        "nativeLaunches": 4
+      }
+    }
+  ]
+}

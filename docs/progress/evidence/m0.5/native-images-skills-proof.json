@@ -1,0 +1,158 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "38837ccbe14a853e84c92727d8ac0abb293e489bc4474c85f9c5aa04be723039",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "workload": "Fresh CLI processes, the same filesystem skill fixtures and a fixed localhost Messages response. Both profiles disable session-title-llm, agent-instructions and the separate sandbox skill provider.",
+  "trials": 1,
+  "warmups": 0,
+  "pauseMs": 0,
+  "schemaCatalogAndBodyEqualToHeadless": true,
+  "gestureAndModelPolicyVerified": true,
+  "customAndBundledRootsValidated": true,
+  "updatesAndPriorityFallback": true,
+  "errorsValidated": true,
+  "originalReadsAndResumesCatalog": true,
+  "largeBodyPaged": true,
+  "junctionConfined": true,
+  "emptyStartsNoNode": true,
+  "cancellationBeforeHttp": true,
+  "fullNativeWithoutNodeOrInstallation": true,
+  "originalAndNativeSameSession": true,
+  "foldedYamlMatchesOriginal": true,
+  "invalidArgumentsMatchOriginal": true,
+  "sameDirectoryTieFallsBackToOriginal": true,
+  "nativePublishesEmptyCatalogAfterRemoval": true,
+  "summaries": {
+    "call": {
+      "rust": {
+        "totalMs": {
+          "p50": 118.49889999999868,
+          "p95": 118.49889999999868
+        },
+        "firstMs": {
+          "p50": 81.21160000000236,
+          "p95": 81.21160000000236
+        },
+        "peakCommitBytes": {
+          "p50": 7680000,
+          "p95": 7680000
+        }
+      },
+      "headless": {
+        "totalMs": {
+          "p50": 7684.551899999999,
+          "p95": 7684.551899999999
+        },
+        "firstMs": {
+          "p50": 7537.727899999998,
+          "p95": 7537.727899999998
+        },
+        "peakCommitBytes": {
+          "p50": 417030144,
+          "p95": 417030144
+        }
+      }
+    },
+    "empty": {
+      "enabled": {
+        "totalMs": {
+          "p50": 92.77449999999953,
+          "p95": 92.77449999999953
+        },
+        "firstMs": {
+          "p50": 74.21289999999863,
+          "p95": 74.21289999999863
+        },
+        "peakCommitBytes": {
+          "p50": 7761920,
+          "p95": 7761920
+        }
+      },
+      "disabled": {
+        "totalMs": {
+          "p50": 89.2580999999991,
+          "p95": 89.2580999999991
+        },
+        "firstMs": {
+          "p50": 70.89910000000236,
+          "p95": 70.89910000000236
+        },
+        "peakCommitBytes": {
+          "p50": 7593984,
+          "p95": 7593984
+        }
+      }
+    }
+  },
+  "samples": {
+    "call": [
+      {
+        "rust": {
+          "totalMs": 118.49889999999868,
+          "firstMs": 81.21160000000236,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 15.625,
+            "otherBytes": 79756,
+            "peakCommitBytes": 7680000,
+            "processes": 2,
+            "readBytes": 43951,
+            "userCpuMs": 31.25,
+            "writeBytes": 3379
+          }
+        },
+        "headless": {
+          "totalMs": 7684.551899999999,
+          "firstMs": 7537.727899999998,
+          "tree": {
+            "kernelCpuMs": 3906.25,
+            "otherBytes": 4367084,
+            "peakCommitBytes": 417030144,
+            "processes": 2,
+            "readBytes": 34962212,
+            "userCpuMs": 3234.375,
+            "writeBytes": 23438
+          }
+        }
+      }
+    ],
+    "empty": [
+      {
+        "enabled": {
+          "totalMs": 92.77449999999953,
+          "firstMs": 74.21289999999863,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 11314,
+            "peakCommitBytes": 7761920,
+            "processes": 2,
+            "readBytes": 41938,
+            "userCpuMs": 31.25,
+            "writeBytes": 1860
+          }
+        },
+        "disabled": {
+          "totalMs": 89.2580999999991,
+          "firstMs": 70.89910000000236,
+          "workers": 0,
+          "tree": {
+            "kernelCpuMs": 46.875,
+            "otherBytes": 13708,
+            "peakCommitBytes": 7593984,
+            "processes": 2,
+            "readBytes": 41941,
+            "userCpuMs": 31.25,
+            "writeBytes": 1728
+          }
+        }
+      }
+    ]
+  }
+}

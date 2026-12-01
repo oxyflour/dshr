@@ -1,0 +1,101 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "trials": 1,
+  "warmups": 0,
+  "permissionMode": "read-only",
+  "originalLogReadback": true,
+  "workload": "PowerShell advertised and unused",
+  "calls": 0,
+  "windowsShellAvailability": {
+    "platform": "win32",
+    "stockBashAdvertised": false,
+    "stockPowerShellAdvertised": true,
+    "rustBashGrantRejected": true,
+    "rustBashResult": "TOOL_NOT_FOUND",
+    "rustNodeWorkerStarted": false,
+    "originalLogReadback": true
+  },
+  "integratedCliSha256": "e45c0221fec655296d3c31dd41b302ef71dbb1194836c223cc9bd011dfaaa9a6",
+  "toolResultsAndMetadataMatch": true,
+  "summary": {
+    "stockElapsedMs": {
+      "p50": 7723.0522,
+      "p95": 7723.0522
+    },
+    "stockAfterFinalMs": {
+      "p50": 100.80559999999969,
+      "p95": 100.80559999999969
+    },
+    "stockFirstRequestMs": {
+      "p50": 7600.656,
+      "p95": 7600.656
+    },
+    "stockFirstCallToResultMs": null,
+    "stockLaterCallToResultMs": null,
+    "rust": {
+      "elapsedMs": {
+        "p50": 76.67169999999987,
+        "p95": 76.67169999999987
+      },
+      "afterFinalMs": {
+        "p50": 8.331099999999424,
+        "p95": 8.331099999999424
+      },
+      "firstRequestMs": {
+        "p50": 63.67610000000059,
+        "p95": 63.67610000000059
+      },
+      "firstCallToResultMs": null,
+      "laterCallToResultMs": null
+    },
+    "dsh": {
+      "elapsedMs": {
+        "p50": 394.247800000001,
+        "p95": 394.247800000001
+      },
+      "afterFinalMs": {
+        "p50": 30.61830000000009,
+        "p95": 30.61830000000009
+      },
+      "firstRequestMs": {
+        "p50": 359.1776000000009,
+        "p95": 359.1776000000009
+      },
+      "firstCallToResultMs": null,
+      "laterCallToResultMs": null
+    }
+  },
+  "samples": [
+    {
+      "stock": {
+        "elapsedMs": 7723.0522,
+        "afterFinalMs": 100.80559999999969,
+        "firstRequestMs": 7600.656,
+        "callToResultMs": [],
+        "workers": 0,
+        "nativeLaunches": 0
+      },
+      "rust": {
+        "elapsedMs": 76.67169999999987,
+        "afterFinalMs": 8.331099999999424,
+        "firstRequestMs": 63.67610000000059,
+        "callToResultMs": [],
+        "workers": 0,
+        "nativeLaunches": 0
+      },
+      "dsh": {
+        "elapsedMs": 394.247800000001,
+        "afterFinalMs": 30.61830000000009,
+        "firstRequestMs": 359.1776000000009,
+        "callToResultMs": [],
+        "workers": 1,
+        "nativeLaunches": 0
+      }
+    }
+  ]
+}

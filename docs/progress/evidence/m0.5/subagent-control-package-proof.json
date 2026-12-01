@@ -1,0 +1,20 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "9A870A21D7DA86836A177EA0F82338CA071FD6450596ACA41942B03D458F92F5",
+  "tools": [
+    "list_agents",
+    "wait_agent"
+  ],
+  "exactOfficialSchemas": true,
+  "originalContinuableTreeAfterRestart": "lead [running] — root agent\nreviewer [inactive] — Review one fixture",
+  "nativeChildWakesOriginalWait": true,
+  "childInboxDurableBeforeWaitResult": true,
+  "childNoticeDeliveredToNextStepOnce": true,
+  "originalLogReadback": true,
+  "invalidTimeoutMatchesOfficial": true,
+  "expiredMs": 11108.772799999999,
+  "cancelledMs": 3032.3008999999947,
+  "ungrantedWaitRejected": true
+}

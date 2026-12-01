@@ -1,0 +1,17 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "cliSha256": "0946b872e2989bb536e0c681017990ad0b164689798efe99630305bd2f28d797",
+  "seededTurns": 256,
+  "syntheticHistoryBytes": 1625163,
+  "elapsedMs": 2106.7745999999997,
+  "usage": {
+    "cacheReadTokens": 128,
+    "cacheWriteTokens": 0,
+    "inputTokens": 250269,
+    "outputTokens": 9,
+    "totalTokens": 250406
+  },
+  "writeDataCalls": 1,
+  "originalLogReadback": true
+}

@@ -1,0 +1,35 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "candidateSha256": "e788d9b28da4fd15b792ea1d1f94ae987db9999b77546adad0559d5781e0a540",
+  "cases": {
+    "stock": {
+      "unicodeCwdArgsEnvAndStdio": true,
+      "nonzeroExit": true,
+      "missingExecutable": true,
+      "abortBeforeStart": true,
+      "abortedResult": {
+        "exitCode": 1,
+        "signal": null
+      },
+      "rootExitBeforeTree": true,
+      "terminateDescendants": true,
+      "hostExitReapsTree": true
+    },
+    "native": {
+      "unicodeCwdArgsEnvAndStdio": true,
+      "nonzeroExit": true,
+      "missingExecutable": true,
+      "abortBeforeStart": true,
+      "abortedResult": {
+        "exitCode": 1,
+        "signal": null
+      },
+      "rootExitBeforeTree": true,
+      "terminateDescendants": true,
+      "hostExitReapsTree": true
+    }
+  }
+}

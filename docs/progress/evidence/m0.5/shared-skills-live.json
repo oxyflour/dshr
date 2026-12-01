@@ -1,0 +1,13 @@
+{
+  "cliSha256": "9816E399A8AF36DC6EC95FE9DDA4E45011E8990BB63EF379FE5FA82963C9748F",
+  "model": "deepseek-flash",
+  "workspaceScope": "synthetic fixture",
+  "toolCalls": [
+    "working_directory",
+    "skill"
+  ],
+  "workers": 1,
+  "answerMatchesSkill": true,
+  "completedToolResults": 2,
+  "wallMs": 1698.0
+}

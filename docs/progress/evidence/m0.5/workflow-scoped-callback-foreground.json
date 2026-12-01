@@ -1,0 +1,19 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "a29355fb1430f6d930b609fd64e3d1704c5b979387e8a3b7ddc5d6080c2f2b77",
+  "exactOriginalToolSchemaAndResult": true,
+  "rustOwnedParallelChildren": true,
+  "readOnlyWorkflowCompleted": true,
+  "cancellationStopsChildAndCommitsRunEnd": true,
+  "configuredChildCapacityEnforced": true,
+  "ungrantedToolDeniedWithoutNode": true,
+  "officialResumedRustHistory": true,
+  "structuredSchemasAndValuesMatch": true,
+  "invalidArgumentsRetried": true,
+  "terminalBlocksLaterTools": true,
+  "missingCaptureReturnsNull": true,
+  "structuredCancellation": true,
+  "officialResumedStructuredHistory": true
+}

@@ -1,0 +1,320 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "3b2bb4ea9a6e3527010ad252e0dfbb9a66116bc38dfb6481d3723fb37c37d481",
+  "controlCliSha256": "230d42779ef28a7b63eed6ab0d8d66afa3cb1d129ea5516f8b365d0815d8093f",
+  "probeSha256": "ccc738df4ce6fb1822fbcb7f8947dd988fd3d60ab61e8b395811fc60e03cf85d",
+  "endAndNextStartShareFrame": true,
+  "sideEffectsAndResultsStillCommittedFirst": true,
+  "queuedDirectoryNoticeInOrder": true,
+  "sameLogicalEventsAndOriginalRead": true,
+  "nodePersistenceRoundTrip": true,
+  "tornFrameBeforeAndAfterDecodedRowsRecoversWithoutToolReplay": true,
+  "nextStepCancellationReadBack": true,
+  "frameCounts": {
+    "candidate": 13,
+    "control": 15,
+    "groupedContinuations": 2
+  },
+  "hardware": {
+    "arch": "x64",
+    "os": "10.0.26200",
+    "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz"
+  },
+  "localBenchmark": {
+    "priorTurns": 1000,
+    "tools": 32,
+    "trials": 21,
+    "warmups": 2,
+    "delay": 125,
+    "identicalLogicalLogs": true,
+    "samples": [
+      {
+        "control": {
+          "totalMs": 692.4333999999999,
+          "betweenFirstAndFinalStepMs": 577,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 633.7399000000005,
+          "betweenFirstAndFinalStepMs": 485,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 769.0043000000005,
+          "betweenFirstAndFinalStepMs": 509,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 691.6135000000013,
+          "betweenFirstAndFinalStepMs": 460,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 458.1252999999997,
+          "betweenFirstAndFinalStepMs": 384,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 620.1770000000015,
+          "betweenFirstAndFinalStepMs": 415,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 715.8024999999998,
+          "betweenFirstAndFinalStepMs": 498,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 437.7900000000009,
+          "betweenFirstAndFinalStepMs": 331,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 514.1627000000008,
+          "betweenFirstAndFinalStepMs": 323,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 748.4640999999974,
+          "betweenFirstAndFinalStepMs": 483,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 663.8482999999978,
+          "betweenFirstAndFinalStepMs": 483,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 581.9062000000013,
+          "betweenFirstAndFinalStepMs": 383,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 881.7729999999974,
+          "betweenFirstAndFinalStepMs": 610,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 426.0786999999982,
+          "betweenFirstAndFinalStepMs": 259,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 814.8440999999984,
+          "betweenFirstAndFinalStepMs": 514,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 548.2491999999984,
+          "betweenFirstAndFinalStepMs": 336,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 538.8153999999995,
+          "betweenFirstAndFinalStepMs": 357,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 650.4159999999974,
+          "betweenFirstAndFinalStepMs": 454,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 709.6851999999999,
+          "betweenFirstAndFinalStepMs": 502,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 720.2905000000028,
+          "betweenFirstAndFinalStepMs": 480,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 502.5666000000019,
+          "betweenFirstAndFinalStepMs": 324,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 383.1912999999986,
+          "betweenFirstAndFinalStepMs": 270,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 473.52160000000003,
+          "betweenFirstAndFinalStepMs": 260,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 926.9665999999997,
+          "betweenFirstAndFinalStepMs": 612,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 867.7271000000001,
+          "betweenFirstAndFinalStepMs": 603,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 603.3969999999972,
+          "betweenFirstAndFinalStepMs": 354,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 385.93910000000324,
+          "betweenFirstAndFinalStepMs": 266,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 820.0498000000007,
+          "betweenFirstAndFinalStepMs": 613,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 484.3556000000026,
+          "betweenFirstAndFinalStepMs": 326,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 648.982299999996,
+          "betweenFirstAndFinalStepMs": 463,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 731.418399999995,
+          "betweenFirstAndFinalStepMs": 474,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 557.9886999999944,
+          "betweenFirstAndFinalStepMs": 322,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 804.063900000001,
+          "betweenFirstAndFinalStepMs": 548,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 692.2868999999992,
+          "betweenFirstAndFinalStepMs": 481,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 365.05399999999645,
+          "betweenFirstAndFinalStepMs": 293,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 424.00680000000284,
+          "betweenFirstAndFinalStepMs": 356,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 417.122199999998,
+          "betweenFirstAndFinalStepMs": 350,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 367.53059999999823,
+          "betweenFirstAndFinalStepMs": 263,
+          "appendedFrames": 131
+        }
+      },
+      {
+        "candidate": {
+          "totalMs": 704.2655999999988,
+          "betweenFirstAndFinalStepMs": 489,
+          "appendedFrames": 131
+        },
+        "control": {
+          "totalMs": 497.73189999999886,
+          "betweenFirstAndFinalStepMs": 331,
+          "appendedFrames": 163
+        }
+      },
+      {
+        "control": {
+          "totalMs": 734.0964999999997,
+          "betweenFirstAndFinalStepMs": 569,
+          "appendedFrames": 163
+        },
+        "candidate": {
+          "totalMs": 447.7925999999934,
+          "betweenFirstAndFinalStepMs": 261,
+          "appendedFrames": 131
+        }
+      }
+    ],
+    "summaries": {
+      "totalMs": {
+        "control": {
+          "p50": 557.9886999999944,
+          "p95": 881.7729999999974
+        },
+        "candidate": {
+          "p50": 648.982299999996,
+          "p95": 769.0043000000005
+        }
+      },
+      "betweenFirstAndFinalStepMs": {
+        "control": {
+          "p50": 383,
+          "p95": 612
+        },
+        "candidate": {
+          "p50": 463,
+          "p95": 509
+        }
+      },
+      "appendedFrames": {
+        "control": {
+          "p50": 163,
+          "p95": 163
+        },
+        "candidate": {
+          "p50": 131,
+          "p95": 131
+        }
+      }
+    }
+  }
+}

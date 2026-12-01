@@ -1,0 +1,16 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "cliSha256": "f9da65a800660e14763bdc879c4f79d97b8243052596a3fa7349efc9e00775bb",
+  "standaloneWithEmptyPath": true,
+  "parentDelegatedOnce": true,
+  "parentTools": [
+    "subagent"
+  ],
+  "childReadFixture": true,
+  "childResultDeliveredOnce": true,
+  "parentReturnedResult": true,
+  "originalLogReadback": true,
+  "terminalStatus": "completed",
+  "smokeElapsedMs": 3826
+}

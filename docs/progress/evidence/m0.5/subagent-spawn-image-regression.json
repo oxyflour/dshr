@@ -1,0 +1,275 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "bd621ab1b6714c2c0ee882113cb115e6cab362d7d2eee87e5cbba835446062b9",
+  "attachmentBytes": 923793,
+  "duplicatedAttachment": true,
+  "cases": {
+    "native": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\native-sessions",
+      "ms": 131.05689999999998,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    },
+    "original": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\original-sessions",
+      "ms": 7212.7229,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330754,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1
+    },
+    "stockContinues": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\native-sessions",
+      "ms": 7675.4475,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1312715,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1
+    },
+    "rustContinues": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\original-sessions",
+      "ms": 82.23660000000018,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1242549,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    },
+    "inline": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\inline-budget-sessions",
+      "ms": 130.09169999999904,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 2
+    },
+    "stockInline": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\stock-inline-budget-sessions",
+      "ms": 7446.265699999998,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330757,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 2
+    },
+    "raw": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\raw-budget-sessions",
+      "ms": 101.11309999999867,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1237077,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    },
+    "stockRaw": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\stock-raw-budget-sessions",
+      "ms": 7375.296900000001,
+      "decisions": [
+        [
+          {
+            "seq": 5,
+            "imageIndexes": [
+              0,
+              1
+            ]
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1330754,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": false
+        }
+      ],
+      "uploads": 1
+    },
+    "disabled": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\disabled-sessions",
+      "ms": 65.71500000000015,
+      "decisions": [],
+      "messages": [],
+      "uploads": 0
+    },
+    "manual": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\manual-sessions",
+      "ms": 94.92000000000189,
+      "decisions": [
+        [
+          {
+            "imageIndexes": [
+              0,
+              1
+            ],
+            "seq": 5
+          }
+        ]
+      ],
+      "messages": [
+        {
+          "bytes": 1235972,
+          "placeholders": [
+            "older-中文.png",
+            "same-object.png"
+          ],
+          "imageCount": 1,
+          "isSummary": true
+        }
+      ],
+      "uploads": 0
+    },
+    "generous": {
+      "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-image-offload-kiH51R\\generous-sessions",
+      "ms": 107.82109999999739,
+      "decisions": [],
+      "messages": [
+        {
+          "bytes": 3700655,
+          "placeholders": [],
+          "imageCount": 3,
+          "isSummary": false
+        }
+      ],
+      "uploads": 0
+    }
+  }
+}

@@ -1,0 +1,199 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "platform": "win32",
+  "node": "v24.14.0",
+  "automatic": true,
+  "generationRefusals": [
+    "future",
+    "corrupt-current",
+    "duplicate-current",
+    "identity-mismatch"
+  ],
+  "titleReadWithoutPublication": true,
+  "titleRenamePublished": true,
+  "results": [
+    {
+      "mode": "none",
+      "sourceVersion": 0,
+      "restoredEvents": 35,
+      "afterResumeEvents": 46,
+      "continuedTurn": 5,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "none",
+      "sourceVersion": 1,
+      "restoredEvents": 18,
+      "afterResumeEvents": 29,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "none",
+      "sourceVersion": 2,
+      "restoredEvents": 25,
+      "afterResumeEvents": 36,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "none",
+      "sourceVersion": 3,
+      "restoredEvents": 16,
+      "afterResumeEvents": 27,
+      "continuedTurn": 3,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true,
+      "publishedWriteHandleFencesOriginal": true,
+      "originalWriteHandleFencesRust": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 0,
+      "restoredEvents": 35,
+      "afterResumeEvents": 46,
+      "continuedTurn": 5,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 1,
+      "restoredEvents": 18,
+      "afterResumeEvents": 29,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 2,
+      "restoredEvents": 25,
+      "afterResumeEvents": 36,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 3,
+      "restoredEvents": 16,
+      "afterResumeEvents": 27,
+      "continuedTurn": 3,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true,
+      "publishedWriteHandleFencesOriginal": true,
+      "originalWriteHandleFencesRust": true
+    }
+  ],
+  "benchmarkScope": "cold process launch to exit, historical read and JSON output",
+  "benchmarks": [
+    {
+      "mode": "none",
+      "cases": 12,
+      "sourceVersion": 0,
+      "sourceEvents": 46,
+      "samplesMs": {
+        "rust": [
+          30.832400000000234,
+          30.524499999999534,
+          30.235200000000077,
+          29.734199999999873,
+          29.866400000000795,
+          30.33259999999973,
+          35.60769999999957,
+          29.233400000000074,
+          30.352499999999964,
+          30.051400000000285,
+          29.69800000000032,
+          33.336600000000544
+        ],
+        "officialNode": [
+          304.2581,
+          305.60149999999976,
+          300.9296999999997,
+          298.85459999999966,
+          304.8093999999992,
+          306.1140999999998,
+          300.89390000000003,
+          300.0725000000002,
+          302.9881999999998,
+          300.65800000000036,
+          298.1425999999992,
+          312.2564999999995
+        ]
+      },
+      "summary": {
+        "rust": {
+          "median": 30.283899999999903
+        },
+        "officialNode": {
+          "median": 301.95894999999973
+        }
+      }
+    },
+    {
+      "mode": "zstd",
+      "cases": 12,
+      "sourceVersion": 0,
+      "sourceEvents": 46,
+      "samplesMs": {
+        "rust": [
+          31.92739999999867,
+          31.027500000000146,
+          30.594699999999648,
+          30.23199999999997,
+          34.88580000000002,
+          30.836300000000847,
+          30.955299999999625,
+          31.23269999999866,
+          30.570799999999508,
+          30.053600000001097,
+          29.867699999998877,
+          31.21060000000034
+        ],
+        "officialNode": [
+          332.6273000000001,
+          330.2403000000013,
+          301.8210999999992,
+          304.26610000000073,
+          302.8543000000009,
+          301.41120000000046,
+          304.064699999999,
+          304.08410000000003,
+          305.15020000000004,
+          306.33729999999923,
+          306.91480000000047,
+          311.40229999999974
+        ]
+      },
+      "summary": {
+        "rust": {
+          "median": 30.895800000000236
+        },
+        "officialNode": {
+          "median": 304.7081500000004
+        }
+      }
+    }
+  ]
+}

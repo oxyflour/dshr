@@ -1,0 +1,70 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "7DABD188AB99BC9CD914C8587A96C390AE53B5E5AD557F8EC14192D29CDCCB8C",
+  "scope": "Rust Headless root session with pinned Node task board",
+  "loopbackMessages": true,
+  "tools": [
+    "team_task_create",
+    "team_task_get",
+    "team_task_list",
+    "team_task_update"
+  ],
+  "exactOriginalSchemaAndResults": true,
+  "firstTurnRequests": 8,
+  "startupEnabledOnce": true,
+  "defaultOffAndPersistedOff": true,
+  "ungrantedCreateRejected": true,
+  "modelCancelledBeforeDispatchWithoutTaskWrite": true,
+  "staleRevisionRejected": true,
+  "dependencyUnblocked": true,
+  "rustAndOfficialRestart": true,
+  "board": {
+    "modes": [
+      true
+    ],
+    "tasks": [
+      {
+        "blockedBy": [],
+        "description": "Prerequisite.",
+        "id": "task-1",
+        "revision": 1,
+        "status": "pending",
+        "subject": "First",
+        "writeScopes": []
+      },
+      {
+        "blockedBy": [
+          "task-1"
+        ],
+        "description": "Blocked.",
+        "id": "task-2",
+        "revision": 1,
+        "status": "pending",
+        "subject": "Second",
+        "writeScopes": []
+      },
+      {
+        "blockedBy": [],
+        "description": "Prerequisite.",
+        "id": "task-1",
+        "ownerName": "lead",
+        "revision": 2,
+        "status": "in_progress",
+        "subject": "First",
+        "writeScopes": []
+      },
+      {
+        "blockedBy": [],
+        "description": "Prerequisite.",
+        "id": "task-1",
+        "ownerName": "lead",
+        "revision": 3,
+        "status": "completed",
+        "subject": "First",
+        "writeScopes": []
+      }
+    ]
+  }
+}

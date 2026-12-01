@@ -1,0 +1,1136 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "loopbackOnly": true,
+  "official": [
+    {
+      "label": "granted",
+      "elapsedMs": 7646.8024000000005,
+      "outcomes": [
+        {
+          "id": "fixture_grant_one",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_grant_two",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_read",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_edit",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_ungranted",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        },
+        {
+          "id": "fixture_outside_link",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "resume-without-root",
+      "elapsedMs": 7234.375499999999,
+      "outcomes": [
+        {
+          "id": "fixture_no_resume_grant",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "read-only",
+      "elapsedMs": 7349.4467,
+      "outcomes": [
+        {
+          "id": "fixture_read_only",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": false,
+      "workers": 0
+    },
+    {
+      "label": "literal-profile",
+      "elapsedMs": 7137.619599999998,
+      "outcomes": [
+        {
+          "id": "fixture_profile_grant",
+          "error": null,
+          "failed": false
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "junction-root",
+      "elapsedMs": 7106.690199999997,
+      "outcomes": [
+        {
+          "id": "fixture_alias",
+          "error": "SANDBOX_INVALID_ROOT",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "missing-root",
+      "elapsedMs": 7229.391299999996,
+      "outcomes": [
+        {
+          "id": "fixture_missing",
+          "error": "SANDBOX_INVALID_ROOT",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "relative-argument",
+      "noModelRequest": true
+    },
+    {
+      "label": "profile-omits-argument",
+      "noModelRequest": true
+    },
+    {
+      "label": "powershell-boundary",
+      "elapsedMs": 8156.725400000003,
+      "outcomes": [
+        {
+          "id": "fixture_shell",
+          "error": null,
+          "failed": false
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "processSandboxDenied": true,
+      "workers": 0
+    }
+  ],
+  "cliSha256": "6cc8b2d2f779bad3c66337809b56777d4397474481399abf496fd066ba789225",
+  "rust": [
+    {
+      "label": "granted",
+      "elapsedMs": 231.0514000000112,
+      "outcomes": [
+        {
+          "id": "fixture_grant_one",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_grant_two",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_read",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_edit",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_ungranted",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        },
+        {
+          "id": "fixture_outside_link",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "resume-without-root",
+      "elapsedMs": 192.71070000001055,
+      "outcomes": [
+        {
+          "id": "fixture_no_resume_grant",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "read-only",
+      "elapsedMs": 165.1542999999947,
+      "outcomes": [
+        {
+          "id": "fixture_read_only",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": false,
+      "workers": 0
+    },
+    {
+      "label": "literal-profile",
+      "elapsedMs": 149.4198999999935,
+      "outcomes": [
+        {
+          "id": "fixture_profile_grant",
+          "error": null,
+          "failed": false
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "junction-root",
+      "elapsedMs": 83.56440000000293,
+      "outcomes": [
+        {
+          "id": "fixture_alias",
+          "error": "SANDBOX_INVALID_ROOT",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "missing-root",
+      "elapsedMs": 68.2496000000101,
+      "outcomes": [
+        {
+          "id": "fixture_missing",
+          "error": "SANDBOX_INVALID_ROOT",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "relative-argument",
+      "noModelRequest": true
+    },
+    {
+      "label": "profile-omits-argument",
+      "noModelRequest": true
+    },
+    {
+      "label": "powershell-boundary",
+      "elapsedMs": 1067.4738999999972,
+      "outcomes": [
+        {
+          "id": "fixture_shell",
+          "error": null,
+          "failed": false
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "processSandboxDenied": true,
+      "workers": 1
+    },
+    {
+      "label": "one-time-approval",
+      "elapsedMs": 93.58950000000186,
+      "outcomes": [
+        {
+          "id": "fixture_once",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_after_approval",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": false,
+      "oneTimeApproval": true,
+      "workers": 0
+    }
+  ],
+  "node": [
+    {
+      "label": "granted",
+      "elapsedMs": 353.76510000000417,
+      "outcomes": [
+        {
+          "id": "fixture_grant_one",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_grant_two",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_read",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_edit",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_ungranted",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        },
+        {
+          "id": "fixture_outside_link",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 1
+    },
+    {
+      "label": "resume-without-root",
+      "elapsedMs": 262.64659999999276,
+      "outcomes": [
+        {
+          "id": "fixture_no_resume_grant",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": true,
+      "workers": 1
+    },
+    {
+      "label": "read-only",
+      "elapsedMs": 75.96959999999672,
+      "outcomes": [
+        {
+          "id": "fixture_read_only",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": false,
+      "workers": 0
+    },
+    {
+      "label": "literal-profile",
+      "elapsedMs": 391.8915999999881,
+      "outcomes": [
+        {
+          "id": "fixture_profile_grant",
+          "error": null,
+          "failed": false
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 1
+    },
+    {
+      "label": "junction-root",
+      "elapsedMs": 108.74539999999979,
+      "outcomes": [
+        {
+          "id": "fixture_alias",
+          "error": "SANDBOX_INVALID_ROOT",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "missing-root",
+      "elapsedMs": 98.91640000000189,
+      "outcomes": [
+        {
+          "id": "fixture_missing",
+          "error": "SANDBOX_INVALID_ROOT",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "workers": 0
+    },
+    {
+      "label": "relative-argument",
+      "noModelRequest": true
+    },
+    {
+      "label": "profile-omits-argument",
+      "noModelRequest": true
+    },
+    {
+      "label": "powershell-boundary",
+      "elapsedMs": 1181.4650999999867,
+      "outcomes": [
+        {
+          "id": "fixture_shell",
+          "error": null,
+          "failed": false
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": true,
+      "directoriesSentToModel": true,
+      "processSandboxDenied": true,
+      "workers": 1
+    },
+    {
+      "label": "one-time-approval",
+      "elapsedMs": 316.0981999999931,
+      "outcomes": [
+        {
+          "id": "fixture_once",
+          "error": null,
+          "failed": false
+        },
+        {
+          "id": "fixture_after_approval",
+          "error": "FS_SANDBOX_DENIED",
+          "failed": true
+        }
+      ],
+      "persistedByOriginalReader": true,
+      "extraDirectoriesInPolicy": false,
+      "directoriesSentToModel": false,
+      "oneTimeApproval": true,
+      "workers": 1
+    }
+  ],
+  "trials": 11,
+  "warmups": 2,
+  "samples": [
+    {
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7250.034899999999,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3328.125,
+          "otherBytes": 4287784,
+          "peakCommitBytes": 416813056,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3203.125,
+          "writeBytes": 82980
+        },
+        "workers": 0
+      },
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 126.33819999999832,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 46.875,
+          "otherBytes": 21604,
+          "peakCommitBytes": 7983104,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 46.875,
+          "writeBytes": 6736
+        },
+        "workers": 0
+      }
+    },
+    {
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 128.44099999999162,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 46.875,
+          "otherBytes": 24682,
+          "peakCommitBytes": 7954432,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 0,
+          "writeBytes": 6748
+        },
+        "workers": 0
+      },
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7425.546999999991,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3250,
+          "otherBytes": 4287868,
+          "peakCommitBytes": 417222656,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3187.5,
+          "writeBytes": 82967
+        },
+        "workers": 0
+      }
+    },
+    {
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7177.626199999999,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3312.5,
+          "otherBytes": 4287784,
+          "peakCommitBytes": 416886784,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3078.125,
+          "writeBytes": 82973
+        },
+        "workers": 0
+      },
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 131.32919999999285,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 46.875,
+          "otherBytes": 24682,
+          "peakCommitBytes": 7766016,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 15.625,
+          "writeBytes": 6735
+        },
+        "workers": 0
+      }
+    },
+    {
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 186.00650000000314,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 78.125,
+          "otherBytes": 24766,
+          "peakCommitBytes": 7974912,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 78.125,
+          "writeBytes": 6744
+        },
+        "workers": 0
+      },
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7432.976799999989,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3437.5,
+          "otherBytes": 4287868,
+          "peakCommitBytes": 415436800,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3093.75,
+          "writeBytes": 82986
+        },
+        "workers": 0
+      }
+    },
+    {
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7288.942899999995,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3546.875,
+          "otherBytes": 4287784,
+          "peakCommitBytes": 415309824,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3093.75,
+          "writeBytes": 82974
+        },
+        "workers": 0
+      },
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 142.28459999999905,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 31.25,
+          "otherBytes": 21604,
+          "peakCommitBytes": 7983104,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 31.25,
+          "writeBytes": 6736
+        },
+        "workers": 0
+      }
+    },
+    {
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 130.6264999999985,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 78.125,
+          "otherBytes": 22198,
+          "peakCommitBytes": 7831552,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 15.625,
+          "writeBytes": 6735
+        },
+        "workers": 0
+      },
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7614.454399999988,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3375,
+          "otherBytes": 4287784,
+          "peakCommitBytes": 416555008,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3515.625,
+          "writeBytes": 82970
+        },
+        "workers": 0
+      }
+    },
+    {
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7282.05290000001,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3140.625,
+          "otherBytes": 4287784,
+          "peakCommitBytes": 416845824,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3218.75,
+          "writeBytes": 82971
+        },
+        "workers": 0
+      },
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 130.38630000001285,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 31.25,
+          "otherBytes": 24682,
+          "peakCommitBytes": 7999488,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 62.5,
+          "writeBytes": 6742
+        },
+        "workers": 0
+      }
+    },
+    {
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 139.5009999999893,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 15.625,
+          "otherBytes": 24766,
+          "peakCommitBytes": 7802880,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 31.25,
+          "writeBytes": 6734
+        },
+        "workers": 0
+      },
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7581.446599999996,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3546.875,
+          "otherBytes": 4287868,
+          "peakCommitBytes": 414130176,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3406.25,
+          "writeBytes": 82970
+        },
+        "workers": 0
+      }
+    },
+    {
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7211.397899999982,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3375,
+          "otherBytes": 4287784,
+          "peakCommitBytes": 417337344,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3187.5,
+          "writeBytes": 82976
+        },
+        "workers": 0
+      },
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 171.11370000001625,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 78.125,
+          "otherBytes": 24682,
+          "peakCommitBytes": 7794688,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 31.25,
+          "writeBytes": 6740
+        },
+        "workers": 0
+      }
+    },
+    {
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 440.2761000000173,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 171.875,
+          "otherBytes": 22336,
+          "peakCommitBytes": 7852032,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 109.375,
+          "writeBytes": 6744
+        },
+        "workers": 0
+      },
+      "official": {
+        "label": "measured",
+        "elapsedMs": 8054.392900000006,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3531.25,
+          "otherBytes": 4287784,
+          "peakCommitBytes": 416800768,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3890.625,
+          "writeBytes": 82993
+        },
+        "workers": 0
+      }
+    },
+    {
+      "official": {
+        "label": "measured",
+        "elapsedMs": 7263.630100000009,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 3406.25,
+          "otherBytes": 4287824,
+          "peakCommitBytes": 417198080,
+          "processes": 2,
+          "readBytes": 34949488,
+          "userCpuMs": 3125,
+          "writeBytes": 82971
+        },
+        "workers": 0
+      },
+      "rust": {
+        "label": "measured",
+        "elapsedMs": 187.48809999998775,
+        "outcomes": [
+          {
+            "id": "fixture_grant_one",
+            "error": null,
+            "failed": false
+          },
+          {
+            "id": "fixture_grant_two",
+            "error": null,
+            "failed": false
+          }
+        ],
+        "persistedByOriginalReader": true,
+        "extraDirectoriesInPolicy": true,
+        "directoriesSentToModel": true,
+        "processTree": {
+          "kernelCpuMs": 93.75,
+          "otherBytes": 24682,
+          "peakCommitBytes": 7974912,
+          "processes": 2,
+          "readBytes": 41935,
+          "userCpuMs": 62.5,
+          "writeBytes": 6735
+        },
+        "workers": 0
+      }
+    }
+  ]
+}

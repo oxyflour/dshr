@@ -1,0 +1,51 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cliSha256": "89c271bb35c43b61363270eac1d4f9f4a124d54ae5ec79936e8fe5981469a69d",
+  "oldCliSha256": "38ad75259712fa8236f566dafb25f7b9e18f53e3d86fca57be163dcb734f59fb",
+  "cases": [
+    {
+      "name": "jsonl",
+      "insertedSystemHead": true,
+      "originalEvents": 13,
+      "suffixEvents": 19,
+      "exportMs": 32.13639999999998,
+      "headlessMs": 7417.8747,
+      "rustMs": 58.28060000000005,
+      "originalAndRustReadback": true,
+      "originalAppendedValidSystemUpdate": true,
+      "rustReplayedTheSameSystemUpdate": true,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "zstd",
+      "insertedSystemHead": true,
+      "originalEvents": 13,
+      "suffixEvents": 19,
+      "exportMs": 31.508099999999104,
+      "headlessMs": 7297.835600000002,
+      "rustMs": 35.957900000001246,
+      "originalAndRustReadback": true,
+      "originalAppendedValidSystemUpdate": true,
+      "rustReplayedTheSameSystemUpdate": true,
+      "sourceUnchanged": true
+    },
+    {
+      "name": "fresh",
+      "insertedSystemHead": false,
+      "originalEvents": 13,
+      "suffixEvents": 20,
+      "exportMs": 32.328199999999924,
+      "headlessMs": 7514.7425,
+      "rustMs": 36.248100000000704,
+      "originalAndRustReadback": true,
+      "originalAppendedValidSystemUpdate": true,
+      "rustReplayedTheSameSystemUpdate": true
+    }
+  ],
+  "rejectsOverwriteAndNestedDestination": true,
+  "partialAndUnknownCoordinateRejectedBeforeExport": true
+}

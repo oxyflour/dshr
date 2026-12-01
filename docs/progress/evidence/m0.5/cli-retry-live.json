@@ -1,0 +1,9 @@
+{
+  "model": "deepseek-flash",
+  "provider": "deepseek-official",
+  "platform": "win32",
+  "cliSha256": "EE87F4D964EEF0D9190B0F1FF307E369CC011EC728B2B91449F61710820C1578",
+  "expectedTextMatched": true,
+  "turnCompleted": true,
+  "retries": 0
+}

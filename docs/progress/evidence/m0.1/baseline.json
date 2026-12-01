@@ -1,0 +1,67 @@
+{
+  "tag": "dsh-v0.2.2-rc.5",
+  "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliVersionOutput": "0.2.2-rc.5",
+  "npmPackages": {
+    "@deepseek-ai/dsh": {
+      "version": "0.2.2-rc.5",
+      "integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw=="
+    },
+    "@deepseek-ai/dsh-base": {
+      "version": "0.2.2-rc.5",
+      "integrity": "sha512-wLGNM8LCdGpgqRsxiQdLHLAJ7aoDDiB0XFj09p4lFbycJlW+7qN7IsXLAOcERZ+u3xaWzL22sxPtuGCN/JCQyw=="
+    },
+    "@deepseek-ai/dsh-headless": {
+      "version": "0.2.2-rc.5",
+      "integrity": "sha512-wWxvhLt+yg2TzewGLah7AunXi7R5R1z3CWBJlvZcjrEFEZl/RWUAPeetzqemNSL4GmOE9q9dV4grtA2unIIU5Q=="
+    },
+    "@deepseek-ai/cordis": {
+      "version": "4.1.0",
+      "integrity": "sha512-CJrjNyBkKn1SfvBQUcgFYKFnLjS+uKrhdMsbHU60xabvi12d+xQ+IQSNlME5Z+B+4Zi6n4BDknKY94tEPeo47w=="
+    },
+    "@deepseek-ai/dsh-agent": {
+      "version": "0.2.2-rc.5",
+      "integrity": "sha512-nT7dv7OyNmtkGe50RfSlNp8QwbaP66LHr83sZ3wb9J6LJQINZHPhjxVamQ1h2JhnFfi8RSkajl6l2Kdp6GCGqw=="
+    },
+    "@deepseek-ai/dsh-session": {
+      "version": "0.2.2-rc.5",
+      "integrity": "sha512-77+MOBnQgwjfR1yPkLrnS2nlRECa0gfUt0jwMuTg9FniTz5ca8854m2jmi2F3iHDnQUt3lTwzmy0BLIrok+lZA=="
+    },
+    "@deepseek-ai/dsh-session-projection": {
+      "version": "0.2.2-rc.5",
+      "integrity": "sha512-dzkbwhFy5AXFu+FhT6QBLb3lQAozb9Vkuh2zujita6iceFtsQtxXBGiXYl4D9Oy1eLRuOQdlUCmW6M/h+LxoxQ=="
+    },
+    "@deepseek-ai/dsh-session-title": {
+      "version": "0.2.2-rc.5",
+      "integrity": "sha512-u29lJ62sZ/8GpQd9XtepwMcbvBS7PfvJTQi5YOHnv7cDH+viJNPTr2ZeIRAkVxjwJv6TK99JNeAmyRv7xso+hA=="
+    }
+  },
+  "desktopInstaller": {
+    "version": "0.2.2-rc.5",
+    "artifact": "https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.2.2-rc.5-win-x64.exe",
+    "feed": "https://download.deepseek.com/dsh-desk/feeds/win-x64/nightly.yml",
+    "feedReleaseDate": "2026-11-18T10:15:27.912Z",
+    "feedOrigin": "stable",
+    "sha512Base64": "fuoQRNZstCSpgmXpmrUrEtx4+dQ0VJg0zkBtMBFqP8E772upeG6Wx3aR+3D2mD57QGCqa+S7u8h5l1x1l6SxIg==",
+    "size": 299594368
+  },
+  "appAsar": {
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    }
+  }
+}

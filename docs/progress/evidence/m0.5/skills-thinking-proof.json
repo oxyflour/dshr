@@ -1,0 +1,18 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cliSha256": "543582ab578b91ace8a039244b78d3591f6988f7f14f5fe21dd0c02963ee2cef",
+  "requestsVerified": 8,
+  "toolRoundTrip": true,
+  "rustToHeadlessToRust": true,
+  "preservedReasoningAndSignatureOnRestart": true,
+  "signatureOmittedForDifferentModel": true,
+  "cancelledThinkingRetained": true,
+  "incompleteToolNotDispatchedAtLimit": true,
+  "dshProfileDefaultEffort": "high",
+  "standardOutputContainsOnlyVisibleText": true,
+  "reasoningFragmentsPackedTogether": true
+}

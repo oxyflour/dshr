@@ -1,0 +1,22 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "8fbf2ff9a7026093414435e57a6bafef38c3017df1cd165c925907834af7f03c",
+  "controlCliSha256": "230d42779ef28a7b63eed6ab0d8d66afa3cb1d129ea5516f8b365d0815d8093f",
+  "probeSha256": "ccc738df4ce6fb1822fbcb7f8947dd988fd3d60ab61e8b395811fc60e03cf85d",
+  "endAndNextStartShareFrame": true,
+  "sideEffectsAndResultsStillCommittedFirst": true,
+  "queuedDirectoryNoticeInOrder": true,
+  "sameLogicalEventsAndOriginalRead": true,
+  "nodePersistenceRoundTrip": true,
+  "originalJsonlReadBack": true,
+  "tornFrameBeforeAndAfterDecodedRowsRecoversWithoutToolReplay": true,
+  "nextStepCancellationReadBack": true,
+  "frameCounts": {
+    "candidate": 13,
+    "control": 15,
+    "groupedContinuations": 2
+  }
+}

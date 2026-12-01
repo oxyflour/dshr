@@ -1,0 +1,39 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "35AB17C556C43F00B29A62D6A01F87F1DC7CF499541495B3BA0BDE0B4F7353DC",
+  "originalListPagination": true,
+  "modelDispatchAndOriginalV4Readback": true,
+  "deniedAndCancelledNoWorkerOrChanges": true,
+  "approvalOnceOnly": true,
+  "persistedToggleAfterReopen": true,
+  "profileScopeInApproval": true,
+  "workerCountForOneApprovedCall": 1,
+  "approvedListingMs": 11974.4261,
+  "approvedThenDeniedMs": 12762.5164,
+  "quietLaunchesWithZeroWorkers": true,
+  "quietWarmups": 2,
+  "quietSamples": [
+    {
+      "unlisted": 51.69420000000537,
+      "allowed": 48.399499999999534
+    },
+    {
+      "allowed": 47.72129999999743,
+      "unlisted": 48.00119999999879
+    },
+    {
+      "unlisted": 50.872300000002724,
+      "allowed": 51.25039999999717
+    },
+    {
+      "allowed": 49.08209999999963,
+      "unlisted": 49.12170000000333
+    },
+    {
+      "unlisted": 52.83999999999651,
+      "allowed": 55.104599999998754
+    }
+  ]
+}

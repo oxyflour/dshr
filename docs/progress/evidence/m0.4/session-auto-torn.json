@@ -1,0 +1,109 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "platform": "win32",
+  "node": "v24.14.0",
+  "automatic": true,
+  "historicalPhysicalTailRecovery": true,
+  "generationRefusals": [
+    "future",
+    "corrupt-current",
+    "duplicate-current",
+    "identity-mismatch"
+  ],
+  "titleReadWithoutPublication": true,
+  "titleRenamePublished": true,
+  "results": [
+    {
+      "mode": "none",
+      "sourceVersion": 0,
+      "restoredEvents": 35,
+      "afterResumeEvents": 46,
+      "continuedTurn": 5,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "none",
+      "sourceVersion": 1,
+      "restoredEvents": 18,
+      "afterResumeEvents": 29,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "none",
+      "sourceVersion": 2,
+      "restoredEvents": 25,
+      "afterResumeEvents": 36,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "none",
+      "sourceVersion": 3,
+      "restoredEvents": 16,
+      "afterResumeEvents": 27,
+      "continuedTurn": 3,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true,
+      "publishedWriteHandleFencesOriginal": true,
+      "originalWriteHandleFencesRust": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 0,
+      "restoredEvents": 35,
+      "afterResumeEvents": 46,
+      "continuedTurn": 5,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 1,
+      "restoredEvents": 18,
+      "afterResumeEvents": 29,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 2,
+      "restoredEvents": 25,
+      "afterResumeEvents": 36,
+      "continuedTurn": 2,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true
+    },
+    {
+      "mode": "zstd",
+      "sourceVersion": 3,
+      "restoredEvents": 16,
+      "afterResumeEvents": 27,
+      "continuedTurn": 3,
+      "historicalReadWithoutPublication": true,
+      "lockedReadSucceeds": true,
+      "lockedWriteRejected": true,
+      "stableChildMayHoldWriteLease": true,
+      "publishedWriteHandleFencesOriginal": true,
+      "originalWriteHandleFencesRust": true
+    }
+  ]
+}

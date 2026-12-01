@@ -1,0 +1,192 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "cliSha256": "38837ccbe14a853e84c92727d8ac0abb293e489bc4474c85f9c5aa04be723039",
+  "requestsVerified": 16,
+  "files": 5,
+  "uniqueNormalizedObjects": 4,
+  "formats": [
+    "PNG",
+    "JPEG",
+    "WebP",
+    "GIF"
+  ],
+  "originalStoreVerifiesObjects": true,
+  "inlineBytesMatchOriginalProjection": true,
+  "originalFilesEndpointAttempts": 1,
+  "restartAndRustToHeadlessToRust": true,
+  "missingAndInvalidRejectedBeforeHttp": true,
+  "v4ProUsesTextPlaceholder": true,
+  "nativeTextPathStartsNoNode": true,
+  "pagedImage": {
+    "encodedBytes": 1051236,
+    "inlineBudgetRejectsBeforeHttp": true,
+    "originalProjectionBytesEqual": true
+  },
+  "nativeImages": {
+    "identicalFullRequests": true,
+    "noNodeOrInstallation": true,
+    "timings": {
+      "formats": {
+        "trials": 1,
+        "warmups": 0,
+        "pauseMs": 0,
+        "samples": {
+          "rust": [
+            {
+              "totalMs": 135.18600000000004,
+              "firstMs": 110.21089999999992,
+              "ipc": [],
+              "tree": {
+                "kernelCpuMs": 93.75,
+                "otherBytes": 15463,
+                "peakCommitBytes": 7041024,
+                "processes": 2,
+                "readBytes": 2487,
+                "userCpuMs": 0,
+                "writeBytes": 1011
+              }
+            }
+          ],
+          "dsh": [
+            {
+              "totalMs": 443.5726000000002,
+              "firstMs": 411.6653000000001,
+              "ipc": [
+                {
+                  "receivedBytes": 3208,
+                  "receivedFrames": 8,
+                  "sentBytes": 2820,
+                  "sentFrames": 8
+                }
+              ],
+              "tree": {
+                "kernelCpuMs": 125,
+                "otherBytes": 66267,
+                "peakCommitBytes": 82817024,
+                "processes": 3,
+                "readBytes": 966635,
+                "userCpuMs": 296.875,
+                "writeBytes": 7124
+              }
+            }
+          ]
+        },
+        "summaries": {
+          "rust": {
+            "totalMs": {
+              "p50": 135.18600000000004,
+              "p95": 135.18600000000004
+            },
+            "firstMs": {
+              "p50": 110.21089999999992,
+              "p95": 110.21089999999992
+            },
+            "peakCommitBytes": {
+              "p50": 7041024,
+              "p95": 7041024
+            }
+          },
+          "dsh": {
+            "totalMs": {
+              "p50": 443.5726000000002,
+              "p95": 443.5726000000002
+            },
+            "firstMs": {
+              "p50": 411.6653000000001,
+              "p95": 411.6653000000001
+            },
+            "peakCommitBytes": {
+              "p50": 82817024,
+              "p95": 82817024
+            }
+          }
+        }
+      },
+      "large": {
+        "trials": 1,
+        "warmups": 0,
+        "pauseMs": 0,
+        "samples": {
+          "rust": [
+            {
+              "totalMs": 83.72609999999986,
+              "firstMs": 64.88620000000083,
+              "ipc": [],
+              "tree": {
+                "kernelCpuMs": 46.875,
+                "otherBytes": 9183,
+                "peakCommitBytes": 8527872,
+                "processes": 2,
+                "readBytes": 791052,
+                "userCpuMs": 15.625,
+                "writeBytes": 1013
+              }
+            }
+          ],
+          "dsh": [
+            {
+              "totalMs": 346.9475000000002,
+              "firstMs": 312.9241000000002,
+              "ipc": [
+                {
+                  "receivedBytes": 1052071,
+                  "receivedFrames": 8,
+                  "sentBytes": 1082,
+                  "sentFrames": 8
+                }
+              ],
+              "tree": {
+                "kernelCpuMs": 187.5,
+                "otherBytes": 65779,
+                "peakCommitBytes": 90935296,
+                "processes": 3,
+                "readBytes": 2802325,
+                "userCpuMs": 125,
+                "writeBytes": 1054261
+              }
+            }
+          ]
+        },
+        "summaries": {
+          "rust": {
+            "totalMs": {
+              "p50": 83.72609999999986,
+              "p95": 83.72609999999986
+            },
+            "firstMs": {
+              "p50": 64.88620000000083,
+              "p95": 64.88620000000083
+            },
+            "peakCommitBytes": {
+              "p50": 8527872,
+              "p95": 8527872
+            }
+          },
+          "dsh": {
+            "totalMs": {
+              "p50": 346.9475000000002,
+              "p95": 346.9475000000002
+            },
+            "firstMs": {
+              "p50": 312.9241000000002,
+              "p95": 312.9241000000002
+            },
+            "peakCommitBytes": {
+              "p50": 90935296,
+              "p95": 90935296
+            }
+          }
+        }
+      }
+    },
+    "localIntegrityAndPathVerified": true,
+    "textAndOffloadedPlaceholdersWithoutNode": true,
+    "existingCacheVariantUsesOriginal": true,
+    "resizeUsesOriginal": true,
+    "defaultResumeUsesNoNode": true
+  }
+}

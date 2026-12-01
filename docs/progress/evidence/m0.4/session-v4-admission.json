@@ -1,0 +1,297 @@
+{
+  "baseline": "0.2.2-rc.5",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "results": [
+    {
+      "mode": "none",
+      "verifiedIntactEvents": 26,
+      "forkRepair": true,
+      "originalReadsContinuedArtifact": true,
+      "rejected": [
+        {
+          "id": "role-identity",
+          "native": "dshr: invalid user message identity, source or content"
+        },
+        {
+          "id": "model-source",
+          "native": "dshr: invalid assistant message identity, source or content"
+        },
+        {
+          "id": "system-image",
+          "native": "dshr: invalid V4 system message content block"
+        },
+        {
+          "id": "system-source",
+          "native": "dshr: invalid system message identity, source or content"
+        },
+        {
+          "id": "log-surface",
+          "native": "dshr: log-only event cannot carry surface metadata"
+        },
+        {
+          "id": "surface-shape",
+          "native": "dshr: message requires an append or a replacement of earlier events"
+        },
+        {
+          "id": "surface-shadowed",
+          "native": "dshr: surface replacement omits a shadowed source"
+        },
+        {
+          "id": "tool-call-mismatch",
+          "native": "dshr: tool/call does not match a pending assistant call"
+        },
+        {
+          "id": "surface-assistant-sources",
+          "native": "dshr: invalid message surface source references"
+        },
+        {
+          "id": "empty-request-tools",
+          "native": "dshr: request/header must omit empty tools and adapter defaults"
+        },
+        {
+          "id": "empty-request-defaults",
+          "native": "dshr: request/header must omit empty tools and adapter defaults"
+        },
+        {
+          "id": "retired-request-fallback",
+          "native": "dshr: retired V4 request/header fallback reason"
+        },
+        {
+          "id": "deferred-flag",
+          "native": "dshr: V4 tool deferLoading must be true when present"
+        },
+        {
+          "id": "developer-header",
+          "native": "dshr: developer tool header must identify an earlier request/header"
+        },
+        {
+          "id": "developer-inline-tool",
+          "native": "dshr: invalid V4 developer tool-change block"
+        },
+        {
+          "id": "developer-duplicate-tool",
+          "native": "dshr: developer tool needs one complete definition in its request header"
+        },
+        {
+          "id": "retry-sequence",
+          "native": "dshr: retry must preserve its policy identity and attempt sequence"
+        },
+        {
+          "id": "retry-provider",
+          "native": "dshr: retry does not match the current step or request provider"
+        },
+        {
+          "id": "retry-pairing",
+          "native": "dshr: retry start has no scheduled attempt"
+        },
+        {
+          "id": "current-step",
+          "native": "dshr: event does not match the open step"
+        },
+        {
+          "id": "compaction-span",
+          "native": "dshr: compaction span does not match the surface or includes the protected system head"
+        },
+        {
+          "id": "compaction-owner",
+          "native": "dshr: event has no matching compaction start"
+        },
+        {
+          "id": "compaction-protected",
+          "native": "dshr: compaction span does not match the surface or includes the protected system head"
+        },
+        {
+          "id": "compaction-unsettled",
+          "native": "dshr: compaction end changes owner or has no successful summary"
+        },
+        {
+          "id": "title-payload",
+          "native": "dshr: title request messages do not represent their prompt references"
+        },
+        {
+          "id": "title-duplicate-reference",
+          "native": "dshr: title references must identify distinct human prompts"
+        },
+        {
+          "id": "command-result",
+          "native": "dshr: invalid command result reference"
+        },
+        {
+          "id": "catalog-name",
+          "native": "dshr: duplicate child ID or name in subagent catalog"
+        },
+        {
+          "id": "catalog-child",
+          "native": "dshr: duplicate child ID or name in subagent catalog"
+        },
+        {
+          "id": "catalog-mode",
+          "native": "dshr: invalid native subagent catalog fact"
+        },
+        {
+          "id": "delivery-coordinate",
+          "native": "dshr: invalid V4 delivery coordinate or session owner"
+        },
+        {
+          "id": "delivery-owner",
+          "native": "dshr: invalid V4 delivery coordinate or session owner"
+        },
+        {
+          "id": "fork-repair-identity",
+          "native": "dshr: invalid V4 not-started fork result"
+        },
+        {
+          "id": "required-extension",
+          "native": "dshr: unsupported required V4 event type \"fixture/opaque\""
+        }
+      ]
+    },
+    {
+      "mode": "zstd",
+      "verifiedIntactEvents": 26,
+      "forkRepair": true,
+      "originalReadsContinuedArtifact": true,
+      "rejected": [
+        {
+          "id": "role-identity",
+          "native": "dshr: invalid user message identity, source or content"
+        },
+        {
+          "id": "model-source",
+          "native": "dshr: invalid assistant message identity, source or content"
+        },
+        {
+          "id": "system-image",
+          "native": "dshr: invalid V4 system message content block"
+        },
+        {
+          "id": "system-source",
+          "native": "dshr: invalid system message identity, source or content"
+        },
+        {
+          "id": "log-surface",
+          "native": "dshr: log-only event cannot carry surface metadata"
+        },
+        {
+          "id": "surface-shape",
+          "native": "dshr: message requires an append or a replacement of earlier events"
+        },
+        {
+          "id": "surface-shadowed",
+          "native": "dshr: surface replacement omits a shadowed source"
+        },
+        {
+          "id": "tool-call-mismatch",
+          "native": "dshr: tool/call does not match a pending assistant call"
+        },
+        {
+          "id": "surface-assistant-sources",
+          "native": "dshr: invalid message surface source references"
+        },
+        {
+          "id": "empty-request-tools",
+          "native": "dshr: request/header must omit empty tools and adapter defaults"
+        },
+        {
+          "id": "empty-request-defaults",
+          "native": "dshr: request/header must omit empty tools and adapter defaults"
+        },
+        {
+          "id": "retired-request-fallback",
+          "native": "dshr: retired V4 request/header fallback reason"
+        },
+        {
+          "id": "deferred-flag",
+          "native": "dshr: V4 tool deferLoading must be true when present"
+        },
+        {
+          "id": "developer-header",
+          "native": "dshr: developer tool header must identify an earlier request/header"
+        },
+        {
+          "id": "developer-inline-tool",
+          "native": "dshr: invalid V4 developer tool-change block"
+        },
+        {
+          "id": "developer-duplicate-tool",
+          "native": "dshr: developer tool needs one complete definition in its request header"
+        },
+        {
+          "id": "retry-sequence",
+          "native": "dshr: retry must preserve its policy identity and attempt sequence"
+        },
+        {
+          "id": "retry-provider",
+          "native": "dshr: retry does not match the current step or request provider"
+        },
+        {
+          "id": "retry-pairing",
+          "native": "dshr: retry start has no scheduled attempt"
+        },
+        {
+          "id": "current-step",
+          "native": "dshr: event does not match the open step"
+        },
+        {
+          "id": "compaction-span",
+          "native": "dshr: compaction span does not match the surface or includes the protected system head"
+        },
+        {
+          "id": "compaction-owner",
+          "native": "dshr: event has no matching compaction start"
+        },
+        {
+          "id": "compaction-protected",
+          "native": "dshr: compaction span does not match the surface or includes the protected system head"
+        },
+        {
+          "id": "compaction-unsettled",
+          "native": "dshr: compaction end changes owner or has no successful summary"
+        },
+        {
+          "id": "title-payload",
+          "native": "dshr: title request messages do not represent their prompt references"
+        },
+        {
+          "id": "title-duplicate-reference",
+          "native": "dshr: title references must identify distinct human prompts"
+        },
+        {
+          "id": "command-result",
+          "native": "dshr: invalid command result reference"
+        },
+        {
+          "id": "catalog-name",
+          "native": "dshr: duplicate child ID or name in subagent catalog"
+        },
+        {
+          "id": "catalog-child",
+          "native": "dshr: duplicate child ID or name in subagent catalog"
+        },
+        {
+          "id": "catalog-mode",
+          "native": "dshr: invalid native subagent catalog fact"
+        },
+        {
+          "id": "delivery-coordinate",
+          "native": "dshr: invalid V4 delivery coordinate or session owner"
+        },
+        {
+          "id": "delivery-owner",
+          "native": "dshr: invalid V4 delivery coordinate or session owner"
+        },
+        {
+          "id": "fork-repair-identity",
+          "native": "dshr: invalid V4 not-started fork result"
+        },
+        {
+          "id": "required-extension",
+          "native": "dshr: unsupported required V4 event type \"fixture/opaque\""
+        }
+      ]
+    }
+  ],
+  "foreignEventInDiscardedSuffix": true,
+  "retiredEventInDiscardedSuffixRejected": true
+}

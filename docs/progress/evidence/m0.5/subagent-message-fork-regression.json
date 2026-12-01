@@ -1,0 +1,69 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "7863fa840318e24ce484c835c8c76caf5da388e013e3b8838ec089415fab07ec",
+  "native": {
+    "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-vfKd0v\\native-fork-sessions",
+    "childId": "32c96882-7c3b-4b79-a492-af43e1308a22",
+    "events": 28,
+    "inherited": 14,
+    "elapsedMs": 183.6601,
+    "firstChildRequestMs": 20.97709999999995
+  },
+  "stock": {
+    "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-vfKd0v\\stock-fork-sessions",
+    "childId": "a39a864b-75c1-4ff0-8b24-2388c11033fa",
+    "events": 32,
+    "inherited": 14,
+    "elapsedMs": 7578.7973,
+    "firstChildRequestMs": 104.60609999999997
+  },
+  "unseeded": {
+    "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-vfKd0v\\native-fresh-fork-sessions",
+    "childId": "2e8d0d2e-7896-4f28-a4bc-0e7651040e4f",
+    "events": 13,
+    "inherited": 0,
+    "elapsedMs": 194.73819999999978,
+    "firstChildRequestMs": 21.88880000000063
+  },
+  "readOnly": {
+    "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-vfKd0v\\native-read-only-fork-sessions",
+    "childId": "92428a4d-26ba-4890-ba88-13497d374285",
+    "events": 39,
+    "inherited": 14,
+    "elapsedMs": 263.47029999999904,
+    "firstChildRequestMs": 20.834899999999834
+  },
+  "originalStore": {
+    "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-vfKd0v\\native-fork-original-store-sessions",
+    "childId": "f7fc3c60-debb-4450-ae15-41ae1d666630",
+    "events": 28,
+    "inherited": 14,
+    "elapsedMs": 535.3859000000011,
+    "firstChildRequestMs": 35.577400000000125
+  },
+  "cancelled": {
+    "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-vfKd0v\\native-fork-cancelled-sessions",
+    "childId": "781998fb-a38d-418e-a76c-d9576bb56a6c",
+    "events": 28,
+    "inherited": 14,
+    "elapsedMs": 3099.2927,
+    "firstChildRequestMs": 22.16740000000027
+  },
+  "pending": {
+    "data": "C:\\Users\\oxyfl\\AppData\\Local\\Temp\\dshr-subagent-inbox-vfKd0v\\native-fork-pending-sessions",
+    "childId": "3cd471c7-777d-489b-be6c-616a865f5535",
+    "events": 30,
+    "inherited": 15,
+    "elapsedMs": 260.5632999999998,
+    "firstChildRequestMs": 21.602499999999054
+  },
+  "stockReadsRustChild": true,
+  "stockRejectsDrivingChildDirectly": true,
+  "stockAdoptsRustParent": true
+}

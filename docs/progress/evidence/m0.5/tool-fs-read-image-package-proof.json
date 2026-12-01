@@ -1,0 +1,680 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "tool": {
+    "name": "read_image",
+    "description": "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "file_path": {
+          "type": "string",
+          "description": "Path to the image file, resolved by the filesystem backend."
+        }
+      },
+      "required": [
+        "file_path"
+      ]
+    }
+  },
+  "sourceImage": {
+    "sha256": "70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+    "bytes": 3403,
+    "width": 512,
+    "height": 384
+  },
+  "durableContent": [
+    {
+      "type": "text",
+      "text": "<path><workspace>\\fixture.png</path>\n<type>image</type>\n<content>\nimage/png image, 512x384 px, 3403 bytes\n</content>"
+    },
+    {
+      "type": "image",
+      "attachment": {
+        "attachmentId": "sha256:70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+        "mediaType": "image/png",
+        "bytes": 3403,
+        "width": 512,
+        "height": 384,
+        "name": "fixture.png"
+      }
+    }
+  ],
+  "wireTypes": [
+    "text",
+    "text",
+    "image"
+  ],
+  "fileUploadMatchesSource": true,
+  "uploads": [
+    {
+      "mediaType": "image/png",
+      "bytes": 3403
+    }
+  ],
+  "fileIdUsedInToolResult": true,
+  "modelRequests": 2,
+  "cliSha256": "1246ec1dbfdd61d74a6b6ea547e4940c5af95139896c0e0d1ed43791f4687f11",
+  "native": {
+    "tool": {
+      "name": "read_image",
+      "description": "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
+      "input_schema": {
+        "properties": {
+          "file_path": {
+            "description": "Path to the image file, resolved by the filesystem backend.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "type": "object"
+      }
+    },
+    "sourceImage": {
+      "sha256": "70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+      "bytes": 3403,
+      "width": 512,
+      "height": 384
+    },
+    "durableContent": [
+      {
+        "type": "text",
+        "text": "<path><workspace>\\fixture.png</path>\n<type>image</type>\n<content>\nimage/png image, 512x384 px, 3403 bytes\n</content>"
+      },
+      {
+        "attachment": {
+          "attachmentId": "sha256:70d019211eb3725e5decb1a6f5a23828a3725a877b1ab2248f1f807946d0d822",
+          "bytes": 3403,
+          "height": 384,
+          "mediaType": "image/png",
+          "name": "fixture.png",
+          "width": 512
+        },
+        "type": "image"
+      }
+    ],
+    "wireTypes": [
+      "text",
+      "text",
+      "image"
+    ],
+    "inlineImageMatchesSource": true,
+    "modelRequests": 2,
+    "workers": 0,
+    "officialAdoptsNative": true,
+    "nativeAdoptsOfficial": true,
+    "originalAdmissionMatches": true,
+    "gifOriginalNormalizationMatches": true,
+    "denials": [
+      {
+        "label": "outside",
+        "code": "FS_SANDBOX_DENIED"
+      },
+      {
+        "label": "junction",
+        "code": "FS_SANDBOX_DENIED"
+      },
+      {
+        "label": "not-found",
+        "code": "FS_NOT_FOUND"
+      },
+      {
+        "label": "mismatch",
+        "code": "IMAGE_TYPE_MISMATCH"
+      },
+      {
+        "label": "source-size-cap",
+        "code": "FS_TOO_LARGE"
+      },
+      {
+        "label": "text-only",
+        "code": "IMAGE_UNSUPPORTED_MODEL"
+      },
+      {
+        "label": "unadvertised",
+        "code": "TOOL_NOT_FOUND"
+      }
+    ]
+  },
+  "officialReusesFileIdAfterRestart": true,
+  "benchmark": {
+    "trials": 21,
+    "warmups": 2,
+    "fixture": "Pinned official Files endpoint responds with 400 to exercise inline fallback. The tool schema, durable result and inline payload are compared.",
+    "equalToolSchemaDurableResultAndInlineImageBytes": true,
+    "normalizedObjectPathHintsDiffer": true,
+    "summary": {
+      "originalImages": {
+        "totalMs": {
+          "p50": 605.3990000000049,
+          "p95": 779.6345000000001
+        },
+        "firstModelMs": {
+          "p50": 173.45010000000184,
+          "p95": 212.17970000000787
+        },
+        "toolRoundTripMs": {
+          "p50": 363.0028999999922,
+          "p95": 560.2212
+        }
+      },
+      "native": {
+        "totalMs": {
+          "p50": 188.82880000000296,
+          "p95": 296.09730000000854
+        },
+        "firstModelMs": {
+          "p50": 142.14400000000023,
+          "p95": 215.06510000000708
+        },
+        "toolRoundTripMs": {
+          "p50": 18.846600000018952,
+          "p95": 42.35950000002049
+        }
+      },
+      "official": {
+        "totalMs": {
+          "p50": 7776.347499999989,
+          "p95": 8383.980600000003
+        },
+        "firstModelMs": {
+          "p50": 7521.997600000002,
+          "p95": 8176.141600000003
+        },
+        "toolRoundTripMs": {
+          "p50": 106.1818000000203,
+          "p95": 256.31710000001476
+        }
+      }
+    },
+    "samples": [
+      {
+        "originalImages": {
+          "totalMs": 643.7351000000053,
+          "firstModelMs": 162.77330000000075,
+          "toolRoundTripMs": 391.01320000000123,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 207.7352000000028,
+          "firstModelMs": 161.31070000000182,
+          "toolRoundTripMs": 26.19550000000163,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 8383.980600000003,
+          "firstModelMs": 8176.141600000003,
+          "toolRoundTripMs": 102.09259999999631,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7617.401300000005,
+          "firstModelMs": 7408.363700000009,
+          "toolRoundTripMs": 102.17749999999069,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 297.8076000000001,
+          "firstModelMs": 225.11380000000645,
+          "toolRoundTripMs": 43.54200000000128,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 605.3990000000049,
+          "firstModelMs": 219.57220000000962,
+          "toolRoundTripMs": 354.3506999999954,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 441.6667000000016,
+          "firstModelMs": 150.87279999999737,
+          "toolRoundTripMs": 261.1539000000048,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 296.09730000000854,
+          "firstModelMs": 215.06510000000708,
+          "toolRoundTripMs": 41.98179999999411,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7960.5841999999975,
+          "firstModelMs": 7588.978400000007,
+          "toolRoundTripMs": 226.48279999999795,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7832.704899999997,
+          "firstModelMs": 7310.267599999992,
+          "toolRoundTripMs": 398.1518000000069,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 180.2395000000106,
+          "firstModelMs": 141.62330000000657,
+          "toolRoundTripMs": 20.33299999999872,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 779.6345000000001,
+          "firstModelMs": 184.24129999999423,
+          "toolRoundTripMs": 538.9952000000048,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 443.63610000000335,
+          "firstModelMs": 142.86010000000533,
+          "toolRoundTripMs": 271.32579999999143,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 104.00999999999476,
+          "firstModelMs": 74.21769999999378,
+          "toolRoundTripMs": 15.410900000002584,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7807.296000000002,
+          "firstModelMs": 7586.961800000005,
+          "toolRoundTripMs": 106.50469999999041,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7732.418099999995,
+          "firstModelMs": 7521.997600000002,
+          "toolRoundTripMs": 101.62489999999525,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 188.82880000000296,
+          "firstModelMs": 127.99900000001071,
+          "toolRoundTripMs": 18.2216999999946,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 615.8945999999996,
+          "firstModelMs": 173.45010000000184,
+          "toolRoundTripMs": 412.65720000000147,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 482.3274999999994,
+          "firstModelMs": 138.7618000000075,
+          "toolRoundTripMs": 313.9899000000005,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 252.47819999999774,
+          "firstModelMs": 198.93520000000717,
+          "toolRoundTripMs": 30.51909999999043,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7902.759399999995,
+          "firstModelMs": 7533.192200000005,
+          "toolRoundTripMs": 171.8070999999909,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7459.7802999999985,
+          "firstModelMs": 7248.1119000000035,
+          "toolRoundTripMs": 102.38880000000063,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 129.9207999999926,
+          "firstModelMs": 72.482600000003,
+          "toolRoundTripMs": 19.36559999999008,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 740.4630000000034,
+          "firstModelMs": 134.89550000001327,
+          "toolRoundTripMs": 560.2212,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 482.54009999999835,
+          "firstModelMs": 138.98530000000028,
+          "toolRoundTripMs": 310.6174000000028,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 157.56299999999464,
+          "firstModelMs": 129.65029999999388,
+          "toolRoundTripMs": 15.792799999995623,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7776.347499999989,
+          "firstModelMs": 7382.436700000006,
+          "toolRoundTripMs": 251.12179999999353,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7476.2033999999985,
+          "firstModelMs": 7199.452299999975,
+          "toolRoundTripMs": 101.78050000002258,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 147.3913000000175,
+          "firstModelMs": 115.57860000000801,
+          "toolRoundTripMs": 16.277300000016112,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 576.2516999999934,
+          "firstModelMs": 172.86189999998896,
+          "toolRoundTripMs": 363.0028999999922,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 627.9398999999976,
+          "firstModelMs": 208.5576000000001,
+          "toolRoundTripMs": 389.3839000000153,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 242.58200000002398,
+          "firstModelMs": 173.82950000002165,
+          "toolRoundTripMs": 30.136799999978393,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 9119.093200000003,
+          "firstModelMs": 8767.771999999997,
+          "toolRoundTripMs": 178.17199999999139,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7708.48940000002,
+          "firstModelMs": 7496.213700000022,
+          "toolRoundTripMs": 103.68969999998808,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 259.6880999999994,
+          "firstModelMs": 204.04910000000382,
+          "toolRoundTripMs": 27.728900000016438,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 531.5548999999883,
+          "firstModelMs": 143.22119999999995,
+          "toolRoundTripMs": 336.9158999999927,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 551.8371000000043,
+          "firstModelMs": 182.21120000001974,
+          "toolRoundTripMs": 336.86840000000666,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 204.67209999999614,
+          "firstModelMs": 170.835699999996,
+          "toolRoundTripMs": 18.386200000008103,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7538.968300000008,
+          "firstModelMs": 7320.83189999999,
+          "toolRoundTripMs": 105.31940000000759,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 8044.806500000006,
+          "firstModelMs": 7716.645099999994,
+          "toolRoundTripMs": 221.32400000002235,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 246.27190000002156,
+          "firstModelMs": 213.1863000000012,
+          "toolRoundTripMs": 18.846600000018952,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 918.9781000000075,
+          "firstModelMs": 173.67519999999786,
+          "toolRoundTripMs": 694.6008999999904,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 507.37650000001304,
+          "firstModelMs": 195.5668000000005,
+          "toolRoundTripMs": 282.6162000000186,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 172.53019999997923,
+          "firstModelMs": 142.14400000000023,
+          "toolRoundTripMs": 16.64890000000014,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7732.614100000006,
+          "firstModelMs": 7509.132899999997,
+          "toolRoundTripMs": 107.73970000000554,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7875.910600000003,
+          "firstModelMs": 7667.439100000018,
+          "toolRoundTripMs": 103.12029999998049,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 295.1027999999933,
+          "firstModelMs": 211.94879999998375,
+          "toolRoundTripMs": 42.35950000002049,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 634.4881999999925,
+          "firstModelMs": 189.19150000001537,
+          "toolRoundTripMs": 414.7951999999932,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 661.4137999999803,
+          "firstModelMs": 212.17970000000787,
+          "toolRoundTripMs": 417.4745999999868,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 154.23530000000028,
+          "firstModelMs": 125.39519999999902,
+          "toolRoundTripMs": 15.529200000019046,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7740.429300000018,
+          "firstModelMs": 7526.925199999998,
+          "toolRoundTripMs": 106.1818000000203,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7535.091600000014,
+          "firstModelMs": 7325.795899999997,
+          "toolRoundTripMs": 104.40129999999772,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 114.89920000001439,
+          "firstModelMs": 83.9825000000128,
+          "toolRoundTripMs": 16.253800000005867,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 627.7498999999953,
+          "firstModelMs": 186.69390000001295,
+          "toolRoundTripMs": 315.9568999999901,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 593.9972999999882,
+          "firstModelMs": 174.07719999999972,
+          "toolRoundTripMs": 390.65729999999166,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 167.82149999999092,
+          "firstModelMs": 136.60490000000573,
+          "toolRoundTripMs": 17.603999999992084,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 7950.942699999985,
+          "firstModelMs": 7714.094699999987,
+          "toolRoundTripMs": 125.76070000001346,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      },
+      {
+        "official": {
+          "totalMs": 7379.177999999985,
+          "firstModelMs": 7170.993799999997,
+          "toolRoundTripMs": 101.99230000001262,
+          "workers": 0,
+          "filesRequests": 1
+        },
+        "native": {
+          "totalMs": 167.2277999999933,
+          "firstModelMs": 127.83900000000722,
+          "toolRoundTripMs": 20.603699999977835,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "originalImages": {
+          "totalMs": 643.140000000014,
+          "firstModelMs": 79.36560000001919,
+          "toolRoundTripMs": 512.7310999999754,
+          "workers": 1,
+          "filesRequests": 0
+        }
+      },
+      {
+        "originalImages": {
+          "totalMs": 519.6527999999817,
+          "firstModelMs": 159.01519999999437,
+          "toolRoundTripMs": 318.28630000000703,
+          "workers": 1,
+          "filesRequests": 0
+        },
+        "native": {
+          "totalMs": 196.9326000000001,
+          "firstModelMs": 165.09829999998328,
+          "toolRoundTripMs": 16.969100000016624,
+          "workers": 0,
+          "filesRequests": 0
+        },
+        "official": {
+          "totalMs": 8115.364100000006,
+          "firstModelMs": 7684.536400000012,
+          "toolRoundTripMs": 256.31710000001476,
+          "workers": 0,
+          "filesRequests": 1
+        }
+      }
+    ]
+  }
+}

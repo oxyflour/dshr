@@ -1,0 +1,10 @@
+{
+  "cliSha256": "8E099D622817BD4ABD19560BBFA9BF51F46A14715DCB7D49DF23E71AE4AA1B95",
+  "model": "deepseek-flash",
+  "workspaceScope": "synthetic fixture",
+  "responseMatchesSystemPrompt": true,
+  "structuredRuntimeContextPersisted": true,
+  "workers": 0,
+  "usesEmptyPath": true,
+  "wallMs": 1622.0
+}

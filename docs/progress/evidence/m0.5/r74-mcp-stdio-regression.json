@@ -1,0 +1,159 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "a676071623c05f4643136c36a1f2d6cd6e2f5ca7191d543874deb4f7be838975",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "trials": 1,
+  "warmups": 0,
+  "selection": "dsh-vs-default-rust",
+  "transports": [
+    "stdio",
+    "stdio"
+  ],
+  "stdioChildrenReaped": true,
+  "reversed": false,
+  "fixedLoopbackModelAndMcpFixture": true,
+  "sameSelectedToolDeclarationsAndResults": true,
+  "originalPersistenceReadback": true,
+  "summaries": {
+    "dsh": {
+      "elapsedMs": {
+        "p50": 810.6146,
+        "p95": 810.6146
+      },
+      "firstRequestMs": {
+        "p50": 697.9255,
+        "p95": 697.9255
+      },
+      "workers": {
+        "p50": 1,
+        "p95": 1
+      },
+      "workerConnectMs": {
+        "p50": 85.5661,
+        "p95": 85.5661
+      },
+      "totalStartupMs": {
+        "p50": 618.4752,
+        "p95": 618.4752
+      },
+      "clientImportMs": {
+        "p50": 238.92490000000004,
+        "p95": 238.92490000000004
+      },
+      "definitionsMs": {
+        "p50": 1.2962999999999738,
+        "p95": 1.2962999999999738
+      },
+      "serverStartupMs": {
+        "p50": 238.79520000000002,
+        "p95": 238.79520000000002
+      },
+      "sharedImportMs": {
+        "p50": 45.438100000000006,
+        "p95": 45.438100000000006
+      },
+      "sharedMountMs": {
+        "p50": 4.745099999999994,
+        "p95": 4.745099999999994
+      }
+    },
+    "native": {
+      "elapsedMs": {
+        "p50": 552.3773999999999,
+        "p95": 552.3773999999999
+      },
+      "firstRequestMs": {
+        "p50": 479.9374,
+        "p95": 479.9374
+      },
+      "workers": {
+        "p50": 0,
+        "p95": 0
+      }
+    }
+  },
+  "samples": [
+    {
+      "dsh": {
+        "elapsedMs": 810.6146,
+        "firstRequestMs": 697.9255,
+        "workers": 1,
+        "workerConnectMs": 85.5661,
+        "totalStartupMs": 618.4752,
+        "clientImportMs": 238.92490000000004,
+        "definitionsMs": 1.2962999999999738,
+        "serverStartupMs": 238.79520000000002,
+        "sharedImportMs": 45.438100000000006,
+        "sharedMountMs": 4.745099999999994,
+        "wireMethods": [
+          "start",
+          "pid:25040",
+          "server/discover",
+          "start",
+          "pid:40236",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ],
+        "secondaryWireMethods": [
+          "start",
+          "pid:41604",
+          "server/discover",
+          "start",
+          "pid:42836",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:second service",
+          "close"
+        ]
+      },
+      "native": {
+        "elapsedMs": 552.3773999999999,
+        "firstRequestMs": 479.9374,
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "pid:32052",
+          "server/discover",
+          "close",
+          "start",
+          "pid:41876",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:跨进程 🦀",
+          "tools/call",
+          "tool:echo:reject",
+          "close"
+        ],
+        "secondaryWireMethods": [
+          "start",
+          "pid:37780",
+          "server/discover",
+          "close",
+          "start",
+          "pid:41424",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "tools/call",
+          "tool:echo:second service",
+          "close"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "originalReadsNativeTurns": true,
+  "rustResumesAfterOriginalAppend": true,
+  "durableTurns": 2,
+  "sessionEvents": 23,
+  "authorizedToolReturnedCharacterCount": true,
+  "unauthorizedToolReturnedError": true,
+  "cancellationExitCode": 130,
+  "cancellationRetainedVisiblePrefix": true,
+  "cancelledToolNotDispatched": true,
+  "crashRecovery": {
+    "neverStartedDistinguishedFromUnknownOutcome": true,
+    "toolNotReplayed": true,
+    "originalReadsRecoveredHistory": true
+  }
+}

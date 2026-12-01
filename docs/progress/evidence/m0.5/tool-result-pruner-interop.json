@@ -1,0 +1,61 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "0cd8a982f99afdba621d3805dd7a8327c21cece42b1eeef46068b8819bd35ae9",
+  "node": "v24.14.0",
+  "turns": 40,
+  "toolCount": 6,
+  "prunedCount": 5,
+  "originalHeadlessActsBeforeSummary": true,
+  "regularThreshold": 20971,
+  "uncutPressure": 33807,
+  "cutPressure": 13802,
+  "originalPrunes": {
+    "pruned": [
+      {
+        "originalSeq": 8,
+        "replacementSeq": 276,
+        "callId": "fixture-prior-1",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 19,
+        "replacementSeq": 278,
+        "callId": "fixture-prior-2",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 30,
+        "replacementSeq": 280,
+        "callId": "fixture-prior-3",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 41,
+        "replacementSeq": 282,
+        "callId": "fixture-prior-4",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 52,
+        "replacementSeq": 284,
+        "callId": "fixture-prior-5",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      }
+    ],
+    "charsRemoved": 59925
+  },
+  "equivalentPrunePairs": true,
+  "originalHistoryPreserved": true,
+  "officialAndRustAdoptEachOthersRecords": true,
+  "nativeWithEmptyPath": true,
+  "disabledAndLowPressureVerified": true,
+  "overflowRetriesAfterSummaryFailure": true,
+  "pruneFinishesBeforeRouteChange": true
+}

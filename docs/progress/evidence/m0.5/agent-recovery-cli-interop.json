@@ -1,0 +1,18 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "originalReadsNativeTurns": true,
+  "rustResumesAfterOriginalAppend": true,
+  "durableTurns": 2,
+  "sessionEvents": 24,
+  "authorizedToolReturnedCharacterCount": true,
+  "unauthorizedToolReturnedError": true,
+  "cancellationExitCode": 130,
+  "cancellationRetainedVisiblePrefix": true,
+  "cancelledToolNotDispatched": true,
+  "crashRecovery": {
+    "neverStartedDistinguishedFromUnknownOutcome": true,
+    "toolNotReplayed": true,
+    "originalReadsRecoveredHistory": true
+  },
+  "cliSha256": "59CAE32CC63E405621BCDCD42E4306DEA8C7B520075353D74264BA665921388F"
+}

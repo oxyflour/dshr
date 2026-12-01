@@ -1,0 +1,16 @@
+{
+  "endpoint": "https://api.deepseek.com/anthropic/v1/messages",
+  "model": "deepseek-flash",
+  "expectedReply": true,
+  "turnCompleted": true,
+  "toolCalls": 0,
+  "textNotifications": 3,
+  "tokenUsage": {
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "inputTokens": 284,
+    "outputTokens": 3,
+    "totalTokens": 287
+  },
+  "processWallMs": 634.0
+}

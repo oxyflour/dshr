@@ -1,0 +1,343 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "f291632ecd7b3ceb6051a86de9fbd3b08e26fd985fb39d8228c713cff2156512",
+  "node": "v24.14.0",
+  "turns": 40,
+  "toolCount": 6,
+  "prunedCount": 5,
+  "originalHeadlessActsBeforeSummary": true,
+  "regularThreshold": 20971,
+  "uncutPressure": 33807,
+  "cutPressure": 13802,
+  "originalPrunes": {
+    "pruned": [
+      {
+        "originalSeq": 8,
+        "replacementSeq": 276,
+        "callId": "fixture-prior-1",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 19,
+        "replacementSeq": 278,
+        "callId": "fixture-prior-2",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 30,
+        "replacementSeq": 280,
+        "callId": "fixture-prior-3",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 41,
+        "replacementSeq": 282,
+        "callId": "fixture-prior-4",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      },
+      {
+        "originalSeq": 52,
+        "replacementSeq": 284,
+        "callId": "fixture-prior-5",
+        "charsBefore": 17144,
+        "charsAfter": 5159
+      }
+    ],
+    "charsRemoved": 59925
+  },
+  "comparison": "same Rust executable, old history with or without upstream-written tool result replacements",
+  "trials": 21,
+  "warmups": 2,
+  "summaries": {
+    "elapsedMs": {
+      "uncut": {
+        "p50": 384.86009999999806,
+        "p95": 578.0080000000016
+      },
+      "pruned": {
+        "p50": 316.1342000000004,
+        "p95": 462.315300000002
+      }
+    },
+    "firstBytes": {
+      "uncut": {
+        "p50": 259035,
+        "p95": 259035
+      },
+      "pruned": {
+        "p50": 98970,
+        "p95": 98970
+      }
+    },
+    "transmittedBytes": {
+      "uncut": {
+        "p50": 2343051,
+        "p95": 2343051
+      },
+      "pruned": {
+        "p50": 902466,
+        "p95": 902466
+      }
+    }
+  },
+  "samples": [
+    {
+      "uncut": {
+        "elapsedMs": 419.96659999999974,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 314.3058999999994,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 336.33530000000064,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 418.72220000000016,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 373.0673999999999,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 309.70340000000033,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 300.72119999999995,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 377.84090000000106,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 425.4403000000002,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 398.73289999999906,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 414.08390000000145,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 316.0034000000014,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 245.96640000000116,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 281.28689999999915,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 382.3165000000008,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 434.2003000000004,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 390.3365999999987,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 158.50889999999708,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 113.60909999999785,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 578.0080000000016,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 436.7976000000017,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 221.0799999999981,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 297.2292000000016,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 496.4918000000034,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 592.8364000000001,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 262.10080000000016,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 316.1342000000004,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 264.4818000000014,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 467.2450000000026,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 466.46280000000115,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 457.96789999999964,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 251.384399999999,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 167.21780000000217,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 426.04569999999876,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 449.1519999999982,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 384.86009999999806,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 360.0810999999994,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 462.315300000002,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    },
+    {
+      "pruned": {
+        "elapsedMs": 345.6938999999984,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      },
+      "uncut": {
+        "elapsedMs": 307.50539999999455,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      }
+    },
+    {
+      "uncut": {
+        "elapsedMs": 170.49290000000474,
+        "firstBytes": 259035,
+        "transmittedBytes": 2343051
+      },
+      "pruned": {
+        "elapsedMs": 126.82570000000123,
+        "firstBytes": 98970,
+        "transmittedBytes": 902466
+      }
+    }
+  ]
+}

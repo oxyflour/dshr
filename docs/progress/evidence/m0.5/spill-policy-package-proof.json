@@ -1,0 +1,842 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "0387588abe20551aaaf9ff992e7605750c1f78d908d8312cea7c5bc5e29be31f",
+  "budget": 320,
+  "cases": {
+    "original": {
+      "requestBytes": [
+        62980,
+        38573
+      ],
+      "elapsedMs": 7424.6156,
+      "fullBytes": 90065,
+      "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+      "originalLogReadback": true,
+      "previewBytes": 1422,
+      "omittedBytes": 88907
+    },
+    "native": {
+      "requestBytes": [
+        1199,
+        2959
+      ],
+      "elapsedMs": 661.8783999999996,
+      "fullBytes": 90065,
+      "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+      "originalLogReadback": true,
+      "previewBytes": 1422,
+      "omittedBytes": 88907
+    },
+    "inline": {
+      "requestBytes": [
+        1199,
+        94653
+      ],
+      "elapsedMs": 1181.412400000001,
+      "fullBytes": 90065,
+      "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+      "originalLogReadback": true
+    },
+    "samePreviewAndFullBytes": true,
+    "currentReadAndGrep": true,
+    "originalSpillAdopted": true,
+    "originalRecoversNativeSpill": true,
+    "foreignSessionDenied": true,
+    "hardlinkDenied": true,
+    "defaultRoot": {
+      "requestBytes": [
+        1199,
+        66505
+      ],
+      "elapsedMs": 932.5433000000012,
+      "fullBytes": 90065,
+      "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+      "originalLogReadback": true,
+      "previewBytes": 62849,
+      "omittedBytes": 27499
+    },
+    "saveFailureKeptInline": true,
+    "noticeOverflowKeptInline": true
+  },
+  "perf": {
+    "trials": 21,
+    "summary": {
+      "original": {
+        "p50Ms": 7740.390500000009,
+        "p95Ms": 8241.662500000006,
+        "finalRequestBytes": 38573
+      },
+      "compact": {
+        "p50Ms": 892.3916999999783,
+        "p95Ms": 1250.3905000000086,
+        "finalRequestBytes": 2959
+      },
+      "inline": {
+        "p50Ms": 926.888300000006,
+        "p95Ms": 1387.9116000000067,
+        "finalRequestBytes": 94653
+      }
+    },
+    "samples": [
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 798.1561999999976,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 7836.116900000001,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 992.3632999999973,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 926.888300000006,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 940.0743000000002,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 7666.323299999996,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 911.9833999999973,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 872.9974000000002,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 8502.582600000002,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 1057.8756999999896,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 7667.262300000002,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 808.9964000000036,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        }
+      },
+      {
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 8059.054699999993,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 1379.9808000000048,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 747.5715000000055,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        }
+      },
+      {
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 7492.759699999995,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 858.0866999999998,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 1045.5397999999986,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 1454.051800000001,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 7721.410100000008,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 705.1489000000001,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 677.6812000000064,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2959
+          ],
+          "elapsedMs": 697.2262000000046,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38573
+          ],
+          "elapsedMs": 8099.1348,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1422,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 753.2125999999989,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 1387.9116000000067,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7677.480299999996,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 908.151600000012,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 8011.6206999999995,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 1237.1248000000196,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        }
+      },
+      {
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7607.9277,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 819.070000000007,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 1011.0089999999909,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        }
+      },
+      {
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7484.349400000006,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 979.1068000000087,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 917.3355999999912,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 1089.4553000000014,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7413.190500000026,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 892.3916999999783,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 932.105899999995,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 871.8202999999921,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7773.427199999976,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 887.6866000000155,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 955.7206000000006,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7505.001599999989,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 932.0853000000061,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7740.390500000009,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 896.3150000000023,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        }
+      },
+      {
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7709.803199999995,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 826.8904999999795,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 832.431500000006,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        }
+      },
+      {
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 7807.588999999978,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 670.7295999999915,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 715.9397999999928,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 1248.1030999999784,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 8241.662500000006,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 1250.3905000000086,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 948.147100000002,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 841.8246999999974,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 8074.983099999983,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      },
+      {
+        "compact": {
+          "requestBytes": [
+            1199,
+            2960
+          ],
+          "elapsedMs": 835.5125999999873,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        },
+        "inline": {
+          "requestBytes": [
+            1199,
+            94653
+          ],
+          "elapsedMs": 827.2315999999992,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true
+        },
+        "original": {
+          "requestBytes": [
+            62980,
+            38575
+          ],
+          "elapsedMs": 8000.164100000024,
+          "fullBytes": 90065,
+          "fullSha256": "a2245f46aec18ddade6fb1605baf8bc204cd5b70326e5e8653b87de5822829b0",
+          "originalLogReadback": true,
+          "previewBytes": 1423,
+          "omittedBytes": 88915
+        }
+      }
+    ]
+  }
+}

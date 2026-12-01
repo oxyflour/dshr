@@ -1,0 +1,16 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "7568cfcbc5317686e00f19a13592fd08ffa0b397d09f57e2565cfce26362119c",
+  "node": "v24.14.0",
+  "leadingToolDeclarationsAndMessagesPrefixEqualOnFlashAddition": true,
+  "deferredActivationAndNativeReadResult": true,
+  "flashRemovalAndSchemaChangeRebuild": true,
+  "wireComparedWithOriginalSessionAndLlmProjection": true,
+  "incompleteHistoryFallback": true,
+  "proUsesLeadingDeclarations": true,
+  "customInHistoryRemovalAndInactiveCallRejected": true,
+  "officialAdoptsRustHistory": true,
+  "nativeWithEmptyPath": true
+}

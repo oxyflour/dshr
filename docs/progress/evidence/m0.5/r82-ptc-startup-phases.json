@@ -1,0 +1,429 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "28fbcdf450c12bfac024ffdca9110bc6b02ef4bf90b6bd0b626714f13dda6fbb",
+  "matchesOriginalSchemaAndStructuredResult": true,
+  "orderedDispatchReadback": true,
+  "parallelReads": true,
+  "matchingFileBytes": true,
+  "workspaceWriteGuard": true,
+  "readOnlyDenied": true,
+  "originalResumedRustLog": true,
+  "limitedSdk": true,
+  "escalationDenied": true,
+  "directNestedToolDenied": true,
+  "cancellation": true,
+  "trials": 11,
+  "warmups": 2,
+  "rustStartupDiagnostic": true,
+  "samples": [
+    {
+      "rust": {
+        "elapsedMs": 2247.893599999996,
+        "firstRequestMs": 1501.9464000000007,
+        "rootCallMs": 661,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24746,
+            "receivedFrames": 42,
+            "sentBytes": 48644,
+            "sentFrames": 42
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 828.125,
+          "otherBytes": 551160,
+          "peakCommitBytes": 280743936,
+          "processes": 6,
+          "readBytes": 8598584,
+          "userCpuMs": 1062.5,
+          "writeBytes": 93490
+        },
+        "startup": {
+          "openMs": 1280.7998,
+          "workerConnectMs": 111.1588,
+          "describeMs": 16.1121,
+          "node": {
+            "adaptersMs": 6.572099999999999,
+            "bindingsMs": 79.25559999999996,
+            "importsMs": 1055.3813,
+            "mountMs": 26.978000000000065,
+            "totalMs": 1168.4997999999998
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1815.5290999999997,
+        "firstRequestMs": 1256.8472000000038,
+        "rootCallMs": 495,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24556,
+            "receivedFrames": 41,
+            "sentBytes": 48569,
+            "sentFrames": 41
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 687.5,
+          "otherBytes": 563900,
+          "peakCommitBytes": 281333760,
+          "processes": 6,
+          "readBytes": 8598319,
+          "userCpuMs": 781.25,
+          "writeBytes": 93227
+        },
+        "startup": {
+          "openMs": 1167.4869,
+          "workerConnectMs": 78.9853,
+          "describeMs": 12.890699999999999,
+          "node": {
+            "adaptersMs": 6.463899999999995,
+            "bindingsMs": 48.38009999999986,
+            "importsMs": 1016.0476,
+            "mountMs": 16.16800000000012,
+            "totalMs": 1087.3551
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1909.975099999996,
+        "firstRequestMs": 1341.4977999999974,
+        "rootCallMs": 511,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24576,
+            "receivedFrames": 41,
+            "sentBytes": 48569,
+            "sentFrames": 41
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 703.125,
+          "otherBytes": 552280,
+          "peakCommitBytes": 279924736,
+          "processes": 6,
+          "readBytes": 8598339,
+          "userCpuMs": 921.875,
+          "writeBytes": 93259
+        },
+        "startup": {
+          "openMs": 1246.7069,
+          "workerConnectMs": 94.8519,
+          "describeMs": 13.697000000000001,
+          "node": {
+            "adaptersMs": 7.625999999999998,
+            "bindingsMs": 52.007699999999886,
+            "importsMs": 1074.3337999999999,
+            "mountMs": 16.218700000000126,
+            "totalMs": 1150.5202000000002
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1951.4640999999974,
+        "firstRequestMs": 1265.5996999999988,
+        "rootCallMs": 624,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24733,
+            "receivedFrames": 42,
+            "sentBytes": 48644,
+            "sentFrames": 42
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 781.25,
+          "otherBytes": 554324,
+          "peakCommitBytes": 281018368,
+          "processes": 6,
+          "readBytes": 8598571,
+          "userCpuMs": 968.75,
+          "writeBytes": 93476
+        },
+        "startup": {
+          "openMs": 1178.6559000000002,
+          "workerConnectMs": 75.25080000000001,
+          "describeMs": 16.1867,
+          "node": {
+            "adaptersMs": 6.808,
+            "bindingsMs": 53.77300000000014,
+            "importsMs": 1024.9915999999998,
+            "mountMs": 16.30600000000004,
+            "totalMs": 1102.2174
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1942.0043000000005,
+        "firstRequestMs": 1263.827400000002,
+        "rootCallMs": 617,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24746,
+            "receivedFrames": 42,
+            "sentBytes": 48644,
+            "sentFrames": 42
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 734.375,
+          "otherBytes": 554558,
+          "peakCommitBytes": 282759168,
+          "processes": 6,
+          "readBytes": 8598584,
+          "userCpuMs": 1000,
+          "writeBytes": 93492
+        },
+        "startup": {
+          "openMs": 1170.4477,
+          "workerConnectMs": 80.03739999999999,
+          "describeMs": 12.9479,
+          "node": {
+            "adaptersMs": 7.300799999999995,
+            "bindingsMs": 50.725599999999986,
+            "importsMs": 1015.3634999999999,
+            "mountMs": 15.47810000000004,
+            "totalMs": 1089.1743
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1979.4126000000033,
+        "firstRequestMs": 1250.6160999999993,
+        "rootCallMs": 662,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24924,
+            "receivedFrames": 43,
+            "sentBytes": 48719,
+            "sentFrames": 43
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 796.875,
+          "otherBytes": 555398,
+          "peakCommitBytes": 281157632,
+          "processes": 6,
+          "readBytes": 8598837,
+          "userCpuMs": 1062.5,
+          "writeBytes": 93736
+        },
+        "startup": {
+          "openMs": 1157.2094,
+          "workerConnectMs": 74.4651,
+          "describeMs": 12.7209,
+          "node": {
+            "adaptersMs": 6.901100000000007,
+            "bindingsMs": 48.66799999999989,
+            "importsMs": 1009.4653999999999,
+            "mountMs": 16.2034000000001,
+            "totalMs": 1081.5618
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1984.2871000000014,
+        "firstRequestMs": 1245.5425000000032,
+        "rootCallMs": 622,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24747,
+            "receivedFrames": 42,
+            "sentBytes": 48644,
+            "sentFrames": 42
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 843.75,
+          "otherBytes": 556156,
+          "peakCommitBytes": 281407488,
+          "processes": 6,
+          "readBytes": 8598585,
+          "userCpuMs": 1062.5,
+          "writeBytes": 93495
+        },
+        "startup": {
+          "openMs": 1149.1063,
+          "workerConnectMs": 75.00460000000001,
+          "describeMs": 12.5009,
+          "node": {
+            "adaptersMs": 6.488400000000006,
+            "bindingsMs": 48.795700000000124,
+            "importsMs": 1001.7031999999999,
+            "mountMs": 15.682999999999993,
+            "totalMs": 1072.9921
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1822.9843000000037,
+        "firstRequestMs": 1245.636099999996,
+        "rootCallMs": 520,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24575,
+            "receivedFrames": 41,
+            "sentBytes": 48569,
+            "sentFrames": 41
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 687.5,
+          "otherBytes": 558638,
+          "peakCommitBytes": 280567808,
+          "processes": 6,
+          "readBytes": 8598338,
+          "userCpuMs": 859.375,
+          "writeBytes": 93262
+        },
+        "startup": {
+          "openMs": 1150.4704000000002,
+          "workerConnectMs": 75.8973,
+          "describeMs": 12.389100000000001,
+          "node": {
+            "adaptersMs": 6.534999999999997,
+            "bindingsMs": 47.47370000000001,
+            "importsMs": 1003.9148999999999,
+            "mountMs": 15.194700000000012,
+            "totalMs": 1073.4343000000001
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1857.9534999999887,
+        "firstRequestMs": 1247.6334999999963,
+        "rootCallMs": 554,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24565,
+            "receivedFrames": 41,
+            "sentBytes": 48569,
+            "sentFrames": 41
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 765.625,
+          "otherBytes": 561514,
+          "peakCommitBytes": 280473600,
+          "processes": 6,
+          "readBytes": 8598328,
+          "userCpuMs": 937.5,
+          "writeBytes": 93235
+        },
+        "startup": {
+          "openMs": 1161.4555,
+          "workerConnectMs": 75.1867,
+          "describeMs": 12.312899999999999,
+          "node": {
+            "adaptersMs": 6.643099999999997,
+            "bindingsMs": 48.1382000000001,
+            "importsMs": 1014.4117000000001,
+            "mountMs": 15.575799999999845,
+            "totalMs": 1085.0891
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 1855.912400000001,
+        "firstRequestMs": 1286.9154000000126,
+        "rootCallMs": 511,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24556,
+            "receivedFrames": 41,
+            "sentBytes": 48569,
+            "sentFrames": 41
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 578.125,
+          "otherBytes": 558612,
+          "peakCommitBytes": 280723456,
+          "processes": 6,
+          "readBytes": 8598319,
+          "userCpuMs": 984.375,
+          "writeBytes": 93221
+        },
+        "startup": {
+          "openMs": 1195.7242999999999,
+          "workerConnectMs": 75.7524,
+          "describeMs": 15.4892,
+          "node": {
+            "adaptersMs": 6.335299999999997,
+            "bindingsMs": 57.56449999999995,
+            "importsMs": 1038.667,
+            "mountMs": 15.963600000000042,
+            "totalMs": 1118.8413
+          }
+        }
+      }
+    },
+    {
+      "rust": {
+        "elapsedMs": 2000.6756000000023,
+        "firstRequestMs": 1291.3204000000114,
+        "rootCallMs": 640,
+        "workers": 1,
+        "ipc": [
+          {
+            "receivedBytes": 24747,
+            "receivedFrames": 42,
+            "sentBytes": 48644,
+            "sentFrames": 42
+          }
+        ],
+        "processTree": {
+          "kernelCpuMs": 859.375,
+          "otherBytes": 565068,
+          "peakCommitBytes": 281272320,
+          "processes": 6,
+          "readBytes": 8598585,
+          "userCpuMs": 843.75,
+          "writeBytes": 93513
+        },
+        "startup": {
+          "openMs": 1201.9180999999999,
+          "workerConnectMs": 78.891,
+          "describeMs": 12.711699999999999,
+          "node": {
+            "adaptersMs": 6.413499999999999,
+            "bindingsMs": 49.024599999999964,
+            "importsMs": 1050.3335,
+            "mountMs": 15.811500000000024,
+            "totalMs": 1121.8770000000002
+          }
+        }
+      }
+    }
+  ]
+}

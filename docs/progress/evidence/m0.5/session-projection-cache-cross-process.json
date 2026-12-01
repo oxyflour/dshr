@@ -1,0 +1,32 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "cliSha256": "bd621ab1b6714c2c0ee882113cb115e6cab362d7d2eee87e5cbba835446062b9",
+  "originalPlugins": [
+    "storage",
+    "storage-json",
+    "storage-domain",
+    "session-projection-cache"
+  ],
+  "recordVersion": 7,
+  "projectionKeys": [
+    "title",
+    "workingDirectory",
+    "todos"
+  ],
+  "initialEvents": 6001,
+  "reopenedOriginalCache": true,
+  "originalCacheAcceptsRustAppend": true,
+  "rustFreshProjectionMatches": true,
+  "foreignLifecycleRejected": true,
+  "beyondLogWatermarkIgnoredDuringReplay": true,
+  "corruptRecordBackedUp": true,
+  "rebuiltFromLog": true,
+  "sourceLogUnchangedByRecovery": true,
+  "originalColdFoldAndWriteBackMs": 31.5385,
+  "originalStorageAndCacheReopenMs": 156.34640000000002
+}

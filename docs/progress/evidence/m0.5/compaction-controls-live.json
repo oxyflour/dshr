@@ -1,0 +1,25 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "pinnedUpstream": "0.2.2-rc.5",
+  "fixtureTurns": 18,
+  "cliSha256": "f291632ecd7b3ceb6051a86de9fbd3b08e26fd985fb39d8228c713cff2156512",
+  "summaryUsage": {
+    "cacheReadTokens": 4736,
+    "cacheWriteTokens": 0,
+    "inputTokens": 227,
+    "outputTokens": 394,
+    "totalTokens": 5357
+  },
+  "followingUsage": {
+    "cacheReadTokens": 128,
+    "cacheWriteTokens": 0,
+    "inputTokens": 931,
+    "outputTokens": 8,
+    "totalTokens": 1067
+  },
+  "compactedMessages": 35,
+  "providerFinishedBothRequests": true,
+  "durableCheckpointVerified": true,
+  "workers": 0
+}

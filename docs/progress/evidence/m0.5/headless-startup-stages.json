@@ -1,0 +1,1088 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "windowsBuild": "10.0.26200",
+  "arch": "x64",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "wallClock": "process launch to exit, including session persistence",
+  "workload": {
+    "warmups": 2,
+    "trials": 21,
+    "freshDataDirectoryPerProcess": true,
+    "initializedDshProfile": true,
+    "tools": 2,
+    "sameToolsUsed": [
+      "glob",
+      "grep"
+    ],
+    "toolCallsResultsAndMetadataVerified": true,
+    "fixedAnswerVerified": true,
+    "sameHttpMessagesFixture": true,
+    "bothLogsVerified": true,
+    "logicalLogsRead": 42,
+    "initialSetupMs": 7687.3284
+  },
+  "paths": {
+    "dsh": "released Headless, title model disabled, Messages over loopback",
+    "rust": "native Windows CLI, WinHTTP Messages over same endpoint"
+  },
+  "comparableFeatureSet": false,
+  "headlessStartupTrace": {
+    "scope": "pinned Headless with diagnostic source markers, elapsed milliseconds since previous stage",
+    "graph": [
+      {
+        "id": "include",
+        "state": 2
+      },
+      {
+        "id": "include:tool-plugin-manager",
+        "state": null
+      },
+      {
+        "id": "include:plugin-manager",
+        "state": 2
+      },
+      {
+        "id": "include:timer",
+        "state": 2
+      },
+      {
+        "id": "include:hmr",
+        "state": null
+      },
+      {
+        "id": "include:llm",
+        "state": 2
+      },
+      {
+        "id": "include:deepseek-llm-api-extensions",
+        "state": 2
+      },
+      {
+        "id": "include:session",
+        "state": 2
+      },
+      {
+        "id": "include:session-log-deepseek",
+        "state": 2
+      },
+      {
+        "id": "include:typert",
+        "state": 2
+      },
+      {
+        "id": "include:typert-loader",
+        "state": 2
+      },
+      {
+        "id": "include:typert-gateway",
+        "state": 2
+      },
+      {
+        "id": "include:remote-access",
+        "state": 2
+      },
+      {
+        "id": "include:session-title",
+        "state": 2
+      },
+      {
+        "id": "include:session-title-llm",
+        "state": null
+      },
+      {
+        "id": "include:user-questions",
+        "state": 2
+      },
+      {
+        "id": "include:agent",
+        "state": 2
+      },
+      {
+        "id": "include:plugin-package-inventory-deepseek",
+        "state": 2
+      },
+      {
+        "id": "include:agent-default-model",
+        "state": 2
+      },
+      {
+        "id": "include:jobs",
+        "state": 2
+      },
+      {
+        "id": "include:llm-retry",
+        "state": 2
+      },
+      {
+        "id": "include:config-editor",
+        "state": 2
+      },
+      {
+        "id": "include:settings",
+        "state": 2
+      },
+      {
+        "id": "include:authorization",
+        "state": null
+      },
+      {
+        "id": "include:deepseek-account",
+        "state": null
+      },
+      {
+        "id": "include:credentials",
+        "state": null
+      },
+      {
+        "id": "include:llm-pi-ai",
+        "state": 2
+      },
+      {
+        "id": "include:session-persistence-jsonl",
+        "state": 2
+      },
+      {
+        "id": "include:attachment-local",
+        "state": 2
+      },
+      {
+        "id": "include:session-query-sqlite",
+        "state": 2
+      },
+      {
+        "id": "include:working-directory",
+        "state": 2
+      },
+      {
+        "id": "include:tool-working-directory",
+        "state": 2
+      },
+      {
+        "id": "include:session-projection",
+        "state": 2
+      },
+      {
+        "id": "include:storage",
+        "state": 2
+      },
+      {
+        "id": "include:storage-json",
+        "state": 2
+      },
+      {
+        "id": "include:storage-domain",
+        "state": 2
+      },
+      {
+        "id": "include:session-projection-cache",
+        "state": 2
+      },
+      {
+        "id": "include:otel",
+        "state": 2
+      },
+      {
+        "id": "include:session-telemetry-otel",
+        "state": 2
+      },
+      {
+        "id": "include:subprocess",
+        "state": 2
+      },
+      {
+        "id": "include:sandbox",
+        "state": 2
+      },
+      {
+        "id": "include:sandbox-policy",
+        "state": 2
+      },
+      {
+        "id": "include:bash-sandbox",
+        "state": null
+      },
+      {
+        "id": "include:pwsh-sandbox",
+        "state": 2
+      },
+      {
+        "id": "include:approval",
+        "state": 2
+      },
+      {
+        "id": "include:permission",
+        "state": 2
+      },
+      {
+        "id": "include:shell-env",
+        "state": 2
+      },
+      {
+        "id": "include:tool-bash",
+        "state": null
+      },
+      {
+        "id": "include:tool-pwsh",
+        "state": 2
+      },
+      {
+        "id": "include:tool-jobs",
+        "state": 2
+      },
+      {
+        "id": "include:fs-observation-policy",
+        "state": null
+      },
+      {
+        "id": "include:tool-fs",
+        "state": 2
+      },
+      {
+        "id": "include:tool-fs-search",
+        "state": 2
+      },
+      {
+        "id": "include:agent-instructions",
+        "state": 2
+      },
+      {
+        "id": "include:skill",
+        "state": 2
+      },
+      {
+        "id": "include:skill-filesystem",
+        "state": 2
+      },
+      {
+        "id": "include:tool-skill",
+        "state": 2
+      },
+      {
+        "id": "include:commands",
+        "state": 2
+      },
+      {
+        "id": "include:command-feedback",
+        "state": 2
+      },
+      {
+        "id": "include:goal",
+        "state": 2
+      },
+      {
+        "id": "include:goal-round-driver",
+        "state": 2
+      },
+      {
+        "id": "include:command-goal",
+        "state": 2
+      },
+      {
+        "id": "include:plan-mode",
+        "state": 2
+      },
+      {
+        "id": "include:token-meter",
+        "state": 2
+      },
+      {
+        "id": "include:compaction-basic",
+        "state": 2
+      },
+      {
+        "id": "include:command-compact",
+        "state": 2
+      },
+      {
+        "id": "include:subagent",
+        "state": 2
+      },
+      {
+        "id": "include:agent-team",
+        "state": 2
+      },
+      {
+        "id": "include:tool-agent-team",
+        "state": 2
+      },
+      {
+        "id": "include:subagent-spawn-in-process",
+        "state": 2
+      },
+      {
+        "id": "include:subagent-fork-in-process",
+        "state": 2
+      },
+      {
+        "id": "include:tool-subagent-control",
+        "state": 2
+      },
+      {
+        "id": "include:tool-subagent",
+        "state": 2
+      },
+      {
+        "id": "include:tool-subagent-fork",
+        "state": 2
+      },
+      {
+        "id": "include:ptc-runtime",
+        "state": 2
+      },
+      {
+        "id": "include:workflow-ptc",
+        "state": 2
+      },
+      {
+        "id": "include:tool-workflow",
+        "state": 2
+      },
+      {
+        "id": "include:timeout-policy",
+        "state": 2
+      },
+      {
+        "id": "include:spill-local",
+        "state": 2
+      },
+      {
+        "id": "include:spill-policy",
+        "state": 2
+      },
+      {
+        "id": "include:session-checkpoint-policy",
+        "state": 2
+      },
+      {
+        "id": "include:tool-result-pruner",
+        "state": 2
+      },
+      {
+        "id": "include:image-offload",
+        "state": 2
+      },
+      {
+        "id": "include:tool-todo",
+        "state": 2
+      },
+      {
+        "id": "include:tool-goal",
+        "state": 2
+      },
+      {
+        "id": "include:repeat-tool-reminder",
+        "state": 2
+      },
+      {
+        "id": "include:web",
+        "state": 2
+      },
+      {
+        "id": "include:web-search-deepseek",
+        "state": 2
+      },
+      {
+        "id": "include:web-deepseek-api",
+        "state": 2
+      },
+      {
+        "id": "include:web-fetch-http",
+        "state": 2
+      },
+      {
+        "id": "include:tool-web",
+        "state": 2
+      },
+      {
+        "id": "include:mcp-resources",
+        "state": 2
+      },
+      {
+        "id": "include:tools",
+        "state": 2
+      },
+      {
+        "id": "include:tool-executor-native",
+        "state": 2
+      },
+      {
+        "id": "include:tool-executor-ptc",
+        "state": null
+      },
+      {
+        "id": "include:system-prompt",
+        "state": 2
+      },
+      {
+        "id": "include:agent-loop",
+        "state": 2
+      },
+      {
+        "id": "include:fs-sandbox",
+        "state": 2
+      },
+      {
+        "id": "include:llm-deepseek",
+        "state": 2
+      },
+      {
+        "id": "include:llm-deepseek-account",
+        "state": 2
+      },
+      {
+        "id": "include:headless-startup",
+        "state": 2
+      },
+      {
+        "id": "include:headless-runner",
+        "state": 2
+      }
+    ],
+    "stages": {
+      "preload": {
+        "p50": 31.2016,
+        "p95": 32.7524
+      },
+      "compositionStarted": {
+        "p50": 129.9734,
+        "p95": 131.948
+      },
+      "profileLoaded": {
+        "p50": 12.72829999999999,
+        "p95": 13.618499999999983
+      },
+      "compositionReady": {
+        "p50": 427.3311,
+        "p95": 446.09770000000003
+      },
+      "packageLoaderStarted": {
+        "p50": 79.2464,
+        "p95": 85.18920000000003
+      },
+      "packageLoaderReady": {
+        "p50": 988.5326,
+        "p95": 996.5347999999999
+      },
+      "hostPrepared": {
+        "p50": 0.2379000000000815,
+        "p95": 0.25759999999991123
+      },
+      "preflightStarted": {
+        "p50": 0.18020000000001346,
+        "p95": 0.21450000000004366
+      },
+      "preflightReady": {
+        "p50": 70.52760000000012,
+        "p95": 72.4701
+      },
+      "includeMounted": {
+        "p50": 2.4606999999998607,
+        "p95": 2.677800000000161
+      },
+      "loaderSettled": {
+        "p50": 5360.097299999999,
+        "p95": 5601.478
+      },
+      "auditReady": {
+        "p50": 1.165299999999661,
+        "p95": 1.866899999999987
+      },
+      "appReady": {
+        "p50": 0.5491000000001804,
+        "p95": 0.7959000000000742
+      }
+    }
+  },
+  "mediansMs": {
+    "dsh": 7583.650099999999,
+    "rust": 127.27050000001327,
+    "dshFirstStdout": 7486.072,
+    "rustFirstStdout": 118.36530000000494,
+    "dshToolRoundTrip": 201.3864000000176,
+    "rustToolRoundTrip": 74.26819999999861,
+    "dshFirstRequest": 7281.750200000002,
+    "rustFirstRequest": 43.570799999986775
+  },
+  "p95Ms": {
+    "dsh": 7878.3321,
+    "rust": 132.27720000000045,
+    "dshFirstStdout": 7768.035100000008,
+    "rustFirstStdout": 123.42209999999977,
+    "dshToolRoundTrip": 206.93470000001253,
+    "rustToolRoundTrip": 79.2494000000006,
+    "dshFirstRequest": 7544.982600000018,
+    "rustFirstRequest": 45.420699999987846
+  },
+  "samples": [
+    {
+      "dshMs": 7613.188000000002,
+      "rustMs": 125.80810000000201,
+      "dshFirstStdoutMs": 7518.452300000001,
+      "rustFirstStdoutMs": 115.22550000000047,
+      "dshFirstRequestMs": 7304.467400000001,
+      "rustFirstRequestMs": 40.69500000000335,
+      "dshToolRoundTripMs": 205.09619999999995,
+      "rustToolRoundTripMs": 74.26819999999861,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 33.5888,
+        "compositionStarted": 131.31910000000002,
+        "profileLoaded": 12.60299999999998,
+        "compositionReady": 423.27920000000006,
+        "packageLoaderStarted": 78.69719999999995,
+        "packageLoaderReady": 988.5089,
+        "hostPrepared": 0.2338999999999487,
+        "preflightStarted": 0.1550999999999476,
+        "preflightReady": 70.49670000000015,
+        "includeMounted": 2.8409999999998945,
+        "loaderSettled": 5405.1777,
+        "auditReady": 1.2402000000001863,
+        "appReady": 0.5621000000001004
+      }
+    },
+    {
+      "dshMs": 7602.489999999998,
+      "rustMs": 132.27720000000045,
+      "dshFirstStdoutMs": 7503.758199999997,
+      "rustFirstStdoutMs": 123.42209999999977,
+      "dshFirstRequestMs": 7290.745499999997,
+      "rustFirstRequestMs": 43.16900000000169,
+      "dshToolRoundTripMs": 203.4635000000053,
+      "rustToolRoundTripMs": 80.0031999999992,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.2016,
+        "compositionStarted": 130.5127,
+        "profileLoaded": 13.131799999999998,
+        "compositionReady": 440.7745,
+        "packageLoaderStarted": 81.81920000000002,
+        "packageLoaderReady": 990.9165999999999,
+        "hostPrepared": 0.23550000000000182,
+        "preflightStarted": 0.17300000000000182,
+        "preflightReady": 69.68540000000007,
+        "includeMounted": 2.4202999999999975,
+        "loaderSettled": 5360.097299999999,
+        "auditReady": 1.1512000000002445,
+        "appReady": 0.5276000000003478
+      }
+    },
+    {
+      "dshMs": 7447.726300000002,
+      "rustMs": 129.71959999999672,
+      "dshFirstStdoutMs": 7342.8289,
+      "rustFirstStdoutMs": 120.88419999999314,
+      "dshFirstRequestMs": 7136.202600000004,
+      "rustFirstRequestMs": 44.66599999999744,
+      "dshToolRoundTripMs": 197.26580000000104,
+      "rustToolRoundTripMs": 75.98219999999856,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 30.6952,
+        "compositionStarted": 127.1987,
+        "profileLoaded": 12.560299999999984,
+        "compositionReady": 422.50519999999995,
+        "packageLoaderStarted": 78.59450000000004,
+        "packageLoaderReady": 984.6863,
+        "hostPrepared": 0.23749999999995453,
+        "preflightStarted": 0.1853000000000975,
+        "preflightReady": 71.21659999999997,
+        "includeMounted": 2.498299999999972,
+        "loaderSettled": 5238.7983,
+        "auditReady": 1.1392000000005282,
+        "appReady": 0.5128999999997177
+      }
+    },
+    {
+      "dshMs": 7582.859000000004,
+      "rustMs": 127.53290000000561,
+      "dshFirstStdoutMs": 7482.305800000002,
+      "rustFirstStdoutMs": 118.65730000000622,
+      "dshFirstRequestMs": 7281.750200000002,
+      "rustFirstRequestMs": 44.574600000007194,
+      "dshToolRoundTripMs": 192.06089999999676,
+      "rustToolRoundTripMs": 73.79759999999806,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.4142,
+        "compositionStarted": 133.25660000000002,
+        "profileLoaded": 13.618499999999983,
+        "compositionReady": 444.61119999999994,
+        "packageLoaderStarted": 79.06910000000005,
+        "packageLoaderReady": 980.455,
+        "hostPrepared": 0.2399000000000342,
+        "preflightStarted": 0.17259999999987485,
+        "preflightReady": 70.10680000000002,
+        "includeMounted": 2.54320000000007,
+        "loaderSettled": 5365.1258,
+        "auditReady": 1.0303000000003522,
+        "appReady": 0.5407999999997628
+      }
+    },
+    {
+      "dshMs": 7421.384700000002,
+      "rustMs": 131.31350000000384,
+      "dshFirstStdoutMs": 7317.972699999998,
+      "rustFirstStdoutMs": 122.35040000000299,
+      "dshFirstRequestMs": 7111.850599999998,
+      "rustFirstRequestMs": 42.815300000002026,
+      "dshToolRoundTripMs": 197.01900000000023,
+      "rustToolRoundTripMs": 79.2494000000006,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 30.7533,
+        "compositionStarted": 129.0692,
+        "profileLoaded": 12.31740000000002,
+        "compositionReady": 424.59090000000003,
+        "packageLoaderStarted": 78.69619999999998,
+        "packageLoaderReady": 988.9644,
+        "hostPrepared": 0.24040000000013606,
+        "preflightStarted": 0.21359999999981483,
+        "preflightReady": 70.52760000000012,
+        "includeMounted": 2.430799999999863,
+        "loaderSettled": 5204.313,
+        "auditReady": 0.9695000000001528,
+        "appReady": 0.5507999999999811
+      }
+    },
+    {
+      "dshMs": 7905.072700000004,
+      "rustMs": 126.52479999999923,
+      "dshFirstStdoutMs": 7807.484500000006,
+      "rustFirstStdoutMs": 117.93359999999666,
+      "dshFirstRequestMs": 7600.21130000001,
+      "rustFirstRequestMs": 43.157899999998335,
+      "dshToolRoundTripMs": 198.3960999999981,
+      "rustToolRoundTripMs": 74.4881000000023,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.6403,
+        "compositionStarted": 129.6431,
+        "profileLoaded": 12.72829999999999,
+        "compositionReady": 441.26419999999996,
+        "packageLoaderStarted": 79.94490000000008,
+        "packageLoaderReady": 995.9080999999999,
+        "hostPrepared": 0.23210000000017317,
+        "preflightStarted": 0.18069999999988795,
+        "preflightReady": 70.1914999999999,
+        "includeMounted": 2.459600000000137,
+        "loaderSettled": 5672.650900000001,
+        "auditReady": 1.5656999999991967,
+        "appReady": 0.5630000000001019
+      }
+    },
+    {
+      "dshMs": 7452.779399999999,
+      "rustMs": 130.0746999999974,
+      "dshFirstStdoutMs": 7355.651100000003,
+      "rustFirstStdoutMs": 120.36930000000575,
+      "dshFirstRequestMs": 7150.825800000006,
+      "rustFirstRequestMs": 44.87820000000647,
+      "dshToolRoundTripMs": 197.0448999999935,
+      "rustToolRoundTripMs": 75.2502999999997,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.0596,
+        "compositionStarted": 127.66250000000001,
+        "profileLoaded": 12.056699999999978,
+        "compositionReady": 426.1175,
+        "packageLoaderStarted": 78.74879999999996,
+        "packageLoaderReady": 991.1629,
+        "hostPrepared": 0.25520000000005894,
+        "preflightStarted": 0.1778999999999087,
+        "preflightReady": 71.31420000000003,
+        "includeMounted": 2.32549999999992,
+        "loaderSettled": 5241.2668,
+        "auditReady": 1.0626000000002023,
+        "appReady": 0.5290999999997439
+      }
+    },
+    {
+      "dshMs": 7583.650099999999,
+      "rustMs": 125.91369999999006,
+      "dshFirstStdoutMs": 7486.072,
+      "rustFirstStdoutMs": 116.98140000000421,
+      "dshFirstRequestMs": 7269.935799999992,
+      "rustFirstRequestMs": 44.555099999997765,
+      "dshToolRoundTripMs": 206.93470000001253,
+      "rustToolRoundTripMs": 72.15209999999206,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.1654,
+        "compositionStarted": 131.0751,
+        "profileLoaded": 12.4769,
+        "compositionReady": 446.09770000000003,
+        "packageLoaderStarted": 80.49929999999995,
+        "packageLoaderReady": 984.8185000000001,
+        "hostPrepared": 0.23339999999984684,
+        "preflightStarted": 0.18020000000001346,
+        "preflightReady": 71.07200000000012,
+        "includeMounted": 2.4429999999999836,
+        "loaderSettled": 5349.6437000000005,
+        "auditReady": 1.327499999999418,
+        "appReady": 0.5294000000003507
+      }
+    },
+    {
+      "dshMs": 7473.144499999995,
+      "rustMs": 130.26959999999963,
+      "dshFirstStdoutMs": 7376.517099999997,
+      "rustFirstStdoutMs": 121.22590000000491,
+      "dshFirstRequestMs": 7161.059599999993,
+      "rustFirstRequestMs": 43.18829999999434,
+      "dshToolRoundTripMs": 206.0106999999989,
+      "rustToolRoundTripMs": 77.75040000000445,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.1074,
+        "compositionStarted": 126.8978,
+        "profileLoaded": 13.421899999999994,
+        "compositionReady": 421.4687,
+        "packageLoaderStarted": 79.2464,
+        "packageLoaderReady": 983.1666,
+        "hostPrepared": 0.2418999999999869,
+        "preflightStarted": 0.17879999999991014,
+        "preflightReady": 70.81540000000018,
+        "includeMounted": 2.613099999999804,
+        "loaderSettled": 5257.0929,
+        "auditReady": 1.165299999999661,
+        "appReady": 0.5246999999999389
+      }
+    },
+    {
+      "dshMs": 7603.0429,
+      "rustMs": 126.26830000001064,
+      "dshFirstStdoutMs": 7503.545899999997,
+      "rustFirstStdoutMs": 117.56020000000717,
+      "dshFirstRequestMs": 7293.212400000004,
+      "rustFirstRequestMs": 43.54760000000533,
+      "dshToolRoundTripMs": 201.1006999999954,
+      "rustToolRoundTripMs": 73.74760000000242,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 32.1551,
+        "compositionStarted": 129.5157,
+        "profileLoaded": 13.470899999999972,
+        "compositionReady": 443.38059999999996,
+        "packageLoaderStarted": 77.95310000000006,
+        "packageLoaderReady": 988.5326,
+        "hostPrepared": 0.23059999999986758,
+        "preflightStarted": 0.1610000000000582,
+        "preflightReady": 70.51379999999995,
+        "includeMounted": 2.4587000000001353,
+        "loaderSettled": 5371.3225,
+        "auditReady": 1.0289000000002488,
+        "appReady": 0.545100000000275
+      }
+    },
+    {
+      "dshMs": 7447.012600000002,
+      "rustMs": 130.37750000000233,
+      "dshFirstStdoutMs": 7345.186400000006,
+      "rustFirstStdoutMs": 121.41470000000845,
+      "dshFirstRequestMs": 7132.132200000007,
+      "rustFirstRequestMs": 43.06470000000263,
+      "dshToolRoundTripMs": 201.630799999999,
+      "rustToolRoundTripMs": 78.11879999999655,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 30.7789,
+        "compositionStarted": 127.3595,
+        "profileLoaded": 12.947400000000016,
+        "compositionReady": 421.98549999999994,
+        "packageLoaderStarted": 79.28910000000008,
+        "packageLoaderReady": 983.1595,
+        "hostPrepared": 0.25759999999991123,
+        "preflightStarted": 0.18640000000004875,
+        "preflightReady": 71.3125,
+        "includeMounted": 2.6014000000000124,
+        "loaderSettled": 5233.8241,
+        "auditReady": 1.1259000000000015,
+        "appReady": 0.5132999999996173
+      }
+    },
+    {
+      "dshMs": 7805.325499999992,
+      "rustMs": 125.12230000000272,
+      "dshFirstStdoutMs": 7708.256500000003,
+      "rustFirstStdoutMs": 116.48099999999977,
+      "dshFirstRequestMs": 7499.339899999992,
+      "rustFirstRequestMs": 44.39280000000144,
+      "dshToolRoundTripMs": 199.76980000000913,
+      "rustToolRoundTripMs": 71.82829999999376,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.437,
+        "compositionStarted": 129.9734,
+        "profileLoaded": 13.297699999999992,
+        "compositionReady": 440.85499999999996,
+        "packageLoaderStarted": 78.63710000000003,
+        "packageLoaderReady": 988.0796,
+        "hostPrepared": 0.241800000000012,
+        "preflightStarted": 0.15819999999985157,
+        "preflightReady": 71.03050000000007,
+        "includeMounted": 2.458599999999933,
+        "loaderSettled": 5576.2237000000005,
+        "auditReady": 1.2550000000001091,
+        "appReady": 0.560099999999693
+      }
+    },
+    {
+      "dshMs": 7412.135399999999,
+      "rustMs": 133.39890000000014,
+      "dshFirstStdoutMs": 7315.042499999996,
+      "rustFirstStdoutMs": 123.91240000000107,
+      "dshFirstRequestMs": 7105.651399999988,
+      "rustFirstRequestMs": 48.56729999999516,
+      "dshToolRoundTripMs": 201.6808000000019,
+      "rustToolRoundTripMs": 75.08229999999458,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.1246,
+        "compositionStarted": 128.0102,
+        "profileLoaded": 12.045799999999986,
+        "compositionReady": 421.26779999999997,
+        "packageLoaderStarted": 78.59289999999999,
+        "packageLoaderReady": 986.8791,
+        "hostPrepared": 0.23659999999995307,
+        "preflightStarted": 0.1669000000001688,
+        "preflightReady": 69.57749999999987,
+        "includeMounted": 2.6551999999999225,
+        "loaderSettled": 5208.6992,
+        "auditReady": 1.1421000000000276,
+        "appReady": 0.5514000000002852
+      }
+    },
+    {
+      "dshMs": 7654.3128,
+      "rustMs": 129.3619999999937,
+      "dshFirstStdoutMs": 7552.94680000002,
+      "rustFirstStdoutMs": 120.52449999999953,
+      "dshFirstRequestMs": 7350.039499999999,
+      "rustFirstRequestMs": 44.57270000000426,
+      "dshToolRoundTripMs": 193.96940000000177,
+      "rustToolRoundTripMs": 75.69489999998768,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 30.8127,
+        "compositionStarted": 130.4306,
+        "profileLoaded": 13.103999999999985,
+        "compositionReady": 439.9356,
+        "packageLoaderStarted": 79.3836,
+        "packageLoaderReady": 993.8909999999998,
+        "hostPrepared": 0.23200000000019827,
+        "preflightStarted": 0.19709999999986394,
+        "preflightReady": 69.64760000000001,
+        "includeMounted": 2.52170000000001,
+        "loaderSettled": 5421.5614000000005,
+        "auditReady": 1.073699999999917,
+        "appReady": 0.5331999999998516
+      }
+    },
+    {
+      "dshMs": 7472.7508999999845,
+      "rustMs": 126.80550000001676,
+      "dshFirstStdoutMs": 7372.849699999992,
+      "rustFirstStdoutMs": 117.33150000000023,
+      "dshFirstRequestMs": 7158.024199999985,
+      "rustFirstRequestMs": 43.419800000003306,
+      "dshToolRoundTripMs": 204.70079999999143,
+      "rustToolRoundTripMs": 73.65439999999944,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.2656,
+        "compositionStarted": 126.762,
+        "profileLoaded": 13.012100000000004,
+        "compositionReady": 422.14919999999995,
+        "packageLoaderStarted": 78.49270000000001,
+        "packageLoaderReady": 988.4054,
+        "hostPrepared": 0.2623000000000957,
+        "preflightStarted": 0.19079999999985375,
+        "preflightReady": 72.4701,
+        "includeMounted": 2.4967000000001462,
+        "loaderSettled": 5250.1242999999995,
+        "auditReady": 1.866899999999987,
+        "appReady": 1.0461000000004788
+      }
+    },
+    {
+      "dshMs": 7766.1726999999955,
+      "rustMs": 124.63839999999618,
+      "dshFirstStdoutMs": 7668.892400000012,
+      "rustFirstStdoutMs": 115.16790000000037,
+      "dshFirstRequestMs": 7458.459499999997,
+      "rustFirstRequestMs": 42.86610000001383,
+      "dshToolRoundTripMs": 201.3864000000176,
+      "rustToolRoundTripMs": 72.00989999997546,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.4892,
+        "compositionStarted": 131.3039,
+        "profileLoaded": 12.42319999999998,
+        "compositionReady": 443.3254,
+        "packageLoaderStarted": 80.12360000000001,
+        "packageLoaderReady": 989.7085000000001,
+        "hostPrepared": 0.240099999999984,
+        "preflightStarted": 0.22869999999988977,
+        "preflightReady": 70.87910000000011,
+        "includeMounted": 2.4606999999998607,
+        "loaderSettled": 5530.3818,
+        "auditReady": 1.224500000000262,
+        "appReady": 0.5244999999995343
+      }
+    },
+    {
+      "dshMs": 7630.001000000018,
+      "rustMs": 126.53599999999278,
+      "dshFirstStdoutMs": 7535.396600000007,
+      "rustFirstStdoutMs": 117.02999999999884,
+      "dshFirstRequestMs": 7332.634700000024,
+      "rustFirstRequestMs": 43.20339999999851,
+      "dshToolRoundTripMs": 193.19659999999567,
+      "rustToolRoundTripMs": 73.5966999999946,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.0246,
+        "compositionStarted": 127.32240000000002,
+        "profileLoaded": 12.191399999999987,
+        "compositionReady": 420.54279999999994,
+        "packageLoaderStarted": 117.93700000000001,
+        "packageLoaderReady": 1001.8949,
+        "hostPrepared": 0.23260000000004766,
+        "preflightStarted": 0.18869999999992615,
+        "preflightReady": 69.82249999999999,
+        "includeMounted": 2.4877000000001317,
+        "loaderSettled": 5381.3874,
+        "auditReady": 1.2974999999996726,
+        "appReady": 0.6048000000000684
+      }
+    },
+    {
+      "dshMs": 7878.3321,
+      "rustMs": 126.16539999999804,
+      "dshFirstStdoutMs": 7768.035100000008,
+      "rustFirstStdoutMs": 115.87229999998817,
+      "dshFirstRequestMs": 7544.982600000018,
+      "rustFirstRequestMs": 43.570799999986775,
+      "dshToolRoundTripMs": 213.01329999999143,
+      "rustToolRoundTripMs": 72.05410000000848,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.9601,
+        "compositionStarted": 130.4391,
+        "profileLoaded": 13.181399999999996,
+        "compositionReady": 453.05639999999994,
+        "packageLoaderStarted": 80.1599000000001,
+        "packageLoaderReady": 996.5347999999999,
+        "hostPrepared": 0.23279999999999745,
+        "preflightStarted": 0.1589000000001306,
+        "preflightReady": 73.79430000000002,
+        "includeMounted": 2.397799999999961,
+        "loaderSettled": 5601.478,
+        "auditReady": 1.3031000000000859,
+        "appReady": 0.5491000000001804
+      }
+    },
+    {
+      "dshMs": 7436.132500000007,
+      "rustMs": 130.76969999997527,
+      "dshFirstStdoutMs": 7336.486300000019,
+      "rustFirstStdoutMs": 121.82109999997192,
+      "dshFirstRequestMs": 7125.527200000011,
+      "rustFirstRequestMs": 43.63809999998193,
+      "dshToolRoundTripMs": 201.5411000000022,
+      "rustToolRoundTripMs": 77.91440000000875,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.1242,
+        "compositionStarted": 130.3144,
+        "profileLoaded": 12.399599999999992,
+        "compositionReady": 427.3311,
+        "packageLoaderStarted": 80.16200000000003,
+        "packageLoaderReady": 989.8499999999999,
+        "hostPrepared": 0.25540000000000873,
+        "preflightStarted": 0.1872000000000753,
+        "preflightReady": 69.64049999999997,
+        "includeMounted": 2.3613000000000284,
+        "loaderSettled": 5226.8091,
+        "auditReady": 2.1265999999995984,
+        "appReady": 0.6064000000005763
+      }
+    },
+    {
+      "dshMs": 7615.747300000017,
+      "rustMs": 127.27050000001327,
+      "dshFirstStdoutMs": 7516.871299999999,
+      "rustFirstStdoutMs": 118.36530000000494,
+      "dshFirstRequestMs": 7304.255999999994,
+      "rustFirstRequestMs": 44.44760000001406,
+      "dshToolRoundTripMs": 203.2490000000107,
+      "rustToolRoundTripMs": 73.65299999999115,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 32.7524,
+        "compositionStarted": 131.948,
+        "profileLoaded": 15.3185,
+        "compositionReady": 442.57399999999996,
+        "packageLoaderStarted": 85.18920000000003,
+        "packageLoaderReady": 989.5351999999999,
+        "hostPrepared": 0.2379000000000815,
+        "preflightStarted": 0.21450000000004366,
+        "preflightReady": 71.44809999999984,
+        "includeMounted": 2.677800000000161,
+        "loaderSettled": 5362.3887,
+        "auditReady": 1.1610000000000582,
+        "appReady": 0.7959000000000742
+      }
+    },
+    {
+      "dshMs": 7545.821399999986,
+      "rustMs": 125.94370000000345,
+      "dshFirstStdoutMs": 7447.058799999999,
+      "rustFirstStdoutMs": 116.83119999998598,
+      "dshFirstRequestMs": 7244.099099999992,
+      "rustFirstRequestMs": 45.420699999987846,
+      "dshToolRoundTripMs": 195.40589999998338,
+      "rustToolRoundTripMs": 71.1984999999986,
+      "dshProviderRequests": 2,
+      "rustProviderRequests": 2,
+      "dshStartupStagesMs": {
+        "preload": 31.2147,
+        "compositionStarted": 130.1886,
+        "profileLoaded": 12.219699999999989,
+        "compositionReady": 423.42429999999996,
+        "packageLoaderStarted": 79.14960000000008,
+        "packageLoaderReady": 985.5261999999999,
+        "hostPrepared": 0.23850000000015825,
+        "preflightStarted": 0.17799999999988358,
+        "preflightReady": 69.7681,
+        "includeMounted": 2.3689999999999145,
+        "loaderSettled": 5352.5376,
+        "auditReady": 1.5429000000003725,
+        "appReady": 0.6509999999998399
+      }
+    }
+  ]
+}

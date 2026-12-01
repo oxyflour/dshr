@@ -1,0 +1,152 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "c542f5e821c521f6f1cd60e2a6069ca5848bd9bfe28e938ea2d76262d349c01d",
+  "originalApprovalService": {
+    "allowOnce": true,
+    "rejected": true,
+    "neverSkipsResponder": true,
+    "lateApprovalCancelled": true
+  },
+  "cases": [
+    {
+      "label": "allow-once-replay-denied",
+      "backend": "rust",
+      "headless": true,
+      "outcomes": [
+        "allowed-once",
+        "rejected"
+      ],
+      "resultCodes": [
+        null,
+        "SANDBOX_ESCALATION_REJECTED",
+        "FS_SANDBOX_DENIED"
+      ],
+      "displayedRequests": 2,
+      "finalFile": "after",
+      "officialReadback": true,
+      "workers": 0
+    },
+    {
+      "label": "allow-original-edit",
+      "backend": "dsh",
+      "headless": true,
+      "outcomes": [
+        "allowed-once"
+      ],
+      "resultCodes": [
+        null
+      ],
+      "displayedRequests": 1,
+      "finalFile": "after",
+      "officialReadback": true,
+      "workers": 1
+    },
+    {
+      "label": "caller-disconnected",
+      "backend": "rust",
+      "headless": true,
+      "outcomes": [
+        "unavailable"
+      ],
+      "resultCodes": [
+        "SANDBOX_ESCALATION_UNAVAILABLE"
+      ],
+      "displayedRequests": 1,
+      "finalFile": "before",
+      "officialReadback": true,
+      "workers": 0
+    },
+    {
+      "label": "caller-cancelled",
+      "backend": "rust",
+      "headless": true,
+      "outcomes": [
+        "cancelled"
+      ],
+      "resultCodes": [
+        "SANDBOX_ESCALATION_CANCELLED"
+      ],
+      "displayedRequests": 1,
+      "finalFile": "before",
+      "officialReadback": true,
+      "workers": 0
+    },
+    {
+      "label": "turn-timeout",
+      "backend": "rust",
+      "headless": false,
+      "outcomes": [
+        "cancelled"
+      ],
+      "resultCodes": [
+        "SANDBOX_ESCALATION_CANCELLED"
+      ],
+      "displayedRequests": 1,
+      "finalFile": "before",
+      "officialReadback": true,
+      "workers": 0
+    },
+    {
+      "label": "invalid-reply",
+      "backend": "rust",
+      "headless": true,
+      "outcomes": [
+        "unavailable"
+      ],
+      "resultCodes": [
+        "SANDBOX_ESCALATION_UNAVAILABLE"
+      ],
+      "displayedRequests": 1,
+      "finalFile": "before",
+      "officialReadback": true,
+      "workers": 0
+    },
+    {
+      "label": "never-skips-answerer",
+      "backend": "rust",
+      "headless": true,
+      "outcomes": [
+        "rejected"
+      ],
+      "resultCodes": [
+        "SANDBOX_ESCALATION_REJECTED"
+      ],
+      "displayedRequests": 0,
+      "finalFile": "before",
+      "officialReadback": true,
+      "workers": 0
+    },
+    {
+      "label": "outside-workspace",
+      "backend": "rust",
+      "headless": true,
+      "outcomes": [],
+      "resultCodes": [
+        "FS_SANDBOX_DENIED"
+      ],
+      "displayedRequests": 0,
+      "finalFile": "before",
+      "officialReadback": true,
+      "workers": 0
+    },
+    {
+      "label": "directory-moved-while-waiting",
+      "backend": "rust",
+      "headless": true,
+      "outcomes": [
+        "allowed-once"
+      ],
+      "resultCodes": [
+        null,
+        "FS_STALE_VERSION"
+      ],
+      "displayedRequests": 1,
+      "finalFile": "before",
+      "officialReadback": true,
+      "workers": 0
+    }
+  ]
+}

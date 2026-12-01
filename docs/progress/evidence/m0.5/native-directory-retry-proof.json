@@ -1,0 +1,93 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "os": "10.0.26200",
+  "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "141733dc33c26fff08184bbb50ec78f020f03aad8965d38440aac5aeeaeddc92",
+  "workload": "Fresh CLI process, 429 with Retry-After 30 ms, 503 with local backoff 40 ms, todo_write, final text",
+  "successfulToolCallsPerRun": 1,
+  "verifiedHeadlessResumeAndRustReturn": true,
+  "covered": [
+    "default-policy",
+    "normal-exhaustion",
+    "retry-after-cap",
+    "retry-after-http-date",
+    "always-mode",
+    "cancellation",
+    "auth-redaction",
+    "quota-redaction",
+    "stream-closed",
+    "disabled",
+    "sse-error",
+    "empty",
+    "unfinished-tool",
+    "visible-partial"
+  ],
+  "pairs": 1,
+  "warmupsPerCli": 0,
+  "statistics": {
+    "rust": {
+      "totalMs": {
+        "p50": 167.8871,
+        "p95": 167.8871
+      },
+      "firstRequestMs": {
+        "p50": 51.426199999999994,
+        "p95": 51.426199999999994
+      },
+      "retryGapsMs": [
+        {
+          "p50": 41.23940000000002,
+          "p95": 41.23940000000002
+        },
+        {
+          "p50": 47.7988,
+          "p95": 47.7988
+        }
+      ]
+    },
+    "headless": {
+      "totalMs": {
+        "p50": 8536.4127,
+        "p95": 8536.4127
+      },
+      "firstRequestMs": {
+        "p50": 8262.7809,
+        "p95": 8262.7809
+      },
+      "retryGapsMs": [
+        {
+          "p50": 53.781700000001365,
+          "p95": 53.781700000001365
+        },
+        {
+          "p50": 56.51769999999851,
+          "p95": 56.51769999999851
+        }
+      ]
+    }
+  },
+  "samples": [
+    {
+      "rust": {
+        "totalMs": 167.8871,
+        "firstRequestMs": 51.426199999999994,
+        "retryGapsMs": [
+          41.23940000000002,
+          47.7988
+        ]
+      },
+      "headless": {
+        "totalMs": 8536.4127,
+        "firstRequestMs": 8262.7809,
+        "retryGapsMs": [
+          53.781700000001365,
+          56.51769999999851
+        ]
+      }
+    }
+  ]
+}

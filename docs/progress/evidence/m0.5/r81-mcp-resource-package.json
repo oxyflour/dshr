@@ -1,0 +1,2785 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "7d46872d4c5f6b243f24781289d446cf0cf00ae7cae8de7fc90554ddc7430252",
+  "officialLogReadback": true,
+  "sameProfileSessionFallbackAndReadoption": true,
+  "cases": [
+    {
+      "transport": "stdio",
+      "original": {
+        "engine": "rust",
+        "transport": "stdio",
+        "elapsedMs": 885.1460999999999,
+        "firstRequestMs": 711.5029,
+        "requests": 11,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resources",
+            "description": "List resources available from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resource_templates",
+            "description": "List parameterized resource URI templates from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "read_mcp_resource",
+            "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+            "input_schema": {
+              "properties": {
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Resource URI to read.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "uri"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "cache_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_1",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_2",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_3",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_4",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_5",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_6",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_7",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_8",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo invalidate",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_9",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "start",
+          "pid:41424",
+          "server/discover",
+          "start",
+          "pid:42040",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "resources/list",
+          "list:start",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/templates/list",
+          "resources/read",
+          "tools/call",
+          "tool:echo:invalidate",
+          "resources/read",
+          "close"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "stdio",
+        "elapsedMs": 371.2125000000001,
+        "firstRequestMs": 268.7975000000001,
+        "requests": 11,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resources",
+            "description": "List resources available from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resource_templates",
+            "description": "List parameterized resource URI templates from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "read_mcp_resource",
+            "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+            "input_schema": {
+              "properties": {
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Resource URI to read.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "uri"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "cache_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_1",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_2",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_3",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_4",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_5",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_6",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_7",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_8",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo invalidate",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_9",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "start",
+          "pid:32912",
+          "server/discover",
+          "close",
+          "start",
+          "pid:41692",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "resources/list",
+          "list:start",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/templates/list",
+          "resources/read",
+          "tools/call",
+          "tool:echo:invalidate",
+          "resources/read",
+          "close"
+        ],
+        "noNodeWorker": true
+      },
+      "cancellation": {
+        "original": {
+          "engine": "rust",
+          "transport": "stdio",
+          "elapsedMs": 2565.922,
+          "firstRequestMs": 650.9477000000002,
+          "requests": 1,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "turn cancelled",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_OUTCOME_UNKNOWN"
+            }
+          ],
+          "workers": 1,
+          "wireMethods": [
+            "start",
+            "pid:2104",
+            "server/discover",
+            "start",
+            "pid:11928",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read",
+            "notifications/cancelled",
+            "close"
+          ],
+          "exitCode": 1,
+          "remoteCancellationObserved": true
+        },
+        "rust": {
+          "engine": "default-native",
+          "transport": "stdio",
+          "elapsedMs": 2188.1974,
+          "firstRequestMs": 382.2361000000001,
+          "requests": 1,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "turn cancelled",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_OUTCOME_UNKNOWN"
+            }
+          ],
+          "workers": 0,
+          "wireMethods": [
+            "start",
+            "pid:39052",
+            "server/discover",
+            "close",
+            "start",
+            "pid:11816",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read",
+            "notifications/cancelled",
+            "close"
+          ],
+          "noNodeWorker": true,
+          "exitCode": 1,
+          "remoteCancellationObserved": true
+        }
+      },
+      "failures": {
+        "original": {
+          "engine": "rust",
+          "transport": "stdio",
+          "elapsedMs": 1026.4164,
+          "firstRequestMs": 753.3693000000003,
+          "requests": 3,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: Fixture resource error",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            },
+            {
+              "id": "fixture_unknown_server",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: MCP resource server \"unavailable\" is unavailable in this agent's scope",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            }
+          ],
+          "workers": 1,
+          "wireMethods": [
+            "start",
+            "pid:10176",
+            "server/discover",
+            "start",
+            "pid:41876",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read",
+            "close"
+          ]
+        },
+        "rust": {
+          "engine": "default-native",
+          "transport": "stdio",
+          "elapsedMs": 859.5759999999991,
+          "firstRequestMs": 790.7110000000002,
+          "requests": 3,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: Fixture resource error",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            },
+            {
+              "id": "fixture_unknown_server",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: MCP resource server \"unavailable\" is unavailable in this agent's scope",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            }
+          ],
+          "workers": 0,
+          "wireMethods": [
+            "start",
+            "pid:39720",
+            "server/discover",
+            "close",
+            "start",
+            "pid:34924",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read",
+            "close"
+          ],
+          "noNodeWorker": true
+        }
+      },
+      "ungranted": {
+        "noServerStarted": true,
+        "toolDenied": true
+      }
+    },
+    {
+      "transport": "streamable-http",
+      "original": {
+        "engine": "rust",
+        "transport": "streamable-http",
+        "elapsedMs": 1102.6718,
+        "firstRequestMs": 841.0537000000004,
+        "requests": 11,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resources",
+            "description": "List resources available from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resource_templates",
+            "description": "List parameterized resource URI templates from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "read_mcp_resource",
+            "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+            "input_schema": {
+              "properties": {
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Resource URI to read.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "uri"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "cache_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_1",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_2",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_3",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_4",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_5",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_6",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_7",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_8",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo invalidate",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_9",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "workers": 1,
+        "wireMethods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "resources/list",
+          "list:start",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/templates/list",
+          "resources/read",
+          "tools/call",
+          "tool:echo:invalidate",
+          "resources/read"
+        ]
+      },
+      "rust": {
+        "engine": "default-native",
+        "transport": "streamable-http",
+        "elapsedMs": 243.83759999999893,
+        "firstRequestMs": 87.25669999999991,
+        "requests": 11,
+        "declarations": [
+          {
+            "name": "mcp__fixture__echo",
+            "description": "Read-only diagnostic echo.",
+            "input_schema": {
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resources",
+            "description": "List resources available from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "list_mcp_resource_templates",
+            "description": "List parameterized resource URI templates from an MCP server.",
+            "input_schema": {
+              "properties": {
+                "cursor": {
+                  "description": "Continuation cursor returned by this server.",
+                  "type": "string"
+                },
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "name": "read_mcp_resource",
+            "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+            "input_schema": {
+              "properties": {
+                "server": {
+                  "description": "Configured MCP server name.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Resource URI to read.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "server",
+                "uri"
+              ],
+              "type": "object"
+            }
+          }
+        ],
+        "system": [
+          {
+            "type": "text",
+            "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+          }
+        ],
+        "results": [
+          {
+            "id": "cache_0",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_1",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}],\"ttlMs\":60000,\"firstPageExtra\":true}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_2",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_3",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_4",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_5",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}],\"ttlMs\":60000}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_6",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_7",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_8",
+            "isError": false,
+            "content": [
+              {
+                "text": "echo invalidate",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "id": "cache_9",
+            "isError": false,
+            "content": [
+              {
+                "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}],\"ttlMs\":60000,\"extension\":{\"z\":\"preserved\",\"blob\":\"[binary resource: 4 base64 characters; available to programmatic callers]\",\"a\":1}}",
+                "type": "text"
+              }
+            ]
+          }
+        ],
+        "workers": 0,
+        "wireMethods": [
+          "server/discover",
+          "initialize",
+          "notifications/initialized",
+          "tools/list",
+          "resources/list",
+          "list:start",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/list",
+          "list:next-page",
+          "resources/templates/list",
+          "resources/read",
+          "tools/call",
+          "tool:echo:invalidate",
+          "resources/read"
+        ],
+        "noNodeWorker": true
+      },
+      "cancellation": {
+        "original": {
+          "engine": "rust",
+          "transport": "streamable-http",
+          "elapsedMs": 2775.8945999999996,
+          "firstRequestMs": 882.3937000000005,
+          "requests": 1,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "turn cancelled",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_OUTCOME_UNKNOWN"
+            }
+          ],
+          "workers": 1,
+          "wireMethods": [
+            "server/discover",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read",
+            "notifications/cancelled"
+          ],
+          "exitCode": 1,
+          "remoteCancellationObserved": true
+        },
+        "rust": {
+          "engine": "default-native",
+          "transport": "streamable-http",
+          "elapsedMs": 1859.3883000000005,
+          "firstRequestMs": 57.856299999999464,
+          "requests": 1,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "turn cancelled",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_OUTCOME_UNKNOWN"
+            }
+          ],
+          "workers": 0,
+          "wireMethods": [
+            "server/discover",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read",
+            "notifications/cancelled",
+            "DELETE"
+          ],
+          "noNodeWorker": true,
+          "exitCode": 1,
+          "remoteCancellationObserved": true,
+          "remoteSessionClosed": true
+        }
+      },
+      "failures": {
+        "original": {
+          "engine": "rust",
+          "transport": "streamable-http",
+          "elapsedMs": 610.971599999999,
+          "firstRequestMs": 542.5866999999998,
+          "requests": 3,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: Fixture resource error",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            },
+            {
+              "id": "fixture_unknown_server",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: MCP resource server \"unavailable\" is unavailable in this agent's scope",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            }
+          ],
+          "workers": 1,
+          "wireMethods": [
+            "server/discover",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read"
+          ]
+        },
+        "rust": {
+          "engine": "default-native",
+          "transport": "streamable-http",
+          "elapsedMs": 95.50660000000062,
+          "firstRequestMs": 66.78240000000005,
+          "requests": 3,
+          "declarations": [
+            {
+              "name": "read_mcp_resource",
+              "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+              "input_schema": {
+                "properties": {
+                  "server": {
+                    "description": "Configured MCP server name.",
+                    "type": "string"
+                  },
+                  "uri": {
+                    "description": "Resource URI to read.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "server",
+                  "uri"
+                ],
+                "type": "object"
+              }
+            }
+          ],
+          "system": [
+            {
+              "type": "text",
+              "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+            }
+          ],
+          "results": [
+            {
+              "id": "fixture_4",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: Fixture resource error",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            },
+            {
+              "id": "fixture_unknown_server",
+              "isError": true,
+              "content": [
+                {
+                  "text": "Error: MCP resource server \"unavailable\" is unavailable in this agent's scope",
+                  "type": "text"
+                }
+              ],
+              "code": "TOOL_EXECUTION_FAILED"
+            }
+          ],
+          "workers": 0,
+          "wireMethods": [
+            "server/discover",
+            "initialize",
+            "notifications/initialized",
+            "tools/list",
+            "resources/read"
+          ],
+          "noNodeWorker": true
+        }
+      },
+      "ungranted": {
+        "noServerStarted": true,
+        "toolDenied": true
+      }
+    }
+  ],
+  "initial": {
+    "engine": "default-native",
+    "transport": "streamable-http",
+    "elapsedMs": 114.41829999999936,
+    "firstRequestMs": 61.5666999999994,
+    "requests": 7,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "list_mcp_resources",
+        "description": "List resources available from an MCP server.",
+        "input_schema": {
+          "properties": {
+            "cursor": {
+              "description": "Continuation cursor returned by this server.",
+              "type": "string"
+            },
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "list_mcp_resource_templates",
+        "description": "List parameterized resource URI templates from an MCP server.",
+        "input_schema": {
+          "properties": {
+            "cursor": {
+              "description": "Continuation cursor returned by this server.",
+              "type": "string"
+            },
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "read_mcp_resource",
+        "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+        "input_schema": {
+          "properties": {
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            },
+            "uri": {
+              "description": "Resource URI to read.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server",
+            "uri"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_1",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_2",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_3",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_4",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "resources/list",
+      "list:start",
+      "resources/list",
+      "list:next-page",
+      "resources/list",
+      "list:next-page",
+      "resources/templates/list",
+      "resources/read",
+      "tools/call",
+      "tool:echo:reject"
+    ],
+    "noNodeWorker": true
+  },
+  "switched": {
+    "engine": "rust",
+    "transport": "streamable-http",
+    "elapsedMs": 668.6388000000006,
+    "firstRequestMs": 547.7778999999991,
+    "requests": 7,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "list_mcp_resources",
+        "description": "List resources available from an MCP server.",
+        "input_schema": {
+          "properties": {
+            "cursor": {
+              "description": "Continuation cursor returned by this server.",
+              "type": "string"
+            },
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "list_mcp_resource_templates",
+        "description": "List parameterized resource URI templates from an MCP server.",
+        "input_schema": {
+          "properties": {
+            "cursor": {
+              "description": "Continuation cursor returned by this server.",
+              "type": "string"
+            },
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "read_mcp_resource",
+        "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+        "input_schema": {
+          "properties": {
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            },
+            "uri": {
+              "description": "Resource URI to read.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server",
+            "uri"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "resource-switch-dsh_fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-dsh_fixture_1",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-dsh_fixture_2",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-dsh_fixture_3",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-dsh_fixture_4",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-dsh_fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 1,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "resources/list",
+      "list:start",
+      "resources/list",
+      "list:next-page",
+      "resources/list",
+      "list:next-page",
+      "resources/templates/list",
+      "resources/read",
+      "tools/call",
+      "tool:echo:reject"
+    ]
+  },
+  "resumed": {
+    "engine": "native",
+    "transport": "streamable-http",
+    "elapsedMs": 125.67690000000039,
+    "firstRequestMs": 60.35020000000077,
+    "requests": 7,
+    "declarations": [
+      {
+        "name": "mcp__fixture__echo",
+        "description": "Read-only diagnostic echo.",
+        "input_schema": {
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "list_mcp_resources",
+        "description": "List resources available from an MCP server.",
+        "input_schema": {
+          "properties": {
+            "cursor": {
+              "description": "Continuation cursor returned by this server.",
+              "type": "string"
+            },
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "list_mcp_resource_templates",
+        "description": "List parameterized resource URI templates from an MCP server.",
+        "input_schema": {
+          "properties": {
+            "cursor": {
+              "description": "Continuation cursor returned by this server.",
+              "type": "string"
+            },
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "read_mcp_resource",
+        "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+        "input_schema": {
+          "properties": {
+            "server": {
+              "description": "Configured MCP server name.",
+              "type": "string"
+            },
+            "uri": {
+              "description": "Resource URI to read.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "server",
+            "uri"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "system": [
+      {
+        "type": "text",
+        "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+      }
+    ],
+    "results": [
+      {
+        "id": "resource-switch-rust_fixture_0",
+        "isError": false,
+        "content": [
+          {
+            "text": "echo 跨进程 🦀",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-rust_fixture_1",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-rust_fixture_2",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-rust_fixture_3",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-rust_fixture_4",
+        "isError": false,
+        "content": [
+          {
+            "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "resource-switch-rust_fixture_5",
+        "isError": true,
+        "content": [
+          {
+            "text": "Error: fixture rejected the call",
+            "type": "text"
+          }
+        ],
+        "code": "TOOL_EXECUTION_FAILED"
+      }
+    ],
+    "workers": 0,
+    "wireMethods": [
+      "server/discover",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+      "tools/call",
+      "tool:echo:跨进程 🦀",
+      "resources/list",
+      "list:start",
+      "resources/list",
+      "list:next-page",
+      "resources/list",
+      "list:next-page",
+      "resources/templates/list",
+      "resources/read",
+      "tools/call",
+      "tool:echo:reject"
+    ],
+    "noNodeWorker": true
+  },
+  "fallbacks": {
+    "modern": {
+      "engine": "default-original",
+      "transport": "streamable-http",
+      "elapsedMs": 772.5927000000011,
+      "firstRequestMs": 678.5846999999994,
+      "requests": 4,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "read_mcp_resource",
+          "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+          "input_schema": {
+            "properties": {
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              },
+              "uri": {
+                "description": "Resource URI to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server",
+              "uri"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "system": [
+        {
+          "type": "text",
+          "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_4",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"ttlMs\":0,\"cacheScope\":\"public\",\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "server/discover",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "resources/read",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "softStartup": {
+      "engine": "default-original",
+      "transport": "streamable-http",
+      "elapsedMs": 764.7341000000015,
+      "firstRequestMs": 642.1565999999984,
+      "requests": 7,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resources",
+          "description": "List resources available from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resource_templates",
+          "description": "List parameterized resource URI templates from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "read_mcp_resource",
+          "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+          "input_schema": {
+            "properties": {
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              },
+              "uri": {
+                "description": "Resource URI to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server",
+              "uri"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "system": [
+        {
+          "type": "text",
+          "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_1",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_2",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_3",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_4",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "resources/list",
+        "list:start",
+        "resources/list",
+        "list:next-page",
+        "resources/list",
+        "list:next-page",
+        "resources/templates/list",
+        "resources/read",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "reconnect": {
+      "engine": "default-original",
+      "transport": "streamable-http",
+      "elapsedMs": 743.2235999999975,
+      "firstRequestMs": 628.0655999999981,
+      "requests": 7,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resources",
+          "description": "List resources available from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resource_templates",
+          "description": "List parameterized resource URI templates from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "read_mcp_resource",
+          "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+          "input_schema": {
+            "properties": {
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              },
+              "uri": {
+                "description": "Resource URI to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server",
+              "uri"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "system": [
+        {
+          "type": "text",
+          "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_1",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_2",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_3",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_4",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "resources/list",
+        "list:start",
+        "resources/list",
+        "list:next-page",
+        "resources/list",
+        "list:next-page",
+        "resources/templates/list",
+        "resources/read",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "customToolchain": {
+      "engine": "default-original",
+      "transport": "streamable-http",
+      "elapsedMs": 762.8479000000007,
+      "firstRequestMs": 626.6611999999986,
+      "requests": 7,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resources",
+          "description": "List resources available from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resource_templates",
+          "description": "List parameterized resource URI templates from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "read_mcp_resource",
+          "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+          "input_schema": {
+            "properties": {
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              },
+              "uri": {
+                "description": "Resource URI to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server",
+              "uri"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "system": [
+        {
+          "type": "text",
+          "text": "You are an AI agent powered by DeepSeek Harness.\n\nFixture custom persona.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_1",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_2",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_3",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_4",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "resources/list",
+        "list:start",
+        "resources/list",
+        "list:next-page",
+        "resources/list",
+        "list:next-page",
+        "resources/templates/list",
+        "resources/read",
+        "tools/call",
+        "tool:echo:reject"
+      ]
+    },
+    "mixedTransport": {
+      "engine": "default-original",
+      "transport": "streamable-http",
+      "elapsedMs": 869.1731999999975,
+      "firstRequestMs": 720.7056999999986,
+      "requests": 8,
+      "declarations": [
+        {
+          "name": "mcp__fixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resources",
+          "description": "List resources available from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "list_mcp_resource_templates",
+          "description": "List parameterized resource URI templates from an MCP server.",
+          "input_schema": {
+            "properties": {
+              "cursor": {
+                "description": "Continuation cursor returned by this server.",
+                "type": "string"
+              },
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "read_mcp_resource",
+          "description": "Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.",
+          "input_schema": {
+            "properties": {
+              "server": {
+                "description": "Configured MCP server name.",
+                "type": "string"
+              },
+              "uri": {
+                "description": "Resource URI to read.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "server",
+              "uri"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "name": "mcp__stdiofixture__echo",
+          "description": "Read-only diagnostic echo.",
+          "input_schema": {
+            "properties": {
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "system": [
+        {
+          "type": "text",
+          "text": "You are an AI agent powered by DeepSeek Harness.\n\nYou are a coding agent powered by the deepseek-flash model.\n\n## MCP resource servers\n\nUse list_mcp_resources, list_mcp_resource_templates, or read_mcp_resource with one of these names as the server argument: [\"fixture\",\"stdiofixture\"].\n\n### MCP server: fixture\n\nFixture namespace instructions with literal {{mcp_marker}}.\n\n### MCP server: stdiofixture\n\nFixture namespace instructions with literal {{mcp_marker}}."
+        }
+      ],
+      "results": [
+        {
+          "id": "fixture_0",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo 跨进程 🦀",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_1",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"First page\",\"uri\":\"mcp-fixture://entry/hello\"},{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_2",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resources\":[{\"name\":\"Second page\",\"uri\":\"mcp-fixture://entry/next\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_3",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"resourceTemplates\":[{\"name\":\"Fixture template\",\"uriTemplate\":\"mcp-fixture://entry/{name}\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_4",
+          "isError": false,
+          "content": [
+            {
+              "text": "MCP server: fixture\n{\"contents\":[{\"uri\":\"mcp-fixture://entry/hello\",\"mimeType\":\"text/plain\",\"text\":\"资源内容 🦀\"}]}",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "id": "fixture_5",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: fixture rejected the call",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_EXECUTION_FAILED"
+        },
+        {
+          "id": "fixture_stdio",
+          "isError": false,
+          "content": [
+            {
+              "text": "echo second service",
+              "type": "text"
+            }
+          ]
+        }
+      ],
+      "workers": 1,
+      "wireMethods": [
+        "server/discover",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:跨进程 🦀",
+        "resources/list",
+        "list:start",
+        "resources/list",
+        "list:next-page",
+        "resources/list",
+        "list:next-page",
+        "resources/templates/list",
+        "resources/read",
+        "tools/call",
+        "tool:echo:reject"
+      ],
+      "secondaryWireMethods": [
+        "start",
+        "pid:28716",
+        "server/discover",
+        "start",
+        "pid:12888",
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+        "tool:echo:second service",
+        "close"
+      ]
+    }
+  }
+}

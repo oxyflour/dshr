@@ -1,0 +1,45 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "verified": [
+    {
+      "upstreamEncoding": "none",
+      "rustEncoding": "zstd",
+      "events": 4,
+      "inheritedEvents": 1,
+      "tail": "incomplete-record",
+      "corruptionRejected": true
+    },
+    {
+      "upstreamEncoding": "zstd",
+      "rustEncoding": "none",
+      "events": 4,
+      "inheritedEvents": 1,
+      "tail": "incomplete-frame",
+      "corruptionRejected": true
+    }
+  ],
+  "futureVersionRejected": true,
+  "windowsLease": {
+    "rustRefusesUpstreamWriter": true,
+    "upstreamRefusesRustWriter": true,
+    "readerUnblocked": true,
+    "upstreamReacquiresAfterRelease": true
+  },
+  "windowsAppend": {
+    "encodings": [
+      "none",
+      "zstd"
+    ],
+    "rejectsIncompleteTail": true,
+    "rejectsInvalidBatchWithoutModifyingFile": true,
+    "preservesOriginalBytes": true,
+    "upstreamReopensAndAppends": true
+  },
+  "windowsCreate": {
+    "upstreamReadsInitialBatchAndEmptySession": true,
+    "singleWinnerWhenCreatorsRace": true,
+    "refusesExistingOppositeEncodingAndLegacyArtifacts": true,
+    "invalidBatchLeavesNoArtifact": true,
+    "unicodeLayoutMatchesUpstream": true
+  }
+}

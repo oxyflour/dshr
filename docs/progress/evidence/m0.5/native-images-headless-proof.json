@@ -1,0 +1,86 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cliSha256": "38837ccbe14a853e84c92727d8ac0abb293e489bc4474c85f9c5aa04be723039",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "workload": "Cold headless JSON output with the same stdin, thinking, one working_directory call and fixed localhost Messages SSE. Agent instructions and automatic titles are disabled in both profiles.",
+  "explicitAndImplicitStdin": true,
+  "positionalWords": true,
+  "durableStreamMatchesOfficial": true,
+  "twoWayAdoptionPreservesLog": true,
+  "missingAndWrongWorkspaceRejected": true,
+  "existingWriterPresetAndSubagentRejected": true,
+  "missingAndExplicitZeroCacheUsageDistinguished": true,
+  "ordinaryAndLosslessOversizeOutput": true,
+  "errorsAndCancelledOutcomes": true,
+  "legacyRunJsonPreserved": true,
+  "rustWithEmptyPath": true,
+  "trials": 1,
+  "warmups": 0,
+  "pauseMs": 125,
+  "summaries": {
+    "rust": {
+      "totalMs": {
+        "p50": 112.50669999999809,
+        "p95": 112.50669999999809
+      },
+      "firstMs": {
+        "p50": 81.53399999999965,
+        "p95": 81.53399999999965
+      },
+      "peakCommitBytes": {
+        "p50": 7774208,
+        "p95": 7774208
+      }
+    },
+    "official": {
+      "totalMs": {
+        "p50": 9773.8998,
+        "p95": 9773.8998
+      },
+      "firstMs": {
+        "p50": 9552.967600000004,
+        "p95": 9552.967600000004
+      },
+      "peakCommitBytes": {
+        "p50": 417411072,
+        "p95": 417411072
+      }
+    }
+  },
+  "samples": [
+    {
+      "rust": {
+        "totalMs": 112.50669999999809,
+        "firstMs": 81.53399999999965,
+        "tree": {
+          "kernelCpuMs": 31.25,
+          "otherBytes": 22637,
+          "peakCommitBytes": 7774208,
+          "processes": 2,
+          "readBytes": 42253,
+          "userCpuMs": 62.5,
+          "writeBytes": 9379
+        }
+      },
+      "official": {
+        "totalMs": 9773.8998,
+        "firstMs": 9552.967600000004,
+        "tree": {
+          "kernelCpuMs": 4453.125,
+          "otherBytes": 4369502,
+          "peakCommitBytes": 417411072,
+          "processes": 2,
+          "readBytes": 35178056,
+          "userCpuMs": 4218.75,
+          "writeBytes": 85173
+        }
+      }
+    }
+  ]
+}

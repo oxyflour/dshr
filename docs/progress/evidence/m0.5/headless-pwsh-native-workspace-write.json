@@ -1,0 +1,73 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "trials": 1,
+  "warmups": 0,
+  "permissionMode": "workspace-write",
+  "candidateSha256": "85ce7be1e3db00ddb9d0db499c89741b09afe99459a893cfdffdfccd1c38ca93",
+  "toolResultsAndMetadataMatch": true,
+  "summary": {
+    "stockElapsedMs": {
+      "p50": 10997.8699,
+      "p95": 10997.8699
+    },
+    "stockFirstRequestMs": {
+      "p50": 7294.4363,
+      "p95": 7294.4363
+    },
+    "stockFirstCallToResultMs": {
+      "p50": 879,
+      "p95": 879
+    },
+    "stockLaterCallToResultMs": {
+      "p50": 832,
+      "p95": 890
+    },
+    "nativeElapsedMs": {
+      "p50": 10451.6077,
+      "p95": 10451.6077
+    },
+    "nativeFirstRequestMs": {
+      "p50": 7243.894199999999,
+      "p95": 7243.894199999999
+    },
+    "nativeFirstCallToResultMs": {
+      "p50": 831,
+      "p95": 831
+    },
+    "nativeLaterCallToResultMs": {
+      "p50": 727,
+      "p95": 735
+    }
+  },
+  "samples": [
+    {
+      "stock": {
+        "elapsedMs": 10997.8699,
+        "firstRequestMs": 7294.4363,
+        "callToResultMs": [
+          879,
+          832,
+          797,
+          890
+        ],
+        "nativeLaunches": 0
+      },
+      "native": {
+        "elapsedMs": 10451.6077,
+        "firstRequestMs": 7243.894199999999,
+        "callToResultMs": [
+          831,
+          735,
+          727,
+          704
+        ],
+        "nativeLaunches": 4
+      }
+    }
+  ]
+}

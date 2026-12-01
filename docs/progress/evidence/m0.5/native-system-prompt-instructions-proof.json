@@ -1,0 +1,143 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "cliSha256": "8e099d622817bd4abd19560bbfa9bf51f46a14715dcb7d49df23e71ae4aa1b95",
+  "controlCliSha256": "141733dc33c26fff08184bbb50ec78f020f03aad8965d38440aac5aeeaeddc92",
+  "trials": 1,
+  "warmups": 0,
+  "initialBytesAndSourceMatchOriginal": true,
+  "resumeNoDuplicate": true,
+  "replacesAndRemoves": true,
+  "nestedInstructionsFollowAuthorizedToolResult": true,
+  "changedWorkingDirectoryReconciled": true,
+  "authorizedWriteReconciledInSameTurn": true,
+  "exportedHistoryReturnsFromHeadless": true,
+  "junctionCannotReadOutsideProject": true,
+  "profileDisableStartsNoNode": true,
+  "emptyProfileStartsNoNode": true,
+  "sourceSizeLimitHonored": true,
+  "baselineBudgetChangeReplacesInstructions": true,
+  "nativeModelRequestCancellation": true,
+  "nativeInstructionsWithEmptyPath": true,
+  "nodeFallbackRequestMatchesNative": true,
+  "constrainedBudgetFallsBack": true,
+  "unicodeAndReminderEscapingMatchDsh": true,
+  "multipleToolResultsFallBack": true,
+  "summaries": {
+    "instructions": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 69.21679999999833,
+          "p95": 69.21679999999833
+        },
+        "firstRequestMs": {
+          "p50": 56.35069999999905,
+          "p95": 56.35069999999905
+        }
+      },
+      "headless": {
+        "elapsedMs": {
+          "p50": 7801.454099999999,
+          "p95": 7801.454099999999
+        },
+        "firstRequestMs": {
+          "p50": 7678.686400000002,
+          "p95": 7678.686400000002
+        }
+      }
+    },
+    "backend": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 61.11039999999775,
+          "p95": 61.11039999999775
+        },
+        "firstRequestMs": {
+          "p50": 48.84569999999803,
+          "p95": 48.84569999999803
+        }
+      },
+      "dsh": {
+        "elapsedMs": {
+          "p50": 195.7167000000045,
+          "p95": 195.7167000000045
+        },
+        "firstRequestMs": {
+          "p50": 169.3090000000011,
+          "p95": 169.3090000000011
+        }
+      }
+    },
+    "empty": {
+      "rust": {
+        "elapsedMs": {
+          "p50": 59.31560000000172,
+          "p95": 59.31560000000172
+        },
+        "firstRequestMs": {
+          "p50": 47.838800000004994,
+          "p95": 47.838800000004994
+        }
+      },
+      "control": {
+        "elapsedMs": {
+          "p50": 57.45289999999659,
+          "p95": 57.45289999999659
+        },
+        "firstRequestMs": {
+          "p50": 44.568299999999,
+          "p95": 44.568299999999
+        }
+      }
+    }
+  },
+  "samples": {
+    "instructions": [
+      {
+        "rust": {
+          "elapsedMs": 69.21679999999833,
+          "firstRequestMs": 56.35069999999905,
+          "workers": 0
+        },
+        "headless": {
+          "elapsedMs": 7801.454099999999,
+          "firstRequestMs": 7678.686400000002
+        }
+      }
+    ],
+    "backend": [
+      {
+        "rust": {
+          "elapsedMs": 61.11039999999775,
+          "firstRequestMs": 48.84569999999803,
+          "workers": 0
+        },
+        "dsh": {
+          "elapsedMs": 195.7167000000045,
+          "firstRequestMs": 169.3090000000011,
+          "workers": 1
+        }
+      }
+    ],
+    "empty": [
+      {
+        "rust": {
+          "elapsedMs": 59.31560000000172,
+          "firstRequestMs": 47.838800000004994,
+          "workers": 0
+        },
+        "control": {
+          "elapsedMs": 57.45289999999659,
+          "firstRequestMs": 44.568299999999,
+          "workers": 0
+        }
+      }
+    ]
+  }
+}

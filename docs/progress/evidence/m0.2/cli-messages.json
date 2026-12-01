@@ -1,0 +1,13 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "transport": "WinHTTP loopback with synthetic credential",
+  "requestsVerified": 8,
+  "nativeToolRoundTrip": true,
+  "resumedHistorySent": true,
+  "originalDshReadsNativeUsageAndEvents": true,
+  "cancelledStreamClosed": true,
+  "truncatedStreamFailsTurn": true,
+  "maxTokensDoesNotDispatchPartialTool": true,
+  "http401HidesCredential": true,
+  "redirectsNotFollowed": true
+}

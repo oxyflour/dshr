@@ -1,0 +1,134 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "cliSha256": "f9da65a800660e14763bdc879c4f79d97b8243052596a3fa7349efc9e00775bb",
+  "originalLogReadback": true,
+  "cases": [
+    {
+      "engine": "rust",
+      "mode": "http-timeout",
+      "elapsedMs": 30513.599,
+      "requests": 2,
+      "declarations": [
+        {
+          "name": "web_fetch",
+          "description": "Fetch the content of a specific HTTP(S) URL and return it decoded to text.",
+          "input_schema": {
+            "properties": {
+              "url": {
+                "description": "The HTTP(S) URL to fetch.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "stall",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: tool call timed out after 30000ms",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_TIMEOUT"
+        }
+      ],
+      "modelResults": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "stall",
+          "is_error": true,
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: tool call timed out after 30000ms"
+            }
+          ]
+        }
+      ],
+      "wire": [
+        {
+          "path": "/http-contract/stall",
+          "method": "GET"
+        }
+      ],
+      "audits": [],
+      "durableBeforeSending": false,
+      "backend": "dsh",
+      "workers": 1,
+      "emptyPath": false,
+      "remoteTimeoutObserved": true
+    },
+    {
+      "engine": "rust",
+      "mode": "http-timeout",
+      "elapsedMs": 30152.1181,
+      "requests": 2,
+      "declarations": [
+        {
+          "name": "web_fetch",
+          "description": "Fetch the content of a specific HTTP(S) URL and return it decoded to text.",
+          "input_schema": {
+            "properties": {
+              "url": {
+                "description": "The HTTP(S) URL to fetch.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "type": "object"
+          }
+        }
+      ],
+      "results": [
+        {
+          "id": "stall",
+          "isError": true,
+          "content": [
+            {
+              "text": "Error: tool call timed out after 30000ms",
+              "type": "text"
+            }
+          ],
+          "code": "TOOL_TIMEOUT"
+        }
+      ],
+      "modelResults": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "stall",
+          "is_error": true,
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: tool call timed out after 30000ms"
+            }
+          ]
+        }
+      ],
+      "wire": [
+        {
+          "path": "/http-contract/stall",
+          "method": "GET"
+        }
+      ],
+      "audits": [],
+      "durableBeforeSending": false,
+      "backend": "rust",
+      "workers": 0,
+      "emptyPath": true,
+      "remoteTimeoutObserved": true
+    }
+  ]
+}

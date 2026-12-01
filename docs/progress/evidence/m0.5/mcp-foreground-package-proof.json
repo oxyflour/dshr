@@ -1,0 +1,40 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "arch": "x64",
+  "windowsBuild": "10.0.26200",
+  "cliSha256": "c542f5e821c521f6f1cd60e2a6069ca5848bd9bfe28e938ea2d76262d349c01d",
+  "trials": 0,
+  "cases": {
+    "rust": {
+      "ambientWriteAclRejected": true,
+      "readOnlyDenied": true,
+      "workspaceAllowed": true,
+      "outsideDenied": true,
+      "managedShellEnvironment": true,
+      "approvalAllowedOnce": true,
+      "approvalRejected": true,
+      "timeout": true,
+      "cancel": true,
+      "backgroundDenied": true,
+      "originalReadback": true
+    },
+    "dsh": {
+      "ambientWriteAclRejected": true,
+      "readOnlyDenied": true,
+      "workspaceAllowed": true,
+      "outsideDenied": true,
+      "managedShellEnvironment": true,
+      "approvalAllowedOnce": true,
+      "approvalRejected": true,
+      "timeout": true,
+      "cancel": true,
+      "backgroundDenied": true,
+      "originalReadback": true
+    }
+  },
+  "summary": {},
+  "samples": []
+}

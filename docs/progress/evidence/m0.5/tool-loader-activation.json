@@ -1,0 +1,356 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.14.0",
+  "chain": [
+    "dsh-session",
+    "dsh-session-projection",
+    "dsh-system-prompt",
+    "dsh-tools",
+    "dsh-tool-executor-native",
+    "dsh-tool-call-timeout-policy",
+    "dsh-tool-todo"
+  ],
+  "scope": "same tool package group under direct Node Cordis, the published DSH Loader and the Rust host with one Node executor",
+  "runtime": {
+    "upstreamToolDefinition": true,
+    "upstreamTextEqual": true,
+    "blockedWithoutGrant": true,
+    "configuredSingleInProgress": true,
+    "multipleCallsKeepEventOrder": true,
+    "bothPersistenceImplementationsReadSameEvents": true,
+    "bothPersistenceImplementationsAcceptToolWrites": true,
+    "retractAndRepublish": true,
+    "officialLoaderActivePackageSetAndTodoResultVerified": true
+  },
+  "warmups": 2,
+  "trials": 21,
+  "workload": "cold process, activate same seven packages, get same tool schema, dispose, exit",
+  "comparisons": [
+    {
+      "officialLoaderMs": {
+        "ready": 438.3512,
+        "exit": 452.6274
+      },
+      "rustHostMs": {
+        "ready": 294.5264,
+        "exit": 315.217
+      },
+      "officialNodeMs": {
+        "ready": 288.4081,
+        "exit": 300.8879
+      }
+    },
+    {
+      "rustHostMs": {
+        "ready": 298.9195,
+        "exit": 318.6438
+      },
+      "officialNodeMs": {
+        "ready": 274.9723,
+        "exit": 287.3624
+      },
+      "officialLoaderMs": {
+        "ready": 437.9422,
+        "exit": 451.5788
+      }
+    },
+    {
+      "officialNodeMs": {
+        "ready": 276.4483,
+        "exit": 289.1927
+      },
+      "officialLoaderMs": {
+        "ready": 443.1133,
+        "exit": 456.6331
+      },
+      "rustHostMs": {
+        "ready": 301.484,
+        "exit": 318.4981
+      }
+    },
+    {
+      "officialLoaderMs": {
+        "ready": 434.9427,
+        "exit": 449.1994
+      },
+      "rustHostMs": {
+        "ready": 300.4719,
+        "exit": 320.3445
+      },
+      "officialNodeMs": {
+        "ready": 278.6034,
+        "exit": 290.3688
+      }
+    },
+    {
+      "rustHostMs": {
+        "ready": 295.8875,
+        "exit": 312.7586
+      },
+      "officialNodeMs": {
+        "ready": 283.0671,
+        "exit": 295.2971
+      },
+      "officialLoaderMs": {
+        "ready": 437.1928,
+        "exit": 450.5797
+      }
+    },
+    {
+      "officialNodeMs": {
+        "ready": 276.2385,
+        "exit": 289.0469
+      },
+      "officialLoaderMs": {
+        "ready": 441.5469,
+        "exit": 455.2709
+      },
+      "rustHostMs": {
+        "ready": 297.5063,
+        "exit": 314.8159
+      }
+    },
+    {
+      "officialLoaderMs": {
+        "ready": 440.3525,
+        "exit": 454.145
+      },
+      "rustHostMs": {
+        "ready": 304.2185,
+        "exit": 321.7188
+      },
+      "officialNodeMs": {
+        "ready": 279.5437,
+        "exit": 291.7447
+      }
+    },
+    {
+      "rustHostMs": {
+        "ready": 293.9677,
+        "exit": 311.1286
+      },
+      "officialNodeMs": {
+        "ready": 282.4716,
+        "exit": 294.7607
+      },
+      "officialLoaderMs": {
+        "ready": 430.596,
+        "exit": 444.4019
+      }
+    },
+    {
+      "officialNodeMs": {
+        "ready": 276.7679,
+        "exit": 289.2508
+      },
+      "officialLoaderMs": {
+        "ready": 432.4982,
+        "exit": 446.3657
+      },
+      "rustHostMs": {
+        "ready": 297.244,
+        "exit": 314.6978
+      }
+    },
+    {
+      "officialLoaderMs": {
+        "ready": 438.2087,
+        "exit": 452.3327
+      },
+      "rustHostMs": {
+        "ready": 293.3621,
+        "exit": 311.8178
+      },
+      "officialNodeMs": {
+        "ready": 281.0848,
+        "exit": 293.257
+      }
+    },
+    {
+      "rustHostMs": {
+        "ready": 299.2579,
+        "exit": 318.7979
+      },
+      "officialNodeMs": {
+        "ready": 276.8932,
+        "exit": 289.3465
+      },
+      "officialLoaderMs": {
+        "ready": 435.0169,
+        "exit": 448.5728
+      }
+    },
+    {
+      "officialNodeMs": {
+        "ready": 277.4466,
+        "exit": 289.7018
+      },
+      "officialLoaderMs": {
+        "ready": 437.195,
+        "exit": 451.1256
+      },
+      "rustHostMs": {
+        "ready": 294.6168,
+        "exit": 312.9733
+      }
+    },
+    {
+      "officialLoaderMs": {
+        "ready": 442.0742,
+        "exit": 455.6405
+      },
+      "rustHostMs": {
+        "ready": 298.5781,
+        "exit": 315.9782
+      },
+      "officialNodeMs": {
+        "ready": 280.0907,
+        "exit": 292.3784
+      }
+    },
+    {
+      "rustHostMs": {
+        "ready": 296.1947,
+        "exit": 316.3728
+      },
+      "officialNodeMs": {
+        "ready": 279.9938,
+        "exit": 292.0978
+      },
+      "officialLoaderMs": {
+        "ready": 439.4763,
+        "exit": 453.3143
+      }
+    },
+    {
+      "officialNodeMs": {
+        "ready": 282.0508,
+        "exit": 294.0971
+      },
+      "officialLoaderMs": {
+        "ready": 500.4224,
+        "exit": 514.5855
+      },
+      "rustHostMs": {
+        "ready": 294.8942,
+        "exit": 312.9668
+      }
+    },
+    {
+      "officialLoaderMs": {
+        "ready": 436.0841,
+        "exit": 449.6342
+      },
+      "rustHostMs": {
+        "ready": 294.1062,
+        "exit": 313.5468
+      },
+      "officialNodeMs": {
+        "ready": 279.1944,
+        "exit": 291.0213
+      }
+    },
+    {
+      "rustHostMs": {
+        "ready": 296.8075,
+        "exit": 314.4168
+      },
+      "officialNodeMs": {
+        "ready": 281.2965,
+        "exit": 293.2754
+      },
+      "officialLoaderMs": {
+        "ready": 441.2951,
+        "exit": 455.3129
+      }
+    },
+    {
+      "officialNodeMs": {
+        "ready": 274.8102,
+        "exit": 286.5181
+      },
+      "officialLoaderMs": {
+        "ready": 433.2544,
+        "exit": 447.4603
+      },
+      "rustHostMs": {
+        "ready": 300.3754,
+        "exit": 317.4307
+      }
+    },
+    {
+      "officialLoaderMs": {
+        "ready": 444.8048,
+        "exit": 459.0878
+      },
+      "rustHostMs": {
+        "ready": 318.6282,
+        "exit": 336.4117
+      },
+      "officialNodeMs": {
+        "ready": 287.7993,
+        "exit": 299.8841
+      }
+    },
+    {
+      "rustHostMs": {
+        "ready": 295.0985,
+        "exit": 312.3221
+      },
+      "officialNodeMs": {
+        "ready": 278.1253,
+        "exit": 291.4286
+      },
+      "officialLoaderMs": {
+        "ready": 439.8242,
+        "exit": 453.3902
+      }
+    },
+    {
+      "officialNodeMs": {
+        "ready": 280.2583,
+        "exit": 292.4202
+      },
+      "officialLoaderMs": {
+        "ready": 433.9174,
+        "exit": 448.6977
+      },
+      "rustHostMs": {
+        "ready": 296.1434,
+        "exit": 313.9815
+      }
+    }
+  ],
+  "p50Ms": {
+    "rustHostMs": {
+      "ready": 296.8075,
+      "exit": 314.8159
+    },
+    "officialNodeMs": {
+      "ready": 279.5437,
+      "exit": 291.7447
+    },
+    "officialLoaderMs": {
+      "ready": 438.2087,
+      "exit": 452.3327
+    }
+  },
+  "p95Ms": {
+    "rustHostMs": {
+      "ready": 304.2185,
+      "exit": 321.7188
+    },
+    "officialNodeMs": {
+      "ready": 287.7993,
+      "exit": 299.8841
+    },
+    "officialLoaderMs": {
+      "ready": 444.8048,
+      "exit": 459.0878
+    }
+  }
+}

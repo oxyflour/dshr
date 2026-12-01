@@ -1,0 +1,17 @@
+{
+  "model": "deepseek-flash",
+  "endpoint": "https://api.deepseek.com/anthropic",
+  "cliSha256": "bd2d7665f8e1003a052e6a2708b393e8308dbbb26c03d44a6bbaa20190299edf",
+  "called": [
+    "pwsh",
+    "job_output"
+  ],
+  "collectedMarker": true,
+  "returnedMarker": true,
+  "originalLogReadback": true,
+  "lifecycle": [
+    "job/registered",
+    "job/settled"
+  ],
+  "terminalStatus": "completed"
+}

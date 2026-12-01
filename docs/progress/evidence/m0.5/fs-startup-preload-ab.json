@@ -1,0 +1,4022 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "checkedCalls": 17,
+  "cliSha256": "f4e7e77714ea16d897217ec701f5eba15a1b7586fc38c9406b8ab1d4b6b6665c",
+  "matchingTextErrorsAndDiffs": true,
+  "resultingFilesByteEqual": 7,
+  "largeMutationBasisBytes": 9120166,
+  "originalPersistenceReadback": true,
+  "junctionVerified": false,
+  "grantsChecked": true,
+  "workingDirectoryBoundary": true,
+  "rejectsActiveDataDirectory": true,
+  "observationPolicyCannotBeSilentlyBypassed": true,
+  "cancellationBeforeToolDispatch": true,
+  "largeRequestCancelledWithoutPublication": true,
+  "stagingArtifactsClean": true,
+  "resident": {
+    "trials": 21,
+    "warmups": 2,
+    "scope": "resident text overwrite; Rust CLI interval includes IPC and event commit",
+    "mixed": {
+      "samples": [
+        27,
+        32,
+        32,
+        32,
+        32,
+        33,
+        33,
+        33,
+        32,
+        35,
+        20,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        32,
+        30,
+        33,
+        32
+      ],
+      "p50Ms": 32,
+      "p95Ms": 33
+    },
+    "originalLocalProvider": {
+      "samples": [
+        55.28009999999995,
+        55.04979999999978,
+        54.21180000000004,
+        53.34850000000006,
+        54.31680000000006,
+        50.83550000000014,
+        53.30169999999998,
+        53.74719999999979,
+        46.021799999999985,
+        21.358900000000176,
+        17.367899999999736,
+        18.205199999999877,
+        18.205199999999877,
+        17.786499999999705,
+        18.84940000000006,
+        19.730199999999968,
+        20.154099999999744,
+        20.73149999999987,
+        19.416699999999764,
+        19.797700000000077,
+        20.627300000000105
+      ],
+      "p50Ms": 20.73149999999987,
+      "p95Ms": 55.04979999999978
+    }
+  },
+  "firstAndSecondUse": {
+    "trials": 21,
+    "warmups": 2,
+    "originalOutputsAndFinalFileVerified": true,
+    "scope": "fresh CLI with two authorized mutations in separate model steps; first call includes Node activation",
+    "modes": {
+      "write": {
+        "samples": [
+          {
+            "firstCallMs": 261,
+            "secondCallMs": 35,
+            "elapsedMs": 474.65170000000035,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 136.0719,
+              "connectMs": 91.3906,
+              "node": {
+                "prerequisiteLoadMs": 126.89769999999999,
+                "totalMs": 133.62259999999998,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.026399999999995316,
+                    "mountMs": 2.0906999999999982
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.8389999999999986
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0023999999999944066,
+                    "mountMs": 0.5307999999999993
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 0.3088999999999942
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.5605999999999938
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 267,
+            "secondCallMs": 11,
+            "elapsedMs": 371.90560000000005,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 144.1539,
+              "connectMs": 96.7098,
+              "node": {
+                "prerequisiteLoadMs": 134.4141,
+                "totalMs": 141.1691,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02379999999999427,
+                    "mountMs": 2.0845999999999947
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.001999999999981128,
+                    "mountMs": 0.8348000000000013
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.5317000000000007
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.001599999999996271,
+                    "mountMs": 0.3096999999999923
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.5849999999999795
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 254,
+            "secondCallMs": 10,
+            "elapsedMs": 348.6828999999998,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 141.28730000000002,
+              "connectMs": 86.7931,
+              "node": {
+                "prerequisiteLoadMs": 131.5632,
+                "totalMs": 138.31359999999998,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023800000000022692,
+                    "mountMs": 2.0548
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.820699999999988
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.5257000000000005
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.31510000000000105
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.642499999999984
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 234,
+            "secondCallMs": 10,
+            "elapsedMs": 330.742400000001,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.18040000000002,
+              "connectMs": 83.3503,
+              "node": {
+                "prerequisiteLoadMs": 125.6541,
+                "totalMs": 132.4334,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.025099999999980582,
+                    "mountMs": 2.024400000000014
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0018000000000029104,
+                    "mountMs": 0.8129999999999882
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.5420000000000016
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0018000000000029104,
+                    "mountMs": 0.31519999999997594
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.672300000000007
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 236,
+            "secondCallMs": 35,
+            "elapsedMs": 439.0645000000004,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.27169999999998,
+              "connectMs": 84.4335,
+              "node": {
+                "prerequisiteLoadMs": 126.05969999999999,
+                "totalMs": 132.83180000000002,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.029599999999987858,
+                    "mountMs": 2.0275000000000034
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.808099999999996
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.5312000000000126
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3053999999999917
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.543700000000001
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 324,
+            "secondCallMs": 35,
+            "elapsedMs": 517.3080999999984,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 134.6833,
+              "connectMs": 150.57229999999998,
+              "node": {
+                "prerequisiteLoadMs": 125.3544,
+                "totalMs": 132.2068,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023199999999974352,
+                    "mountMs": 2.109800000000007
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0027000000000043656,
+                    "mountMs": 0.8960999999999899
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.5501000000000147
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 0.3357000000000028
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.5737000000000023
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 341,
+            "secondCallMs": 10,
+            "elapsedMs": 475.78859999999986,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.8252,
+              "connectMs": 174.55960000000002,
+              "node": {
+                "prerequisiteLoadMs": 126.2363,
+                "totalMs": 132.94549999999998,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023200000000002774,
+                    "mountMs": 2.095700000000022
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.8263000000000034
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.523600000000016
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 0.30979999999999563
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0011999999999829924,
+                    "mountMs": 2.5645000000000095
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 338,
+            "secondCallMs": 37,
+            "elapsedMs": 582.0243999999984,
+            "ipc": {
+              "receivedBytes": 2839,
+              "receivedFrames": 10,
+              "sentBytes": 2574,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 136.77710000000002,
+              "connectMs": 84.2984,
+              "node": {
+                "prerequisiteLoadMs": 127.3692,
+                "totalMs": 134.1927,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.024599999999992406,
+                    "mountMs": 2.219999999999999
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.002500000000026148,
+                    "mountMs": 0.8473999999999933
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.5339000000000169
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3020999999999958
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0011999999999829924,
+                    "mountMs": 2.5268000000000086
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 348,
+            "secondCallMs": 35,
+            "elapsedMs": 688.6391000000003,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.5989,
+              "connectMs": 182.17759999999998,
+              "node": {
+                "prerequisiteLoadMs": 126.18159999999999,
+                "totalMs": 132.98020000000002,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023300000000006094,
+                    "mountMs": 2.0420999999999765
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0018000000000029104,
+                    "mountMs": 0.8466999999999985
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021000000000128694,
+                    "mountMs": 0.5220999999999947
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0012000000000114142,
+                    "mountMs": 0.3053999999999917
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.5464000000000055
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 235,
+            "secondCallMs": 10,
+            "elapsedMs": 335.3898999999983,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.2292,
+              "connectMs": 82.43,
+              "node": {
+                "prerequisiteLoadMs": 126.10480000000001,
+                "totalMs": 132.7771,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02600000000001046,
+                    "mountMs": 2.1136999999999944
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.815400000000011
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.526600000000002
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.001599999999996271,
+                    "mountMs": 0.29939999999999145
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.5164000000000044
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 245,
+            "secondCallMs": 13,
+            "elapsedMs": 363.81920000000173,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.5188,
+              "connectMs": 93.1068,
+              "node": {
+                "prerequisiteLoadMs": 126.13009999999998,
+                "totalMs": 133.0476,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023300000000006094,
+                    "mountMs": 2.210899999999981
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0021000000000128694,
+                    "mountMs": 0.8540999999999883
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.5444000000000244
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3199000000000183
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.5857999999999777
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 354,
+            "secondCallMs": 10,
+            "elapsedMs": 514.0488000000005,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 164.6592,
+              "connectMs": 168.845,
+              "node": {
+                "prerequisiteLoadMs": 153.6416,
+                "totalMs": 160.3366,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.022900000000021237,
+                    "mountMs": 2.1196999999999946
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8123999999999967
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.519599999999997
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 0.3031000000000006
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0014000000000180535,
+                    "mountMs": 2.5534999999999854
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 234,
+            "secondCallMs": 10,
+            "elapsedMs": 404.2600999999995,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.02800000000002,
+              "connectMs": 82.4411,
+              "node": {
+                "prerequisiteLoadMs": 125.97920000000002,
+                "totalMs": 132.5359,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02369999999999095,
+                    "mountMs": 2.0524000000000058
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.8027999999999906
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.5208000000000084
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 0.29939999999999145
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0012000000000114142,
+                    "mountMs": 2.4987999999999886
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 265,
+            "secondCallMs": 35,
+            "elapsedMs": 461.33469999999943,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.3446,
+              "connectMs": 81.8976,
+              "node": {
+                "prerequisiteLoadMs": 126.0921,
+                "totalMs": 132.76760000000002,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.022999999999996135,
+                    "mountMs": 2.060500000000019
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.8620999999999981
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002600000000001046,
+                    "mountMs": 0.5264999999999986
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0016999999999995907,
+                    "mountMs": 0.30469999999999686
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0014000000000180535,
+                    "mountMs": 2.533999999999992
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 358,
+            "secondCallMs": 36,
+            "elapsedMs": 623.8110000000015,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.7215,
+              "connectMs": 167.6821,
+              "node": {
+                "prerequisiteLoadMs": 126.3598,
+                "totalMs": 132.9221,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02209999999999468,
+                    "mountMs": 2.033999999999992
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8064999999999998
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.5303000000000111
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.001599999999996271,
+                    "mountMs": 0.30350000000001387
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.496600000000001
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 627,
+            "secondCallMs": 10,
+            "elapsedMs": 909.0719000000026,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 272.3598,
+              "connectMs": 294.7619,
+              "node": {
+                "prerequisiteLoadMs": 260.45079999999996,
+                "totalMs": 267.1471,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.032399999999995543,
+                    "mountMs": 2.0427999999999997
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0018999999999778083,
+                    "mountMs": 0.8045999999999935
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.5213999999999714
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.317799999999977
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.610900000000015
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 308,
+            "secondCallMs": 36,
+            "elapsedMs": 531.1349000000046,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 144.5592,
+              "connectMs": 81.3557,
+              "node": {
+                "prerequisiteLoadMs": 134.0722,
+                "totalMs": 141.9413,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02759999999997831,
+                    "mountMs": 2.397500000000008
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 1.0001000000000033
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002600000000001046,
+                    "mountMs": 0.6113
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0016999999999995907,
+                    "mountMs": 0.36070000000000846
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0016999999999995907,
+                    "mountMs": 3.0352000000000032
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 251,
+            "secondCallMs": 11,
+            "elapsedMs": 372.5558000000019,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 134.0305,
+              "connectMs": 100.17,
+              "node": {
+                "prerequisiteLoadMs": 124.83520000000001,
+                "totalMs": 131.5446,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02410000000000423,
+                    "mountMs": 2.080100000000016
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0017999999999744887,
+                    "mountMs": 0.8508000000000209
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.5434999999999945
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3067000000000064
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.540600000000012
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 259,
+            "secondCallMs": 11,
+            "elapsedMs": 372.74870000000374,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 139.3513,
+              "connectMs": 100.9677,
+              "node": {
+                "prerequisiteLoadMs": 129.8391,
+                "totalMs": 136.62359999999998,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.029899999999997817,
+                    "mountMs": 2.101399999999984
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.001999999999981128,
+                    "mountMs": 0.8207000000000164
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.537399999999991
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.30680000000000973
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.6030000000000086
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 233,
+            "secondCallMs": 11,
+            "elapsedMs": 326.6137999999992,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 134.85649999999998,
+              "connectMs": 81.3502,
+              "node": {
+                "prerequisiteLoadMs": 125.40460000000002,
+                "totalMs": 132.3306,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.022999999999996135,
+                    "mountMs": 2.0699000000000183
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0018000000000029104,
+                    "mountMs": 0.8300000000000125
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.5237000000000194
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 0.3071000000000197
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0012000000000114142,
+                    "mountMs": 2.7797999999999945
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 237,
+            "secondCallMs": 35,
+            "elapsedMs": 418.9962000000014,
+            "ipc": {
+              "receivedBytes": 2845,
+              "receivedFrames": 10,
+              "sentBytes": 2576,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 139.2285,
+              "connectMs": 82.6222,
+              "node": {
+                "prerequisiteLoadMs": 129.8951,
+                "totalMs": 136.5888,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02389999999999759,
+                    "mountMs": 2.0751999999999953
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0018999999999778083,
+                    "mountMs": 0.830600000000004
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.5287999999999897
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3066000000000031
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.5503999999999962
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "firstCallMs": {
+          "p50Ms": 261,
+          "p95Ms": 358
+        },
+        "secondCallMs": {
+          "p50Ms": 11,
+          "p95Ms": 36
+        },
+        "elapsedMs": {
+          "p50Ms": 439.0645000000004,
+          "p95Ms": 688.6391000000003
+        }
+      },
+      "edit": {
+        "samples": [
+          {
+            "firstCallMs": 316,
+            "secondCallMs": 35,
+            "elapsedMs": 525.9664999999986,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 134.9779,
+              "connectMs": 133.1042,
+              "node": {
+                "prerequisiteLoadMs": 125.99349999999998,
+                "totalMs": 132.5106,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.03350000000000364,
+                    "mountMs": 2.046999999999997
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.001999999999981128,
+                    "mountMs": 0.8086000000000126
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021000000000128694,
+                    "mountMs": 0.5292999999999779
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 0.3019999999999925
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.4321999999999946
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 241,
+            "secondCallMs": 10,
+            "elapsedMs": 350.08809999999903,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.21630000000002,
+              "connectMs": 81.9816,
+              "node": {
+                "prerequisiteLoadMs": 126.08159999999998,
+                "totalMs": 132.7505,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.025199999999983902,
+                    "mountMs": 2.11160000000001
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.8344999999999914
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.5349999999999966
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3059000000000083
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0015000000000213731,
+                    "mountMs": 2.4868999999999915
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 378,
+            "secondCallMs": 10,
+            "elapsedMs": 541.2394000000004,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.5096,
+              "connectMs": 220.635,
+              "node": {
+                "prerequisiteLoadMs": 126.32130000000001,
+                "totalMs": 133.00039999999998,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02400000000000091,
+                    "mountMs": 2.033900000000017
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8385999999999854
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.537399999999991
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3143000000000029
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.55540000000002
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 288,
+            "secondCallMs": 10,
+            "elapsedMs": 484.7433999999994,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.3604,
+              "connectMs": 124.28160000000001,
+              "node": {
+                "prerequisiteLoadMs": 126.2235,
+                "totalMs": 132.8424,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.022899999999992815,
+                    "mountMs": 2.0841000000000065
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8292999999999893
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.5302999999999827
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0016999999999995907,
+                    "mountMs": 0.317799999999977
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.4424000000000206
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 240,
+            "secondCallMs": 19,
+            "elapsedMs": 484.5388000000021,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.437,
+              "connectMs": 88.4657,
+              "node": {
+                "prerequisiteLoadMs": 126.37629999999999,
+                "totalMs": 132.8953,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023099999999999454,
+                    "mountMs": 2.0515000000000043
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8226999999999975
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.5220000000000198
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.30340000000001055
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.4320999999999913
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 290,
+            "secondCallMs": 35,
+            "elapsedMs": 543.6381000000001,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.71,
+              "connectMs": 136.90959999999998,
+              "node": {
+                "prerequisiteLoadMs": 126.02769999999998,
+                "totalMs": 132.67419999999998,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02430000000001087,
+                    "mountMs": 2.0757999999999868
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8243999999999971
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0023000000000195087,
+                    "mountMs": 0.5421999999999798
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 0.30979999999999563
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.493300000000005
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 306,
+            "secondCallMs": 10,
+            "elapsedMs": 415.7440999999999,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 167.8529,
+              "connectMs": 121.92110000000001,
+              "node": {
+                "prerequisiteLoadMs": 157.51710000000003,
+                "totalMs": 164.10829999999999,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02359999999998763,
+                    "mountMs": 2.140100000000018
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8062999999999931
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0023000000000195087,
+                    "mountMs": 0.5286999999999864
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.30160000000000764
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.429000000000002
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 261,
+            "secondCallMs": 20,
+            "elapsedMs": 414.8807000000015,
+            "ipc": {
+              "receivedBytes": 3024,
+              "receivedFrames": 10,
+              "sentBytes": 2551,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 136.02710000000002,
+              "connectMs": 86.2898,
+              "node": {
+                "prerequisiteLoadMs": 126.40079999999999,
+                "totalMs": 133.5179,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.028199999999998226,
+                    "mountMs": 2.127299999999991
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.9133999999999958
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.004300000000000637,
+                    "mountMs": 0.7991000000000099
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0018000000000029104,
+                    "mountMs": 0.3230999999999824
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.54170000000002
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 249,
+            "secondCallMs": 11,
+            "elapsedMs": 344.0635999999977,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 139.4564,
+              "connectMs": 83.2291,
+              "node": {
+                "prerequisiteLoadMs": 129.4583,
+                "totalMs": 136.9744,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.022899999999992815,
+                    "mountMs": 2.0790000000000077
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.8278999999999996
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021000000000128694,
+                    "mountMs": 0.859499999999997
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0027000000000043656,
+                    "mountMs": 0.5130000000000052
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 2.8419000000000096
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 285,
+            "secondCallMs": 33,
+            "elapsedMs": 603.6131999999998,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.2217,
+              "connectMs": 121.90990000000001,
+              "node": {
+                "prerequisiteLoadMs": 126.11439999999999,
+                "totalMs": 132.6078,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02339999999998099,
+                    "mountMs": 2.0444999999999993
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8045999999999935
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.5237999999999943
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3026000000000124
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.4299999999999784
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 250,
+            "secondCallMs": 11,
+            "elapsedMs": 345.2438000000002,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 147.80280000000002,
+              "connectMs": 85.94369999999999,
+              "node": {
+                "prerequisiteLoadMs": 138.27020000000002,
+                "totalMs": 145.1043,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.028299999999973124,
+                    "mountMs": 2.0940000000000225
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.001999999999981128,
+                    "mountMs": 0.820999999999998
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0023000000000195087,
+                    "mountMs": 0.5307999999999993
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014000000000180535,
+                    "mountMs": 0.3106999999999971
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0015000000000213731,
+                    "mountMs": 2.672499999999985
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 280,
+            "secondCallMs": 35,
+            "elapsedMs": 489.00640000000203,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.0896,
+              "connectMs": 107.69879999999999,
+              "node": {
+                "prerequisiteLoadMs": 126.01939999999999,
+                "totalMs": 132.5982,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.025199999999983902,
+                    "mountMs": 2.0668000000000006
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.001999999999981128,
+                    "mountMs": 0.8179000000000087
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.5244999999999891
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 0.3178000000000054
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.4558000000000106
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 236,
+            "secondCallMs": 10,
+            "elapsedMs": 352.2340000000004,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.27169999999998,
+              "connectMs": 83.2876,
+              "node": {
+                "prerequisiteLoadMs": 126.23570000000001,
+                "totalMs": 132.7215,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.028900000000021464,
+                    "mountMs": 2.0427999999999997
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.8127000000000066
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.5167999999999893
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3100000000000023
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0012000000000114142,
+                    "mountMs": 2.413499999999999
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 302,
+            "secondCallMs": 10,
+            "elapsedMs": 495.17289999999775,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.9878,
+              "connectMs": 149.2729,
+              "node": {
+                "prerequisiteLoadMs": 126.41239999999999,
+                "totalMs": 133.1386,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.03340000000000032,
+                    "mountMs": 2.1252000000000066
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0030999999999892225,
+                    "mountMs": 0.9235999999999933
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.5326000000000022
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 0.31570000000002096
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013000000000147338,
+                    "mountMs": 2.428200000000004
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 263,
+            "secondCallMs": 11,
+            "elapsedMs": 406.5697,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 139.0437,
+              "connectMs": 103.2484,
+              "node": {
+                "prerequisiteLoadMs": 129.7275,
+                "totalMs": 136.3937,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.022600000000011278,
+                    "mountMs": 2.0660000000000025
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8172999999999888
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002200000000016189,
+                    "mountMs": 0.5285000000000082
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014000000000180535,
+                    "mountMs": 0.3009999999999877
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.001299999999986312,
+                    "mountMs": 2.557900000000018
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 362,
+            "secondCallMs": 35,
+            "elapsedMs": 753.5088000000032,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 136.4271,
+              "connectMs": 166.0498,
+              "node": {
+                "prerequisiteLoadMs": 126.9215,
+                "totalMs": 133.9031,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.030499999999989313,
+                    "mountMs": 2.1192000000000064
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.8622000000000014
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021000000000128694,
+                    "mountMs": 0.5344000000000051
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 0.4808000000000163
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 2.5663000000000125
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 245,
+            "secondCallMs": 11,
+            "elapsedMs": 338.484000000004,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 140.8745,
+              "connectMs": 86.8155,
+              "node": {
+                "prerequisiteLoadMs": 131.1895,
+                "totalMs": 137.8154,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023200000000002774,
+                    "mountMs": 2.115899999999982
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.001999999999981128,
+                    "mountMs": 0.8205000000000098
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.002299999999991087,
+                    "mountMs": 0.5288000000000181
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.31759999999999877
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 2.4472000000000094
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 249,
+            "secondCallMs": 11,
+            "elapsedMs": 438.24549999999726,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 138.6996,
+              "connectMs": 88.8391,
+              "node": {
+                "prerequisiteLoadMs": 129.281,
+                "totalMs": 135.9227,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.026299999999991996,
+                    "mountMs": 2.0444999999999993
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.8259999999999934
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0020999999999844476,
+                    "mountMs": 0.5544000000000153
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0015000000000213731,
+                    "mountMs": 0.30419999999998026
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.4359000000000037
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 258,
+            "secondCallMs": 34,
+            "elapsedMs": 461.8558000000048,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 135.07340000000002,
+              "connectMs": 82.741,
+              "node": {
+                "prerequisiteLoadMs": 125.78790000000001,
+                "totalMs": 132.5576,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.024099999999975807,
+                    "mountMs": 2.078300000000013
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.8248999999999853
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.5435999999999979
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.001599999999996271,
+                    "mountMs": 0.31469999999998777
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.602300000000014
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 241,
+            "secondCallMs": 13,
+            "elapsedMs": 412.36040000000503,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 141.71030000000002,
+              "connectMs": 84.8899,
+              "node": {
+                "prerequisiteLoadMs": 132.53050000000002,
+                "totalMs": 139.0572,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.023200000000002774,
+                    "mountMs": 2.045500000000004
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.0020000000000095497,
+                    "mountMs": 0.8111000000000104
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021000000000128694,
+                    "mountMs": 0.5283999999999764
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0014999999999929514,
+                    "mountMs": 0.31389999999998963
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0014000000000180535,
+                    "mountMs": 2.4413999999999874
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "firstCallMs": 248,
+            "secondCallMs": 13,
+            "elapsedMs": 346.1628999999957,
+            "ipc": {
+              "receivedBytes": 3030,
+              "receivedFrames": 10,
+              "sentBytes": 2553,
+              "sentFrames": 10
+            },
+            "startup": {
+              "activateMs": 142.4188,
+              "connectMs": 87.89569999999999,
+              "node": {
+                "prerequisiteLoadMs": 133.37099999999998,
+                "totalMs": 139.8571,
+                "packages": [
+                  {
+                    "name": "dsh-system-prompt",
+                    "loadMs": 0.02349999999998431,
+                    "mountMs": 2.033600000000007
+                  },
+                  {
+                    "name": "dsh-tools",
+                    "loadMs": 0.00190000000000623,
+                    "mountMs": 0.8071999999999946
+                  },
+                  {
+                    "name": "dsh-tool-executor-native",
+                    "loadMs": 0.0021999999999877673,
+                    "mountMs": 0.5230999999999995
+                  },
+                  {
+                    "name": "dsh-tool-call-timeout-policy",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 0.3079999999999927
+                  },
+                  {
+                    "name": "dsh-tool-fs",
+                    "loadMs": 0.0013999999999896318,
+                    "mountMs": 2.4277000000000157
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "firstCallMs": {
+          "p50Ms": 261,
+          "p95Ms": 362
+        },
+        "secondCallMs": {
+          "p50Ms": 11,
+          "p95Ms": 35
+        },
+        "elapsedMs": {
+          "p50Ms": 438.24549999999726,
+          "p95Ms": 603.6131999999998
+        }
+      }
+    },
+    "control": {
+      "cliSha256": "05be5dc3930a3edf9375e35b8e1cac059c8afd8945ecf6146fbaff42e1e6b9ca",
+      "modes": {
+        "write": {
+          "samples": [
+            {
+              "firstCallMs": 338,
+              "secondCallMs": 35,
+              "elapsedMs": 568.6880000000001,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 165.76379999999997,
+                "connectMs": 129.67919999999998,
+                "node": {
+                  "prerequisiteLoadMs": 41.522099999999995,
+                  "totalMs": 162.44639999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 11.022300000000001,
+                      "mountMs": 2.432000000000002
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 14.189699999999988,
+                      "mountMs": 1.0949999999999989
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 13.079099999999983,
+                      "mountMs": 0.7316000000000145
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.650899999999979,
+                      "mountMs": 0.4263000000000261
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 69.04750000000001,
+                      "mountMs": 2.8523999999999887
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 251,
+              "secondCallMs": 10,
+              "elapsedMs": 347.79569999999876,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 140.93820000000002,
+                "connectMs": 82.83550000000001,
+                "node": {
+                  "prerequisiteLoadMs": 31.167099999999998,
+                  "totalMs": 138.442,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.385599999999997,
+                      "mountMs": 2.052499999999995
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.842600000000004,
+                      "mountMs": 1.0049000000000063
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.441199999999995,
+                      "mountMs": 0.6402000000000072
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.6533000000000015,
+                      "mountMs": 0.34969999999999857
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 61.91930000000001,
+                      "mountMs": 2.6229999999999905
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 244,
+              "secondCallMs": 10,
+              "elapsedMs": 344.10549999999967,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 142.98250000000002,
+                "connectMs": 84.81569999999999,
+                "node": {
+                  "prerequisiteLoadMs": 33.0737,
+                  "totalMs": 140.54719999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 12.723500000000001,
+                      "mountMs": 3.063199999999995
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.516500000000008,
+                      "mountMs": 0.9311000000000007
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.842799999999997,
+                      "mountMs": 0.6925000000000097
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.789199999999994,
+                      "mountMs": 0.33859999999999957
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.51120000000002,
+                      "mountMs": 2.6707999999999856
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 245,
+              "secondCallMs": 10,
+              "elapsedMs": 346.34350000000086,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 142.80190000000002,
+                "connectMs": 86.0842,
+                "node": {
+                  "prerequisiteLoadMs": 31.052999999999997,
+                  "totalMs": 139.75420000000003,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.05340000000001,
+                      "mountMs": 2.2789999999999964
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 11.918099999999995,
+                      "mountMs": 0.9739000000000004
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.666799999999995,
+                      "mountMs": 0.6822000000000088
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.0464000000000055,
+                      "mountMs": 0.45589999999999975
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 63.500000000000014,
+                      "mountMs": 2.7527999999999793
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 248,
+              "secondCallMs": 19,
+              "elapsedMs": 454.77330000000075,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 142.4541,
+                "connectMs": 88.9601,
+                "node": {
+                  "prerequisiteLoadMs": 31.873499999999993,
+                  "totalMs": 139.8869,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.296899999999994,
+                      "mountMs": 2.1296999999999997
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.195099999999996,
+                      "mountMs": 0.9562999999999988
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.664500000000004,
+                      "mountMs": 0.7845999999999975
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 6.941600000000008,
+                      "mountMs": 0.5225999999999971
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 61.45360000000001,
+                      "mountMs": 2.688999999999993
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 234,
+              "secondCallMs": 35,
+              "elapsedMs": 444.28739999999743,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 136.5713,
+                "connectMs": 81.7338,
+                "node": {
+                  "prerequisiteLoadMs": 31.9058,
+                  "totalMs": 134.03449999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.283699999999996,
+                      "mountMs": 2.0956000000000046
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 11.938400000000001,
+                      "mountMs": 0.9383999999999872
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.978300000000004,
+                      "mountMs": 0.651600000000002
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.770099999999999,
+                      "mountMs": 0.33159999999999457
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.08829999999999,
+                      "mountMs": 2.68780000000001
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 263,
+              "secondCallMs": 13,
+              "elapsedMs": 370.97669999999925,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 143.6985,
+                "connectMs": 93.37689999999999,
+                "node": {
+                  "prerequisiteLoadMs": 33.581700000000005,
+                  "totalMs": 141.0886,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.730199999999996,
+                      "mountMs": 2.2871000000000095
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.8065,
+                      "mountMs": 0.9908999999999963
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.426400000000001,
+                      "mountMs": 0.6500999999999948
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.042400000000015,
+                      "mountMs": 0.38049999999998363
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 60.968199999999996,
+                      "mountMs": 2.8319999999999936
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 290,
+              "secondCallMs": 35,
+              "elapsedMs": 535.067500000001,
+              "ipc": {
+                "receivedBytes": 2827,
+                "receivedFrames": 10,
+                "sentBytes": 2555,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 145.7091,
+                "connectMs": 94.43809999999999,
+                "node": {
+                  "prerequisiteLoadMs": 33.1686,
+                  "totalMs": 143.14370000000002,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.309599999999989,
+                      "mountMs": 2.235500000000002
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 14.211700000000008,
+                      "mountMs": 1.470399999999998
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 12.283500000000004,
+                      "mountMs": 0.6958999999999946
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.158399999999986,
+                      "mountMs": 0.3914000000000044
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 61.119699999999995,
+                      "mountMs": 2.695999999999998
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 242,
+              "secondCallMs": 10,
+              "elapsedMs": 374.8135000000002,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 137.7292,
+                "connectMs": 87.06909999999999,
+                "node": {
+                  "prerequisiteLoadMs": 31.509499999999996,
+                  "totalMs": 135.1611,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.30189999999999,
+                      "mountMs": 2.1666000000000025
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.703100000000006,
+                      "mountMs": 0.962299999999999
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.864400000000003,
+                      "mountMs": 0.6380999999999943
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.789900000000003,
+                      "mountMs": 0.34210000000000207
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.76769999999999,
+                      "mountMs": 2.7445000000000164
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 376,
+              "secondCallMs": 35,
+              "elapsedMs": 630.1811000000016,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 179.24970000000002,
+                "connectMs": 160.41240000000002,
+                "node": {
+                  "prerequisiteLoadMs": 46.37050000000001,
+                  "totalMs": 175.28719999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 12.363900000000001,
+                      "mountMs": 2.953499999999991
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 16.35220000000001,
+                      "mountMs": 1.2812000000000126
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 14.151700000000005,
+                      "mountMs": 0.8670999999999935
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 6.5312999999999874,
+                      "mountMs": 0.5040000000000191
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 70.31739999999999,
+                      "mountMs": 3.1581999999999937
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 247,
+              "secondCallMs": 13,
+              "elapsedMs": 371.7685999999994,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 144.16019999999997,
+                "connectMs": 85.9085,
+                "node": {
+                  "prerequisiteLoadMs": 32.8848,
+                  "totalMs": 141.4422,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.498199999999997,
+                      "mountMs": 2.168199999999999
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 13.380499999999998,
+                      "mountMs": 1.5649000000000086
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 12.018500000000003,
+                      "mountMs": 0.737000000000009
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.910600000000002,
+                      "mountMs": 0.40970000000001505
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 60.7406,
+                      "mountMs": 2.749600000000015
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 244,
+              "secondCallMs": 35,
+              "elapsedMs": 467.7646999999997,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 135.9783,
+                "connectMs": 92.7534,
+                "node": {
+                  "prerequisiteLoadMs": 31.5058,
+                  "totalMs": 133.5753,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.2851,
+                      "mountMs": 2.070599999999999
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.090499999999992,
+                      "mountMs": 0.9442000000000093
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.756100000000004,
+                      "mountMs": 0.656099999999995
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.6843000000000075,
+                      "mountMs": 0.3569999999999993
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.19969999999999,
+                      "mountMs": 2.658200000000022
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 276,
+              "secondCallMs": 35,
+              "elapsedMs": 502.126400000001,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 137.3028,
+                "connectMs": 98.988,
+                "node": {
+                  "prerequisiteLoadMs": 32.0807,
+                  "totalMs": 134.71110000000002,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.275000000000006,
+                      "mountMs": 2.1865999999999985
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.342200000000005,
+                      "mountMs": 0.9668999999999954
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.904600000000002,
+                      "mountMs": 0.6751000000000005
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.805300000000003,
+                      "mountMs": 0.33199999999999363
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.123000000000005,
+                      "mountMs": 2.650800000000004
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 244,
+              "secondCallMs": 14,
+              "elapsedMs": 365.58810000000085,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 135.799,
+                "connectMs": 87.74759999999999,
+                "node": {
+                  "prerequisiteLoadMs": 30.9623,
+                  "totalMs": 133.27730000000003,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.130099999999999,
+                      "mountMs": 2.0956000000000046
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.0959,
+                      "mountMs": 0.9365999999999985
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.653099999999995,
+                      "mountMs": 0.6231999999999971
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.790199999999999,
+                      "mountMs": 0.3387000000000029
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.4119,
+                      "mountMs": 2.8693000000000097
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 363,
+              "secondCallMs": 35,
+              "elapsedMs": 640.2177000000011,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 136.56029999999998,
+                "connectMs": 186.5481,
+                "node": {
+                  "prerequisiteLoadMs": 31.325400000000002,
+                  "totalMs": 133.6673,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.059399999999997,
+                      "mountMs": 2.0841999999999956
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.491100000000003,
+                      "mountMs": 0.9320999999999913
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.840399999999988,
+                      "mountMs": 0.6366000000000014
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.6418000000000035,
+                      "mountMs": 0.34090000000000487
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.329499999999996,
+                      "mountMs": 2.6229000000000156
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 370,
+              "secondCallMs": 34,
+              "elapsedMs": 806.852899999998,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 139.8337,
+                "connectMs": 156.1665,
+                "node": {
+                  "prerequisiteLoadMs": 30.739200000000004,
+                  "totalMs": 137.3214,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.0625,
+                      "mountMs": 2.4162000000000035
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.071399999999997,
+                      "mountMs": 0.9207999999999998
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 12.3523,
+                      "mountMs": 0.6388999999999925
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.751599999999996,
+                      "mountMs": 0.3651000000000124
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 60.77850000000001,
+                      "mountMs": 2.8589999999999804
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 251,
+              "secondCallMs": 13,
+              "elapsedMs": 360.1816000000035,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 148.94070000000002,
+                "connectMs": 86.20410000000001,
+                "node": {
+                  "prerequisiteLoadMs": 32.721999999999994,
+                  "totalMs": 146.4006,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 10.327699999999993,
+                      "mountMs": 2.1480999999999995
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 13.242999999999995,
+                      "mountMs": 1.475200000000001
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.578800000000001,
+                      "mountMs": 0.6631999999999891
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.87769999999999,
+                      "mountMs": 0.36990000000000123
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 65.87339999999999,
+                      "mountMs": 2.7579000000000065
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 290,
+              "secondCallMs": 35,
+              "elapsedMs": 569.1385000000009,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 139.2961,
+                "connectMs": 107.15719999999999,
+                "node": {
+                  "prerequisiteLoadMs": 31.7941,
+                  "totalMs": 136.8577,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.342100000000002,
+                      "mountMs": 2.0966999999999985
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.026499999999999,
+                      "mountMs": 0.9283999999999963
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.830399999999997,
+                      "mountMs": 0.703000000000003
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.884900000000016,
+                      "mountMs": 0.379099999999994
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 60.855199999999996,
+                      "mountMs": 2.6474999999999795
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 261,
+              "secondCallMs": 33,
+              "elapsedMs": 409.12690000000293,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 158.0097,
+                "connectMs": 86.5273,
+                "node": {
+                  "prerequisiteLoadMs": 32.8231,
+                  "totalMs": 155.49669999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.281999999999996,
+                      "mountMs": 2.1078000000000117
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.299500000000009,
+                      "mountMs": 0.9592999999999989
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.08659999999999,
+                      "mountMs": 0.6437000000000097
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.829699999999988,
+                      "mountMs": 0.3877000000000095
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 78.0403,
+                      "mountMs": 2.671999999999997
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 245,
+              "secondCallMs": 11,
+              "elapsedMs": 387.3498000000036,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 136.8567,
+                "connectMs": 91.815,
+                "node": {
+                  "prerequisiteLoadMs": 31.655100000000004,
+                  "totalMs": 134.33749999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.100700000000003,
+                      "mountMs": 2.073900000000009
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.24629999999999,
+                      "mountMs": 0.946399999999997
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.736699999999999,
+                      "mountMs": 0.6231999999999971
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.636200000000002,
+                      "mountMs": 0.3684999999999974
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.8965,
+                      "mountMs": 2.6794000000000153
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 265,
+              "secondCallMs": 11,
+              "elapsedMs": 374.18270000000484,
+              "ipc": {
+                "receivedBytes": 2833,
+                "receivedFrames": 10,
+                "sentBytes": 2557,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 152.9173,
+                "connectMs": 92.78490000000001,
+                "node": {
+                  "prerequisiteLoadMs": 34.3253,
+                  "totalMs": 150.26440000000002,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.8356,
+                      "mountMs": 2.2409000000000106
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.611999999999995,
+                      "mountMs": 1.0073000000000008
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 14.669699999999992,
+                      "mountMs": 0.7052000000000049
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 6.569600000000008,
+                      "mountMs": 0.5330999999999904
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 64.7715,
+                      "mountMs": 2.6148000000000025
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "firstCallMs": {
+            "p50Ms": 251,
+            "p95Ms": 370
+          },
+          "secondCallMs": {
+            "p50Ms": 19,
+            "p95Ms": 35
+          },
+          "elapsedMs": {
+            "p50Ms": 409.12690000000293,
+            "p95Ms": 640.2177000000011
+          }
+        },
+        "edit": {
+          "samples": [
+            {
+              "firstCallMs": 459,
+              "secondCallMs": 14,
+              "elapsedMs": 673.0950000000012,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 194.43779999999998,
+                "connectMs": 229.70860000000002,
+                "node": {
+                  "prerequisiteLoadMs": 47.90480000000001,
+                  "totalMs": 190.687,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 13.829699999999988,
+                      "mountMs": 3.0903000000000134
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 18.376800000000003,
+                      "mountMs": 1.4898000000000025
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 16.7808,
+                      "mountMs": 0.8317000000000121
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 6.300299999999993,
+                      "mountMs": 0.47270000000000323
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 77.75699999999998,
+                      "mountMs": 3.369200000000035
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 325,
+              "secondCallMs": 35,
+              "elapsedMs": 579.3317000000006,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 137.0581,
+                "connectMs": 143.98420000000002,
+                "node": {
+                  "prerequisiteLoadMs": 32.1396,
+                  "totalMs": 134.5496,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.259100000000004,
+                      "mountMs": 2.1062999999999903
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.143699999999995,
+                      "mountMs": 0.9608999999999952
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.535499999999999,
+                      "mountMs": 0.6189999999999998
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.048399999999987,
+                      "mountMs": 0.3650000000000091
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.10379999999998,
+                      "mountMs": 2.881200000000007
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 286,
+              "secondCallMs": 35,
+              "elapsedMs": 500.58680000000095,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 146.78040000000001,
+                "connectMs": 105.7869,
+                "node": {
+                  "prerequisiteLoadMs": 35.983599999999996,
+                  "totalMs": 143.6209,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 10.34750000000001,
+                      "mountMs": 2.324299999999994
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 13.730999999999995,
+                      "mountMs": 1.0549000000000035
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.347999999999999,
+                      "mountMs": 0.6186000000000149
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.162000000000006,
+                      "mountMs": 0.41730000000001155
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 59.66890000000001,
+                      "mountMs": 2.597200000000015
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 288,
+              "secondCallMs": 19,
+              "elapsedMs": 481.5478999999996,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 168.26360000000003,
+                "connectMs": 89.2826,
+                "node": {
+                  "prerequisiteLoadMs": 34.2632,
+                  "totalMs": 165.57279999999997,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.614900000000006,
+                      "mountMs": 2.536999999999992
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.992200000000011,
+                      "mountMs": 1.1244999999999976
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.180999999999997,
+                      "mountMs": 0.6563000000000017
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.060999999999993,
+                      "mountMs": 0.3894999999999982
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 83.94579999999999,
+                      "mountMs": 3.2224999999999966
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 325,
+              "secondCallMs": 10,
+              "elapsedMs": 494.6998999999996,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 140.7815,
+                "connectMs": 157.8178,
+                "node": {
+                  "prerequisiteLoadMs": 34.24040000000001,
+                  "totalMs": 137.8319,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.850700000000003,
+                      "mountMs": 2.025100000000009
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.305700000000002,
+                      "mountMs": 1.0067999999999984
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.981000000000023,
+                      "mountMs": 0.6391999999999882
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.760599999999982,
+                      "mountMs": 0.3691000000000031
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.61240000000001,
+                      "mountMs": 2.666499999999985
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 296,
+              "secondCallMs": 13,
+              "elapsedMs": 434.0133999999998,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 146.1519,
+                "connectMs": 122.42999999999999,
+                "node": {
+                  "prerequisiteLoadMs": 37.7877,
+                  "totalMs": 142.84879999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.1674,
+                      "mountMs": 2.056900000000013
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.30080000000001,
+                      "mountMs": 0.9633999999999787
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.869599999999991,
+                      "mountMs": 0.6288000000000125
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.749799999999993,
+                      "mountMs": 0.34739999999999327
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 60.91499999999999,
+                      "mountMs": 2.695999999999998
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 402,
+              "secondCallMs": 18,
+              "elapsedMs": 524.9781000000003,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 166.31969999999998,
+                "connectMs": 195.5385,
+                "node": {
+                  "prerequisiteLoadMs": 38.54270000000001,
+                  "totalMs": 163.34980000000002,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 11.082400000000007,
+                      "mountMs": 2.4936000000000007
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 14.881500000000003,
+                      "mountMs": 1.237799999999993
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 12.975899999999996,
+                      "mountMs": 0.784700000000015
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.984700000000004,
+                      "mountMs": 0.46989999999999554
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 71.7114,
+                      "mountMs": 2.7670999999999992
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 263,
+              "secondCallMs": 10,
+              "elapsedMs": 402.9939000000013,
+              "ipc": {
+                "receivedBytes": 3012,
+                "receivedFrames": 10,
+                "sentBytes": 2532,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 145.2868,
+                "connectMs": 88.2259,
+                "node": {
+                  "prerequisiteLoadMs": 34.4306,
+                  "totalMs": 140.9473,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.900199999999998,
+                      "mountMs": 2.206299999999999
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 13.022100000000009,
+                      "mountMs": 1.0490999999999957
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.461699999999993,
+                      "mountMs": 0.6830000000000211
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.901499999999999,
+                      "mountMs": 0.40510000000000446
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 59.95830000000001,
+                      "mountMs": 2.5612999999999886
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 239,
+              "secondCallMs": 11,
+              "elapsedMs": 331.90439999999944,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 139.2884,
+                "connectMs": 82.0913,
+                "node": {
+                  "prerequisiteLoadMs": 32.39549999999999,
+                  "totalMs": 136.7075,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.185500000000005,
+                      "mountMs": 2.061800000000005
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.509599999999992,
+                      "mountMs": 0.9792000000000058
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.132099999999994,
+                      "mountMs": 0.6765000000000043
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.728999999999999,
+                      "mountMs": 0.37120000000000175
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 59.75030000000001,
+                      "mountMs": 2.555800000000005
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 233,
+              "secondCallMs": 35,
+              "elapsedMs": 437.0298999999977,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 134.8009,
+                "connectMs": 82.1743,
+                "node": {
+                  "prerequisiteLoadMs": 31.289900000000003,
+                  "totalMs": 132.22560000000001,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 8.934299999999993,
+                      "mountMs": 2.0297000000000054
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.054500000000004,
+                      "mountMs": 0.9920999999999935
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.669299999999993,
+                      "mountMs": 0.6274000000000086
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.728499999999997,
+                      "mountMs": 0.35479999999999734
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 57.658500000000004,
+                      "mountMs": 2.5287999999999897
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 237,
+              "secondCallMs": 35,
+              "elapsedMs": 429.6248000000014,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 137.0045,
+                "connectMs": 82.2547,
+                "node": {
+                  "prerequisiteLoadMs": 32.0647,
+                  "totalMs": 134.44920000000002,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.31750000000001,
+                      "mountMs": 2.04849999999999
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.309399999999997,
+                      "mountMs": 0.9816000000000003
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.793900000000008,
+                      "mountMs": 0.6314999999999884
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.692100000000011,
+                      "mountMs": 0.32200000000000273
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.401099999999985,
+                      "mountMs": 2.524000000000001
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 319,
+              "secondCallMs": 31,
+              "elapsedMs": 489.7468000000008,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 138.7383,
+                "connectMs": 131.1465,
+                "node": {
+                  "prerequisiteLoadMs": 31.321199999999997,
+                  "totalMs": 136.01149999999998,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.239900000000006,
+                      "mountMs": 2.0519000000000034
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.029500000000013,
+                      "mountMs": 1.33659999999999
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.543399999999991,
+                      "mountMs": 0.6447000000000003
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.80510000000001,
+                      "mountMs": 0.35249999999999204
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 59.73840000000001,
+                      "mountMs": 2.5800999999999874
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 247,
+              "secondCallMs": 10,
+              "elapsedMs": 351.03800000000047,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 137.7714,
+                "connectMs": 84.2927,
+                "node": {
+                  "prerequisiteLoadMs": 32.6917,
+                  "totalMs": 135.179,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.278200000000012,
+                      "mountMs": 2.0818999999999903
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.192099999999996,
+                      "mountMs": 0.9766000000000048
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.747099999999989,
+                      "mountMs": 0.6206000000000103
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.860100000000003,
+                      "mountMs": 0.3434999999999917
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.293599999999984,
+                      "mountMs": 2.7309000000000196
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 254,
+              "secondCallMs": 11,
+              "elapsedMs": 420.88530000000173,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 141.3621,
+                "connectMs": 95.6741,
+                "node": {
+                  "prerequisiteLoadMs": 35.201600000000006,
+                  "totalMs": 138.6418,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 10.235299999999995,
+                      "mountMs": 2.1047999999999973
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.286600000000007,
+                      "mountMs": 1.001499999999993
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.659000000000006,
+                      "mountMs": 0.6345999999999918
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.692300000000017,
+                      "mountMs": 0.37879999999998404
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.1789,
+                      "mountMs": 2.8651999999999873
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 425,
+              "secondCallMs": 35,
+              "elapsedMs": 854.9297999999981,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 135.9176,
+                "connectMs": 209.249,
+                "node": {
+                  "prerequisiteLoadMs": 31.268000000000008,
+                  "totalMs": 133.37390000000002,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.188699999999997,
+                      "mountMs": 2.0609000000000037
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.140299999999996,
+                      "mountMs": 0.9505000000000052
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.887100000000004,
+                      "mountMs": 0.6813000000000073
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.760799999999989,
+                      "mountMs": 0.32630000000000337
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 58.20139999999999,
+                      "mountMs": 2.542500000000018
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 309,
+              "secondCallMs": 35,
+              "elapsedMs": 579.0339000000022,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 151.2699,
+                "connectMs": 103.0916,
+                "node": {
+                  "prerequisiteLoadMs": 31.003600000000006,
+                  "totalMs": 148.64550000000003,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.104100000000003,
+                      "mountMs": 2.0493000000000023
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.2046,
+                      "mountMs": 0.9647999999999968
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.888199999999998,
+                      "mountMs": 0.7561000000000035
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.4805999999999955,
+                      "mountMs": 0.4211000000000098
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 71.07459999999999,
+                      "mountMs": 3.235900000000015
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 242,
+              "secondCallMs": 11,
+              "elapsedMs": 336.97149999999965,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 144.1547,
+                "connectMs": 82.7623,
+                "node": {
+                  "prerequisiteLoadMs": 35.46000000000001,
+                  "totalMs": 141.6139,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.4028,
+                      "mountMs": 2.1262000000000114
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.461700000000008,
+                      "mountMs": 0.9756
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.271799999999999,
+                      "mountMs": 0.6586999999999961
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.167199999999994,
+                      "mountMs": 0.3920999999999992
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 60.47619999999999,
+                      "mountMs": 2.8434000000000026
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 250,
+              "secondCallMs": 35,
+              "elapsedMs": 450.005799999999,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 148.9047,
+                "connectMs": 86.00099999999999,
+                "node": {
+                  "prerequisiteLoadMs": 31.684299999999993,
+                  "totalMs": 146.4108,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 10.550200000000004,
+                      "mountMs": 2.1252999999999957
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 13.900199999999998,
+                      "mountMs": 0.9827000000000083
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.972300000000004,
+                      "mountMs": 0.6905000000000001
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.994199999999992,
+                      "mountMs": 0.41620000000000346
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 67.0583,
+                      "mountMs": 2.662399999999991
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 254,
+              "secondCallMs": 9,
+              "elapsedMs": 371.4847000000009,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 136.406,
+                "connectMs": 100.46170000000001,
+                "node": {
+                  "prerequisiteLoadMs": 32.656800000000004,
+                  "totalMs": 133.7853,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.024900000000002,
+                      "mountMs": 2.0825999999999993
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.159300000000002,
+                      "mountMs": 0.9316999999999922
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.875900000000001,
+                      "mountMs": 0.63539999999999
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.662599999999998,
+                      "mountMs": 0.3394000000000119
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 57.49990000000001,
+                      "mountMs": 2.546299999999974
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 234,
+              "secondCallMs": 11,
+              "elapsedMs": 328.0475000000006,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 135.1753,
+                "connectMs": 81.84740000000001,
+                "node": {
+                  "prerequisiteLoadMs": 31.3789,
+                  "totalMs": 132.5869,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.23129999999999,
+                      "mountMs": 2.1158999999999963
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 11.95920000000001,
+                      "mountMs": 0.9064999999999941
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 10.540900000000008,
+                      "mountMs": 0.6138999999999868
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 4.687699999999992,
+                      "mountMs": 0.5185000000000031
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 57.664699999999996,
+                      "mountMs": 2.5989000000000146
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "firstCallMs": 255,
+              "secondCallMs": 12,
+              "elapsedMs": 366.2315000000017,
+              "ipc": {
+                "receivedBytes": 3018,
+                "receivedFrames": 10,
+                "sentBytes": 2534,
+                "sentFrames": 10
+              },
+              "startup": {
+                "activateMs": 143.33870000000002,
+                "connectMs": 84.5549,
+                "node": {
+                  "prerequisiteLoadMs": 35.8335,
+                  "totalMs": 140.7151,
+                  "packages": [
+                    {
+                      "name": "dsh-system-prompt",
+                      "loadMs": 9.191199999999995,
+                      "mountMs": 2.5541999999999945
+                    },
+                    {
+                      "name": "dsh-tools",
+                      "loadMs": 12.458200000000005,
+                      "mountMs": 0.9676999999999936
+                    },
+                    {
+                      "name": "dsh-tool-executor-native",
+                      "loadMs": 11.0993,
+                      "mountMs": 0.6525000000000034
+                    },
+                    {
+                      "name": "dsh-tool-call-timeout-policy",
+                      "loadMs": 5.4206999999999965,
+                      "mountMs": 0.37690000000000623
+                    },
+                    {
+                      "name": "dsh-tool-fs",
+                      "loadMs": 59.103500000000025,
+                      "mountMs": 2.665399999999977
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "firstCallMs": {
+            "p50Ms": 263,
+            "p95Ms": 425
+          },
+          "secondCallMs": {
+            "p50Ms": 14,
+            "p95Ms": 35
+          },
+          "elapsedMs": {
+            "p50Ms": 437.0298999999977,
+            "p95Ms": 673.0950000000012
+          }
+        }
+      }
+    }
+  }
+}

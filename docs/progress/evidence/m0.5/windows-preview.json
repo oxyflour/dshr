@@ -1,0 +1,1704 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "archive": "dshr-m0-windows-x64-preview.zip",
+  "sha256": "F303E9D8CDFBE939723E5513ABA27CADB1BA4C16059E28257423B9EA868E4F6A",
+  "cliSha256": "12A19D0467A4107AB555AA2DAE848E9F0043D7D1AA2CE1339548B38470C11998",
+  "nativeWorkflowWithEmptyPath": true,
+  "nativeReadWithoutInstallation": true,
+  "originalReadWorkflow": true,
+  "originalMutationWorkflow": true,
+  "lockedFileToolsStartOnUse": true,
+  "nativeAndOriginalProjectionSnapshots": true,
+  "persistedSessionQueryAndDefaultDisabledIndex": true,
+  "queryEvidence": "session-query-interop.json",
+  "packagedNativeQueriesWithoutInstallation": true,
+  "currentSessionQueryRegressionEvidence": "native-images-query-proof.json",
+  "largeImagePhaseEvidence": "cli-large-image-phases.json",
+  "historyAfterRestart": true,
+  "entries": [
+    "DSH-CODE-LANGUAGE-LICENSE.txt",
+    "dshr-rg.exe",
+    "dshr.exe",
+    "IMAGE-CODECS-LICENSES.txt",
+    "JSDIFF-LICENSE.txt",
+    "README.md",
+    "RIPGREP-LICENSE.txt",
+    "RUST-THIRD-PARTY-NOTICES.txt",
+    "try.ps1",
+    "WEB-MARKDOWN-LICENSE.txt"
+  ],
+  "originalWorkingDirectoryWorkflow": true,
+  "workingDirectoryEvidence": "working-directory-interop.json",
+  "originalTodoWorkflow": true,
+  "todoStartupEvidence": "todo-tool-startup-interop.json",
+  "mixedToolWorkerEvidence": "mixed-tool-worker-interop.json",
+  "originalReadAndTodoUseSharedWorker": true,
+  "officialHeadlessMixedToolBenchmark": "cli-todo-read-shared.json",
+  "longResumeModelEncodingEvidence": [
+    "cli-long-resume-messages.json",
+    "cli-long-resume-text-encoding.json"
+  ],
+  "nativeTodoWithoutNode": true,
+  "nativeTodoEvidence": [
+    "todo-native-interop.json",
+    "cli-long-resume-native-todo-ab.json",
+    "cli-long-resume-native-todo-headless.json"
+  ],
+  "headlessCopyVerifiedWithEmptyPathAndOriginalTools": true,
+  "headlessCopyAndAdoptionEvidence": [
+    "headless-resume-thinking-preview.json",
+    "cli-thinking-interop.json"
+  ],
+  "nativeMutationsWithEmptyPath": true,
+  "nativeMutationEvidence": [
+    "fs-mutation-native.json",
+    "cli-mutation-native-headless.json",
+    "fs-mutation-native-live.json"
+  ],
+  "thinkingEvidence": [
+    "cli-thinking-interop.json",
+    "cli-thinking-headless.json",
+    "cli-thinking-live.json"
+  ],
+  "imageEvidence": [
+    "cli-images-interop.json",
+    "cli-image-text-regression.json",
+    "cli-images-large.json",
+    "cli-images-live.json"
+  ],
+  "currentThinkingRegressionEvidence": "native-images-thinking-proof.json",
+  "currentMessagesRegressionEvidence": "native-images-messages-proof.json",
+  "retryEvidence": [
+    "cli-retry-headless.json",
+    "cli-retry-text-regression.json",
+    "cli-retry-live.json"
+  ],
+  "currentRetryRegressionEvidence": "native-images-retry-proof.json",
+  "activationBatchEvidence": [
+    "cli-todo-dependency-batch.json",
+    "cli-todo-batch-headless.json",
+    "cli-mixed-dependency-batch.json",
+    "activation-batch-lazy-proof.json"
+  ],
+  "currentAttachmentRegressionEvidence": "native-images-image-proof.json",
+  "packagedNativeImageResumeWithoutInstallation": true,
+  "packagedNativeImageProjectionEvidence": [
+    "cli-native-image-projection-ab.json",
+    "native-images-image-proof.json",
+    "native-images-vision-live.json"
+  ],
+  "ipcFrameEvidence": [
+    "cli-ipc-frame-ab.json",
+    "cli-ipc-frame-large.json",
+    "cli-ipc-frame-headless.json",
+    "ipc-frame-thinking-proof.json",
+    "ipc-frame-retry-proof.json",
+    "ipc-frame-image-proof.json",
+    "ipc-frame-query-proof.json",
+    "ipc-frame-fs-read-proof.json"
+  ],
+  "workspaceInstructionsEvidence": [
+    "cli-workspace-instructions.json",
+    "instructions-profile-proof.json",
+    "instructions-thinking-proof.json",
+    "instructions-retry-proof.json"
+  ],
+  "currentWorkspaceInstructionsRegressionEvidence": "native-images-instructions-proof.json",
+  "packagedWorkspaceInstructionsVerified": true,
+  "packagedNativeInstructionsWithoutInstallation": true,
+  "packagedNativeToOriginalInstructionsWithoutDuplicate": true,
+  "nativeInstructionsLiveEvidence": "native-instructions-live.json",
+  "workspaceSkillsEvidence": "cli-skills-interop.json",
+  "packagedWorkspaceSkillsVerified": true,
+  "currentWorkspaceSkillsRegressionEvidence": "native-images-skills-proof.json",
+  "packagedNativeWorkspaceSkillsWithoutInstallation": true,
+  "packagedNativeSkillsEvidence": [
+    "native-images-skills-proof.json",
+    "native-images-live.json"
+  ],
+  "packagedHeadlessStdinAndAdoption": true,
+  "packagedHeadlessStreamEvidence": [
+    "native-images-headless-proof.json",
+    "native-images-live.json"
+  ],
+  "currentWorkingDirectoryRegressionEvidence": "native-images-directory-proof.json",
+  "packagedNativeWorkingDirectoryWithEmptyPath": true,
+  "packagedDirectoryBackendSwitchVerified": true,
+  "nativeDirectoryLiveEvidence": "native-directory-live.json",
+  "packagedNativeSystemPromptWithEmptyPath": true,
+  "packagedSystemHeadAndRuntimeSnapshotUniqueAfterResume": true,
+  "nativeSystemPromptLiveEvidence": "native-system-prompt-live.json",
+  "previousNativeSystemPromptLiveEvidence": "dynamic-prompt-live.json",
+  "currentSystemPromptRegressionEvidence": "native-images-prompt-proof.json",
+  "currentSessionSurfaceRegressionEvidence": "native-images-surface-proof.json",
+  "currentCompactionAdoptionRegressionEvidence": "native-images-compaction-proof.json",
+  "packagedCompactedHistoryWithEmptyPathAndHeadlessResume": true,
+  "sessionSurfaceEvidence": [
+    "session-surface-interop.json",
+    "cli-session-surface-headless.json",
+    "cli-session-surface-ab.json"
+  ],
+  "packagedRequestBoundaryWithEmptyPathAndHeadlessAdoption": true,
+  "currentRequestBoundaryRegressionEvidence": "native-images-request-proof.json",
+  "requestBoundaryEvidence": [
+    "request-boundary-interop.json",
+    "cli-request-boundary-headless.json",
+    "cli-request-boundary-ab.json"
+  ],
+  "packagedToolStepBatchingAndTailRecovery": true,
+  "currentToolStepBatchingRegressionEvidence": "native-images-steps-proof.json",
+  "toolStepBatchingEvidence": [
+    "step-batching-package-proof.json",
+    "step-batching-interop.json",
+    "step-batching-writer-ab.json",
+    "cli-step-batching-ab.json",
+    "cli-step-batching-headless.json"
+  ],
+  "packagedDynamicPromptAndHeadlessAdoption": true,
+  "currentDynamicPromptRegressionEvidence": "native-images-dynamic-prompt-proof.json",
+  "packagedDynamicPromptEvidence": [
+    "dynamic-prompt-package-proof.json",
+    "dynamic-prompt-interop.json",
+    "dynamic-prompt-repeat-ab.json",
+    "cli-dynamic-prompt-headless.json"
+  ],
+  "packagedFlashDeferredToolAndHeadlessAdoption": true,
+  "packagedToolHistoryEvidence": [
+    "native-images-tool-history-proof.json",
+    "native-images-tool-history-live.json"
+  ],
+  "packagedFirstDispatchBatchingAndTailRecovery": true,
+  "packagedFirstDispatchEvidence": [
+    "native-images-steps-proof.json"
+  ],
+  "packagedNativeTextCompactionAndOverflowRecovery": true,
+  "packagedModelSwitchManualAndImagePressure": true,
+  "packagedNativeCompactionEvidence": [
+    "native-images-compaction-controls-proof.json",
+    "native-images-compaction-proof.json",
+    "native-images-compaction-live.json"
+  ],
+  "packagedToolResultPruningAndResume": true,
+  "packagedToolResultPrunerEvidence": [
+    "native-images-pruner-proof.json",
+    "native-images-pruner-live.json"
+  ],
+  "nativeSystemPromptEvidence": [
+    "cli-native-system-prompt.json",
+    "cli-native-system-prompt-paced-ab.json"
+  ],
+  "nativeDirectoryEvidence": [
+    "native-working-directory-interop.json",
+    "cli-directory-native-resume-ab.json",
+    "cli-directory-native-headless.json",
+    "native-directory-mixed-proof.json",
+    "native-directory-share-legacy-proof.json"
+  ],
+  "packagedSkillFileAndTodoUseOneWorker": true,
+  "sharedSkillsLiveEvidence": "shared-skills-live.json",
+  "sharedSkillsEvidence": [
+    "cli-shared-skills-cold.json",
+    "cli-shared-skills-resume.json",
+    "cli-shared-skills-headless.json",
+    "shared-skills-activation-probe.json"
+  ],
+  "previousArtifact": {
+    "sha256": "7CBE86AE9B0426AACF5DCAD2FD561FB312C5818D0B352BBCD955E9CB8207A4BF",
+    "cliSha256": "A676071623C05F4643136C36A1F2D6CD6E2F5CA7191D543874DEB4F7BE838975",
+    "archiveBytes": 11553397,
+    "preservedAt": "target/performance/dshr-before-web-table.zip",
+    "verification": {
+      "archiveEntries": [
+        "DSH-CODE-LANGUAGE-LICENSE.txt",
+        "dshr-rg.exe",
+        "dshr.exe",
+        "IMAGE-CODECS-LICENSES.txt",
+        "JSDIFF-LICENSE.txt",
+        "README.md",
+        "RIPGREP-LICENSE.txt",
+        "RUST-THIRD-PARTY-NOTICES.txt",
+        "try.ps1",
+        "WEB-MARKDOWN-LICENSE.txt"
+      ],
+      "archiveBytes": 11553397,
+      "nativeOfflineWithEmptyPath": true,
+      "mixedOffline": true,
+      "workspaceTests": true,
+      "pluginHostIpcTests": true,
+      "allTargetClippy": true,
+      "nativePowerShell": "r74-pwsh-package-proof.json",
+      "powershellSameBuild": "r74-pwsh-auto-ab.json",
+      "powershellOfficial": "r74-pwsh-official-ab.json",
+      "powershellJobs": "r74-pwsh-jobs-regression.json",
+      "mcpStdio": "r74-mcp-stdio-regression.json"
+    },
+    "previousArtifact": {
+      "sha256": "EBC46834A9F7D0A6D9E0E5F9F497C949F463EE62E9A8AF4DAB415AF93407A7A6",
+      "cliSha256": "4BC3CECB703B45F8C4D950E7CE6BE18BAEE36C485EDF2068FD96BC178EA65396",
+      "archiveBytes": 11525753,
+      "preservedAt": "target/performance/dshr-before-native-pwsh.zip",
+      "verification": {
+        "archiveEntries": [
+          "DSH-CODE-LANGUAGE-LICENSE.txt",
+          "dshr-rg.exe",
+          "dshr.exe",
+          "IMAGE-CODECS-LICENSES.txt",
+          "JSDIFF-LICENSE.txt",
+          "README.md",
+          "RIPGREP-LICENSE.txt",
+          "RUST-THIRD-PARTY-NOTICES.txt",
+          "try.ps1",
+          "WEB-MARKDOWN-LICENSE.txt"
+        ],
+        "archiveBytes": 11525753,
+        "nativeOfflineWithEmptyPath": true,
+        "mixedOffline": true,
+        "workspaceTests": true,
+        "pluginHostIpcTests": true,
+        "allTargetClippy": true,
+        "ptcFiles": "r73-ptc-files-official.json",
+        "ptcTeam": "r73-ptc-team-regression.json",
+        "fileMutation": "r73-mutation-regression.json"
+      },
+      "previousArtifact": {
+        "sha256": "3F68A368727595378BADCA0CA5DB8166427FA1F4A7C5C220BEDA0AE28B7ED79E",
+        "cliSha256": "7C369C91626AC48060E3722BC4451376931896CCE75AA27ED76D673B007E6069",
+        "archiveBytes": 11523072,
+        "preservedAt": "target/performance/dshr-before-ptc-files.zip",
+        "verification": {
+          "archiveEntries": [
+            "DSH-CODE-LANGUAGE-LICENSE.txt",
+            "dshr-rg.exe",
+            "dshr.exe",
+            "IMAGE-CODECS-LICENSES.txt",
+            "JSDIFF-LICENSE.txt",
+            "README.md",
+            "RIPGREP-LICENSE.txt",
+            "RUST-THIRD-PARTY-NOTICES.txt",
+            "try.ps1",
+            "WEB-MARKDOWN-LICENSE.txt"
+          ],
+          "archiveBytes": 11523072,
+          "nativeOfflineWithEmptyPath": true,
+          "mixedOffline": true,
+          "workspaceTests": true,
+          "allTargetClippy": true,
+          "workflowModel": "r72-workflow-model-official.json",
+          "structuredWorkflow": "r72-structured-workflow-regression.json",
+          "backgroundWorkflow": "r72-background-workflow-regression.json",
+          "requestBoundary": "r72-request-boundary-regression.json"
+        },
+        "previousArtifact": {
+          "sha256": "9D9B65D8A02C9B2365457A2FFCED41449372B0AE146CFBC75DEFE04990843D61",
+          "cliSha256": "6CC8B2D2F779BAD3C66337809B56777D4397474481399ABF496FD066BA789225",
+          "archiveBytes": 11503630,
+          "preservedAt": "target/performance/dshr-before-workflow-model.zip",
+          "verification": {
+            "archiveEntries": [
+              "DSH-CODE-LANGUAGE-LICENSE.txt",
+              "dshr-rg.exe",
+              "dshr.exe",
+              "IMAGE-CODECS-LICENSES.txt",
+              "JSDIFF-LICENSE.txt",
+              "README.md",
+              "RIPGREP-LICENSE.txt",
+              "RUST-THIRD-PARTY-NOTICES.txt",
+              "try.ps1",
+              "WEB-MARKDOWN-LICENSE.txt"
+            ],
+            "archiveBytes": 11503630,
+            "nativeOfflineWithEmptyPath": true,
+            "mixedOffline": true,
+            "workspaceTests": true,
+            "allTargetClippy": true,
+            "additionalRoots": "r71-writable-roots-official.json",
+            "approvalRegression": "r71-approval-regression.json",
+            "mutationRegression": "r71-mutation-regression.json",
+            "contextRegression": "r71-runtime-context-regression.json"
+          },
+          "previousArtifact": {
+            "sha256": "9AE2968308F6268596AD41FD8CF197509B2CAF5488F490F6137CF162846646F6",
+            "cliSha256": "7C11DE8B5F95C7C8582016428C9F6AFDFE97B17B6F8559FB08E48B32806F8045",
+            "archiveBytes": 11484188,
+            "preservedAt": "target/performance/dshr-before-writable-roots.zip",
+            "verification": {
+              "archiveEntries": [
+                "DSH-CODE-LANGUAGE-LICENSE.txt",
+                "dshr-rg.exe",
+                "dshr.exe",
+                "IMAGE-CODECS-LICENSES.txt",
+                "JSDIFF-LICENSE.txt",
+                "README.md",
+                "RIPGREP-LICENSE.txt",
+                "RUST-THIRD-PARTY-NOTICES.txt",
+                "try.ps1",
+                "WEB-MARKDOWN-LICENSE.txt"
+              ],
+              "archiveBytes": 11484188,
+              "nativeOfflineWithEmptyPath": true,
+              "mixedOffline": true,
+              "workspaceTests": true,
+              "allTargetClippy": true,
+              "dualStdio": "r70-dual-stdio-package-proof.json",
+              "paired": "r70-dual-stdio-auto-ab.json",
+              "pairedReversed": "r70-dual-stdio-auto-ab-reversed.json",
+              "official": "r70-dual-stdio-official-ab.json",
+              "mixedRegression": "r70-mixed-transport-regression.json",
+              "stdioRegression": "r70-single-stdio-regression.json",
+              "httpRegression": "r70-http-mcp-regression.json"
+            },
+            "previousArtifact": {
+              "sha256": "CEB65B643CB48E7978C03178D6BF9D290A1FDCD235528E2CDA6CF4988433A3D7",
+              "cliSha256": "1A28F965BD5349638C22F94CB61F228BD061045006C638654D7C7361EDA162CB",
+              "archiveBytes": 11485340,
+              "preservedAt": "target/performance/dshr-before-dual-stdio.zip",
+              "verification": {
+                "archiveEntries": [
+                  "DSH-CODE-LANGUAGE-LICENSE.txt",
+                  "dshr-rg.exe",
+                  "dshr.exe",
+                  "IMAGE-CODECS-LICENSES.txt",
+                  "JSDIFF-LICENSE.txt",
+                  "README.md",
+                  "RIPGREP-LICENSE.txt",
+                  "RUST-THIRD-PARTY-NOTICES.txt",
+                  "try.ps1",
+                  "WEB-MARKDOWN-LICENSE.txt"
+                ],
+                "archiveBytes": 11485340,
+                "nativeOfflineWithEmptyPath": true,
+                "mixedOffline": true,
+                "workspaceTests": true,
+                "allTargetClippy": true,
+                "workflow": "r69-workflow-background-official.json",
+                "foregroundRegression": "r69-workflow-foreground-regression.json",
+                "ptcRegression": "r69-ptc-regression.json",
+                "jobsRegression": "r69-pwsh-jobs-regression.json"
+              },
+              "previousArtifact": {
+                "sha256": "05396578BD35D6FA5B84D525D99D855612251309C8F9DA51B11ACDDB919955F2",
+                "cliSha256": "2671D6A72E1F34D32D1E4651C3443C022885AD3429AE8754887DC17FBBB8FC93",
+                "archiveBytes": 11455341,
+                "preservedAt": "target/performance/dshr-before-background-workflow.zip",
+                "verification": {
+                  "archiveEntries": [
+                    "DSH-CODE-LANGUAGE-LICENSE.txt",
+                    "dshr-rg.exe",
+                    "dshr.exe",
+                    "IMAGE-CODECS-LICENSES.txt",
+                    "JSDIFF-LICENSE.txt",
+                    "README.md",
+                    "RIPGREP-LICENSE.txt",
+                    "RUST-THIRD-PARTY-NOTICES.txt",
+                    "try.ps1",
+                    "WEB-MARKDOWN-LICENSE.txt"
+                  ],
+                  "archiveBytes": 11455341,
+                  "nativeOfflineWithEmptyPath": true,
+                  "mixedOffline": true,
+                  "workspaceTests": true,
+                  "allTargetClippy": true,
+                  "shellCompatibility": "r68-read-only-sandbox-package-proof.json",
+                  "shellPaired": "r68-read-only-sandbox-reversed-ab.json",
+                  "shellOfficial": "r68-read-only-sandbox-official-ab.json",
+                  "headlessPreset": "r68-headless-preset.json",
+                  "jobs": "r68-jobs-regression.json"
+                },
+                "previousArtifact": {
+                  "sha256": "D04A0B24524070343387CFEEBCB78A62352FA71AD08A2D66DA0BCAD7426D0D28",
+                  "cliSha256": "1906D64CE1460490D4032947AE52BF7062EA2195606CCB218E32ACB7862176FB",
+                  "archiveBytes": 11454631,
+                  "preservedAt": "target/performance/dshr-before-read-only-sandbox.zip",
+                  "verification": {
+                    "archiveEntries": [
+                      "DSH-CODE-LANGUAGE-LICENSE.txt",
+                      "dshr-rg.exe",
+                      "dshr.exe",
+                      "IMAGE-CODECS-LICENSES.txt",
+                      "JSDIFF-LICENSE.txt",
+                      "README.md",
+                      "RIPGREP-LICENSE.txt",
+                      "RUST-THIRD-PARTY-NOTICES.txt",
+                      "try.ps1",
+                      "WEB-MARKDOWN-LICENSE.txt"
+                    ],
+                    "archiveBytes": 11454631,
+                    "nativeOfflineWithEmptyPath": true,
+                    "mixedOffline": true,
+                    "workspaceTests": true,
+                    "allTargetClippy": true,
+                    "shellCompatibility": "r67-default-write-acl-package-proof.json",
+                    "shellLifecycle": "r67-default-write-acl-lifecycle.json",
+                    "shellWorkspaceWrite": "r67-default-write-acl-official-ab.json",
+                    "shellReadOnly": "r67-read-only-acl-official-ab.json",
+                    "jobs": "r67-jobs-regression.json",
+                    "workflow": "r67-workflow-regression.json"
+                  },
+                  "previousArtifact": {
+                    "sha256": "AE26406D06059C99BE7BC89CC0F82FDFE0C4BD40BD8F7AFA997159B746F2FFA5",
+                    "cliSha256": "7DABD188AB99BC9CD914C8587A96C390AE53B5E5AD557F8EC14192D29CDCCB8C",
+                    "archiveBytes": 11452083,
+                    "preservedAt": "target/performance/dshr-before-default-write-acl.zip",
+                    "verification": {
+                      "archiveEntries": [
+                        "DSH-CODE-LANGUAGE-LICENSE.txt",
+                        "dshr-rg.exe",
+                        "dshr.exe",
+                        "IMAGE-CODECS-LICENSES.txt",
+                        "JSDIFF-LICENSE.txt",
+                        "README.md",
+                        "RIPGREP-LICENSE.txt",
+                        "RUST-THIRD-PARTY-NOTICES.txt",
+                        "try.ps1",
+                        "WEB-MARKDOWN-LICENSE.txt"
+                      ],
+                      "archiveBytes": 11452083,
+                      "nativeOfflineWithEmptyPath": true,
+                      "mixedOffline": true,
+                      "workspaceTests": true,
+                      "allTargetClippy": true,
+                      "structuredWorkflow": "r66-structured-workflow-official-ab.json",
+                      "ptc": "r66-ptc-regression.json",
+                      "team": "r66-team-regression.json",
+                      "readChain": "r66-read-chain-ab.json"
+                    },
+                    "previousArtifact": {
+                      "sha256": "A30795F0AD54C77A33071EC7CBC1EA826D6B956B0623FB153767CD144A7DFA06",
+                      "cliSha256": "38F0B1ECAE3A76F09203690579047714E694A03784E7C0F3809C0935089E91F9",
+                      "archiveBytes": 11415108,
+                      "preservedAt": "target/performance/dshr-before-structured-workflow.zip",
+                      "verification": {
+                        "archiveEntries": [
+                          "DSH-CODE-LANGUAGE-LICENSE.txt",
+                          "dshr-rg.exe",
+                          "dshr.exe",
+                          "IMAGE-CODECS-LICENSES.txt",
+                          "JSDIFF-LICENSE.txt",
+                          "README.md",
+                          "RIPGREP-LICENSE.txt",
+                          "RUST-THIRD-PARTY-NOTICES.txt",
+                          "try.ps1",
+                          "WEB-MARKDOWN-LICENSE.txt"
+                        ],
+                        "archiveBytes": 11415108,
+                        "nativeOfflineWithEmptyPath": true,
+                        "mixedOffline": true,
+                        "workspaceTests": true,
+                        "allTargetClippy": true,
+                        "ptcOfficial": "r65-ptc-official-ab.json",
+                        "team": "r65-team-regression.json",
+                        "workflow": "r65-workflow-regression.json",
+                        "managementWorkflow": "r65-management-workflow-regression.json",
+                        "readChainOfficial": "r65-read-chain-official.json",
+                        "readChainPhases": "r65-read-chain-phases.json",
+                        "readChainTailRecovery": "r65-read-chain-tail-regression.json"
+                      },
+                      "previousArtifact": {
+                        "sha256": "084D3EE2DE464C00B313083707C0F129C751E12A45372B1033827A34AEE106E2",
+                        "cliSha256": "C622860F9FD7BA79F77B0DEBE71B31B22129FEEB15B8312EB6F5ABFBA5162144",
+                        "archiveBytes": 11383903,
+                        "preservedAt": "target/performance/dshr-before-ptc-headless.zip",
+                        "verification": {
+                          "archiveEntries": [
+                            "DSH-CODE-LANGUAGE-LICENSE.txt",
+                            "dshr-rg.exe",
+                            "dshr.exe",
+                            "IMAGE-CODECS-LICENSES.txt",
+                            "JSDIFF-LICENSE.txt",
+                            "README.md",
+                            "RIPGREP-LICENSE.txt",
+                            "RUST-THIRD-PARTY-NOTICES.txt",
+                            "try.ps1",
+                            "WEB-MARKDOWN-LICENSE.txt"
+                          ],
+                          "archiveBytes": 11383903,
+                          "nativeOfflineWithEmptyPath": true,
+                          "mixedOffline": true,
+                          "workspaceTests": true,
+                          "allTargetClippy": true,
+                          "workspaceWriteAcl": "r64-workspace-write-package-proof.json",
+                          "workspaceWriteLifecycle": "r64-workspace-write-lifecycle.json",
+                          "workspaceWriteOfficial": "r64-workspace-write-official-ab.json",
+                          "workspaceWriteStages": "r64-workspace-write-stages.json",
+                          "workflow": "r64-workflow-regression.json"
+                        },
+                        "previousArtifact": {
+                          "sha256": "E7A0501E9BE59BF7CC9F7A0A896DCEA5173ABD3E3A1F67694F237677F81650B8",
+                          "cliSha256": "004EDFD5672DD1EE4C90ACFADE9EC268C88F1728160DDD93840A3906385BC77B",
+                          "archiveBytes": 11383606,
+                          "preservedAt": "target/performance/dshr-before-workspace-write-acl.zip",
+                          "verification": {
+                            "archiveEntries": [
+                              "DSH-CODE-LANGUAGE-LICENSE.txt",
+                              "dshr-rg.exe",
+                              "dshr.exe",
+                              "IMAGE-CODECS-LICENSES.txt",
+                              "JSDIFF-LICENSE.txt",
+                              "README.md",
+                              "RIPGREP-LICENSE.txt",
+                              "RUST-THIRD-PARTY-NOTICES.txt",
+                              "try.ps1",
+                              "WEB-MARKDOWN-LICENSE.txt"
+                            ],
+                            "archiveBytes": 11383606,
+                            "nativeOfflineWithEmptyPath": true,
+                            "mixedOffline": true,
+                            "workspaceTests": true,
+                            "allTargetClippy": true,
+                            "workflow": "r63-workflow-package-proof.json",
+                            "team": "r63-team-regression.json",
+                            "subagent": "r63-subagent-regression.json",
+                            "managementWorkflow": "r63-management-workflow-regression.json",
+                            "officialWorkflow": "r63-workflow-official-ab.json",
+                            "mainBeforeAfter": "r63-main-before-after.json",
+                            "mainBeforeAfterReversed": "r63-main-before-after-reversed.json",
+                            "mainCalibration": "r63-main-aa.json",
+                            "workspaceWriteOfficial": "r63-pwsh-workspace-write-official-ab.json",
+                            "workspaceWriteStages": "r63-pwsh-workspace-write-stages.json"
+                          },
+                          "previousArtifact": {
+                            "sha256": "3C46C30831CE4242870FC9C59D4D7AD3C08D163CEEB9DA6A6AF04EBED5AB30DC",
+                            "cliSha256": "8D440D4BE960254F3FA00AEDB5D8FDFE584F021EEDC1903D4F5E715D21BD0F06",
+                            "archiveBytes": 11350584,
+                            "preservedAt": "target/performance/dshr-before-workflow-headless.zip",
+                            "verification": {
+                              "archiveEntries": [
+                                "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                "dshr-rg.exe",
+                                "dshr.exe",
+                                "IMAGE-CODECS-LICENSES.txt",
+                                "JSDIFF-LICENSE.txt",
+                                "README.md",
+                                "RIPGREP-LICENSE.txt",
+                                "RUST-THIRD-PARTY-NOTICES.txt",
+                                "try.ps1",
+                                "WEB-MARKDOWN-LICENSE.txt"
+                              ],
+                              "archiveBytes": 11350584,
+                              "nativeOfflineWithEmptyPath": true,
+                              "mixedOffline": true,
+                              "workspaceTests": true,
+                              "allTargetClippy": true,
+                              "nativeAcl": "r62-acl-cli-proof.json",
+                              "sameBinaryAclAb": "r62-acl-cli-ab.json",
+                              "officialAclAb": "r62-acl-official-ab.json",
+                              "windowsJobLifecycle": "r62-acl-lifecycle.json",
+                              "backgroundJobs": "r62-job-tools-regression.json",
+                              "subagentMessage": "r62-subagent-regression.json"
+                            },
+                            "previousArtifact": {
+                              "sha256": "3CC078C3B6022C242623967E1EB14F2539D51A3E757D1B3D36B6B25D4029DCDF",
+                              "cliSha256": "CE3EC2563F504961096BF0224B2A4F0CAC4AE1A40C3EE250BEB26A9757AFE151",
+                              "archiveBytes": 11346396,
+                              "preservedAt": "target/performance/dshr-before-default-acl.zip",
+                              "verification": {
+                                "archiveEntries": [
+                                  "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                  "dshr-rg.exe",
+                                  "dshr.exe",
+                                  "IMAGE-CODECS-LICENSES.txt",
+                                  "JSDIFF-LICENSE.txt",
+                                  "README.md",
+                                  "RIPGREP-LICENSE.txt",
+                                  "RUST-THIRD-PARTY-NOTICES.txt",
+                                  "try.ps1",
+                                  "WEB-MARKDOWN-LICENSE.txt"
+                                ],
+                                "archiveBytes": 11346396,
+                                "nativeOfflineWithEmptyPath": true,
+                                "mixedOffline": true,
+                                "workspaceTests": true,
+                                "allTargetClippy": true,
+                                "nativeAcl": "r61-acl-cli-proof.json",
+                                "sameBinaryAclAb": "r61-acl-cli-ab.json",
+                                "officialAclAb": "r61-acl-official-ab.json",
+                                "windowsJobLifecycle": "r61-windows-job-regression.json",
+                                "backgroundJobs": "r61-job-tools-regression.json",
+                                "subagentMessage": "r61-subagent-regression.json"
+                              },
+                              "previousArtifact": {
+                                "sha256": "209EC956C49ECC5E62545C55E8C018008BCB387DEC4869AAB093C150563CF460",
+                                "cliSha256": "7863FA840318E24CE484C835C8C76CAF5DA388E013E3B8838EC089415FAB07EC",
+                                "archiveBytes": 11355662,
+                                "preservedAt": "target/performance/dshr-before-native-acl.zip",
+                                "verification": {
+                                  "archiveEntries": [
+                                    "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                    "dshr-rg.exe",
+                                    "dshr.exe",
+                                    "IMAGE-CODECS-LICENSES.txt",
+                                    "JSDIFF-LICENSE.txt",
+                                    "README.md",
+                                    "RIPGREP-LICENSE.txt",
+                                    "RUST-THIRD-PARTY-NOTICES.txt",
+                                    "try.ps1",
+                                    "WEB-MARKDOWN-LICENSE.txt"
+                                  ],
+                                  "archiveBytes": 11355662,
+                                  "nativeOfflineWithEmptyPath": true,
+                                  "mixedOffline": true,
+                                  "workspaceTests": true,
+                                  "allTargetClippy": true,
+                                  "subagentMessage": "subagent-message-package-proof.json",
+                                  "originalPersistence": "subagent-message-original-store-proof.json",
+                                  "subagentWait": "subagent-message-wait-regression.json",
+                                  "teamHeadless": "subagent-message-team-regression.json",
+                                  "oneShotSpawn": "subagent-message-spawn-regression.json",
+                                  "oneShotFork": "subagent-message-fork-regression.json",
+                                  "officialRelay": "subagent-message-official-ab.json",
+                                  "mainBeforeAfter": "subagent-message-main-ab.json",
+                                  "mainBeforeAfterReversed": "subagent-message-main-ab-reversed.json",
+                                  "mainCalibration": "r60-performance-paths-aa.json",
+                                  "officialColdText": "r60-performance-cold-official.json",
+                                  "officialPowerShell": "r60-performance-pwsh-official.json",
+                                  "officialReadChain": "r60-performance-read-chain-official.json"
+                                },
+                                "previousArtifact": {
+                                  "sha256": "EFB619CB4C661B01CFF06491138F306E0103C40761476850AC0E447E54E7C9F6",
+                                  "cliSha256": "9A870A21D7DA86836A177EA0F82338CA071FD6450596ACA41942B03D458F92F5",
+                                  "archiveBytes": 11281322,
+                                  "preservedAt": "target/performance/dshr-before-subagent-message.zip",
+                                  "verification": {
+                                    "archiveEntries": [
+                                      "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                      "dshr-rg.exe",
+                                      "dshr.exe",
+                                      "IMAGE-CODECS-LICENSES.txt",
+                                      "JSDIFF-LICENSE.txt",
+                                      "README.md",
+                                      "RIPGREP-LICENSE.txt",
+                                      "RUST-THIRD-PARTY-NOTICES.txt",
+                                      "try.ps1",
+                                      "WEB-MARKDOWN-LICENSE.txt"
+                                    ],
+                                    "archiveBytes": 11281322,
+                                    "nativeOfflineWithEmptyPath": true,
+                                    "mixedOffline": true,
+                                    "workspaceTests": true,
+                                    "allTargetClippy": true,
+                                    "subagentControl": "subagent-control-package-proof.json",
+                                    "teamHeadless": "subagent-control-team-regression.json",
+                                    "nativeSubagentSpawn": "subagent-control-spawn-regression.json",
+                                    "profileWorkflow": "subagent-control-workflow-regression.json",
+                                    "mainBeforeAfter": "subagent-control-main-ab.json",
+                                    "mainBeforeAfterReversed": "subagent-control-main-ab-reversed.json",
+                                    "officialCold": "r59-final-official-cold.json",
+                                    "longResumeBeforeAfter": "subagent-control-long-resume-ab.json",
+                                    "mainBeforeAfterExpanded": "subagent-control-main-ab-expanded.json"
+                                  },
+                                  "previousArtifact": {
+                                    "sha256": "9BEF15D19E11B76C4D57F1B236A2BFC6A607CB59ABFB18A4669FD444CD5EB59A",
+                                    "cliSha256": "F6182E1BECD61097B916CD752128D3FDCE3E1AFC4514126AC8FA034825072295",
+                                    "archiveBytes": 11269669,
+                                    "preservedAt": "target/performance/dshr-before-subagent-control.zip",
+                                    "verification": {
+                                      "archiveEntries": [
+                                        "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                        "dshr-rg.exe",
+                                        "dshr.exe",
+                                        "IMAGE-CODECS-LICENSES.txt",
+                                        "JSDIFF-LICENSE.txt",
+                                        "README.md",
+                                        "RIPGREP-LICENSE.txt",
+                                        "RUST-THIRD-PARTY-NOTICES.txt",
+                                        "try.ps1",
+                                        "WEB-MARKDOWN-LICENSE.txt"
+                                      ],
+                                      "archiveBytes": 11269669,
+                                      "nativeOfflineWithEmptyPath": true,
+                                      "mixedOffline": true,
+                                      "workspaceTests": true,
+                                      "allTargetClippy": true,
+                                      "mcpMixedAuto": "mcp-mixed-auto-package-proof.json",
+                                      "singleStdio": "mcp-mixed-auto-stdio-regression.json",
+                                      "originalHttpAndResources": "mcp-mixed-auto-http-regression.json",
+                                      "teamHeadless": "mcp-mixed-auto-team-regression.json",
+                                      "mixedBeforeAfter": "mcp-mixed-auto-package-ab.json",
+                                      "mixedBeforeAfterReversed": "mcp-mixed-auto-package-ab-reversed.json",
+                                      "officialMixed": "mcp-mixed-auto-official-ab.json",
+                                      "officialCold": "r58-final-official-cold.json",
+                                      "officialReadChain": "r58-final-official-read-chain.json",
+                                      "officialHtml": "r58-final-official-html.json",
+                                      "officialStdio": "r58-final-official-stdio.json",
+                                      "officialImage": "r58-final-official-image.json"
+                                    },
+                                    "previousArtifact": {
+                                      "sha256": "F06F2C38AAE6ABDC81DDBA99C6B225040C81E1D9C5E57B9CF67CAFDB975711C5",
+                                      "cliSha256": "9AE7139F8AF4578941AC8E5F07E13C8C6E2FD6F9D30E606C71E8ECB58952E8EC",
+                                      "archiveBytes": 11271009,
+                                      "preservedAt": "target/performance/dshr-before-mcp-mixed-auto.zip",
+                                      "verification": {
+                                        "archiveEntries": [
+                                          "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                          "dshr-rg.exe",
+                                          "dshr.exe",
+                                          "IMAGE-CODECS-LICENSES.txt",
+                                          "JSDIFF-LICENSE.txt",
+                                          "README.md",
+                                          "RIPGREP-LICENSE.txt",
+                                          "RUST-THIRD-PARTY-NOTICES.txt",
+                                          "try.ps1",
+                                          "WEB-MARKDOWN-LICENSE.txt"
+                                        ],
+                                        "archiveBytes": 11271009,
+                                        "nativeOfflineWithEmptyPath": true,
+                                        "mixedOffline": true,
+                                        "workspaceTests": true,
+                                        "allTargetClippy": true,
+                                        "teamHeadless": "team-headless-package-proof.json",
+                                        "officialCold": "r57-final-official-cold.json",
+                                        "officialReadChain": "r57-final-official-read-chain.json",
+                                        "officialHtml": "r57-final-official-html.json",
+                                        "officialStdio": "r57-final-official-stdio.json",
+                                        "officialImage": "r57-final-official-image.json"
+                                      },
+                                      "previousArtifact": {
+                                        "sha256": "4228A19EC9A223474FE62B69F4C567DBAC9CB6403B3908FC03280D11FDE9538E",
+                                        "cliSha256": "A3E984E24A61AA96301A4517DBE2CA888DAE6A5DCAAE091A2955572CB9EDB9CE",
+                                        "archiveBytes": 11242134,
+                                        "preservedAt": "target/performance/dshr-before-team-headless.zip",
+                                        "verification": {
+                                          "archiveEntries": [
+                                            "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                            "dshr-rg.exe",
+                                            "dshr.exe",
+                                            "IMAGE-CODECS-LICENSES.txt",
+                                            "JSDIFF-LICENSE.txt",
+                                            "README.md",
+                                            "RIPGREP-LICENSE.txt",
+                                            "RUST-THIRD-PARTY-NOTICES.txt",
+                                            "try.ps1",
+                                            "WEB-MARKDOWN-LICENSE.txt"
+                                          ],
+                                          "archiveBytes": 11242134,
+                                          "nativeOfflineWithEmptyPath": true,
+                                          "mixedOffline": true,
+                                          "workspaceTests": true,
+                                          "allTargetClippy": true,
+                                          "profileModelConnection": "model-connection-package-proof.json",
+                                          "profileAccountProviders": "model-account-profile-proof.json",
+                                          "beforeAfter": "model-connection-release-ab.json",
+                                          "beforeAfterReversed": "model-connection-release-ab-reversed.json",
+                                          "officialCold": "model-connection-official-cold.json",
+                                          "teamWorkflow": "team-workflow-package-proof.json",
+                                          "officialReadChain": "r56-final-official-read-chain.json",
+                                          "officialHtml": "r56-final-official-html.json",
+                                          "officialStdio": "r56-final-official-stdio.json",
+                                          "officialImage": "r56-final-official-image.json"
+                                        },
+                                        "previousArtifact": {
+                                          "sha256": "9DF138F30463773F8A7BBD106393EB57E0B4A60CBB9C95E02C8AF7E53DCB3ADB",
+                                          "cliSha256": "966B4510A19C1A6CC9CA9E12B61DE4368E56DC32C25F0B34E15E43843649D73F",
+                                          "archiveBytes": 11248607,
+                                          "preservedAt": "target/performance/dshr-before-model-connection.zip",
+                                          "verification": {
+                                            "archiveEntries": [
+                                              "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                              "dshr-rg.exe",
+                                              "dshr.exe",
+                                              "IMAGE-CODECS-LICENSES.txt",
+                                              "JSDIFF-LICENSE.txt",
+                                              "README.md",
+                                              "RIPGREP-LICENSE.txt",
+                                              "RUST-THIRD-PARTY-NOTICES.txt",
+                                              "try.ps1",
+                                              "WEB-MARKDOWN-LICENSE.txt"
+                                            ],
+                                            "archiveBytes": 11248607,
+                                            "nativeOfflineWithEmptyPath": true,
+                                            "mixedOffline": true,
+                                            "workspaceTests": true,
+                                            "allTargetClippy": true,
+                                            "webMarkdownNative": "web-markdown-native-package-proof.json",
+                                            "webMarkdownFallback": "web-markdown-mixed-package-proof.json",
+                                            "webMarkdownHttp": "web-markdown-http-regression.json",
+                                            "webMarkdownOracle": "web-markdown-oracle-proof.json",
+                                            "webMarkdownBeforeAfter": "web-markdown-package-ab.json",
+                                            "webMarkdownBeforeAfterReversed": "web-markdown-package-ab-reversed.json",
+                                            "webMarkdownOfficial": "web-markdown-official-ab.json",
+                                            "webMarkdownNonHtmlRetest": "web-markdown-non-html-ab.json",
+                                            "managementProfile": "r55-management-profile-proof.json"
+                                          },
+                                          "previousArtifact": {
+                                            "sha256": "FB2C468D0A87E92EA3046BCAE7EB94BC13D9B4A2EAC3ACE740A77BA31085F8F1",
+                                            "cliSha256": "E45C0221FEC655296D3C31DD41B302EF71DBB1194836C223CC9BD011DFAAA9A6",
+                                            "archiveBytes": 10992343,
+                                            "preservedAt": "target/performance/dshr-before-web-markdown.zip",
+                                            "verification": {
+                                              "archiveEntries": [
+                                                "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                "dshr-rg.exe",
+                                                "dshr.exe",
+                                                "IMAGE-CODECS-LICENSES.txt",
+                                                "JSDIFF-LICENSE.txt",
+                                                "README.md",
+                                                "RIPGREP-LICENSE.txt",
+                                                "RUST-THIRD-PARTY-NOTICES.txt",
+                                                "try.ps1"
+                                              ],
+                                              "archiveBytes": 10992343,
+                                              "nativeOfflineWithEmptyPath": true,
+                                              "mixedOffline": true,
+                                              "workspaceTests": true,
+                                              "allTargetClippy": true,
+                                              "mcpStdioDefault": "mcp-stdio-auto-package-proof.json",
+                                              "mcpStdioExplicitRegression": "mcp-stdio-auto-explicit-regression.json",
+                                              "mcpHttpRegression": "mcp-stdio-auto-http-regression.json",
+                                              "mcpOriginalRegression": "mcp-stdio-auto-original-regression.json",
+                                              "mcpStdioSameCli": "mcp-stdio-auto-package-ab.json",
+                                              "mcpStdioSameCliReversed": "mcp-stdio-auto-package-ab-reversed.json",
+                                              "mcpStdioOfficial": "mcp-stdio-auto-official-ab.json",
+                                              "windowsShellAvailability": "windows-shell-availability-package-proof.json",
+                                              "mixedToolBaseline": "r54-mixed-tool-baseline.json",
+                                              "officialColdBaseline": "r54-official-cold.json",
+                                              "officialReadChainBaseline": "r54-official-read-chain.json",
+                                              "webHtmlOriginalParity": "r54-web-html-package-proof.json",
+                                              "webHttpRegression": "r54-web-http-regression.json",
+                                              "typertProfileInterop": "r54-typert-profile-package-proof.json"
+                                            },
+                                            "previousArtifact": {
+                                              "sha256": "6BAC693DD72C6125D89690A49C30DD89A63CA565068083D0610C1EEC7CD009FC",
+                                              "cliSha256": "97E0CD29F8ED712C393B72630AE4DDF932F2C4BCBE4E16B85F29BB55134CE4DB",
+                                              "archiveBytes": 10971785,
+                                              "preservedAt": "target/performance/dshr-before-mcp-stdio-auto.zip",
+                                              "verification": {
+                                                "archiveEntries": [
+                                                  "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                  "dshr-rg.exe",
+                                                  "dshr.exe",
+                                                  "IMAGE-CODECS-LICENSES.txt",
+                                                  "JSDIFF-LICENSE.txt",
+                                                  "README.md",
+                                                  "RIPGREP-LICENSE.txt",
+                                                  "RUST-THIRD-PARTY-NOTICES.txt",
+                                                  "try.ps1"
+                                                ],
+                                                "archiveBytes": 10971785,
+                                                "nativeOfflineWithEmptyPath": true,
+                                                "mixedOffline": true,
+                                                "workspaceTests": true,
+                                                "allTargetClippy": true,
+                                                "powershellForeground": "pwsh-deferred-package-proof.json",
+                                                "powershellJobs": "pwsh-deferred-jobs-regression.json",
+                                                "powershellBeforeAfter": "pwsh-deferred-package-ab.json",
+                                                "powershellBeforeAfterReversed": "pwsh-deferred-package-ab-reversed.json",
+                                                "powershellActivation": "pwsh-deferred-phases.json",
+                                                "powershellOfficial": "pwsh-deferred-official-ab.json"
+                                              },
+                                              "previousArtifact": {
+                                                "sha256": "F9ED49C7A98E783CECBAB7172EBAD391F1070145EC3446290C034531A5926B33",
+                                                "cliSha256": "3514D1F6BDDD0E2498487672AE4AC3515831C032382EFB5C2864575C63232BC8",
+                                                "archiveBytes": 10945965,
+                                                "preservedAt": "target/performance/dshr-before-pwsh-deferred.zip",
+                                                "verification": {
+                                                  "archiveEntries": [
+                                                    "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                    "dshr-rg.exe",
+                                                    "dshr.exe",
+                                                    "IMAGE-CODECS-LICENSES.txt",
+                                                    "JSDIFF-LICENSE.txt",
+                                                    "README.md",
+                                                    "RIPGREP-LICENSE.txt",
+                                                    "RUST-THIRD-PARTY-NOTICES.txt",
+                                                    "try.ps1"
+                                                  ],
+                                                  "archiveBytes": 10945965,
+                                                  "nativeOfflineWithEmptyPath": true,
+                                                  "mixedOffline": true,
+                                                  "workspaceTests": true,
+                                                  "allTargetClippy": true,
+                                                  "mcpNativeStdio": "mcp-stdio-package-proof.json",
+                                                  "mcpHttpRegression": "mcp-stdio-http-regression.json",
+                                                  "mcpOriginalRegression": "mcp-stdio-original-regression.json",
+                                                  "mcpStdioSameCli": "mcp-stdio-package-ab.json",
+                                                  "mcpStdioSameCliReversed": "mcp-stdio-package-ab-reversed.json",
+                                                  "mcpStdioOfficial": "mcp-stdio-official-ab.json"
+                                                },
+                                                "previousArtifact": {
+                                                  "sha256": "602BB17D3266D71C4FC4A9391261C96CD0C51AC5BFFF11A8E727AA2874A51532",
+                                                  "cliSha256": "D995525C3D3F3F710241EF01062D29E6E2C3B6E9B81369979B5AFA39CFFDBC1E",
+                                                  "archiveBytes": 10839083,
+                                                  "preservedAt": "target/performance/dshr-before-mcp-stdio.zip",
+                                                  "verification": {
+                                                    "archiveEntries": [
+                                                      "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                      "dshr-rg.exe",
+                                                      "dshr.exe",
+                                                      "IMAGE-CODECS-LICENSES.txt",
+                                                      "JSDIFF-LICENSE.txt",
+                                                      "README.md",
+                                                      "RIPGREP-LICENSE.txt",
+                                                      "RUST-THIRD-PARTY-NOTICES.txt",
+                                                      "try.ps1"
+                                                    ],
+                                                    "archiveBytes": 10839083,
+                                                    "nativeOfflineWithEmptyPath": true,
+                                                    "mixedOffline": true,
+                                                    "workspaceTests": true,
+                                                    "allTargetClippy": true,
+                                                    "previousPreviewLongReadChain": "request-buffer-package-ab.json",
+                                                    "previousPreviewLongReadChainReversed": "request-buffer-package-ab-reversed.json",
+                                                    "previousPreviewColdText": "request-buffer-cold-package-ab.json",
+                                                    "webDefaultRegression": "request-buffer-web-regression.json"
+                                                  },
+                                                  "previousArtifact": {
+                                                    "sha256": "12269B9008E4A63190811E89836816B0D4B2FD0EBA5814C34BDCB76722B72994",
+                                                    "cliSha256": "3CBBFEB9F1814DBDB63A5F1FA2C2F60DC6EC019BD79F8ED867C6642690750428",
+                                                    "archiveBytes": 10836543,
+                                                    "preservedAt": "target/performance/dshr-before-request-buffer.zip",
+                                                    "verification": {
+                                                      "archiveEntries": [
+                                                        "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                        "dshr-rg.exe",
+                                                        "dshr.exe",
+                                                        "IMAGE-CODECS-LICENSES.txt",
+                                                        "JSDIFF-LICENSE.txt",
+                                                        "README.md",
+                                                        "RIPGREP-LICENSE.txt",
+                                                        "RUST-THIRD-PARTY-NOTICES.txt",
+                                                        "try.ps1"
+                                                      ],
+                                                      "archiveBytes": 10836543,
+                                                      "webDefaultSelection": "web-default-proof.json",
+                                                      "webOriginalRegression": "web-default-original-regression.json",
+                                                      "webTimeout": "web-default-timeout.json",
+                                                      "previousPreviewWeb": "web-default-package-ab.json",
+                                                      "previousPreviewWebReversed": "web-default-package-ab-reversed.json",
+                                                      "officialColdText": "r50-official-cold.json",
+                                                      "officialContinuedReadChain": "r50-official-read-chain.json",
+                                                      "nativeOfflineWithEmptyPath": true,
+                                                      "mixedOffline": true,
+                                                      "workspaceTests": true,
+                                                      "allTargetClippy": true
+                                                    },
+                                                    "previousArtifact": {
+                                                      "sha256": "312C1F30F1E2E394C5F3C4C347E57A6AF4F4EBB164B41D91D9F668C0382D9D51",
+                                                      "cliSha256": "1D85D59A015C2278B388E83F2C6539705D1E38F535714B276C97578E4FBD5925",
+                                                      "archiveBytes": 10832555,
+                                                      "preservedAt": "target/performance/dshr-before-web-default.zip",
+                                                      "verification": {
+                                                        "archiveEntries": [
+                                                          "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                          "dshr-rg.exe",
+                                                          "dshr.exe",
+                                                          "IMAGE-CODECS-LICENSES.txt",
+                                                          "JSDIFF-LICENSE.txt",
+                                                          "README.md",
+                                                          "RIPGREP-LICENSE.txt",
+                                                          "RUST-THIRD-PARTY-NOTICES.txt",
+                                                          "try.ps1"
+                                                        ],
+                                                        "archiveBytes": 10832555,
+                                                        "profilePluginManager": "plugin-manager-package-proof.json",
+                                                        "profileSettingsRegression": "plugin-manager-settings-regression.json",
+                                                        "previousPreviewColdText": "plugin-manager-cold-ab.json",
+                                                        "previousPreviewLongReadChain": "plugin-manager-read-chain-ab.json",
+                                                        "nativeOfflineWithEmptyPath": true,
+                                                        "mixedOffline": true,
+                                                        "workspaceTests": true,
+                                                        "allTargetClippy": true
+                                                      },
+                                                      "previousArtifact": {
+                                                        "sha256": "6363CB3AE6E9CF22551E8B18FCEE84BC3E823E44FCBE931747F8F4A6A3C3D2A5",
+                                                        "cliSha256": "07E41037D8B480EAC63C8D737D92F61FA94190947D9DC189BE99E18D0F0F8DE3",
+                                                        "archiveBytes": 10831923,
+                                                        "preservedAt": "target/performance/dshr-before-plugin-manager.zip",
+                                                        "verification": {
+                                                          "archiveEntries": [
+                                                            "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                            "dshr-rg.exe",
+                                                            "dshr.exe",
+                                                            "IMAGE-CODECS-LICENSES.txt",
+                                                            "JSDIFF-LICENSE.txt",
+                                                            "README.md",
+                                                            "RIPGREP-LICENSE.txt",
+                                                            "RUST-THIRD-PARTY-NOTICES.txt",
+                                                            "try.ps1"
+                                                          ],
+                                                          "archiveBytes": 10831923,
+                                                          "mcpDefault": "mcp-default-package-proof.json",
+                                                          "previousPreviewMcp": "mcp-default-package-ab.json",
+                                                          "previousPreviewMcpReverse": "mcp-default-package-ab-reversed.json",
+                                                          "officialMcp": "mcp-default-official-ab.json",
+                                                          "nativeOfflineWithEmptyPath": true,
+                                                          "mixedOffline": true,
+                                                          "workspaceTests": true,
+                                                          "allTargetClippy": true,
+                                                          "coreBenchmarks": {
+                                                            "officialColdText": "mcp-default-stock-text.json",
+                                                            "officialLongReadChain": "mcp-default-stock-read-chain.json",
+                                                            "readChainPhaseControl": "mcp-default-read-chain-phases.json",
+                                                            "officialReadImage": "mcp-default-read-image-package-proof.json",
+                                                            "scriptedWriterPhases": "mcp-default-writer-phases.json"
+                                                          }
+                                                        },
+                                                        "previousArtifact": {
+                                                          "sha256": "FDE16008ACC7CC7C5D3A56EC46DAE0CE3583C8ED12E71BA97760CF83DC6583A7",
+                                                          "cliSha256": "7FE95B8B93F3DA7CD5FAADAB7D788DB5AAA37F796A11042D3F10DF5954D16EF3",
+                                                          "archiveBytes": 10788455,
+                                                          "preservedAt": "target/performance/dshr-before-mcp-default.zip",
+                                                          "verification": {
+                                                            "archiveEntries": [
+                                                              "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                              "dshr-rg.exe",
+                                                              "dshr.exe",
+                                                              "IMAGE-CODECS-LICENSES.txt",
+                                                              "JSDIFF-LICENSE.txt",
+                                                              "README.md",
+                                                              "RIPGREP-LICENSE.txt",
+                                                              "RUST-THIRD-PARTY-NOTICES.txt",
+                                                              "try.ps1"
+                                                            ],
+                                                            "archiveBytes": 10788455,
+                                                            "settingsProfile": "settings-profile-package-proof.json",
+                                                            "nativeOfflineWithEmptyPath": true,
+                                                            "mixedOffline": true,
+                                                            "workspaceTests": true,
+                                                            "allTargetClippy": true
+                                                          },
+                                                          "previousArtifact": {
+                                                            "sha256": "B893DD9FE7059D0999810A943022030A36DB2CF9240BD6C4203F78E9253E0D06",
+                                                            "cliSha256": "2EB411ADA23A18B954D40D9C8C3E9B6D46352FED7C71CF66F81B2935FDC66435",
+                                                            "archiveBytes": 10767588,
+                                                            "preservedAt": "target/performance/dshr-before-settings-profile.zip",
+                                                            "verification": {
+                                                              "archiveEntries": [
+                                                                "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                "dshr-rg.exe",
+                                                                "dshr.exe",
+                                                                "IMAGE-CODECS-LICENSES.txt",
+                                                                "JSDIFF-LICENSE.txt",
+                                                                "README.md",
+                                                                "RIPGREP-LICENSE.txt",
+                                                                "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                "try.ps1"
+                                                              ],
+                                                              "archiveBytes": 10767588,
+                                                              "feedbackTelemetry": "feedback-telemetry-opt-out-package-proof.json",
+                                                              "feedbackCommandRegression": "feedback-telemetry-opt-out-command-regression.json",
+                                                              "goalCommandRegression": "feedback-telemetry-opt-out-goal-regression.json",
+                                                              "nativeOfflineWithEmptyPath": true,
+                                                              "mixedOffline": true,
+                                                              "workspaceTests": true,
+                                                              "allTargetClippy": true,
+                                                              "previousPreviewColdText": "feedback-telemetry-opt-out-default-text-ab.json",
+                                                              "previousPreviewLongReadChain": "feedback-telemetry-opt-out-default-read-chain-ab.json",
+                                                              "officialColdText": "feedback-telemetry-opt-out-stock-text-ab.json",
+                                                              "officialLongReadChain": "feedback-telemetry-opt-out-stock-read-chain-ab.json",
+                                                              "reversedPreviousPreviewColdText": "feedback-telemetry-opt-out-default-text-ab-reversed.json"
+                                                            },
+                                                            "previousArtifact": {
+                                                              "sha256": "94DE08980BDCF756D9ECDF85210D2C10F0AFC156FC05E1C06F89F35B7E428179",
+                                                              "cliSha256": "0107E270ABFD9CA9968DF4C87A7C7203D51C6E8941B4D245A8135F354887BE8A",
+                                                              "archiveBytes": 10732635,
+                                                              "preservedAt": "target/performance/dshr-before-feedback-telemetry.zip",
+                                                              "verification": {
+                                                                "archiveEntries": [
+                                                                  "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                  "dshr-rg.exe",
+                                                                  "dshr.exe",
+                                                                  "IMAGE-CODECS-LICENSES.txt",
+                                                                  "JSDIFF-LICENSE.txt",
+                                                                  "README.md",
+                                                                  "RIPGREP-LICENSE.txt",
+                                                                  "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                  "try.ps1"
+                                                                ],
+                                                                "archiveBytes": 10732635,
+                                                                "mcpProfileSelection": "mcp-profile-package-proof.json",
+                                                                "officialMcpRegression": "mcp-profile-original-regression.json",
+                                                                "mcpSameCliComparison": "mcp-profile-package-ab.json",
+                                                                "mcpSameCliComparisonReversed": "mcp-profile-package-ab-reversed.json",
+                                                                "nativeOfflineWithEmptyPath": true,
+                                                                "mixedOffline": true,
+                                                                "workspaceTests": true,
+                                                                "allTargetClippy": true,
+                                                                "officialMcpComparison": "mcp-profile-stock-ab.json"
+                                                              },
+                                                              "previousArtifact": {
+                                                                "sha256": "FF59276B429AB5F6E4B8CE4FF484CCAE181451B2DC761054A3D8082E1F171220",
+                                                                "cliSha256": "7A55D46F2568DE1D55B4A2ABC00079958304DC43398631154F8E4CDF46D56B31",
+                                                                "archiveBytes": 10730421,
+                                                                "preservedAt": "target/performance/dshr-before-mcp-profile.zip",
+                                                                "verification": {
+                                                                  "archiveEntries": [
+                                                                    "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                    "dshr-rg.exe",
+                                                                    "dshr.exe",
+                                                                    "IMAGE-CODECS-LICENSES.txt",
+                                                                    "JSDIFF-LICENSE.txt",
+                                                                    "README.md",
+                                                                    "RIPGREP-LICENSE.txt",
+                                                                    "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                    "try.ps1"
+                                                                  ],
+                                                                  "archiveBytes": 10730421,
+                                                                  "forkOfficialComparison": "subagent-fork-package-ab.json",
+                                                                  "spawnRegression": "subagent-fork-spawn-regression.json",
+                                                                  "inboxRegression": "subagent-fork-resume-regression.json",
+                                                                  "previousPreviewColdText": "subagent-fork-default-text-ab.json",
+                                                                  "previousPreviewLongReadChain": "subagent-fork-default-read-chain-ab.json",
+                                                                  "reversedPreviousPreviewColdText": "subagent-fork-default-text-ab-reversed.json",
+                                                                  "reversedPreviousPreviewLongReadChain": "subagent-fork-default-read-chain-ab-reversed.json",
+                                                                  "nativeOfflineWithEmptyPath": true,
+                                                                  "mixedOffline": true,
+                                                                  "workspaceTests": true,
+                                                                  "allTargetClippy": true,
+                                                                  "liveFork": "subagent-fork-live.json"
+                                                                },
+                                                                "previousArtifact": {
+                                                                  "sha256": "8C8A41B984B670867786869ABF320F61C19118B69372670E1E0A2AD7BC5BF409",
+                                                                  "cliSha256": "126CCA68432979DB3C34BB88EB0118D4556FB21B5FFAE2E9F917D16EE1D11625",
+                                                                  "archiveBytes": 10729244,
+                                                                  "preservedAt": "target/performance/dshr-before-subagent-fork.zip",
+                                                                  "verification": {
+                                                                    "archiveEntries": [
+                                                                      "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                      "dshr-rg.exe",
+                                                                      "dshr.exe",
+                                                                      "IMAGE-CODECS-LICENSES.txt",
+                                                                      "JSDIFF-LICENSE.txt",
+                                                                      "README.md",
+                                                                      "RIPGREP-LICENSE.txt",
+                                                                      "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                      "try.ps1"
+                                                                    ],
+                                                                    "archiveBytes": 10729244,
+                                                                    "filesystemObservation": "fs-observation-package-proof.json",
+                                                                    "nativeMutation": "fs-observation-mutation-rust.json",
+                                                                    "originalMutation": "fs-observation-mutation-dsh.json",
+                                                                    "image": "fs-observation-image-regression.json",
+                                                                    "sessionUpload": "fs-observation-upload-regression.json",
+                                                                    "previousPreviewColdText": "fs-observation-package-text-ab.json",
+                                                                    "previousPreviewLongReadChain": "fs-observation-package-read-chain-ab.json",
+                                                                    "reversedPreviousPreviewColdText": "fs-observation-package-text-ab-reversed.json",
+                                                                    "reversedPreviousPreviewLongReadChain": "fs-observation-package-read-chain-ab-reversed.json",
+                                                                    "nativeOfflineWithEmptyPath": true,
+                                                                    "mixedOffline": true,
+                                                                    "workspaceTests": true,
+                                                                    "allTargetClippy": true,
+                                                                    "officialColdText": "shipped-fs-observation-stock-text.json",
+                                                                    "officialLongReadChain": "shipped-fs-observation-stock-read-chain.json"
+                                                                  },
+                                                                  "previousArtifact": {
+                                                                    "sha256": "E3932D30A31845E292914DE20E9DFAB7D705D2646BAC1683CB0AC53B7283D31D",
+                                                                    "cliSha256": "7DDA0CBFEF4A4335E88E532F3D5E411C45F21D9283CCF6207D677E6ED4F1B890",
+                                                                    "archiveBytes": 10714464,
+                                                                    "preservedAt": "target/performance/dshr-before-fs-observation.zip",
+                                                                    "verification": {
+                                                                      "archiveEntries": [
+                                                                        "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                        "dshr-rg.exe",
+                                                                        "dshr.exe",
+                                                                        "IMAGE-CODECS-LICENSES.txt",
+                                                                        "JSDIFF-LICENSE.txt",
+                                                                        "README.md",
+                                                                        "RIPGREP-LICENSE.txt",
+                                                                        "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                        "try.ps1"
+                                                                      ],
+                                                                      "archiveBytes": 10714464,
+                                                                      "sessionUploadOptIn": "session-upload-package-proof.json",
+                                                                      "planMode": "session-upload-plan-regression.json",
+                                                                      "headless": "session-upload-headless-regression.json",
+                                                                      "compaction": "session-upload-compaction-regression.json",
+                                                                      "title": "session-upload-title-regression.json",
+                                                                      "previousPreviewColdText": "session-upload-package-text-ab.json",
+                                                                      "previousPreviewLongReadChain": "session-upload-package-read-chain-ab.json",
+                                                                      "nativeOfflineWithEmptyPath": true,
+                                                                      "mixedOffline": true,
+                                                                      "workspaceTests": true,
+                                                                      "allTargetClippy": true,
+                                                                      "officialColdText": "shipped-session-upload-stock-text.json",
+                                                                      "officialLongReadChain": "shipped-session-upload-stock-read-chain.json"
+                                                                    },
+                                                                    "previousArtifact": {
+                                                                      "sha256": "29832C253018777A0344205ABFBC5316FDF6593A69E7E39EBB59C10EEDE87058",
+                                                                      "cliSha256": "46165574EA34EE35C681316D976D6B4F8B46203CBFB9E578AFC1D7BF3ADD3B8E",
+                                                                      "archiveBytes": 10703170,
+                                                                      "preservedAt": "target/performance/dshr-before-session-upload.zip",
+                                                                      "verification": {
+                                                                        "archiveEntries": [
+                                                                          "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                          "dshr-rg.exe",
+                                                                          "dshr.exe",
+                                                                          "IMAGE-CODECS-LICENSES.txt",
+                                                                          "JSDIFF-LICENSE.txt",
+                                                                          "README.md",
+                                                                          "RIPGREP-LICENSE.txt",
+                                                                          "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                          "try.ps1"
+                                                                        ],
+                                                                        "archiveBytes": 10703170,
+                                                                        "nativeOfflineWithEmptyPath": true,
+                                                                        "mixedOffline": true,
+                                                                        "planMode": "plan-mode-package-proof.json",
+                                                                        "goalCommand": "plan-mode-goal-regression.json",
+                                                                        "feedbackCommand": "plan-mode-feedback-regression.json",
+                                                                        "headless": "plan-mode-headless-regression.json",
+                                                                        "goalRuntime": "plan-mode-goal-round-regression.json",
+                                                                        "previousPreviewColdText": "plan-mode-release-text-ab.json",
+                                                                        "previousPreviewLongResume": "plan-mode-release-resume-ab.json",
+                                                                        "reversedPreviousPreviewColdText": "plan-mode-release-text-ab-reversed.json",
+                                                                        "reversedPreviousPreviewLongResume": "plan-mode-release-resume-ab-reversed.json",
+                                                                        "nativeWebRegression": "plan-mode-web-regression.json",
+                                                                        "nativeMcpRegression": "plan-mode-mcp-regression.json",
+                                                                        "workspaceTests": true,
+                                                                        "allTargetClippy": true,
+                                                                        "nodeBridgeTests": true,
+                                                                        "officialColdText": "shipped-plan-mode-stock-text.json",
+                                                                        "officialLongReadChain": "shipped-plan-mode-stock-read-chain.json",
+                                                                        "officialRequestMetadataComparison": "shipped-plan-mode-metadata-ab.json"
+                                                                      },
+                                                                      "previousArtifact": {
+                                                                        "sha256": "00D685B663AC0C6074AE924614C9764E833DDE34F3C75CED061D3C4F0F2F3DCE",
+                                                                        "cliSha256": "F9DA65A800660E14763BDC879C4F79D97B8243052596A3FA7349EFC9E00775BB",
+                                                                        "preservedAt": "target/performance/dshr-before-plan-mode.zip",
+                                                                        "archiveBytes": 10693698,
+                                                                        "verification": {
+                                                                          "archiveEntries": [
+                                                                            "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                            "dshr-rg.exe",
+                                                                            "dshr.exe",
+                                                                            "IMAGE-CODECS-LICENSES.txt",
+                                                                            "JSDIFF-LICENSE.txt",
+                                                                            "README.md",
+                                                                            "RIPGREP-LICENSE.txt",
+                                                                            "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                            "try.ps1"
+                                                                          ],
+                                                                          "archiveBytes": 10693698,
+                                                                          "nativeOfflineWithEmptyPath": true,
+                                                                          "mixedOffline": true,
+                                                                          "nativeWebOptIn": "web-native-package-proof.json",
+                                                                          "nativeWebDeadline": "web-native-timeout-proof.json",
+                                                                          "originalWebRegression": "web-native-original-regression.json",
+                                                                          "nativeMcpOptIn": "web-native-mcp-regression.json",
+                                                                          "originalMcpRegression": "web-native-mcp-original-regression.json",
+                                                                          "goalRegression": "web-native-goal-regression.json",
+                                                                          "sameBinaryWebBackendPerformance": "web-native-package-ab.json",
+                                                                          "reversedWebPerformance": "web-native-package-ab-reversed.json",
+                                                                          "samePackageColdTextAgainstOfficialHeadless": "web-native-stock-headless-ab.json",
+                                                                          "samePackageContinuedReadAgainstOfficialHeadless": "current-release-32-read-stock-headless-ab.json",
+                                                                          "sameBinaryContinuedReadBackends": "current-release-hot-dispatch.json",
+                                                                          "liveFlashDelegatedFileRead": "current-release-subagent-live.json",
+                                                                          "publicHttpsWebBackendSmoke": "current-release-web-https-smoke.json",
+                                                                          "workspaceTests": true,
+                                                                          "allTargetClippy": true
+                                                                        },
+                                                                        "previousArtifact": {
+                                                                          "sha256": "45D7003E6DB21DD47A151116A0BCEA4F095CA514EEA9F09FE5A51B8EAF8DB5D2",
+                                                                          "cliSha256": "EBC02A5F87D916B85BE5A54D0966DB16EAE82DBD960800496410B6B59D43F416",
+                                                                          "preservedAt": "target/performance/dshr-before-web-native.zip",
+                                                                          "archiveBytes": 10361340,
+                                                                          "verification": {
+                                                                            "archiveEntries": [
+                                                                              "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                              "dshr-rg.exe",
+                                                                              "dshr.exe",
+                                                                              "IMAGE-CODECS-LICENSES.txt",
+                                                                              "JSDIFF-LICENSE.txt",
+                                                                              "README.md",
+                                                                              "RIPGREP-LICENSE.txt",
+                                                                              "RUST-THIRD-PARTY-NOTICES.txt",
+                                                                              "try.ps1"
+                                                                            ],
+                                                                            "archiveBytes": 10361340,
+                                                                            "nativeOfflineWithEmptyPath": true,
+                                                                            "mixedOffline": true,
+                                                                            "nativeMcpOptIn": "mcp-native-package-proof.json",
+                                                                            "originalMcpFallback": "mcp-native-original-regression.json",
+                                                                            "webRegression": "mcp-native-web-regression.json",
+                                                                            "webHttpContract": "web-http-contract.json",
+                                                                            "goalRegression": "mcp-native-goal-regression.json",
+                                                                            "nativeMcpPerformanceAgainstPrevious": "mcp-native-package-ab.json",
+                                                                            "reversedMcpPerformance": {
+                                                                              "report": "mcp-native-package-ab-reversed.json",
+                                                                              "testedBinaryField": "controlCliSha256"
+                                                                            },
+                                                                            "sameBinaryMcpBackendPerformance": "mcp-native-same-cli-ab.json",
+                                                                            "samePackageColdTextAgainstOfficialHeadless": "mcp-native-stock-headless-ab.json",
+                                                                            "workspaceTests": true,
+                                                                            "allTargetClippy": true
+                                                                          },
+                                                                          "previousArtifact": {
+                                                                            "sha256": "5D056504A568C069104A98CE618134D4F1177C44F94A0732098A922CECFA2F26",
+                                                                            "cliSha256": "9A9E03DFB8BDA7EA2071AFBAE5F112C2844C1B6135E7F73606009CC10B5CA29A",
+                                                                            "preservedAt": "target/performance/dshr-before-mcp-native.zip",
+                                                                            "archiveBytes": 5895793,
+                                                                            "verification": {
+                                                                              "archiveEntries": [
+                                                                                "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                                "dshr-rg.exe",
+                                                                                "dshr.exe",
+                                                                                "IMAGE-CODECS-LICENSES.txt",
+                                                                                "JSDIFF-LICENSE.txt",
+                                                                                "README.md",
+                                                                                "RIPGREP-LICENSE.txt",
+                                                                                "try.ps1"
+                                                                              ],
+                                                                              "nativeOfflineWithEmptyPath": true,
+                                                                              "mixedOffline": true,
+                                                                              "originalWebResultsAndCancellation": "http-web-deferred-regression.json",
+                                                                              "mcpRegression": "http-web-deferred-mcp-regression.json",
+                                                                              "nativeGoalRegression": "http-web-deferred-goal-regression.json",
+                                                                              "deferredWebSharesMcpWorker": "http-web-deferred-mixed-proof.json",
+                                                                              "nodePathCostsOnPreviousPreview": "mixed-tool-costs-stock-dshr.json",
+                                                                              "deferredWebColdStartup": "http-web-deferred-ab.json",
+                                                                              "reversedWebColdStartup": {
+                                                                                "report": "http-web-deferred-ab-reversed.json",
+                                                                                "testedBinaryField": "controlCliSha256"
+                                                                              },
+                                                                              "workspaceTests": true,
+                                                                              "allTargetClippy": true
+                                                                            },
+                                                                            "previousArtifact": {
+                                                                              "sha256": "DA91715A2590931DBD013857151F34FCCFAC68DA70EB0EB06169C6333ADC5ED1",
+                                                                              "cliSha256": "F617108CAE260E5964FC0998A105FD37334133B57D71ECF40DD217EC0865674E",
+                                                                              "preservedAt": "target/performance/dshr-before-http-web-deferred.zip",
+                                                                              "verification": {
+                                                                                "archiveEntries": [
+                                                                                  "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                                  "dshr-rg.exe",
+                                                                                  "dshr.exe",
+                                                                                  "IMAGE-CODECS-LICENSES.txt",
+                                                                                  "JSDIFF-LICENSE.txt",
+                                                                                  "README.md",
+                                                                                  "RIPGREP-LICENSE.txt",
+                                                                                  "try.ps1"
+                                                                                ],
+                                                                                "nativeOfflineWithEmptyPath": true,
+                                                                                "mixedOffline": true,
+                                                                                "originalGoalCommandCompatibility": "goal-runtime-command-regression.json",
+                                                                                "originalGoalRoundCompatibility": "goal-runtime-stock-regression.json",
+                                                                                "rustGoalRoundCompatibility": "goal-round-rust-package-proof.json",
+                                                                                "verifiedDeepSeekFlashRound": "goal-runtime-live.json",
+                                                                                "longHistoryAgainstPreviousPreview": "goal-runtime-text-package-ab.json",
+                                                                                "reversedLongHistoryControl": {
+                                                                                  "report": "goal-runtime-text-package-ab-reversed.json",
+                                                                                  "testedBinaryField": "controlCliSha256"
+                                                                                },
+                                                                                "workspaceTests": true,
+                                                                                "allTargetClippy": true,
+                                                                                "stockColdStartBenchmark": "goal-runtime-stock-headless-ab.json"
+                                                                              },
+                                                                              "previousArtifact": {
+                                                                                "sha256": "DE2BC1C22FF5E10AEF3895C0B97AAE116ECDEE7923EA53F1239C0E350162B02F",
+                                                                                "cliSha256": "55008DACC6A622C2AD77A3427ACEE8F773932E81D87185B61D59B073BF656164",
+                                                                                "preservedAt": "target/performance/dshr-before-goal-runtime.zip",
+                                                                                "verification": {
+                                                                                  "archiveEntries": [
+                                                                                    "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                                    "dshr-rg.exe",
+                                                                                    "dshr.exe",
+                                                                                    "IMAGE-CODECS-LICENSES.txt",
+                                                                                    "JSDIFF-LICENSE.txt",
+                                                                                    "README.md",
+                                                                                    "RIPGREP-LICENSE.txt",
+                                                                                    "try.ps1"
+                                                                                  ],
+                                                                                  "nativeOfflineWithEmptyPath": true,
+                                                                                  "mixedOffline": true,
+                                                                                  "originalGoalCommandCompatibility": "goal-command-package-proof.json",
+                                                                                  "adoptsOriginalGoalRounds": "goal-round-stock-package-proof.json",
+                                                                                  "stockFeedbackCommandAndHeadlessSlashInput": "goal-command-feedback-regression.json",
+                                                                                  "longHistoryAgainstPreviousPreview": "goal-command-text-package-ab.json",
+                                                                                  "reversedLongHistoryControl": {
+                                                                                    "evidence": "goal-command-text-package-ab-reversed.json",
+                                                                                    "mediansMs": {
+                                                                                      "control": 657.123599999999,
+                                                                                      "rust": 713.2629000000015,
+                                                                                      "controlFirstStdout": 640.7540999999983,
+                                                                                      "rustFirstStdout": 687.6923000000024,
+                                                                                      "controlToolRoundTrip": 328.03889999999956,
+                                                                                      "rustToolRoundTrip": 411.20870000000286,
+                                                                                      "controlFirstToolEvent": 266,
+                                                                                      "rustFirstToolEvent": 286,
+                                                                                      "controlFirstToolCall": 3,
+                                                                                      "rustFirstToolCall": 2,
+                                                                                      "controlFirstRequest": 221.47759999999835,
+                                                                                      "rustFirstRequest": 240.29209999999875
+                                                                                    },
+                                                                                    "p95Ms": {
+                                                                                      "control": 868.0290999999997,
+                                                                                      "rust": 1266.8984999999957,
+                                                                                      "controlFirstStdout": 838.7443000000003,
+                                                                                      "rustFirstStdout": 1245.6777999999977,
+                                                                                      "controlToolRoundTrip": 578.9905999999974,
+                                                                                      "rustToolRoundTrip": 1011.6865000000034,
+                                                                                      "controlFirstToolEvent": 377,
+                                                                                      "rustFirstToolEvent": 399,
+                                                                                      "controlFirstToolCall": 4,
+                                                                                      "rustFirstToolCall": 7,
+                                                                                      "controlFirstRequest": 310.3506000000016,
+                                                                                      "rustFirstRequest": 302.3868000000002
+                                                                                    }
+                                                                                  },
+                                                                                  "workspaceTests": true,
+                                                                                  "allTargetClippy": true
+                                                                                },
+                                                                                "previousArtifact": {
+                                                                                  "sha256": "243776F6B7A4D1F65471360F339A9345E2EE73E25673AB5CB7E6D2DB14CD8792",
+                                                                                  "cliSha256": "00E4D5300C44116F8031A5A1F7BA096F5FDD63E1F6B38AB57A9CCD58FAEE3DC5",
+                                                                                  "preservedAt": "target/performance/dshr-before-goal-command.zip",
+                                                                                  "verification": {
+                                                                                    "archiveEntries": [
+                                                                                      "DSH-CODE-LANGUAGE-LICENSE.txt",
+                                                                                      "dshr-rg.exe",
+                                                                                      "dshr.exe",
+                                                                                      "IMAGE-CODECS-LICENSES.txt",
+                                                                                      "JSDIFF-LICENSE.txt",
+                                                                                      "README.md",
+                                                                                      "RIPGREP-LICENSE.txt",
+                                                                                      "try.ps1"
+                                                                                    ],
+                                                                                    "nativeOfflineWithEmptyPath": true,
+                                                                                    "mixedOffline": true,
+                                                                                    "commandInterop": "feedback-command-package-proof.json",
+                                                                                    "stockColdStartBenchmark": "feedback-command-stock-headless-ab.json",
+                                                                                    "longHistoryAgainstPreviousPreview": "feedback-command-text-package-ab.json",
+                                                                                    "reversedLongHistoryControl": "feedback-command-text-package-ab-reversed.json",
+                                                                                    "source": "../../m0.md"
+                                                                                  },
+                                                                                  "previousArtifact": {
+                                                                                    "sha256": "ED39399D453F86D650970CCE999BFB72F8CDF46DCD6AD42B0C6D8E225BD7A24D",
+                                                                                    "cliSha256": "59CAE32CC63E405621BCDCD42E4306DEA8C7B520075353D74264BA665921388F",
+                                                                                    "preservedAt": "target/performance/dshr-before-feedback-command.zip",
+                                                                                    "source": "../../m0.md"
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "r75ArtifactVerification": {
+    "archiveEntries": [
+      "DSH-CODE-LANGUAGE-LICENSE.txt",
+      "dshr-rg.exe",
+      "dshr.exe",
+      "IMAGE-CODECS-LICENSES.txt",
+      "JSDIFF-LICENSE.txt",
+      "README.md",
+      "RIPGREP-LICENSE.txt",
+      "RUST-THIRD-PARTY-NOTICES.txt",
+      "try.ps1",
+      "WEB-MARKDOWN-LICENSE.txt"
+    ],
+    "archiveBytes": 11571821,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "webTableOracle": "r75-web-table-oracle-proof.json",
+    "webTableBehavior": "r75-web-tables-package-proof.json",
+    "webFallback": "r75-web-html-fallback-regression.json",
+    "webAuto": "r75-web-auto-regression.json",
+    "webTableMixed": "r75-web-table-mixed-ab.json",
+    "webTableOfficial": "r75-web-table-official-ab.json",
+    "webPlainReversed": "r75-web-table-plain-reversed.json",
+    "longHistoryOfficial": "r75-read-chain-official.json",
+    "longHistoryPhases": "r75-read-chain-phases.json",
+    "liveTextResume": "r75-preview-text-live.json",
+    "coldOfficial": "r75-cold-official.json",
+    "profileComposition": "r75-profile-interop.json",
+    "originalToolChain": "r75-tool-chain-interop.json"
+  },
+  "r76ArtifactVerification": {
+    "release": "R-76",
+    "archiveBytes": 11614142,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "piAiCliAndOfficial": "r76-pi-ai-package.json",
+    "piAiRunEntry": "r76-pi-ai-run-entry.json",
+    "nativeDeepSeekParity": "r76-native-parity.json",
+    "liveTextResume": "r76-preview-text-live.json",
+    "rollback": {
+      "release": "R-75",
+      "archive": "dshr-before-pi-ai.zip",
+      "sha256": "6F4CAE8E68BD6C8FFEEEED876FEB807D673D0EDB8002148CBC8F9E803E70A83A"
+    }
+  },
+  "r77ArtifactVerification": {
+    "release": "R-77",
+    "archiveBytes": 11630260,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "deepSeekAccountCli": "r77-account-package.json",
+    "deepSeekAccountInitializedProfile": "r77-account-initialized.json",
+    "piAiRegression": "r77-pi-ai-regression.json",
+    "nativeDeepSeekParity": "r77-native-parity.json",
+    "liveTextResume": "r77-preview-text-live.json",
+    "rollback": {
+      "release": "R-76",
+      "archive": "dshr-before-account-cli.zip",
+      "sha256": "D337E58A082CAB24D2772D2F33504AFE0A9E4F79CAD677ADF1C62DDCBD0D735B"
+    }
+  },
+  "r78ArtifactVerification": {
+    "release": "R-78",
+    "archiveBytes": 11618132,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "pluginManagerModelDispatch": "r78-plugin-manager-package.json",
+    "pluginManagerAdminRegression": "r78-plugin-manager-admin.json",
+    "nativeDeepSeekParity": "r78-native-parity.json",
+    "nativeDeepSeekParityReversed": "r78-native-parity-reversed.json",
+    "liveTextResume": "r78-preview-text-live.json",
+    "rollback": {
+      "release": "R-77",
+      "archive": "dshr-before-management-tool.zip",
+      "sha256": "C22F03EEA11660BD752F660FB16AC205BA44F6480272E6755EDD1E033B269784"
+    }
+  },
+  "r79ArtifactVerification": {
+    "release": "R-79",
+    "archiveBytes": 11622231,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "pluginManagerPackageLifecycle": "r79-plugin-lifecycle-package.json",
+    "foregroundPowerShellWrites": "r79-pwsh-write-official-ab.json",
+    "liveTextResume": "r79-preview-text-live.json",
+    "rollback": {
+      "release": "R-78",
+      "archive": "dshr-before-plugin-lifecycle.zip",
+      "sha256": "1754CB3AA66AEDD02E58F8748997728E135EBEF45F277086BBD3C62119C30F40"
+    }
+  },
+  "currentArtifactVerification": {
+    "release": "R-83",
+    "milestone": "M0",
+    "archiveBytes": 11760306,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "lockedInventory": "r83-m0-inventory-audit.json",
+    "profileComposition": "r83-m0-profile.json",
+    "coreRunAndRecovery": "r83-m0-core.json",
+    "originalPluginLifecycle": "r83-m0-plugin-host.json",
+    "originalToolChain": "r83-m0-tool-chain.json",
+    "persistenceFallback": "r83-m0-session-profile.json",
+    "permissionPresets": "r83-m0-permission.json",
+    "permissionApproval": "r83-m0-approval.json",
+    "coldOfficial": "r83-m0-cold-official.json",
+    "longHistoryOfficial": "r83-m0-read-chain-official.json",
+    "complexTableOracle": "r83-web-complex-oracle-proof.json",
+    "complexTableBehavior": "r83-web-complex-package.json",
+    "webHtmlFallback": "r83-web-fallback-regression.json",
+    "webHttpRegression": "r83-web-http-regression.json",
+    "mixedWebPerformance": "r83-web-complex-mixed-ab.json",
+    "simpleTableReverse": "r83-web-simple-reversed-ab.json",
+    "officialComplexTablePerformance": "r83-web-complex-official-ab.json",
+    "liveTextResume": "r83-preview-text-live.json",
+    "rollback": {
+      "release": "R-82",
+      "archive": "dshr-before-complex-web-tables.zip",
+      "sha256": "6CD1CD31A9C0BFC024F95BDD8E02DB1B58C5FE9A910022504DBB6ADD1D1C0428"
+    }
+  },
+  "r80ArtifactVerification": {
+    "release": "R-80",
+    "archiveBytes": 11640616,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "nativePowerShellWriteBehavior": "r80-pwsh-native-write-package.json",
+    "nativePowerShellWritePerformance": "r80-pwsh-native-write-package-ab.json",
+    "liveTextResume": "r80-preview-text-live.json",
+    "rollback": {
+      "release": "R-79",
+      "archive": "dshr-before-native-pwsh-write.zip",
+      "sha256": "96581EEFF1D95D1EF0FCED5A9309102E753E835919C3F8C750C50167A7C91FAC"
+    }
+  },
+  "r81ArtifactVerification": {
+    "release": "R-81",
+    "archiveBytes": 11716393,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "mcpResourceCompatibility": "r81-mcp-resource-package.json",
+    "mcpResourcePerformance": "r81-mcp-resource-package-ab.json",
+    "mcpResourceOfficial": "r81-mcp-resource-official-ab.json",
+    "ordinaryHttpMcpRegression": "r81-mcp-ordinary-regression.json",
+    "ordinaryStdioMcpRegression": "r81-mcp-stdio-regression.json",
+    "liveTextResume": "r81-preview-text-live.json",
+    "rollback": {
+      "release": "R-80",
+      "archive": "dshr-before-native-mcp-resources.zip",
+      "sha256": "6CBAE276B311A2C3E6BADB1E2EF8021463D39779B31ECE42B5F7EBE8EB5CFCD4"
+    }
+  },
+  "r82ArtifactVerification": {
+    "release": "R-82",
+    "archiveBytes": 11747809,
+    "nativeOfflineWithEmptyPath": true,
+    "mixedOffline": true,
+    "workspaceTests": true,
+    "pluginHostIpcTests": true,
+    "allTargetClippy": true,
+    "ptcDeferredStartupAndPerformance": "r82-ptc-startup-package-ab.json",
+    "ptcFileOfficialBehaviorAndPerformance": "r82-ptc-files-official-ab.json",
+    "ptcTeamRegression": "r82-ptc-team-regression.json",
+    "liveTextResume": "r82-preview-text-live.json",
+    "rollback": {
+      "release": "R-81",
+      "archive": "dshr-before-ptc-lazy-startup.zip",
+      "sha256": "3EA1E4C9A5C226DDD20334FB436D0C545FE2DC3BFBB28C9E9316A648A6E72CFF"
+    }
+  }
+}
