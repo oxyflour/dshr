@@ -279,7 +279,8 @@ impl Model for CompatModel {
 }
 
 #[derive(Deserialize)]
-struct Delta {
+#[doc(hidden)]
+pub struct Delta {
     index: usize,
     #[serde(rename = "type")]
     kind: DeltaKind,
@@ -287,7 +288,7 @@ struct Delta {
 }
 
 impl Delta {
-    fn emit(self, emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>) -> io::Result<()> {
+    pub fn emit(self, emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>) -> io::Result<()> {
         let kind = match self.kind {
             DeltaKind::Text => TextKind::Text,
             DeltaKind::Reasoning => TextKind::Reasoning,
@@ -324,7 +325,8 @@ enum Block {
     },
 }
 
-fn settle(mut response: Value) -> io::Result<ModelOutput> {
+#[doc(hidden)]
+pub fn settle(mut response: Value) -> io::Result<ModelOutput> {
     let finish = match response["finish"].as_str() {
         Some("stop") => ModelFinish::Stop,
         Some("tool-calls") => ModelFinish::ToolCalls,

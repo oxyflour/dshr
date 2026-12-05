@@ -57,6 +57,33 @@ impl ProfilePlan {
         self.permission_preset_order.as_deref()
     }
 
+    /// Check whether Headless must let Cordis load or resolve plugin entries.
+    pub fn requires_headless_cordis(
+        &self,
+        installation: &Path,
+        directory: &Path,
+    ) -> io::Result<bool> {
+        let root = directory.join("cordis.yml");
+        let contents = read_text(&root)?;
+        // The standard root is empty. A custom root can affect the final
+        // composition in ways the bundle-and-patch plan cannot resolve.
+        if !matches!(yaml::document(&root, &contents, true), Ok(Value::Array(entries)) if entries.is_empty())
+        {
+            return Ok(true);
+        }
+        let stock = resolve(installation, None, "headless", &[], true)?;
+        Ok(self
+            .entries
+            .iter()
+            .filter(|entry| entry["disabled"] != true)
+            .any(|entry| {
+                !stock
+                    .entries
+                    .iter()
+                    .any(|default| same_headless_entry(entry, default))
+            }))
+    }
+
     /// Read a configured top-level entry supported by the session host.
     pub fn enabled_config(&self, id: &str, package: &str) -> io::Result<&Value> {
         let context = self
@@ -92,6 +119,21 @@ impl ProfilePlan {
         }
         Ok(&entry["config"])
     }
+}
+
+fn same_headless_entry(entry: &Value, default: &Value) -> bool {
+    fn disabled(entry: &Value) -> Option<&Value> {
+        entry
+            .get("disabled")
+            .filter(|value| !value.is_null() && **value != false)
+    }
+    // Rust handles ordinary plugin configuration on its native and dedicated
+    // paths. Changes to identity, activation or scope need Cordis composition.
+    disabled(entry) == disabled(default)
+        && ["id", "name", "group", "inject", "intercept", "isolate"]
+            .iter()
+            .all(|&field| entry[field] == default[field])
+        && (entry["group"] != true || entry["config"] == default["config"])
 }
 
 /// Read a profile over an empty root, without editing the installation or DSH home.

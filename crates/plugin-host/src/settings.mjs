@@ -1,22 +1,7 @@
-import { Console } from 'node:console';
 import { createHash } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-
-globalThis.console = new Console(process.stderr);
-const dsh = '0.2.2-rc.5', cordis = '4.1.0';
-const require = createRequire(resolve(process.argv[1], 'package.json'));
-function locked(name, version = dsh) {
-  const pkg = '@deepseek-ai/' + name;
-  if (require(pkg + '/package.json').version !== version) throw Error(`${name} requires ${version}`);
-  return pathToFileURL(require.resolve(pkg));
-}
-if (require('@deepseek-ai/dsh/package.json').version !== dsh) throw Error('incorrect DSH release');
-locked('cordis', cordis);
-const installAnchor = require.resolve('@deepseek-ai/dsh/package.json');
 
 async function fileStamp(path) {
   try {
@@ -111,63 +96,26 @@ async function manageProfilePlugins(context, profile, operation) {
 }
 
 async function runProfile(args) {
-  const [boot, cmdline, paths] = await Promise.all(['dsh-app-boot', 'dsh-cmdline', 'dsh-home-paths'].map(name => import(locked(name))));
+  const location = await profileLocation(args.name);
+  const { boot, home, dir, root } = location;
   const packages = args.pluginOperation === null ? ['dsh-settings', 'dsh-config-editor'] : ['dsh-plugin-manager'];
   for (const name of packages) locked(name);
-  const home = paths.resolveDshHome();
-  const dir = boot.resolveProfileDir(args.name, home);
   if (args.pluginOperation?.action === 'approvedTool'
     && relative(args.pluginOperation.profileDir, await realpath(dir)) !== '') {
     return fail('PLUGIN_PROFILE_CHANGED', 'The profile path changed before dispatch.');
   }
-  const root = join(dir, 'cordis.yml');
   const discovered = boot.loadProfileDirectory('dsh', dir, installAnchor, { userLayer: false });
   const files = [join(dir, 'package.json'), discovered.patchPath, root, join(home, boot.PROFILE_PATCH_FILENAME),
     ...discovered.layers.flatMap(layer => layer.patchPaths), ...args.overlays];
   const stamp = async () => JSON.stringify(await Promise.all(files.map(async path => [path, await fileStamp(path)])));
   const before = await stamp();
-  const profile = boot.loadProfileDirectory('dsh', dir, installAnchor);
-  const profileContext = { name: args.name, dir, home, cwd: process.cwd(), patchPath: profile.patchPath,
-    installAnchor, startedBundles: profile.layers.map(layer => layer.packageName),
-    overlays: args.overlays.flatMap(file => boot.loadOverlayPatches('dsh', file)), telemetryDisabledEnv: '1' };
-  const initial = boot.readProfilePatches('dsh', profileContext, profile);
-  for (const entry of boot.composeEntries([initial])) {
-    if (entry.name === '@deepseek-ai/dsh-headless') {
-      profileContext.overlays.push({ id: entry.id, disabled: true });
-    }
-  }
-  const resolution = await boot.createRuntimeResolution({ installAnchor, profile });
-  const readyListeners = new Set();
-  let started = false;
-  const context = await boot.boot('dsh', root, boot.readProfilePatches('dsh', profileContext, profile), async host => {
-    host.provide('profileContext', profileContext);
-    cmdline.provideCmdline(host, {
-      args: [], exit: () => { throw Error('unexpected application exit in profile worker'); },
-      ready: { onReady(listener) {
-        if (started) {
-          listener();
-          return () => {};
-        }
-        readyListeners.add(listener);
-        return () => readyListeners.delete(listener);
-      } },
-    });
-    await host.plugin(boot.PluginPackages, { resolution });
+  const context = await bootProfile(location, args, new Set(['@deepseek-ai/dsh-headless']), host => {
     if (args.pluginOperation !== null) {
       const manager = host.get('pluginPackages')?.packageOf('@deepseek-ai/dsh-plugin-manager', pathToFileURL(root).href);
       if (manager?.version !== dsh) throw Error('profile plugin-manager is not from the pinned release');
     }
-  }, pathToFileURL(installAnchor).href);
+  });
   try {
-    if (context.get('loader') === undefined) {
-      throw Error('profile has not reached application readiness');
-    }
-    started = true;
-    for (const listener of [...readyListeners]) listener();
-    readyListeners.clear();
-    // HMR queues initial file observations before readiness. Let them settle
-    // before reading settings or closing this short-lived profile.
-    await context.get('hmr')?.runExclusive(async () => {});
     if (args.pluginOperation !== null) return await manageProfilePlugins(context, args.name, args.pluginOperation);
     const service = context.get('settings');
     if (service === undefined || context.get('configEditor') === undefined) {

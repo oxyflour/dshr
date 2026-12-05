@@ -28,6 +28,8 @@ mod plugins_cli;
 #[cfg(windows)]
 mod pwsh_native;
 #[cfg(windows)]
+mod shared_cordis_cli;
+#[cfg(windows)]
 mod shell_cli;
 #[cfg(windows)]
 mod shell_workspace;

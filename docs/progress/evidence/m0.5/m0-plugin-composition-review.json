@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-05",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamVersion": "0.2.2-rc.5",
+  "cordisVersion": "4.1.0",
+  "cliSha256": "12A19D0467A4107AB555AA2DAE848E9F0043D7D1AA2CE1339548B38470C11998",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.14.0",
+  "profileTool": {
+    "entryId": "review-probe",
+    "toolName": "review_echo",
+    "retainedInDshrProfile": true,
+    "dshrManagement": { "exitCode": 0, "activations": 1 },
+    "officialHeadless": { "exitCode": 0, "activations": 1, "toolResult": "review-plugin-echo" },
+    "dshrHeadlessExplicitAllowance": { "exitCode": 1, "error": "unknown allowed tool review_echo" },
+    "dshrHeadlessScriptedCall": { "exitCode": 0, "toolErrorCode": "TOOL_NOT_FOUND" },
+    "dshrHeadlessActivations": 0
+  },
+  "disabledAgentLoop": {
+    "disabledInDshrProfile": true,
+    "officialHeadless": { "exitCode": 1, "error": "no agent factory registered (load an agent-loop plugin)" },
+    "dshrHeadless": { "exitCode": 0, "turnReason": "completed" }
+  }
+}

@@ -33,6 +33,7 @@ use crate::fs_search::{FileMutations, FileToolSelection, SpillStore, ToolBackend
 use crate::instructions_cli::{InstructionSettings, WorkspaceInstructions};
 use crate::mcp_cli::{McpBridge, McpSelection};
 use crate::model_cli::Selection;
+use crate::shared_cordis_cli::SharedCordis;
 use crate::shell_cli::ShellBridge;
 use crate::skills_cli::{SkillSettings, WorkspaceSkills};
 use crate::subagent_cli::{
@@ -248,6 +249,7 @@ struct Options {
     dsh_plan: Option<ProfilePlan>,
     dsh_home: Option<PathBuf>,
     dsh_overlays: Vec<PathBuf>,
+    shared_host: Option<Arc<SharedCordis>>,
     dsh_tools: bool,
     fs_search: bool,
     fs_read: bool,
@@ -713,6 +715,31 @@ fn run_turn(options: Options, store: PersistenceBackend) -> io::Result<ExitCode>
     run_for(options, RunTarget::Cli(store))
 }
 
+fn is_builtin_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "count_chars"
+            | "todo_write"
+            | "glob"
+            | "grep"
+            | "read"
+            | "read_image"
+            | "write"
+            | "edit"
+            | "working_directory"
+            | "skill"
+            | "pwsh"
+            | crate::plugin_manager_cli::NAME
+            | SPAWN_TOOL
+            | FORK_TOOL
+            | crate::plan_cli::EXIT_TOOL
+    ) || JOB_TOOLS.contains(&name)
+        || is_mcp_tool(name)
+        || is_collaboration_tool(name)
+        || WEB_TOOLS.contains(&name)
+        || GoalTool::ALL.iter().any(|tool| tool.name() == name)
+}
+
 fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> {
     let queued_child =
         matches!(target, RunTarget::Child(_, _, Some(_))) && options.prompt.is_none();
@@ -763,6 +790,39 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
     if prompt.trim().is_empty() && !queued_child {
         return Err(input_error("prompt is empty"));
     }
+    let shared_root = if options.headless
+        && let RunTarget::Cli(store) = &target
+        && let Some(plan) = options
+            .dsh_plan
+            .as_ref()
+            .filter(|plan| plan.profile == "headless")
+        && let Some(directory) = plan.directory.as_deref().filter(|directory| {
+            directory.join("package.json").is_file() && directory.join("cordis.yml").is_file()
+        }) {
+        let shared_required = options.allow.iter().any(|name| !is_builtin_tool(name))
+            || plan.requires_headless_cordis(
+                required(
+                    options.installation.as_deref(),
+                    "--dsh-install or profile dshInstall",
+                )?,
+                directory,
+            )?;
+        if plan
+            .enabled_config("agent-loop", "@deepseek-ai/dsh-agent-loop")
+            .is_err()
+        {
+            if !shared_required {
+                return Err(input_error(
+                    "no agent factory registered (load an agent-loop plugin)",
+                ));
+            }
+            return drive_cordis(options, store.clone(), &prompt);
+        }
+        shared_required
+    } else {
+        false
+    };
+    let shared = shared_root || options.shared_host.is_some();
     if options.script.is_some() && options.reasoning_effort.is_some() {
         return Err(input_error(
             "--reasoning-effort requires the DeepSeek model adapter",
@@ -781,29 +841,7 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         ));
     }
     for name in &options.allow {
-        if !matches!(
-            name.as_str(),
-            "count_chars"
-                | "todo_write"
-                | "glob"
-                | "grep"
-                | "read"
-                | "read_image"
-                | "write"
-                | "edit"
-                | "working_directory"
-                | "skill"
-                | "pwsh"
-                | crate::plugin_manager_cli::NAME
-                | SPAWN_TOOL
-                | FORK_TOOL
-                | crate::plan_cli::EXIT_TOOL
-        ) && !JOB_TOOLS.contains(&name.as_str())
-            && !is_mcp_tool(name)
-            && !is_collaboration_tool(name)
-            && !WEB_TOOLS.contains(&name.as_str())
-            && !GoalTool::ALL.iter().any(|tool| tool.name() == name)
-        {
+        if !shared && !is_builtin_tool(name) {
             return Err(input_error(format!("unknown allowed tool {name}")));
         }
     }
@@ -1087,6 +1125,7 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         todo.as_mut().zip(definition),
         files.as_ref(),
         StepPlugins {
+            shared,
             instructions: instructions.as_mut(),
             skills: skills.as_ref(),
             shell: shell.as_ref(),
@@ -1743,6 +1782,7 @@ impl TodoExecution<'_> {
 }
 
 struct StepPlugins<'a, 'runtime> {
+    shared: bool,
     instructions: Option<&'a mut WorkspaceInstructions<'runtime>>,
     skills: Option<&'a WorkspaceSkills<'runtime>>,
     shell: Option<&'a ShellBridge<'runtime>>,
@@ -1807,6 +1847,52 @@ fn pin_child_route(
     Ok(())
 }
 
+fn drive_cordis(
+    mut options: Options,
+    store: PersistenceBackend,
+    prompt: &str,
+) -> io::Result<ExitCode> {
+    if options.script.is_some()
+        || !options.images.is_empty()
+        || options.approval_stdio
+        || options.approval_policy.is_some()
+        || !options.additional_writable_roots.is_empty()
+        || options.fs_read
+        || options.fs_search
+        || options.fs_write
+        || options.fs_edit
+        || options.fs_working_directory
+        || options.dsh_tools
+        || options.workspace_instructions
+    {
+        return Err(input_error(
+            "the Cordis driver uses profile model and tool configuration and accepts text input",
+        ));
+    }
+    let resume = options.id.is_some();
+    let mut session =
+        crate::headless::open_session(store, options.workspace.as_deref(), options.id.take())?;
+    let tools: Vec<_> = options.allow.iter().map(String::as_str).collect();
+    let host = SharedCordis::open(
+        required(
+            options.installation.as_deref(),
+            "--dsh-install or profile dshInstall",
+        )?,
+        options.dsh_home.as_deref(),
+        session.workspace(),
+        &options.dsh_overlays,
+        &tools,
+        false,
+    )?;
+    let signal = console_cancellation(options.cancel_after)?;
+    let request = json!({"task":prompt, "resume":resume, "model":options.model,
+        "reasoningEffort":options.reasoning_effort.map(ReasoningEffort::name),
+        "permissionMode":options.permission_mode, "tools":tools});
+    crate::headless::project(&mut session, options.json, |session, notify| {
+        host.drive(session, request, &signal, notify)
+    })
+}
+
 fn run_with_tools(
     options: &mut Options,
     target: RunTarget<'_>,
@@ -1823,6 +1909,7 @@ fn run_with_tools(
         move |request: ApprovalRequest<'_>, signal: &Cancellation| input.respond(request, signal)
     });
     let StepPlugins {
+        shared,
         mut instructions,
         skills,
         shell,
@@ -1862,6 +1949,33 @@ fn run_with_tools(
             (&mut cli_session, None)
         }
     };
+    let shared_host = match (&options.shared_host, shared) {
+        (Some(host), _) => Some(Arc::clone(host)),
+        (None, true) => {
+            let tools: Vec<_> = options
+                .allow
+                .iter()
+                .map(String::as_str)
+                .filter(|name| !is_builtin_tool(name))
+                .collect();
+            Some(Arc::new(SharedCordis::open(
+                required(
+                    options.installation.as_deref(),
+                    "--dsh-install or profile dshInstall",
+                )?,
+                options.dsh_home.as_deref(),
+                session.workspace(),
+                &options.dsh_overlays,
+                &tools,
+                true,
+            )?))
+        }
+        (None, false) => None,
+    };
+    let shared = shared_host
+        .as_ref()
+        .map(|host| host.session(session))
+        .transpose()?;
     if options.allow.contains("pwsh") {
         crate::shell_workspace::check(session.workspace())?;
     }
@@ -1891,6 +2005,16 @@ fn run_with_tools(
         .then(|| crate::plan_cli::PlanSettings::from_profile(options.dsh_plan.as_ref()))
         .transpose()?;
     let mut model = open_model(options, session)?;
+    let mut model_selection = shared
+        .as_ref()
+        .map(|_| json!({"provider":model.provider(), "model":model.name()}));
+    if let Some(selection) = &mut model_selection
+        && let Some(effort) = model
+            .request_metadata()
+            .and_then(|metadata| metadata.reasoning_effort)
+    {
+        selection["reasoningEffort"] = json!(effort);
+    }
     let retry = if model.provider() == "deepseek-official" {
         model_retry(options.dsh_plan.as_ref())?
     } else {
@@ -1973,6 +2097,7 @@ fn run_with_tools(
     let delegated = spawn_child || fork_child || continuable_children;
     let child_options = (delegated || workflow_definition.is_some()).then(|| {
         let mut child = options.clone();
+        child.shared_host = shared_host.clone();
         child.allow.remove(SPAWN_TOOL);
         child.allow.remove(FORK_TOOL);
         child.allow.remove(crate::plugin_manager_cli::NAME);
@@ -2195,6 +2320,18 @@ fn run_with_tools(
     } else {
         vec![demo_tool]
     };
+    if let Some(host) = &shared_host {
+        tools.extend(
+            host.definitions
+                .iter()
+                .filter(|definition| options.allow.contains(definition.name.as_ref()))
+                .cloned()
+                .map(|definition| Tool {
+                    definition,
+                    execute: ToolExecution::Shared,
+                }),
+        );
+    }
     let mut manage_profile = |_: &mut Session, call: &ToolCall, cancellation: &Cancellation| {
         profile_management
             .as_ref()
@@ -2439,6 +2576,14 @@ fn run_with_tools(
                 Err(error) => eprintln!("dshr: spill-policy kept inline result: {error}"),
             }
         };
+    let mut pre_step = shared
+        .as_ref()
+        .zip(model_selection.as_ref())
+        .map(|(host, selection)| {
+            move |session: &Session, turn, step, messages, cancel: &Cancellation| {
+                host.pre_step(session, turn, step, messages, selection, cancel)
+            }
+        });
     let mut agent = Agent::new(model.as_mut(), &mut tools, &allow)
         .with_goals(goal_settings)
         .with_file_writable_roots(writable_roots)
@@ -2447,6 +2592,15 @@ fn run_with_tools(
         .with_image_offload(image_offload_enabled(options.dsh_plan.as_ref())?)
         .with_session_titles(titles)
         .with_repeat_tool_reminder(repeat_tool_reminder(options.dsh_plan.as_ref())?);
+    if let Some(pre_step) = pre_step.as_mut() {
+        agent = agent.with_pre_step(pre_step);
+    }
+    if let Some(host) = &shared {
+        agent = agent.with_shared_tools(host);
+        if host.has_model_stream() {
+            agent = agent.with_shared_model(host);
+        }
+    }
     if schema.is_some() {
         agent = agent.with_terminal_tool(crate::workflow_cli::STRUCTURED_OUTPUT);
     }
@@ -2538,6 +2692,7 @@ fn run_with_tools(
     }
     Ok(match outcome {
         TurnOutcome::Completed => ExitCode::SUCCESS,
+        TurnOutcome::Blocked => ExitCode::FAILURE,
         TurnOutcome::MaxTokens => {
             eprintln!("dshr: the model reached its output token limit");
             ExitCode::from(2)

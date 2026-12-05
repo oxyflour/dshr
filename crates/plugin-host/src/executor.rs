@@ -14,8 +14,8 @@ use tokio::sync::Mutex;
 use tokio::time::timeout;
 
 const VERSION: u64 = 1;
-const MESSAGE_LIMIT: usize = 8 * 1024 * 1024;
-const PAYLOAD_CHUNK: usize = 512 * 1024;
+pub(crate) const MESSAGE_LIMIT: usize = 8 * 1024 * 1024;
+pub(crate) const PAYLOAD_CHUNK: usize = 512 * 1024;
 const NODE_SOURCE: &str = concat!(
     include_str!("executor.mjs"),
     "\n",
@@ -379,7 +379,7 @@ fn node_command(source: &str) -> Command {
     node_command_with_flags(source, &[])
 }
 
-fn node_command_with_flags(source: &str, flags: &[&str]) -> Command {
+pub(crate) fn node_command_with_flags(source: &str, flags: &[&str]) -> Command {
     let mut command = Command::new("node");
     command
         .args(flags)

@@ -173,6 +173,23 @@ pub(crate) fn drive(
     cancel: &Cancellation,
     json: bool,
 ) -> io::Result<ExitCode> {
+    project(session, json, |session, notify| {
+        agent
+            .run(session, prompt, images, cancel, &mut |event| {
+                if let Notification::Committed { event, .. } = event {
+                    notify(event)?;
+                }
+                Ok(())
+            })
+            .map(|outcome| matches!(outcome, TurnOutcome::Aborted))
+    })
+}
+
+pub(crate) fn project(
+    session: &mut Session,
+    json: bool,
+    run: impl FnOnce(&mut Session, &mut dyn FnMut(&Value) -> io::Result<()>) -> io::Result<bool>,
+) -> io::Result<ExitCode> {
     let mut out = io::stdout().lock();
     if json {
         write_bounded(
@@ -181,16 +198,11 @@ pub(crate) fn drive(
         )?;
     }
     let mut projection = Projection::default();
-    let outcome = agent.run(session, prompt, images, cancel, &mut |event| {
-        if let Notification::Committed { event, .. } = event {
-            projection.observe(event, json.then_some(&mut out))?;
-        }
-        Ok(())
+    let outcome = run(session, &mut |event| {
+        projection.observe(event, json.then_some(&mut out))
     });
     match outcome {
-        Ok(TurnOutcome::Aborted) => {
-            projection.reason = json!({"kind":"aborted","reason":{"kind":"user"}})
-        }
+        Ok(true) => projection.reason = json!({"kind":"aborted","reason":{"kind":"user"}}),
         Err(error) if projection.reason.is_null() || projection.reason["kind"] == "completed" => {
             return Err(error);
         }

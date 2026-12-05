@@ -46,7 +46,8 @@ macro_rules! measure_phase {
 pub(crate) use measure_phase;
 
 pub use agent::{
-    Agent, Notification, Tool, ToolExecution, ToolFailure, ToolReply, TurnBoundary, TurnOutcome,
+    Agent, ModelProducer, Notification, SharedModelStream, SharedTools, StepInput, Tool,
+    ToolExecution, ToolFailure, ToolReply, TurnBoundary, TurnOutcome,
 };
 pub use compaction::CompactionConfig;
 pub use deepseek::{

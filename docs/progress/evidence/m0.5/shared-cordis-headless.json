@@ -1,0 +1,39 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cordis": "4.1.0",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.14.0",
+  "cliSha256": "cf7bd3cd84028723fbbdeabb5edad836108a43e6783fba53c5b5c1ae2e75a450",
+  "requestsPerPositiveRun": 2,
+  "modelToolSchema": {
+    "name": "review_echo",
+    "description": "Read the accepted review text.",
+    "input_schema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  "committedUserInput": [
+    "Cordis accepted this message."
+  ],
+  "toolResult": "Cordis accepted this message.",
+  "lifecycle": [
+    "mounted",
+    "step:1",
+    "executed",
+    "step:2",
+    "disposed"
+  ],
+  "verified": [
+    "same plugin on official and shared Rust Headless",
+    "same Session in hook and tool",
+    "model schema parity",
+    "explicit authorization",
+    "disabled plugin and driver",
+    "rejection before opening a step",
+    "native default"
+  ]
+}

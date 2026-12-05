@@ -7,6 +7,8 @@ use serde_json::Value;
 use crate::Executor;
 
 const SOURCE: &str = concat!(
+    include_str!("profile-runtime.mjs"),
+    "\n",
     include_str!("settings.mjs"),
     "\n",
     include_str!("executor-protocol.mjs")

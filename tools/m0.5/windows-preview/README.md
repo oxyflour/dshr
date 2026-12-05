@@ -36,6 +36,12 @@ $sessions = Join-Path $env:TEMP 'dshr-preview-sessions'
 
 继续对话时复用同一会话 ID 和数据目录。`Ctrl+C` 停止当前回合。需要试用旧会话时，先复制原数据根目录，再将 `--data-dir` 指向副本。搜索、文本读取和会话存储分别可用 `--search-backend dsh`、`--read-backend dsh` 和 `--persistence dsh` 切换到锁定原包。切换时加 `--dsh-install $dsh`，沿用相同工作区、数据目录和会话 ID。
 
+### Headless 使用现有 Cordis profile
+
+用 `dshr.exe headless --profile FILE --json -- TASK` 运行任务。`FILE` 是现有的 DSHR JSON profile，其中 `dshInstall` 指向锁定安装，`dshProfile.name` 为 `headless`，`dshProfile.home` 指向已初始化的 DSH Home，`dataDir` 指向会话目录。继续任务时沿用原工作区和数据目录，通过 `--session-id` 指定首条 JSON 事件给出的会话 ID。
+
+标准 Rust 回合直接运行。启用的 Cordis 插件和替换驱动按现有 profile 装配，获准的插件工具通过 `--allow-tool` 按名称授权。`agent/pre-step` 和 `llm/stream` 在需要时进入同一个共享 Node Worker。Rust 持有 v4 会话写句柄。
+
 ### 在主回合使用原版 pi-ai
 
 在 `dshProfile.patches` 加入下面的补丁，替换服务地址和模型 ID。设置 `MY_MODEL_KEY` 后，用同一个 `--profile` 运行 `dshr.exe run` 或 `dshr.exe headless`。`agent-default-model` 选择模型，Node 24 从锁定的 DSH 安装运行 pi-ai。Rust 继续负责工具授权、派发和会话写入。显式 `--model ID` 使用现有的 DeepSeek API Key 路径。
