@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-subagent/src/catalog.ts:21-44,129-137",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/toolviews/details-row.tsx:41-63",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/control-details-model.ts:114-149",
+      "@deepseek-ai/dsh-client-ui-subagent/src/client/SubagentHeaderLineage.tsx:281-304,324-330",
+      "@deepseek-ai/dsh-client-ui-subagent/src/client/index.ts:37-43,94-115",
+      "@deepseek-ai/dsh-client-ui-subagent/src/client/sidebar-chat/index.tsx:46-87,151-198"
+    ]
+  },
+  "verification": {
+    "desktopUnitTestsPassed": 31,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedTestsPassed": [
+      "installed_desktop_children_message_the_root_and_wake_a_sibling_in_both_modes",
+      "installed_ptc_subagent_activation_uses_native_children_and_mcp_bindings",
+      "installed_subagent_sidebar_opens_the_original_child_conversation",
+      "installed_subagent_history_follows_committed_children_without_reopening",
+      "installed_workspace_files_follow_the_selected_workspace",
+      "installed_workspace_review_replays_original_git_and_file_captures"
+    ],
+    "cases": [
+      "The installed standard and PTC delegation fixtures resolve direct and nested fork receipts to the same durable child IDs in the native live event projection and reopened history.",
+      "An isolated headless Chrome profile renders the original sidebar from the native request payload. It shows a continuable child's composer and a one-shot child's read-only view while retaining the selected parent transcript. Other-root and mismatched mode requests do not open tabs.",
+      "The live child history, workspace file preview, and worktree review fixtures still pass."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to the local Chrome executable. Run cargo test --locked --offline -p dshr-desktop installed_subagent_sidebar_opens_the_original_child_conversation -- --ignored --nocapture."
+  },
+  "pending": [
+    "A visual comparison of the native title bar and tool cards against the locked Desktop, including its recursive catalog and activity indicators.",
+    "A Windows installer build containing the new native entries."
+  ]
+}

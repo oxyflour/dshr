@@ -1,0 +1,42 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-command-goal": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-commands": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-file-upload": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-command-goal/src/index.ts",
+      "@deepseek-ai/dsh-commands/src/index.ts",
+      "@deepseek-ai/dsh-client-file-upload/src/index.ts",
+      "@deepseek-ai/dsh-goal-round-driver/src/index.ts",
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml",
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml"
+    ]
+  },
+  "integration": {
+    "test": "installed_goal_command_uses_native_session_and_staged_files",
+    "officialStandardDescriptorVisible": true,
+    "minimalHasNoGoalCommand": true,
+    "requestsRequireAuthentication": true,
+    "settledCommands": 11,
+    "verifiedLogOrder": ["command/run", "goal/change", "agent/inbox/spliced", "command/done"],
+    "originalRawArgumentsPreserved": true,
+    "attachmentsRejectedForControlCommands": true,
+    "unknownFileReceiptRejected": true,
+    "sameSessionFileReceiptReusableByCommands": true,
+    "mixedImageAndFileOrderPreserved": true,
+    "userReferencesConsumedBeforeGoalRound": true,
+    "commandResultsRecoverFromSessionLog": true
+  },
+  "verificationLimits": [
+    "The locked Desktop runtime and its raw HTTP routes were exercised with a scripted model.",
+    "Installed GPUI keyboard interaction and visual comparison remain open."
+  ]
+}

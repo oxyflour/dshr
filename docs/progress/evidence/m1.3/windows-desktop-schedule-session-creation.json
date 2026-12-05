@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-schedule/src/index.ts:166-173,302-309,626-679",
+      "@deepseek-ai/dsh-schedule/src/runtime.ts:140-169,287-297,391-402,425-501",
+      "@deepseek-ai/dsh-schedule/src/storage.ts:51-89",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts:114-145",
+      "@deepseek-ai/dsh-api-session-controller/src/agent.ts:261-273,436-448",
+      "@deepseek-ai/dsh-session-title/src/index.ts:395-419"
+    ]
+  },
+  "desktop": {
+    "build": "Local Windows debug executable",
+    "sha256": "AFE08298FE277691B58E2930B633FB24B16132A63B4DE43AAE966C14B7E1DC27",
+    "fixture": "target/m1-desktop-preview/schedule-creation-daa5a9ebee19466188f8f5400fd65136",
+    "manager": "The native sidebar opened the real Schedule panel. The test called the original Schedule Remote methods inside that WebView2 instance, with a scripted Rust model and three workspace directories in an isolated profile.",
+    "newOnce": {
+      "taskId": "schedule-cb1e06e5-ca30-4ea4-bafa-9e14e032dc26",
+      "reservedAndDeliveredSessionId": "session-5ecb0b83-cf9c-432f-9801-6cd6f6629e91",
+      "workspace": "scheduled workspace",
+      "messageId": "d4905039-952b-4c0a-81a7-b6842ce29e48",
+      "deliveredAt": "2026-12-04T07:42:27.263Z",
+      "title": "首次新建的官方标题",
+      "explicitPreset": "standard",
+      "userSeq": 10,
+      "assistantSeq": 12,
+      "targetAfterDelivery": "session"
+    },
+    "newWithRetry": {
+      "taskId": "schedule-7515d626-0228-4249-b58a-445c72133253",
+      "workspace": "retry workspace",
+      "failure": "A file at the requested workspace path caused the original run to fail after it committed pendingDelivery. The test renamed that file to allow retry.",
+      "reservedAndRetriedSessionId": "session-75acd51e-261b-4d8e-be5e-1d91fdf0b9be",
+      "retriedMessageId": "9669f140-42be-43ec-8ca6-3bf1afb0480f",
+      "retriedAt": "2026-12-04T07:42:27.641Z",
+      "retriedTitle": "每次新建的官方标题 · 2026-12-04 07:42",
+      "nextAdmissionAt": "2026-12-04T07:43:27.594Z",
+      "nextSessionId": "session-c41c8e12-0144-4075-8051-c3df9b6ce2e5",
+      "nextMessageId": "676a47a5-b2da-41cf-a7f1-31b122b4a20a",
+      "nextDeliveredAt": "2026-12-04T07:43:28.596Z",
+      "nextTitle": "每次新建的官方标题 · 2026-12-04 07:43",
+      "effectiveDefaultPreset": "standard",
+      "historyReceipts": 2,
+      "eachUserSeq": 10,
+      "eachAssistantSeq": 12
+    },
+    "foregroundTurnCount": 1,
+    "evidenceRelativeToFixture": {
+      "receiptsAndHistory": "creation-receipts.json",
+      "verifiedNativeTargets": "verified-targets.json",
+      "foregroundAndNewWorkspaces": "native-created-sessions.png",
+      "rustLogs": "{targetSessionId}.json",
+      "originalTaskStore": "profile/official-desktop/storages/schedule.json"
+    }
+  },
+  "startup": {
+    "fixture": "target/m1-desktop-preview/schedule-creation-startup-3c156fd6a9594cdcb2aeda8e03f7e64b",
+    "buildSha256": "04E0C933AE4100C67EF28672DC724DF433AACCED359E468E5089C1E20A0F1B93",
+    "restartedAt": "2026-12-04T07:48:30.0936221+00:00",
+    "managerWindowClosed": true,
+    "description": "Armed both target variants with the original timer and restarted the desktop before either was due. The original background Host started without a manager window, and both Rust histories completed. The default workspace showed the new_once title in the native sidebar. Selecting the explicit workspace opened the new conversation with its scheduled title, standard preset, reminder and scripted reply.",
+    "deliveries": [
+      { "kind": "new_once", "sessionId": "session-7bf7cce5-8a28-4573-9f53-a77f96f4bc86", "workspace": "workspace", "messageId": "c19e6ed5-ca06-4fbc-9d13-5c9a9e237762", "deliveredAt": "2026-12-04T07:48:41.629Z", "userSeq": 10, "assistantSeq": 12 },
+      { "kind": "new", "sessionId": "session-db5d3ee9-5b6f-4bb5-ae7d-ef43edb9fc10", "workspace": "timed workspace", "messageId": "1b3df6a6-fa18-4d4a-b918-263a0ebe69b7", "deliveredAt": "2026-12-04T07:48:48.728Z", "userSeq": 10, "assistantSeq": 12 }
+    ],
+    "evidenceRelativeToFixture": { "receiptMatches": "verified-startup.json", "timers": "timed-targets.json", "nativeSidebar": "native-after-timed-creation.png", "openedTarget": "native-timed-target-open.png" }
+  },
+  "regression": {
+    "passed": { "core": 15, "dispatchBoundaries": 8, "desktop": 37, "lockedDesktop": 2 },
+    "targeted": [
+      "reserved_schedule_destination_reuses_the_root_and_preserves_its_preset_and_title",
+      "original_task_creation_requires_a_matching_reserved_identity_and_parameters",
+      "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "installed_session_journal_follows_and_reconnects_to_active_rust_log"
+    ]
+  },
+  "reproduce": "In an isolated Windows desktop profile, open the original task manager from 自动化任务. Create a new_once task with a new workspace directory and explicit standard preset, then use the original manual run endpoint. Create a new task targeting a path occupied by a file. Observe the failed run and its pendingDelivery ID, move the file, then retry through the original run endpoint. Run the same task once again after deliveryFloorEndsAt. Compare the original receipts and Rust histories for the three new root sessions and the untouched foreground session.",
+  "remaining": [
+    "Validate the lifecycle and new targets on installed builds.",
+    "Complete original linked-session navigation, model-facing tools, and archival behavior."
+  ]
+}

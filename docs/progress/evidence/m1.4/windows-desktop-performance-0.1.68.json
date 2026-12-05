@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64, Microsoft Windows NT 10.0.26200.0",
+  "task": "M1.4",
+  "requirements": ["D-01", "D-03"],
+  "release": {
+    "native": "0.1.68",
+    "nativeDesktopSha256": "8187C5F41BE2224F74D404F8134A80B0ECBD8AB01C153A54776934C5FB0CD14F",
+    "officialTag": "dsh-v0.2.2-rc.5",
+    "officialTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "officialDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "officialPackageVersion": "0.2.2-rc.5",
+    "officialDesktopSha256": "96062A66A78BAA8A4E8DDBF16F21057F9719043C37C8DE8C05D04FA062D3029A"
+  },
+  "fixture": {
+    "turns": 1000,
+    "events": 6000,
+    "encoding": "zstd",
+    "bytes": 81872,
+    "sha256": "a1c540c4e781ada0bc6923138fa0097ead8b364be0fda4266d825ddcd77cada4",
+    "sessionHeaderAndAllEventsEqualBeforeAndAfterReads": true
+  },
+  "startup": {
+    "metric": "Process start to the first visible, responsive Win32 main window, in milliseconds. Polling interval 25 ms.",
+    "firstLaunchMs": { "native": 625.7, "official": 4592.1 },
+    "warmAlternatingPairs": 5,
+    "warmNativeMs": [585.6, 544.6, 556.5, 541.0, 557.4],
+    "warmOfficialMs": [4475.0, 4394.4, 4422.0, 4347.6, 4625.5],
+    "warmMedianMs": { "native": 556.5, "official": 4422.0 },
+    "otherOfficialProcessesAtStart": 5,
+    "allTwelveTestLaunchesExitedWithCodeZero": true,
+    "raw": "target/m1-desktop-preview/turn-navigation-0.1.68/desktop-startup-benchmark.json"
+  },
+  "history": {
+    "metric": "Resident persistence read of the complete stored session, in milliseconds. The Rust probe times the read internally and the official reader times the open, read and close in the bundled runtime. Both exclude process startup and transport of the result.",
+    "alternatingPairsAfterWarmup": 20,
+    "medianMs": { "native": 0.51355, "official": 2.587 },
+    "p95Ms": { "native": 0.5635, "official": 2.8969 },
+    "raw": "target/m1-desktop-preview/turn-navigation-0.1.68/desktop-history-benchmark.json"
+  },
+  "reproduction": {
+    "startup": "Run tools/m1.4/desktop-startup-benchmark.ps1 under PowerShell 7 with -OfficialDesktop, -NativeDesktop, -NativeCli and -Report. The native executable and CLI are the staged MSI binaries.",
+    "history": "Launch the official Desktop executable with ELECTRON_RUN_AS_NODE=1 using ProcessStartInfo with redirected stdout or Node spawnSync. Pass tools/m1.4/desktop-history-benchmark.mjs, the startup report path, the freshly built release session-persistence-probe example, and 20. Redirect stdout to a JSON file.",
+    "isolation": "The two applications use separate folders under the test workspace. The synthetic provider resolves to loopback. The original process uses a loopback inspector solely to request application quit after verifying the process ID."
+  },
+  "pending": [
+    "Time to the displayed session transcript, memory and interaction measurements with the same long history.",
+    "Screenshot comparison and visible interaction in the installed native window."
+  ]
+}

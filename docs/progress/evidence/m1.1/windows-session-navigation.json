@@ -1,0 +1,33 @@
+{
+  "platform": "Windows x64",
+  "osVersion": "10.0.26200.0",
+  "observedInWindow": [
+    "restore-on-reopen",
+    "workspace-switch",
+    "new-session",
+    "history-selection",
+    "permission-control-reads-active-session",
+    "continue-restored-session"
+  ],
+  "cliReadback": [
+    {
+      "sessionId": "session-a",
+      "workspace": "甲工作区",
+      "prompts": [
+        "查看甲历史",
+        "续接甲会话"
+      ],
+      "permission": "read-only",
+      "throughSeq": 15
+    },
+    {
+      "sessionId": "session-b",
+      "workspace": "乙工作区",
+      "prompts": [
+        "查看乙历史"
+      ],
+      "permission": "workspace-write",
+      "throughSeq": 9
+    }
+  ]
+}

@@ -9,7 +9,7 @@ pub(super) use admission::{attach, try_attach_image};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read};
 use std::os::windows::fs::OpenOptionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -180,24 +180,7 @@ pub(super) fn standard_home(config: &ImageConfig) -> Option<PathBuf> {
     if config.store.as_object()?.keys().any(|key| key != "dshHome") {
         return None;
     }
-    let home = match config.store.get("dshHome") {
-        Some(value) => expand_home(value.as_str()?)?,
-        None => match std::env::var("DSH_HOME") {
-            Ok(value) if !value.trim().is_empty() => expand_home(&value)?,
-            _ => std::env::home_dir()?.join(".dsh"),
-        },
-    };
-    std::path::absolute(home).ok()
-}
-
-fn expand_home(path: &str) -> Option<PathBuf> {
-    if path == "~" {
-        std::env::home_dir()
-    } else if let Some(relative) = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\")) {
-        Some(std::env::home_dir()?.join(relative.trim_start_matches(['/', '\\'])))
-    } else {
-        Some(Path::new(path).to_path_buf())
-    }
+    crate::file_attachments::home(&config.store)
 }
 
 struct Inline<'a> {

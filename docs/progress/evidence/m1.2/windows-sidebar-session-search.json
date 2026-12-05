@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/shortcuts.ts:83",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/WorkspaceBrowser.tsx:1179-1209",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/tree.ts:520-613",
+      "@deepseek-ai/dsh-api-session-controller/src/list.ts:197-293",
+      "@deepseek-ai/dsh-session-query-sqlite/src/index.ts:268-293"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 20,
+    "searchTest": "installed_sidebar_session_search_reads_original_sqlite_and_refreshes",
+    "searchTestPathWasEmpty": true,
+    "workspaceRegression": "installed_workspace_session_state_streams_and_reopens",
+    "releaseCliNativeListAndDisabledSearch": true,
+    "cases": [
+      "Two workspaces with four Rust-written sessions, one archived",
+      "Workspace and title metadata matches lead the message-only result",
+      "Title and content hits for the same session merge with a snippet",
+      "Archived content is hidden by default and can be included",
+      "Search preserves the source session events",
+      "An already open original SQLite worker indexes a subsequent committed turn"
+    ]
+  },
+  "verificationLimits": [
+    "Regression tests cover the installed original package and native search result assembly. Windows shortcut, focus, result selection and visual comparison still need an interactive window check."
+  ]
+}

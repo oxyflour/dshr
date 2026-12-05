@@ -19,6 +19,7 @@ pub(crate) struct Delivery {
     message: Value,
     state: Arc<AtomicU8>,
     receipt: Sender<io::Result<()>>,
+    sender: Option<Cancellation>,
 }
 
 pub(crate) struct Receipt {
@@ -51,9 +52,16 @@ impl Delivery {
                 message,
                 state: state.clone(),
                 receipt,
+                sender: None,
             },
             Receipt { state, result },
         )
+    }
+
+    pub(crate) fn from_sender(message: Value, signal: &Cancellation) -> (Self, Receipt) {
+        let (mut delivery, receipt) = Self::new(message);
+        delivery.sender = Some(signal.clone());
+        (delivery, receipt)
     }
 
     pub(crate) fn commit(
@@ -63,6 +71,7 @@ impl Delivery {
         signal: &Cancellation,
     ) -> io::Result<bool> {
         if signal.is_cancelled()
+            || self.sender.as_ref().is_some_and(Cancellation::is_cancelled)
             || self
                 .state
                 .compare_exchange(PENDING, CLAIMED, Ordering::AcqRel, Ordering::Acquire)
@@ -83,6 +92,15 @@ impl Delivery {
 impl Receipt {
     /// A disconnected mailbox can be reopened only if nobody started committing.
     pub(crate) fn wait(self, signal: &Cancellation, deadline: Instant) -> io::Result<bool> {
+        self.wait_while(signal, deadline, || Ok(()))
+    }
+
+    pub(crate) fn wait_while(
+        self,
+        signal: &Cancellation,
+        deadline: Instant,
+        mut checkpoint: impl FnMut() -> io::Result<()>,
+    ) -> io::Result<bool> {
         loop {
             match self.result.recv_timeout(Duration::from_millis(20)) {
                 Ok(result) => return result.map(|()| true),
@@ -103,6 +121,11 @@ impl Receipt {
                     io::ErrorKind::TimedOut,
                     "subagent did not reach an input checkpoint before the delivery deadline",
                 ));
+            }
+            if let Err(error) = checkpoint()
+                && self.withdraw()
+            {
+                return Err(error);
             }
         }
     }

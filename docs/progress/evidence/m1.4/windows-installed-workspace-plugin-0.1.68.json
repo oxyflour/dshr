@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3", "M1.4"],
+  "requirements": ["D-01", "D-02", "D-03"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-sidebar-files/src/client/FileTree.tsx:241-249",
+      "@deepseek-ai/dsh-client-ui-sidebar-files/src/client/FileNavigator.tsx:43-54,252-264",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/definition.ts:41-53",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/TextPreview.tsx:192-201,350-363",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/rpc.ts:62-73"
+    ]
+  },
+  "preview": {
+    "version": "0.1.68",
+    "msiSha256": "D8F56AA1BE7D59EE55371813631B1B7A64FA51EEC5D4B9BA376928EB93DFCF83",
+    "installedDesktopSha256": "8187C5F41BE2224F74D404F8134A80B0ECBD8AB01C153A54776934C5FB0CD14F",
+    "fixture": "target/m1-desktop-preview/verify-387c66b21943493891c3ac117e2c2162",
+    "session": "installed-fixture",
+    "permissionModeLabel": "工作区内修改",
+    "sessionSha256BeforeAndAfterUninstall": "B882986F89CB7C2812675A0D49C41ABA1BA8D3C4C1E2E97849641FB84A83D696"
+  },
+  "cases": [
+    "The per-user MSI install restored the saved Rust session. A pointer click on the installed GPUI workspace files button opened the original file tree in an actual WebView2 window. The original view displayed the same committed question and response, exact session ID, workspace, and workspace-write access mode.",
+    "Clicking installed-fixture.md in the original file tree opened a Markdown tab displaying the workspace file's resolved path and body beside the same conversation.",
+    "The native New session button closed the old compatibility window. Its HWND and loopback WebView2 page endpoint were both gone. The saved session could be selected again in GPUI.",
+    "After quitting and relaunching the installed desktop, the restored session could reopen the original files window and render the same Markdown. Changing the isolated workspace file and pressing the original preview reload button displayed the changed heading beside the unchanged session.",
+    "Both installed desktop launches exited through their regular window close. The verifier checked the per-user Start menu target, an empty-PATH CLI run and history readback, the locked permission bridge, uninstall cleanup, and identical session log hashes."
+  ],
+  "capturesRelativeToFixture": {
+    "nativeInitial": "native-main.png",
+    "nativeAfterSessionSwitch": "native-new-session.png",
+    "nativeAfterSelectingSavedSession": "native-restored-session.png",
+    "nativeAfterRestart": "native-reopened-session.png",
+    "webviewFirstFilePreview": "official-webview-file-opened.png",
+    "webviewReopenedPreview": "official-reopened-file.png",
+    "webviewRefreshedPreview": "official-webview-file-refreshed.png"
+  },
+  "observationsRelativeToFixture": {
+    "firstOpen": "first-file-result.json",
+    "switchSession": "session-switch.json",
+    "reopen": "reopened-file-result.json",
+    "reload": "refreshed-file-result.json",
+    "permissionBridge": "official-permission-bridge.json"
+  },
+  "reproduction": "Run tools/m1.4/verify-windows-preview.ps1 with -OpenDesktop, the 0.1.68 -Installer, and the locked -OfficialDesktop. In the isolated installed workspace, click 工作区文件, open installed-fixture.md, and switch to a new GPUI session. Select the saved session and close GPUI to let the verifier restart it. Reopen the file in the original tree, edit the isolated sample file on disk and press the original document preview reload button, then close both windows. The automated observation sent a targeted Win32 button message to the test GPUI process and input events only to its isolated loopback WebView2 renderer.",
+  "limits": [
+    "The installed window test covers the original workspace tree and Markdown preview. Other preview types and the remaining plugin interactions have their own validation scope.",
+    "The actual window test observes the displayed access mode. Permission mutations and rejection are covered by the separate locked permission bridge check."
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-api-session-controller/src/web/controller.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/history/controller.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/client/sessions/projection-store.ts",
+      "@deepseek-ai/dsh-subagent/src/catalog.ts"
+    ]
+  },
+  "window": {
+    "build": "source-debug",
+    "simulation": "scripted Rust model with an isolated copy of the official import fixture",
+    "parent": "official-import-example",
+    "child": "official-import-child",
+    "originalRightSidebarFollowedWithoutReopen": true,
+    "lastTurnCommittedRange": [7, 12],
+    "reply": "Live reply rendered without reopening this panel.",
+    "parentRemainedVisible": true,
+    "parentLogHashMatchedIsolatedBaseline": true,
+    "childReplyReadThroughCliAfterClosing": true
+  },
+  "integration": {
+    "test": "installed_subagent_history_follows_committed_children_without_reopening",
+    "existingChildHistoryAndEvents": [1, 2, 3, 4, 5],
+    "childTimingProjectionChanged": true,
+    "newChildOpenedFromLiveCatalog": true,
+    "reconnectReadThroughSeq": 5,
+    "otherWorkspaceRejected": true,
+    "privateDiskSeedRetainedOriginalCut": true,
+    "offlineRegressionTestsPassed": 26,
+    "lockedDesktopRegressionTestsPassed": 23
+  }
+}

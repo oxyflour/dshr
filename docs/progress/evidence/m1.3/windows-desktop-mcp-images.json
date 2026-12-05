@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-mcp-client/src/tools.ts:298-338,357-465",
+      "@deepseek-ai/dsh-attachment-local/src/index.ts:33-59,211",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts:537-573,608-627",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts:422-439",
+      "@deepseek-ai/dsh-api-session-controller/src/index.ts:494-502"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedTestsPassed": [
+      "installed_mcp_images_reach_native_model_and_reopen_in_both_modes",
+      "installed_session_image_upload_reaches_native_model_and_reopens",
+      "installed_mcp_manager_exposes_structured_results_only_inside_ptc",
+      "installed_mcp_manager_tools_run_in_the_native_standard_turn",
+      "installed_ptc_office_tools_use_the_original_step_sdk"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and ensure node is on PATH. Run cargo test --locked --offline -p dshr-desktop installed_mcp_images_reach_native_model_and_reopen_in_both_modes -- --ignored --nocapture, with loopback available.",
+    "cases": [
+      "The official MCP client stored a generated PNG with text before and after it. The standard tool result preserved that order and the attachment reference matched the stored object's byte count and SHA-256.",
+      "The PTC program received the raw MCP image value beyond the old 512 KiB response limit. The original executor produced an image context whose content matched the committed nested dispatch.",
+      "The native model received an inline image in both modes. Reopening the same sessions sent the same image bytes to the model again.",
+      "The original attachment API read each image from the reopened session. The bridge refused an unrelated session ID, and the gateway refused anonymous reads.",
+      "An unsupported image declaration caused the original client to project the entire image batch as text. A text-only model likewise received the original capability diagnostic."
+    ]
+  },
+  "pending": [
+    "Interactive visual comparison of the native and original tool cards",
+    "Delegated MCP scopes and Desktop Streamable HTTP"
+  ]
+}

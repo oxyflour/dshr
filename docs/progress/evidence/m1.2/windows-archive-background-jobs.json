@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-jobs/src/archive-admission.ts:24-47",
+      "@deepseek-ai/dsh-jobs-local/src/index.ts:614-634",
+      "@deepseek-ai/dsh-tool-pwsh/src/index.ts:306",
+      "@deepseek-ai/dsh-workspace/src/index.ts:381-407",
+      "@deepseek-ai/dsh-workspace/src/index.ts:503-514",
+      "@deepseek-ai/dsh-api-workspace-controller/src/commands.ts:162-178"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 21,
+    "sourceDrivenArchiveTest": "installed_standard_powershell_jobs_survive_desktop_turns",
+    "originalWorkspaceProtocolTest": "installed_workspace_session_state_streams_and_reopens",
+    "nativeStateTest": "archived_current_session_leaves_the_main_view_after_commit",
+    "cases": [
+      "Two sessions in one private workspace ran real background jobs through the locked official PowerShell package and a loopback model fixture.",
+      "Admission returned the active job ID and the producer command label for the selected owner before persisting any archive state.",
+      "After committing archive, stop produced a durable job/settled event with status killed, cause kill and a detail ending in session archived.",
+      "The other session stayed unarchived and its job stayed alive. The existing close path subsequently settled that job with cause teardown.",
+      "The original Workspace protocol preserved turn and job activity details, returned the archive acknowledgement and supported undo after detaching.",
+      "The GPUI application loop kept the selection during confirmation and moved to an empty conversation in the same workspace after archive."
+    ]
+  },
+  "verificationLimits": [
+    "The protocol test used supplied activity data to verify the payload. The real PowerShell test verified the archive adapters and durable job receipt in two live session owners.",
+    "The running job state was exercised with real jobs. The stopping state filter was checked against the locked source.",
+    "The GPUI state test opened no window. Button layout, shortcut dispatch and the rendered original confirmation remain to be checked interactively."
+  ]
+}

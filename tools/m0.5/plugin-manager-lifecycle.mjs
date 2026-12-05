@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { appendFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -11,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { withDshHistory } from './session-history-fixture.mjs';
+import { fixtureName as name, fixtureEntry as entry, startPluginBundleRegistry } from '../dsh/plugin-bundle-registry.mjs';
 
 const [install, cli, scratch, report] = process.argv.slice(2).map(path => resolve(path));
 assert.ok(report, 'pass locked DSH installation, DSHR CLI, fixture parent and report');
@@ -23,55 +22,12 @@ const installAnchor = require.resolve('@deepseek-ai/dsh/package.json');
 const boot = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-app-boot')));
 const cmdline = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-cmdline')));
 const exec = promisify(execFile);
-const name = 'dshr-fixture-bundle';
-const entry = 'fixture-bundle-entry';
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   ['path', 'systemroot', 'windir', 'comspec', 'temp', 'tmp', 'userprofile', 'localappdata', 'programdata'].includes(key.toLowerCase())));
 await mkdir(scratch, { recursive: true });
 const base = await mkdtemp(join(scratch, 'plugin-lifecycle-'));
-const archives = new Map();
-const manifests = {};
-const requests = [];
 let registry;
-const server = createServer((req, res) => {
-  requests.push(`${req.method} ${req.url}`);
-  if (req.url === `/${name}`) {
-    res.setHeader('content-type', 'application/json');
-    return res.end(JSON.stringify({ name, 'dist-tags': { latest: '3.0.0' }, versions: manifests,
-      time: Object.fromEntries(Object.keys(manifests).map(version => [version, '2024-01-01T00:00:00.000Z'])) }));
-  }
-  const bytes = archives.get(req.url);
-  if (bytes) return res.end(bytes);
-  res.writeHead(404).end();
-});
-
-async function makeBundle(version, broken = false) {
-  const work = join(base, 'tarball', version);
-  const pkg = join(work, 'package');
-  await mkdir(pkg, { recursive: true });
-  const manifest = { name, version, type: 'module', dsh: { bundle: { patch: 'cordis.patch.yml' } } };
-  await writeFile(join(pkg, 'package.json'), JSON.stringify(manifest));
-  await writeFile(join(pkg, 'cordis.patch.yml'), broken ? '[[invalid\n' : JSON.stringify([
-    { insert: [{ id: entry, name: './entry.mjs' }] },
-  ]));
-  await writeFile(join(pkg, 'entry.mjs'), `
-    import { appendFileSync } from 'node:fs';
-    import { join } from 'node:path';
-    export const inject = ['profileContext'];
-    export function apply(ctx) {
-      const marker = join(ctx.profileContext.dir, 'bundle-lifecycle.txt');
-      appendFileSync(marker, 'open ${version}\\n');
-      ctx.effect(() => () => appendFileSync(marker, 'close ${version}\\n'));
-    }
-  `);
-  const tarball = join(work, 'bundle.tgz');
-  await exec('tar.exe', ['-czf', tarball, '-C', work, 'package']);
-  const bytes = await readFile(tarball);
-  const url = `/${name}/-/${name}-${version}.tgz`;
-  archives.set(url, bytes);
-  manifests[version] = { ...manifest, dist: { tarball: new URL(url, registry).href,
-    integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64') } };
-}
+let registryFixture;
 
 async function init(profile) {
   const home = join(base, profile);
@@ -253,11 +209,8 @@ async function modelLifecycle(fixture) {
 }
 
 async function main() {
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
-  registry = `http://127.0.0.1:${server.address().port}/`;
-  await makeBundle('1.0.0');
-  await makeBundle('2.0.0');
-  await makeBundle('3.0.0', true);
+  registryFixture = await startPluginBundleRegistry(join(base, 'tarball'));
+  registry = registryFixture.url;
   const reference = await init('reference');
   const expected = await lifecycle(reference, (action, _flags, _status, hmr) => official(reference, action, hmr));
   const subject = await init('candidate');
@@ -268,7 +221,7 @@ async function main() {
   }
   const approvedTool = await modelLifecycle(await init('headless'));
   await writeFile(report, JSON.stringify({ locked, registry: 'IPv4 loopback only', expected, actual, approvedTool,
-    registryRequests: requests, officialReopenAfterEachChange: true, disposalMarkersMatched: true }, null, 2) + '\n');
+    registryRequests: registryFixture.requests, officialReopenAfterEachChange: true, disposalMarkersMatched: true }, null, 2) + '\n');
 }
 
 try {
@@ -276,8 +229,8 @@ try {
   await rm(base, { recursive: true, force: true });
 } catch (error) {
   console.error(`Fixture retained at ${base}`);
-  console.error(`Loopback requests: ${JSON.stringify(requests)}`);
+  console.error(`Loopback requests: ${JSON.stringify(registryFixture?.requests ?? [])}`);
   throw error;
 } finally {
-  if (server.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  await registryFixture?.close();
 }

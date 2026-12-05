@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/presets/cordis.patch.yml:130-134",
+      "@deepseek-ai/dsh-tool-present/src/index.ts:33-109",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts:518-527,553-594",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/turn-deliverables.ts:172-201,255-264",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/Deliverables.tsx:99-120"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_ptc_present_delivers_via_the_original_sdk_and_closing_card",
+      "installed_present_delivers_current_files_to_the_original_closing_card",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+      "installed_ptc_todo_updates_follow_the_same_session"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to a local Chrome executable. Run cargo test --offline --locked -p dshr-desktop installed_ptc_present_delivers_via_the_original_sdk_and_closing_card -- --ignored --test-threads=1.",
+    "cases": [
+      "The effective PTC preset supplied the original limit of eight. The loopback model received only run_code as a direct tool and saw the original present SDK argument and result types.",
+      "The original worker ran tools.present in a read-only session whose recorded working directory was notes. The original result contained turn and files. A direct present call was rejected.",
+      "Two authorized declarations committed delivery events with the matching PTC child IDs. The original settlement followed its corresponding declaration in the v4 log. An out-of-workspace file in a mixed list and a directory produced failed settlements with no additional declarations.",
+      "The latest description remained under the closing reply, and reopening the native transcript recovered the same card. The original frontend was already connected to the session. In headless Chrome its actual delivery card opened the report in the original preview, which also accepted line navigation."
+    ]
+  },
+  "verificationLimits": [
+    "The original browser client and the native transcript model were exercised. Installed GPUI pointer interactions and Windows external application handoff were not exercised in a visible desktop window.",
+    "Workspace-change summaries and review are a separate part of the original deliverables plugin. They were not exercised by this file-declaration fixture."
+  ]
+}

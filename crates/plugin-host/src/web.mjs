@@ -7,20 +7,20 @@ const packages = new Map([
   ['web', 'dsh-web'], ['web-fetch-http', 'dsh-web-fetch-http'],
   ['web-search-deepseek', 'dsh-web-search-deepseek'], ['web-deepseek-api', 'dsh-web-deepseek-api'],
 ]);
-const auditKind = 'web/deepseek-search-llm-request';
 
 export function createWebHandlers(context, load, measure) {
   const activeCall = new AsyncLocalStorage();
   const originalFetch = globalThis.fetch;
   let schemas;
   let route;
+  let searchAudit;
   let owner;
   let response;
   let offset;
 
   async function auditedFetch(resource, init) {
     const current = activeCall.getStore();
-    if (current?.audits.length) {
+    if (current && needsWebAudit(current, init, searchAudit)) {
       const index = current.audits.findIndex(audit => audit.endpoint === resource
         && JSON.stringify(audit.body) === init?.body);
       if (index === -1) throw Error('original web request did not match its audit');
@@ -34,29 +34,9 @@ export function createWebHandlers(context, load, measure) {
   async function open(settings) {
     const started = measure ? performance.now() : undefined;
     route = settings.modelRoute;
-    if (settings.environment !== null) {
-      const { createLaunchEnvironmentSnapshot } = await load('dsh-launch-environment');
-      context.provide('launchEnvironment', createLaunchEnvironmentSnapshot([
-        { source: 'process', values: settings.environment },
-      ]));
-    }
+    searchAudit = settings.searchAudit;
+    await mountWebAuth(context, load, settings);
     context.provide('agents', { currentInitiator: () => activeCall.getStore()?.agent });
-    if (settings.officialRoute) {
-      const { Config } = await load('dsh-llm-deepseek-api-key');
-      const provider = 'deepseek-official';
-      // Expose the same effective configuration as the Rust-owned model route.
-      // No model adapter or request scheduler is mounted in the Worker.
-      await context.plugin({ Config, apply(ctx) {
-        const fiber = ctx.fiber;
-        ctx.provide('llm', {
-          listProviders: () => [{ id: provider }],
-          listConfigurableProviders: () => [{ provider, settingsPath: [], settingsNs: 'llm-deepseek' }],
-        });
-        ctx.provide('loader', { entries: () => [{
-          fiber, options: { id: 'llm-deepseek', name: '@deepseek-ai/dsh-llm-deepseek-api-key' },
-        }] });
-      } }, settings.officialRoute.config ?? undefined);
-    }
     const beforeImport = measure ? performance.now() : undefined;
     const mounts = await Promise.all([...settings.shared, ...settings.mounts].map(async ({ id, config }) => {
       if (!packages.has(id)) throw Error('unexpected web dependency ' + id);
@@ -115,7 +95,7 @@ export function createWebHandlers(context, load, measure) {
       requestContext: () => ({ provider: route }),
       deriveMessages: () => question ? [question] : [],
       append(kind, audit) {
-        if (kind !== auditKind || name !== 'web_search') throw Error('unexpected web event');
+        if (kind !== WEB_SEARCH_AUDIT || name !== 'web_search') throw Error('unexpected web event');
         audits.push(audit);
       },
     } };
@@ -136,7 +116,7 @@ export function createWebHandlers(context, load, measure) {
     })();
     try {
       const benchmark = measure ? {} : undefined;
-      const result = await activeCall.run({ id, callId, agent, audits, requestHost }, async () => {
+      const result = await activeCall.run({ id, callId, name, agent, audits, requestHost }, async () => {
         const started = measure ? performance.now() : undefined;
         const toolSet = await context.tools.resolve({ agent, modelSelection: { provider: route }, signal: cancel.signal });
         const resolved = measure ? performance.now() : undefined;

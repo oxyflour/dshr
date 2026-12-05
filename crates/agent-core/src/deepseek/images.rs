@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use dshr_plugin_host::UpstreamAttachments;
 use serde::Deserialize;
@@ -22,6 +22,7 @@ pub enum ImageBackend {
 
 pub struct ImageConfig {
     pub installation: Option<PathBuf>,
+    pub desktop_runtime: Option<PathBuf>,
     pub store: Value,
     pub provider: Value,
     pub backend: ImageBackend,
@@ -32,6 +33,7 @@ pub(super) struct Images {
     config: io::Result<ImageConfig>,
     limits: io::Result<Limits>,
     native: Option<native::Store>,
+    attachment_home: Option<PathBuf>,
     worker: Option<Worker>,
     cache: HashMap<String, HashMap<String, ImageProjection>>,
     prices: HashMap<String, u64>,
@@ -167,6 +169,10 @@ pub(super) struct EncodedImage {
 impl Images {
     pub(super) fn new(config: io::Result<ImageConfig>) -> Self {
         let native = config.as_ref().ok().and_then(native::Store::new);
+        let attachment_home = config
+            .as_ref()
+            .ok()
+            .and_then(|config| crate::file_attachments::home(&config.store));
         let limits = config
             .as_ref()
             .map_err(|error| invalid(error.to_string()))
@@ -175,10 +181,15 @@ impl Images {
             config,
             limits,
             native,
+            attachment_home,
             worker: None,
             cache: HashMap::new(),
             prices: HashMap::new(),
         }
+    }
+
+    pub(super) fn attachment_home(&self) -> Option<&Path> {
+        self.attachment_home.as_deref()
     }
 
     fn connect(&mut self, cancel: &Cancellation) -> io::Result<&Worker> {
@@ -188,16 +199,21 @@ impl Images {
                 .config
                 .as_ref()
                 .map_err(|error| invalid(error.to_string()))?;
-            let installation = config.installation.as_deref().ok_or_else(|| {
-                invalid("--dsh-install or profile dshInstall for the original image backend")
-            })?;
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
             let (executor, limits) = crate::measure_phase!(
                 image_worker_open,
                 runtime.block_on(cancellable(
-                    UpstreamAttachments::open(installation, &config.store, &config.provider),
+                    async {
+                        if let Some(desktop) = config.desktop_runtime.as_deref() {
+                            return UpstreamAttachments::open_desktop(desktop, &config.store, &config.provider).await;
+                        }
+                        let installation = config.installation.as_deref().ok_or_else(|| {
+                            invalid("--dsh-install or profile dshInstall for the original image backend")
+                        })?;
+                        UpstreamAttachments::open(installation, &config.store, &config.provider).await
+                    },
                     cancel,
                 ))
             )?;

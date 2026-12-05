@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "moduleName": "@deepseek-ai/dsh-message-quotes",
+    "patchId": "message-quotes",
+    "enabledByDefault": true,
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-message-quotes/src/client/index.ts:25-53",
+      "@deepseek-ai/dsh-message-quotes/src/client/QuoteSelection.tsx:11-27",
+      "@deepseek-ai/dsh-message-quotes/src/client/quote-text.ts:8-28",
+      "@deepseek-ai/dsh-message-quotes/src/client/quote-rule.ts:11-28",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/facade.ts:244-248",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/QuoteNode.tsx:124-129"
+    ]
+  },
+  "fixture": "target/m1-message-quotes",
+  "session": {
+    "id": "quote-root",
+    "initialAssistantSeq": 3,
+    "quotedUserSeq": 10,
+    "renderProbeText": "Compare 3 > 2 and keep the original text.",
+    "sentContent": "> First visible quoted paragraph.\n> Second paragraph with verbatim code.\n\nAudit this excerpt.",
+    "sha256BeforeAndAfterPluginChanges": "CA4A8729220E8D5FDF81B85320CCA475708699522F0F80066F35F1A06E5A51BF"
+  },
+  "originalWindow": {
+    "actions": [
+      "Dragged across two rendered assistant paragraphs in the selected root session",
+      "Clicked 引用文本 and removed the quote using 移除引用",
+      "Selected again, appended a follow-up, pressed Enter, and observed the scripted reply",
+      "Disabled the bundled plugin through its management route and observed raw quote lines",
+      "Reopened with the plugin disabled, then enabled it and observed the restored excerpt display"
+    ],
+    "screenshotsSha256": {
+      "original-selection.png": "A3EF2E0BA76D9B71C54834A497392C99838DC25B5FB73247D00819463C63F5D5",
+      "original-chip.png": "8C5CBC301E29EE013139ACE0B60931914E0917E0196751F840B10900ED854076",
+      "original-sent.png": "C9FA6850AD54D1AE8D86A9631F0F8C10D65A82464419C3C1C5AD39FE349F981C",
+      "original-disabled.png": "05D7A011C1FCFE6760EF7A4759689B4C3A4AEF0C7A88E2F4CF851A013441251A",
+      "original-reenabled.png": "CF72416999C9EF4FA0EC2F0216E4A1F1BD86FC1453C5764277A765902E8EDCB1"
+    }
+  },
+  "gpuiWindow": {
+    "windowsDebugExeSha256": "481A349A351A9BF40CFF715B4CD1C9D9191BFB0944765BC24EABF3391755D2CF",
+    "observations": [
+      "Reopening the same persisted message displays the excerpt and the following ordinary text",
+      "Disabling the plugin restores raw text in the ordinary message bubble",
+      "Reopening while disabled reproduces the same image hash",
+      "Re-enabling restores the quote excerpt in the same session"
+    ],
+    "screenshotsSha256": {
+      "native-restored-tooltip.png": "1472ED0B81EF935A3D689DB646AAC0975A8EB6D427398BD32780BE768528F3B6",
+      "native-disabled.png": "3475230E672A1A53A1DAF4CA9AB112D42F3B28A7C3D6CF7F0C036E67345A1E3F",
+      "native-disabled-restart.png": "3475230E672A1A53A1DAF4CA9AB112D42F3B28A7C3D6CF7F0C036E67345A1E3F",
+      "native-reenabled.png": "8F5A3F951EE14A42468F367C73EF8008964B593A4DCEEE1DC5A623D5569B763F"
+    }
+  },
+  "regressions": {
+    "defaultPassed": 76,
+    "defaultCommand": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "specificCases": [
+      "Explicit nonblank quotation with CRLF, indentation, Unicode, nested markers and literal reference syntax",
+      "Quote priority over embedded file references with the existing credential controls intact"
+    ],
+    "installedHostPassed": [
+      "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "installed_credential_mask_switch_updates_native_preferences_and_reopen"
+    ]
+  },
+  "scope": "The original window supplies selection and draft controls. The GPUI validation covered sent-message rendering and configuration lifecycle on the Windows debug build."
+}

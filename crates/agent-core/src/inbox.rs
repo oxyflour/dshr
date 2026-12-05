@@ -67,6 +67,12 @@ impl Inbox {
         !self.next_step.is_empty()
     }
 
+    pub(crate) fn has_pending_user_step(&self) -> bool {
+        self.next_step
+            .iter()
+            .any(|message| message["source"]["kind"] == "user")
+    }
+
     pub(crate) fn step_message_ids(&self) -> Vec<String> {
         self.next_step
             .iter()
@@ -76,6 +82,43 @@ impl Inbox {
 
     pub(crate) fn has_turn_inputs(&self) -> bool {
         !self.next_turn.is_empty()
+    }
+
+    pub(crate) fn has_question_reply(&self, call_id: &str) -> bool {
+        self.next_step.iter().chain(&self.next_turn).any(|message| {
+            message["source"]["kind"] == "user-question-reply"
+                && message["source"]["callId"] == call_id
+        })
+    }
+
+    pub(crate) fn queued_turns(&self) -> &[Value] {
+        &self.next_turn
+    }
+
+    pub(crate) fn has_job_wake(&self, id: Option<&str>) -> bool {
+        self.next_turn.iter().any(|message| {
+            message["source"]["kind"] == "tool-jobs" && id.is_none_or(|id| message["id"] == id)
+        })
+    }
+
+    pub(crate) fn has_schedule_wake(&self, id: &str) -> bool {
+        self.next_turn
+            .iter()
+            .any(|message| message["source"]["kind"] == "schedule" && message["id"] == id)
+    }
+
+    pub(crate) fn find_pending_user(&self, id: &str) -> Option<(&'static str, usize, &Value)> {
+        [
+            ("next-turn", &self.next_turn),
+            ("next-step", &self.next_step),
+        ]
+        .into_iter()
+        .find_map(|(target, queue)| {
+            queue.iter().enumerate().find_map(|(index, message)| {
+                (message["id"] == id && message["source"]["kind"] == "user")
+                    .then_some((target, index, message))
+            })
+        })
     }
 
     pub(crate) fn enqueue_turn(&self, messages: Vec<Value>) -> Value {

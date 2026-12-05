@@ -1,0 +1,45 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-tool-todo": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-conversation": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-session-projection": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-tool-todo/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/TodoPanel.tsx",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/locales.ts",
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml"
+    ]
+  },
+  "test": {
+    "names": [
+      "installed_standard_todo_updates_follow_the_same_session",
+      "installed_ptc_todo_updates_follow_the_same_session"
+    ],
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop todo_updates_follow_the_same_session -- --include-ignored --nocapture",
+    "checks": [
+      "Standard and PTC expose the official parallel policy for the active preset",
+      "The official minimal preset does not expose todo_write",
+      "PTC exposes run_code to the model and executes todo_write through the original typed SDK",
+      "The PTC model cannot call todo_write directly",
+      "Two full replacements preserve the original item order and normalize surrounding whitespace",
+      "Both replacements reach the original session projection stream and are recovered from the Rust log",
+      "The last snapshot remains visible after the turn ends and clears when the next turn starts"
+    ]
+  },
+  "desktopTestsPassed": 53,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "The installed official runtime and projection protocol were exercised with a loopback fixture model.",
+    "Installed GPUI click interaction, screenshot comparison, and customized preset reloads remain open."
+  ]
+}

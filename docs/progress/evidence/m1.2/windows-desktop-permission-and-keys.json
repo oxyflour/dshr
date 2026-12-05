@@ -1,0 +1,52 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-permission-presets/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/keymap.ts",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/submission-policy.ts"
+    ]
+  },
+  "nativeWindow": {
+    "model": "scripted",
+    "sessions": 1,
+    "sessionLogVersion": 4,
+    "turns": [
+      {
+        "keys": ["Shift+Enter", "Enter"],
+        "persistedUserText": "first line\nsecond line",
+        "outcome": "completed"
+      },
+      {
+        "keys": ["Ctrl+Enter"],
+        "persistedUserText": "secondary send",
+        "outcome": "completed"
+      }
+    ],
+    "imeCompositionRetested": false,
+    "busyEnterExercised": false
+  },
+  "integration": {
+    "test": "installed_permission_default_updates_native_preferences_and_reopens",
+    "namespace": "permission",
+    "field": "defaultPreset",
+    "saved": "read-only",
+    "restored": "read-only",
+    "unsupported": { "configured": "danger-full-access", "nativeFallback": "read-only" },
+    "reset": true
+  },
+  "core": {
+    "test": "file_approval_waits_for_the_desktop_and_obeys_cancellation",
+    "firstTurnInheritsReadOnly": true,
+    "modelSelectionPinsReadOnly": true,
+    "laterDefaultPreservesSavedReadOnly": true,
+    "approvalDecisions": ["reject", "cancel", "allow-once"]
+  },
+  "testCounts": { "offlinePassed": 17, "lockedInstallationPassed": 6 }
+}

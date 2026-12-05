@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.64",
+  "artifact": "target/m1-desktop-preview/subagent-catalog-0.1.64/dshr-desktop-preview-0.1.64-windows-x64.msi",
+  "sha256": "2CE59CDE260CAD59147617CA4FE750071BC33BBE3977F3A5656A7610D0A32671",
+  "productCode": "{C2BF6685-9769-3244-1500-F1943BAE3BD8}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": [
+    "../m1.2/windows-original-subagent-catalog.json",
+    "../m1.2/windows-native-subagent-sidebar.json",
+    "../m1.3/windows-desktop-subagent-tree-relay.json"
+  ],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-55c54404ec784845a63b349eaccd64c6",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "7B075B58153FE60DFE3E7558DEDFC27A274EFDC8BDE837D9DFF99F45864336AD"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-8e42d837590a489babea4fedfad0cb45",
+    "from": "0.1.63",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "36D30826CFEFE75BE59DE0DA40778ACFF65DACFC0C50937859FF04127F00B668"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The recursive catalog and child navigation ran in a separate original-browser fixture built from the same source."
+  ]
+}

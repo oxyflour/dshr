@@ -1,0 +1,47 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-tool-subagent-control": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-subagent": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-base/cordis.patch.yml",
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml",
+      "@deepseek-ai/dsh-tool-subagent-control/src/index.ts",
+      "@deepseek-ai/dsh-tool-subagent-control/src/list-agents.ts",
+      "@deepseek-ai/dsh-tool-subagent-control/src/wait-agent.ts",
+      "@deepseek-ai/dsh-subagent/src/index.ts",
+      "@deepseek-ai/dsh-subagent/src/list-children.ts"
+    ]
+  },
+  "integration": {
+    "test": "installed_subagent_control_routes_native_calls_to_the_same_children",
+    "modelFixture": "managed DeepSeek API Key route with loopback SSE responses",
+    "globalToolPatchId": "tool-subagent-control",
+    "stockProfileDisabled": true,
+    "originalManagerEnabledWithoutInterrupt": true,
+    "explicitInterruptRegisteredInNativeRequest": true,
+    "listedColdAndBrowserOwnedChildWithDistinctActivity": true,
+    "rejectedMessagingOwnRoot": true,
+    "coldChildRanAndReturnedCompletion": true,
+    "waitObservedCompletionAtNextStep": true,
+    "invalidWaitWindowRejected": true,
+    "coldRelayCommittedExactlyOnce": true,
+    "browserOwnedTurnConsumedOneRelayFromParent": true,
+    "nativeInterruptAbortedSameBrowserOwnedTurn": true,
+    "originalManagerDisabledAndRemovedNativeControlTools": true,
+    "offlineRegressionTestsPassed": 26,
+    "lockedDesktopRegressionTestsPassed": 26
+  },
+  "remainingCoverage": [
+    "independent Agent presets, subagent identity prompt, and model-side calls initiated by children",
+    "external providers and completion routing across deeper descendants",
+    "installed GUI acceptance and a package containing this source revision"
+  ]
+}

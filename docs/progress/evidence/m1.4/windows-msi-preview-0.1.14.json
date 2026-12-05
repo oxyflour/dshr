@@ -1,0 +1,32 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.14",
+  "artifact": "target/m1-desktop-preview/nested-tools-0.1.14/dshr-desktop-preview-0.1.14-windows-x64.msi",
+  "sha256": "6C0F3797A70B175B7494FA78CB378FB9E380A2A868F5DA4A9618E5DE170F9780",
+  "productCode": "{673B1FEF-6002-0E6F-BD15-04D4687CAD52}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-9e311cba2567479e86bc391091115007",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpened": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "28EFB2B35BA0C1EA316892FDE06FF51738A655255E340936414E28495513A64B"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-cb0c7babed364033a23713d549e55c80",
+    "from": "0.1.13",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpened": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "F9F17B12D97B505077047A7828D9B5C40D1829337AC0787338708E0E6C6E357D"
+  }
+}

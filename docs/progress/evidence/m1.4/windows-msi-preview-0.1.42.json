@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.42",
+  "artifact": "target/m1-desktop-preview/file-preview-0.1.42/dshr-desktop-preview-0.1.42-windows-x64.msi",
+  "sha256": "0BB6ED4073B2720BA469966644332F6E7407FF6CD9E5EC12C10E7FA13689CF28",
+  "productCode": "{7FCF9057-BDB3-2AD4-233E-076CA879587C}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-desktop-file-preview-links.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-693048d7e8c642f8a88cd5af36000919",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "8DC02AC3FA18A7E1A14E79527D06989A8A55A609AC568BC4EEB9131CD2939188"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-2168e83540c64a418d18ff8a7e02e2fa",
+    "from": "0.1.41",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "0C4728E51507D6884317388CE33CAD1D5CAF005AA99D786D0EFD86CA5B4DE618"
+  },
+  "verificationLimits": [
+    "Installation checks were silent. The locked file preview renderer was verified separately in headless Chrome with a saved Rust Core session. The installed GPUI and WebView2 interaction remains unverified."
+  ]
+}

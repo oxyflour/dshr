@@ -1,0 +1,29 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5"
+  },
+  "window": {
+    "entry": "设置",
+    "requiresExistingSession": false,
+    "initialSectionAfterOnboarding": "模型",
+    "officialDeepSeekApiCardVisible": true
+  },
+  "integration": {
+    "test": "installed_model_settings_supply_and_remove_the_native_api_key",
+    "secretSource": "synthetic fixture",
+    "officialSettingsEndpointSaved": true,
+    "officialCredentialStored": true,
+    "officialCredentialDescriptionRedacted": true,
+    "rustRequestUsedSavedEndpointAndKey": true,
+    "rustStreamedReply": true,
+    "officialCredentialRemovedAfterHostRestart": true,
+    "rustReportedMissingKeyAfterRemoval": true
+  },
+  "testCounts": { "offlinePassed": 17, "lockedInstallationPassed": 4 }
+}

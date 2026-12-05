@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:131-136,431-434",
+      "@deepseek-ai/dsh-schedule/src/index.ts:247-317,357-405,480-501,648-671",
+      "@deepseek-ai/dsh-schedule/src/runtime.ts:233-275,304-365,425-478",
+      "@deepseek-ai/dsh-schedule/src/storage.ts:130-137",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/index.ts:218-245",
+      "@deepseek-ai/dsh-subagent/src/depth.ts:28-35"
+    ]
+  },
+  "rust": {
+    "boundary": "The selected compatibility Host resolves a saved root session through Rust. Admission appends the original message identity, text and schedule source to the v4 next-turn inbox, flushes it and acknowledges it. The selected Rust worker accepts deliveries at its checkpoint while active and opens the queued turn while idle.",
+    "test": "schedule_admission_survives_reopen_and_runs_once_in_the_original_session",
+    "testedCases": [
+      "Retrying an identical ID before execution and after execution creates one user message.",
+      "Both the pending queue and message identity survive reopening before consumption.",
+      "A delivery received during an active turn is acknowledged at the writer's checkpoint, then runs in a subsequent turn.",
+      "Changing the content of an existing ID, supplying a different workspace or missing session, and waking an unrelated queue ID are rejected or left untouched.",
+      "A delegated target is rejected, including a legacy header identifying a subagent by origin."
+    ],
+    "testsPassed": { "core": 15, "dispatchBoundaries": 7, "desktop": 35 }
+  },
+  "desktop": {
+    "build": "Local Windows debug executable",
+    "sha256": "9C47A2CC83E853AE32273CEA35DFF4ECFDC82E78E6C2B618E688D25418FF969C",
+    "fixture": "target/m1-desktop-preview/schedule-delivery-dacb20589f294f279b1268228ce1d3f6",
+    "selectedSession": "scheduled-desktop",
+    "model": "Scripted Rust model in the isolated profile",
+    "manual": {
+      "messageId": "02be48c0-6bf0-42be-bdff-42142fcd4116",
+      "durableInboxSeq": 7,
+      "userMessageSeq": 11,
+      "assistantMessageSeq": 13,
+      "closedTurn": 2,
+      "originalTaskStatus": "active"
+    },
+    "timed": {
+      "messageId": "eff91579-596a-4d13-b1a5-fef381aee083",
+      "durableInboxSeq": 16,
+      "userMessageSeq": 20,
+      "assistantMessageSeq": 21,
+      "closedTurn": 3,
+      "originalTaskStatus": "ended"
+    },
+    "reopen": "After restart GPUI restored the two reminder messages and both replies. The original schedule/catalog returned the same two receipt identities through a new WebView2 instance.",
+    "evidenceRelativeToFixture": {
+      "firstReceipts": "official-schedule-deliveries.json",
+      "reopenedReceipts": "official-schedule-reopened.json",
+      "originalTaskManager": "official-task-manager.png",
+      "nativeReopenedConversation": "native-reopened-schedule.png",
+      "rustHistory": "verified-schedule-history.json",
+      "originalTaskStore": "profile/official-desktop/storages/schedule.json"
+    }
+  },
+  "reproduce": "Run cargo test --locked -p dshr-agent-core --test dispatch_boundaries schedule_admission_survives_reopen. For the end-to-end check, start the built desktop with isolated DSHR_DESKTOP_HOME and DSHR_DESKTOP_SCRIPT, enter a saved root conversation, and open 会话插件. Through the original Schedule service create two tasks targeting that conversation. Run the first manually and let the second short one-shot timer run. Compare schedule/catalog receipts with the Rust history command and reopen both surfaces.",
+  "remaining": [
+    "The verified delivery path is bound to the selected saved root conversation while its compatibility Host is running.",
+    "GPUI sidebar entry, operation with the compatibility window closed, other existing targets, targets that create sessions, original model-facing schedule tools, and recurrence and archive interactions remain to be verified and completed."
+  ]
+}

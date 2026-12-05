@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.49",
+  "artifact": "target/m1-desktop-preview/session-skills-0.1.49/dshr-desktop-preview-0.1.49-windows-x64.msi",
+  "sha256": "1E086FC2144E84BDCC67653DAE30F193D9CD683D37DDA6AF749993ECB34E8236",
+  "productCode": "{4E82BBA2-71AD-E019-11EE-AA7874FE66FA}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-session-skills.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-a13b04d7c16d473d9f844d7e6e762c7b",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "F49E7D173CD2D4C081D0F8E4489A5F1CF8CCF16FA2F1F0EE4FA916CE971C3710"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-2e98f8460efb4ca0a31dedf22776a463",
+    "from": "0.1.48",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "B7AD622599E57DCAA833AD2B5082680D5D1B58521DED7DE0765C83B1ED3ED79E"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Standard and PTC skill execution and the original browser skill interface were exercised separately."
+  ]
+}

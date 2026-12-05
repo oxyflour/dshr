@@ -19,6 +19,7 @@ use crate::request::RequestAdmission;
 use crate::session::surface_operation;
 use crate::system_prompt;
 use crate::token_meter::TokenMeter;
+use crate::workspace_changes::{DesktopWorkspaceChanges, WorkspaceCapture};
 use crate::{
     Cancellation, Model, ModelBlock, ModelFinish, ModelInput, ModelOutput, SandboxMode, Session,
     SessionTitles, TextKind, ToolCall, ToolDefinition, invalid, new_id, now,
@@ -35,17 +36,31 @@ type ModelTool<'a> =
     dyn FnMut(&mut dyn Model, &mut Session, &ToolCall, &Cancellation) -> io::Result<ToolReply> + 'a;
 type ShellTool<'a> =
     dyn FnMut(&mut Session, &ToolCall, SandboxMode, &Cancellation) -> io::Result<ToolReply> + 'a;
+type ProgramTool<'a> = dyn FnMut(
+        &mut dyn Model,
+        &mut Session,
+        &ToolCall,
+        &Cancellation,
+        bool,
+        Option<&mut ApprovalResponder<'_>>,
+        Option<&dyn Fn(&Path)>,
+        &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    ) -> io::Result<(ToolReply, Option<crate::PlanReviewDecision>, Vec<Value>)>
+    + 'a;
 
 pub enum ToolExecution<'a> {
     Native(fn(&Path, &Value, &Cancellation) -> io::Result<String>),
     External(&'a mut ExternalTool<'a>),
     WithModel(&'a mut ModelTool<'a>),
     Shell(&'a mut ShellTool<'a>),
+    Program(&'a mut ProgramTool<'a>),
     ProfileManagement {
         profile: &'a Path,
         execute: &'a mut ExternalTool<'a>,
     },
     Goal(GoalTool),
+    Present(usize),
+    PlanReview,
 }
 
 pub struct ToolReply {
@@ -94,6 +109,34 @@ pub enum Notification<'a> {
         session: &'a str,
         event: &'a Value,
     },
+    /// Model output for callers with interactive input. The CLI event format is unchanged.
+    #[serde(skip)]
+    AssistantDelta(AssistantDelta<'a>),
+    #[serde(skip)]
+    PlanReview {
+        request: &'a crate::PlanReviewRequest,
+        reply: std::sync::mpsc::Sender<crate::PlanReviewDecision>,
+    },
+    #[serde(skip)]
+    PlanReviewClosed(&'a str),
+    #[serde(skip)]
+    Question {
+        request: &'a crate::QuestionRequest,
+        reply: crate::QuestionResponder,
+    },
+    #[serde(skip)]
+    QuestionClosed {
+        call_id: &'a str,
+        continued: bool,
+    },
+}
+
+pub struct AssistantDelta<'a> {
+    pub turn: u64,
+    pub step: u64,
+    pub started_after_seq: usize,
+    pub time: u64,
+    pub block: crate::ModelDelta<'a>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -118,18 +161,26 @@ pub struct Agent<'a> {
     file_writable_roots: &'a [PathBuf],
     tool_order: Option<Vec<Cow<'static, str>>>,
     initial_system_prompt: Option<String>,
+    program_plan_prompt: Option<String>,
+    program_office_prompt: Option<String>,
+    program_office_plan_prompt: Option<String>,
+    plan_policy: Option<String>,
     adopt_plan_prompt: bool,
     model_retry: Option<ModelRetryPolicy>,
     compaction: Option<CompactionConfig>,
     image_offload: bool,
     step_context: Option<&'a mut StepContext<'a>>,
     turn_checkpoint: Option<&'a mut TurnCheckpoint<'a>>,
+    interactive_input: Option<&'a crate::InteractiveInput>,
+    session_references: Option<crate::session_references::SessionReferences<'a>>,
     preserve_inbox_on_cancel: bool,
     titles: Option<SessionTitles>,
     repeat_tool_reminder: Option<RepeatToolReminder>,
     tool_result_filter: Option<&'a mut ToolResultFilter<'a>>,
     goals: Option<GoalRuntime>,
     terminal_tool: Option<&'static str>,
+    workspace_changes: Option<(&'a tokio::runtime::Runtime, &'a DesktopWorkspaceChanges)>,
+    office_activation: Option<&'a [String]>,
 }
 
 type StepContext<'a> =
@@ -165,18 +216,26 @@ impl<'a> Agent<'a> {
             approval_responder: None,
             file_writable_roots: &[],
             initial_system_prompt: None,
+            program_plan_prompt: None,
+            program_office_prompt: None,
+            program_office_plan_prompt: None,
+            plan_policy: None,
             adopt_plan_prompt: false,
             model_retry: None,
             compaction: None,
             image_offload: false,
             step_context: None,
             turn_checkpoint: None,
+            interactive_input: None,
+            session_references: None,
             preserve_inbox_on_cancel: false,
             titles: None,
             repeat_tool_reminder: None,
             tool_result_filter: None,
             goals: None,
             terminal_tool: None,
+            workspace_changes: None,
+            office_activation: None,
         }
     }
 
@@ -188,6 +247,54 @@ impl<'a> Agent<'a> {
     pub fn with_goals(mut self, settings: Option<GoalSettings>) -> Self {
         self.goals = settings.map(GoalRuntime::new);
         self
+    }
+
+    pub(crate) fn with_plan_policy(mut self, section: String) -> Self {
+        self.plan_policy = Some(section);
+        self.adopt_plan_prompt = true;
+        self
+    }
+
+    pub(crate) fn with_program_plan_prompt(mut self, prompt: String) -> Self {
+        self.program_plan_prompt = Some(prompt);
+        self
+    }
+
+    pub(crate) fn with_office_activation(mut self, skills: &'a [String]) -> Self {
+        self.office_activation = Some(skills);
+        self
+    }
+
+    pub(crate) fn with_program_office_prompt(
+        mut self,
+        prompt: String,
+        plan: Option<String>,
+    ) -> Self {
+        self.program_office_prompt = Some(prompt);
+        self.program_office_plan_prompt = plan;
+        self
+    }
+
+    fn system_text(&self, session: &Session, office_active: bool) -> Option<Cow<'_, str>> {
+        let (active, entered) = session.plan_mode_status();
+        let baseline = self
+            .program_office_plan_prompt
+            .as_deref()
+            .filter(|_| office_active)
+            .or(self.program_plan_prompt.as_deref())
+            .filter(|_| entered)
+            .or(self
+                .program_office_prompt
+                .as_deref()
+                .filter(|_| office_active))
+            .or(self.initial_system_prompt.as_deref());
+        match self.plan_policy.as_deref().filter(|_| active) {
+            Some(policy) => Some(match baseline.filter(|text| !text.is_empty()) {
+                Some(base) => Cow::Owned(format!("{base}\n\n{policy}")),
+                None => Cow::Borrowed(policy),
+            }),
+            None => baseline.map(Cow::Borrowed),
+        }
     }
 
     pub fn with_approval_responder(mut self, responder: &'a mut ApprovalResponder<'a>) -> Self {
@@ -218,6 +325,32 @@ impl<'a> Agent<'a> {
     pub fn with_turn_checkpoint(mut self, checkpoint: &'a mut TurnCheckpoint<'a>) -> Self {
         self.turn_checkpoint = Some(checkpoint);
         self
+    }
+
+    pub(crate) fn with_workspace_changes(
+        mut self,
+        runtime: &'a tokio::runtime::Runtime,
+        settings: &'a DesktopWorkspaceChanges,
+    ) -> Self {
+        self.workspace_changes = Some((runtime, settings));
+        self
+    }
+
+    pub(crate) fn with_interactive_input(mut self, input: &'a crate::InteractiveInput) -> Self {
+        self.interactive_input = Some(input);
+        self
+    }
+
+    pub(crate) fn with_session_references(
+        mut self,
+        references: crate::session_references::SessionReferences<'a>,
+    ) -> Self {
+        self.session_references = Some(references);
+        self
+    }
+
+    fn has_checkpoint(&self) -> bool {
+        self.turn_checkpoint.is_some() || self.interactive_input.is_some()
     }
 
     /// A targeted interruption of a continuable child preserves unclaimed durable input.
@@ -278,7 +411,7 @@ impl<'a> Agent<'a> {
         notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
     ) -> io::Result<TurnOutcome> {
         let result = self.run_inputs(session, prompt, image_paths, cancellation, notify);
-        let cleanup = self.checkpoint(session, TurnBoundary::AfterTurn, notify);
+        let cleanup = self.checkpoint(session, TurnBoundary::AfterTurn, cancellation, notify);
         result.and_then(|outcome| cleanup.map(|()| outcome))
     }
 
@@ -298,9 +431,57 @@ impl<'a> Agent<'a> {
         if !self.has_queued_input(session) {
             return Err(invalid("there is no queued user input"));
         }
-        let result = self.drive_inputs(session, None, cancellation, notify);
-        let cleanup = self.checkpoint(session, TurnBoundary::AfterTurn, notify);
+        let result = self.drive_inputs(session, None, false, cancellation, notify);
+        let cleanup = self.checkpoint(session, TurnBoundary::AfterTurn, cancellation, notify);
         result.and_then(|outcome| cleanup.map(|()| outcome))
+    }
+
+    pub(crate) fn run_armed_goal(
+        &mut self,
+        session: &mut Session,
+        cancellation: &Cancellation,
+        notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    ) -> io::Result<TurnOutcome> {
+        let result = self.drive_inputs(session, None, true, cancellation, notify);
+        let cleanup = self.checkpoint(session, TurnBoundary::AfterTurn, cancellation, notify);
+        result.and_then(|outcome| cleanup.map(|()| outcome))
+    }
+
+    pub(crate) fn run_submitted(
+        &mut self,
+        session: &mut Session,
+        prompt: &crate::SubmittedPrompt,
+        cancellation: &Cancellation,
+        notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    ) -> io::Result<TurnOutcome> {
+        if session
+            .local_events()
+            .iter()
+            .flat_map(crate::interactive_input::prompt_receipts)
+            .any(|(id, _)| id == prompt.request_id)
+        {
+            return Ok(TurnOutcome::Completed);
+        }
+        let message = if prompt.content.is_empty() {
+            if crate::continuation::eligible_failure(
+                session.header(),
+                session.events(),
+                &session.inbox,
+            )
+            .is_none()
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::WouldBlock,
+                    "会话当前无法继续",
+                ));
+            }
+            prompt.retry_message()?
+        } else {
+            prompt.message()?
+        };
+        let admitted = session.inbox.enqueue_turn(vec![message]);
+        commit_and_notify(session, vec![admitted], notify)?;
+        self.run_queued(session, cancellation, notify)
     }
 
     fn has_queued_input(&self, session: &Session) -> bool {
@@ -312,17 +493,27 @@ impl<'a> Agent<'a> {
         &mut self,
         session: &mut Session,
         boundary: TurnBoundary,
+        cancellation: &Cancellation,
         notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
     ) -> io::Result<()> {
+        let from = session.events().len();
+        let idle_hook = matches!(boundary, TurnBoundary::Idle) && self.turn_checkpoint.is_some();
+        if let Some(input) = self.interactive_input {
+            input.checkpoint(session, boundary, cancellation, !idle_hook)?;
+        }
         if let Some(checkpoint) = &mut self.turn_checkpoint {
-            let from = session.events().len();
-            checkpoint(session, boundary)?;
-            for event in &session.events()[from..] {
-                notify(Notification::Committed {
-                    session: session.id(),
-                    event,
-                })?;
+            if !matches!(boundary, TurnBoundary::Idle) || !session.inbox.has_turn_inputs() {
+                checkpoint(session, boundary)?;
             }
+        }
+        if idle_hook && let Some(input) = self.interactive_input {
+            input.checkpoint(session, boundary, cancellation, true)?;
+        }
+        for event in &session.events()[from..] {
+            notify(Notification::Committed {
+                session: session.id(),
+                event,
+            })?;
         }
         Ok(())
     }
@@ -348,13 +539,14 @@ impl<'a> Agent<'a> {
         }
         let user = json!({"id": new_id()?, "role": "user", "source": {"kind": "user"},
             "content": content});
-        self.drive_inputs(session, Some(user), cancellation, notify)
+        self.drive_inputs(session, Some(user), false, cancellation, notify)
     }
 
     fn drive_inputs(
         &mut self,
         session: &mut Session,
         user: Option<Value>,
+        goal_only: bool,
         cancellation: &Cancellation,
         notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
     ) -> io::Result<TurnOutcome> {
@@ -362,6 +554,11 @@ impl<'a> Agent<'a> {
             return Ok(TurnOutcome::Aborted);
         }
         if let Some(goals) = &mut self.goals {
+            if let Some(input) = self.interactive_input {
+                goals.bind_activation(input.goal_activation());
+            } else {
+                goals.disarm();
+            }
             goals.start(session)?;
         }
         // Goal reservations from a previous driver are never armed on reopening.
@@ -369,7 +566,11 @@ impl<'a> Agent<'a> {
         if !stale.is_empty() {
             commit_and_notify(session, stale, notify)?;
         }
-        let mut outcome = self.run_turn(session, user, cancellation, notify)?;
+        let mut outcome = if goal_only {
+            TurnOutcome::Completed
+        } else {
+            self.run_turn(session, user, cancellation, notify)?
+        };
         if self.terminal_tool.is_some() {
             return Ok(outcome);
         }
@@ -379,8 +580,10 @@ impl<'a> Agent<'a> {
             {
                 goals.disarm();
             }
-            if self.turn_checkpoint.is_some() && !self.has_queued_input(session) {
-                self.checkpoint(session, TurnBoundary::Idle, notify)?;
+            if self.interactive_input.is_some()
+                || (self.turn_checkpoint.is_some() && !self.has_queued_input(session))
+            {
+                self.checkpoint(session, TurnBoundary::Idle, cancellation, notify)?;
             }
             if cancellation.is_cancelled() {
                 return Ok(TurnOutcome::Aborted);
@@ -421,10 +624,13 @@ impl<'a> Agent<'a> {
             .filter(|source| source["kind"] == "goal")
             .cloned();
         let (turn, recovery) = session.prepare_turn()?;
+        let title_observed = session.events().len();
         let automatic_compaction = self
             .compaction
             .as_ref()
             .is_some_and(CompactionConfig::auto_enabled);
+        let office_active = self.office_activation.is_none()
+            || self.program_office_prompt.is_none() && crate::office_cli::in_latest_header(session);
         let mut run = Run {
             session,
             cancellation,
@@ -446,16 +652,29 @@ impl<'a> Agent<'a> {
             token_meter: TokenMeter::default(),
             automatic_compaction,
             title_prepared: false,
+            title_observed,
             adopt_plan_prompt: self.adopt_plan_prompt,
             repeat_chain: None,
             concluded: false,
+            approved_plan_exit: false,
+            changes: None,
+            office_active,
+            deferred_contexts: Vec::new(),
         };
         if !recovery.is_empty() {
             run.commit(recovery)?;
         }
+        if self.plan_policy.is_some() {
+            run.apply_plan()?;
+        }
         let mut admission = RequestAdmission::new(
             self.model,
-            &ordered_definitions(&self.tools, self.tool_order.as_deref()),
+            &ordered_definitions(
+                &self.tools,
+                self.tool_order.as_deref(),
+                self.plan_policy.is_none() || run.session.plan_mode_status().1,
+                run.office_active,
+            ),
             run.session.events(),
         );
         if goal_source.is_some()
@@ -476,21 +695,44 @@ impl<'a> Agent<'a> {
         run.draft_step(
             &mut drafts,
             user,
-            self.initial_system_prompt.as_deref(),
+            self.system_text(run.session, run.office_active).as_deref(),
             if switching { None } else { admission.as_mut() },
         )?;
-        if self.step_context.is_none() && !switching {
+        let context_window = self
+            .session_references
+            .as_ref()
+            .and_then(|_| self.model.request_metadata())
+            .map(|metadata| metadata.context_window);
+        let mut preparation_error = run
+            .prepare_references(
+                &mut drafts,
+                self.session_references.as_mut(),
+                context_window,
+            )
+            .err();
+        if preparation_error.is_none() && self.step_context.is_none() && !switching {
             run.admit(&mut drafts, admission.take())?;
         }
         run.commit(drafts)?;
+        run.changes = self.workspace_changes.and_then(|(runtime, settings)| {
+            WorkspaceCapture::start(runtime, settings, run.session, turn)
+        });
 
         loop {
-            let mut result = self.step(&mut run, admission.take());
-            if self.turn_checkpoint.is_some()
+            let mut result = if let Some(error) = preparation_error.take() {
+                Err(error)
+            } else {
+                self.step(&mut run, admission.take())
+            };
+            if self.has_checkpoint()
                 && matches!(result, Ok(ModelFinish::ToolCalls | ModelFinish::Stop))
                 && !cancellation.is_cancelled()
-                && let Err(error) =
-                    self.checkpoint(run.session, TurnBoundary::BeforeNextStep, run.notify)
+                && let Err(error) = self.checkpoint(
+                    run.session,
+                    TurnBoundary::BeforeNextStep,
+                    cancellation,
+                    run.notify,
+                )
             {
                 result = Err(error);
             }
@@ -499,14 +741,41 @@ impl<'a> Agent<'a> {
                 && !run.concluded
                 && (matches!(result, Ok(ModelFinish::ToolCalls))
                     || (matches!(result, Ok(ModelFinish::Stop))
-                        && self.turn_checkpoint.is_some()
+                        && self.has_checkpoint()
                         && run.session.inbox.has_step_inputs()))
             {
                 run.step += 1;
                 // Results and plugin checkpoints are already durable. Publish
                 // the transition to the next step in one append.
                 let mut drafts = vec![end_step];
+                if self.plan_policy.is_some() && run.apply_plan()? {
+                    admission = RequestAdmission::new(
+                        self.model,
+                        &ordered_definitions(
+                            &self.tools,
+                            self.tool_order.as_deref(),
+                            run.session.plan_mode_status().1,
+                            run.office_active,
+                        ),
+                        run.session.events(),
+                    );
+                }
                 run.draft_step(&mut drafts, None, None, None)?;
+                preparation_error = run
+                    .prepare_references(
+                        &mut drafts,
+                        self.session_references.as_mut(),
+                        context_window,
+                    )
+                    .err();
+                if preparation_error.is_none()
+                    && let (Some(text), Some(request)) = (
+                        self.system_text(run.session, run.office_active),
+                        admission.as_mut(),
+                    )
+                {
+                    run.update_system(&mut drafts, &text, request)?;
+                }
                 run.commit(drafts)?;
                 continue;
             }
@@ -537,8 +806,18 @@ impl<'a> Agent<'a> {
                 });
                 settlement = recovery;
             }
-            if cancellation.is_cancelled() && !self.preserve_inbox_on_cancel {
+            if cancellation.is_cancelled()
+                && !self.preserve_inbox_on_cancel
+                && self.interactive_input.is_none()
+            {
                 settlement.extend(run.session.inbox.cancel_pending());
+            }
+            if let Some(event) = run
+                .changes
+                .take()
+                .and_then(|changes| changes.finish(run.session))
+            {
+                settlement.push(event);
             }
             settlement.extend([
                 end_step,
@@ -571,7 +850,6 @@ impl<'a> Agent<'a> {
         run: &mut Run<'_>,
         mut admission: Option<RequestAdmission>,
     ) -> io::Result<ModelFinish> {
-        let switching = run.check_switch(admission.as_ref());
         let mut drafts = Vec::new();
         if let Some(context) = &mut self.step_context {
             let paths = std::mem::take(&mut run.instruction_touches);
@@ -582,16 +860,43 @@ impl<'a> Agent<'a> {
                     .map(|message| surface("user/message", message)),
             );
         }
+        let office_changed = !run.office_active
+            && self
+                .office_activation
+                .is_some_and(|skills| crate::office_cli::skill_activated(run.session, skills));
+        if office_changed {
+            run.office_active = true;
+            let starts_series = admission
+                .as_ref()
+                .is_some_and(|request| request.starts_series);
+            admission = RequestAdmission::new(
+                self.model,
+                &ordered_definitions(
+                    &self.tools,
+                    self.tool_order.as_deref(),
+                    self.plan_policy.is_none() || run.session.plan_mode_status().1,
+                    true,
+                ),
+                run.session.events(),
+            );
+            if starts_series && let Some(request) = &mut admission {
+                request.starts_series = true;
+            }
+        }
+        let switching = run.check_switch(admission.as_ref());
         if switching {
             if !drafts.is_empty() {
                 run.commit(std::mem::take(&mut drafts))?;
             }
             self.compact_before_switch(run)?;
-            if let (Some(text), Some(request)) =
-                (self.initial_system_prompt.as_deref(), admission.as_mut())
-            {
-                run.update_system(&mut drafts, text, request)?;
-            }
+        }
+        if (switching || office_changed && self.program_office_prompt.is_some())
+            && let (Some(text), Some(request)) = (
+                self.system_text(run.session, run.office_active),
+                admission.as_mut(),
+            )
+        {
+            run.update_system(&mut drafts, &text, request)?;
         }
         run.admit(&mut drafts, admission)?;
         if !drafts.is_empty() {
@@ -648,15 +953,18 @@ impl<'a> Agent<'a> {
             if retry == 1 && self.model.request_metadata().is_none() {
                 let mut header = json!({"config": {"provider": self.model.provider(), "model": self.model.name()}});
                 if !self.tools.is_empty() {
-                    header["tools"] = self
-                        .tools
-                        .values()
-                        .map(|tool| {
-                            let definition = &tool.definition;
-                            json!({"name": definition.name, "description": definition.description,
+                    header["tools"] = ordered_definitions(
+                        &self.tools,
+                        self.tool_order.as_deref(),
+                        self.plan_policy.is_none() || run.session.plan_mode_status().1,
+                        run.office_active,
+                    )
+                    .into_iter()
+                    .map(|definition| {
+                        json!({"name": definition.name, "description": definition.description,
                             "parameters": definition.input_schema})
-                        })
-                        .collect();
+                    })
+                    .collect();
                 }
                 let previous = run
                     .session
@@ -843,10 +1151,11 @@ impl<'a> Agent<'a> {
         run: &mut Run<'_>,
     ) -> io::Result<Result<SuccessfulAttempt, AttemptFailure>> {
         run.cancellation.check()?;
-        let title = self.titles.as_ref().filter(|_| !run.title_prepared);
-        run.title_prepared = true;
-        let title = if let Some(title) = title {
-            let (fallback, generate) = title.prepare(run.session);
+        let title = if let Some(title) = &self.titles {
+            let (fallback, generate) =
+                title.prepare(run.session, run.title_observed, !run.title_prepared);
+            run.title_prepared = true;
+            run.title_observed = run.session.events().len();
             if let Some(fallback) = fallback {
                 run.commit(vec![fallback])?;
             }
@@ -857,29 +1166,49 @@ impl<'a> Agent<'a> {
         let mut chunks = BTreeMap::<usize, TextChunks>::new();
         let mut source =
             json!({"kind": "model", "provider": self.model.provider(), "model": self.model.name()});
-        let definitions = ordered_definitions(&self.tools, self.tool_order.as_deref());
+        let definitions = ordered_definitions(
+            &self.tools,
+            self.tool_order.as_deref(),
+            self.plan_policy.is_none() || run.session.plan_mode_status().1,
+            run.office_active,
+        );
         let (turn, step) = (run.turn, run.step);
+        let started_after_seq = run.session.events().len() - 1;
+        let interactive = self.interactive_input.is_some();
         let cancellation = run.cancellation;
         let notify = &mut run.notify;
         let mut emit = |session_id: &str, delta: crate::ModelDelta<'_>| {
             cancellation.check()?;
-            if !delta.text.is_empty() {
-                let block = chunks.entry(delta.index).or_insert_with(|| TextChunks {
-                    kind: delta.kind,
+            let time = now();
+            if let crate::ModelDelta::Text { index, kind, text } = delta {
+                if text.is_empty() {
+                    return Ok(());
+                }
+                let block = chunks.entry(index).or_insert_with(|| TextChunks {
+                    kind,
                     parts: Vec::new(),
                 });
-                if block.kind != delta.kind {
+                if block.kind != kind {
                     return Err(invalid("model changed the content block type"));
                 }
-                block.parts.push((now(), delta.text.to_owned()));
-                if delta.kind == TextKind::Text {
+                block.parts.push((time, text.to_owned()));
+                if kind == TextKind::Text {
                     notify(Notification::Text {
                         session: session_id,
                         turn,
                         step,
-                        text: delta.text,
+                        text,
                     })?;
                 }
+            }
+            if interactive {
+                notify(Notification::AssistantDelta(AssistantDelta {
+                    turn,
+                    step,
+                    started_after_seq,
+                    time,
+                    block: delta,
+                }))?;
             }
             Ok(())
         };
@@ -891,6 +1220,7 @@ impl<'a> Agent<'a> {
                     workspace,
                     tools: &definitions,
                     session_header: Some(header),
+                    live_tool_arguments: interactive,
                 };
                 self.model
                     .stream(input, cancellation, &mut |delta| emit(id, delta))
@@ -903,10 +1233,13 @@ impl<'a> Agent<'a> {
             }
             output
         } else {
-            self.model
-                .stream_session(run.session, &definitions, cancellation, &mut |delta| {
-                    emit(run.session.id(), delta)
-                })
+            self.model.stream_session(
+                run.session,
+                &definitions,
+                interactive,
+                cancellation,
+                &mut |delta| emit(run.session.id(), delta),
+            )
         };
         let output = output.and_then(|output| {
             run.cancellation.check()?;
@@ -1006,6 +1339,7 @@ impl<'a> Agent<'a> {
             seq
         };
         let blocked = run.concluded;
+        let mut next_event = source_seq + 1;
         let mut reply = crate::measure_phase!(tool_invoke, {
             if blocked {
                 Ok(ToolReply::text(
@@ -1016,7 +1350,7 @@ impl<'a> Agent<'a> {
                     None,
                 ))
             } else {
-                self.invoke(run, call)
+                self.invoke(run, call, &mut next_event)
             }
         })?;
         if let Some(filter) = &mut self.tool_result_filter {
@@ -1025,9 +1359,22 @@ impl<'a> Agent<'a> {
         let ToolReply {
             content,
             error,
-            meta,
+            mut meta,
         } = reply;
         let is_error = blocked || error.is_some();
+        let delivery = (!is_error
+            && self
+                .tools
+                .get(call.name.as_str())
+                .is_some_and(|tool| matches!(tool.execute, ToolExecution::Present(_))))
+        .then(|| meta.take())
+        .flatten()
+        .map(|files| {
+            record(
+                crate::present::EVENT,
+                json!({"turn":turn,"callId":call.id,"files":files}),
+            )
+        });
         if self.step_context.is_some()
             && !is_error
             && matches!(call.name.as_str(), "read" | "read_image" | "edit" | "write")
@@ -1035,7 +1382,7 @@ impl<'a> Agent<'a> {
         {
             run.instruction_touches.push(path.to_owned());
         }
-        for event in &run.session.events()[source_seq + 1..] {
+        for event in &run.session.events()[next_event..] {
             (run.notify)(Notification::Committed {
                 session: run.session.id(),
                 event,
@@ -1054,7 +1401,12 @@ impl<'a> Agent<'a> {
         }
         let mut event = surface("tool/result", data);
         event["sourceEventSeqs"] = json!([source_seq]);
-        run.commit(vec![event])?;
+        let mut events: Vec<_> = delivery.into_iter().chain([event]).collect();
+        let contexts = std::mem::take(&mut run.deferred_contexts);
+        if !contexts.is_empty() {
+            events.push(run.session.inbox.enqueue_step(contexts));
+        }
+        run.commit(events)?;
         if !is_error && self.terminal_tool == Some(call.name.as_str()) {
             run.concluded = true;
         }
@@ -1068,7 +1420,19 @@ impl<'a> Agent<'a> {
             })
     }
 
-    fn invoke(&mut self, run: &mut Run<'_>, call: &ToolCall) -> io::Result<ToolReply> {
+    fn invoke(
+        &mut self,
+        run: &mut Run<'_>,
+        call: &ToolCall,
+        next_event: &mut usize,
+    ) -> io::Result<ToolReply> {
+        if !run.office_active && crate::office_cli::NAMES.contains(&call.name.as_str()) {
+            return Ok(ToolReply::failure(
+                format!("Unknown tool {}", call.name),
+                "ToolNotFoundError",
+                "TOOL_NOT_FOUND",
+            ));
+        }
         let Some(tool) = self.tools.get_mut(call.name.as_str()) else {
             return Ok(ToolReply::failure(
                 format!("Unknown tool {}", call.name),
@@ -1104,6 +1468,11 @@ impl<'a> Agent<'a> {
             }
         }
         let call = adjusted.as_ref().unwrap_or(call);
+        if !run.cancellation.is_cancelled()
+            && let Some(changes) = &run.changes
+        {
+            changes.capture(run.session, call);
+        }
         let result = run
             .cancellation
             .check()
@@ -1114,6 +1483,49 @@ impl<'a> Agent<'a> {
                         .map(|text| ToolReply::text(text, None))
                 }
                 ToolExecution::External(execute) => execute(run.session, call, run.cancellation),
+                ToolExecution::Program(execute) => {
+                    let session_id = run.session.id().to_owned();
+                    let capture = run
+                        .changes
+                        .as_ref()
+                        .map(|changes| move |path: &Path| changes.capture_from_program(path));
+                    let mut publish = |notice: Notification<'_>| {
+                        let committed = if let Notification::Committed { session, event } = &notice
+                        {
+                            if *session != session_id
+                                || event["seq"].as_u64() != Some(*next_event as u64)
+                            {
+                                return Err(invalid(
+                                    "program notification is out of session sequence",
+                                ));
+                            }
+                            true
+                        } else {
+                            false
+                        };
+                        (run.notify)(notice)?;
+                        *next_event += usize::from(committed);
+                        Ok(())
+                    };
+                    execute(
+                        self.model,
+                        run.session,
+                        call,
+                        run.cancellation,
+                        run.office_active,
+                        self.approval_responder.as_deref_mut(),
+                        capture.as_ref().map(|capture| capture as &dyn Fn(&Path)),
+                        &mut publish,
+                    )
+                    .map(|(reply, decision, contexts)| {
+                        run.deferred_contexts.extend(contexts);
+                        run.approved_plan_exit |=
+                            matches!(decision, Some(crate::PlanReviewDecision::Approve));
+                        run.concluded |=
+                            matches!(decision, Some(crate::PlanReviewDecision::Dismiss));
+                        reply
+                    })
+                }
                 ToolExecution::ProfileManagement { profile, execute } => {
                     if let Some(denied) = admit_profile_management(
                         run.session,
@@ -1131,6 +1543,17 @@ impl<'a> Agent<'a> {
                     Some(runtime) => runtime.execute(*goal, run.session, call),
                     None => Err(invalid("goal runtime is not configured")),
                 },
+                ToolExecution::Present(maximum) => {
+                    crate::present::execute(run.session, call, *maximum, run.cancellation)
+                }
+                ToolExecution::PlanReview => {
+                    crate::interactive_plan::review(run.session, call, run.cancellation, run.notify)
+                        .map(|(reply, approved, dismissed)| {
+                            run.approved_plan_exit |= approved;
+                            run.concluded |= dismissed;
+                            reply
+                        })
+                }
                 ToolExecution::WithModel(execute) => {
                     execute(self.model, run.session, call, run.cancellation)
                 }
@@ -1186,12 +1609,31 @@ struct Run<'a> {
     token_meter: TokenMeter,
     automatic_compaction: bool,
     title_prepared: bool,
+    title_observed: usize,
     adopt_plan_prompt: bool,
     repeat_chain: Option<RepeatChain>,
     concluded: bool,
+    approved_plan_exit: bool,
+    changes: Option<WorkspaceCapture<'a>>,
+    office_active: bool,
+    deferred_contexts: Vec<Value>,
 }
 
 impl Run<'_> {
+    fn apply_plan(&mut self) -> io::Result<bool> {
+        self.cancellation.check()?;
+        let from = self.session.events().len();
+        let changed = self
+            .session
+            .apply_plan_selection(std::mem::take(&mut self.approved_plan_exit))?;
+        for event in &self.session.events()[from..] {
+            (self.notify)(Notification::Committed {
+                session: self.session.id(),
+                event,
+            })?;
+        }
+        Ok(changed)
+    }
     fn check_switch(&self, admission: Option<&RequestAdmission>) -> bool {
         self.automatic_compaction
             && admission.is_some_and(|request| request.changes_route(self.session.events()))
@@ -1268,6 +1710,63 @@ impl Run<'_> {
         Ok(())
     }
 
+    fn prepare_references(
+        &self,
+        drafts: &mut Vec<Value>,
+        references: Option<&mut crate::session_references::SessionReferences<'_>>,
+        context_window: Option<u64>,
+    ) -> io::Result<()> {
+        let Some(references) = references else {
+            return Ok(());
+        };
+        let first = drafts
+            .iter()
+            .position(|event| event["type"] == "user/message");
+        let Some(first) = first else {
+            return Ok(());
+        };
+        let inputs = &drafts[first..];
+        if !inputs
+            .iter()
+            .any(|event| crate::session_references::has_reference(&event["data"]))
+        {
+            return Ok(());
+        }
+        let messages = inputs
+            .iter()
+            .map(|event| event["data"].clone())
+            .collect::<Vec<_>>();
+        match references.prepare(
+            self.session.id(),
+            &messages,
+            context_window,
+            self.cancellation,
+        ) {
+            Ok(Some(messages)) => {
+                drafts.truncate(first);
+                drafts.extend(
+                    messages
+                        .into_iter()
+                        .map(|message| surface("user/message", message)),
+                );
+                Ok(())
+            }
+            Ok(None) => Ok(()),
+            Err(error) => {
+                // Keep a cancelled offer in its queue. A rejected batch is consumed
+                // with an error turn and never becomes part of model-visible history.
+                drafts.truncate(first);
+                if error.kind() == io::ErrorKind::Interrupted {
+                    drafts.retain(|event| {
+                        event["type"] != "agent/inbox/spliced"
+                            || event["data"]["removedCount"].as_u64().unwrap_or_default() == 0
+                    });
+                }
+                Err(error)
+            }
+        }
+    }
+
     fn admit(
         &self,
         drafts: &mut Vec<Value>,
@@ -1314,11 +1813,20 @@ fn commit_and_notify(
 fn ordered_definitions<'a>(
     tools: &'a BTreeMap<Cow<'static, str>, &mut Tool<'_>>,
     order: Option<&[Cow<'static, str>]>,
+    include_plan: bool,
+    include_office: bool,
 ) -> Vec<&'a ToolDefinition> {
-    match order {
+    let mut definitions: Vec<_> = match order {
         Some(order) => order.iter().map(|name| &tools[name].definition).collect(),
         None => tools.values().map(|tool| &tool.definition).collect(),
+    };
+    if !include_plan {
+        definitions.retain(|tool| tool.name != crate::plan_cli::EXIT_TOOL);
     }
+    if !include_office {
+        definitions.retain(|tool| !crate::office_cli::NAMES.contains(&tool.name.as_ref()));
+    }
+    definitions
 }
 
 fn record(kind: &str, data: Value) -> Value {

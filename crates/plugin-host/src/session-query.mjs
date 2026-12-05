@@ -1,12 +1,21 @@
 import { Console } from 'node:console';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 globalThis.console = new Console(process.stderr);
 const release = '0.2.2-rc.5';
 const cordis = '4.1.0';
-const require = createRequire(resolve(process.argv[1], 'package.json'));
+const installation = resolve(process.argv[1]);
+const require = createRequire(join(installation, 'package.json'));
+const desktopArchive = dirname(installation);
+if (basename(desktopArchive) === 'app.asar') {
+  const desktop = require(join(desktopArchive, 'package.json'));
+  if (desktop.name !== '@deepseek-ai/dsh-desktop' || desktop.version !== release
+    || desktop.dshBuildCommit !== '3f85d888b1297107937d9bd5b853f7e733e179a4') {
+    throw Error(`The session query worker requires the locked Desktop ${release} build`);
+  }
+}
 function checkVersion(name, version = release) {
   if (require('@deepseek-ai/' + name + '/package.json').version !== version) {
     throw Error(name + ' requires ' + version);
@@ -24,6 +33,57 @@ const ctx = new Context();
 let active;
 let enabled = false;
 let result;
+let referenceModule;
+
+async function prepareReferences({ sessionId, messages }) {
+  if (!referenceModule) {
+    const module = await load('dsh-session-reference');
+    ctx.provide('llm', {
+      async resolveModelInfo() {
+        return Number.isSafeInteger(active?.contextWindow)
+          ? { context: { contextWindow: active.contextWindow } } : {};
+      },
+    });
+    if (active.referenceSpill) ctx.provide('spillStore', {
+      saveText({ owner, suggestedName, content }) {
+        const request = active;
+        if (!request?.referenceSpill) throw Error('reference spill is unavailable');
+        const save = request.spillTail.then(async () => {
+          await request.callHost('reference/save-start', { owner, suggestedName });
+          for (let offset = 0; offset < content.length;) {
+            let end = Math.min(offset + 256 * 1024, content.length);
+            const unit = content.charCodeAt(end - 1);
+            if (end < content.length && unit >= 0xd800 && unit <= 0xdbff) end--;
+            await request.callHost('reference/save-part', content.slice(offset, end));
+            offset = end;
+          }
+          const response = await request.callHost('reference/save-finish', null);
+          if (!response.saved) throw Error('reference snapshot could not be saved');
+          return response.reference;
+        });
+        request.spillTail = save.catch(() => {});
+        return save;
+      },
+    });
+    await ctx.plugin(module.SessionReferenceResolver);
+    referenceModule = module;
+  }
+  const agent = { id: sessionId, session: { id: sessionId } };
+  const resolver = ctx.sessionReferenceResolver;
+  return (await Promise.all(messages.map(async message => {
+    if (message.source.kind !== 'user') return [message];
+    const references = [];
+    const content = message.content.map(block => {
+      if (block.type !== 'text') return block;
+      const parsed = referenceModule.parseSessionReferenceText(block.text);
+      references.push(...parsed.references);
+      return { ...block, text: parsed.text };
+    });
+    if (references.length === 0) return [message];
+    const prepared = await resolver.prepare(agent, content, references, {});
+    return [{ ...message, content: prepared.content }, prepared.additionalContext];
+  }))).flat();
+}
 
 async function nativeCall(operation, sessionId, signal) {
   const request = active;
@@ -95,6 +155,7 @@ const methods = new Map([
   ['readTitleSnapshot', 1], ['readTitleSnapshots', 1], ['listEvents', 1], ['filterEvents', 2],
   ['readSurface', 1], ['traceSession', 1], ['traceEvent', 1], ['readEvent', 1],
   ['searchSessions', 1], ['searchEvents', 1],
+  ['prepareReferences', 1],
 ]);
 
 function describeError(error) {
@@ -113,12 +174,18 @@ async function execute(request, callHost) {
   }
   active = { callHost, tail: Promise.resolve() };
   try {
+    if (op === 'prepareReferences') {
+      active.contextWindow = args[0].contextWindow;
+      active.referenceSpill = args[0].spill === true;
+      active.spillTail = Promise.resolve();
+      return { ok: true, result: await prepareReferences(args[0]) };
+    }
     const query = ctx.sessionQuery;
     return { ok: true, result: (await Reflect.apply(query[op], query, args)) ?? null };
   } catch (error) {
     return { ok: false, error: describeError(error) };
   } finally {
-    await active.tail;
+    await Promise.all([active.tail, active.spillTail]);
     active = undefined;
   }
 }

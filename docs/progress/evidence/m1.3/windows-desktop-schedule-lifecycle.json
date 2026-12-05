@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/index.ts:218-246",
+      "@deepseek-ai/dsh-schedule/src/index.ts:440-442,595-609,648-679,687-698",
+      "@deepseek-ai/dsh-schedule/src/runtime.ts:196-224,233-275,349-366,425-478"
+    ]
+  },
+  "build": {
+    "kind": "Local Windows debug executable",
+    "sha256": "5CF6BD6237157DF092B9B7C876596050E408CD755868AB1DCA5D630555D52DBB"
+  },
+  "desktop": {
+    "fixture": "target/m1-desktop-preview/schedule-window-af08f5ef919e48449f78a05b8557a18b",
+    "manager": "Clicked the native 自动化任务 entry and verified the original schedules panel in the selected saved root session. Two one-shot tasks were then created through the original Schedule Remote service in that compatibility WebView2 window.",
+    "model": "Scripted Rust model in the isolated profile",
+    "managerClosedAt": "2026-12-04T07:25:44.6483985+00:00",
+    "restartedAt": "2026-12-04T07:26:01.6920355+00:00",
+    "closedWindowDelivery": {
+      "task": "schedule-cdce255e-87de-4727-ad06-35748fc5533f",
+      "target": "schedule-persistent-target",
+      "messageId": "f31219cb-0887-48dd-91da-1c4b853ba005",
+      "deliveredAt": "2026-12-04T07:25:58.51Z",
+      "userSeq": 11,
+      "replySeq": 13
+    },
+    "restartWithoutManagerDelivery": {
+      "task": "schedule-5e9a4df9-a8a7-4cd8-b540-dc43324c45d8",
+      "target": "schedule-persistent-target",
+      "messageId": "3a31e8e1-806f-45df-9c79-26d135f3ca62",
+      "deliveredAt": "2026-12-04T07:26:26.524Z",
+      "userSeq": 20,
+      "replySeq": 21
+    },
+    "foregroundSession": {
+      "id": "other-foreground",
+      "turnsBeforeAndAfterFirstDelivery": 1
+    },
+    "targetTurnsAfterBothDeliveries": 3,
+    "reopenedManager": "After both deliveries, reopened the original manager, dismissed the first-run notices, selected 已结束 and verified both entries and their original receipt IDs.",
+    "evidenceRelativeToFixture": {
+      "nativeEntry": "native-schedule-sidebar.png",
+      "originalTaskManagerWithPreviewNotice": "official-manager-with-tasks.png",
+      "originalEndedFilter": "official-manager-ended.png",
+      "originalEndedReceipts": "official-manager-ended.json",
+      "foregroundAfterFirstDelivery": "other-session-after-delivery.png",
+      "nativeWindowAfterRestart": "target-session-after-restart.png",
+      "newTasks": "created-schedules.json",
+      "verification": "schedule-lifecycle.json",
+      "rustHistory": "target-history.json",
+      "originalTaskStore": "profile/official-desktop/storages/schedule.json"
+    }
+  },
+  "regression": {
+    "testsPassed": { "core": 15, "dispatchBoundaries": 7, "desktop": 36, "lockedDesktop": 2 },
+    "lockedDesktop": [
+      "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "installed_session_journal_follows_and_reconnects_to_active_rust_log"
+    ]
+  },
+  "reproduce": "Start the Windows desktop with an isolated DSHR_DESKTOP_HOME and DSHR_DESKTOP_SCRIPT. Create two saved root conversations in the same workspace. Open 自动化任务 from the selected root session. Create two one-shot timers for that root, with the second timer far enough in the future to restart the app. Close the management window, select the second session and wait for the first delivery. Verify the original receipt and the target history agree, and verify the foreground turn count is unchanged. Close the desktop and restart before the second due time. Keep the management window closed and verify the second receipt and history.",
+  "remaining": [
+    "Verify workspace-switching, recurrence and archival through the original management UI.",
+    "Wire original model-facing schedule tools and destinations that create sessions.",
+    "Verify the lifecycle on an installed build."
+  ]
+}

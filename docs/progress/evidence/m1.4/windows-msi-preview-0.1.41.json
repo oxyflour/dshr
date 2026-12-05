@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.41",
+  "artifact": "target/m1-desktop-preview/all-prompts-title-0.1.41/dshr-desktop-preview-0.1.41-windows-x64.msi",
+  "sha256": "693ADBDD176422A7E1B96A0D56125ACB0783A64DE50B8C511B9F31225EC22A04",
+  "productCode": "{C8BF50FC-AD46-3ADA-5634-95002D84DEBF}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-desktop-all-prompts-title.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-cad7521c4c794371b550f9ffba63078f",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "42FC997D6A7DB9567B83B474C1FAEBE4A84C0A53C811C862138EBBC8A2514898"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-9a79763fa99947e4a9f6f3e66879ede6",
+    "from": "0.1.40",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "3519CA4CD323D0D543C1F6BB78BC757BEF97F0F3346B9AFD12CABF4928D46703"
+  },
+  "verificationLimits": [
+    "Installation checks were silent. The title Bundle was verified using the locked official plugin manager protocol, original provider and isolated loopback model."
+  ]
+}

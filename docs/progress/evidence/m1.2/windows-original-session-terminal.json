@@ -1,0 +1,50 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml",
+      "@deepseek-ai/dsh-api-terminal-controller/src/index.ts",
+      "@deepseek-ai/dsh-api-terminal-controller/lib/typert.host.js",
+      "@deepseek-ai/dsh-api-gateway/src/index.ts",
+      "@deepseek-ai/dsh-working-directory/src/index.ts",
+      "@deepseek-ai/dsh-subprocess-local/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-sidebar-terminal/src/client/index.ts",
+      "@deepseek-ai/dsh-client-ui-sidebar-terminal/src/client/terminal.tsx"
+    ]
+  },
+  "window": {
+    "session": "terminal-ui",
+    "workspaceRelativeWorkingDirectory": "nested",
+    "originalTerminalTabOpenedFromGpui": true,
+    "cmdCdPrintedNativeWorkingDirectory": true,
+    "originalShellPickerOpenedPowerShellInTheSameDirectory": true,
+    "cmdProcessExitedAfterTabClose": true,
+    "pwshProcessExitedAfterCompatibilityWindowClose": true,
+    "mainGpuiWindowSurvivedCompatibilityWindowClose": true,
+    "rustSessionSha256Unchanged": true,
+    "clipboard": "Terminal received the Ctrl+V control character during automated paste. Desktop paste parity remains open."
+  },
+  "integration": {
+    "test": "installed_session_terminal_uses_native_working_directory",
+    "shell": "cmd.exe",
+    "cwdRecordedByRustTool": true,
+    "unauthenticatedRequestRejected": true,
+    "otherSessionLookupRejected": true,
+    "terminalCreateIsIdempotent": true,
+    "writableSnapshotInputOutputResizeRenameAndClose": true,
+    "shellReceivedSessionId": true,
+    "nativePermissionAndBothHistoryCutsUnchanged": true,
+    "controllerHotDisableAndEnable": true,
+    "missingSubdirectoryFallsBackToWorkspaceRoot": true,
+    "closeAfterShellReadyPassed": true,
+    "closeBeforeShellReadyError": "Original ConPTY provider reported terminal cleanup failed; surviving pid: 0",
+    "offlineTestsPassed": 26,
+    "lockedDesktopTestsPassed": 21
+  }
+}

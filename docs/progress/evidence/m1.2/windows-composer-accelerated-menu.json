@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.1", "M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/keymap.ts:52-55,177-207,249-279",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/view-binding.ts:133-139",
+      "@deepseek-ai/dsh-client-ui-input-trigger/src/client/controller.ts:265-298"
+    ]
+  },
+  "originalWindow": {
+    "fixture": "target/m1-composer-accelerated-original",
+    "session": "subagent-visual-parent",
+    "ctrlEnterWithHighlight": "Selected Review the workspace navigation in the draft",
+    "ctrlEnterWithMenuClosed": "Submitted the draft and the scripted reply appeared",
+    "committedUserSeq": 19,
+    "referenceSnapshotSeq": 20,
+    "referenceTarget": "visual-reader",
+    "screenshotSha256": {
+      "selected-with-ctrl-enter.png": "D2ED6E739A891C7BC48747BFD16D2ED08D66902A160B1B235A95DC3ECBBE726D",
+      "sent-with-ctrl-enter.png": "58D351EE9877F3BF7E94962CEC6551C033A2BD1E70D361C431B8863B3452CBEC"
+    }
+  },
+  "nativeWindow": {
+    "fixture": "target/m1-composer-accelerated-native-final",
+    "debugExeSha256": "6DECFAB8B6213389E32418AC8F9D33AF201B329C667765F47F54ED1BAB07C5F4",
+    "eventsBeforeAndAfterPicking": 15,
+    "committedUserSeq": 17,
+    "referenceSnapshotSeq": 18,
+    "referenceTarget": "visual-reader",
+    "busyAcceleratedInput": {
+      "placement": "next-step",
+      "inboxEnqueueSeq": 21,
+      "turn": 2,
+      "step": 2,
+      "userMessageSeq": 25
+    },
+    "screenshotSha256": {
+      "native-selected.png": "67B91F6CAC3E636E3EBA8A3FD2AED80DF1A533C9472862078A6878F53E57B776",
+      "native-settled.png": "C802C721B0EF1507D48006D8D013C7DCE49F0966B5F389A80CC7ED7D1DCD546F"
+    }
+  },
+  "systemPinyin": {
+    "fixture": "target/m1-system-pinyin-0.1.76",
+    "publishedDesktopSha256": "354F4E5263B23920512ED27E0E172547E5C5907A09B8EA634FEE7D72413272DF",
+    "installedProfile": "Microsoft Pinyin (0804)",
+    "session": "Active RDP session, WinSta0/Default",
+    "attempts": [
+      "The fixture opened and the existing Windows input helper could not enter the foreground test queue.",
+      "Attaching to the owned window thread and bringing it to the top succeeded, but SetForegroundWindow returned false and Windows reported no foreground window."
+    ],
+    "injectedSystemKeys": 0,
+    "addedUserMessages": 0,
+    "systemCandidateSelectionVerified": false
+  },
+  "regressions": {
+    "defaultPassed": 77,
+    "defaultCommand": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "hiddenGpuiPassed": [
+      "accelerated_enter_accepts_the_highlighted_reference_before_submitting",
+      "marked_input_preserves_reference_and_defers_submission"
+    ]
+  }
+}

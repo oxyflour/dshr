@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.71",
+  "artifact": "target/m1-desktop-preview/credential-mask-0.1.71/dshr-desktop-preview-0.1.71-windows-x64.msi",
+  "sha256": "AE3B037FD1062D9EE29708F232FA1D1F515B9664E779A4A02A8740021B0B3570",
+  "bytes": 29753344,
+  "productCode": "{1DBAAD5F-13FA-DC27-7503-4790D8834C76}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": "../m1.3/windows-desktop-credential-display-lifecycle.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-dbba430d5d2c4d7f9008bc5a08366520",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCli": true,
+    "desktopLaunches": [
+      {
+        "Phase": "first-launch",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 778,
+        "ExitCode": 0
+      },
+      {
+        "Phase": "reopen",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 570,
+        "ExitCode": 0
+      }
+    ],
+    "reopenedSession": true,
+    "officialPermissionBridge": "official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "09C0AFE8B4CB755E94F05981B36629B18DD5FE46807AE50144B28A58BB0F19E3",
+    "raw": "target/m1-desktop-preview/credential-mask-0.1.71/verify-clean.json"
+  },
+  "upgrade": {
+    "from": "0.1.70",
+    "fixture": "target/m1-desktop-preview/verify-e148a917edb5482fbcf2fd735163bff9",
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopLaunches": [
+      {
+        "Phase": "first-launch",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 769,
+        "ExitCode": 0
+      },
+      {
+        "Phase": "reopen",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 633,
+        "ExitCode": 0
+      }
+    ],
+    "reopenedSession": true,
+    "officialPermissionBridge": "official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "4FEC40FFF39D14EA4F0038E9BEA1BC18AB803BD808AA6238A9FD2007D6ACF615",
+    "raw": "target/m1-desktop-preview/credential-mask-0.1.71/verify-upgrade.json"
+  },
+  "cleanup": {
+    "oldProductState": -1,
+    "newProductState": -1,
+    "startMenuShortcutPresent": false
+  },
+  "reproduce": "Run tools/m1.4/verify-windows-preview.ps1 with -ProbeDesktop and the locked official Desktop. Check 0.1.71 clean installation, then use 0.1.70 as -Installer and 0.1.71 as -UpgradeInstaller. The linked feature evidence covers original plugin toggles in a separate clean MSI installation."
+}

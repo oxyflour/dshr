@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.57",
+  "artifact": "target/m1-desktop-preview/native-diff-fences-0.1.57/dshr-desktop-preview-0.1.57-windows-x64.msi",
+  "sha256": "EB6D36F655A2F4F993F8130A26864EA30231875F3BBF29E2B4E734D43B24A458",
+  "productCode": "{E37AE63C-CFC7-629B-9AB5-722A4E2A86D9}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-native-unified-diff-fences.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-cfd81ebdfc39459d99fb8582e24b9876",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "6253D204BEC1FC82285CE6D170382ACB8C3F7A5846BFAE83690B580ADEBC759A"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-5b11745ceaba4a4d8a98d3c567c646df",
+    "from": "0.1.56",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "D3208ED4E7905C2712C06ABA220D9DA0C3C4E6B001F3960E1419E15BE6CA4ACF"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Unified diff projection was tested separately against the locked official runtime."
+  ]
+}

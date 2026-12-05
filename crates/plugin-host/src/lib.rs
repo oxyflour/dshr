@@ -1,7 +1,17 @@
 //! Rust-owned lifecycle for native plugins and their DSH compatibility executors.
 
 mod attachments;
+mod code_highlight;
+mod desktop_environment;
 mod executor;
+pub use code_highlight::{CodeDiffKind, CodeDiffRow, CodeSpan, DesktopCodeHighlighter, code_diff_lines};
+pub use desktop_environment::{DesktopProviderEnvironment, desktop_provider_environment};
+mod workspace_changes;
+pub use workspace_changes::OriginalWorkspaceRecorder;
+mod workspace_dependency_tool;
+pub use workspace_dependency_tool::execute_workspace_dependency_tool;
+mod office;
+pub use office::OriginalOffice;
 mod files;
 mod human_commands;
 mod instructions;
@@ -27,12 +37,12 @@ pub use model::CompatModelWorker;
 pub use persistence::UpstreamPersistence;
 pub use session_query::UpstreamSessionQuery;
 pub use settings::{PROFILE_MANAGEMENT_SCHEMA, execute_profile_admin};
-pub use shell::{JOB_TOOLS, ShellAclBackend, ShellSettings, UpstreamShell};
+pub use shell::{DesktopShellConfig, JOB_TOOLS, ShellAclBackend, ShellSettings, UpstreamShell};
 pub use skills::UpstreamSkills;
 pub use team::UpstreamTeam;
 pub use title::TitleProviderSettings;
 pub use tools::{ToolChainSettings, literal_config as literal_tool_config, validate_todo_event};
-pub use web::{UpstreamWeb, WEB_TOOLS, WebSettings};
+pub use web::{DesktopWebAuth, DesktopWebConfig, UpstreamWeb, WEB_TOOLS, WebSettings};
 
 use std::collections::BTreeSet;
 use std::io;
@@ -54,7 +64,7 @@ pub enum TitleChange<'a> {
     Refresh,
 }
 
-#[derive(Clone, Copy, Deserialize, Serialize)]
+#[derive(Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct TitleSettings {
     fallback_max_words: usize,
@@ -63,6 +73,23 @@ pub struct TitleSettings {
 }
 
 impl TitleSettings {
+    pub fn desktop_profile(home: &Path) -> io::Result<Option<Self>> {
+        const TITLE: (&str, &str) = ("session-title", "@deepseek-ai/dsh-session-title");
+        let patch = home.join("profiles/desktop/cordis.patch.yml");
+        let entries = profile::local_builtin_overrides(&patch, &[TITLE])?;
+        let Some(entry) = entries.iter().rev().find(|entry| entry["id"] == TITLE.0) else {
+            return Ok(None);
+        };
+        if entry["name"] != TITLE.1 || entry["disabled"] == true {
+            return Ok(None);
+        }
+        let settings = match entry.get("config") {
+            None => Self::default(),
+            Some(config) => Self::from_config(config)?,
+        };
+        Ok(Some(settings))
+    }
+
     pub fn from_config(value: &Value) -> io::Result<Self> {
         let settings = Self::deserialize(value).map_err(|error| {
             io::Error::new(
@@ -249,6 +276,20 @@ impl PluginHost {
             )),
             true,
         )
+    }
+
+    pub fn for_desktop_title_provider(
+        executable: &Path,
+        settings: &TitleProviderSettings,
+        key: Option<String>,
+    ) -> io::Result<Self> {
+        let worker = ToolWorker::for_desktop_title_provider(
+            executable,
+            settings.timeout(),
+            settings.api_key_env(),
+            key,
+        )?;
+        Ok(Self::build(Arc::new(worker), true))
     }
 
     pub fn with_tool_worker(worker: Arc<ToolWorker>) -> Self {

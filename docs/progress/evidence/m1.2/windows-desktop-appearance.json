@@ -1,0 +1,27 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "themePlugin": "@deepseek-ai/dsh-client-ui-theme"
+  },
+  "window": {
+    "entry": "设置 → 通用设置",
+    "fixtureSessions": 1,
+    "initial": { "preference": "system", "renderedAppearance": "dark", "fontSize": 14 },
+    "persisted": { "preference": "light", "fontSize": 22 },
+    "afterChange": { "renderedAppearance": "light", "conversationTextEnlarged": true, "controlsEnlarged": false },
+    "afterRestart": { "renderedAppearance": "light", "conversationTextEnlarged": true, "sameSessionReopened": true }
+  },
+  "integration": {
+    "test": "installed_appearance_settings_update_native_preferences_and_reopen",
+    "notifiedNativeAfterSave": true,
+    "restoredBeforeReset": true,
+    "reset": { "preference": "system", "fontSize": 14 }
+  },
+  "testCounts": { "offlinePassed": 17, "lockedInstallationPassed": 5 }
+}

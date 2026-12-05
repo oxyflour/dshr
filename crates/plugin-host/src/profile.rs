@@ -14,6 +14,8 @@ use serde_json::Value;
 use patch::EntryTree;
 
 pub(crate) const DSH_VERSION: &str = "0.2.2-rc.5";
+pub const SESSION_REFERENCE_PLUGIN: (&str, &str) =
+    ("session-reference", "@deepseek-ai/dsh-session-reference");
 const BASE: &str = "@deepseek-ai/dsh-base";
 const HEADLESS: &str = "@deepseek-ai/dsh-headless";
 const PATCH_FILE: &str = "cordis.patch.yml";
@@ -53,6 +55,18 @@ pub struct Bundle {
 }
 
 impl ProfilePlan {
+    pub fn desktop_builtins(home: &Path, entries: Vec<Value>) -> io::Result<Self> {
+        Ok(Self {
+            profile: "desktop".into(),
+            upstream_version: DSH_VERSION,
+            directory: Some(home.join("profiles/desktop")),
+            bundles: Vec::new(),
+            entries: desktop_builtin_overrides(home, entries)?,
+            warnings: Vec::new(),
+            permission_preset_order: None,
+        })
+    }
+
     pub fn permission_preset_order(&self) -> Option<&[String]> {
         self.permission_preset_order.as_deref()
     }
@@ -113,6 +127,54 @@ pub fn deepseek_api_key_env(adapter: &Value) -> io::Result<&str> {
         io::ErrorKind::InvalidInput,
         "llm-deepseek.apiKeyEnv must be a literal environment variable name",
     ))
+}
+
+/// Apply the editable profile layer to the named built-ins with empty upstream configuration.
+pub fn local_builtin_overrides(path: &Path, builtins: &[(&str, &str)]) -> io::Result<Vec<Value>> {
+    let entries: Vec<_> = builtins
+        .iter()
+        .map(|(id, name)| serde_json::json!({"id": id, "name": name}))
+        .collect();
+    local_builtin_entries(path, entries)
+}
+
+/// Resolve the locally editable layers for Desktop's built-in entries in launch order.
+fn desktop_builtin_overrides(home: &Path, entries: Vec<Value>) -> io::Result<Vec<Value>> {
+    let mut tree = builtin_entry_tree(&home.join(PATCH_FILE), entries)?;
+    apply_file(
+        &mut tree,
+        &home.join("profiles/desktop").join(PATCH_FILE),
+        true,
+    )?;
+    apply_file(&mut tree, &home.join(PATCH_FILE), true)?;
+    Ok(tree.finish().0)
+}
+
+pub fn active_builtin_override<'a>(
+    entries: &'a [Value],
+    (id, package): (&str, &str),
+) -> Option<&'a Value> {
+    entries
+        .iter()
+        .rev()
+        .find(|entry| entry["id"] == id)
+        .filter(|entry| entry["name"] == package && entry["disabled"] != true)
+}
+
+pub(crate) fn local_builtin_entries(path: &Path, entries: Vec<Value>) -> io::Result<Vec<Value>> {
+    let mut tree = builtin_entry_tree(path, entries)?;
+    apply_file(&mut tree, path, true)?;
+    let (entries, _, _) = tree.finish();
+    Ok(entries)
+}
+
+fn builtin_entry_tree(path: &Path, entries: Vec<Value>) -> io::Result<EntryTree> {
+    let mut tree = EntryTree::default();
+    tree.apply(
+        path,
+        vec![(serde_json::json!({"insert": entries}), yaml::Order::Empty)],
+    )?;
+    Ok(tree)
 }
 
 pub fn resolve(

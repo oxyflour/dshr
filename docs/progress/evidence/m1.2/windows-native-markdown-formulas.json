@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "katexVersion": "0.18.7",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/fence/FenceLayers.tsx:14-23",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/fence/register.ts:11-15",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js (inline and display math dispatch, KaTeX error fallback)",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/vendor-BUMdD3V7.js (bundled KaTeX)"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 27,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_frontend_typesets_native_markdown_formulas",
+      "installed_frontend_projects_unified_diff_fences",
+      "installed_frontend_grammar_colors_native_markdown_fences",
+      "installed_appearance_settings_update_native_preferences_and_reopen"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and run cargo test --locked --offline -p dshr-desktop installed_frontend_typesets_native_markdown_formulas -- --ignored --test-threads=1.",
+    "cases": [
+      "The original KaTeX bundle emitted inline MathML for a nested fraction, subscript, radical and blackboard-bold real number set. Rust recognized the structure and built native GPUI elements.",
+      "Display KaTeX output contained sum limits, a fraction, and a two-by-two matrix. Invalid input was rejected by the native layout parser and retains the source fallback. A KaTeX hyperlink did not create an executable link.",
+      "The Markdown parser distinguished dollar-delimited inline and display math from a math fence and literal dollar markers inside inline code. Chinese prose and the neighboring Markdown link kept their ranges.",
+      "Ordinary syntax highlighting, unified diff fences and the official appearance settings continued to pass."
+    ]
+  },
+  "verificationLimits": [
+    "Tests exercised original typesetting, native layout construction and Markdown parsing. Visible inline wrapping, metrics, formula spacing and graphics were not compared against a GPUI window.",
+    "Native layout handles supported MathML nodes using Windows fonts. Unsupported structures and input beyond the formula budget retain the TeX source."
+  ]
+}

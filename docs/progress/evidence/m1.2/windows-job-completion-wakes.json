@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "requirements": ["D-01", "D-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-tool-jobs/src/index.ts",
+      "@deepseek-ai/dsh-agent-loop/src/agent.ts",
+      "@deepseek-ai/dsh-agent-loop/src/inbox.ts",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnTriggerNodeView.tsx",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/turn-trigger.ts",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/ContextInjectionRow.tsx"
+    ]
+  },
+  "test": {
+    "name": "installed_powershell_job_wakes_its_idle_owner",
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop powershell -- --include-ignored --test-threads=3",
+    "observed": [
+      "An original Windows PowerShell completion persisted its notice as a next-turn input before dispatch, then opened an automatic model turn in the original workspace and session.",
+      "The configured wake limit deferred the next completion to the next step, and actual human model input replenished the limit.",
+      "A manual send that reached an already queued wake preserved both turns. A late duplicate wake produced no further model request.",
+      "The quiet PTC preset delivered its PowerShell completion on the next manual request without waking the session."
+    ]
+  },
+  "interactiveWindow": {
+    "fixture": "An isolated GPUI session seeded with a durable automatic wake, original notice shape and an assistant response.",
+    "observed": [
+      "The restored transcript displayed the background task update separately from the assistant response.",
+      "The completion details were collapsed by default and the original output was visible after expansion."
+    ]
+  },
+  "regression": {
+    "desktopPowerShellPassed": 6,
+    "desktopLocalPassed": 17,
+    "coreDispatchHostAndSessionLogPassed": 30
+  },
+  "verificationLimits": [
+    "The automatic-turn test used a local loopback model with the installed PowerShell and job packages.",
+    "The UI check used a seeded log. It did not exercise attaching to a still-running offscreen turn or its approval interaction."
+  ]
+}

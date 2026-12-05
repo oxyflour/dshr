@@ -184,6 +184,7 @@ mod tests {
                                 workspace: std::path::Path::new("."),
                                 tools: &[],
                                 session_header: None,
+                                live_tool_arguments: false,
                             },
                             surface: &surface,
                             saved_header: None,

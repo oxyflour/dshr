@@ -1,17 +1,19 @@
-use std::collections::BTreeMap;
 use std::io;
+use std::{borrow::Cow, collections::BTreeMap};
 
 use serde_json::{Value, json};
 
 use super::messages::string;
 use crate::{
-    ModelBlock, ModelDelta, ModelFinish, ModelOutput, TextKind, TokenUsage, ToolCall, invalid,
+    ModelBlock, ModelDelta, ModelFinish, ModelOutput, TextKind, TokenUsage, ToolArguments,
+    ToolCall, invalid,
 };
 
 const FRAME_LIMIT: usize = 1024 * 1024;
 
 #[derive(Default)]
 pub(super) struct MessagesStream {
+    live_tool_arguments: bool,
     line: Vec<u8>,
     frame: Vec<u8>,
     started: bool,
@@ -21,6 +23,13 @@ pub(super) struct MessagesStream {
 }
 
 impl MessagesStream {
+    pub(super) fn new(live_tool_arguments: bool) -> Self {
+        Self {
+            live_tool_arguments,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn push(
         &mut self,
         bytes: &[u8],
@@ -87,7 +96,7 @@ impl MessagesStream {
         match kind {
             Some("content_block_start") => self.start_block(frame, emit)?,
             Some("content_block_delta") => self.delta(frame, emit)?,
-            Some("content_block_stop") => self.open_block(frame)?.closed = true,
+            Some("content_block_stop") => self.stop_block(frame, emit)?,
             Some("message_delta") => {
                 self.usage.update(&frame["usage"])?;
                 let reason = &frame["delta"]["stop_reason"];
@@ -131,7 +140,7 @@ impl MessagesStream {
         let index = self.blocks.len();
         let kind = match content["type"].as_str() {
             Some("text") => {
-                emit(ModelDelta {
+                emit(ModelDelta::Text {
                     index,
                     kind: TextKind::Text,
                     text: string(content, "text")?,
@@ -139,7 +148,7 @@ impl MessagesStream {
                 Content::Text
             }
             Some("thinking") => {
-                emit(ModelDelta {
+                emit(ModelDelta::Text {
                     index,
                     kind: TextKind::Reasoning,
                     text: string(content, "thinking")?,
@@ -154,9 +163,19 @@ impl MessagesStream {
                 let initial = content["input"]
                     .as_object()
                     .ok_or_else(|| invalid("DeepSeek tool input must be an object"))?;
+                let id = string(content, "id")?;
+                let name = string(content, "name")?;
+                if self.live_tool_arguments && !id.is_empty() && !name.is_empty() {
+                    emit(ModelDelta::ToolCall {
+                        index,
+                        id,
+                        name: Some(name),
+                        arguments: ToolArguments::Fragment(""),
+                    })?;
+                }
                 Content::Tool {
-                    id: string(content, "id")?.to_owned(),
-                    name: string(content, "name")?.to_owned(),
+                    id: id.to_owned(),
+                    name: name.to_owned(),
                     initial: Value::Object(initial.clone()),
                     delta: String::new(),
                 }
@@ -179,16 +198,17 @@ impl MessagesStream {
         frame: &Value,
         emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
     ) -> io::Result<()> {
+        let live_tool_arguments = self.live_tool_arguments;
         let block = self.open_block(frame)?;
         let data = &frame["delta"];
         let index = block.index;
         match (&mut block.kind, data["type"].as_str()) {
-            (Content::Text, Some("text_delta")) => emit(ModelDelta {
+            (Content::Text, Some("text_delta")) => emit(ModelDelta::Text {
                 index,
                 kind: TextKind::Text,
                 text: string(data, "text")?,
             }),
-            (Content::Reasoning { .. }, Some("thinking_delta")) => emit(ModelDelta {
+            (Content::Reasoning { .. }, Some("thinking_delta")) => emit(ModelDelta::Text {
                 index,
                 kind: TextKind::Reasoning,
                 text: string(data, "thinking")?,
@@ -199,12 +219,60 @@ impl MessagesStream {
                     .push_str(string(data, "signature")?);
                 Ok(())
             }
-            (Content::Tool { delta, .. }, Some("input_json_delta")) => {
-                delta.push_str(string(data, "partial_json")?);
+            (
+                Content::Tool {
+                    id, name, delta, ..
+                },
+                Some("input_json_delta"),
+            ) => {
+                let fragment = string(data, "partial_json")?;
+                delta.push_str(fragment);
+                if live_tool_arguments && !fragment.is_empty() && !id.is_empty() && !name.is_empty()
+                {
+                    emit(ModelDelta::ToolCall {
+                        index,
+                        id,
+                        name: None,
+                        arguments: ToolArguments::Fragment(fragment),
+                    })?;
+                }
                 Ok(())
             }
             _ => Err(invalid("DeepSeek delta does not match its content block")),
         }
+    }
+
+    fn stop_block(
+        &mut self,
+        frame: &Value,
+        emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let live_tool_arguments = self.live_tool_arguments;
+        let block = self.open_block(frame)?;
+        block.closed = true;
+        if live_tool_arguments
+            && let Content::Tool {
+                id,
+                name,
+                initial,
+                delta,
+            } = &block.kind
+            && !id.is_empty()
+            && !name.is_empty()
+        {
+            let arguments = if delta.is_empty() {
+                Cow::Owned(serde_json::to_string(initial)?)
+            } else {
+                Cow::Borrowed(delta.as_str())
+            };
+            emit(ModelDelta::ToolCall {
+                index: block.index,
+                id,
+                name: Some(name),
+                arguments: ToolArguments::Complete(&arguments),
+            })?;
+        }
+        Ok(())
     }
 
     fn open_block(&mut self, frame: &Value) -> io::Result<&mut Block> {
@@ -310,6 +378,71 @@ impl MessagesStream {
                 })
             }),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_argument_deltas_precede_settlement_and_are_opt_in() -> io::Result<()> {
+        let events = [
+            json!({"type":"message_start","message":{"usage":{"input_tokens":3,"output_tokens":0}}}),
+            json!({"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"read-1","name":"read","input":{}}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"file_path\":\"文"}}),
+            json!({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"档.txt\"}"}}),
+            json!({"type":"content_block_stop","index":0}),
+            json!({"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":4}}),
+            json!({"type":"message_stop"}),
+        ];
+        for live in [false, true] {
+            let mut decoder = MessagesStream::new(live);
+            let mut observations = Vec::new();
+            let mut settled = None;
+            for event in &events {
+                let frame = format!("data: {event}\n\n");
+                settled = decoder.push(frame.as_bytes(), "fixture", &mut |delta| {
+                    let ModelDelta::ToolCall {
+                        index: 0,
+                        id: "read-1",
+                        name,
+                        arguments,
+                    } = delta
+                    else {
+                        panic!("expected a delta for the named tool call");
+                    };
+                    let (complete, fragment) = match arguments {
+                        ToolArguments::Fragment(text) => (false, text),
+                        ToolArguments::Complete(text) => (true, text),
+                    };
+                    observations.push((name.map(str::to_owned), complete, fragment.to_owned()));
+                    Ok(())
+                })?;
+                assert_eq!(settled.is_some(), event["type"] == "message_stop");
+            }
+            let output = settled.expect("final message");
+            let expected = "{\"file_path\":\"文档.txt\"}";
+            let call = output.calls().next().expect("settled call");
+            assert_eq!(
+                (&*call.id, &*call.name, &*call.arguments),
+                ("read-1", "read", expected)
+            );
+            if live {
+                assert_eq!(
+                    observations,
+                    [
+                        (Some("read".into()), false, String::new()),
+                        (None, false, "{\"file_path\":\"文".into()),
+                        (None, false, "档.txt\"}".into()),
+                        (Some("read".into()), true, expected.into()),
+                    ]
+                );
+            } else {
+                assert!(observations.is_empty());
+            }
+        }
+        Ok(())
     }
 }
 

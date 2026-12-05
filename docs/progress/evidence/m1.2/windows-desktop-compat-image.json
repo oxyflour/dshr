@@ -1,0 +1,60 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/service.ts",
+      "@deepseek-ai/dsh-client-file-upload/src/http-route.ts",
+      "@deepseek-ai/dsh-client-file-upload/src/index.ts",
+      "@deepseek-ai/dsh-attachment/src/index.ts",
+      "@deepseek-ai/dsh-attachment-local/src/index.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts"
+    ]
+  },
+  "windows": {
+    "session": "official-image",
+    "fixture": "isolated DSHR home, generated PNG, scripted model reply",
+    "image": {
+      "name": "fixture-preview.png",
+      "width": 360,
+      "height": 240,
+      "bytes": 2378,
+      "sha256": "485163bc2b7c1619dd11b5fe21a2555e2b57535424a336124b402a37a515b39a"
+    },
+    "selectedUsingOriginalFilePicker": true,
+    "sentWithoutText": true,
+    "shownInNativeConversation": true,
+    "shownAfterReopeningOriginalWindow": true,
+    "shownInBothWindowsAfterDesktopRestart": true,
+    "openedOriginalFullSizePreviewAfterRestart": true,
+    "cliReadBack": {
+      "logVersion": 4,
+      "userImageSeq": 11,
+      "assistantSeq": 12,
+      "completedTurnEndSeq": 14,
+      "fileHashMatchesDurableReference": true
+    }
+  },
+  "tests": {
+    "offlinePassed": 19,
+    "lockedDesktopTestsPassed": 15,
+    "lockedInstallation": "installed_session_image_upload_reaches_native_model_and_reopens",
+    "modelFixture": "DeepSeek API Key configuration pointing to a loopback Messages endpoint",
+    "modelInput": {
+      "sourceDimensions": [1800, 1500],
+      "projection": "locked Desktop worker for image exceeding the Rust identity target grid",
+      "requestContainsBase64Image": true
+    },
+    "coverage": [
+      "anonymous and foreign-session uploads rejected",
+      "malformed image and forged receipt rejected",
+      "same request ID accepted twice with only one durable image message",
+      "persisted image bytes read by the original attachment endpoint before and after reopening"
+    ]
+  }
+}

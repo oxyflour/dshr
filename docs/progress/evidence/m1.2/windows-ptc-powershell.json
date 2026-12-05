@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-03",
+  "requirements": ["D-02", "R-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "platform": "Windows x64",
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts",
+      "@deepseek-ai/dsh-ptc-runtime-node/package.json",
+      "@deepseek-ai/dsh-tool-pwsh/src/index.ts",
+      "@deepseek-ai/dsh-pwsh-sandbox/src/index.ts",
+      "@deepseek-ai/dsh-sandbox/src/escalation.ts",
+      "@deepseek-ai/dsh-shell-env/src/index.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_ptc_preset_runs_original_powershell_with_native_approval",
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_ptc_preset_runs_original_powershell_with_native_approval -- --include-ignored --nocapture",
+    "result": "passed",
+    "observed": [
+      "The model receives run_code as its sole direct tool and the program invokes the original PowerShell SDK on the Windows sandbox.",
+      "The same program runs a foreground command and requests approval for a write in its nested working directory.",
+      "The approval channel is bound to the precise nested call, command, directory and requested mode. Rejected writes and unapproved writes after a grant leave no files.",
+      "The rejected call keeps the official SANDBOX_ESCALATION_REJECTED error code in the session log.",
+      "The session associates each decision with the committed nested dispatch and records it before the subcall result.",
+      "Cancelling a later turn after PowerShell wrote its PID aborts the turn and terminates that process before its delayed write."
+    ]
+  },
+  "regression": {
+    "desktopPassed": 66,
+    "desktopFailed": 1,
+    "coreDispatchHostAndSessionLogPassed": 30,
+    "failure": "The official plugin manager received EPERM when pnpm tried to replace the fixture profile's package.json during an upgrade. The PowerShell and other PTC cases passed in the parallel run.",
+    "isolatedRerun": "installed_plugin_bundle_lifecycle_uses_the_official_manager passed on a new fixture. The PTC PowerShell case also passed on the final build."
+  },
+  "verificationLimits": [
+    "The model API was a loopback fixture. The official Desktop distribution supplied the actual sandbox and PTC runtime.",
+    "The PTC bridge enables foreground PowerShell. PTC jobs, cross-turn jobs, the minimal preset's persistent shell, and installed-window interaction are pending."
+  ]
+}

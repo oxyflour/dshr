@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.31",
+  "artifact": "target/m1-desktop-preview/compat-first-frame-0.1.31/dshr-desktop-preview-0.1.31-windows-x64.msi",
+  "sha256": "BD61FC6E5A6C8141E739245C48142CEF0CA2655148EF51A360C418967A825941",
+  "productCode": "{5B1FDF31-1457-0A9E-7DC9-5B0F63B2D668}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-session-job-panel.json"],
+  "supersedes": "windows-msi-preview-0.1.30.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-d1386458c76b4ff9b58004285a18433b",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": true,
+    "nativeDesktopDisplayedPersistedHistoryAfterLaunchAndReopen": true,
+    "officialSessionWindowDisplayedSamePromptAndReply": true,
+    "officialSessionWindowPaintedWithoutMoveOrResizeOnBothLaunches": true,
+    "uninstalled": true,
+    "preservedSessionSha256": "8D2A04A91F015917CEDC48BA96EC0A41BC4C435F967DD7ECF66F82E6B25E88B7"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-51870f8aaa54475ca3389ce9b7b04f57",
+    "from": "0.1.30",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "7C3E4AFE10D500A905D6E7E50DE5A4098D9747F8C0E9EE163667A43B15E75796"
+  },
+  "verificationLimits": [
+    "The installer fixture used an existing WebView2 runtime and the locked official Desktop. The official job controls were exercised separately against the same locked Host."
+  ]
+}

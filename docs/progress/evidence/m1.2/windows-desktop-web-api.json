@@ -1,0 +1,42 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersions": {
+      "@deepseek-ai/dsh-web": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-web-deepseek-api": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-web": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-llm-deepseek-api-key": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-web/src/index.ts",
+      "@deepseek-ai/dsh-web-deepseek-api/src/index.ts",
+      "@deepseek-ai/dsh-web-deepseek-api/src/search.ts",
+      "@deepseek-ai/dsh-web-deepseek-api/src/fetch.ts",
+      "@deepseek-ai/dsh-llm-deepseek-api-key/src/config.ts"
+    ]
+  },
+  "test": {
+    "names": [
+      "installed_standard_preset_switches_to_the_official_web_api",
+      "installed_ptc_preset_switches_to_the_official_web_api"
+    ],
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop switches_to_the_official_web_api -- --ignored --nocapture",
+    "passed": 2,
+    "checks": [
+      "The original settings service selects Search API and Fetch API with different HTTP endpoints and credential references.",
+      "Standard model tool calls and PTC SDK calls use the corresponding Bearer keys and return Chinese text to the current session.",
+      "Clearing the endpoint and credential overrides makes the next turn in the same session use its model origin under /v1/tools and its model-route credential.",
+      "Disabling sendOriginalQuestion removes ori_question on the next request.",
+      "The API calls produce their original Web results and do not produce Messages search audit events. Keys do not appear in the catalog or session log."
+    ]
+  },
+  "regression": { "desktopPassed": 65, "coreDispatchAndSessionLogPassed": 26, "failed": 0 },
+  "verificationLimits": [
+    "The local official installation executes the original packages against loopback model and Web endpoints.",
+    "Account-token billing, other plugin providers, and installed-window visual and pointer interaction are open."
+  ]
+}

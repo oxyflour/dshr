@@ -96,29 +96,39 @@ pub(crate) fn merge_foreign_prompt(
         return Ok(None);
     };
     let section = crate::system_prompt_cli::plan_policy(section, model)?;
-    let mut matches = current.match_indices(&section).filter(|(index, text)| {
-        let after = index + text.len();
-        (*index == 0 || current[..*index].ends_with("\n\n"))
-            && (after == current.len() || current[after..].starts_with("\n\n"))
-    });
-    match (active, matches.next()) {
-        (true, None) => {
+    match active {
+        true if plan_sections(current, &section).next().is_none() => {
             crate::system_prompt_cli::insert_plan_policy(profile, current, &section, model)
                 .map(Some)
         }
-        (false, Some((index, text))) if matches.next().is_none() => {
-            let before = current[..index].trim_end_matches('\n');
-            let after = current[index + text.len()..].trim_start_matches('\n');
-            Ok(Some(
-                [before, after]
-                    .into_iter()
-                    .filter(|part| !part.is_empty())
-                    .collect::<Vec<_>>()
-                    .join("\n\n"),
-            ))
-        }
+        false => Ok(without_plan_section(current, &section)),
         _ => Ok(None),
     }
+}
+
+fn plan_sections<'a>(current: &'a str, section: &'a str) -> impl Iterator<Item = (usize, &'a str)> {
+    current.match_indices(section).filter(move |(index, text)| {
+        let after = index + text.len();
+        (*index == 0 || current[..*index].ends_with("\n\n"))
+            && (after == current.len() || current[after..].starts_with("\n\n"))
+    })
+}
+
+pub(crate) fn without_plan_section(current: &str, section: &str) -> Option<String> {
+    let mut matches = plan_sections(current, section);
+    let (index, text) = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    let before = current[..index].trim_end_matches('\n');
+    let after = current[index + text.len()..].trim_start_matches('\n');
+    Some(
+        [before, after]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+    )
 }
 
 pub(crate) fn execute(

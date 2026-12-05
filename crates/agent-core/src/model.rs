@@ -90,6 +90,8 @@ pub struct ModelInput<'a> {
     pub tools: &'a [&'a ToolDefinition],
     /// Canonical session identity for an adapter preparing a session-scoped request.
     pub session_header: Option<&'a Value>,
+    /// Emit transient tool argument previews for interactive subscribers.
+    pub live_tool_arguments: bool,
 }
 
 impl<'a> ModelInput<'a> {
@@ -204,10 +206,26 @@ impl TextKind {
     }
 }
 
-pub struct ModelDelta<'a> {
-    pub index: usize,
-    pub kind: TextKind,
-    pub text: &'a str,
+#[derive(Clone, Copy)]
+pub enum ModelDelta<'a> {
+    Text {
+        index: usize,
+        kind: TextKind,
+        text: &'a str,
+    },
+    ToolCall {
+        index: usize,
+        id: &'a str,
+        name: Option<&'a str>,
+        arguments: ToolArguments<'a>,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub enum ToolArguments<'a> {
+    Fragment(&'a str),
+    /// The provider closed the block. Dispatch still depends on settled output.
+    Complete(&'a str),
 }
 
 pub struct ToolCall {
@@ -223,7 +241,7 @@ pub struct ToolImageLimits {
     pub media_types: Vec<String>,
 }
 
-/// The adapter streams typed text deltas and returns the settled block order.
+/// The adapter streams content deltas and returns the settled block order.
 pub trait Model {
     fn provider(&self) -> &str;
     fn name(&self) -> &str;
@@ -285,6 +303,7 @@ pub trait Model {
         &mut self,
         session: &Session,
         tools: &[&ToolDefinition],
+        live_tool_arguments: bool,
         cancellation: &Cancellation,
         emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
     ) -> io::Result<ModelOutput> {
@@ -294,6 +313,7 @@ pub trait Model {
                 workspace: session.workspace(),
                 tools,
                 session_header: Some(session.header()),
+                live_tool_arguments,
             },
             cancellation,
             emit,
@@ -316,6 +336,8 @@ pub trait Model {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ScriptStep {
+    #[serde(default)]
+    reasoning: Vec<String>,
     #[serde(default)]
     text: Vec<String>,
     #[serde(default)]
@@ -365,25 +387,28 @@ impl Model for ScriptedModel {
             .pop_front()
             .ok_or_else(|| invalid("script exhausted before the turn ended"))?;
         let mut blocks = Vec::new();
-        if step.text.iter().any(|text| !text.is_empty()) {
-            blocks.push(ModelBlock::Text {
-                index: 0,
-                kind: TextKind::Text,
-            });
-        }
-        for text in step.text {
-            cancellation.check()?;
-            emit(ModelDelta {
-                index: 0,
-                kind: TextKind::Text,
-                text: &text,
-            })?;
-            let until = Instant::now()
-                .checked_add(Duration::from_millis(step.delay_ms))
-                .ok_or_else(|| invalid("script delay is too large"))?;
-            while let Some(remaining) = until.checked_duration_since(Instant::now()) {
+        let text_index = usize::from(step.reasoning.iter().any(|text| !text.is_empty()));
+        for (index, kind, texts) in [
+            (0, TextKind::Reasoning, step.reasoning),
+            (text_index, TextKind::Text, step.text),
+        ] {
+            if texts.iter().any(|text| !text.is_empty()) {
+                blocks.push(ModelBlock::Text { index, kind });
+            }
+            for text in texts {
                 cancellation.check()?;
-                thread::sleep(remaining.min(Duration::from_millis(10)));
+                emit(ModelDelta::Text {
+                    index,
+                    kind,
+                    text: &text,
+                })?;
+                let until = Instant::now()
+                    .checked_add(Duration::from_millis(step.delay_ms))
+                    .ok_or_else(|| invalid("script delay is too large"))?;
+                while let Some(remaining) = until.checked_duration_since(Instant::now()) {
+                    cancellation.check()?;
+                    thread::sleep(remaining.min(Duration::from_millis(10)));
+                }
             }
         }
         cancellation.check()?;

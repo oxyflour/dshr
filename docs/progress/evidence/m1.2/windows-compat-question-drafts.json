@@ -1,0 +1,38 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersions": {
+      "@deepseek-ai/dsh-client-ui-user-questions": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-web-frontend": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/draft-store.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/contract/slots.ts",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js"
+    ]
+  },
+  "checks": [
+    "The original compiled localStorage hydration and write functions preserve selected choices, exact Chinese text, skip flags and wait state",
+    "Fresh Chromium profiles and loopback origins have empty browser storage before rehydration",
+    "Foreign origins, other storage namespaces and foreign session drafts are excluded",
+    "Rust recreates the per-session storage from disk, enforces the selected session, rejects unknown keys and handles clearing a draft"
+  ],
+  "browser": {
+    "product": "Google Chrome",
+    "version": "157.0.8103.79",
+    "testsPassed": 3,
+    "command": "node --test crates/desktop/compat/question-drafts.test.mjs",
+    "environment": ["DSHR_DESKTOP_DSH", "DSHR_TEST_CHROME", "DSHR_TEST_BROWSER_FIXTURE"]
+  },
+  "rustTest": "compatibility_drafts_survive_recreated_windows_and_stay_in_the_selected_session",
+  "desktopTestsPassed": 57,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "The browser test executes the installed client's original storage hydration in two headless Chromium profiles and captures the IPC message shape. The native test exercises the corresponding Rust storage.",
+    "Installed WebView2 click interaction and visual comparison remain open."
+  ]
+}

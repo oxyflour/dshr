@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/index.ts:150-175",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/session-link.ts:21-26",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/TaskDetail.tsx:252-264,398-411",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/DeliveryHistory.tsx:159-165",
+      "@deepseek-ai/dsh-api-session-controller/src/index.ts:275-285",
+      "@deepseek-ai/dsh-api-session-controller/src/list.ts:47-57,180-193,340-347",
+      "@deepseek-ai/dsh-api-workspace-controller/src/index.ts:205-228,249-254",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts:293-295"
+    ]
+  },
+  "windows": {
+    "build": "Local Windows debug executable",
+    "sha256": "45827776684D035341CA7BB5655717C21EC8F5A4509095A73C04A11392E19C98",
+    "fixture": "target/m1-desktop-preview/schedule-navigation-22c49ad27c584dc8a8123117476901e1",
+    "sourceSessions": "target/m1-desktop-preview/schedule-creation-startup-3c156fd6a9594cdcb2aeda8e03f7e64b",
+    "ruleLink": {
+      "taskId": "schedule-982ccfaa-4bc3-4b4f-917b-d17a5b04a58f",
+      "sessionId": "session-7bf7cce5-8a28-4573-9f53-a77f96f4bc86",
+      "displayTitle": "重启后在默认目录新建",
+      "workspace": "workspace",
+      "viewedInNativeDesktop": "The rule footer button brought the native conversation into view with the original title, task ID and saved reply."
+    },
+    "receiptLink": {
+      "taskId": "schedule-b2c9f9c0-960e-414c-9593-0f6f91204a25",
+      "sessionId": "session-db5d3ee9-5b6f-4bb5-ae7d-ef43edb9fc10",
+      "displayTitle": "重启后在指定目录新建 · 2026-12-04 07:48",
+      "workspace": "timed workspace",
+      "viewedInNativeDesktop": "The button within the original saved delivery row switched the native desktop back to the target workspace and verified conversation."
+    },
+    "fixedTarget": "The original Schedule Remote accepted a saved Rust root in the other workspace and retained its exact ID.",
+    "archivedTarget": {
+      "sessionId": "schedule-persistent-target",
+      "controlDisabled": true,
+      "ruleWarning": "关联会话已归档",
+      "createErrorCode": "schedule/input-invalid"
+    },
+    "artifacts": {
+      "originalRuleControl": "rule-original-control.png",
+      "nativeAfterRuleLink": "native-after-rule-link.png",
+      "originalDeliveryControl": "receipt-original-control.png",
+      "nativeAfterDeliveryLink": "native-after-receipt-link.png",
+      "archivedControl": "archived-original-control.png",
+      "ruleAssertions": "rule-navigation.json",
+      "receiptAssertions": "receipt-navigation.json"
+    }
+  },
+  "testsPassed": { "core": 15, "dispatchBoundaries": 8, "desktop": 38, "lockedDesktop": 2 },
+  "reproduce": "Open 自动化任务 from the native side of an isolated Windows profile containing ended tasks in two different saved workspaces. Check the original rule and delivery-history controls by clicking them in WebView2 and compare the GPUI title, workspace and saved reminder. Include an archived linked session and verify that its rule link is disabled and the original Schedule Remote rejects creating a task with it as the fixed target.",
+  "remaining": [
+    "The model-facing schedule tools and the task manager's conversational creation entry still need end-to-end verification.",
+    "Archiving an active target, recurring rules and installed MSI verification remain open."
+  ]
+}

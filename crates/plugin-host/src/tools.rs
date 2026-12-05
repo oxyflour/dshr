@@ -26,7 +26,7 @@ const NATIVE_TOOLS: [(&str, &str); 4] = [
 
 #[derive(Serialize)]
 pub(crate) struct Mount {
-    id: &'static str,
+    pub(crate) id: &'static str,
     config: Value,
 }
 
@@ -125,6 +125,19 @@ pub struct ToolChainSettings {
 }
 
 impl ToolChainSettings {
+    pub fn stock_todo(allow_parallel: bool) -> Self {
+        let mut mounts = native_tool_mounts(None).expect("default tool config");
+        mounts.push(Mount {
+            id: "tool-todo",
+            config: json!({"allowParallelInProgress": allow_parallel}),
+        });
+        Self {
+            mounts,
+            allow_parallel,
+            expected_schema: None,
+        }
+    }
+
     pub fn from_profile(profile: &ProfilePlan) -> io::Result<Self> {
         for (id, package) in [
             ("session", "@deepseek-ai/dsh-session"),
@@ -206,16 +219,7 @@ impl ToolChainSettings {
 
 impl Default for ToolChainSettings {
     fn default() -> Self {
-        let mut mounts = native_tool_mounts(None).expect("default tool config");
-        mounts.push(Mount {
-            id: "tool-todo",
-            config: json!({"allowParallelInProgress": true}),
-        });
-        Self {
-            mounts,
-            allow_parallel: true,
-            expected_schema: None,
-        }
+        Self::stock_todo(true)
     }
 }
 

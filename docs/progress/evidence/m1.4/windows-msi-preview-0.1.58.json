@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.58",
+  "artifact": "target/m1-desktop-preview/native-markdown-formulas-0.1.58/dshr-desktop-preview-0.1.58-windows-x64.msi",
+  "sha256": "691B09599FC36B020D9BCC6F87874057807E571C6E5E3518768E74444BDC7063",
+  "productCode": "{0EFF19FF-08AB-B071-1CA9-33C14FBAB46D}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-native-markdown-formulas.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-2297447444d94e1d91de5f8358d0b7c9",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "9BBA6FC001EF7B698EB31B02C0412EF559AC95D73D8F5DF9B3D0038A0E53ACDB"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-70ee0f80d0f646518d76737c51169810",
+    "from": "0.1.57",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "8C2B0D59FBD9E2138B59E34CBBF2B1ABE2DA40DAF542BC9AAF1AAE05741F409E"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Native layout construction and original KaTeX typesetting were tested separately."
+  ]
+}

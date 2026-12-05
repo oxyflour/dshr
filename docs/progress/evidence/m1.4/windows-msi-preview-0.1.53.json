@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.53",
+  "artifact": "target/m1-desktop-preview/office-output-lifetime-0.1.53/dshr-desktop-preview-0.1.53-windows-x64.msi",
+  "sha256": "BF36F898B4198D6F1FA3970439ADD635C49AA37BA05027983B74FF6B7BAEABB5",
+  "productCode": "{9734749C-ED77-BC41-643E-2B02B3A9ED58}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-office-output-lifetime.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-24589e3e6a044ee5a65f2ce18b778dab",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "9E14DE37507CD86F3C7915A658B5B8EABCC1AB0A5996F6AC1236F414BEF77157"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-9594e3ddcef84cebbeec39ba547a20f1",
+    "from": "0.1.52",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "27EED552F0D01DE506B8D446FD57839CBD5001F918C8F144E593DCB24246829F"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Office output retention, ownership and row behavior were tested separately against the locked official runtime."
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": [
+    "M1.2",
+    "M1.3"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-reference/src/client/index.ts:74-178",
+      "@deepseek-ai/dsh-session-reference/src/index.ts:174-218,272-294",
+      "@deepseek-ai/dsh-session-reference/lib/typert.host.js",
+      "@deepseek-ai/dsh-api-session-controller/src/file-references.ts:17-39",
+      "@deepseek-ai/dsh-api-session-controller/lib/typert.host.js:1870",
+      "@deepseek-ai/dsh-file-reference-local/src/index.ts:116-129",
+      "@deepseek-ai/dsh-file-reference-local/src/search.ts"
+    ]
+  },
+  "browser": {
+    "fixture": "target/m1-original-reference-verified",
+    "renderer": "Locked original WebView2 client",
+    "desktopBuild": "Windows debug exe",
+    "sha256": "AFE499F27CC3F0E11A9C21BC53F8ED739480A6FD9FBA8462F4DAFD81B7999569",
+    "ui": {
+      "scope": "reference-target",
+      "sessionRow": "reference-needle-source\nC:\\Projects\\dshr-codex\\target\\m1-original-reference-verified\\elsewhere · 刚刚",
+      "sessionChip": "reference-needle-source",
+      "fileChip": "other.md",
+      "otherSessionDenied": true
+    },
+    "rustLog": {
+      "scope": "reference-target",
+      "byOriginalRpc": true,
+      "crossWorkspaceSource": "reference-needle-source",
+      "sourceCut": 6,
+      "sessionText": "Refer to @reference-needle-source for background",
+      "sessionSeq": 11,
+      "contextSeq": 12,
+      "fileText": "Draft file @\"docs folder/other.md\" for preview",
+      "fileSeq": 21
+    },
+    "screenshotSha256": {
+      "original-session-candidate.png": "B25A5D9269942F95ECCE06C22CE1800D4AA341D2697A78FB16984053BAA94297",
+      "original-session-chip.png": "BF90E1DA0F87181C38A0D5BF6CE4CC6CA76DE21D3DC49C56D160F08FEF1E8FB4",
+      "original-folder-drill.png": "0FB5AF476B62B345B99FC3A4DD7F2B44E5F132EFA1BD2AFD0365840C06B11916",
+      "original-file-chip.png": "FBD9F148097C7DD7169BB159EAA16AB2DFF2BDB04ACE095F3B83BCB43DB462D1",
+      "original-settled.png": "6F5EE50DCBFA717C6ACF25F4C227FD4FB66AFED73C905FB989F8FA4AA7D6E9FE",
+      "native-readback.png": "6CC2ED63A50834502BC62A272AD8427F1AA370D33CC9052FEDA43D260712C852"
+    }
+  },
+  "regression": {
+    "command": "cargo test --locked --offline -p dshr-desktop --target-dir target/m1-core-check installed_reference_candidates_respect_the_selected_session -- --ignored --nocapture",
+    "setup": "Set DSHR_DESKTOP_DSH to the locked Windows Desktop executable. The test uses an isolated local loopback Host.",
+    "cases": [
+      "Authenticated file and cross-workspace session candidates",
+      "Both routes reject requests without the Host cookie and requests naming another agent",
+      "Workspace file lookup rejects directory traversal",
+      "Disable both original providers, reopen the Host with the same profile, re-enable and recover the original candidates"
+    ]
+  },
+  "pending": [
+    "Native reference preferences on plugin enable/disable and a direct-child selection in the original window remain to be exercised."
+  ]
+}

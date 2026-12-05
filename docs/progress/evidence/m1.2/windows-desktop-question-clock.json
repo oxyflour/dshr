@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-api-gateway": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-user-questions": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-ask-user": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-user-questions": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-user-questions/lib/typert.host.js",
+      "@deepseek-ai/dsh-user-questions/src/timed-wait.ts",
+      "@deepseek-ai/dsh-api-gateway/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/index.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/contract/slots.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/draft-store.ts"
+    ]
+  },
+  "test": {
+    "names": [
+      "installed_timed_questions_accept_a_late_reply_after_reopen",
+      "installed_questions_use_the_original_answer_stream_in_both_executors",
+      "timed_question_drafts_are_scoped_and_retained_for_continuation"
+    ],
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop question -- --include-ignored --nocapture --test-threads=3",
+    "checks": [
+      "The original waterfall exposes a keyed timed request and the original WebSocket endpoint returns the remaining milliseconds",
+      "The wait cannot be acquired for an unrelated session",
+      "The claimed wait survives the original deadline in both Standard and PTC",
+      "Standard settles on the Client's ASK_TIMED_OUT and PTC settles when the Client disconnects after the deadline",
+      "The original projection allows a late answer after reopening and the same model session sees the reply",
+      "The native draft storage reloads selected options and exact Unicode text with trailing spaces and isolates sessions and different questions"
+    ]
+  },
+  "desktopTestsPassed": 56,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "windowProbe": {
+    "startedIsolatedReleaseProcess": true,
+    "locatedWindow": true,
+    "activationAttempts": 2,
+    "activationError": "GetCursorPos failed with 0x80070005 (access denied)",
+    "capture": "Black client area. UI Automation exposed only the Windows title bar.",
+    "inputAndVisualComparisonVerified": false,
+    "fixtureProcessStopped": true
+  },
+  "verificationLimits": [
+    "The two-second clock fixture exercises the installed gateway and executors, plus the native draft storage.",
+    "Restoring the original Client draft across a new isolated WebView and installed GUI visual comparison remain open."
+  ]
+}

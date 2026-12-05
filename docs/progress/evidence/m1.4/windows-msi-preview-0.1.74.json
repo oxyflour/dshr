@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.74",
+  "artifact": "target/m1-desktop-preview/references-0.1.74/dshr-desktop-preview-0.1.74-windows-x64.msi",
+  "sha256": "922B2490B346BFBE196304CF410D8E5D1EE9217AED62C757C3E668E53F3FEEB9",
+  "bytes": 30031872,
+  "productCode": "{BE649687-D3AD-4A8E-B861-47AE14395B31}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": [
+    "../m1.3/windows-desktop-reference-lifecycle.json",
+    "../m1.3/windows-desktop-child-reference.json"
+  ],
+  "webView2Startup": {
+    "before": "Two installed runs and a staged-binary reproduction terminated while starting the original session window. The Rust trace reported RefCell already borrowed at gpui 0.2.2 app/async_context.rs:57.",
+    "repair": "Read the owned window handle on the GUI thread and release GPUI borrows before Wry runs the WebView2 initialization message pump.",
+    "regression": "The final installed app opened the management and session windows, completed authenticated original-editor operations, and closed cleanly."
+  },
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/references-0.1.74/installed-references-47a9abc48a5b49fcab975c1f1bc043ec",
+    "perUser": true,
+    "startMenu": true,
+    "desktopSha256": "D44415F1E54C1A3A440E1F8FCE3644CB10A4767A358A2B006B0D64475A5F495F",
+    "cliSha256": "78BA966B71D34F963C961C70CEF3F008895A54A2B287BB31446ECCBD996147AC",
+    "native": {
+      "userText": "Native @Review the workspace navigation for installed verification",
+      "userSeq": 17,
+      "contextSeq": 18
+    },
+    "original": {
+      "userText": "Cite @Review the workspace navigation for audit",
+      "requestId": "52924341-3ef6-4f3e-9086-d1988fd8d21d",
+      "userSeq": 27,
+      "contextSeq": 28,
+      "fileText": "Installed @\"docs folder/other.md\" for preview",
+      "fileSeq": 36
+    },
+    "source": "visual-reader",
+    "sourceCut": 8,
+    "sessionSha256": "0ECBCFA66ABF03EECBFE318FC33EB7481C9EF05DEC4DC56527D6781DE13FC5C2",
+    "uninstalled": true,
+    "originalEditor": {
+      "sections": [
+        "子智能体",
+        "对话"
+      ],
+      "childChip": "Review the workspace navigation",
+      "fileChip": "other.md"
+    },
+    "pluginOperations": [
+      {
+        "patchId": "session-reference",
+        "enabled": false,
+        "application": "applied"
+      },
+      {
+        "patchId": "session-reference",
+        "enabled": true,
+        "application": "applied"
+      },
+      {
+        "patchId": "ui-reference",
+        "enabled": false,
+        "application": "applied"
+      },
+      {
+        "patchId": "ui-reference",
+        "enabled": true,
+        "application": "applied"
+      }
+    ],
+    "disabledPickerMatchesAfterRestart": true,
+    "screenshotSha256": {
+      "native-enabled.png": "1E891DFA58B729FA514AC952EC270F1AC82D61F447810959DB4DDFBC2A814158",
+      "native-disabled.png": "A0BDDAD7E3DBD90DAC3FB4C139328830922AC2AC7922A34D07857F70E6AC6236",
+      "native-disabled-restart.png": "A0BDDAD7E3DBD90DAC3FB4C139328830922AC2AC7922A34D07857F70E6AC6236",
+      "native-reenabled.png": "1E891DFA58B729FA514AC952EC270F1AC82D61F447810959DB4DDFBC2A814158",
+      "native-chip-blocked.png": "8DA79567F6C279D6635E17ABE330CD285AFFFED4EA8DADA0B595CC8C10DD1E2F",
+      "native-chip-sent.png": "08CD2BF5081F2EFE5839374D434C86A3052A80AAB00FD36B75CC2B4C7F70DBF8",
+      "child-candidate.png": "27AEEAEDE2697A861AC51BE3E4FA81BEB23A4F2F260AFE4B3805130F96C5F9A4",
+      "child-chip.png": "D065CA7245EEE1668C2E60EB76E24BBB2758A3688F273E9AD215832B1B62DFF9",
+      "child-sent.png": "0A8FEB5CF599320A846EC5A77706CBA98962B0B7A100F831595FFDA8462C3BAC",
+      "installed-original-file-chip.png": "6828C4D7B41E87789A4DD6B6E9C9DAF013D46809ADD67B9205448B6F245147B7"
+    },
+    "raw": "target/m1-desktop-preview/references-0.1.74/installed-reference-proof.json"
+  },
+  "upgrade": {
+    "from": "0.1.73",
+    "fixture": "target/m1-desktop-preview/verify-96fd03ea67044077acdfdc4ac46cad53",
+    "startMenu": true,
+    "emptyPathCli": true,
+    "downgradeRefused": true,
+    "desktopLaunches": [
+      {
+        "Phase": "first-launch",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 758,
+        "ExitCode": 0
+      },
+      {
+        "Phase": "reopen",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 597,
+        "ExitCode": 0
+      }
+    ],
+    "reopenedSession": true,
+    "originalPermissionBridge": "target/m1-desktop-preview/verify-96fd03ea67044077acdfdc4ac46cad53/official-permission-bridge.json",
+    "preservedSessionSha256": "D91C8A97A6EE2BC0D2D9AE52A4A5E47AE3E79E38EF68836DC68B3C4555558B64",
+    "uninstalled": true,
+    "raw": "target/m1-desktop-preview/references-0.1.74/verify-upgrade.json"
+  },
+  "defaultRegressionsPassed": 72
+}

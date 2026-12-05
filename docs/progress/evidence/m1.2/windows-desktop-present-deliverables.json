@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/presets/cordis.patch.yml:130-134",
+      "@deepseek-ai/dsh-tool-present/src/index.ts:20-26,60-109",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/turn-deliverables.ts:172-201,255-264",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/Deliverables.tsx:85-129",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/PresentedFileCard.tsx:32-55",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/present-open.ts:76-126",
+      "@deepseek-ai/dsh-session-query/src/index.ts:367-405",
+      "@deepseek-ai/dsh-native-command/src/file-applications-windows.ts:247-276"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_present_delivers_current_files_to_the_original_closing_card",
+      "installed_workspace_files_follow_the_selected_workspace",
+      "file_cards_preserve_committed_locations_and_diffs_after_directory_switch"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to a local Chrome executable. Run cargo test --offline --locked -p dshr-desktop installed_present_delivers_current_files_to_the_original_closing_card -- --ignored --test-threads=1.",
+    "cases": [
+      "The effective standard preset supplied the original limit of eight. In a read-only session, Rust resolved report.txt after a committed change to notes. Two valid calls committed original delivery records. A list containing an out-of-workspace target and a separate declaration of a directory produced tool errors without additional delivery records.",
+      "The native transcript waited for the turn to complete and placed the deduplicated path with the latest description after the closing message. Reopening the persisted history produced the same card.",
+      "The original Host was opened before the native turn and received the committed events from the selected session. Authenticated native-open lookups rejected an invalid file index and an unowned session; the unauthenticated request did not obtain a successful response.",
+      "The installed original frontend in headless Chrome rendered one delivery card with the latest description. Activating the card opened the original text preview for the report. The original preview also accepted subsequent line navigation.",
+      "Original workspace stat for the addressed file succeeded. In this environment both the original session application query and the delivered-file route reported a native query failure. An independent invocation of the installed package's nativeFileApplications reproduced Windows Shell COM E_FAIL."
+    ]
+  },
+  "verificationLimits": [
+    "The original card was driven in headless Chrome and the GPUI transcript was verified through its model. The installed GPUI pointer interaction and Explorer or application launch were not exercised.",
+    "PTC execution of present, its sibling workspace-changes review workflow, and the separate original file-reference prompt plugin are outside this verification."
+  ]
+}

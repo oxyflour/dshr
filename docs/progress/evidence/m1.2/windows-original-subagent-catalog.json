@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-subagent/src/client/index.ts:50-106",
+      "@deepseek-ai/dsh-client-ui-subagent/src/client/SubagentHeaderLineage.tsx:208-224,281-425,501-555,722-817,837-875",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts:40-45,293-295",
+      "@deepseek-ai/dsh-api-session-controller/src/client/contract/snapshot.ts:60,78",
+      "@deepseek-ai/dsh-api-session-controller/src/client/index.ts:112-125"
+    ]
+  },
+  "verification": {
+    "test": "installed_subagent_sidebar_opens_the_original_child_conversation",
+    "cases": [
+      "The catalog request opens the original count control for the selected parent. A request naming another root does not open the catalog.",
+      "The original rows show completed, running, and completed again as an isolated Rust child turn owner is registered and released. An external entry is visible with navigation disabled.",
+      "Opening the second-level record via its own sidebar action displays its transcript and read-only state while retaining the parent conversation.",
+      "Opening the same descendant in the main conversation changes selection. Repeating the native request returns to the selected parent and reopens the original catalog after hydration."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to the local Chrome executable. Run cargo test --locked --offline -p dshr-desktop installed_subagent_sidebar_opens_the_original_child_conversation -- --ignored --nocapture."
+  },
+  "pending": [
+    "Visual comparison of the GPUI title bar and tool cards against the locked Desktop across viewport widths."
+  ]
+}

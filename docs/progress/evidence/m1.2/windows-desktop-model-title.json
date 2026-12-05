@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-base/cordis.patch.yml:60-78",
+      "@deepseek-ai/dsh-session-title/src/index.ts:411-428",
+      "@deepseek-ai/dsh-session-title/src/index.ts:509-639",
+      "@deepseek-ai/dsh-session-title-first-prompt-llm/src/index.ts:148-165",
+      "@deepseek-ai/dsh-session-title-llm/src/index.ts:236-290",
+      "@deepseek-ai/dsh-experimental-session-titles-bundle/cordis.patch.yml:1-12"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 21,
+    "installedPackageTests": [
+      "installed_desktop_generates_original_model_titles_after_the_main_turn",
+      "installed_session_title_fallback_follows_the_committed_first_prompt",
+      "installed_session_title_renames_in_both_directions"
+    ],
+    "reproduce": "cargo test --offline --locked -p dshr-desktop installed_desktop_generates_original_model_titles_after_the_main_turn -- --ignored --test-threads=1",
+    "cases": [
+      "The official settings route persisted an isolated loopback model endpoint and credential. Both the primary request and the title request used that route and credential.",
+      "The bundled first-prompt provider used the first committed human message. Its auxiliary audit event was durable before the loopback host received the request.",
+      "With the primary response held open, the generated title became durable before turn/end. The main stream continued after that update.",
+      "With the title response held open, the main turn completed with its fallback title. The original provider later committed the generated title with the correct model and source and notified the desktop subscriber.",
+      "Renaming by hand after the auxiliary request started retained the user title and did not publish a late replacement.",
+      "A reopened official session/projections request returned the generated title from the same Rust session."
+    ]
+  },
+  "verificationLimits": [
+    "The fixture used the locked original Host and a loopback Messages endpoint. It did not open a rendered GPUI or WebView2 window.",
+    "The profile path supports the default first-prompt provider. The experimental all-prompts provider and non-DeepSeek API Key title routes remain open in the compatibility matrix."
+  ]
+}

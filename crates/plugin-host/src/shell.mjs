@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const packages = new Map([
@@ -8,11 +9,118 @@ const packages = new Map([
   ['tool-executor-native', 'dsh-tool-executor-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
   ['subprocess', 'dsh-subprocess-local'], ['sandbox', 'dsh-sandbox-local'],
   ['pwsh-sandbox', 'dsh-pwsh-sandbox'], ['shell-env', 'dsh-shell-env'], ['tool-pwsh', 'dsh-tool-pwsh'],
+  ['pty', 'dsh-terminal'], ['terminal-pwsh', 'dsh-terminal-bash'], ['persistent-pwsh', 'dsh-tool-pwsh-persistent'],
   ['jobs', 'dsh-jobs-local'], ['tool-jobs', 'dsh-tool-jobs'],
   ['workflow-fs', 'dsh-fs-local'], ['ptc-runtime', 'dsh-ptc-runtime-node'],
   ['workflow-ptc', 'dsh-workflow-ptc'], ['tool-workflow', 'dsh-tool-workflow'],
 ]);
 const jobTools = ['job_kill', 'job_list', 'job_output'];
+const partSize = 256 * 1024;
+
+function jsonPart(text, start) {
+  let end = Math.min(start + partSize, text.length);
+  const last = text.charCodeAt(end - 1);
+  if (end < text.length && last >= 0xd800 && last <= 0xdbff) end--;
+  return { part: text.slice(start, end), more: end < text.length };
+}
+
+function jobStreams(controller) {
+  const streams = new Map();
+  const close = (key) => {
+    const entry = streams.get(key);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    streams.delete(key);
+    entry.abort.abort();
+    void entry.iterator.return().catch(() => {});
+  };
+  function poll(key, entry) {
+    clearTimeout(entry.timer);
+    // A client or its compatibility Host can disappear without sending close.
+    entry.timer = setTimeout(() => close(key), 20_000).unref();
+    const ready = entry.ready;
+    if (ready?.done || ready?.error) close(key);
+    else if (ready || !entry.pulling) {
+      entry.ready = undefined;
+      entry.pulling = true;
+      void entry.iterator.next().then(
+        frame => { entry.ready = frame.done ? { done: true } : { frame: frame.value }; },
+        error => { entry.ready = { error: error.code ?? 'gateway/internal' }; },
+      );
+    }
+    return ready ?? {};
+  }
+  return {
+    invoke(id, command) {
+      const { operation, stream, jobId, from } = command;
+      switch (operation) {
+        case 'kill': return controller.kill({ sessionId: id, jobId });
+        case 'close':
+          close(stream);
+          return {};
+        case 'next': {
+          const entry = streams.get(stream);
+          return entry ? poll(stream, entry) : { missing: true };
+        }
+        case 'list':
+        case 'follow': {
+          close(stream);
+          const abort = new AbortController();
+          const source = operation === 'list' ? controller.list({ sessionId: id }, abort.signal)
+            : controller.follow({ sessionId: id, jobId, from }, abort.signal);
+          const entry = { abort, iterator: source[Symbol.asyncIterator]() };
+          streams.set(stream, entry);
+          return poll(stream, entry);
+        }
+        default: throw Error('invalid desktop job operation');
+      }
+    },
+    close() {
+      for (const key of streams.keys()) close(key);
+    },
+  };
+}
+
+const aclConsoleRelay = `
+const [file, ...args] = process.argv.slice(1);
+const child = require('node:child_process').spawn(file, args, {
+  stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+});
+child.once('exit', code => { process.exitCode = code ?? 127; });
+child.once('error', error => { console.error(error.message); process.exitCode = 127; });
+`;
+
+async function mountPersistentConsole(context, load, resolveRunner) {
+  const [{ ENCODING_PREAMBLE }, { PWSH_PROMPT_SETUP }] = await Promise.all([
+    load('dsh-pwsh-local'), load('dsh-terminal-bash'),
+  ]);
+  const originalPrompt = ENCODING_PREAMBLE + PWSH_PROMPT_SETUP + '\r';
+  const terminalPrompt = "Set-PSReadLineOption -HistorySaveStyle SaveNothing; "
+    + "function prompt { Write-Host -NoNewline ([char]27 + ']133;D;' + [int]$LASTEXITCODE + [char]7); 'dsh> ' }\r";
+  const node = join(dirname(process.execPath), 'resources', 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node.exe');
+  const aclRunner = resolveRunner('@deepseek-ai/dsh-sandbox-windows-acl/runner');
+  const provider = context.subprocess;
+  const spawn = provider.spawnTerminal.bind(provider);
+  provider.spawnTerminal = async request => {
+    if (request.argv[0] !== process.execPath || request.argv[1] !== aclRunner) {
+      throw Error('persistent PowerShell requires the original Windows ACL runner');
+    }
+    // The console Node process supplies inherited console handles to the Electron runner.
+    const terminal = await spawn({ ...request, argv: [node, '-e', aclConsoleRelay, '--', ...request.argv] });
+    const write = terminal.write.bind(terminal);
+    let initializing = true;
+    terminal.write = data => {
+      // The scoped tool starts in Constrained Language Mode. Preserve its readiness protocol
+      // and only adapt the pinned startup command, before accepting any model input.
+      if (initializing && data === originalPrompt) {
+        initializing = false;
+        return write(terminalPrompt);
+      }
+      return write(data);
+    };
+    return terminal;
+  };
+}
 
 export function createShellHandlers(Context, load, resolveRunner, createWorkflowActivation) {
   const context = new Context();
@@ -20,6 +128,10 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
   let active;
   let allowed;
   let jobsEnabled;
+  let desktopJobs;
+  let nestedPipeline;
+  let persistent;
+  let persistentMode;
   let owner;
   let ownerFiber;
   const lifecycle = [];
@@ -39,6 +151,7 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
   });
   context.provide('sandboxPolicy', {
     defaultMode: 'workspace-write',
+    overrideOf(session) { return session === owner?.session ? persistentMode : undefined; },
     resolve({ session } = {}) {
       if (!active || session !== active.session) throw Error('PowerShell policy requires the Rust session scope');
       return { mode: active.mode, workspaceRoot: active.workspace, sessionId: session.id };
@@ -50,6 +163,7 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
     const started = mark();
     allowed = settings.tools;
     jobsEnabled = allowed.some(name => jobTools.includes(name));
+    persistent = settings.persistent === true;
     if (createWorkflowActivation) {
       const activate = await createWorkflowActivation(load);
       context.provide('subagents', {
@@ -67,8 +181,8 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
     }
     const upstreamAclRunner = settings.nativeAcl ? resolveRunner('@deepseek-ai/dsh-sandbox-windows-acl/runner') : undefined;
     if (settings.profile) {
-      const anchor = resolveRunner('@deepseek-ai/dsh/package.json');
-      context.provide('profileContext', { name: settings.profile.name, dir: settings.profile.directory ?? dirname(anchor),
+      const directory = settings.profile.directory ?? dirname(resolveRunner('@deepseek-ai/dsh/package.json'));
+      context.provide('profileContext', { name: settings.profile.name, dir: directory,
         installAnchor: resolveRunner('package.json') });
     }
     const importMs = {};
@@ -115,6 +229,14 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
       if (id === 'shell-env') options = { dshHome: settings.home, ...options };
       await context.plugin(module.default ?? module, options);
     }
+    if (jobsEnabled && settings.desktopJobController) {
+      const [{ default: Typert }, { default: JobController }] = await Promise.all([
+        load('dsh-typert-registry'), load('dsh-api-job-controller'),
+      ]);
+      await context.plugin(Typert);
+      await context.plugin(JobController, settings.desktopJobController.config ?? {});
+      desktopJobs = jobStreams(context.jobController);
+    }
     if (createWorkflowActivation) {
       const engine = context.workflowEngine;
       const start = engine.start.bind(engine);
@@ -126,6 +248,7 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
       };
     }
     const mounted = mark();
+    if (persistent) await mountPersistentConsole(context, load, resolveRunner);
     if (settings.runner) {
       const { installWindowsJob } = await import(`data:text/javascript;base64,${Buffer.from(settings.windowsJob).toString('base64')}`);
       const provider = context.subprocess;
@@ -150,8 +273,12 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
         throw Error('original PowerShell declaration differs from the registered definition');
       }
     }
-    const instructions = createWorkflowActivation ? (await context.systemPrompt.assemble()).sections
-      .filter(section => section.name === 'tool:workflow' || section.name === 'tool:jobs').map(section => section.text) : [];
+    const instructionNames = new Set();
+    if (createWorkflowActivation) instructionNames.add('tool:workflow').add('tool:jobs');
+    if (settings.desktopInstructions && allowed.includes('pwsh')) instructionNames.add('tool:pwsh');
+    if (settings.desktopInstructions && jobsEnabled) instructionNames.add('tool:jobs');
+    const instructions = instructionNames.size === 0 ? [] : (await context.systemPrompt.assemble()).sections
+      .filter(section => instructionNames.has(section.name)).map(section => section.text);
     return { schemas: selected, instructions, ...(settings.measureStartup && { benchmark: {
       pluginImportMs: imported - started,
       importMs,
@@ -214,7 +341,24 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
         for (;;) {
           await delay(createWorkflowActivation ? 25 : 100, undefined, { signal: completed.signal });
           if (createWorkflowActivation) await drain(callHost);
-          if (cancel && !cancel.signal.aborted && await callHost('shell/cancel', null)) {
+          let cancelled = false;
+          if (desktopJobs) {
+            const reply = await callHost('shell/job-ui/pump', null);
+            cancelled = reply.cancelled === true;
+            if (reply.job) {
+              const result = JSON.stringify(await runDesktopJob(reply.job));
+              let offset = 0;
+              for (;;) {
+                const frame = jsonPart(result, offset);
+                await callHost('shell/job-ui/part', frame);
+                if (!frame.more) break;
+                offset += frame.part.length;
+              }
+            }
+          } else if (cancel && !cancel.signal.aborted) {
+            cancelled = await callHost('shell/cancel', null);
+          }
+          if (cancel && !cancel.signal.aborted && cancelled) {
             cancel.abort(Error('PowerShell or workflow tool cancelled'));
             if (!createWorkflowActivation) return;
           }
@@ -224,6 +368,31 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
       }
     })();
     try { return await action(); } finally { completed.abort(); await poll; }
+  }
+
+  async function runDesktopJob({ id, workspace, command }) {
+    if (!desktopJobs || typeof id !== 'string' || !id || typeof workspace !== 'string' || !workspace) {
+      throw Error('invalid desktop job scope');
+    }
+    await ownerFor(id, workspace);
+    try {
+      if (command.operation === 'archiveActivity' || command.operation === 'archiveStop') {
+        const jobs = context.jobs.list(id)
+          .filter(job => job.owner === id && (job.status === 'running' || job.status === 'stopping'));
+        if (command.operation === 'archiveActivity') {
+          return { jobs: jobs.map(job => ({ id: job.id, label: job.label })) };
+        }
+        const failures = [];
+        for (const job of jobs) {
+          try { context.jobs.kill(job.id, id, 'session archived'); }
+          catch (error) { failures.push(`${job.id}: ${String(error)}`); }
+        }
+        return { failures };
+      }
+      return desktopJobs.invoke(id, command);
+    } catch (error) {
+      return { error: error.code ?? 'gateway/internal' };
+    }
   }
 
   function verifyOwner({ id, workspace, delivered }) {
@@ -236,9 +405,11 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
 
   async function execute(args, callHost) {
     if (active || response !== undefined) throw Error('PowerShell call has not settled');
-    const { id, callId, cwd, workspace, mode, name } = args;
+    const { id, callId, rootCallId, cwd, workspace, mode, name } = args;
     if (!allowed.includes(name) || ![id, callId, workspace].every(value => typeof value === 'string' && value.length > 0)
       || typeof args.arguments !== 'string') throw Error('invalid Rust PowerShell scope');
+    if (rootCallId != null && (!jobsEnabled || typeof rootCallId !== 'string' || !rootCallId
+      || !callId.startsWith(rootCallId + ':ptc:'))) throw Error('invalid nested PowerShell scope');
     if (name === 'pwsh' || name === 'workflow') {
       if (typeof cwd !== 'string' || !cwd || !['read-only', 'workspace-write', 'danger-full-access'].includes(mode)) {
         throw Error('invalid Rust PowerShell authority');
@@ -248,8 +419,12 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
         throw Error('shell escalation must be handled by Rust before dispatch');
       }
     }
-    const agent = jobsEnabled ? await ownerFor(id, workspace)
+    if (persistent && (mode === 'danger-full-access' || persistentMode !== undefined && persistentMode !== mode)) {
+      throw Error('persistent PowerShell requires an unchanged confined mode');
+    }
+    const agent = jobsEnabled || persistent ? await ownerFor(id, workspace)
       : { id, session: { id, header: { id, cwd: workspace }, surface: { nodes: [] } } };
+    if (persistent) persistentMode = mode;
     if (jobsEnabled) verifyOwner(args);
     if (name === 'workflow' && (mode === 'danger-full-access' || !createWorkflowActivation)) {
       throw Error('invalid Rust workflow authority');
@@ -258,13 +433,27 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
 
     const cancel = new AbortController();
     try {
-      const batch = await withPump(callHost, cancel, () => context.tools.execute({ agent, signal: cancel.signal,
-        calls: [{ type: 'tool-call', id: callId, name, arguments: args.arguments }] }));
-      const [settled] = batch.results;
-      if (batch.results.length !== 1 || settled.callId !== callId || batch.additionalContexts.length || batch.concluded) {
-        throw Error('original PowerShell tool did not settle the authorized call');
-      }
-      return respond(jobsEnabled ? { result: settled.result, events: lifecycle.splice(0) } : settled.result);
+      const result = await withPump(callHost, cancel, async () => {
+        if (rootCallId != null) {
+          if (!nestedPipeline) {
+            const { ToolExecutionPipeline } = await import(pathToFileURL(resolveRunner('@deepseek-ai/dsh-tools/pipeline')));
+            nestedPipeline = new ToolExecutionPipeline(context);
+          }
+          const prepared = await nestedPipeline.prepare({
+            agent, signal: cancel.signal, name, callId, rootCallId, arguments: JSON.parse(args.arguments),
+          });
+          const outcome = prepared.kind === 'dispatch' ? await nestedPipeline.dispatch(prepared.exec) : prepared;
+          return nestedPipeline.complete(prepared.exec, outcome);
+        }
+        const batch = await context.tools.execute({ agent, signal: cancel.signal,
+          calls: [{ type: 'tool-call', id: callId, name, arguments: args.arguments }] });
+        const [settled] = batch.results;
+        if (batch.results.length !== 1 || settled.callId !== callId || batch.additionalContexts.length || batch.concluded) {
+          throw Error('original PowerShell tool did not settle the authorized call');
+        }
+        return settled.result;
+      });
+      return respond(jobsEnabled ? { result, events: lifecycle.splice(0) } : result);
     } finally {
       active = undefined;
     }
@@ -292,19 +481,16 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
 
   function page() {
     if (response === undefined) throw Error('no pending PowerShell response');
-    let end = Math.min(offset + 256 * 1024, response.length);
-    const last = response.charCodeAt(end - 1);
-    if (end < response.length && last >= 0xd800 && last <= 0xdbff) end--;
-    const part = response.slice(offset, end);
-    offset = end;
-    const more = end < response.length;
-    if (!more) response = undefined;
-    return { part, more };
+    const frame = jsonPart(response, offset);
+    offset += frame.part.length;
+    if (!frame.more) response = undefined;
+    return frame;
   }
 
   async function dispose() {
+    desktopJobs?.close();
     try { await context.fiber.dispose(); } finally { await originalSandbox?.fiber.dispose(); }
   }
 
-  return { open, execute, updates, pulse, page, dispose };
+  return { open, execute, updates, pulse, page, dispose, jobUi: async args => respond(await runDesktopJob(args)) };
 }

@@ -1,0 +1,94 @@
+{
+  "desktopLaunches": 3,
+  "sessions": 3,
+  "useOfficialPicker": true,
+  "requests": [
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": "enabled",
+      "effort": "high",
+      "prompt": "吗"
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": "enabled",
+      "effort": "high",
+      "prompt": "m2"
+    },
+    {
+      "model": "deepseek-flash",
+      "thinking": "disabled",
+      "effort": null,
+      "prompt": "m3"
+    },
+    {
+      "model": "deepseek-flash",
+      "thinking": "disabled",
+      "effort": null,
+      "prompt": "m4"
+    },
+    {
+      "model": "deepseek-flash",
+      "thinking": "disabled",
+      "effort": null,
+      "prompt": "m5"
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": "enabled",
+      "effort": "low",
+      "prompt": "m6"
+    }
+  ],
+  "configurations": [
+    {
+      "provider": "deepseek-official",
+      "model": "deepseek-v4-pro",
+      "reasoningEffort": "high"
+    },
+    {
+      "provider": "deepseek-official",
+      "model": "deepseek-v4-pro",
+      "reasoningEffort": "high"
+    },
+    {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "reasoningEffort": "off"
+    }
+  ],
+  "completedTurns": 6,
+  "inheritedFromOfficial": {
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "reasoningEffort": "off"
+  },
+  "inheritedFromNative": {
+    "provider": "deepseek-official",
+    "model": "deepseek-v4-pro",
+    "reasoningEffort": "low"
+  },
+  "persisted": [
+    {
+      "original": false,
+      "prompts": [
+        "m4"
+      ]
+    },
+    {
+      "original": true,
+      "prompts": [
+        "吗",
+        "m2",
+        "m3",
+        "m5"
+      ]
+    },
+    {
+      "original": false,
+      "prompts": [
+        "m6"
+      ]
+    }
+  ]
+}

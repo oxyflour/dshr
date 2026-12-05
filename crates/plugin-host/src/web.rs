@@ -3,6 +3,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
@@ -13,9 +14,126 @@ use crate::tools::{
 };
 use crate::{Executor, ToolWorker};
 
-const ADAPTER: &str = include_str!("web.mjs");
+const ADAPTER: &str = concat!(
+    include_str!("web-transport.mjs"),
+    "\n",
+    include_str!("web.mjs")
+);
 const PROVIDERS: [&str; 3] = ["web-fetch-http", "web-search-deepseek", "web-deepseek-api"];
 pub const WEB_TOOLS: [&str; 2] = ["web_fetch", "web_search"];
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopWebConfig {
+    pub tool: Value,
+    #[serde(default, alias = "provider")]
+    pub fetch: Option<Value>,
+    #[serde(default)]
+    pub search: Option<Value>,
+    #[serde(default)]
+    pub api: Option<Value>,
+    #[serde(default)]
+    fetch_enabled: Option<bool>,
+    #[serde(default)]
+    search_enabled: Option<bool>,
+    #[serde(default)]
+    fetch_provider: Option<String>,
+    #[serde(default)]
+    search_provider: Option<String>,
+    #[serde(default)]
+    pub timeout_policy: bool,
+}
+
+impl DesktopWebConfig {
+    fn fetch_enabled(&self) -> bool {
+        self.fetch_enabled.unwrap_or(self.fetch.is_some())
+    }
+
+    fn search_enabled(&self) -> bool {
+        self.search_enabled.unwrap_or(self.search.is_some())
+    }
+
+    pub fn grants(&self) -> impl Iterator<Item = &'static str> {
+        [
+            ("web_fetch", self.fetch_enabled()),
+            ("web_search", self.search_enabled()),
+        ]
+        .into_iter()
+        .filter_map(|(name, enabled)| enabled.then_some(name))
+    }
+
+    pub fn uses_messages_search(&self) -> bool {
+        self.search_enabled()
+            && self.search.is_some()
+            && matches!(
+                self.search_provider.as_deref(),
+                None | Some("deepseek-official")
+            )
+    }
+
+    pub fn uses_search_api(&self) -> bool {
+        self.search_enabled()
+            && self.api.is_some()
+            && matches!(
+                self.search_provider.as_deref(),
+                None | Some("deepseek-search-api")
+            )
+    }
+
+    pub fn uses_fetch_api(&self) -> bool {
+        self.fetch_enabled()
+            && self.api.is_some()
+            && matches!(
+                self.fetch_provider.as_deref(),
+                None | Some("deepseek-fetch-api")
+            )
+    }
+
+    pub fn search_audit_policy(&self) -> Option<&'static str> {
+        self.uses_messages_search().then(|| {
+            if self.uses_search_api() {
+                "messages"
+            } else {
+                "always"
+            }
+        })
+    }
+
+    pub fn mounts(&self) -> Vec<Value> {
+        let mut config = serde_json::Map::new();
+        if let Some(fetch) = &self.fetch_provider {
+            config.insert("fetchProvider".into(), json!(fetch));
+        }
+        if let Some(search) = &self.search_provider {
+            config.insert("searchProvider".into(), json!(search));
+        }
+        let mut mounts = vec![json!({"id":"web", "config":config})];
+        for (id, provider) in [
+            ("web-fetch-http", self.fetch.as_ref()),
+            ("web-search-deepseek", self.search.as_ref()),
+            ("web-deepseek-api", self.api.as_ref()),
+        ] {
+            if let Some(provider) = provider {
+                mounts.push(json!({"id":id, "config":provider}));
+            }
+        }
+        mounts
+    }
+}
+
+#[derive(Default)]
+pub struct DesktopWebAuth {
+    pub environment: BTreeMap<String, String>,
+    pub official_route: Option<Value>,
+}
+
+impl DesktopWebAuth {
+    pub fn route_wire(&self) -> Option<Value> {
+        self.official_route
+            .as_ref()
+            .map(|config| json!({"config":config}))
+    }
+}
 
 pub struct WebSettings {
     settings: Value,
@@ -139,20 +257,7 @@ impl WebSettings {
             ("web_search", "searchTimeoutMs"),
         ] {
             if grants.contains(&tool_name) {
-                let ms = tool
-                    .get(key)
-                    .map_or(Some(30_000), |value| {
-                        value
-                            .as_u64()
-                            .filter(|ms| (1..=i32::MAX as u64).contains(ms))
-                    })
-                    .ok_or_else(|| {
-                        io::Error::new(
-                            io::ErrorKind::InvalidInput,
-                            format!("invalid tool-web {key}"),
-                        )
-                    })?;
-                deadline = deadline.max(ms);
+                deadline = deadline.max(tool_timeout(&tool, key)?);
             }
         }
         Ok(Self {
@@ -161,6 +266,31 @@ impl WebSettings {
                 "modelRoute":model_route}),
             call: Duration::from_millis(deadline + 8_000),
             pinned_http_packages,
+        })
+    }
+
+    pub fn desktop(
+        config: &DesktopWebConfig,
+        auth: &DesktopWebAuth,
+        route: &str,
+    ) -> io::Result<Self> {
+        let mut shared = native_tool_mounts(None)?;
+        if !config.timeout_policy {
+            shared.retain(|mount| mount.id != "timeout-policy");
+        }
+        let mut deadline = 0;
+        if config.fetch_enabled() {
+            deadline = tool_timeout(&config.tool, "fetchTimeoutMs")?;
+        }
+        if config.search_enabled() {
+            deadline = deadline.max(tool_timeout(&config.tool, "searchTimeoutMs")?);
+        }
+        Ok(Self {
+            settings: json!({"shared": shared, "mounts": config.mounts(),
+                "tool": config.tool, "grants": config.grants().collect::<Vec<_>>(), "environment": auth.environment,
+                "officialRoute": auth.route_wire(), "modelRoute": route, "searchAudit": config.search_audit_policy()}),
+            call: Duration::from_millis(deadline + 8_000),
+            pinned_http_packages: None,
         })
     }
 
@@ -181,6 +311,21 @@ impl WebSettings {
             .any(|dependency| dependency["id"] == "timeout-policy");
         Some((pinned_http_bundle(), tool_timeout))
     }
+}
+
+fn tool_timeout(tool: &Value, key: &str) -> io::Result<u64> {
+    tool.get(key)
+        .map_or(Some(30_000), |value| {
+            value
+                .as_u64()
+                .filter(|ms| (1..=i32::MAX as u64).contains(ms))
+        })
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("invalid tool-web {key}"),
+            )
+        })
 }
 
 impl ToolWorker {

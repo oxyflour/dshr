@@ -1,0 +1,44 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersions": {
+      "@deepseek-ai/dsh-web-app": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-pwsh": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-jobs": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-jobs-local": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-pwsh-sandbox": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-shell-env": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-user-approval": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+      "@deepseek-ai/dsh-base/cordis.patch.yml",
+      "@deepseek-ai/dsh-tool-pwsh/src/index.ts",
+      "@deepseek-ai/dsh-tool-jobs/src/index.ts",
+      "@deepseek-ai/dsh-pwsh-sandbox/src/index.ts",
+      "@deepseek-ai/dsh-subprocess-local/src/index.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_standard_preset_runs_powershell_with_native_approval_and_jobs",
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_standard_preset_runs_powershell_with_native_approval_and_jobs -- --ignored --nocapture",
+    "passed": 1,
+    "checks": [
+      "The original standard preset exposes pwsh and the three native background-job operations to a model request.",
+      "The original PowerShell sandbox executes a foreground command in the selected session's nested working directory.",
+      "The approval receiver gets the exact command, working directory, and mode. A rejected write leaves no file, and an approved write changes only the authorized fixture.",
+      "A background PowerShell job is registered and settled in the same v4 session; job_output returns its output to the model.",
+      "Cancellation after the running process writes its PID returns an aborted turn, and Windows reports that the process has exited. Its later file write never occurs."
+    ]
+  },
+  "regression": { "desktopPassed": 66, "coreDispatchAndSessionLogPassed": 26, "failed": 0 },
+  "verificationLimits": [
+    "The model used a loopback fixture. The locked original packages ran real PowerShell on Windows.",
+    "PTC shell dispatch, cross-turn jobs, persistent PowerShell in the minimal preset, and installed-window approval or terminal-card interactions are open."
+  ]
+}

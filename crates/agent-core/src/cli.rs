@@ -14,14 +14,15 @@ use dshr_agent_core::{
     DeepSeekRequestOptions, FilesOptions, GoalSettings, GoalTool, ImageBackend, ImageConfig, Model,
     ModelRequestMetadata, ModelRetryPolicy, Notification, PersistenceBackend, PersistenceConfig,
     PersistencePlugin, PersistenceSelection, PersistenceService, QueryBackend, ReasoningEffort,
-    RepeatToolReminder, SandboxMode, ScriptedModel, Session, SessionLocation, SessionQuery,
-    SessionTitles, Tool, ToolCall, ToolDefinition, ToolExecution, ToolReply, TurnBoundary,
-    TurnOutcome, add_file_approval_fields, retain_tool_text,
+    RepeatToolReminder, SandboxMode, ScriptedModel, Session, SessionLocation, SessionModel,
+    SessionQuery, SessionTitles, Tool, ToolCall, ToolDefinition, ToolExecution, ToolReply,
+    TurnBoundary, TurnOutcome, add_file_approval_fields, retain_tool_text,
 };
 use dshr_plugin_host::{
-    HumanCommandExecutor, JOB_TOOLS, ShellAclBackend, ShellSettings, TitleChange,
-    TitleProviderSettings, TitleSettings, ToolChainSettings, ToolWorker, WEB_TOOLS, WebSettings,
-    feedback_telemetry_config, is_mcp_tool, profile::ProfilePlan,
+    DesktopShellConfig, DesktopWebConfig, HumanCommandExecutor, JOB_TOOLS, ShellAclBackend,
+    ShellSettings, TitleChange, TitleProviderSettings, TitleSettings, ToolChainSettings,
+    ToolWorker, WEB_TOOLS, WebSettings, feedback_telemetry_config, is_mcp_tool,
+    profile::ProfilePlan,
 };
 use dshr_session_log::{Encoding, SessionPersistence};
 use serde::Deserialize;
@@ -31,18 +32,29 @@ use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, CTRL_C_EVENT, SetCon
 use crate::approval_cli::ApprovalInput;
 use crate::fs_search::{FileMutations, FileToolSelection, SpillStore, ToolBackend, WorkspaceFiles};
 use crate::instructions_cli::{InstructionSettings, WorkspaceInstructions};
+use crate::interactive_connection::{
+    InteractiveConnection, MODEL_ENDPOINT, connection_environment,
+};
+use crate::interactive_delegation::{InteractiveDelegation, ObserveInteractiveChild};
 use crate::mcp_cli::{McpBridge, McpSelection};
 use crate::model_cli::Selection;
+use crate::office_cli::{NAMES as OFFICE_TOOLS, WorkspaceOffice};
+use crate::permission::{ApprovalDecision, ApprovalResponder};
 use crate::shell_cli::ShellBridge;
 use crate::skills_cli::{SkillSettings, WorkspaceSkills};
 use crate::subagent_cli::{
-    CHILD_GUIDANCE, ChildRunner, FORK_TOOL, INTERRUPT_TOOL, SEND_TOOL, SPAWN_TOOL, Subagents,
-    validate_composition,
+    CHILD_GUIDANCE, ChildRunner, DesktopSubagentTree, FORK_TOOL, INTERRUPT_TOOL, SEND_TOOL,
+    SPAWN_TOOL, SubagentTurnOwner, Subagents, validate_composition,
 };
+use crate::subagent_control::{ControlTool, InteractiveControl};
 use crate::subagent_delivery::ChildInbox;
+use crate::subagent_models::{self, ChildModelPolicy, DISCOVERY_TOOL};
 use crate::system_prompt_cli::SystemPromptSettings;
-use crate::team_cli::{RUN_CODE, TeamBridge, TeamSettings, WORKFLOW, is_collaboration_tool};
+use crate::team_cli::{
+    RUN_CODE, TEAM_TOOLS, TeamBridge, TeamSettings, WORKFLOW, is_collaboration_tool,
+};
 use crate::web_cli::{WebBridge, WebSelection};
+use crate::workspace_dependencies::{NAME as WORKSPACE_DEPENDENCIES, WorkspaceDependencies};
 
 const USAGE: &str = "\
 dshr run --session ID [--script FILE | --model ID] [--workspace DIR]
@@ -225,6 +237,28 @@ struct Options {
     query_backend: QueryBackend,
     output_data_dir: Option<PathBuf>,
     model: Option<String>,
+    interactive_default_model: Option<SessionModel>,
+    interactive_plan_section: Option<String>,
+    interactive_todo_parallel: Option<bool>,
+    interactive_present: Option<usize>,
+    workspace_changes: Option<crate::DesktopWorkspaceChanges>,
+    desktop_skills: Option<crate::DesktopSkills>,
+    workspace_dependencies: Option<crate::DesktopWorkspaceDependencies>,
+    desktop_office: Option<crate::DesktopOffice>,
+    office_grants: BTreeSet<String>,
+    interactive_questions: Option<InteractiveQuestions>,
+    interactive_web: Option<InteractiveWeb>,
+    interactive_shell: Option<InteractiveShell>,
+    desktop_shell_sessions: Option<Arc<crate::DesktopShellSessions>>,
+    desktop_title_tasks: Option<Arc<crate::DesktopTitleTasks>>,
+    desktop_image_runtime: Option<PathBuf>,
+    interactive_ptc: Option<InteractivePtc>,
+    desktop_team: Option<InteractiveTeam>,
+    desktop_mcp: Option<crate::DesktopMcp>,
+    interactive_default_permission: Option<crate::InteractivePermissionPreset>,
+    interactive_provider_home: Option<PathBuf>,
+    interactive_delegation: Option<InteractiveDelegation>,
+    desktop_subagent_tree: Option<Arc<DesktopSubagentTree>>,
     delegated_request: Option<DeepSeekRequestOptions>,
     workflow_route: crate::workflow_cli::ChildRoute,
     structured_output: Option<Value>,
@@ -627,7 +661,9 @@ impl Options {
             .todo_backend
             .or(self.dsh_tools.then_some(ToolBackend::Dsh))
             .or(profile.plugins.todo);
-        self.dsh_home = env::var_os("DSH_HOME").map(PathBuf::from);
+        if self.dsh_home.is_none() {
+            self.dsh_home = env::var_os("DSH_HOME").map(PathBuf::from);
+        }
         let default_encoding = if let Some(dsh) = profile.dsh_profile {
             let installation = required(
                 self.installation.as_deref(),
@@ -705,15 +741,578 @@ impl Options {
 
 enum RunTarget<'a> {
     Cli(PersistenceBackend),
+    Interactive(Box<Session>),
     Child(&'a mut Session, &'a Cancellation, Option<&'a ChildInbox>),
     Queued(Box<Session>, &'a Cancellation),
+}
+
+/// One interactive turn for a native client of the same runtime the CLI uses.
+pub struct InteractiveTurn {
+    pub data_dir: PathBuf,
+    pub dsh_home: PathBuf,
+    pub workspace: PathBuf,
+    pub session_id: String,
+    pub prompt: String,
+    pub model: Option<String>,
+    pub default_model: Option<SessionModel>,
+    pub default_permission: Option<crate::InteractivePermissionPreset>,
+    pub input: Option<crate::InteractiveInput>,
+    pub submitted_prompt: Option<crate::SubmittedPrompt>,
+    /// The owning profile home for a desktop-managed provider connection.
+    pub managed_provider_home: Option<PathBuf>,
+    pub desktop_image_runtime: Option<PathBuf>,
+    pub scripted_model: Option<PathBuf>,
+    pub allowed_tools: BTreeSet<String>,
+}
+
+pub struct InteractiveCompaction {
+    pub data_dir: PathBuf,
+    pub workspace: PathBuf,
+    pub session_id: String,
+    pub default_model: SessionModel,
+    pub managed_provider_home: PathBuf,
+    pub desktop_image_runtime: Option<PathBuf>,
+    pub scripted_model: Option<PathBuf>,
+    pub raw_input: String,
+    pub has_attachments: bool,
+}
+
+pub fn run_interactive_compaction(
+    request: InteractiveCompaction,
+    config: CompactionConfig,
+    cancellation: &Cancellation,
+) -> io::Result<Value> {
+    let mut options = Options {
+        workspace: Some(request.workspace),
+        id: Some(request.session_id),
+        interactive_default_model: Some(request.default_model),
+        interactive_provider_home: Some(request.managed_provider_home),
+        desktop_image_runtime: request.desktop_image_runtime,
+        script: request.scripted_model,
+        ..Options::default()
+    };
+    let store = PersistenceBackend::Rust(dshr_session_log::SessionPersistence::new(
+        &request.data_dir,
+        dshr_session_log::Encoding::Zstandard,
+    )?);
+    let mut session = Session::open(options.location(store)?)?;
+    config.desktop_command(
+        &mut session,
+        &request.raw_input,
+        request.has_attachments,
+        cancellation,
+        |session| open_model(&mut options, session, true),
+    )
+}
+
+#[derive(Debug)]
+pub struct InteractiveSubagentImageUnsupported;
+
+impl std::fmt::Display for InteractiveSubagentImageUnsupported {
+    fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        output.write_str("child model does not support images")
+    }
+}
+
+impl std::error::Error for InteractiveSubagentImageUnsupported {}
+
+struct ClientTurn<'a> {
+    cancellation: &'a Cancellation,
+    notify: &'a mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&'a mut ApprovalResponder<'a>>,
+    outcome: &'a mut Option<TurnOutcome>,
+    input: Option<crate::InteractiveInput>,
+    submitted_prompt: Option<crate::SubmittedPrompt>,
+    goal_only: bool,
+    queued_wake: bool,
+}
+
+enum InteractiveSubject<'a> {
+    Root,
+    Child(&'a str),
+    ArmedGoal,
+    JobWake(&'a str),
+    ScheduleWake(&'a str),
+}
+
+/// Run on a background thread. The caller owns cancellation and approval presentation.
+pub fn run_interactive_turn(
+    turn: InteractiveTurn,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&mut ApprovalResponder<'_>>,
+) -> io::Result<TurnOutcome> {
+    run_interactive_turn_with_delegation(turn, None, cancellation, notify, approval)
+}
+
+pub fn run_interactive_turn_with_delegation(
+    turn: InteractiveTurn,
+    delegation: Option<InteractiveDelegation>,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&mut ApprovalResponder<'_>>,
+) -> io::Result<TurnOutcome> {
+    run_interactive(
+        turn,
+        InteractiveSubject::Root,
+        delegation,
+        None,
+        cancellation,
+        notify,
+        approval,
+    )
+}
+
+/// Resolve the saved preset while holding the lease used to start the turn.
+pub struct InteractivePresetTurn {
+    pub default_preset: Option<String>,
+    pub allowed_tools: Option<BTreeSet<String>>,
+    pub goal_tools: BTreeSet<String>,
+    pub team: Option<InteractiveTeam>,
+    pub plan_section: Option<String>,
+    pub todo_parallel: Option<bool>,
+    pub present_max_files: Option<usize>,
+    pub workspace_changes: Option<crate::DesktopWorkspaceChanges>,
+    pub skills: Option<crate::DesktopSkills>,
+    pub workspace_dependencies: Option<crate::DesktopWorkspaceDependencies>,
+    pub office: Option<crate::DesktopOffice>,
+    pub questions: Option<InteractiveQuestions>,
+    pub web: Option<InteractiveWeb>,
+    pub shell: Option<InteractiveShell>,
+    pub shell_sessions: Option<Arc<crate::DesktopShellSessions>>,
+    pub title_tasks: Option<Arc<crate::DesktopTitleTasks>>,
+    pub delegation: Option<InteractiveDelegation>,
+    pub ptc: Option<InteractivePtc>,
+    pub mcp: Option<crate::DesktopMcp>,
+}
+
+/// Effective PTC configurations from the active, locked Desktop profile.
+#[derive(Clone)]
+pub struct InteractivePtc {
+    pub executable: PathBuf,
+    pub executor: Value,
+    pub runtime: Value,
+    pub search: Option<Value>,
+    pub subagent_bindings: Vec<Value>,
+}
+
+impl InteractivePtc {
+    fn without_delegation(mut self) -> Self {
+        self.subagent_bindings.clear();
+        self
+    }
+
+    fn child_controls(mut self) -> Self {
+        self.subagent_bindings.retain(|binding| {
+            ControlTool::ALL
+                .into_iter()
+                .any(|tool| binding["name"] == tool.name())
+        });
+        self
+    }
+}
+
+#[derive(Clone)]
+pub struct InteractiveWeb {
+    pub executable: PathBuf,
+    pub config: DesktopWebConfig,
+}
+
+#[derive(Clone)]
+pub struct InteractiveShell {
+    pub executable: PathBuf,
+    pub home: PathBuf,
+    pub config: DesktopShellConfig,
+}
+
+#[derive(Clone)]
+pub struct InteractiveQuestions {
+    pub executable: PathBuf,
+    pub config: Value,
+}
+
+#[derive(Clone)]
+pub struct InteractiveTeam {
+    pub executable: PathBuf,
+    pub config: Value,
+}
+
+type PresetResolver<'a> = dyn FnMut(Option<&str>, bool) -> io::Result<InteractivePresetTurn> + 'a;
+
+pub fn run_interactive_turn_with_preset(
+    turn: InteractiveTurn,
+    mut resolve: impl FnMut(Option<&str>, bool) -> io::Result<InteractivePresetTurn>,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&mut ApprovalResponder<'_>>,
+) -> io::Result<TurnOutcome> {
+    run_interactive(
+        turn,
+        InteractiveSubject::Root,
+        None,
+        Some(&mut resolve),
+        cancellation,
+        notify,
+        approval,
+    )
+}
+
+pub fn run_armed_interactive_goal(
+    turn: InteractiveTurn,
+    mut resolve: impl FnMut(Option<&str>, bool) -> io::Result<InteractivePresetTurn>,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&mut ApprovalResponder<'_>>,
+) -> io::Result<TurnOutcome> {
+    run_interactive(
+        turn,
+        InteractiveSubject::ArmedGoal,
+        None,
+        Some(&mut resolve),
+        cancellation,
+        notify,
+        approval,
+    )
+}
+
+/// Drive a durable job completion follow-up in its original desktop session.
+pub fn run_interactive_job_wake(
+    turn: InteractiveTurn,
+    notice_id: &str,
+    mut resolve: impl FnMut(Option<&str>, bool) -> io::Result<InteractivePresetTurn>,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&mut ApprovalResponder<'_>>,
+) -> io::Result<TurnOutcome> {
+    run_interactive(
+        turn,
+        InteractiveSubject::JobWake(notice_id),
+        None,
+        Some(&mut resolve),
+        cancellation,
+        notify,
+        approval,
+    )
+}
+
+/// Drive a follow-up already admitted by the Schedule runtime in this session.
+pub fn run_interactive_schedule_wake(
+    turn: InteractiveTurn,
+    message_id: &str,
+    mut resolve: impl FnMut(Option<&str>, bool) -> io::Result<InteractivePresetTurn>,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&mut ApprovalResponder<'_>>,
+) -> io::Result<TurnOutcome> {
+    run_interactive(
+        turn,
+        InteractiveSubject::ScheduleWake(message_id),
+        None,
+        Some(&mut resolve),
+        cancellation,
+        notify,
+        approval,
+    )
+}
+
+/// Continue an existing child through the parent tree selected by the desktop client.
+pub fn run_interactive_subagent(
+    turn: InteractiveTurn,
+    root_session: &str,
+    mut resolve: impl FnMut(Option<&str>, bool) -> io::Result<InteractivePresetTurn>,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+) -> io::Result<TurnOutcome> {
+    run_interactive(
+        turn,
+        InteractiveSubject::Child(root_session),
+        None,
+        Some(&mut resolve),
+        cancellation,
+        notify,
+        None,
+    )
+}
+
+fn run_interactive(
+    turn: InteractiveTurn,
+    subject: InteractiveSubject<'_>,
+    delegation: Option<InteractiveDelegation>,
+    preset: Option<&mut PresetResolver<'_>>,
+    cancellation: &Cancellation,
+    notify: &mut dyn FnMut(Notification<'_>) -> io::Result<()>,
+    approval: Option<&mut ApprovalResponder<'_>>,
+) -> io::Result<TurnOutcome> {
+    use crate::interactive_sessions::{
+        agent_preset_locked, commit_agent_preset, recorded_agent_preset,
+    };
+    let queued_wake = matches!(
+        subject,
+        InteractiveSubject::JobWake(_) | InteractiveSubject::ScheduleWake(_)
+    );
+    let mut options = Options {
+        root: Some(turn.data_dir),
+        dsh_home: Some(turn.dsh_home),
+        workspace: Some(turn.workspace),
+        id: Some(turn.session_id),
+        prompt: Some(turn.prompt),
+        model: turn.model,
+        interactive_default_model: turn.default_model,
+        interactive_default_permission: turn.default_permission,
+        interactive_provider_home: turn.managed_provider_home,
+        desktop_image_runtime: turn.desktop_image_runtime,
+        script: turn.scripted_model,
+        allow: turn.allowed_tools,
+        ..Options::default()
+    };
+    apply_interactive_delegation(&mut options, delegation);
+    let mut outcome = None;
+    let has_approval = approval.is_some();
+    let mut approval = approval;
+    let mut response = |request: ApprovalRequest<'_>, cancellation: &Cancellation| {
+        approval
+            .as_mut()
+            .map_or(ApprovalDecision::Unavailable, |reply| {
+                reply(request, cancellation)
+            })
+    };
+    with_persistence(options, |mut options, store| {
+        let mut child;
+        let target = if let InteractiveSubject::Child(root) = subject {
+            cancellation.check()?;
+            child = Session::open_interactive_child(
+                store,
+                options.workspace.as_deref().expect("interactive workspace"),
+                root,
+                options.id.as_deref().expect("interactive child id"),
+            )?;
+            let descriptor = child.delegation_descriptor();
+            configure_interactive_child(&mut options, descriptor)?;
+            if let Some(prompt) = turn.submitted_prompt.as_ref() {
+                if let Some(event) = child.local_events().iter().find(|event| {
+                    crate::prompt_receipts(event).any(|(request, _)| request == prompt.request_id)
+                }) {
+                    notify(Notification::Committed {
+                        session: child.id(),
+                        event,
+                    })?;
+                    outcome = Some(TurnOutcome::Completed);
+                    return Ok(ExitCode::SUCCESS);
+                }
+                let model = options.model.as_deref().or_else(|| {
+                    crate::model_cli::recorded_selection(child.events())
+                        .and_then(|fields| fields[1])
+                });
+                if prompt.has_images()
+                    && model.unwrap_or(DeepSeekModel::DEFAULT_MODEL) != "deepseek-flash"
+                {
+                    return Err(io::Error::new(
+                        io::ErrorKind::Unsupported,
+                        InteractiveSubagentImageUnsupported,
+                    ));
+                }
+            }
+            let root = child.read_workspace_session(root)?;
+            let recorded = descriptor["agentPreset"]
+                .as_str()
+                .or_else(|| recorded_agent_preset(root.header(), root.events()));
+            let locked = agent_preset_locked(root.header(), root.events());
+            let resolve = preset.expect("desktop child preset resolver");
+            let mut resolved = resolve(recorded, locked)?;
+            if resolved.ptc.is_some()
+                && descriptor["toolFilter"]["allow"]
+                    .as_array()
+                    .is_some_and(|tools| tools.iter().any(|name| name == RUN_CODE))
+            {
+                options.allow.insert(RUN_CODE.into());
+                if resolved.todo_parallel.is_some() {
+                    options.allow.insert("todo_write".into());
+                }
+                if resolved.present_max_files.is_some() {
+                    options.allow.insert(crate::present::NAME.into());
+                }
+            }
+            options.desktop_mcp = resolved.mcp.take();
+            restrict_interactive_child_tools(&mut options, descriptor)?;
+            apply_interactive_workspace_plugins(&mut options, &mut resolved);
+            if options.allow.contains(RUN_CODE) {
+                options.interactive_ptc =
+                    resolved.ptc.take().map(InteractivePtc::without_delegation);
+                options.interactive_todo_parallel = resolved
+                    .todo_parallel
+                    .filter(|_| options.allow.contains("todo_write"));
+                options.interactive_present = resolved
+                    .present_max_files
+                    .filter(|_| options.allow.contains(crate::present::NAME));
+            }
+            options.interactive_default_model = None;
+            options.interactive_default_permission = None;
+            if options.script.is_some() {
+                options.model = None;
+                options.reasoning_effort = None;
+            }
+            RunTarget::Child(&mut child, cancellation, None)
+        } else if let Some(resolve) = preset {
+            cancellation.check()?;
+            let mut session =
+                Session::open_desktop(options.location(store)?, !queued_wake, Some(cancellation))?;
+            let pending = match subject {
+                InteractiveSubject::JobWake(id) => session.inbox.has_job_wake(Some(id)),
+                InteractiveSubject::ScheduleWake(id) => {
+                    crate::scheduled_reminder::check_target(session.header())?;
+                    session.inbox.has_schedule_wake(id)
+                }
+                _ => true,
+            };
+            if !pending {
+                outcome = Some(TurnOutcome::Completed);
+                return Ok(ExitCode::SUCCESS);
+            }
+            let recorded = recorded_agent_preset(session.header(), session.events());
+            let locked = agent_preset_locked(session.header(), session.events());
+            let mut resolved = resolve(recorded, locked)?;
+            cancellation.check()?;
+            if recorded.is_none()
+                && !locked
+                && let Some(preset) = resolved.default_preset.as_deref()
+                && let Some(event) = commit_agent_preset(&mut session, preset)?
+            {
+                notify(Notification::Committed {
+                    session: session.id(),
+                    event: &event,
+                })?;
+            }
+            if let Some(team) = resolved.team.take() {
+                if !locked && session.team_mode().is_none() && team.config["defaultEnabled"] == true
+                {
+                    let start = session.events().len();
+                    session.set_team_mode(true)?;
+                    for event in &session.events()[start..] {
+                        notify(Notification::Committed {
+                            session: session.id(),
+                            event,
+                        })?;
+                    }
+                }
+                if session.team_mode() == Some(true) {
+                    options.desktop_team = Some(team);
+                }
+            }
+            if let Some(allowed) = &resolved.allowed_tools {
+                options.allow.retain(|name| allowed.contains(name));
+            }
+            apply_interactive_workspace_plugins(&mut options, &mut resolved);
+            options.interactive_plan_section = resolved.plan_section;
+            options.interactive_todo_parallel = resolved.todo_parallel;
+            options.interactive_present = resolved.present_max_files;
+            options.workspace_changes = resolved.workspace_changes;
+            options.interactive_questions = resolved.questions;
+            options.desktop_shell_sessions = resolved.shell_sessions;
+            options.desktop_title_tasks = resolved.title_tasks;
+            options.interactive_shell = resolved.shell;
+            if options.interactive_shell.as_ref().is_none_or(|shell| {
+                !shell.config.keeps_session_host()
+                    || (resolved.ptc.is_some() && shell.config.is_persistent())
+            }) && let Some(shells) = &options.desktop_shell_sessions
+            {
+                shells.close_session(&mut session)?;
+            }
+            options.desktop_mcp = resolved.mcp;
+            if let Some(ptc) = resolved.ptc {
+                options
+                    .allow
+                    .retain(|name| crate::fs_search::program::FILE_TOOLS.contains(&name.as_str()));
+                options.allow.insert(RUN_CODE.into());
+                options.interactive_ptc = Some(ptc);
+                if options.script.is_none() {
+                    options.interactive_delegation = resolved.delegation;
+                }
+            } else {
+                if let Some(mcp) = &options.desktop_mcp {
+                    options.allow.extend(mcp.names().map(str::to_owned));
+                }
+                options.allow.extend(resolved.goal_tools);
+                if options.desktop_team.is_some() {
+                    options.allow.extend(TEAM_TOOLS.map(str::to_owned));
+                }
+                if options.interactive_present.is_some() {
+                    options.allow.insert(crate::present::NAME.into());
+                }
+                if options.interactive_questions.is_some() {
+                    options
+                        .allow
+                        .insert(crate::interactive_questions::ASK_TOOL.into());
+                }
+                if let Some(web) = &resolved.web {
+                    options.allow.extend(web.config.grants().map(str::to_owned));
+                }
+                if let Some(shell) = &options.interactive_shell {
+                    options
+                        .allow
+                        .extend(shell.config.grants().map(str::to_owned));
+                }
+                if options.interactive_todo_parallel.is_some() {
+                    options.allow.insert("todo_write".into());
+                }
+                if options.interactive_plan_section.is_some() {
+                    options.allow.insert(crate::plan_cli::EXIT_TOOL.into());
+                }
+                if options.script.is_none() {
+                    apply_interactive_delegation(&mut options, resolved.delegation);
+                }
+            }
+            options.interactive_web = resolved.web;
+            RunTarget::Interactive(Box::new(session))
+        } else {
+            RunTarget::Cli(store)
+        };
+        run_for_client(
+            options,
+            target,
+            Some(ClientTurn {
+                cancellation,
+                notify,
+                approval: has_approval.then_some(&mut response as &mut ApprovalResponder<'_>),
+                outcome: &mut outcome,
+                input: turn.input,
+                submitted_prompt: turn.submitted_prompt,
+                goal_only: matches!(subject, InteractiveSubject::ArmedGoal),
+                queued_wake,
+            }),
+        )
+    })?;
+    outcome.ok_or_else(|| io::Error::other("interactive turn ended without an outcome"))
+}
+
+fn apply_interactive_delegation(options: &mut Options, delegation: Option<InteractiveDelegation>) {
+    options.interactive_delegation = delegation.filter(|delegation| {
+        delegation.tools.is_enabled() || delegation.new_session_model_policy.is_some()
+    });
+    if let Some(delegation) = &options.interactive_delegation {
+        options.allow.extend(
+            [
+                (SPAWN_TOOL, delegation.tools.spawn_depth),
+                (FORK_TOOL, delegation.tools.fork_depth),
+            ]
+            .into_iter()
+            .filter_map(|(name, depth)| depth.map(|_| name.to_owned())),
+        );
+    }
 }
 
 fn run_turn(options: Options, store: PersistenceBackend) -> io::Result<ExitCode> {
     run_for(options, RunTarget::Cli(store))
 }
 
-fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> {
+fn run_for(options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> {
+    run_for_client(options, target, None)
+}
+
+fn run_for_client(
+    mut options: Options,
+    target: RunTarget<'_>,
+    client: Option<ClientTurn<'_>>,
+) -> io::Result<ExitCode> {
     let queued_child =
         matches!(target, RunTarget::Child(_, _, Some(_))) && options.prompt.is_none();
     if options.headless
@@ -731,7 +1330,8 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
     } else {
         required(options.prompt.take(), "-- PROMPT")?
     };
-    if !options.headless
+    if client.is_none()
+        && !options.headless
         && let Some(command) = prompt.strip_prefix('/').and_then(|line| {
             line.split([' ', '\t', '\r', '\n'])
                 .next()
@@ -746,7 +1346,8 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         };
     }
     let mut words = prompt.split_whitespace();
-    if !options.headless
+    if client.is_none()
+        && !options.headless
         && words.next() == Some("/compact")
         && let RunTarget::Cli(store) = target
     {
@@ -760,7 +1361,14 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         }
         return compact_session(options, store);
     }
-    if prompt.trim().is_empty() && !queued_child {
+    let structured_prompt = client
+        .as_ref()
+        .and_then(|client| client.submitted_prompt.as_ref())
+        .is_some_and(|prompt| prompt.content.is_empty() || prompt.has_attachments());
+    let goal_only = client.as_ref().is_some_and(|client| client.goal_only);
+    let queued_wake = client.as_ref().is_some_and(|client| client.queued_wake);
+    if prompt.trim().is_empty() && !queued_child && !structured_prompt && !goal_only && !queued_wake
+    {
         return Err(input_error("prompt is empty"));
     }
     if options.script.is_some() && options.reasoning_effort.is_some() {
@@ -800,7 +1408,16 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
                 | crate::plan_cli::EXIT_TOOL
         ) && !JOB_TOOLS.contains(&name.as_str())
             && !is_mcp_tool(name)
+            && !options
+                .desktop_mcp
+                .as_ref()
+                .is_some_and(|tools| tools.names().any(|known| known == name))
             && !is_collaboration_tool(name)
+            && !(name == crate::interactive_questions::ASK_TOOL
+                && options.interactive_questions.is_some())
+            && !(name == crate::present::NAME && options.interactive_present.is_some())
+            && !(name == WORKSPACE_DEPENDENCIES && options.workspace_dependencies.is_some())
+            && !(OFFICE_TOOLS.contains(&name.as_str()) && options.desktop_office.is_some())
             && !WEB_TOOLS.contains(&name.as_str())
             && !GoalTool::ALL.iter().any(|tool| tool.name() == name)
         {
@@ -811,9 +1428,14 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         crate::fs_search::read_image::check_profile(options.dsh_plan.as_ref())?;
     }
     let program = options.allow.contains(RUN_CODE);
-    let search = (!program
-        && (options.fs_search || options.allow.contains("glob") || options.allow.contains("grep")))
-    .then_some(options.search_backend.unwrap_or_default());
+    let search = (options.allow.contains("glob")
+        || options.allow.contains("grep")
+        || !program && options.fs_search)
+        .then_some(if program {
+            ToolBackend::Rust
+        } else {
+            options.search_backend.unwrap_or_default()
+        });
     let read = (!program && options.fs_read || options.allow.contains("read"))
         .then_some(options.read_backend.unwrap_or_default());
     let mutations = FileMutations {
@@ -824,7 +1446,8 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         !program && (options.fs_working_directory || options.allow.contains("working_directory"));
     let files_enabled =
         search.is_some() || read.is_some() || mutations.enabled() || working_directory;
-    let todo_enabled = options.dsh_tools || options.allow.contains("todo_write");
+    let todo_enabled = options.interactive_ptc.is_none()
+        && (options.dsh_tools || options.allow.contains("todo_write"));
     let todo = todo_enabled
         .then(|| {
             let settings = options
@@ -832,7 +1455,9 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
                 .as_ref()
                 .map(ToolChainSettings::from_profile)
                 .transpose()?
-                .unwrap_or_default();
+                .unwrap_or_else(|| {
+                    ToolChainSettings::stock_todo(options.interactive_todo_parallel.unwrap_or(true))
+                });
             let standard = settings.supports_native();
             let backend = options.todo_backend.unwrap_or(if standard {
                 ToolBackend::Rust
@@ -855,51 +1480,119 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         options.workspace_instructions,
         options.dsh_home.as_deref(),
     )?;
-    let skills = options
-        .allow
-        .contains("skill")
-        .then(|| {
-            SkillSettings::from_profile(options.dsh_plan.as_ref(), options.dsh_home.as_deref())
-        })
-        .transpose()?;
+    let skills = if let Some(desktop) = &options.desktop_skills {
+        Some(SkillSettings::from_desktop(desktop)?)
+    } else {
+        options
+            .allow
+            .contains("skill")
+            .then(|| {
+                SkillSettings::from_profile(options.dsh_plan.as_ref(), options.dsh_home.as_deref())
+            })
+            .transpose()?
+    };
     let mut shell_tools = ["pwsh"]
         .into_iter()
         .chain(JOB_TOOLS)
         .filter(|name| options.allow.contains(*name))
         .collect::<Vec<_>>();
-    let shell_enabled = !shell_tools.is_empty();
+    let retained_shell = options.desktop_shell_sessions.is_some()
+        && options
+            .interactive_shell
+            .as_ref()
+            .is_some_and(|shell| shell.config.keeps_session_host());
+    let shell_enabled = !shell_tools.is_empty() && !retained_shell;
     let mcp_tools = options
         .allow
         .iter()
         .map(String::as_str)
-        .filter(|name| is_mcp_tool(name))
+        .filter(|name| options.desktop_mcp.is_none() && is_mcp_tool(name))
         .collect::<Vec<_>>();
     let web_tools = WEB_TOOLS
         .into_iter()
         .filter(|name| options.allow.contains(*name))
         .collect::<Vec<_>>();
+    let desktop_web_auth = crate::interactive_connection::desktop_web_auth(
+        options.interactive_provider_home.as_deref(),
+        options.interactive_web.as_ref().map(|web| &web.config),
+    )?;
+    let web_model_route = if options.script.is_some() {
+        "scripted"
+    } else {
+        "deepseek-official"
+    };
     let web_settings = (!web_tools.is_empty())
         .then(|| {
-            WebSettings::new(
-                options.dsh_plan.as_ref(),
-                &web_tools,
-                if options.script.is_some() {
-                    "scripted"
-                } else {
-                    "deepseek-official"
-                },
-            )
+            if let Some(web) = &options.interactive_web {
+                return WebSettings::desktop(&web.config, &desktop_web_auth, web_model_route);
+            }
+            WebSettings::new(options.dsh_plan.as_ref(), &web_tools, web_model_route)
         })
         .transpose()?;
-    let mut team_settings = (!matches!(&target, RunTarget::Child(..))
-        && options.allow.iter().any(|name| is_collaboration_tool(name)))
+    let mut team_settings = ((!matches!(&target, RunTarget::Child(..))
+        || options.interactive_ptc.is_some()
+        || options.desktop_team.is_some())
+        && (options.interactive_questions.is_some()
+            || options.allow.iter().any(|name| is_collaboration_tool(name))))
     .then(|| {
-        TeamSettings::from_profile(
+        let file_grants = options.interactive_ptc.as_ref().map(|_| {
+            options
+                .allow
+                .iter()
+                .filter(|name| {
+                    name.as_str() == RUN_CODE
+                        || crate::fs_search::program::FILE_TOOLS.contains(&name.as_str())
+                })
+                .cloned()
+                .collect()
+        });
+        let settings = TeamSettings::from_profile(
             options.dsh_plan.as_ref(),
             required(options.root.as_deref(), "resolved data directory")?,
-            &options.allow,
+            file_grants.as_ref().unwrap_or(&options.allow),
             options.eager_ptc_startup,
-        )
+        )?
+        .with_desktop_team(options.desktop_team.as_ref().map(|team| &team.config))?;
+        let settings =
+            if options.desktop_subagent_tree.is_some() || options.interactive_ptc.is_some() {
+                settings.with_team_relay(options.desktop_subagent_tree.is_some())
+            } else {
+                settings
+            };
+        let settings = if let Some(ptc) = &options.interactive_ptc {
+            let settings = settings.with_desktop_program(
+                &ptc.executor,
+                &ptc.runtime,
+                options.interactive_plan_section.as_deref(),
+                options.interactive_todo_parallel,
+                options.interactive_present,
+            )?;
+            settings
+                .with_desktop_program_subagents(if options.interactive_delegation.is_some() {
+                    &ptc.subagent_bindings
+                } else {
+                    &[]
+                })?
+                .with_desktop_program_skill(options.desktop_skills.as_ref())
+                .with_desktop_program_dependencies(options.workspace_dependencies.as_ref())
+                .with_desktop_program_office(
+                    options.desktop_office.as_ref(),
+                    &options.office_grants,
+                )
+                .with_desktop_program_mcp(options.desktop_mcp.as_ref())
+                .with_desktop_program_web(
+                    options.interactive_web.as_ref().map(|web| &web.config),
+                    &desktop_web_auth,
+                )
+                .with_desktop_program_shell(options.interactive_shell.as_ref())?
+        } else {
+            settings
+        };
+        if let Some(questions) = &options.interactive_questions {
+            settings.with_desktop_questions(&questions.config)
+        } else {
+            Ok(settings)
+        }
     })
     .transpose()?;
     let job_workflow = if shell_tools.iter().any(|tool| JOB_TOOLS.contains(tool)) {
@@ -919,10 +1612,19 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         || skills.is_some()
         || shell_enabled
         || !mcp_tools.is_empty()
+        || options.desktop_mcp.is_some()
         || team_settings.is_some()
-        || web_settings.is_some())
+        || web_settings.is_some()
+        || options.workspace_dependencies.is_some()
+        || options.workspace_changes.is_some())
     .then(|| {
-        let mut builder = if job_workflow.is_some() {
+        let mut builder = if job_workflow.is_some()
+            || (options.workspace_changes.is_some()
+                || options.desktop_skills.is_some()
+                || options.workspace_dependencies.is_some()
+                || options.desktop_office.is_some())
+                && options.allow.contains(RUN_CODE)
+        {
             let mut builder = tokio::runtime::Builder::new_multi_thread();
             builder.worker_threads(1);
             builder
@@ -932,14 +1634,68 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         builder.enable_all().build()
     })
     .transpose()?;
-    let worker = runtime
+    let desktop_runtime = options
+        .interactive_ptc
         .as_ref()
-        .and(options.installation.as_deref())
-        .map(|installation| Arc::new(ToolWorker::new(installation, Duration::from_secs(8))));
+        .map(|settings| &settings.executable)
+        .or_else(|| options.desktop_team.as_ref().map(|team| &team.executable))
+        .or_else(|| {
+            options
+                .interactive_questions
+                .as_ref()
+                .map(|settings| &settings.executable)
+        })
+        .or_else(|| {
+            options
+                .interactive_web
+                .as_ref()
+                .map(|settings| &settings.executable)
+        })
+        .or_else(|| {
+            options
+                .interactive_shell
+                .as_ref()
+                .map(|settings| &settings.executable)
+        })
+        .or_else(|| {
+            options
+                .desktop_skills
+                .as_ref()
+                .map(|settings| &settings.executable)
+        });
+    let worker = if let Some(executable) = desktop_runtime.filter(|_| runtime.is_some()) {
+        Some(Arc::new(ToolWorker::for_desktop(
+            executable,
+            Duration::from_secs(8),
+        )?))
+    } else {
+        runtime
+            .as_ref()
+            .and(options.installation.as_deref())
+            .map(|installation| Arc::new(ToolWorker::new(installation, Duration::from_secs(8))))
+    };
     let runtime = || runtime.as_ref().expect("tool runtime is enabled");
+    let workspace_dependencies = options
+        .workspace_dependencies
+        .as_ref()
+        .map(|settings| WorkspaceDependencies::new(runtime(), settings))
+        .transpose()?;
+    // A PTC callback holds the program worker's channel until it receives the skill result.
+    let skill_worker = options
+        .desktop_skills
+        .as_ref()
+        .map(|desktop| {
+            ToolWorker::for_desktop(&desktop.executable, Duration::from_secs(8)).map(Arc::new)
+        })
+        .transpose()?;
     let skills = skills
         .map(|settings| {
-            WorkspaceSkills::new(runtime(), worker.clone(), settings, options.skill_backend)
+            WorkspaceSkills::new(
+                runtime(),
+                skill_worker.as_ref().or(worker.as_ref()).cloned(),
+                settings,
+                options.skill_backend,
+            )
         })
         .transpose()?;
     let mut instructions = instructions
@@ -965,6 +1721,11 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         options.dsh_plan.as_ref(),
         &options.additional_writable_roots,
     )?;
+    let office = options
+        .desktop_office
+        .as_ref()
+        .map(|settings| WorkspaceOffice::new(settings, &writable_roots))
+        .transpose()?;
     let files = files_enabled
         .then(|| {
             WorkspaceFiles::new(
@@ -975,6 +1736,10 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
                 FileToolSelection {
                     program,
                     search,
+                    search_config: options
+                        .interactive_ptc
+                        .as_ref()
+                        .and_then(|ptc| ptc.search.clone()),
                     read,
                     mutations,
                     mutation_backend: options.mutation_backend,
@@ -983,11 +1748,24 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
                     writable_roots: &writable_roots,
                 },
                 spill.as_ref(),
+                attachment_store_config(&options)
+                    .ok()
+                    .and_then(|store| crate::file_attachments::home(&store)),
             )
         })
         .transpose()?;
     let shell = shell_enabled
         .then(|| {
+            let worker = required(worker.clone(), "--dsh-install or profile dshInstall")?;
+            if let Some(shell) = &options.interactive_shell {
+                return ShellBridge::open(
+                    runtime(),
+                    worker,
+                    ShellSettings::desktop(&shell.config, &shell.home)?,
+                    &shell_tools,
+                    options.shell_tool_backend,
+                );
+            }
             let native_job = options.shell_job_backend.unwrap_or_default() == ToolBackend::Rust;
             let acl_backend = match options.shell_acl_backend {
                 Some(ToolBackend::Rust) => ShellAclBackend::Rust,
@@ -1014,7 +1792,7 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
             )?;
             ShellBridge::open(
                 runtime(),
-                required(worker.clone(), "--dsh-install or profile dshInstall")?,
+                worker,
                 settings,
                 &shell_tools,
                 options.shell_tool_backend,
@@ -1055,7 +1833,18 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
                 options.mcp_backend.unwrap_or_default(),
             )
         })
-        .transpose()?;
+        .transpose()?
+        .or_else(|| {
+            if options.interactive_ptc.is_some() {
+                None
+            } else {
+                options
+                    .desktop_mcp
+                    .as_ref()
+                    .cloned()
+                    .map(|bridge| McpBridge::desktop(runtime(), bridge))
+            }
+        });
     let web = web_settings
         .map(|settings| {
             WebBridge::open(
@@ -1080,6 +1869,7 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         }
     };
 
+    let recording_runtime = options.workspace_changes.is_some().then(runtime);
     let result = run_with_tools(
         &mut options,
         target,
@@ -1089,13 +1879,18 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
         StepPlugins {
             instructions: instructions.as_mut(),
             skills: skills.as_ref(),
+            workspace_dependencies: workspace_dependencies.as_ref(),
+            office: office.as_ref(),
             shell: shell.as_ref(),
             mcp: mcp.as_ref(),
             web: web.as_ref(),
             team: team_settings.map(|settings| (runtime(), worker.as_deref(), settings)),
+            spill_store: spill.as_ref(),
             spill: spill.as_ref().zip(spill_budget),
             writable_roots: &writable_roots,
+            recording_runtime,
         },
+        client,
     );
     if let Some(instructions) = instructions {
         instructions.close();
@@ -1107,6 +1902,9 @@ fn run_for(mut options: Options, target: RunTarget<'_>) -> io::Result<ExitCode> 
     let mcp_shutdown = mcp.as_ref().map_or(Ok(()), McpBridge::close);
     let web_shutdown = web.as_ref().map_or(Ok(()), WebBridge::close);
     if let Some(worker) = &worker {
+        runtime().block_on(worker.shutdown());
+    }
+    if let Some(worker) = &skill_worker {
         runtime().block_on(worker.shutdown());
     }
     result.and_then(|code| shutdown.and(mcp_shutdown).and(web_shutdown).map(|()| code))
@@ -1373,7 +2171,7 @@ fn compact_session(mut options: Options, store: PersistenceBackend) -> io::Resul
             .and_then(|route| route["model"].as_str())
             .map(str::to_owned);
     }
-    let mut model = open_model(&mut options, &session)?;
+    let mut model = open_model(&mut options, &session, false)?;
     let signal = console_cancellation(options.cancel_after)?;
     let done = match config.compact_session(model.as_mut(), &mut session, &signal) {
         Ok(done) => done,
@@ -1388,7 +2186,11 @@ fn compact_session(mut options: Options, store: PersistenceBackend) -> io::Resul
     Ok(ExitCode::SUCCESS)
 }
 
-fn open_model(options: &mut Options, session: &Session) -> io::Result<Box<dyn Model>> {
+fn open_model(
+    options: &mut Options,
+    session: &Session,
+    interactive: bool,
+) -> io::Result<Box<dyn Model>> {
     if let Some(script) = options.script.take() {
         return Ok(Box::new(ScriptedModel::read(BufReader::new(File::open(
             script,
@@ -1415,11 +2217,45 @@ fn open_model(options: &mut Options, session: &Session) -> io::Result<Box<dyn Mo
             options.reasoning_effort,
         )?));
     }
+    if interactive
+        && matches!(options.workflow_route, ChildRoute::Inherited)
+        && options.model.is_none()
+        && let Some(home) = options.interactive_provider_home.as_deref()
+        && let Some(selection) = SessionModel::recorded(session.events())
+            .or_else(|| options.interactive_default_model.clone())
+        && selection.provider != DeepSeekModel::PROVIDER
+    {
+        if options.image_files {
+            return Err(input_error("此模型提供方不支持 DeepSeek Files 附件传输。"));
+        }
+        let profile = dshr_agent_core::compat_model::DesktopCompatModels::load(home)?;
+        let route = profile.route(&selection)?.ok_or_else(|| {
+            input_error("此会话的模型提供方已不可用。请在原版模型设置中检查配置。")
+        })?;
+        let executable = required(options.desktop_image_runtime.as_deref(), "DSHR_DESKTOP_DSH")?;
+        return Ok(Box::new(route.open_desktop(
+            executable,
+            home,
+            options.reasoning_effort,
+        )?));
+    }
+    let managed = options
+        .interactive_provider_home
+        .as_deref()
+        .map(InteractiveConnection::open)
+        .transpose()?;
     let selection = match std::mem::take(&mut options.workflow_route) {
         ChildRoute::Unavailable(model) => return Ok(Box::new(model)),
         ChildRoute::Model(model) => {
             Selection::for_workflow_model(options.dsh_plan.as_ref(), model)?
         }
+        ChildRoute::Inherited if interactive => Selection::for_interactive(
+            options.model.take(),
+            options.reasoning_effort,
+            session.events(),
+            options.interactive_default_model.as_ref(),
+            managed.as_ref().map(|connection| &connection.adapter),
+        )?,
         ChildRoute::Inherited => Selection::resolve(
             options.dsh_plan.as_ref(),
             options.model.take(),
@@ -1427,8 +2263,38 @@ fn open_model(options: &mut Options, session: &Session) -> io::Result<Box<dyn Mo
             session.events(),
         )?,
     };
-    let key = env::var(&selection.api_key_env)
-        .map_err(|_| input_error(format!("set {} or use --script", selection.api_key_env)))?;
+    let explicit_base_url = match selection.base_url {
+        Some(url) => Some(url),
+        None => match env::var(MODEL_ENDPOINT) {
+            Ok(url) => Some(url),
+            Err(env::VarError::NotPresent) => None,
+            Err(_) => return Err(input_error("DEEPSEEK_BASE_URL must be Unicode")),
+        },
+    };
+    let (key, base_url) = match (&managed, &options.interactive_provider_home) {
+        (Some(connection), Some(home)) => {
+            let key = connection.explicit_key(&selection.api_key_env)?;
+            let environment = connection_environment(
+                home,
+                options.desktop_image_runtime.as_deref(),
+                key.is_none().then_some(selection.api_key_env.as_str()),
+                explicit_base_url.is_none(),
+            )?;
+            let key = key.or(environment.key).ok_or_else(|| {
+                input_error(format!(
+                    "请在设置的模型页面填写 DeepSeek API 密钥，或设置 {}。",
+                    selection.api_key_env
+                ))
+            })?;
+            (key, explicit_base_url.or(environment.base_url))
+        }
+        _ => {
+            let key = env::var(&selection.api_key_env).map_err(|_| {
+                input_error(format!("set {} or use --script", selection.api_key_env))
+            })?;
+            (key, explicit_base_url)
+        }
+    };
     // The locked adapter uses JavaScript String.trim for credentials.
     let key =
         key.trim_matches(|ch: char| ch == '\u{feff}' || (ch.is_whitespace() && ch != '\u{85}'));
@@ -1438,14 +2304,7 @@ fn open_model(options: &mut Options, session: &Session) -> io::Result<Box<dyn Mo
             selection.api_key_env
         )));
     }
-    let base_url = match selection.base_url {
-        Some(url) => url,
-        None => match env::var("DEEPSEEK_BASE_URL") {
-            Ok(url) => url,
-            Err(env::VarError::NotPresent) => DeepSeekModel::DEFAULT_BASE_URL.into(),
-            Err(_) => return Err(input_error("DEEPSEEK_BASE_URL must be Unicode")),
-        },
-    };
+    let base_url = base_url.unwrap_or_else(|| DeepSeekModel::DEFAULT_BASE_URL.into());
     let mut model = DeepSeekModel::new(
         &base_url,
         selection.model,
@@ -1558,9 +2417,8 @@ fn files_options(options: &Options) -> io::Result<FilesOptions> {
     })
 }
 
-fn image_config(options: &Options) -> io::Result<ImageConfig> {
+fn attachment_store_config(options: &Options) -> io::Result<Value> {
     let mut store = json!({});
-    let mut provider = json!({});
     if let Some(plan) = &options.dsh_plan {
         let config =
             plan.enabled_config("attachment-local", "@deepseek-ai/dsh-attachment-local")?;
@@ -1572,6 +2430,24 @@ fn image_config(options: &Options) -> io::Result<ImageConfig> {
             }
             store = config.clone();
         }
+    }
+    if store.get("dshHome").is_none()
+        && let Some(home) = &options.dsh_home
+    {
+        let home = home
+            .to_str()
+            .ok_or_else(|| input_error("DSH Home must be Unicode"))?;
+        if !home.trim().is_empty() {
+            store["dshHome"] = json!(home);
+        }
+    }
+    Ok(store)
+}
+
+fn image_config(options: &Options) -> io::Result<ImageConfig> {
+    let store = attachment_store_config(options)?;
+    let mut provider = json!({});
+    if let Some(plan) = &options.dsh_plan {
         let config =
             plan.enabled_config("llm-deepseek", "@deepseek-ai/dsh-llm-deepseek-api-key")?;
         for field in [
@@ -1588,18 +2464,9 @@ fn image_config(options: &Options) -> io::Result<ImageConfig> {
             }
         }
     }
-    if store.get("dshHome").is_none()
-        && let Some(home) = &options.dsh_home
-    {
-        let home = home
-            .to_str()
-            .ok_or_else(|| input_error("DSH Home must be Unicode"))?;
-        if !home.trim().is_empty() {
-            store["dshHome"] = json!(home);
-        }
-    }
     Ok(ImageConfig {
         installation: options.installation.clone(),
+        desktop_runtime: options.desktop_image_runtime.clone(),
         store,
         provider,
         backend: options.image_backend,
@@ -1745,6 +2612,8 @@ impl TodoExecution<'_> {
 struct StepPlugins<'a, 'runtime> {
     instructions: Option<&'a mut WorkspaceInstructions<'runtime>>,
     skills: Option<&'a WorkspaceSkills<'runtime>>,
+    workspace_dependencies: Option<&'a WorkspaceDependencies<'runtime>>,
+    office: Option<&'a WorkspaceOffice>,
     shell: Option<&'a ShellBridge<'runtime>>,
     mcp: Option<&'a McpBridge<'runtime>>,
     web: Option<&'a WebBridge<'runtime>>,
@@ -1753,30 +2622,196 @@ struct StepPlugins<'a, 'runtime> {
         Option<&'a ToolWorker>,
         TeamSettings,
     )>,
+    spill_store: Option<&'a SpillStore>,
     spill: Option<(&'a SpillStore, u64)>,
     writable_roots: &'a [PathBuf],
+    recording_runtime: Option<&'runtime tokio::runtime::Runtime>,
 }
 
-fn continuable_runner(template: Options) -> ChildRunner {
+fn continuable_runner(template: Options, observe: Option<ObserveInteractiveChild>) -> ChildRunner {
     Arc::new(move |session, signal, prompt, inbox| {
         let descriptor = session.delegation_descriptor();
-        validate_composition(descriptor)?;
         let mut child = template.clone();
-        let allowed = descriptor["toolFilter"]["allow"]
-            .as_array()
-            .expect("validated tool filter");
-        child
-            .allow
-            .retain(|name| allowed.iter().any(|entry| entry == name.as_str()));
-        child.model = descriptor["agentModel"].as_str().map(str::to_owned);
-        child.reasoning_effort = Some(ReasoningEffort::parse(
-            descriptor["agentReasoningEffort"]
-                .as_str()
-                .expect("validated reasoning effort"),
-        )?);
+        if observe.is_some() {
+            configure_interactive_child(&mut child, descriptor)?;
+        } else {
+            restrict_child_tools(&mut child, descriptor)?;
+            pin_continuable_model(&mut child, descriptor)?;
+        }
         child.prompt = prompt;
-        run_for(child, RunTarget::Child(session, signal, Some(inbox))).map(|_| ())
+        if let Some(observe) = &observe {
+            let input = crate::InteractiveInput::default();
+            let mut notify = observe(session.id(), signal.clone(), input.clone())?;
+            let mut outcome = None;
+            run_for_client(
+                child,
+                RunTarget::Child(session, signal, Some(inbox)),
+                Some(ClientTurn {
+                    cancellation: signal,
+                    notify: notify.as_mut(),
+                    approval: None,
+                    outcome: &mut outcome,
+                    input: Some(input),
+                    submitted_prompt: None,
+                    goal_only: false,
+                    queued_wake: false,
+                }),
+            )
+            .map(|_| ())
+        } else {
+            run_for(child, RunTarget::Child(session, signal, Some(inbox))).map(|_| ())
+        }
     })
+}
+
+fn restrict_child_tools(options: &mut Options, descriptor: &Value) -> io::Result<()> {
+    validate_composition(descriptor)?;
+    let allowed = descriptor["toolFilter"]["allow"]
+        .as_array()
+        .expect("validated tool filter");
+    options
+        .allow
+        .retain(|name| allowed.iter().any(|entry| entry == name.as_str()));
+    Ok(())
+}
+
+fn pin_continuable_model(options: &mut Options, descriptor: &Value) -> io::Result<()> {
+    options.model = descriptor["agentModel"].as_str().map(str::to_owned);
+    options.reasoning_effort = Some(ReasoningEffort::parse(
+        descriptor["agentReasoningEffort"]
+            .as_str()
+            .expect("validated reasoning effort"),
+    )?);
+    Ok(())
+}
+
+fn apply_interactive_workspace_plugins(options: &mut Options, preset: &mut InteractivePresetTurn) {
+    let allowed = |name: &str| {
+        options.allow.contains(name)
+            && preset
+                .allowed_tools
+                .as_ref()
+                .is_none_or(|tools| tools.contains(name))
+    };
+    options.desktop_skills = preset.skills.take().filter(|_| allowed("skill"));
+    options.workspace_dependencies = preset
+        .workspace_dependencies
+        .take()
+        .filter(|_| allowed(WORKSPACE_DEPENDENCIES));
+    options.office_grants = OFFICE_TOOLS
+        .into_iter()
+        .filter(|name| allowed(name))
+        .map(str::to_owned)
+        .collect();
+    options.desktop_office = preset
+        .office
+        .take()
+        .filter(|_| !options.office_grants.is_empty());
+    if options.desktop_skills.is_none() {
+        options.allow.remove("skill");
+    }
+    if options.workspace_dependencies.is_none() {
+        options.allow.remove(WORKSPACE_DEPENDENCIES);
+    }
+    options.allow.retain(|name| {
+        !OFFICE_TOOLS.contains(&name.as_str())
+            || (options.desktop_office.is_some() && options.office_grants.contains(name))
+    });
+}
+
+fn configure_interactive_child(options: &mut Options, descriptor: &Value) -> io::Result<()> {
+    let unsupported = || {
+        io::Error::new(
+            io::ErrorKind::Unsupported,
+            "subagent has no supported Desktop model and tool scope",
+        )
+    };
+    if !matches!(descriptor["provider"].as_str(), Some("spawn" | "fork"))
+        || descriptor
+            .get("agentProvider")
+            .is_some_and(|provider| provider != DeepSeekModel::PROVIDER)
+        || descriptor.get("persona").is_some()
+        || descriptor
+            .get("agentPreset")
+            .is_some_and(|preset| preset.as_str().is_none_or(str::is_empty))
+    {
+        return Err(unsupported());
+    }
+    options.model = descriptor
+        .get("agentModel")
+        .map(|value| {
+            value
+                .as_str()
+                .filter(|model| !model.is_empty())
+                .map(str::to_owned)
+                .ok_or_else(unsupported)
+        })
+        .transpose()?;
+    options.reasoning_effort = descriptor
+        .get("agentReasoningEffort")
+        .map(|value| {
+            value
+                .as_str()
+                .and_then(|effort| ReasoningEffort::parse(effort).ok())
+                .ok_or_else(unsupported)
+        })
+        .transpose()?;
+    restrict_interactive_child_tools(options, descriptor)
+}
+
+fn restrict_interactive_child_tools(options: &mut Options, descriptor: &Value) -> io::Result<()> {
+    let invalid_filter = || {
+        io::Error::new(
+            io::ErrorKind::Unsupported,
+            "subagent has no supported Desktop tool scope",
+        )
+    };
+    if let Some(mcp) = options.desktop_mcp.take() {
+        options.allow.retain(|name| !is_mcp_tool(name));
+        if mcp.matches_child_preset(descriptor) {
+            options.allow.extend(mcp.names().map(str::to_owned));
+            options.desktop_mcp = Some(mcp);
+        }
+    }
+    if let Some(filter) = descriptor.get("toolFilter") {
+        let filter = filter.as_object().ok_or_else(invalid_filter)?;
+        for (key, list) in filter {
+            if !matches!(key.as_str(), "allow" | "deny")
+                || list
+                    .as_array()
+                    .is_none_or(|names| names.iter().any(|name| !name.is_string()))
+            {
+                return Err(invalid_filter());
+            }
+        }
+        options.allow.retain(|name| {
+            let contains = |list: &Vec<Value>| list.iter().any(|item| item == name.as_str());
+            filter
+                .get("allow")
+                .and_then(Value::as_array)
+                .is_none_or(contains)
+                && !filter
+                    .get("deny")
+                    .and_then(Value::as_array)
+                    .is_some_and(contains)
+        });
+    }
+    options.desktop_mcp = options
+        .desktop_mcp
+        .take()
+        .and_then(|mcp| mcp.restrict(&options.allow));
+    if let Some(ptc) = options.interactive_ptc.as_mut() {
+        ptc.subagent_bindings.retain(|binding| {
+            binding["name"]
+                .as_str()
+                .is_some_and(|name| options.allow.contains(name))
+        });
+    }
+    Ok(())
+}
+
+pub(crate) fn check_interactive_child_descriptor(descriptor: &Value) -> io::Result<()> {
+    configure_interactive_child(&mut Options::default(), descriptor)
 }
 
 fn pin_child_route(
@@ -1814,26 +2849,41 @@ fn run_with_tools(
     todo: Option<(&mut TodoExecution<'_>, ToolDefinition)>,
     files: Option<&WorkspaceFiles<'_>>,
     plugins: StepPlugins<'_, '_>,
+    mut client: Option<ClientTurn<'_>>,
 ) -> io::Result<ExitCode> {
     let mut approval_input = options
         .approval_stdio
         .then(|| ApprovalInput::open(options.json))
         .transpose()?;
-    let mut approval = approval_input.as_mut().map(|input| {
-        move |request: ApprovalRequest<'_>, signal: &Cancellation| input.respond(request, signal)
-    });
+    let client_cancel = client.as_ref().map(|client| client.cancellation);
+    let mut client_approval = client.as_mut().and_then(|client| client.approval.take());
+    let has_approval = approval_input.is_some() || client_approval.is_some();
+    let mut respond = |request: ApprovalRequest<'_>, signal: &Cancellation| {
+        if let Some(reply) = client_approval.as_mut() {
+            reply(request, signal)
+        } else if let Some(input) = approval_input.as_mut() {
+            input.respond(request, signal)
+        } else {
+            ApprovalDecision::Unavailable
+        }
+    };
     let StepPlugins {
         mut instructions,
         skills,
+        workspace_dependencies,
+        office,
         shell,
         mcp,
         web,
         team,
+        spill_store,
         spill,
         writable_roots,
+        recording_runtime,
     } = plugins;
-    let startup =
-        matches!(&target, RunTarget::Cli(..)) && !(options.headless && options.id.is_some());
+    let startup = (matches!(&target, RunTarget::Cli(..))
+        && !(options.headless && options.id.is_some()))
+        || matches!(&target, RunTarget::Interactive(..));
     let mut cli_session;
     let command_signal = match &target {
         RunTarget::Queued(_, signal) => Some(*signal),
@@ -1845,7 +2895,7 @@ fn run_with_tools(
     };
     let (session, delegated_cancel) = match target {
         RunTarget::Child(session, cancel, _) => (session, Some(cancel)),
-        RunTarget::Queued(session, _) => {
+        RunTarget::Queued(session, _) | RunTarget::Interactive(session) => {
             cli_session = *session;
             (&mut cli_session, None)
         }
@@ -1862,7 +2912,7 @@ fn run_with_tools(
             (&mut cli_session, None)
         }
     };
-    if options.allow.contains("pwsh") {
+    if options.allow.contains("pwsh") && options.interactive_shell.is_none() {
         crate::shell_workspace::check(session.workspace())?;
     }
     let profile_management = options
@@ -1876,21 +2926,28 @@ fn run_with_tools(
             )
         })
         .transpose()?;
-    let plan_enabled = options.dsh_plan.as_ref().is_none_or(|profile| {
-        profile
-            .entries
-            .iter()
-            .rev()
-            .find(|entry| entry["id"] == "plan-mode")
-            .is_some_and(|entry| entry["disabled"] != true)
-    });
+    let plan_enabled = options.interactive_provider_home.is_none()
+        && options.interactive_plan_section.is_none()
+        && options.dsh_plan.as_ref().is_none_or(|profile| {
+            profile
+                .entries
+                .iter()
+                .rev()
+                .find(|entry| entry["id"] == "plan-mode")
+                .is_some_and(|entry| entry["disabled"] != true)
+        });
     let (logged_plan_active, plan_entered) = session.plan_mode_status();
     let plan_active = plan_enabled && logged_plan_active;
     let review = plan_enabled && plan_entered && options.allow.contains(crate::plan_cli::EXIT_TOOL);
     let plan = (plan_active || review)
         .then(|| crate::plan_cli::PlanSettings::from_profile(options.dsh_plan.as_ref()))
         .transpose()?;
-    let mut model = open_model(options, session)?;
+    let mut model = open_model(options, session, client.is_some())?;
+    let desktop_plan = options
+        .interactive_plan_section
+        .as_deref()
+        .map(|section| crate::system_prompt_cli::plan_policy(section, model.as_ref()))
+        .transpose()?;
     let retry = if model.provider() == "deepseek-official" {
         model_retry(options.dsh_plan.as_ref())?
     } else {
@@ -1902,7 +2959,7 @@ fn run_with_tools(
         None
     };
     let cli_signal;
-    let signal = if let Some(cancel) = command_signal.or(delegated_cancel) {
+    let signal = if let Some(cancel) = command_signal.or(delegated_cancel).or(client_cancel) {
         cancel
     } else {
         cli_signal = console_cancellation(options.cancel_after)?;
@@ -1911,7 +2968,11 @@ fn run_with_tools(
 
     let permissions = crate::permission_cli::config(options.dsh_plan.as_ref())?;
     let team = team
-        .filter(|_| session.header()["origin"] != "subagent")
+        .filter(|_| {
+            session.header()["origin"] != "subagent"
+                || options.interactive_ptc.is_some()
+                || options.desktop_team.is_some()
+        })
         .map(|(runtime, worker, mut settings)| {
             let worker = required(
                 worker,
@@ -1929,19 +2990,114 @@ fn run_with_tools(
             )
         })
         .transpose()?;
-    let file_permissions = session.configure_permissions(
-        &permissions,
-        options.permission_mode.as_deref(),
-        options.approval_policy,
-    )?;
-    let spawn_child = options.allow.contains(SPAWN_TOOL);
-    let fork_child = options.allow.contains(FORK_TOOL);
-    let continuable_children = team.as_ref().is_some_and(|bridge| {
-        bridge
-            .definitions
-            .iter()
-            .any(|definition| matches!(definition.name.as_ref(), SEND_TOOL | INTERRUPT_TOOL))
+    let mut permission_mode = options.permission_mode.as_deref();
+    if permission_mode.is_none()
+        && let Some(preset) = options.interactive_default_permission
+        && session.inherits_default_permission()?
+    {
+        permission_mode = Some(preset.name());
+    }
+    let file_permissions =
+        session.configure_permissions(&permissions, permission_mode, options.approval_policy)?;
+    let managed_program_shell = options.interactive_ptc.is_some();
+    let desktop_shell_settings = options.interactive_shell.as_ref().filter(|shell| {
+        shell.config.keeps_session_host()
+            && (options.allow.contains("pwsh")
+                || (managed_program_shell && !shell.config.is_persistent()))
     });
+    let persistent_shell = desktop_shell_settings.is_some_and(|shell| shell.config.is_persistent());
+    let shell_events = session.events().len();
+    let retained_shell = desktop_shell_settings
+        .zip(options.desktop_shell_sessions.as_deref())
+        .map(|(settings, shells)| shells.bind(settings, session, signal))
+        .transpose()?;
+    if let Some(shell) = retained_shell.as_ref().filter(|shell| shell.has_jobs()) {
+        shell.checkpoint(session, TurnBoundary::BeforeNextStep)?;
+    }
+    if let Some(client) = client.as_mut() {
+        for event in &session.events()[shell_events..] {
+            (client.notify)(Notification::Committed {
+                session: session.id(),
+                event,
+            })?;
+        }
+    }
+    let program_shell = retained_shell.as_ref().filter(|_| managed_program_shell);
+    let shell = retained_shell
+        .as_ref()
+        .filter(|_| !managed_program_shell)
+        .or(shell);
+    let job_shell = program_shell.or(shell).filter(|shell| shell.has_jobs());
+    let program = options.interactive_ptc.as_ref();
+    let admits = |name: &str| {
+        options.allow.contains(name)
+            || (options.interactive_delegation.is_some()
+                && program.is_some_and(|ptc| {
+                    ptc.subagent_bindings
+                        .iter()
+                        .any(|binding| binding["name"] == name)
+                }))
+    };
+    let spawn_child = admits(SPAWN_TOOL);
+    let fork_child = admits(FORK_TOOL);
+    let desktop_delegation = options.interactive_delegation.as_ref();
+    let is_delegated_child = session.header()["origin"] == "subagent";
+    let root_controls =
+        !is_delegated_child && desktop_delegation.is_some_and(|desktop| desktop.tools.control);
+    let root_team = options
+        .desktop_team
+        .as_ref()
+        .filter(|_| !is_delegated_child);
+    let owns_tree = root_controls || root_team.is_some();
+    let interactive_input = client.as_mut().and_then(|client| {
+        if owns_tree && client.input.is_none() {
+            client.input = Some(crate::InteractiveInput::default());
+        }
+        client.input.clone()
+    });
+    let root_tree = interactive_input
+        .as_ref()
+        .filter(|_| owns_tree)
+        .map(|input| {
+            Arc::new(DesktopSubagentTree::new(
+                session.id(),
+                input.clone(),
+                signal,
+            ))
+        });
+    let tree = root_tree
+        .as_deref()
+        .or(options.desktop_subagent_tree.as_deref());
+    let (child_model_policy, committed_policy) = if let Some(delegation) = desktop_delegation {
+        ChildModelPolicy::load(
+            session,
+            delegation.new_session_model_policy.as_deref(),
+            signal,
+        )?
+    } else {
+        (ChildModelPolicy::default(), None)
+    };
+    if let Some(event) = committed_policy.as_ref()
+        && let Some(client) = client.as_mut()
+    {
+        (client.notify)(Notification::Committed {
+            session: session.id(),
+            event,
+        })?;
+    }
+    let spawn_model_selection =
+        desktop_delegation.is_some_and(|desktop| desktop.tools.spawn_model_selection);
+    let discover_child_models =
+        desktop_delegation.is_some_and(|desktop| desktop.tools.model_discovery);
+    let relay_tools = desktop_delegation.is_some_and(|desktop| desktop.tools.control)
+        || team.as_ref().is_some_and(|bridge| {
+            bridge
+                .definitions
+                .iter()
+                .any(|definition| matches!(definition.name.as_ref(), SEND_TOOL | INTERRUPT_TOOL))
+        });
+    let continuable_children = !is_delegated_child
+        && (relay_tools || desktop_delegation.is_some_and(|desktop| desktop.tools.is_enabled()));
     let job_workflow = shell.and_then(|bridge| bridge.definition(WORKFLOW));
     let workflow_definition = job_workflow.clone().or_else(|| {
         team.as_ref().and_then(|bridge| {
@@ -1970,13 +3126,81 @@ fn run_with_tools(
             crate::subagent_cli::configured_max_active(config)
         })
         .transpose()?;
-    let delegated = spawn_child || fork_child || continuable_children;
+    let board = root_team
+        .map(|team| {
+            crate::team_board::TeamBoard::new(
+                team,
+                required(options.root.as_deref(), "resolved data directory")?,
+                session,
+            )
+        })
+        .transpose()?;
+    let delegated = spawn_child || fork_child || continuable_children || board.is_some();
     let child_options = (delegated || workflow_definition.is_some()).then(|| {
         let mut child = options.clone();
         child.allow.remove(SPAWN_TOOL);
         child.allow.remove(FORK_TOOL);
         child.allow.remove(crate::plugin_manager_cli::NAME);
         child.allow.retain(|name| !is_collaboration_tool(name));
+        child.desktop_team = root_team.filter(|_| root_tree.is_some()).cloned();
+        if child.desktop_team.is_some() {
+            child.allow.extend(crate::team_board::board_grants());
+        }
+        if let Some(ptc) = child.interactive_ptc.take() {
+            child.allow.insert(RUN_CODE.into());
+            child.interactive_ptc = Some(if root_tree.is_some() {
+                ptc.child_controls()
+            } else {
+                ptc.without_delegation()
+            });
+            child.interactive_plan_section = None;
+            child.interactive_questions = None;
+            child.allow.extend(child.office_grants.iter().cloned());
+            for (enabled, name) in [
+                (child.desktop_skills.is_some(), "skill"),
+                (
+                    child.workspace_dependencies.is_some(),
+                    WORKSPACE_DEPENDENCIES,
+                ),
+                (child.interactive_todo_parallel.is_some(), "todo_write"),
+                (child.interactive_present.is_some(), crate::present::NAME),
+            ] {
+                if enabled {
+                    child.allow.insert(name.into());
+                }
+            }
+            if let Some(mcp) = &child.desktop_mcp {
+                child.allow.extend(mcp.names().map(str::to_owned));
+            }
+        }
+        child.desktop_subagent_tree = root_tree.clone();
+        child.interactive_delegation =
+            desktop_delegation
+                .filter(|_| root_tree.is_some())
+                .map(|desktop| {
+                    let mut desktop = desktop.clone();
+                    desktop.tools.spawn_depth = None;
+                    desktop.tools.fork_depth = None;
+                    desktop.tools.spawn_model_selection = false;
+                    desktop.tools.model_discovery = false;
+                    for tool in ControlTool::ALL
+                        .into_iter()
+                        .filter(|tool| tool.enabled(&desktop))
+                    {
+                        child.allow.insert(tool.name().into());
+                    }
+                    desktop
+                });
+        if let Some(web) = child.interactive_web.take() {
+            for name in web.config.grants() {
+                child.allow.remove(name);
+            }
+        }
+        if let Some(shell) = child.interactive_shell.take() {
+            for name in shell.config.grants() {
+                child.allow.remove(name);
+            }
+        }
         child.approval_stdio = false;
         child.permission_mode = None;
         child.approval_policy = None;
@@ -1990,12 +3214,23 @@ fn run_with_tools(
                 .as_ref()
                 .expect("continuable child options")
                 .clone(),
+            desktop_delegation.map(|delegation| delegation.observe.clone()),
         ))
     } else {
         None
     };
     let subagents = delegated
         .then(|| {
+            if let Some(delegation) = desktop_delegation {
+                return Ok(Subagents::with_limits(
+                    session,
+                    runner,
+                    delegation.tools.spawn_depth.unwrap_or(0),
+                    delegation.tools.fork_depth.unwrap_or(0),
+                    delegation.tools.max_active,
+                    relay_tools,
+                ));
+            }
             Subagents::new(
                 options.dsh_plan.as_ref(),
                 session,
@@ -2004,27 +3239,87 @@ fn run_with_tools(
                 runner,
             )
         })
-        .transpose()?;
+        .transpose()?
+        .map(|supervisor| Arc::new(supervisor.with_team_board(board)));
+    if let Some(tree) = &root_tree {
+        tree.bind(subagents.as_ref().expect("root subagent supervisor"));
+    }
+    let _root_owner = root_tree
+        .as_ref()
+        .zip(subagents.as_deref())
+        .map(|(_, supervisor)| SubagentTurnOwner(supervisor));
+    let inherited_supervisor = options
+        .desktop_subagent_tree
+        .as_deref()
+        .and_then(DesktopSubagentTree::supervisor);
+    let control_runtime = desktop_delegation
+        .zip(subagents.as_deref().or(inherited_supervisor.as_deref()))
+        .map(|(desktop, children)| InteractiveControl {
+            children,
+            desktop,
+            input: interactive_input.as_ref(),
+            inbox: child_inbox,
+            tree,
+        });
     let delegate =
         |model: &mut dyn Model, parent: &mut Session, call: &ToolCall, cancel: &Cancellation| {
+            let args = match crate::subagent_cli::Arguments::parse(call) {
+                Ok(args) => args,
+                Err(reply) => return Ok(reply),
+            };
+            let selected = match child_model_policy.select(
+                args.requested_model(),
+                spawn_model_selection && call.name == SPAWN_TOOL,
+                model,
+            ) {
+                Ok(selected) => selected,
+                Err(reply) => return Ok(reply),
+            };
+            let select_adapter_effort = selected
+                .as_ref()
+                .is_some_and(|(_, effort)| effort.is_none());
+            cancel.check()?;
             let mut child = child_options
                 .as_ref()
                 .expect("delegation tool is active")
                 .clone();
-            let request = model
+            let selected_model = if let Some((selected, effort)) = selected {
+                let mut preflight = child.clone();
+                preflight.model = Some(selected);
+                preflight.reasoning_effort = effort;
+                preflight.delegated_request = None;
+                match open_model(&mut preflight, parent, true) {
+                    Ok(route) => Some(route),
+                    Err(error) => return Ok(subagent_models::unavailable(error.to_string())),
+                }
+            } else {
+                None
+            };
+            let route = selected_model.as_deref().unwrap_or(model);
+            let request = route
                 .request_metadata()
                 .ok_or_else(|| input_error("subagent requires a model route"))?;
-            let composition = continuable_children.then(|| json!({
-                "agentProvider":model.provider(), "agentModel":model.name(),
-                "agentReasoningEffort":request.reasoning_effort, "toolFilter":{"allow":child.allow},
-            }));
-            pin_child_route(&mut child, model, &request)?;
+            let mut composition = continuable_children.then(|| {
+                json!({
+                    "agentProvider":route.provider(), "agentModel":route.name(),
+                    "toolFilter":{"allow":child.allow},
+                })
+            });
+            if let Some(composition) = composition.as_mut() {
+                if !select_adapter_effort {
+                    composition["agentReasoningEffort"] = json!(request.reasoning_effort);
+                }
+                if let Some(routes) = child_model_policy.routes() {
+                    composition["modelSelectionPolicy"] = json!(routes);
+                }
+            }
+            pin_child_route(&mut child, route, &request)?;
             subagents
                 .as_ref()
                 .expect("delegation tool is active")
                 .start(
                     parent,
-                    call,
+                    args,
                     cancel,
                     composition.as_ref(),
                     move |session, signal, prompt| {
@@ -2035,6 +3330,15 @@ fn run_with_tools(
         };
     let mut call_subagent = delegate;
     let mut call_fork = delegate;
+    let mut call_discover_child_models =
+        |model: &mut dyn Model, _: &mut Session, call: &ToolCall, cancel: &Cancellation| {
+            child_model_policy.discover(
+                model,
+                call,
+                options.interactive_provider_home.as_deref(),
+                cancel,
+            )
+        };
     let mut call_workflow =
         |model: &mut dyn Model, session: &mut Session, call: &ToolCall, cancel: &Cancellation| {
             let run_child = if let Some(request) = model
@@ -2062,7 +3366,7 @@ fn run_with_tools(
             };
             if let Some(capacity) = workflow_capacity {
                 let capacity = subagents
-                    .as_ref()
+                    .as_deref()
                     .map(Subagents::available_capacity)
                     .transpose()?
                     .unwrap_or(capacity);
@@ -2079,7 +3383,7 @@ fn run_with_tools(
             } else {
                 team.as_ref()
                     .expect("workflow tooling is active")
-                    .execute_workflow(session, call, cancel, run_child, subagents.as_ref())
+                    .execute_workflow(session, call, cancel, run_child, subagents.as_deref())
             }
         };
     let schema = options.structured_output.as_ref();
@@ -2089,8 +3393,34 @@ fn run_with_tools(
         .map_err(|error| input_error(format!("invalid workflow output schema: {error}")))?;
     let allow = |name: &str| {
         options.allow.contains(name)
+            || (discover_child_models && name == DISCOVERY_TOOL)
+            || desktop_delegation.is_some_and(|desktop| {
+                ControlTool::ALL
+                    .into_iter()
+                    .any(|tool| tool.name() == name && tool.enabled(desktop))
+            })
             || (schema.is_some() && name == crate::workflow_cli::STRUCTURED_OUTPUT)
     };
+    let control_enabled = |tool: ControlTool, desktop: &InteractiveDelegation| {
+        tool.enabled(desktop) && (!is_delegated_child || options.allow.contains(tool.name()))
+    };
+    let mut control_calls: Vec<_> = control_runtime
+        .into_iter()
+        .filter(|runtime| runtime.desktop.tools.control && program.is_none())
+        .flat_map(|runtime| {
+            ControlTool::ALL
+                .into_iter()
+                .filter(move |tool| control_enabled(*tool, runtime.desktop))
+                .map(move |tool| {
+                    (
+                        tool.definition(),
+                        move |session: &mut Session, call: &ToolCall, cancel: &Cancellation| {
+                            tool.execute(session, call, cancel, &runtime)
+                        },
+                    )
+                })
+        })
+        .collect();
     let mut submit_output = |_: &mut Session, call: &ToolCall, cancel: &Cancellation| {
         cancel.check()?;
         crate::workflow_cli::submit_structured(
@@ -2100,11 +3430,15 @@ fn run_with_tools(
             call,
         )
     };
-    let goal_settings = GoalTool::ALL
-        .iter()
-        .any(|tool| allow(tool.name()))
-        .then(|| goal_tool_settings(options.dsh_plan.as_ref()))
-        .transpose()?;
+    let goal_settings = if let Some(home) = options.interactive_provider_home.as_deref() {
+        GoalSettings::desktop_profile(home).ok().flatten()
+    } else {
+        GoalTool::ALL
+            .iter()
+            .any(|tool| allow(tool.name()))
+            .then(|| goal_tool_settings(options.dsh_plan.as_ref()))
+            .transpose()?
+    };
     let (mut todo, todo_definition) = match todo {
         Some((tool, definition)) => (Some(tool), Some(definition)),
         None => (None, None),
@@ -2140,10 +3474,31 @@ fn run_with_tools(
             .expect("skill tool is registered")
             .execute(session, call, cancel)
     };
+    let mut call_workspace_dependencies =
+        |_: &mut Session, call: &ToolCall, cancel: &Cancellation| {
+            workspace_dependencies
+                .expect("workspace dependency tool is registered")
+                .execute(call, cancel)
+        };
+    let call_office =
+        |model: &mut dyn Model, session: &mut Session, call: &ToolCall, cancel: &Cancellation| {
+            office
+                .expect("Office tools are registered")
+                .execute(model, session, call, cancel)
+        };
+    let (mut render_office, mut convert_office, mut recalculate_office) =
+        (call_office, call_office, call_office);
     let mut call_shell =
         |session: &mut Session, call: &ToolCall, mode: SandboxMode, cancel: &Cancellation| {
             shell
                 .expect("PowerShell tool is registered")
+                .execute(session, call, Some(mode), cancel)
+        };
+    let mut call_persistent_shell =
+        |session: &mut Session, call: &ToolCall, cancel: &Cancellation| {
+            let mode = session.sandbox_mode()?;
+            shell
+                .expect("persistent PowerShell tool is registered")
                 .execute(session, call, Some(mode), cancel)
         };
     let call_job_tool = |session: &mut Session, call: &ToolCall, cancel: &Cancellation| {
@@ -2156,8 +3511,10 @@ fn run_with_tools(
     let mut job_kill = call_job_tool;
     let mut mcp_calls = mcp.map(|bridge| {
         vec![
-            move |session: &mut Session, call: &ToolCall, cancel: &Cancellation| bridge
-                .execute(session, call, cancel);
+            move |model: &mut dyn Model,
+                  session: &mut Session,
+                  call: &ToolCall,
+                  cancel: &Cancellation| bridge.execute(model, session, call, cancel);
             bridge.definitions.len()
         ]
     });
@@ -2169,18 +3526,124 @@ fn run_with_tools(
         ]
     });
     let mut team_calls = team.as_ref().map(|bridge| {
-        let children = subagents.as_ref();
+        let children = subagents.as_deref();
+        let member_board = inherited_supervisor
+            .as_deref()
+            .and_then(Subagents::team_board);
         vec![
             move |session: &mut Session, call: &ToolCall, cancel: &Cancellation| {
-                if call.name == RUN_CODE {
-                    bridge.execute_program(session, call, cancel, files)
-                } else {
-                    bridge.execute(session, call, cancel, children)
+                if is_delegated_child && crate::team_cli::TEAM_TOOLS.contains(&call.name.as_str()) {
+                    let committed = session.events().last().is_some_and(|event| {
+                        event["type"] == "tool/call"
+                            && event["data"]["callId"] == call.id
+                            && event["data"]["name"] == call.name
+                    });
+                    let result =
+                        if let Some((tree, board)) = tree.zip(member_board).filter(|_| committed) {
+                            board.submit(&tree.root, session, call, cancel)?
+                        } else {
+                            crate::team_board::member_unavailable()
+                        };
+                    return crate::plugins_cli::decode_tool_reply(result, &call.name);
                 }
+                bridge.execute(session, call, cancel, children)
             };
             bridge.definitions.len()
         ]
     });
+    let invoke_program_subagent =
+        |model: &mut dyn Model, session: &mut Session, call: &ToolCall, signal: &Cancellation| {
+            if let Some(control) = ControlTool::ALL
+                .into_iter()
+                .find(|tool| tool.name() == call.name)
+            {
+                let runtime = control_runtime
+                    .as_ref()
+                    .filter(|runtime| control_enabled(control, runtime.desktop))
+                    .ok_or_else(|| input_error("subagent control is disabled in this preset"))?;
+                return control.invoke(session, call, signal, runtime);
+            }
+            let discovery = call.name == DISCOVERY_TOOL;
+            let reply = if discovery {
+                if !discover_child_models {
+                    return Err(input_error(
+                        "subagent model discovery is disabled in this preset",
+                    ));
+                }
+                child_model_policy.discover(
+                    model,
+                    call,
+                    options.interactive_provider_home.as_deref(),
+                    signal,
+                )?
+            } else {
+                delegate(model, session, call, signal)?
+            };
+            if reply.error.is_some() {
+                return Ok(Err(reply));
+            }
+            let value = if discovery {
+                reply
+                    .content
+                    .first()
+                    .and_then(|block| block["text"].as_str())
+                    .map(|text| json!(text))
+            } else {
+                reply
+                    .meta
+                    .filter(|meta| meta["kind"] == "activation" && meta["name"].is_string())
+            };
+            Ok(Ok(value.ok_or_else(|| {
+                input_error("invalid native subagent result")
+            })?))
+        };
+    let program_subagents =
+        program
+            .and(control_runtime)
+            .map(|runtime| crate::team_cli::ProgramSubagents {
+                invoke: &invoke_program_subagent,
+                children: (!is_delegated_child).then_some(runtime.children),
+                input: runtime.input,
+                inbox: runtime.inbox,
+            });
+    let program_team = subagents
+        .as_deref()
+        .filter(|children| children.team_board().is_some())
+        .map(|children| (children, None))
+        .or_else(|| {
+            tree.zip(inherited_supervisor.as_deref())
+                .filter(|(_, children)| children.team_board().is_some())
+                .map(|(tree, children)| (children, Some(tree.root.as_str())))
+        });
+    let mut call_program =
+        |model: &mut dyn Model,
+         session: &mut Session,
+         call: &ToolCall,
+         cancel: &Cancellation,
+         office_active: bool,
+         approval: Option<&mut ApprovalResponder<'_>>,
+         capture: Option<&dyn Fn(&Path)>,
+         publish: &mut dyn FnMut(Notification<'_>) -> io::Result<()>| {
+            team.as_ref()
+                .expect("registered program executor")
+                .execute_program(
+                    model,
+                    session,
+                    call,
+                    cancel,
+                    files,
+                    skills,
+                    workspace_dependencies,
+                    office.filter(|_| office_active),
+                    options.desktop_mcp.as_ref(),
+                    program_subagents,
+                    program_team,
+                    program_shell,
+                    approval,
+                    capture,
+                    publish,
+                )
+        };
     let demo_tool = Tool {
         definition: ToolDefinition {
             name: "count_chars".into(),
@@ -2221,35 +3684,78 @@ fn run_with_tools(
                 }),
         );
     }
-    if spawn_child {
+    if spawn_child && program.is_none() {
         tools.push(Tool {
-            definition: Subagents::definition(SPAWN_TOOL, continuable_children),
+            definition: Subagents::definition(
+                SPAWN_TOOL,
+                continuable_children,
+                relay_tools,
+                spawn_model_selection,
+            ),
             execute: ToolExecution::WithModel(&mut call_subagent),
         });
     }
-    if fork_child {
+    if fork_child && program.is_none() {
         tools.push(Tool {
-            definition: Subagents::definition(FORK_TOOL, continuable_children),
+            definition: Subagents::definition(FORK_TOOL, continuable_children, relay_tools, false),
             execute: ToolExecution::WithModel(&mut call_fork),
         });
     }
+    if discover_child_models && program.is_none() {
+        tools.push(Tool {
+            definition: subagent_models::discovery_definition(),
+            execute: ToolExecution::WithModel(&mut call_discover_child_models),
+        });
+    }
+    tools.extend(control_calls.iter_mut().map(|(definition, execute)| Tool {
+        definition: definition.clone(),
+        execute: ToolExecution::External(execute),
+    }));
     if let Some(definition) = todo_definition {
         tools.push(Tool {
             definition,
             execute: ToolExecution::External(&mut call_todo),
         });
     }
-    if let Some(skills) = skills {
+    if let Some(skills) = skills
+        && !options.allow.contains(RUN_CODE)
+    {
         tools.push(Tool {
             definition: skills.definition(),
             execute: ToolExecution::External(&mut call_skill),
         });
     }
+    if let Some(dependencies) = workspace_dependencies
+        && !options.allow.contains(RUN_CODE)
+    {
+        tools.push(Tool {
+            definition: dependencies.definition(),
+            execute: ToolExecution::External(&mut call_workspace_dependencies),
+        });
+    }
+    if let Some(office) = office.filter(|_| program.is_none()) {
+        for (definition, execute) in office.definitions().zip([
+            &mut render_office,
+            &mut convert_office,
+            &mut recalculate_office,
+        ]) {
+            if options.allow.contains(definition.name.as_ref()) {
+                tools.push(Tool {
+                    definition,
+                    execute: ToolExecution::WithModel(execute),
+                });
+            }
+        }
+    }
     if let Some(shell) = shell {
         if let Some(definition) = shell.definition("pwsh") {
             tools.push(Tool {
                 definition,
-                execute: ToolExecution::Shell(&mut call_shell),
+                execute: if persistent_shell {
+                    ToolExecution::External(&mut call_persistent_shell)
+                } else {
+                    ToolExecution::Shell(&mut call_shell)
+                },
             });
         }
         for (name, execute) in [
@@ -2274,7 +3780,7 @@ fn run_with_tools(
                 .zip(calls)
                 .map(|(definition, execute)| Tool {
                     definition,
-                    execute: ToolExecution::External(execute),
+                    execute: ToolExecution::WithModel(execute),
                 }),
         );
     }
@@ -2296,7 +3802,12 @@ fn run_with_tools(
             bridge
                 .definitions
                 .iter()
-                .filter(|definition| definition.name != WORKFLOW)
+                .filter(|definition| {
+                    !matches!(
+                        definition.name.as_ref(),
+                        WORKFLOW | RUN_CODE | crate::interactive_questions::ASK_TOOL
+                    )
+                })
                 .cloned()
                 .zip(calls)
                 .map(|(definition, execute)| Tool {
@@ -2304,6 +3815,17 @@ fn run_with_tools(
                     execute: ToolExecution::External(execute),
                 }),
         );
+        if let Some(definition) = bridge.definitions.iter().find(|definition| {
+            matches!(
+                definition.name.as_ref(),
+                RUN_CODE | crate::interactive_questions::ASK_TOOL
+            )
+        }) {
+            tools.push(Tool {
+                definition: definition.clone(),
+                execute: ToolExecution::Program(&mut call_program),
+            });
+        }
     }
     if let Some(definition) = workflow_definition {
         tools.push(Tool {
@@ -2315,6 +3837,15 @@ fn run_with_tools(
         tools.push(Tool {
             definition: crate::fs_search::read_image::definition(),
             execute: ToolExecution::WithModel(&mut call_read_image),
+        });
+    }
+    if let Some(maximum) = options
+        .interactive_present
+        .filter(|_| options.interactive_ptc.is_none())
+    {
+        tools.push(Tool {
+            definition: crate::present::definition(),
+            execute: ToolExecution::Present(maximum),
         });
     }
     if let Some(files) = files.filter(|_| !options.allow.contains(RUN_CODE)) {
@@ -2356,6 +3887,12 @@ fn run_with_tools(
             execute: ToolExecution::External(&mut review_plan),
         });
     }
+    if desktop_plan.is_some() && options.interactive_ptc.is_none() {
+        tools.push(Tool {
+            definition: crate::plan_cli::definition(),
+            execute: ToolExecution::PlanReview,
+        });
+    }
     if let Some(schema) = schema {
         tools.push(Tool {
             definition: crate::workflow_cli::structured_definition(schema),
@@ -2388,6 +3925,24 @@ fn run_with_tools(
             )
         })
         .transpose()?;
+    if options.interactive_ptc.is_some()
+        && let Some(bridge) = &team
+    {
+        opening = Some((bridge.instructions.join("\n\n"), None));
+    } else if options.interactive_web.is_some()
+        || options.interactive_shell.is_some()
+        || (options.interactive_provider_home.is_some() && mcp.is_some())
+    {
+        let sections = web
+            .into_iter()
+            .flat_map(|bridge| &bridge.instructions)
+            .chain(shell.into_iter().flat_map(|bridge| &bridge.instructions))
+            .chain(mcp.into_iter().flat_map(|bridge| &bridge.instructions))
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        opening = Some((sections.join("\n\n"), None));
+    }
+    let has_opening = opening.is_some();
     let mut adopt_plan_prompt = false;
     if plan_entered
         && let Some(profile) = options.dsh_plan.as_ref()
@@ -2416,7 +3971,18 @@ fn run_with_tools(
         }
         Ok(messages)
     };
-    let titles = if delegated_cancel.is_some() {
+    let titles = if let Some(home) = options.interactive_provider_home.as_deref() {
+        if crate::title_checkpoint::current_title(session.events())
+            .is_some_and(|title| title["data"]["source"]["kind"] == "user")
+        {
+            None
+        } else {
+            TitleSettings::desktop_profile(home)
+                .ok()
+                .flatten()
+                .map(|settings| desktop_titles(settings, home, options, model.provider()))
+        }
+    } else if delegated_cancel.is_some() {
         None
     } else {
         profile_titles(
@@ -2456,8 +4022,8 @@ fn run_with_tools(
     if spill.is_some() {
         agent = agent.with_tool_result_filter(&mut retain_result);
     }
-    if let Some(approval) = approval.as_mut() {
-        agent = agent.with_approval_responder(approval);
+    if has_approval {
+        agent = agent.with_approval_responder(&mut respond);
     }
     if delegated_cancel.is_some() {
         let (mut system, order) = opening.unwrap_or_default();
@@ -2465,6 +4031,12 @@ fn run_with_tools(
             system.push_str("\n\n");
         }
         system.push_str(CHILD_GUIDANCE);
+        if is_delegated_child
+            && control_runtime.is_some_and(|runtime| runtime.desktop.tools.control)
+            && options.allow.contains(SEND_TOOL)
+        {
+            system.push_str("\n\nThe root agent is named lead. Use list_agents to find collaborators and send_message to contact an agent in your tree.");
+        }
         if schema.is_some() {
             system.push_str("\n\n");
             system.push_str(crate::workflow_cli::STRUCTURED_INSTRUCTION);
@@ -2475,8 +4047,57 @@ fn run_with_tools(
     } else if options.dsh_plan.is_some() {
         agent = agent.with_profile_prompt(String::new(), None)?;
     }
+    if let Some(section) = desktop_plan {
+        if options.interactive_ptc.is_some() {
+            let instructions = team
+                .as_ref()
+                .and_then(|bridge| bridge.plan_instructions.as_ref())
+                .ok_or_else(|| {
+                    input_error("PTC plan review is unavailable in the original executor")
+                })?;
+            agent = agent.with_program_plan_prompt(instructions.join("\n\n"));
+        } else if !has_opening {
+            let current = session.latest_system_prompt()?.unwrap_or_default();
+            let baseline = crate::plan_cli::without_plan_section(current, &section)
+                .unwrap_or_else(|| current.to_owned());
+            agent = agent.with_profile_prompt(baseline, None)?;
+        }
+        agent = agent.with_plan_policy(section);
+    }
     if use_step_context {
         agent = agent.with_step_context(&mut compose);
+    }
+    if let Some(office) = office {
+        agent = agent.with_office_activation(office.activation_skills());
+        if options.interactive_ptc.is_some() {
+            let bridge = team.as_ref().expect("PTC Office worker is configured");
+            let instructions = bridge.office_instructions.as_ref().ok_or_else(|| {
+                input_error("PTC Office SDK declarations are unavailable in the original executor")
+            })?;
+            agent = agent.with_program_office_prompt(
+                instructions.join("\n\n"),
+                bridge
+                    .office_plan_instructions
+                    .as_ref()
+                    .map(|plan| plan.join("\n\n")),
+            );
+        }
+    }
+    if let Some(input) = &interactive_input {
+        agent = agent.with_interactive_input(input);
+    }
+    if let (Some(home), Some(root), Some(executable)) = (
+        &options.interactive_provider_home,
+        &options.root,
+        &options.desktop_image_runtime,
+    ) {
+        agent = agent.with_session_references(
+            crate::session_references::SessionReferences::new(root, executable, spill_store)
+                .with_desktop_profile(home),
+        );
+    }
+    if let Some((settings, runtime)) = options.workspace_changes.as_ref().zip(recording_runtime) {
+        agent = agent.with_workspace_changes(runtime, settings);
     }
     let mut checkpoint = |session: &mut Session, boundary| {
         if let Some(inbox) = child_inbox
@@ -2485,22 +4106,26 @@ fn run_with_tools(
             inbox.drain(session, matches!(boundary, TurnBoundary::Idle), signal)?;
         }
         if let Some(subagents) = &subagents {
-            subagents.checkpoint(session, boundary, signal)?;
+            subagents.checkpoint_while(session, boundary, signal, || {
+                interactive_input
+                    .as_ref()
+                    .is_none_or(|input| !input.has_pending_submission())
+            })?;
         }
-        if let Some(shell) = shell.filter(|shell| shell.has_jobs())
+        if let Some(shell) = job_shell
             && !matches!(boundary, TurnBoundary::Idle)
         {
             shell.checkpoint(session, boundary)?;
         }
         Ok(())
     };
-    if shell.is_some_and(ShellBridge::has_jobs) || subagents.is_some() || child_inbox.is_some() {
+    if job_shell.is_some() || subagents.is_some() || child_inbox.is_some() {
         agent = agent.with_turn_checkpoint(&mut checkpoint);
     }
-    if child_inbox.is_some() {
+    if child_inbox.is_some() || (delegated_cancel.is_some() && client.is_some()) {
         agent = agent.with_preserved_inbox_on_cancel();
     }
-    if delegated_cancel.is_some() {
+    if delegated_cancel.is_some() && client.is_none() {
         if child_inbox.is_some() && prompt.is_empty() {
             agent.run_queued(session, signal, &mut |_| Ok(()))?;
         } else {
@@ -2517,6 +4142,18 @@ fn run_with_tools(
             signal,
             options.json,
         );
+    }
+    if let Some(client) = client {
+        *client.outcome = Some(match client.submitted_prompt {
+            _ if client.goal_only => agent.run_armed_goal(session, signal, client.notify)?,
+            _ if client.queued_wake => agent.run_queued(session, signal, client.notify)?,
+            Some(submitted) => agent.run_submitted(session, &submitted, signal, client.notify)?,
+            None if child_inbox.is_some() && prompt.is_empty() => {
+                agent.run_queued(session, signal, client.notify)?
+            }
+            None => agent.run(session, prompt, &options.images, signal, client.notify)?,
+        });
+        return Ok(ExitCode::SUCCESS);
     }
     let mut stdout = io::stdout().lock();
     let mut notify = |notification: Notification<'_>| {
@@ -2714,6 +4351,41 @@ fn profile_titles(
         None
     };
     Ok(Some(SessionTitles::new(settings, provider)))
+}
+
+fn desktop_titles(
+    settings: TitleSettings,
+    home: &Path,
+    options: &Options,
+    provider: &str,
+) -> SessionTitles {
+    let configured = || -> io::Result<Option<SessionTitles>> {
+        let (Some(executable), Some(tasks), "deepseek-official") = (
+            options.desktop_image_runtime.as_deref(),
+            options.desktop_title_tasks.as_ref(),
+            provider,
+        ) else {
+            return Ok(None);
+        };
+        let connection = InteractiveConnection::open(home)?;
+        let Some(provider) = TitleProviderSettings::desktop_profile(home, &connection.adapter)?
+        else {
+            return Ok(None);
+        };
+        let key = connection.managed_key(provider.api_key_env())?;
+        Ok(Some(SessionTitles::desktop(
+            settings,
+            home,
+            executable,
+            provider,
+            key,
+            Arc::clone(tasks),
+        )))
+    };
+    configured()
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| SessionTitles::new(settings, None))
 }
 
 fn count_chars(_: &Path, input: &Value, cancellation: &Cancellation) -> io::Result<String> {

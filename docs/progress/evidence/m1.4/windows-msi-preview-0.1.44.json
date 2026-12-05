@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.44",
+  "artifact": "target/m1-desktop-preview/present-deliverables-0.1.44/dshr-desktop-preview-0.1.44-windows-x64.msi",
+  "sha256": "6A12863D84CC4F9C05AAF973F3995B4DF9581C4DF7C8B324DFAC4B027256B2F2",
+  "productCode": "{9A5C3F90-FB2A-7F6B-DB9C-E7E34EB12545}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-desktop-present-deliverables.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-4a982532397242c39837d226eea79820",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "16BC674955F9B6231A3F084CA5F708B982209364CA8839E0135D47BD6F8E0FE7"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-3b511d1e75b742149d7359e13182f7a9",
+    "from": "0.1.43",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "2A16416A6E485DBE7D0DF798653D9677FBD491A344C510C4DE693D1A604600C7"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Present and the original preview were tested separately with a scripted Rust Core session and headless Chrome. Native Windows file association lookup returned COM E_FAIL in this environment."
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-03",
+  "platform": "Windows x64",
+  "requirements": ["D-02", "R-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts",
+      "@deepseek-ai/dsh-tools/src/pipeline.ts",
+      "@deepseek-ai/dsh-tool-pwsh/src/index.ts",
+      "@deepseek-ai/dsh-jobs-local/src/index.ts",
+      "@deepseek-ai/dsh-tool-jobs/src/index.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_ptc_powershell_jobs_survive_desktop_turns",
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -j 2 -p dshr-desktop powershell -- --include-ignored --test-threads=3 --nocapture",
+    "observed": [
+      "The model receives only run_code. The SDK exposes the original pwsh, job_list, job_output and job_kill tools.",
+      "The original PowerShell package returns typed background results. Each persistent registration links the original job ID to its authorized subcall and root call.",
+      "A producer settlement reaches the Rust log while the owner session is idle. A neighboring session cannot list, read or stop either job.",
+      "An outer run_code deadline cancels a longer job_output wait promptly. The wait's producer remains running.",
+      "The original owner lists its live job in a later turn, reads the completed job's original output, and cancels the remaining job with its original ID."
+    ]
+  },
+  "regression": {
+    "desktopPowerShellPassed": 5,
+    "desktopPtcPassed": 8,
+    "coreDispatchHostAndSessionLogPassed": 30
+  },
+  "verificationLimits": [
+    "The model used a local loopback fixture. The locked official Desktop packages executed the commands and managed job state.",
+    "Completion notices queue for the next model request. Automatically opening a turn from idle completion remains pending.",
+    "The Windows installer has not yet been refreshed with this change."
+  ]
+}

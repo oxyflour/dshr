@@ -1,0 +1,45 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-session-title/src/index.ts",
+      "@deepseek-ai/dsh-session-title/src/normalize.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/session-actions/RenameSession.tsx",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/shortcuts.ts"
+    ]
+  },
+  "nativeWindow": {
+    "initialSelectedSession": "recent",
+    "olderTitleVisibleInSidebarAfterRestart": "兼容标题 实测",
+    "keyboard": {
+      "open": "Ctrl+Alt+G",
+      "focusMovedToTitleEditor": true,
+      "enterSaved": true,
+      "escapeDiscarded": true
+    },
+    "readBack": [
+      { "session": "older", "title": "兼容标题 实测", "seq": 7, "source": "user", "turns": 1 },
+      { "session": "recent", "title": "键盘标题检查", "seq": 7, "source": "user", "turns": 1 }
+    ]
+  },
+  "compatibilityHost": {
+    "test": "installed_session_title_renames_in_both_directions",
+    "route": "session/rename",
+    "projection": "title",
+    "normalizedWebTitle": "同一会话 的标题",
+    "nativeTitle": "原生名称 👩‍💻",
+    "nativeAndWebSequenceMatch": true,
+    "reconnectAndRestart": true,
+    "secondWorkspaceUnchanged": true,
+    "mirrorRemainedReadOnly": true,
+    "invalidBlankAndWrongSessionRejected": true
+  },
+  "testCounts": { "offlinePassed": 18, "lockedInstallationPassed": 9 }
+}

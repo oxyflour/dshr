@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.51",
+  "artifact": "target/m1-desktop-preview/standard-office-tools-0.1.51/dshr-desktop-preview-0.1.51-windows-x64.msi",
+  "sha256": "45C84F2C356A6DB05887A8BEB941569086CB283527772A1968F199812C675007",
+  "productCode": "{BC81BFB0-D313-FB43-2402-9120772B0FB8}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-standard-office-tools.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-972080750eb642ff8cbe63b9a9cea758",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "A9E5AC6F75BFB6DFAA149BBBA1B76C67267B920A209087FD68160BB27D86FF3D"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-ae9b535ae0c44f02b6c59b127d0a5fd0",
+    "from": "0.1.50",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "8EF9A85AC551C68C8B851FB3E3D57B58D1A84718797D9E9C309800D9669CC970"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The Standard Office tool workflow was tested separately against the locked official Desktop with a loopback model endpoint."
+  ]
+}

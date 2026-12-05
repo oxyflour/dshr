@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-subagent/src/manager.ts:509-525,547-558",
+      "@deepseek-ai/dsh-agent-team/src/index.ts:95-162",
+      "@deepseek-ai/dsh-agent-team/src/task-board.ts:117-240",
+      "@deepseek-ai/dsh-agent-team/src/journal.ts:44-68",
+      "@deepseek-ai/dsh-tool-agent-team/src/index.ts:94-234"
+    ]
+  },
+  "verification": {
+    "test": "installed_desktop_team_members_share_the_root_board_in_both_modes",
+    "modes": ["standard", "ptc"],
+    "desktopUnitTestsPassed": 32,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedRegressionTestsPassed": [
+      "installed_agent_team_modes_and_shared_tasks_follow_the_native_root",
+      "installed_desktop_children_message_the_root_and_wake_a_sibling_in_both_modes"
+    ],
+    "cases": [
+      "The lead creates a task. A directly spawned reviewer reads and claims it through the original tool. The root journal stores the reviewer's actual session ID and name.",
+      "A forked verifier finds the task by owner, receives the original denial for attempting an owner-only transition, receives the original stale revision error, and creates a follow-up on the same board.",
+      "The lead's waiting PTC program reads the reviewer's claim after wait_agent returns. The lead completes the task and the two children append no local task events.",
+      "All four task events reach the root session's live compatibility journal in the committed order."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked --offline -p dshr-desktop installed_desktop_team_members_share_the_root_board_in_both_modes -- --ignored --nocapture. Set DSHR_TEST_CHROME to local Chrome when running the separate original task-board regression."
+  },
+  "pending": [
+    "Visual inspection of GPUI title-bar entry and Windows installer validation for this change."
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-reference/src/client/index.ts:102-127,265-293",
+      "@deepseek-ai/dsh-client-ui-reference/src/client/locales.ts:14-31",
+      "@deepseek-ai/dsh-client-ui-input-trigger/src/client/MenuView.tsx:155-177",
+      "@deepseek-ai/dsh-api-session-controller/src/list.ts:47-58,179-194,369-371",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js (relativeTime, ReferenceIconRegular)"
+    ]
+  },
+  "fixture": "target/m1-original-child-reference",
+  "scope": "subagent-visual-parent",
+  "source": {
+    "id": "visual-reader",
+    "label": "Review the workspace navigation",
+    "capturedThroughSeq": 8,
+    "assistantText": "Workspace navigation review is complete."
+  },
+  "originalWindow": {
+    "renderer": "Locked original WebView2 client",
+    "desktopDebugExeSha256": "B46735CECC23421BBF6EDC834FC4BAA0226E9CFD9DBDCDD2CD3F92552A5B8918",
+    "sections": ["子智能体", "对话"],
+    "orderedRows": ["Review the deployment checklist", "Review the workspace navigation", "visual-history"],
+    "selection": "Mouse press and release on the second child row, followed by Enter in the original editor.",
+    "requestId": "74a47988-0e77-431c-8124-bf0190fd0040",
+    "userText": "Cite @Review the workspace navigation for audit",
+    "userSeq": 19,
+    "contextSeq": 20,
+    "screenshotSha256": {
+      "child-candidate.png": "C0E11BB4EDD8DA47AE0BDDEBD1B07A880B6F61395CA9AEA2ADC7915D0A193835",
+      "child-chip.png": "FB0AC0449F8E91218F317B485290B65A57C38721C49ED6EF20AB33F15DA81FD3",
+      "child-sent.png": "BABDF328F87FA3F2D867FFDFEBE36F3135DEBCD08561EE4BA5C24DDB48A07E60"
+    }
+  },
+  "nativeWindow": {
+    "renderer": "GPUI",
+    "desktopDebugExeSha256": "63D23979B99B00D759657EDFDBCC40FF3854D1390C4C8B709763FD9FF085D403",
+    "selection": "Down to the second child, Enter to insert, then Enter to send.",
+    "visualChecks": ["Same group and row order", "Conversation glyphs on all session rows", "Relative ages aligned on the right", "Candidate panel spans the composer"],
+    "userText": "Native @Review the workspace navigation for native readback",
+    "userSeq": 27,
+    "contextSeq": 28,
+    "screenshotSha256": {
+      "native-child-candidate.png": "0BA2BB36763D819D05D28C1B75123C4ABB578B4E02AB3D6DB332C0A236014E5C",
+      "native-child-chip.png": "5816689E9FD6447C3B30BB958FFED25993E1B614672CDA4DCA03A1C0206D02B2",
+      "native-child-sent.png": "5D73ADE3C7740C664BC4A6F8FF4AFEEC8A4DF974AE10ACFF2C4D7ABC3D2AED2D"
+    }
+  },
+  "regressions": {
+    "defaultPassed": 72,
+    "lockedDesktopPassed": 2,
+    "defaultCommand": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "lockedDesktopCommand": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --target-dir target/m1-core-check installed_reference -- --ignored --nocapture"
+  }
+}

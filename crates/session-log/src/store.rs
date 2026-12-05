@@ -90,6 +90,14 @@ impl SessionPersistence {
         })))
     }
 
+    pub fn independent(&self) -> Self {
+        Self(Arc::new(Backend {
+            root: self.0.root.clone(),
+            default_encoding: self.0.default_encoding,
+            state: Mutex::default(),
+        }))
+    }
+
     pub fn root_encoding(&self) -> io::Result<Encoding> {
         drop(self.state()?);
         Ok(Catalog::read(&self.0.root)?
@@ -169,6 +177,51 @@ impl SessionPersistence {
             "sessionId": id, "dataDir": output, "cwd": copy.header()["cwd"], "path": artifact,
             "systemHeadAdded": added, "events": copy.events().len(),
         }))
+    }
+
+    /// Check whether the destination already contains the same complete copy.
+    pub fn contains_copy(&self, source: &SessionLog) -> io::Result<bool> {
+        let id = session_id(source.header())?;
+        match self.read(id, None) {
+            Ok(existing)
+                if existing.tail() == Tail::Complete
+                    && existing.header() == source.header()
+                    && existing.events() == source.events() =>
+            {
+                Ok(true)
+            }
+            Ok(_) => Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                format!("session {id} already contains different history"),
+            )),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Publish a copied snapshot through the same lease and atomic writer as new sessions.
+    pub fn import_copy(&self, source: &SessionLog) -> io::Result<bool> {
+        drop(self.state()?);
+        if source.tail() != Tail::Complete {
+            return Err(invalid("an imported session must have a complete log"));
+        }
+        if self.contains_copy(source)? {
+            return Ok(false);
+        }
+        let encoding = self.root_encoding()?;
+        match V4SessionWriter::create(&self.0.root, encoding, source.header(), source.events()) {
+            Ok(writer) => {
+                drop(writer);
+                Ok(true)
+            }
+            Err(error)
+                if error.kind() == io::ErrorKind::AlreadyExists
+                    && self.contains_copy(source)? =>
+            {
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     fn read_stored(&self, id: &str, expected: Option<&Value>) -> io::Result<Arc<SessionLog>> {

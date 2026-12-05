@@ -23,6 +23,24 @@ impl UpstreamAttachments {
         provider: &Value,
     ) -> io::Result<(Self, Value)> {
         let executor = Executor::open_source(SOURCE, installation, Duration::from_secs(60)).await?;
+        Self::open_store(executor, store, provider).await
+    }
+
+    pub async fn open_desktop(
+        executable: &Path,
+        store: &Value,
+        provider: &Value,
+    ) -> io::Result<(Self, Value)> {
+        let executor =
+            Executor::open_desktop_source(SOURCE, executable, Duration::from_secs(60)).await?;
+        Self::open_store(executor, store, provider).await
+    }
+
+    async fn open_store(
+        executor: Executor,
+        store: &Value,
+        provider: &Value,
+    ) -> io::Result<(Self, Value)> {
         let settings = json!({"store": store, "provider": provider});
         let limits = match executor.request("attachments/open", settings).await {
             Ok(limits) => limits,
@@ -40,6 +58,29 @@ impl UpstreamAttachments {
             .request_payload("attachments/save", json!(paths), None)
             .await?;
         serde_json::from_value(result).map_err(io::Error::from)
+    }
+
+    pub async fn stage(
+        &self,
+        path: &Path,
+        checkpoint: impl FnMut() -> io::Result<()> + Send,
+    ) -> io::Result<Value> {
+        let mut checkpoint = checkpoint;
+        self.executor
+            .request_payload(
+                "attachments/stage",
+                json!({"path": path}),
+                Some(&mut |operation, _| {
+                    if operation != "attachments/checkpoint" {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "invalid attachment worker callback",
+                        ));
+                    }
+                    checkpoint().map(|()| Value::Null)
+                }),
+            )
+            .await
     }
 
     pub async fn save_image(

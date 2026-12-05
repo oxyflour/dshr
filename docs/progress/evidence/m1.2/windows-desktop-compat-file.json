@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/service.ts",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/UserContent.tsx",
+      "@deepseek-ai/dsh-client-file-upload/src/http-route.ts",
+      "@deepseek-ai/dsh-client-file-upload/src/index.ts",
+      "@deepseek-ai/dsh-attachment/src/index.ts",
+      "@deepseek-ai/dsh-attachment-local/src/file-store.ts",
+      "@deepseek-ai/dsh-llm/src/content.ts"
+    ]
+  },
+  "windows": {
+    "session": "official-file",
+    "fixture": "isolated DSHR home, generated UTF-8 file, scripted model reply",
+    "file": {
+      "name": "fixture-notes.txt",
+      "bytes": 57,
+      "sha256": "8d719140176b333f00fb80a1afe0f0c9b6e31c1a51c36b3436b6ee1c05bd689a"
+    },
+    "selectedUsingOriginalFilePicker": true,
+    "readyDraftCardShown": true,
+    "sentWithoutText": true,
+    "shownInBothWindows": true,
+    "shownInBothWindowsAfterDesktopRestart": true,
+    "cliReadBack": {
+      "logVersion": 4,
+      "userFileMessages": 1,
+      "userFileSeq": 11,
+      "assistantSeq": 12,
+      "completedTurnEndSeq": 14,
+      "sourceAndStoredFileHashesMatchDurableReference": true
+    }
+  },
+  "tests": {
+    "offlinePassed": 19,
+    "lockedDesktopTestsPassed": 16,
+    "lockedInstallation": "installed_session_file_upload_can_be_read_only_by_its_session",
+    "modelFixture": "DeepSeek API Key configuration pointing to a loopback Messages endpoint",
+    "coverage": [
+      "raw upload persists a file verbatim and strips the client directory from its display name",
+      "same request ID accepted twice with one durable file message on reopening",
+      "first provider request contains the read-only file handle and omits file contents",
+      "read under the read-only session preset returns the stored text to the provider",
+      "a staged sibling filename sharing the same digest is denied because the session never submitted it"
+    ]
+  }
+}

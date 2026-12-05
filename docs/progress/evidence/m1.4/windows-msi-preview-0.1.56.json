@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.56",
+  "artifact": "target/m1-desktop-preview/native-code-highlighting-0.1.56/dshr-desktop-preview-0.1.56-windows-x64.msi",
+  "sha256": "C1EF18B3C17273A7B83B95B180F7BAA35F93297FE57E76412EE08D0F87953252",
+  "productCode": "{5D4D6494-7E3C-8324-CFD1-1AA328BCC081}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-native-code-highlighting.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-af443314b4414c30b8486cea2a080fe2",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "B2C964BA9386F52E96E49253B157EA13EC6D99AEEC12005ED36EC343FAAB04A9"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-fdf73bdac2b841cfac93ef93af491f86",
+    "from": "0.1.55",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "9459F29E38BEAA9C68A4D9EBD223709B9E7CA93709E8CF8DB749F814EC30E1A8"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Syntax highlighting was tested separately against the locked official runtime."
+  ]
+}

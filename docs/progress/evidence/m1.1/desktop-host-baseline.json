@@ -1,0 +1,31 @@
+{
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    }
+  },
+  "bundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app"
+  ],
+  "indexStatus": 200,
+  "webIndexServed": true,
+  "shutdownComplete": true,
+  "exitCode": 0
+}

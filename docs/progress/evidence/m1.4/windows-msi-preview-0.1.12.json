@@ -1,0 +1,32 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.12",
+  "artifact": "target/m1-desktop-preview/markdown-0.1.12/dshr-desktop-preview-0.1.12-windows-x64.msi",
+  "sha256": "DA4514197CC0BE6BCA4AB63A23EDE533EDF5039C458E1BD30360E43A4A5D2990",
+  "productCode": "{D2B0AEB9-A3F1-40DB-E3E0-C4346AD19B12}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-9742910a5d074584abe9a691ff127b80",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpened": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "A3406ED2914607B0AED3A1849D8C2AEBD23C196AAB97D04C4461A0DB25F9CE65"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-21699ff47d064add9ebc4e1ea0222d77",
+    "from": "0.1.11",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpened": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "16C76563EEA4FA76434814202AEBC012F162734B60120114D4E49DF38F66654B"
+  }
+}

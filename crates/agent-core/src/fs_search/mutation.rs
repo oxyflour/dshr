@@ -1,6 +1,8 @@
 mod diff;
 mod windows;
 
+pub use diff::{FileDiffLine, chat_file_diff};
+
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
@@ -93,7 +95,7 @@ pub(super) fn execute(
         Ok(target) => target,
         Err(failure) => return Ok(failure.reply()),
     };
-    Ok(apply(directory, &target, name, &args, cancellation, observations, |receipt| {
+    Ok(apply(directory, &target, name, &args, cancellation, observations, None, |receipt| {
         let path = &receipt.path;
         let hunks = match &receipt.before {
             Some(before) => diff::hunks(path, before, &receipt.after, cancellation)?,
@@ -291,7 +293,12 @@ impl<'a> Access<'a> {
         self.denial.take()
     }
 
-    pub(super) fn respond(&mut self, operation: &str, args: Value) -> io::Result<Value> {
+    pub(super) fn respond(
+        &mut self,
+        operation: &str,
+        args: Value,
+        capture: Option<&dyn Fn(&Path)>,
+    ) -> io::Result<Value> {
         self.cancellation.check()?;
         match operation {
             "fs/open" if !self.resolved => {
@@ -321,6 +328,7 @@ impl<'a> Access<'a> {
                     &self.arguments,
                     self.cancellation,
                     self.observations,
+                    capture,
                     Ok,
                 );
                 match result {
@@ -421,6 +429,7 @@ fn apply<T>(
     args: &Value,
     cancellation: &Cancellation,
     observations: Option<&FileObservations>,
+    capture: Option<&dyn Fn(&Path)>,
     finish: impl FnOnce(Mutation) -> io::Result<T>,
 ) -> io::Result<Result<T, FsFailure>> {
     let write = name == "write";
@@ -572,6 +581,12 @@ fn apply<T>(
     let Some(canonical) = destination.to_str() else {
         return Ok(Err(denied(display, "path must be Unicode")));
     };
+    if target.root == directory.workspace_root()
+        && let Some(capture) = capture
+    {
+        cancellation.check()?;
+        capture(&destination);
+    }
 
     let staged = if observations.is_some() {
         parent.stage_with_version()

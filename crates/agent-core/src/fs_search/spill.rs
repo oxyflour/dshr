@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use dshr_agent_core::{SPILL_READ_HINT, Session, win_file};
 use dshr_plugin_host::profile::ProfilePlan;
 use serde::Serialize;
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ,
@@ -20,7 +21,7 @@ pub(super) const RETRIEVAL_HINT: &str = "Use grep with this exact path to search
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct SpillRef {
+pub(crate) struct SpillRef {
     pub(super) locator: String,
     bytes: usize,
     retrieval_hint: &'static str,
@@ -89,6 +90,22 @@ impl SpillStore {
         content: &str,
     ) -> io::Result<String> {
         self.save_file(owner, &tool_filename(tool), content)
+    }
+
+    pub(crate) fn save_session_reference(
+        &self,
+        owner: &str,
+        filename: &str,
+        content: &str,
+    ) -> io::Result<SpillRef> {
+        if !reference_filename(filename) {
+            return Err(invalid("invalid session reference snapshot filename"));
+        }
+        Ok(SpillRef {
+            locator: self.save_file(owner, filename, content)?,
+            bytes: content.len(),
+            retrieval_hint: SPILL_READ_HINT,
+        })
     }
 
     fn save_file(&self, owner: &str, suffix: &str, content: &str) -> io::Result<String> {
@@ -171,6 +188,11 @@ fn published_locator(session: &Session, path: &Path) -> bool {
     if nonce.len() != 12 || !nonce.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return false;
     }
+    if reference_filename(suffix) {
+        return session.events().iter().rev().any(|event| {
+            event["type"] == "user/message" && published_reference(event, suffix, locator)
+        });
+    }
     let locator = format!("{locator}. ");
     let events = session.events();
     events.iter().rev().any(|event| {
@@ -225,6 +247,44 @@ fn published_locator(session: &Session, path: &Path) -> bool {
                                     .and_then(|hint| hint.strip_suffix(')'))
                                     == Some(SPILL_READ_HINT)
                         })
+            })
+    })
+}
+
+fn reference_filename(name: &str) -> bool {
+    matches!(
+        name,
+        "session-reference-1.txt" | "session-reference-2.txt" | "session-reference-3.txt"
+    )
+}
+
+fn published_reference(event: &Value, filename: &str, locator: &str) -> bool {
+    let source = &event["data"]["source"];
+    if source["kind"] != "session-reference" || source["form"] != "recall" || source["version"] != 1
+    {
+        return false;
+    }
+    let Some(omissions) = event["data"]["content"][0]["text"]
+        .as_str()
+        .and_then(|text| text.split_once("\n</referenced-sessions>\n\n## Reference omissions\n\n"))
+        .and_then(|(_, footer)| footer.split_once('\n'))
+        .and_then(|(_, json)| serde_json::from_str::<Vec<Value>>(json).ok())
+    else {
+        return false;
+    };
+    let Some(references) = source["references"].as_array() else {
+        return false;
+    };
+    references.iter().enumerate().any(|(index, reference)| {
+        reference["truncated"] == true
+            && filename == format!("session-reference-{}.txt", index + 1)
+            && omissions.iter().any(|omission| {
+                omission["sessionId"] == reference["sessionId"]
+                    && omission["capturedThroughSeq"] == reference["capturedThroughSeq"]
+                    && omission["omittedBytes"] == reference["omittedBytes"]
+                    && omission["omittedMessages"] == reference["omittedMessages"]
+                    && omission["fullSnapshot"]["status"] == "saved"
+                    && omission["fullSnapshot"]["locator"] == locator
             })
     })
 }

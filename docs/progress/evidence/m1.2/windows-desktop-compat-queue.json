@@ -1,0 +1,44 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-api-session-controller/src/index.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/types.ts",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/queue/QueueDock.tsx"
+    ]
+  },
+  "windows": {
+    "session": "official-queue",
+    "fixture": "scripted model and isolated DSHR home",
+    "queueRowsAfterStop": 4,
+    "queueRowsAfterOriginalRemoveButton": 3,
+    "completionVisibleInBothWindows": ["Follow-up reply from Rust.", "Edited queue reply from Rust.", "Fresh prompt reply from Rust."],
+    "cliReadBack": {
+      "logVersion": 4,
+      "edit": { "beforeSeq": 61, "editSeq": 62, "admittedSeq": 82, "turn": 8, "step": 1, "sameMessageId": true, "sameRequestId": true },
+      "remove": { "beforeSeq": 58, "removeSeq": 63, "spliceOutcome": "canceled", "admitted": false },
+      "steer": { "beforeSeq": 60, "removeSeq": 70, "nextStepSeq": 71, "admittedSeq": 75, "turn": 7, "step": 2, "sameMessageId": true, "sameRequestId": true },
+      "completedTurnEndSeqs": [78, 85, 92]
+    }
+  },
+  "tests": {
+    "offlinePassed": 19,
+    "lockedSessionTestsPassed": 4,
+    "core": "interactive_input_queues_new_turns_and_steers_next_steps",
+    "lockedInstallation": "installed_session_queue_actions_update_the_selected_rust_log",
+    "coverage": [
+      "durable acknowledgement after a Core checkpoint",
+      "selected-session scope and distinct stale-item and unavailable-steering errors",
+      "validation of non-text and whitespace-only edits",
+      "multiple text blocks and original source metadata preserved",
+      "edited and removed rows reflected in the official inbox projection"
+    ]
+  }
+}

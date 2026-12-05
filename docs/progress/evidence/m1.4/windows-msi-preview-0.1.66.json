@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.66",
+  "artifact": "target/m1-desktop-preview/team-members-0.1.66/dshr-desktop-preview-0.1.66-windows-x64.msi",
+  "sha256": "9696C8319F2ED8ABB216789FB6DD67174A458EF054B80EB7A0324C0CDCA3442F",
+  "productCode": "{5AA8CEAC-C8A8-16D4-8589-4B631FD08727}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": ["../m1.3/windows-desktop-team-members.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-202f79ddccca4330a811336cdb96a12c",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "officialPermissionBridge": "target/m1-desktop-preview/verify-202f79ddccca4330a811336cdb96a12c/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "45DE81F64781AE845B2A7C46052528142DC25EEFC2E7460308CB2C067C5D6759"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-bd0af321dd4b4e368fd400245bb849f5",
+    "from": "0.1.65",
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "officialPermissionBridge": "target/m1-desktop-preview/verify-bd0af321dd4b4e368fd400245bb849f5/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "E3F079A5199A8A4F9E3B333E4510AD364E7F0CB38D8A4F4AC26893CBFDDA7B7A"
+  },
+  "officialPermissionBridge": {
+    "test": "tools/m1.1/desktop-host-baseline.mjs --bridge from tools/m1.4/verify-windows-preview.ps1 -OfficialDesktop",
+    "officialWebIndexStatus": 200,
+    "installedExecutablesConfirmedNativeWriteAndFollow": true,
+    "originalHostSessionCopyUnchanged": true,
+    "controlReconnectRestoredPersistedPermission": true,
+    "unauthenticatedStatus": 401,
+    "differentSessionRefused": "gateway/arguments-invalid",
+    "unsupportedPresetRefused": "gateway/invocation-unavailable",
+    "disabledReleaseBinaryProbeRefusedCommandAndKeptNativeLog": true
+  },
+  "windowObservation": {
+    "fixture": "target/m1-desktop-preview/verify-2c38da44f7014f3e964e34f463b6c14d",
+    "installedGpuiWindowTitle": "DSHR",
+    "capture": "black",
+    "getCursorPos": "0x80070005",
+    "isolatedWindowProcessStoppedForCleanup": true
+  },
+  "verificationLimits": [
+    "The permission bridge uses the installed binaries and original Host over local RPC. It does not operate the GPUI window.",
+    "The isolated installed executable created a Windows window. Capture and input did not support a visual check or a normal close and reopen.",
+    "The Team tools and task-board interactions were verified separately against this source."
+  ]
+}

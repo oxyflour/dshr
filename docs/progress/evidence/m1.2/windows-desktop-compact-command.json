@@ -1,0 +1,46 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-client-ui-commands": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-command-compact": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-compaction-basic": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-command-compact/src/index.ts",
+      "@deepseek-ai/dsh-commands/src/builtin.ts",
+      "@deepseek-ai/dsh-client-ui-commands/src/client/service.ts",
+      "@deepseek-ai/dsh-client-ui-commands/src/client/presentation.ts",
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+      "@deepseek-ai/dsh-web-app/presets/minimal.patch.yml"
+    ]
+  },
+  "integration": {
+    "test": "installed_compact_command_uses_native_history_and_managed_model",
+    "standardDescriptorMatchesOriginal": true,
+    "standardAndMinimalCompactionPoliciesAvailable": true,
+    "requestsRequireAuthentication": true,
+    "argumentsAndAttachmentsRejectedBeforeModelRequest": true,
+    "emptyHistorySettledWithoutRequest": true,
+    "summaryUsesDesktopManagedConnection": true,
+    "latestPromptExcludedFromSummaryAndRetained": true,
+    "resultReferencesDurableSummary": true,
+    "commandResultsRecoverFromSessionLog": true,
+    "compactEventOrder": ["command/run", "compaction/start", "compaction/summary", "user/message", "compaction/end", "command/done"]
+  },
+  "regression": {
+    "slash_query_matches_aliases_and_keeps_command_arguments": "passed",
+    "interactive_input_queues_new_turns_and_steers_next_steps": "passed, records a busy command during a regular turn without starting compaction",
+    "desktopTestsPassed": 38,
+    "coreAndSessionLogTestsPassed": 23
+  },
+  "verificationLimits": [
+    "The locked Desktop raw routes were exercised with a local DeepSeek-compatible fixture endpoint.",
+    "Installed GPUI pointer and keyboard interaction, visual comparison, and the other command menu contributions remain open."
+  ]
+}

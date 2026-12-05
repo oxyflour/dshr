@@ -1,0 +1,42 @@
+use std::{io, path::Path, time::Duration};
+
+use serde_json::{Value, json};
+
+use crate::ToolWorker;
+
+pub async fn execute_workspace_dependency_tool(
+    desktop: &Path,
+    source: &Path,
+    root: &Path,
+    schema: &Value,
+    call_id: &str,
+    arguments: &str,
+) -> io::Result<Value> {
+    let worker = ToolWorker::for_desktop(desktop, Duration::from_secs(180))?;
+    let result = async {
+        let executor = worker.connect().await?;
+        executor
+            .request(
+                "workspace-dependencies/execute",
+                json!({
+                    "config": {"source": source, "root": root},
+                    "schema": schema,
+                    "callId": call_id,
+                    "arguments": arguments,
+                }),
+            )
+            .await
+    }
+    .await;
+    worker.shutdown().await;
+    let mut result = result?;
+    if result["callId"] != call_id {
+        return Err(io::Error::other(
+            "workspace dependency result has a different call ID",
+        ));
+    }
+    result
+        .as_object_mut()
+        .and_then(|object| object.remove("result"))
+        .ok_or_else(|| io::Error::other("missing workspace dependency result"))
+}

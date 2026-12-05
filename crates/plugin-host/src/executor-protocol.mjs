@@ -23,7 +23,11 @@ function decodeFrame(line) {
   }
 }
 
-async function serveExecutor(handle, close) {
+async function serveExecutor(handle, close, lane = () => 'default') {
+  if (process.env.DSHR_IPC_MUX === '1') {
+    delete process.env.DSHR_IPC_MUX;
+    return serveMultiplexed(handle, close, lane);
+  }
   const protocol = 1;
   const input = frames(process.stdin);
   let requestParts = [];

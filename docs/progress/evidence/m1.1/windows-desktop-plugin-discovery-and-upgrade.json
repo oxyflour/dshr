@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "bundledPnpmVersion": "11.28.5",
+    "packages": [
+      "@deepseek-ai/dsh-plugin-manager",
+      "@deepseek-ai/dsh-client-ui-plugin-manager",
+      "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+      "@deepseek-ai/dsh-plugin-market",
+      "@deepseek-ai/dsh-client-ui-plugin-market"
+    ]
+  },
+  "fixture": {
+    "bundle": "dshr-fixture-bundle",
+    "registryAndMarket": "IPv4 loopback only",
+    "profile": "isolated DSHR Desktop profile",
+    "hostStarts": 5,
+    "test": "installed_plugin_bundle_lifecycle_uses_the_official_manager"
+  },
+  "discovery": {
+    "indexFormat": 1,
+    "searchMatches": 1,
+    "selectedRegistryVersion": "1.0.0",
+    "defaultVersion": "2.0.0",
+    "statuses": ["not-installed", "update-available", "installed", "not-installed"],
+    "invalidIndexError": "plugin-market/invalid-index",
+    "indexSourcesPersisted": true,
+    "indexSourcesCleared": true
+  },
+  "lifecycle": {
+    "installDisabled": "1.0.0",
+    "enable": "1.0.0",
+    "upgrade": { "from": "1.0.0", "to": "2.0.0", "application": "applied" },
+    "rejectedUpgrade": { "from": "2.0.0", "to": "3.0.0", "application": "failed", "restored": "2.0.0" },
+    "removeApplied": true,
+    "afterRestart": "absent from manager, Host and Web Client lists",
+    "absentFromProfileManifestAndModules": true,
+    "everyOpenHadMatchingDisposal": true,
+    "verifiedWebAssetVersions": ["1.0.0", "2.0.0"],
+    "registryTarballsRequested": ["1.0.0", "2.0.0", "3.0.0"]
+  },
+  "verification": {
+    "offlinePassed": 18,
+    "lockedInstallationSuitePassed": 8,
+    "latestExpandedLifecycleMs": 51930,
+    "headlessFixtureRegistrySmokePassed": true,
+    "controlsExercisedThroughAuthenticatedRpc": true
+  }
+}

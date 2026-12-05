@@ -1,0 +1,47 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-api-gateway": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-user-questions": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-ask-user": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-user-questions": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+      "@deepseek-ai/dsh-tool-ask-user/src/index.ts",
+      "@deepseek-ai/dsh-tool-ask-user/src/timed.ts",
+      "@deepseek-ai/dsh-user-questions/src/index.ts",
+      "@deepseek-ai/dsh-user-questions/src/projection.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/QuestionComposer.tsx"
+    ]
+  },
+  "test": {
+    "names": [
+      "installed_questions_use_the_original_answer_stream_in_both_executors",
+      "installed_timed_questions_accept_a_late_reply_after_reopen"
+    ],
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop questions_ -- --include-ignored --nocapture --test-threads=2",
+    "checks": [
+      "The locked standard and PTC presets resolve to the original blocking tool",
+      "The official remote event carries the original questions, choices, explanations and multi-select marker in the selected session",
+      "An authenticated multi-select answer, Chinese custom text and a skipped item reach the model using both executors",
+      "A timed tool call becomes continued and appears in the official projection after reopening the compatibility Host",
+      "The answer endpoint rejects an unauthenticated request and a foreign session",
+      "One late reply is queued in Rust. A repeat is rejected and the next model request receives the original question, call ID and structured reply"
+    ]
+  },
+  "desktopTestsPassed": 55,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "The live test uses the installed official runtime and a loopback model. The timed test selects the original one-second mode in the resolved preset fixture.",
+    "Installed GUI click interaction and screenshot comparison, the original remote foreground countdown, and preserving an unsent draft across timeout remain open."
+  ]
+}

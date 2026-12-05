@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.68",
+  "artifact": "target/m1-desktop-preview/turn-navigation-0.1.68/dshr-desktop-preview-0.1.68-windows-x64.msi",
+  "sha256": "D8F56AA1BE7D59EE55371813631B1B7A64FA51EEC5D4B9BA376928EB93DFCF83",
+  "bytes": 29622272,
+  "productCode": "{442C3491-0139-CFFD-FC81-3F2597B32021}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": [
+    "../m1.3/windows-desktop-open-in-app.json",
+    "../m1.3/windows-desktop-session-statistics.json",
+    "../m1.3/windows-desktop-turn-navigation.json"
+  ],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-557517423107465f9a447579a82c26c5",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopLaunches": [
+      {"phase":"first-launch","version":"0.1.68","windowTitle":"DSHR","windowReadyMs":769,"exitCode":0},
+      {"phase":"reopen","version":"0.1.68","windowTitle":"DSHR","windowReadyMs":633,"exitCode":0}
+    ],
+    "reopenedSessionThroughInstalledCli": true,
+    "officialPermissionBridge": "target/m1-desktop-preview/verify-557517423107465f9a447579a82c26c5/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "88DE6D73B79B917C27B6DE59B79B38F9A8C4A4440F1F6384448424D12D11766A"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-916bf587719f46ea86d1e7e232ee2b2d",
+    "from": "0.1.67",
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopLaunches": [
+      {"phase":"first-launch","version":"0.1.67","windowTitle":"DSHR","windowReadyMs":742,"exitCode":0},
+      {"phase":"reopen","version":"0.1.68","windowTitle":"DSHR","windowReadyMs":581,"exitCode":0}
+    ],
+    "reopenedSessionThroughInstalledCli": true,
+    "officialPermissionBridge": "target/m1-desktop-preview/verify-916bf587719f46ea86d1e7e232ee2b2d/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "70FCBEF797DA9E8E12C69A589A7A6817AD0C1C12A784FFCF54F0871A4FB8A939"
+  },
+  "cleanup": {"remainingRelatedProducts":0,"startMenuShortcutPresent":false},
+  "verificationLimits": [
+    "The desktop launch probe ran the regular installed GPUI executable. It observed a responsive OS window and requested a normal window close. This timing covers window readiness on this host, before any feature-specific visual verification.",
+    "The verification script reopened the saved session through the installed CLI. Installed GPUI clicks, visual checks and the same-machine DSH performance comparison remain pending."
+  ],
+  "reproduce": "Run tools/m1.4/verify-windows-preview.ps1 with -ProbeDesktop, -OfficialDesktop and -Installer. For the upgrade run, pass 0.1.67 as -Installer and 0.1.68 as -UpgradeInstaller."
+}

@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "libreOfficeKitVersion": "0.2.3",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml:128-131",
+      "@deepseek-ai/dsh-tool-office/src/index.ts:38-59,84-218,225-281,299-369,390-425",
+      "@deepseek-ai/dsh-tool-office/src/formats.ts:15-33",
+      "@deepseek-ai/dsh-tool-office/src/content.ts:68-105",
+      "@deepseek-ai/dsh-office-kit/src/index.ts:146-174,199-248",
+      "@deepseek-ai/dsh-office-kit/src/outputs.ts:54-59,127-149"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_standard_office_tools_follow_the_skill_activation_boundary",
+      "installed_office_documents_use_the_original_workspace_preview",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+      "installed_skill_catalog_and_invocation_use_the_selected_preset",
+      "installed_workspace_dependencies_prepare_office_runtime_for_standard_and_ptc"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked --offline -p dshr-desktop installed_standard_office_tools_follow_the_skill_activation_boundary -- --ignored --test-threads=1.",
+    "cases": [
+      "A loopback version of the Desktop-managed model route captured the actual request tool lists. The first request omitted Office tools. An injected Office call before the skill and a second call in the same step as the successful skill load both received TOOL_NOT_FOUND. The next request contained all three original Office schemas. A new Rust turn in the same session kept the admitted definitions.",
+      "The original tools and packaged Windows LibreOffice Kit produced a PDF from a DOCX with a Unicode filename. The recalculated XLSX contained the expected cached formula value of 3 as read by bundled openpyxl. Rust rejected a valid source file referenced from outside the workspace.",
+      "The original render tool made a page image and Rust saved a content-addressed image reference. The same configured model route received an image block with base64 bytes in its next model request."
+    ]
+  },
+  "verificationLimits": [
+    "The test copies the temporary outputs while the first Rust turn is open. The current output owner is a turn-scoped Office worker. Temporary output lifetime across turns and model-driven PowerShell copying require dedicated coverage.",
+    "The model-facing Office program binding in the PTC preset and visible GPUI/WebView2 results remain open."
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "requirements": ["D-01", "D-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "desktopBuildEvidence": "../m1.4/windows-msi-preview-0.1.32.json",
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/Rows.tsx",
+      "@deepseek-ai/dsh-client-ui-session/src/client/index.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/client/sessions/manager.ts",
+      "@deepseek-ai/dsh-client-ui-approval/src/client/index.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_desktop_switches_between_live_manual_sessions",
+    "command": "Set DSHR_DESKTOP_DSH to the locked official Desktop executable and DSHR_TEST_BACKGROUND_DESKTOP to the absolute DSHR desktop executable path. Run cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_desktop_switches_between_live_manual_sessions -- --include-ignored --nocapture.",
+    "actions": [
+      "In workspace-first, send Start the first live manual session. Wait for the first streaming text, with the turn still running.",
+      "Select workspace-second and send Start the second manual session. When its streaming text appears, return to workspace-first while both turns are running and create the printed finish-second-offscreen gate.",
+      "Return to workspace-second after the test reports settlement and verify the restored history. Release the printed manual-stream gate there, then return to workspace-first.",
+      "Verify the complete response and the pending write in both the native view and 会话插件. Stop the first turn in GPUI, observe the official card withdraw, and close the isolated windows."
+    ],
+    "passed": true,
+    "verifiedByLog": [
+      "The second workspace contacted the local model while the first response was still open and received no first-session context.",
+      "The second turn committed completion while the first workspace was selected and its first stream remained open.",
+      "The first turn committed the original prefix followed by the later suffix. Its write call had one cancelled decision. The first turn ended as aborted, the fixture file was absent, and the second session retained its completed outcome."
+    ]
+  },
+  "windows": {
+    "testedOnThePackaged0_1_32DesktopExecutable": true,
+    "bothWorkspacesWereSelectableDuringStreaming": true,
+    "secondCompletedOffscreenAndRestoredCommittedHistory": true,
+    "approvalCreatedOffscreenRestoredInNativeAndOfficialWindows": true,
+    "nativeStopWithdrewTheOriginalCard": true,
+    "independentCandidateRunPreservedUnsentDraftAndAnAlreadyVisibleApprovalAcrossAnotherSwitch": true
+  },
+  "regression": {
+    "defaultDesktopTestsPassed": 17,
+    "lockedDesktopCasesPassed": [
+      "installed_session_assistant_stream_reconnects_and_settles_once",
+      "installed_session_approval_reconnects_and_accepts_one_live_decision",
+      "installed_session_queue_actions_update_the_selected_rust_log",
+      "installed_questions_use_the_original_answer_stream_in_both_executors",
+      "installed_plan_command_reviews_and_updates_the_next_model_step",
+      "installed_powershell_job_wakes_its_idle_owner"
+    ]
+  },
+  "verificationLimits": [
+    "The live navigation case exercised file approval and text drafts. Queue editing, plan review, and timed questions were not operated while switching in this window case.",
+    "The original stopped transcript still displayed 已写入文件 in its summary. The approval outcome and absence of the destination file confirmed cancellation."
+  ]
+}

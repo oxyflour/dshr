@@ -1,0 +1,54 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-goal": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-goal-round-driver": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-goal": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-goal": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-goal/lib/typert.host.js",
+      "@deepseek-ai/dsh-goal/src/index.ts",
+      "@deepseek-ai/dsh-goal-round-driver/src/index.ts",
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+      "@deepseek-ai/dsh-client-ui-goal/src/client/GoalBar.tsx",
+      "@deepseek-ai/dsh-client-ui-goal/src/client/activation-source.ts"
+    ]
+  },
+  "integration": {
+    "test": "installed_goal_card_controls_the_native_round_driver",
+    "originalStandardRegisteredAllGoalTools": true,
+    "originalMinimalRegisteredNoGoalTools": true,
+    "unauthenticatedAndUnrelatedSessionRejected": true,
+    "driverUsedScriptedModels": true,
+    "originalCreateStartedFirstRustGoalRound": true,
+    "pauseFromOriginalRouteAbortedLiveRound": true,
+    "staleRevisionRejectedWithoutMutation": true,
+    "editedPausedGoalResumedAtNextRound": true,
+    "configuredLimitBlockedAtRoundTwo": true,
+    "originalProjectionReadRustGoal": true,
+    "reopenRetainedGoalDisarmed": true,
+    "completeAndClearWroteDurableHistory": true
+  },
+  "releaseCliSmoke": {
+    "fixture": "target/m1-goal-cli-531a6d64d1c04c93b1d499211bd43905",
+    "scriptedTool": "create_goal",
+    "operations": ["create", "block"],
+    "rounds": [1]
+  },
+  "regression": {
+    "offlinePassed": 26,
+    "lockedDesktopPassed": 32
+  },
+  "remainingCoverage": [
+    "Desktop slash command and goal attachment input",
+    "interactive installed-window visual and input checks",
+    "original event timing during a blocked model or tool call"
+  ]
+}

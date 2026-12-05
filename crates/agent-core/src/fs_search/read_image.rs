@@ -117,7 +117,7 @@ pub(crate) fn execute(
             .reply());
         }
     };
-    let target = match read::open(&directory, session, None, path) {
+    let target = match read::open(&directory, session, read::Sources::default(), path, cancel) {
         Ok(target) => target,
         Err(failure) => return Ok(failure.reply()),
     };

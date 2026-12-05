@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-mcp-manager/src/index.ts:193-199,265-276,313-338,457-522,575-602",
+      "@deepseek-ai/dsh-mcp-client/src/tools.ts:77-96,126-187,250-289",
+      "@deepseek-ai/dsh-mcp-client/src/server-context.ts:29-37",
+      "@deepseek-ai/dsh-tools/src/index.ts:239-255,299-317,369-376",
+      "@deepseek-ai/dsh-session-checkpoint-policy/src/index.ts:52-75",
+      "@deepseek-ai/dsh-session/src/index.ts:1311-1375,1422-1457"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestPassed": "installed_mcp_manager_tools_run_in_the_native_standard_turn",
+    "officialRegressionTestsPassed": [
+      "installed_blank_agent_preset_selection_and_default_lock_with_first_turn",
+      "installed_model_settings_supply_and_remove_the_native_api_key",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked official Desktop executable and ensure node is on PATH. Run cargo test --locked --offline -p dshr-desktop installed_mcp_manager_tools_run_in_the_native_standard_turn -- --ignored --nocapture.",
+    "cases": [
+      "The original settings API enabled a harmless stdio server in a temporary DSHR Desktop profile.",
+      "The standard preset catalog returned the upstream function name, integer argument schema, and server instructions.",
+      "The native root turn dispatched through the original executor and committed the text result in the Rust session, both with the settings Host open and after that Host closed.",
+      "The original settings API disabled the server. A stale execution using the original tool generation was rejected.",
+      "After disable and after Host restart, a scripted attempt received TOOL_NOT_FOUND and no arithmetic result."
+    ]
+  },
+  "pending": [
+    "Visible settings and tool-card comparison",
+    "PTC, delegated scopes, native handling of MCP image results and resource operations",
+    "Desktop Streamable HTTP, authenticated server setup, and interactive probe and restart"
+  ]
+}

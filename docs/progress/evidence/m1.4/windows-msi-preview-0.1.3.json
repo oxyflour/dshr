@@ -1,0 +1,38 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.3",
+  "artifact": "target/m1-desktop-preview/preset-0.1.3/dshr-desktop-preview-0.1.3-windows-x64.msi",
+  "sha256": "0CC7D98149B23375783E09FCF562C388E1DF8D87F25853D71D3CE58F874C5829",
+  "productCode": "{CBA4F669-D38D-8F77-B684-A89FBFB89099}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-949406af78454e2db0aedd2ae7e345b2",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "uninstalled": true,
+    "preservedSessionSha256": "F17FEC4739E9E7627388B63C2265C95EB8A8F7B1674D3B8A61CBAA7A56A76317"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-9b16c9163cbe423f80d0acd7aebe6ffd",
+    "from": "0.1.2",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "uninstalled": true,
+    "preservedSessionSha256": "6C3A5AE01AD714B9CF277CDE8B9ED8E9FCDC727FD470F9E0E463E708398C5DE9"
+  },
+  "desktopInteraction": {
+    "fixture": "target/m1-desktop-preview/verify-6a65579cf5e949bf9e4bac9bc9975a04",
+    "windowCreated": true,
+    "activationError": "GetCursorPos failed (0x80070005)",
+    "capture": "black frame",
+    "verifiedModeControls": false,
+    "temporaryInstallRemoved": true
+  }
+}

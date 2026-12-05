@@ -1,0 +1,47 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-subagent/src/client/index.ts",
+      "@deepseek-ai/dsh-client-ui-subagent/src/client/SubagentHeaderLineage.tsx",
+      "@deepseek-ai/dsh-api-session-controller/src/web/controller.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/history.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/history/controller.ts",
+      "@deepseek-ai/dsh-subagent/src/catalog.ts",
+      "@deepseek-ai/dsh-subagent/src/descriptor.ts"
+    ]
+  },
+  "window": {
+    "fixtureGenerator": "tools/m1.2/seed-official-session-import.mjs",
+    "parent": "official-import-example",
+    "child": "official-import-child",
+    "gpuiImportedParentAndChild": true,
+    "originalCatalogDisplayedDerivedChildLabel": true,
+    "originalSidebarOpenedChildBesideTheParent": true,
+    "originalMainViewOpenedChildWithOneShotReadOnlyComposer": true,
+    "originalBreadcrumbReturnedToParent": true,
+    "childMessagesDisplayed": true,
+    "sourceFileHashesUnchanged": 5,
+    "copiedChildRecordsMatchedOriginalAfterNavigation": 7
+  },
+  "integration": {
+    "test": "installed_subagent_panel_reads_the_selected_session_tree",
+    "rustV4Fixture": true,
+    "workspaceLocalSnapshotCount": 4,
+    "oneShotAndNamedContinuableHistory": true,
+    "nestedHistoryAndCatalog": true,
+    "durableCatalogNamePreserved": true,
+    "unrelatedTreeAndWorkspaceHidden": true,
+    "wrongParentRejected": true,
+    "childPromptExcludedFromParentMutationRoute": true,
+    "sameHistoryAfterHostRestart": true,
+    "offlineRegressionTestsPassed": 26,
+    "lockedDesktopRegressionTestsPassed": 22
+  }
+}

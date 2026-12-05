@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2"],
+  "requirements": ["D-01"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/MessageItem.tsx:20-39,325-361",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/MessageIconActions.tsx:45-79",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnTailNodeView.tsx:27-78",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/turn-assistant.ts:3-10",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/conversation-nodes/turn-tail.ts:58-101"
+    ]
+  },
+  "windowsDebugExeSha256": "285B43156FFDB6D0CAFED14CB858A3D31442A6B0038927C9F29CD7852D9968D9",
+  "windowFixture": {
+    "path": "target/m1-message-actions",
+    "session": "message-actions-root",
+    "userCopy": {
+      "click": [1943, 380],
+      "text": "> 验证旧引用。\n\n**Copy prompt 1.**"
+    },
+    "assistantCopy": {
+      "click": [710, 683],
+      "text": "**First reply.**\nSecond text segment.",
+      "excludesReasoning": true
+    },
+    "fork": {
+      "click": [935, 684],
+      "sourceLocalEvents": 12,
+      "selectedTurn": 1,
+      "selectedTurnEndSeq": 5,
+      "branchEvents": 7,
+      "sourceSha256BeforeAndAfter": "F28F9B07C959E1B0C5DE440CC74739C9DF379E61E1E23F47BB22BF428DD37073",
+      "sameSeedEventsThroughSeq": 5,
+      "automaticallyOpened": true,
+      "independentRerun": "target/m1-message-actions-repeat/result.json"
+    },
+    "screenshotsSha256": {
+      "before.png": "5EC7524D1ED2DC4324921ACF4C47BCC100D1EB6F0B2181A1FD60D0E52FC3A186",
+      "copied-user.png": "C13EEDA9E76D904DDF52D61332AB52CF0C13A8BE9C3E03D29B959A164C041757",
+      "copied-reply.png": "C14425E06AD62AE38997B5343627CD157C7E88621CEBD941207C426771C723EC",
+      "branch.png": "408B9BF7F4F515431170A40912652F937E9157AB7E3B2C5AA9C40D8A7FFFCD2C"
+    },
+    "clipboardCleanup": "Both synthetic clipboard comparisons passed. OLE did not confirm cleanup of the previous clipboard object. A follow-up check confirmed that neither synthetic value remained. The independent branch check skipped clipboard access."
+  },
+  "regressions": {
+    "defaultPassed": 77,
+    "defaultCommand": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "specificCase": "final_reply_actions_copy_only_text_and_target_the_committed_end"
+  },
+  "scope": "The GPUI action row stays visible and keyboard reachable. The verification used a Windows debug build and committed fixture history."
+}

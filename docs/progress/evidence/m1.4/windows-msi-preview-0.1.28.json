@@ -1,0 +1,33 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.28",
+  "artifact": "target/m1-desktop-preview/cross-turn-jobs-0.1.28/dshr-desktop-preview-0.1.28-windows-x64.msi",
+  "sha256": "3827AE77CB9A44B80E5A54C2DB8EE44C2C9A89AA1CFBBC27B6A26D9B8B287ADA",
+  "productCode": "{D7BCAF8A-8C3A-F816-B9B7-4065688A69F0}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": "../m1.2/windows-standard-cross-turn-jobs.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-5bb4389c52f749888d2fcf7713bdf3f1",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "2A1C65E4D5AA1E30FF42BA4AD0A947AA8DD449E91E6F202F3CA11EC2D6C13DDF"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-1ff35fb2c8ee48ed978048fd44245bc6",
+    "from": "0.1.27",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "362778164420175F6513651B4BD49EBC409E45838AA7FD08D077E52A8B476415"
+  }
+}

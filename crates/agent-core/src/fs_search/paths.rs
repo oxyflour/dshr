@@ -105,6 +105,10 @@ impl SearchDirectory {
         Ok(None)
     }
 
+    pub(super) fn workspace_root(&self) -> &Path {
+        &self.workspace
+    }
+
     pub(super) fn target(&self, path: &Path) -> Result<PathBuf, Failure> {
         if !supported_path(path) {
             return Err(Failure::outside());

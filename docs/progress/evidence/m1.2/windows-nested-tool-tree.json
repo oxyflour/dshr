@@ -1,0 +1,56 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-client-ui-chat": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-tool": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/conversation-nodes/tool.ts",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/ToolCallTree.tsx"
+    ]
+  },
+  "tests": [
+    {
+      "name": "nested_tool_tree_preserves_parent_order_results_and_step_boundaries_on_reopen",
+      "checks": [
+        "Event capture and restored compressed v4 log produce the same tree",
+        "Sibling order follows dispatch order when results arrive in another order",
+        "Child disclosure is independent of its parent disclosure",
+        "Nested result text and error details survive reopening",
+        "An unfinished child becomes outcome unknown at step end",
+        "A reused root call ID in a later turn receives its own tree"
+      ]
+    },
+    {
+      "name": "installed_nested_tool_history_keeps_the_original_dispatch_edges",
+      "checks": [
+        "The locked official session/follow protocol receives nested start and result records in order",
+        "Root IDs, parent IDs, result text and error flags remain intact",
+        "Nested records remain outside the model message surface"
+      ]
+    }
+  ],
+  "commands": [
+    "cargo test --offline --locked -p dshr-desktop nested_tool -- --include-ignored",
+    "cargo test --offline --locked -p dshr-desktop -p dshr-agent-core -p dshr-session-log --lib --bin dshr-desktop --test dispatch_boundaries -- --include-ignored --test-threads=3"
+  ],
+  "desktopTestsPassed": 49,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "releaseWindowSmoke": {
+    "fixture": "target/m1-desktop-preview/gui-nested-549942901f6c4f1abfbbc3329bbca982",
+    "title": "DSHR",
+    "activationError": "GetCursorPos failed: access denied (0x80070005)",
+    "capture": "Black window capture; accessibility returned only the Windows title bar.",
+    "isolatedProcessStopped": true
+  },
+  "verificationLimits": [
+    "The tests use a v4 fixture and the locked official protocol. Desktop-initiated PTC execution and the installed GUI comparison remain open."
+  ]
+}

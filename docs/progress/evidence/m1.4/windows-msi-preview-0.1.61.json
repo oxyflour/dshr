@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.61",
+  "artifact": "target/m1-desktop-preview/mcp-ptc-0.1.61/dshr-desktop-preview-0.1.61-windows-x64.msi",
+  "sha256": "4015A9E6B6732A1D1E8DEE4E57DDBD48FF2E995247D9171DF820244A5EC2FBEC",
+  "productCode": "{5CCD4F82-C829-A029-755B-5E33691F5052}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-desktop-mcp-ptc.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-13b599b5c5df44288678f8f1753da969",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "8BFD90D22B3930E27D7DAF707D22E96C563E09B5BB5DD8039E03CC5CD622D35B"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-78e743983b374e35a252460148204596",
+    "from": "0.1.60",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "E5FAA60401C001B8D313C381C48791432C32E3335C4555256DF637385CD39F31"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The locked Desktop MCP and PTC integration tests were run separately."
+  ]
+}

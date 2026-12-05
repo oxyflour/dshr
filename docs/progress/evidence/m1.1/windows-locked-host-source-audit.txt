@@ -1,0 +1,1146 @@
+DSH dsh-v0.2.2-rc.5 Windows x64 原包 Host 兼容盘点
+2026-12-04
+
+结论
+
+通用代理可以覆盖大批原包。会话/Agent 生命周期、权限裁决、检查点、PTY 和调度需要专门的事务或生命周期适配。
+适配责任通常集中在底层服务。调用这些服务的模型工具、命令和只读投影可以继续复用代理。
+
+版本和分析范围
+
+原包 %LOCALAPPDATA%/Programs/DeepSeek Harness/resources/app.asar
+ASAR SHA-256 5EC8ACD9E72B93B6680C953C1BE44A729FD3A5170E472E8025690A1713D20F69
+release dsh-v0.2.2-rc.5，tag commit 9c2670d3bce5275e0d1610272958121af87787bb
+Desktop build 3f85d888b1297107937d9bd5b853f7e733e179a4，Desktop 与随包 CLI 0.2.2-rc.5
+原宿主 Node 24.21.0，Cordis 4.1.0，Host 协议 4
+组成依据 docs/progress/evidence/m1.1/windows-desktop-effective-plugins.json
+来源为 Desktop 有效 Host、22 个已装 bundle、25 份 ASAR 内 bundle/预设 patch 的并集，另按源码补查动态入口和独立公开导出。
+以入口名去重并保留子路径。一个包可有多个入口。Desktop 原记录 205 条，涉及 201 个唯一入口。77 条客户端开机名单不重复加总。
+仅出现在原 patch 的入口 cordis:group、dsh-persona、dsh-tool-cordis、dsh-plugin-market/tools。
+两个原目录列出但不随此安装包提供的外部 bundle 是 dsh-subagent-claude-code、dsh-subagent-codex。
+Cordis 内建 include/group、定时器，以及受选型控制的基础设施入口也随其原图列出。抽象基类、通用库和仅作为依赖的组件不视为独立可装载插件。
+
+分类口径
+
+D 可直接跑。保留原 Node/Cordis 服务图、配置及依赖，该入口自身无额外 Rust 对接。此处是源码判断。
+P 通用代理够。Node 内维持原对象身份、fiber、同步 hook，跨边界用共享命令、已授权句柄、快照、有序可回放事件、流和取消。依赖的底层服务可能在 S。
+S 需专门适配。需对齐 Rust Core 的原子写入、权限裁决、过程回调或生命周期，原 Node handler 可继续复用。多个入口可以共享一项领域实现。
+U 仅用于浏览器/原生 UI 或为其供给配置和资源。X 是原 patch 声明但此 Windows ASAR 无法装载的 macOS provider。
+评估假定 M1 桌面进程内的 Rust Core 持有交互会话的权威状态，且 DSHR 有独立数据目录，官方会话按需导入副本。
+带 dsh.client 的包可能注册客户端界面、远程 API 绑定或两者。只判定其 Host 部分，共 24 个，逐行标注。Web App 的两个入口按 Host 引导计。
+
+数量（D / P / S / U / X）
+Desktop 有效图唯一入口 201    46 / 57 / 39 / 59 / 0
+  已启用 177    46 / 39 / 33 / 59 / 0
+  只有禁用实例 24    0 / 18 / 6 / 0 / 0
+所有锁定 bundle/预设并集 256    57 / 77 / 54 / 67 / 1
+源码补查的动态挂载 4    1 / 1 / 0 / 2 / 0
+实际原厂组合及动态入口合计 260    58 / 78 / 54 / 69 / 1
+  其中有 Host 行为且不声明 dsh.client 166    48 / 70 / 48 / 0 / 0
+  其中 Desktop 有效图已启用且有 Host 行为并不声明 dsh.client 99    36 / 33 / 30 / 0 / 0
+附录，原包独立导出 5    2 / 3 / 0 / 0 / 0
+清单总计 265    60 / 81 / 54 / 69 / 1
+
+几个决定分组的源码边界
+
+· 标题服务检查 ctx.sessions.get(session.id) !== session，再同步 append session/title。通用 Session 代理跨边界应传 ID，Node 查回原 Session，再由共享提交路径写 Rust 日志。
+· 原 llm 模块经 Cordis waterfall 得到 stream 并在 Node 内迭代原适配器。三套模型适配器可以保留。llm-retry 还会追加 llm/retry 和 llm/retry-started，需要处理 Rust 重试与取消。
+· MCP manager 动态挂载 client，后者在工具目录中按连接状态安装、替换和撤销定义。一个带 scope 和 generation 的工具目录可给一类 MCP/工具插件共用。
+· 文件先观测再写入、审批阻断工具副作用，以及 PTY 对实际 Agent 实例的清理，各自依赖边界发生的确切时机。需要对齐其授权/过程，转发普通方法调用不足以覆盖。
+· 裁剪器同时遍历活的会话 surface，并追加 compaction/prune 和新的 tool/result。需要确定批次和恢复行为，不能按只读投影分类。
+
+证据定位方式
+
+下文每条给锁定 ASAR 内的源码行号和包版本。源码路径以 app.asar!/dsh/node_modules/@deepseek-ai/ 为基准；入口对应原 package.json exports。
+原模板和 compound package 的出处与行号取自前述 patch 和有效图。仅客户端入口也保留一行以便核对总数。
+本轮证据为静态源码和已存在的有效图，未新增插件运行、登录、平台或外部服务测试。
+已有的互操作参考点列在文末，不计入本轮验收。
+
+D  可在原 Node 宿主直接运行（58）
+
+cordis-plugin-timer @ 1.2.0  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal]
+  Cordis 定时器属于 Node 宿主的作用域生命周期。
+  依据 cordis-plugin-timer/src/index.ts:12，src/index.ts:15；装载 lib/index.js
+
+cordis:group @ 1.1.0  [预设 cordis、minimal、ptc、standard]
+  在原 Loader 内组织插件生命周期和继承作用域。
+  依据 cordis-plugin-group/src/index.ts:3；装载 lib/index.js
+
+cordis:include @ 1.1.0  [Desktop 有效图 启用]
+  解析并挂载 Cordis 配置包含项。工作区的路径由宿主提供。
+  依据 cordis-plugin-include/src/index.ts:86，src/index.ts:249；装载 lib/index.js
+
+dsh-api-gateway @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；带客户端入口，只盘点 Host]
+  Typert 远程服务的路由和鉴权入口可以留在同一 Node 网络栈。
+  依据 dsh-api-gateway/src/index.ts:215，src/index.ts:178；装载 lib/index.js
+
+dsh-api-remote-access @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；带客户端入口，只盘点 Host]
+  原网关令牌、远程授权和连接范围可以在 Node 网关内执行。
+  依据 dsh-api-remote-access/src/index.ts:269，src/index.ts:125；装载 lib/index.js
+
+dsh-api-remotes @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host]
+  Node 的远程服务注册和调用机制，原同进程对象及 Typert 元数据可保留。
+  依据 dsh-api-remotes/src/index.ts:43，src/index.ts:40；装载 lib/index.js
+
+dsh-api-settings-controller @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID settings-controller]
+  对 Node settings 暴露 Typert RPC。Rust 如需设置共用该存储与接口。
+  依据 dsh-api-settings-controller/src/index.ts:97，src/index.ts:76；装载 lib/index.js
+
+dsh-attachment-local @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID attachment-local]
+  原 Node 附件的本地存取实现可保留，双方通过同一配置解析库和附件引用。
+  依据 dsh-attachment-local/src/index.ts:151，src/compression-limiter.ts:15；装载 lib/index.js
+
+dsh-authorization @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID authorization]
+  提供 Node 服务的授权流和注册表。工具执行的用户审批另由 dsh-user-approval 保证。
+  依据 dsh-authorization/src/index.ts:287，src/index.ts:62；装载 lib/index.js
+
+dsh-client-connection @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；带客户端入口，只盘点 Host]
+  认证和 Web/远程连接生命周期属于 Node transport。保留原 HTTP 路由、凭据和连接身份。
+  依据 dsh-client-connection/src/index.ts:93，src/index.ts:160；装载 lib/index.js
+
+dsh-client-hmr @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID client-hmr]
+  管理页面热重载用的 Host 资源或通知，原 Node 发布端可保留。
+  依据 dsh-client-hmr/src/index.ts:27，src/index.ts:181；装载 lib/index.js
+
+dsh-client-locale @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID locale]
+  向官方客户端提供语言与字典数据，属于 Node 设置和目录。
+  依据 dsh-client-locale/src/index.ts:31，src/index.ts:1；装载 lib/index.js
+
+dsh-client-modules @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host]
+  提供客户端模块装载相关的 Host 元数据及 HTTP 资源，保留 Node 解析与路由。
+  依据 dsh-client-modules/src/index.ts:705，src/index.ts:710；装载 lib/index.js
+
+dsh-client-product-analytics @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID product-analytics]
+  在 Node 接入产品分析所需的客户端接收端和开关，按原配置运行。
+  依据 dsh-client-product-analytics/src/index.ts:34，src/index.ts:115；装载 lib/index.js
+
+dsh-client-ui-plugin-manager @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host]
+  包也带界面。Host 的 Typert 插件注册表探针在原 Node 插件目录上查询。
+  依据 dsh-client-ui-plugin-manager/src/index.ts:50，src/index.ts:25；装载 lib/index.js
+
+dsh-commands @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID commands]
+  命令注册、解析和作用域分发留在 Node，Rust 经单一插件命令入口调用。
+  依据 dsh-commands/src/index.ts:290，src/index.ts:301；装载 lib/index.js
+
+dsh-computer-use @ 0.2.2-rc.5  [bundle dsh-cua-bundle]
+  计算机使用能力注册表保留在 Node。具体 provider 随平台；注册表载入不代表 Windows provider 存在。
+  依据 dsh-computer-use/src/index.ts:44，src/index.ts:37；装载 lib/index.js
+
+dsh-config-editor @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID config-editor]
+  编辑 Loader 的 profile 并保存或刷新配置。权威 profile 仍由原 Node Loader 管理。
+  依据 dsh-config-editor/src/index.ts:27，src/index.ts:40；装载 lib/index.js
+
+dsh-credentials-local @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID credentials]
+  本地凭据仓库的后端可留在 Node，原插件各自使用其命名空间。
+  依据 dsh-credentials-local/src/index.ts:192，src/index.ts:359；装载 lib/index.js
+
+dsh-deepseek-llm-api-extensions @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID deepseek-llm-api-extensions]
+  LLM 扩展安装在 Node 原 LLM 注册/请求链，通过原提供者 API 生效。
+  依据 dsh-deepseek-llm-api-extensions/src/index.ts:99，src/index.ts:47；装载 lib/index.js
+
+dsh-experimental-api-speech-to-text @ 0.2.2-rc.5  [bundle dsh-experimental-voice-input-bundle]
+  原 Typert API 调 Node speech provider，留在同一服务图即可。
+  依据 dsh-experimental-api-speech-to-text/src/index.ts:43，src/index.ts:53；装载 lib/index.js
+
+dsh-experimental-forge @ 0.2.2-rc.5  [bundle dsh-experimental-forge-bundle]
+  Forge 注册表保留在 Node，提供原变更请求后端和 provider 接口。
+  依据 dsh-experimental-forge/src/index.ts:133，src/index.ts:115；装载 lib/index.js
+
+dsh-experimental-forge-github @ 0.2.2-rc.5  [bundle dsh-experimental-forge-bundle]
+  GitHub provider 挂原 Forge 注册表，原 API/凭据可留在 Node。
+  依据 dsh-experimental-forge-github/src/index.ts:11，src/index.ts:59；装载 lib/index.js
+
+dsh-experimental-speech-to-text @ 0.2.2-rc.5  [bundle dsh-experimental-voice-input-bundle]
+  语音 provider 注册与调度在 Node，通用音频引用交给该服务。
+  依据 dsh-experimental-speech-to-text/src/index.ts:65，src/index.ts:195；装载 lib/index.js
+
+dsh-experimental-speech-to-text-sensevoice @ 0.2.2-rc.5  [bundle dsh-experimental-voice-input-bundle]
+  SenseVoice provider 在原 Node 语音注册表和本机资源运行。模型文件、平台及权限依原包。
+  依据 dsh-experimental-speech-to-text-sensevoice/src/index.ts:28，src/index.ts:13；装载 lib/index.js
+
+dsh-fs-local @ 0.2.2-rc.5  [bundle dsh-sdk-minimal]
+  文件系统底层 Node 实现，无插件专属 Rust 对象。实际启用时仍按工作区授权和 sandbox 策略进入。
+  依据 dsh-fs-local/src/index.ts:74，src/index.ts:261；装载 lib/index.js
+
+dsh-hmr @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base]
+  保留 Node Loader 的热重载生命周期与 HMR 通知。
+  依据 dsh-hmr/src/index.ts:188，src/index.ts:310；装载 lib/index.js
+
+dsh-host-directory-picker-auto @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID directory-picker]
+  Node 在启动时用 Loader 挂载当前环境的目录选择实现。它负责选型。
+  依据 dsh-host-directory-picker-auto/src/index.ts:97，src/index.ts:31；装载 lib/index.js
+
+dsh-host-frontend-static @ 0.2.2-rc.5  [动态挂载]
+  动态挂载。Web app 调用 ctx.plugin 安装静态页面路由，留在原 Node webServer 和 connection 中即可。
+  依据 dsh-host-frontend-static/src/index.ts:152；装载 lib/index.js；引用 dsh-web-app/src/index.ts:206
+
+dsh-host-plugin-inventory @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app]
+  读取包和 Loader 文件生成插件库存，原 Node 本地目录保持不变。
+  依据 dsh-host-plugin-inventory/src/index.ts:52，src/index.ts:76；装载 lib/index.js
+
+dsh-host-product-telemetry-otel @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID desktop-product-telemetry]
+  原 Node 产品遥测的初始化和导出可保留，受配置与同意开关控制。
+  依据 dsh-host-product-telemetry-otel/src/index.ts:62，src/index.ts:102；装载 lib/index.js
+
+dsh-host-webserver @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app]
+  HTTP 服务、路由和 Web 资源服务可全部留在 Node。
+  依据 dsh-host-webserver/src/index.ts:448，src/index.ts:462；装载 lib/index.js
+
+dsh-llm @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID llm]
+  模型注册和同步 waterfall 保留在 Cordis。Rust 通过统一模型调用入口消费结果流。
+  依据 dsh-llm/src/index.ts:1083，src/index.ts:1193；装载 lib/index.js
+
+dsh-llm-deepseek-account @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID llm-deepseek-account]
+  在 Node 用原账户和原 LLM 服务注册模型，保留账户传输。依赖账户能力已配置。
+  依据 dsh-llm-deepseek-account/src/index.ts:74，src/index.ts:16；装载 lib/index.js
+
+dsh-llm-deepseek-api-key @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID llm-deepseek]
+  在 Node 用原 credentials 和 LLM 注册表运行密钥模型。
+  依据 dsh-llm-deepseek-api-key/src/index.ts:18，src/index.ts:77；装载 lib/index.js
+
+dsh-llm-pi-ai @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID llm-pi-ai]
+  原 pi-ai 提供者仍在 Node 注册、调用和返回流。Rust 对不同提供者走同一个模型接口。
+  依据 dsh-llm-pi-ai/src/index.ts:264，src/index.ts:280；装载 lib/index.js
+
+dsh-office-kit @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；Host ID office-kit]
+  Office 文件处理服务保留在 Node，可由原工具或按统一附件接口调用。
+  依据 dsh-office-kit/src/index.ts:127，src/errors.ts:5；装载 lib/index.js
+
+dsh-otel @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID otel]
+  原 Node 的 OTEL 初始化、上下文和 exporter 服务可独立保留。
+  依据 dsh-otel/src/index.ts:13，src/event-log.ts:40；装载 lib/index.js
+
+dsh-persona @ 0.2.2-rc.5  [预设 cordis、minimal、ptc、standard]
+  把配置中的部署 persona 注册为 Node 系统提示词段。由现有系统提示拼装链消费。
+  依据 dsh-persona/src/index.ts:27，src/index.ts:63；装载 lib/index.js
+
+dsh-plugin-manager @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base]
+  管理原 Node 包的安装、启停和 Loader 作用域。Rust 只需要共用管理命令入口。
+  依据 dsh-plugin-manager/src/index.ts:324，src/index.ts:480；装载 lib/index.js
+
+dsh-plugin-market @ 0.2.2-rc.5  [bundle dsh-experimental-plugin-market-bundle]
+  市场读取、鉴权和安装委托原 Node 目录及插件管理器。
+  依据 dsh-plugin-market/src/index.ts:109，src/index.ts:376；装载 lib/index.js
+
+dsh-settings @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID settings]
+  settings forms 与 Editor、profileContext 同在 Node，保留冲突和作用域语义。
+  依据 dsh-settings/src/index.ts:224，src/index.ts:45；装载 lib/index.js
+
+dsh-shell-env @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID shell-env]
+  Node 在原 shell 注册环境变量提供者，Rust 启动命令时走统一执行入口。
+  依据 dsh-shell-env/src/index.ts:155，src/index.ts:128；装载 lib/index.js
+
+dsh-skill @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID skill]
+  Skill 注册和优先级作用域由 Node 管理。插件工具经共享入口消费。
+  依据 dsh-skill/src/index.ts:94，src/index.ts:458；装载 lib/index.js
+
+dsh-skill-badge @ 0.2.2-rc.5  [bundle dsh-experimental-badge-skill-bundle]
+  注册随包 Badge 技能和静态资源，原 Node 技能服务可直接装载。
+  依据 dsh-skill-badge/src/index.ts:55，src/index.ts:59；装载 lib/index.js
+
+dsh-skill-office @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；Host ID skill-office]
+  注册随包 Office 技能资源，保留 Node 技能注册表及原包资源路径。
+  依据 dsh-skill-office/src/index.ts:48，src/index.ts:111；装载 lib/index.js
+
+dsh-spill-local @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID spill-local]
+  本地 spill/blob 存储可保留在 Node，双方共用引用和 DSHR 数据根目录。
+  依据 dsh-spill-local/src/index.ts:65，src/index.ts:95；装载 lib/index.js
+
+dsh-storage @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID storage]
+  Node 存储注册、命名空间可保留。Rust 通过业务接口接入其中需要的数据。
+  依据 dsh-storage/src/index.ts:47，src/error.ts:21；装载 lib/index.js
+
+dsh-storage-domain @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID storage-domain]
+  在 Node 挂载独立的存储域，保持原配置和作用域。
+  依据 dsh-storage-domain/src/index.ts:44，src/index.ts:110；装载 lib/index.js
+
+dsh-storage-json @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID storage-json]
+  保留 Node JSON 文件存储实现和原目录语义。
+  依据 dsh-storage-json/src/index.ts:20，src/index.ts:112；装载 lib/index.js
+
+dsh-subprocess-local @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID subprocess]
+  提供 Node 本地进程实现。原生插件间仍可使用，Rust 通过受控入口要求执行和取消。
+  依据 dsh-subprocess-local/src/index.ts:77，src/index.ts:116；装载 lib/index.js
+
+dsh-system-prompt @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID system-prompt]
+  Node 保留提示片段注册及原同步拼装顺序。Rust 通过统一模型请求调用。
+  依据 dsh-system-prompt/src/index.ts:241，src/index.ts:374；装载 lib/index.js
+
+dsh-typert-loader @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID typert-loader]
+  为原 Node Loader 通知远程服务注册和卸载，保留原监控对象。
+  依据 dsh-typert-loader/src/index.ts:45，src/index.ts:159；装载 lib/index.js
+
+dsh-typert-registry @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；带客户端入口，只盘点 Host]
+  原 Typert 对象注册表、实例发现和调用继续在 Node 内执行。
+  依据 dsh-typert-registry/src/service.ts:193，src/service.ts:216；装载 lib/index.js
+
+dsh-web @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID web]
+  Web 搜索/抓取 Provider 注册表留在 Node。Rust 通过统一工具入口消费。
+  依据 dsh-web/src/index.ts:136，src/index.ts:147；装载 lib/index.js
+
+dsh-web-app @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID web-runtime]
+  官方浏览器壳的静态资源、连接、环境变量引导留在 Node。清单只判定 Host 引导部分。
+  依据 dsh-web-app/src/index.ts:186，src/index.ts:206；装载 lib/index.js
+
+dsh-web-app/startup @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID web-startup]
+  Web profile 的原进程启动和参数引导可在 Node 原入口执行。和 GPUI 启动入口独立。
+  依据 dsh-web-app/src/startup.ts:20，src/startup.ts:91；装载 lib/startup.js
+
+dsh-web-fetch-http @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID web-fetch-http]
+  HTTP fetch Provider 直接在 Node 实现网络抓取并注册到 dsh-web。
+  依据 dsh-web-fetch-http/src/index.ts:93；装载 lib/index.js
+
+P  共用代理即可（78）
+
+dsh-agent-default-model @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID agent-default-model]
+  从设置和模型表解析 Agent 的默认模型。共享 Agent 作用域及模型选择接口即可。
+  依据 dsh-agent-default-model/src/index.ts:48，src/index.ts:97；装载 lib/index.js
+
+dsh-agent-instructions @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID agent-instructions]
+  把配置的指令加入指定 Agent 的系统提示词。用共享提示词注册和作用域标识。
+  依据 dsh-agent-instructions/src/state.ts:314，src/state.ts:398；装载 lib/index.js
+
+dsh-agent-preset @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；预设 cordis、minimal、ptc、standard；Host ID preset-cordis]
+  把配置的数据注册到 presets。Rust 通过共享预设目录读取和选择。
+  依据 dsh-agent-preset/src/index.ts:28，src/index.ts:13；装载 lib/index.js
+
+dsh-agent-preset-registry @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID agent-preset-registry]
+  管理按 fiber 生效的预设和预设选择。可留在 Node，用统一目录展示与作用域挂载。
+  依据 dsh-agent-preset-registry/src/index.ts:74，src/index.ts:364；装载 lib/index.js
+
+dsh-api-job-controller @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID job-controller]
+  列出、观察和控制 jobs。共享 job ID、状态订阅和取消接口即可。
+  依据 dsh-api-job-controller/src/index.ts:44，src/index.ts:75；装载 lib/index.js
+
+dsh-api-workspace-controller @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID workspace-controller]
+  用工作区 ID 读写配置及绑定会话。消费工作区服务的统一事务接口，由工作区服务实现权威操作。
+  依据 dsh-api-workspace-controller/src/index.ts:56，src/index.ts:73；装载 lib/index.js
+
+dsh-api-workspace-files @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID workspace-files]
+  使用工作区及文件访问服务列举或读取文件。用授权作用域、标准文件句柄和数据流。
+  依据 dsh-api-workspace-files/src/index.ts:216，src/index.ts:190；装载 lib/index.js
+
+dsh-bash-sandbox @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；Host ID bash-sandbox]
+  Bash 包装消费 shell、沙箱和子进程接口。通过共享执行接口，沙箱强制执行由对应实现保证。
+  依据 dsh-bash-sandbox/lib/index.js:33，src/index.ts:45；装载 lib/index.js
+
+dsh-client-ui-deliverables @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID ui-deliverables]
+  包也带界面。Host 从会话及文件引用提供交付物，使用共享会话快照、产物引用及授权文件接口。
+  依据 dsh-client-ui-deliverables/src/index.ts:12，src/changes.ts:111；装载 lib/index.js
+
+dsh-client-ui-trajectory @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID ui-trajectory]
+  包也带界面。Host 提供会话轨迹数据，使用 Rust 派生的会话日志和流。
+  依据 dsh-client-ui-trajectory/src/index.ts:32，src/index.ts:57；装载 lib/index.js
+
+dsh-command-compact @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、minimal、ptc、standard；Host ID command-compact]
+  命令本身委托会话压缩。经共享命令调度传当前 Agent 和压缩请求。
+  依据 dsh-command-compact/src/index.ts:12，src/index.ts:101；装载 lib/index.js
+
+dsh-command-feedback @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID command-feedback]
+  命令把反馈交给反馈服务。使用共享会话标识与事件接口。
+  依据 dsh-command-feedback/src/index.ts:60，src/index.ts:118；装载 lib/index.js
+
+dsh-command-goal @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID command-goal]
+  命令只接目标服务。复用标准命令上下文及目标操作，目标状态机由服务维护。
+  依据 dsh-command-goal/src/index.ts:14，src/index.ts:191；装载 lib/index.js
+
+dsh-deliverable-file-references @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；Host ID deliverable-file-references]
+  将产物引用拼入模型提示。使用共享提示词和当前会话的文件引用。
+  依据 dsh-deliverable-file-references/src/index.ts:9，src/index.ts:25；装载 lib/index.js
+
+dsh-experimental-client-ui-cot-translation @ 0.2.2-rc.5  [bundle dsh-experimental-cot-translation-bundle；带客户端入口，只盘点 Host]
+  包也带界面。Host 只处理消息查找和翻译调用，可用统一会话读取及翻译服务。
+  依据 dsh-experimental-client-ui-cot-translation/src/index.ts:30，src/index.ts:46；装载 lib/index.js
+
+dsh-experimental-client-ui-forge @ 0.2.2-rc.5  [bundle dsh-experimental-forge-bundle；带客户端入口，只盘点 Host]
+  包也带界面。Host 控制器组合 forge、工作区和 worktree 现有服务，经过其统一投影及工作区命令。
+  依据 dsh-experimental-client-ui-forge/src/index.ts:180，src/index.ts:209；装载 lib/index.js
+
+dsh-experimental-forge-session @ 0.2.2-rc.5  [bundle dsh-experimental-forge-bundle]
+  给会话关联变更请求。消费统一会话标识、已提交事件及投影。
+  依据 dsh-experimental-forge-session/src/index.ts:43，src/index.ts:155；装载 lib/index.js
+
+dsh-experimental-tool-worktree @ 0.2.2-rc.5  [bundle dsh-experimental-forge-bundle、dsh-experimental-tool-worktree]
+  工作树模型工具委托 worktree 服务。使用统一工具与工作区作用域。
+  依据 dsh-experimental-tool-worktree/src/index.ts:10，src/index.ts:17；装载 lib/index.js
+
+dsh-experimental-translator @ 0.2.2-rc.5  [bundle dsh-experimental-cot-translation-bundle]
+  原译文服务/存储继续在 Node，使用共享 LLM 请求和会话/消息标识。
+  依据 dsh-experimental-translator/src/index.ts:108，src/deepseek.ts:144；装载 lib/index.js
+
+dsh-file-reference-local @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；Host ID file-reference-local]
+  将路径解析为当前工作区和 Agent 作用域内的文件引用。统一路径、引用和授权接口。
+  依据 dsh-file-reference-local/src/index.ts:46，src/index.ts:121；装载 lib/index.js
+
+dsh-harness-dev-context @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID harness-dev-context]
+  把宿主/会话和项目提示提供给模型。用标准会话上下文与提示注册接口。
+  依据 dsh-harness-dev-context/src/index.ts:25，src/index.ts:123；装载 lib/index.js
+
+dsh-mcp-client @ 0.2.2-rc.5  [动态挂载]
+  动态挂载。MCP 连接、重连与资源维护留在 Node，Rust 消费统一工具定义和注册 generation、结构化结果、请求取消。
+  依据 dsh-mcp-client/src/index.ts:43，src/tools.ts:177；装载 lib/index.js；引用 dsh-mcp-manager/src/index.ts:500
+
+dsh-mcp-manager @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID mcp-manager]
+  在 Node 以 fiber 动态挂载 MCP 客户端（原版 index.ts 第 500 行）。Rust 共用工具目录的原子换代、作用域和取消；连接管理留在 Node。
+  依据 dsh-mcp-manager/src/index.ts:500；装载 lib/index.js
+
+dsh-mcp-resources @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID mcp-resources]
+  转发 MCP 资源列表及读取结果，使用共享作用域、资源句柄和附件接口。
+  依据 dsh-mcp-resources/src/index.ts:104，src/index.ts:49；装载 lib/index.js
+
+dsh-message-feedback @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID message-feedback]
+  按会话和消息读取上下文、记录反馈。走通用会话读取与授权事件追加。
+  依据 dsh-message-feedback/src/index.ts:119，src/index.ts:271；装载 lib/index.js
+
+dsh-plugin-manager/tools @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-plugin-manager]
+  把插件管理包装成模型工具。走统一工具调度与审批，保留 Node 管理器。
+  依据 dsh-plugin-manager/src/tools.ts:87，src/tools.ts:81；装载 lib/types/tools.js
+
+dsh-plugin-market/tools @ 0.2.2-rc.5  [预设 cordis、ptc、standard]
+  市场工具委托原市场与包管理。用统一工具上下文、审批与插件工具调用。
+  依据 dsh-plugin-market/src/tools.ts:9，src/tools.ts:71；装载 lib/types/tools.js
+
+dsh-plugin-package-inventory-deepseek @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID plugin-package-inventory-deepseek]
+  在模型请求上附当前 Agent/preset 的插件库存。用稳定作用域快照并保留 Node LLM hook。
+  依据 dsh-plugin-package-inventory-deepseek/src/index.ts:29，src/index.ts:205；装载 lib/index.js
+
+dsh-plugin-recommendations @ 0.2.2-rc.5  [bundle dsh-personalized-recommendations]
+  从技能/插件目录推荐并将选择交给 actionCards、pluginManager。复用通用卡片操作和授权插件命令。
+  依据 dsh-plugin-recommendations/src/index.ts:61，src/index.ts:19；装载 lib/index.js
+
+dsh-pwsh-sandbox @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID pwsh-sandbox]
+  PowerShell 包装消费沙箱和子进程接口。用统一受控执行请求，沿用原 Windows PowerShell 处理。
+  依据 dsh-pwsh-sandbox/lib/index.js:119，src/index.ts:52；装载 lib/index.js
+
+dsh-repeat-tool-reminder @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID repeat-tool-reminder]
+  按同一 Agent 的重复工具调用发提示。保留 Node 工具 hook，用统一调用顺序及会话输出。
+  依据 dsh-repeat-tool-reminder/src/index.ts:220，src/index.ts:24；装载 lib/index.js
+
+dsh-session-log-export @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID session-log-download]
+  按当前会话查询决定导出快照和打包。共享已提交日志、附件句柄及输出流。
+  依据 dsh-session-log-export/src/index.ts:43，src/index.ts:137；装载 lib/index.js
+
+dsh-session-projection @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID session-projection]
+  把会话事件折叠为视图。供给有序可回放的统一日志和事件游标。
+  依据 dsh-session-projection/src/index.ts:297，src/index.ts:309；装载 lib/index.js
+
+dsh-session-projection-cache @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID session-projection-cache]
+  缓存会话投影，以会话 ID、事件位点和失效信号接标准事件流。
+  依据 dsh-session-projection-cache/src/index.ts:106，src/index.ts:119；装载 lib/index.js
+
+dsh-session-query-sqlite @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-experimental-session-search；Host ID session-query-sqlite]
+  SQLite 负责查询索引，以统一已提交日志驱动索引和重建。
+  依据 dsh-session-query-sqlite/src/index.ts:202，src/index.ts:260；装载 lib/index.js
+
+dsh-session-reference @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID session-reference]
+  解析跨会话引用。使用共享会话查找、作用域校验和有序读取。
+  依据 dsh-session-reference/src/index.ts:89，src/index.ts:197；装载 lib/index.js
+
+dsh-session-stats @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID session-stats]
+  聚合历史会话的统计。共享日志快照和投影服务即可。
+  依据 dsh-session-stats/src/index.ts:20，src/index.ts:29；装载 lib/index.js
+
+dsh-session-telemetry-otel @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID session-telemetry-otel]
+  消费会话事件与配置来发遥测。统一提供有序会话事件与同意状态，保留 Node exporter。
+  依据 dsh-session-telemetry-otel/src/index.ts:145，src/index.ts:159；装载 lib/index.js
+
+dsh-session-title @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID session-title]
+  依赖原 Session 身份查找及追加标题事件。Node 内维持同一 Session 对象，通过共享会话接口提交已授权更新。
+  依据 dsh-session-title/src/index.ts:411，src/index.ts:413，src/index.ts:422；装载 lib/index.js
+
+dsh-session-title-all-prompts-llm @ 0.2.2-rc.5  [bundle dsh-experimental-session-titles-bundle]
+  按历史用户输入重算标题。使用统一会话历史/模型/标题接口。
+  依据 dsh-session-title-all-prompts-llm/src/index.ts:24，src/index.ts:157；装载 lib/index.js
+
+dsh-session-title-first-prompt-llm @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID session-title-llm]
+  按首次用户输入生成标题。消费统一会话事件、模型调用和标题接口。
+  依据 dsh-session-title-first-prompt-llm/src/index.ts:24，src/index.ts:148；装载 lib/index.js
+
+dsh-session-turn-outline @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID session-turn-outline]
+  从会话日志生成 turn 大纲，复用统一投影和可回放会话事件。
+  依据 dsh-session-turn-outline/src/index.ts:20，src/index.ts:29；装载 lib/index.js
+
+dsh-skill-filesystem @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID skill-filesystem]
+  发现工作区技能文件。使用共享文件访问及工作区根目录。
+  依据 dsh-skill-filesystem/src/index.ts:142，src/index.ts:769；装载 lib/index.js
+
+dsh-spill-policy @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID spill-policy]
+  生成外置工具结果的策略。使用统一工具结果归档接口，由 Rust 决定哪一份记录提交。
+  依据 dsh-spill-policy/src/index.ts:34，src/index.ts:134；装载 lib/index.js
+
+dsh-terminal-panel @ 0.2.2-rc.5  [bundle dsh-experimental-terminal-bundle]
+  包也带界面。Host 端经统一终端句柄操作输入、输出和 resize。原面板渲染不在本表。
+  依据 dsh-terminal-panel/src/index.ts:22，src/index.ts:34；装载 lib/index.js
+
+dsh-time-context @ 0.2.2-rc.5  [bundle dsh-sdk-app；预设 cordis、ptc、standard]
+  把时间/时区写入共享提示上下文。统一 turn 请求提供同一时间及作用域。
+  依据 dsh-time-context/src/index.ts:158，src/index.ts:33；装载 lib/index.js
+
+dsh-token-meter @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID token-meter]
+  通过 SessionProjections 做可回放的模型使用量计量。使用标准会话事件与投影句柄。
+  依据 dsh-token-meter/src/index.ts:105，src/index.ts:108；装载 lib/index.js
+
+dsh-tool-agent-team @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID tool-agent-team]
+  将团队操作包装为模型工具。复用工具调用和团队事务，状态由团队服务负责。
+  依据 dsh-tool-agent-team/src/index.ts:117，src/index.ts:15；装载 lib/index.js
+
+dsh-tool-ask-user @ 0.2.2-rc.5  [bundle dsh-sdk-app；预设 cordis、ptc、standard]
+  模型工具调用用户问答服务。复用作用域、等待和取消；回答的权威决议留给问答服务。
+  依据 dsh-tool-ask-user/src/index.ts:29，src/index.ts:39；装载 lib/index.js
+
+dsh-tool-bash @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-bash]
+  把模型工具输入转交 shell。使用统一调用、受控进程、取消和结果流。
+  依据 dsh-tool-bash/src/index.ts:571，src/index.ts:574；装载 lib/index.js
+
+dsh-tool-bash-persistent @ 0.2.2-rc.5  [bundle dsh-sdk-minimal；预设 minimal]
+  Bash 工具委托持续终端。统一工具、终端和输出流接口，PTY 归终端服务。
+  依据 dsh-tool-bash-persistent/src/index.ts:445，src/index.ts:417；装载 lib/index.js
+
+dsh-tool-cordis @ 0.2.2-rc.5  [预设 cordis]
+  该入口装载 Cordis 工具用户面，复用统一工具目录和经授权的调用。
+  依据 dsh-tool-cordis/src/index.ts:10，src/index.ts:21；装载 lib/index.js
+
+dsh-tool-cordis/host @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID cordis-inspect-providers]
+  Host 工具从同一 Cordis 作用域得到服务和可用工具。通过统一目录和授权调用接口进入。
+  依据 dsh-tool-cordis/src/host.ts:7，src/host.ts:16；装载 lib/types/host.js
+
+dsh-tool-executor-native @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID tool-executor-native]
+  执行已注册、带原接收者和作用域的 JS 工具定义。Rust 经统一请求接收结果、错误和取消，原定义和回调留在 Node。
+  依据 dsh-tool-executor-native/src/index.ts:27，src/index.ts:34；装载 lib/index.js
+
+dsh-tool-fs @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base、dsh-sdk-minimal；预设 cordis、minimal、ptc、standard；Host ID tool-fs]
+  注册读写编辑工具并委托文件服务。通过共享已授权的 FS 和工具 API。
+  依据 dsh-tool-fs/src/edit.ts:85，src/edit.ts:124，src/edit.ts:134；装载 lib/index.js
+
+dsh-tool-fs-search @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-fs-search]
+  文件搜索结果来自同一 FS 作用域，使用统一工具、路径和取消接口。
+  依据 dsh-tool-fs-search/src/index.ts:71，src/glob.ts:370；装载 lib/index.js
+
+dsh-tool-goal @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-goal]
+  只消费 goal 服务。通过通用工具上下文与目标命令。
+  依据 dsh-tool-goal/src/index.ts:29，src/index.ts:195；装载 lib/index.js
+
+dsh-tool-jobs @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-jobs]
+  委托 jobs 查询、观察或控制。复用 job ID、流和取消。
+  依据 dsh-tool-jobs/src/index.ts:33，src/index.ts:286；装载 lib/index.js
+
+dsh-tool-office @ 0.2.2-rc.5  [bundle dsh-sdk-app；预设 ptc、standard]
+  原 Office 工具调用 Node Office kit，统一工作区文件、附件及工具调用。
+  依据 dsh-tool-office/src/index.ts:35，src/index.ts:145；装载 lib/index.js
+
+dsh-tool-present @ 0.2.2-rc.5  [bundle dsh-sdk-app；预设 cordis、ptc、standard]
+  依据当前 Agent 将文档/产物呈现为会话事件。通过统一附件、文件引用和授权事件。
+  依据 dsh-tool-present/src/index.ts:106，src/index.ts:12；装载 lib/index.js
+
+dsh-tool-pwsh @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-pwsh]
+  把模型工具输入交给 PowerShell 执行服务。统一受控进程 API 即可。
+  依据 dsh-tool-pwsh/src/index.ts:630，src/index.ts:633；装载 lib/index.js
+
+dsh-tool-pwsh-persistent @ 0.2.2-rc.5  [bundle dsh-sdk-minimal；预设 minimal]
+  PowerShell 工具调用持续终端，使用统一调用、终端句柄和流。
+  依据 dsh-tool-pwsh-persistent/src/index.ts:455，src/index.ts:427；装载 lib/index.js
+
+dsh-tool-ralph @ 0.2.2-rc.5  [bundle dsh-experimental-ralph-bundle]
+  模型工具通过 Workflow 引擎编排 fresh-agent 循环。工作流函数和子 Agent 调用留在原 Node 作用域，Rust 通过通用工作流/任务和工具接口接管结果。
+  依据 dsh-tool-ralph/src/index.ts:18，src/index.ts:445；装载 lib/index.js
+
+dsh-tool-schedule @ 0.2.2-rc.5  [bundle dsh-sdk-app；预设 cordis、ptc、standard]
+  包装创建、查询、取消计划等操作。通过统一工具和调度命令；触发/持久化由调度器保证。
+  依据 dsh-tool-schedule/src/index.ts:35，src/index.ts:371；装载 lib/index.js
+
+dsh-tool-session-query @ 0.2.2-rc.5  [bundle dsh-experimental-session-search]
+  把历史/检索查询作为工具注册。统一的已授权会话查询接口供给数据。
+  依据 dsh-tool-session-query/src/index.ts:19，src/index.ts:65；装载 lib/index.js
+
+dsh-tool-skill @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-skill]
+  以会话/工具作用域呈现和加载技能。通过共享技能和工具上下文。
+  依据 dsh-tool-skill/src/index.ts:26，src/index.ts:165；装载 lib/index.js
+
+dsh-tool-subagent @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-subagent]
+  工具包装，使用标准 Agent 作用域、子 Agent 启动和结果接口，由子 Agent 服务处理权威状态。
+  依据 dsh-tool-subagent/src/index.ts:38，src/index.ts:338；装载 lib/index.js
+
+dsh-tool-subagent-control @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-subagent-control]
+  委托既有子 Agent 状态、控制操作。用共享合法子 Agent 引用和控制接口。
+  依据 dsh-tool-subagent-control/src/index.ts:21，src/index.ts:84；装载 lib/index.js
+
+dsh-tool-subagent/model-selection-settings @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID subagent-model-selection-settings]
+  接入子 Agent 模型选择设置。使用统一 settings、模型目录以及父 Agent 作用域。
+  依据 dsh-tool-subagent/src/model-selection-settings.ts:56，src/model-selection-settings.ts:73；装载 lib/model-selection-settings.js
+
+dsh-tool-terminal @ 0.2.2-rc.5  [bundle dsh-experimental-terminal-bundle]
+  模型工具调用原终端服务，复用被授权的终端句柄和流；PTY 所有权另有适配。
+  依据 dsh-tool-terminal/src/index.ts:30，src/index.ts:165；装载 lib/index.js
+
+dsh-tool-todo @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-todo]
+  模型侧待办工具在会话上下文管理数据。共享会话读写、事件和事务接口。
+  依据 dsh-tool-todo/src/index.ts:200，src/index.ts:22；装载 lib/index.js
+
+dsh-tool-web @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-web]
+  模型侧搜索/抓取工具委托 web 服务。用统一工具和模型请求上下文。
+  依据 dsh-tool-web/src/index.ts:26，src/fetch.ts:458；装载 lib/index.js
+
+dsh-tool-workflow @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-workflow]
+  委托工作流服务启动/查看工作流。共享工具调用和 workflow 句柄，协调器单独验证。
+  依据 dsh-tool-workflow/src/index.ts:41，src/index.ts:115；装载 lib/index.js
+
+dsh-tool-working-directory @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID tool-working-directory]
+  模型工具读取/修改当前目录。复用共享工作区作用域和目录操作。
+  依据 dsh-tool-working-directory/src/index.ts:13，src/index.ts:20；装载 lib/index.js
+
+dsh-tool-workspace-dependencies @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；Host ID workspace-dependencies]
+  工具调用 Office/工作区依赖准备等宿主服务。通过共享工具上下文、工作区和作业操作。
+  依据 dsh-tool-workspace-dependencies/src/index.ts:12，src/index.ts:294；装载 lib/index.js
+
+dsh-web-deepseek-api @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID web-deepseek-api]
+  搜索所需的请求上下文与 provider/凭据可经共享模型请求作用域获得。
+  依据 dsh-web-deepseek-api/src/index.ts:176，src/index.ts:188；装载 lib/index.js
+
+dsh-web-search-deepseek @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID web-search-deepseek]
+  原请求依赖提供者或当前 Agent 的上下文，审计/来源事件经共享会话接口。
+  依据 dsh-web-search-deepseek/src/index.ts:134，src/index.ts:119；装载 lib/index.js
+
+dsh-working-directory @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID working-directory]
+  提供当前 Agent 的工作目录和变更事件。可用统一工作区、路径权限及会话事件更新。
+  依据 dsh-working-directory/src/index.ts:101，src/index.ts:77；装载 lib/index.js
+
+S  需要专门适配（54）
+
+dsh-acp @ 0.2.2-rc.5  [bundle dsh-acp-app]
+  拥有 ACP 的会话初始化、协议映射和请求流。接 Rust Core 需要针对 ACP 的实际交互测试。
+  依据 dsh-acp/src/index.ts:61，src/index.ts:134；装载 lib/index.js
+
+dsh-acp-app @ 0.2.2-rc.5  [bundle dsh-acp-app]
+  ACP profile 的进程/协议引导可按原方式独立启动。若用 Rust 会话接 ACP，需专门对接此入口的取消与退出语义。
+  依据 dsh-acp-app/src/index.ts:41，src/index.ts:13；装载 lib/index.js
+
+dsh-action-cards @ 0.2.2-rc.5  [bundle dsh-personalized-recommendations]
+  管理卡片动作、呈现、接受/拒绝与会话状态。需定义 Rust 日志、触发资格和一次性操作。
+  依据 dsh-action-cards/src/index.ts:162，src/index.ts:195；装载 lib/index.js
+
+dsh-agent @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID agent]
+  创建和回收有实际对象身份的 Agent，还管理当前执行上下文。Rust 会话、Agent 和 Node 实例需要一一对应。
+  依据 dsh-agent/src/index.ts:246，src/index.ts:252，src/index.ts:410；装载 lib/index.js
+
+dsh-agent-loop @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID agent-loop]
+  执行 Agent 步进、响应和工具交错循环。兼容需要明确唯一 turn 驱动者、暂停和取消归属。
+  依据 dsh-agent-loop/src/agent.ts:367，src/agent.ts:394；装载 lib/index.js
+
+dsh-agent-team @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID agent-team]
+  维护成员、任务状态和领取规则。Rust 拥有子 Agent 时要定义同步、转移和恢复事务。
+  依据 dsh-agent-team/src/journal.ts:63，src/task-board.ts:144；装载 lib/index.js
+
+dsh-api-session-controller @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID session-controller]
+  控制会话恢复、提交输入、队列、订阅与中断。须接 Rust 会话的命令、事件序号和恢复状态机。
+  依据 dsh-api-session-controller/src/index.ts:385，src/index.ts:412；装载 lib/index.js
+
+dsh-api-terminal-controller @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；带客户端入口，只盘点 Host；Host ID terminal-controller]
+  终端 API 绑定实际 PTY 运行、输入和事件，需处理所有权、流恢复及销毁。
+  依据 dsh-api-terminal-controller/src/index.ts:103，src/index.ts:108；装载 lib/index.js
+
+dsh-client-file-upload @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；带客户端入口，只盘点 Host；Host ID file-upload]
+  跟踪上传收据及取消，并将附件提交至指定会话。需以 Rust 会话写操作保证一次提交、重试和失效。
+  依据 dsh-client-file-upload/src/index.ts:76，src/index.ts:195；装载 lib/index.js
+
+dsh-compaction-basic @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base、dsh-sdk-minimal；预设 cordis、minimal、ptc、standard；Host ID compaction-basic]
+  按会话结构生成摘要和确定压缩位置，从请求失败中恢复。与 Rust 日志须协调压缩边界和落盘。
+  依据 dsh-compaction-basic/src/region.ts:506，src/region.ts:210；装载 lib/index.js
+
+dsh-compaction-image-offload @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID image-offload]
+  标记会话内已经卸载的图像位置并执行离线处理。需定义与压缩、重试和并发 append 一致的状态转移。
+  依据 dsh-compaction-image-offload/src/image-offload.ts:44，src/index.ts:18；装载 lib/index.js
+
+dsh-compaction-tool-result-pruner @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID tool-result-pruner]
+  同步遍历活 Session 的 surface、追加 compaction/prune 和替代 tool/result，再关联被遮蔽的节点。需要会话写入与投影循环的事务接口。
+  依据 dsh-compaction-tool-result-pruner/src/index.ts:138，src/index.ts:160，src/index.ts:165；装载 lib/index.js
+
+dsh-cordis-host-runner @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID cordis-host-runner]
+  代码在受控 Cordis Host 上下文运行。跨 Rust 时需显式处理服务暴露、运行限制、可用作用域和清理。
+  依据 dsh-cordis-host-runner/src/index.ts:342，src/index.ts:430；装载 lib/index.js
+
+dsh-creation-recommendations @ 0.2.2-rc.5  [bundle dsh-personalized-recommendations]
+  基于用户明确选择生成和安装可移除插件，涉及委派、卡片结果和安装的副作用，需要独立验收该事务。
+  依据 dsh-creation-recommendations/src/index.ts:26，src/index.ts:94；装载 lib/index.js
+
+dsh-deepseek-account @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID deepseek-account]
+  账户业务还通过 account-tasks 挂接 Agent；桌面登录需明确回调、凭据归属与桌面打开流程。账户注册和协议实现可留 Node。
+  依据 dsh-deepseek-account/src/index.ts:480，src/index.ts:701，src/account-tasks.ts:21；装载 lib/index.js
+
+dsh-deepseek-chat-import @ 0.2.2-rc.5  [bundle dsh-deepseek-chat-import；带客户端入口，只盘点 Host]
+  包也带界面。Host 命令导入旧会话、附件和指针，需与 Rust 持久层协调副本复制、冲突和失败恢复。
+  依据 dsh-deepseek-chat-import/src/index.ts:56，src/index.ts:91；装载 lib/index.js
+
+dsh-experimental-auto-review @ 0.2.2-rc.5  [bundle dsh-experimental-auto-review]
+  直接在工具执行关卡做审阅及裁决。需保持前置拦截、默认行为和批准/拒绝状态的权威归属。
+  依据 dsh-experimental-auto-review/src/index.ts:153，src/index.ts:770；装载 lib/index.js
+
+dsh-experimental-inspector @ 0.2.2-rc.5  [bundle dsh-experimental-inspector-profile；带客户端入口，只盘点 Host]
+  依赖实际 Node Inspector/CDP、会话及源映射。若展示 Rust Core，需定义 Rust 的观测范围和跨进程映射。
+  依据 dsh-experimental-inspector/src/index.ts:60，src/host/bridge/controller.ts:136；装载 lib/index.js
+
+dsh-experimental-liveshare @ 0.2.2-rc.5  [bundle dsh-experimental-liveshare；带客户端入口，只盘点 Host]
+  以远程共享身份公开会话和附件。Rust 要对齐授权、订阅与撤销范围，防止越权或恢复后继续共享。
+  依据 dsh-experimental-liveshare/src/host/share-remote.ts:66，src/fork-lineage.ts:54；装载 lib/index.js
+
+dsh-experimental-worktree @ 0.2.2-rc.5  [bundle dsh-experimental-forge-bundle、dsh-experimental-tool-worktree]
+  创建/删除 Git worktree 并更新真实工作区关系。需对齐 Rust 工作区事务、进程和恢复。
+  依据 dsh-experimental-worktree/src/index.ts:132，src/archive.ts:86；装载 lib/index.js
+
+dsh-fs-observation-policy @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；Host ID fs-observation-policy]
+  维护工具对文件观测与写入的顺序条件。Rust 执行器需保持写前校验和失效语义。
+  依据 dsh-fs-observation-policy/src/index.ts:91，src/index.ts:128，src/index.ts:138；装载 lib/index.js
+
+dsh-fs-sandbox @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID fs-sandbox]
+  是对文件访问的强制约束层。Rust、本地和 Node 插件的读写都要走同一授权与路径规则。
+  依据 dsh-fs-sandbox/src/index.ts:56，src/index.ts:61；装载 lib/index.js
+
+dsh-goal @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID goal]
+  持久化目标状态和会话进展，涉及更新、取消和审批。要定义 Rust 日志和目标状态的原子边界。
+  依据 dsh-goal/src/index.ts:257，src/index.ts:612；装载 lib/index.js
+
+dsh-goal-round-driver @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID goal-round-driver]
+  根据目标状态接管多轮推进，涉及 turn 完成、重入和上限。需要和 Rust turn 驱动器协调。
+  依据 dsh-goal-round-driver/src/index.ts:20，src/index.ts:302；装载 lib/index.js
+
+dsh-headless @ 0.2.2-rc.5  [bundle dsh-headless]
+  原无交互 runner 直接驱动会话/Agent 并生成输出。若共用 Rust Core，需要接 CLI 输入输出、完成语义和信号。
+  依据 dsh-headless/src/index.ts:45，src/index.ts:268；装载 lib/index.js
+
+dsh-headless/startup @ 0.2.2-rc.5  [bundle dsh-headless]
+  CLI 非交互 profile 的启动、退出码及关闭语义。如果对同一 Rust session 工作，需要单独接原启动入口。
+  依据 dsh-headless/src/startup.ts:18，src/startup.ts:148；装载 lib/startup.js
+
+dsh-host-open-in-app @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID open-in-app]
+  验证 Host 路径和已安装应用后从 Node 启动本机程序。DSHR 接入桌面启动功能时需对齐授权、工作区路径转换和进程反馈。
+  依据 dsh-host-open-in-app/src/index.ts:47，src/index.ts:295；装载 lib/index.js
+
+dsh-jobs-local @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID jobs]
+  维护作业执行、流输出和停止状态。需确定 Rust 中的作业/会话可见性、恢复及清理所有权。
+  依据 dsh-jobs-local/src/index.ts:137，src/events.ts:25；装载 lib/index.js
+
+dsh-llm-retry @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID llm-retry]
+  监听 LLM 错误并管控重试；须对齐 Rust turn 的取消、已提交输出和供应商游标，避免跨边界双重重试。
+  依据 dsh-llm-retry/src/index.ts:122，src/index.ts:184，src/index.ts:186；装载 lib/index.js
+
+dsh-permission-presets @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID permission]
+  切换 preset 时跨沙箱、审批与配置作用域应用权限。Rust 必须用一致的权限事务和故障状态。
+  依据 dsh-permission-presets/src/index.ts:195，src/index.ts:271；装载 lib/index.js
+
+dsh-plan-mode @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 cordis、ptc、standard；Host ID plan-mode]
+  直接参与工具审批、计划审阅和模式切换。Rust 的工具准入与会话状态要使用同一转换规则。
+  依据 dsh-plan-mode/src/index.ts:205，src/index.ts:446；装载 lib/index.js
+
+dsh-ptc-runtime-node @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID ptc-runtime]
+  处理 VM 执行、回调和运行时终止，须与 Rust 工具授权、超时和取消协调。
+  依据 dsh-ptc-runtime-node/src/index.ts:19，src/bootstrap.ts:42；装载 lib/index.js
+
+dsh-sandbox-local @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID sandbox]
+  实现实际本地沙箱进程/权限边界。必须验证 Rust 调用以及子进程继续受原约束。
+  依据 dsh-sandbox-local/src/index.ts:270，src/index.ts:528；装载 lib/index.js
+
+dsh-sandbox-policy @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID sandbox-policy]
+  决定沙箱根目录、权限配置和工具作用域。需要与 Rust 文件、工具和进程入口共用授权裁决。
+  依据 dsh-sandbox-policy/src/index.ts:174，src/session-mode.ts:54；装载 lib/index.js
+
+dsh-schedule @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；Host ID schedule]
+  需要持久任务入队、新会话启动、触发确认、取消和重启恢复，必须定义调度者与 Rust Core 的交付语义。
+  依据 dsh-schedule/src/index.ts:224，src/index.ts:268；装载 lib/index.js
+
+dsh-sdk-app @ 0.2.2-rc.5  [bundle dsh-sdk-app、dsh-sdk-minimal]
+  SDK profile 独立启动及关闭协议服务。如果共享 Rust 会话，要接它的进程/协议生命周期。
+  依据 dsh-sdk-app/src/index.ts:14，src/index.ts:59；装载 lib/index.js
+
+dsh-sdk-jsonrpc-server @ 0.2.2-rc.5  [bundle dsh-sdk-app、dsh-sdk-minimal]
+  服务负责 JSON-RPC 会话与 Agent 入站调用。映射事件、调用取消及断连到 Rust 协议边界。
+  依据 dsh-sdk-jsonrpc-server/src/index.ts:64，src/query-activity.ts:39；装载 lib/index.js
+
+dsh-session @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID session]
+  持有实际 Session 对象和注册表，接管日志、append 及生命周期。需一一映射并绑定 Rust 唯一日志写入者。
+  依据 dsh-session/src/index.ts:729，src/index.ts:555；装载 lib/index.js
+
+dsh-session-checkpoint-policy @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID session-checkpoint-policy]
+  在供应商及工具副作用等边界确保检查点，Rust 必须满足相同的落盘次序。
+  依据 dsh-session-checkpoint-policy/src/index.ts:18，src/index.ts:15；装载 lib/index.js
+
+dsh-session-log-deepseek @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID session-log-deepseek]
+  维护 DeepSeek 会话日志上传与记录游标。需对齐 Rust checkpoint、提交及重试序列。
+  依据 dsh-session-log-deepseek/src/index.ts:151，src/index.ts:20；装载 lib/index.js
+
+dsh-session-persistence-jsonl @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal；Host ID session-persistence-jsonl]
+  读写 JSONL、追加已提交记录及恢复。保留同一权威写入者，并验证原格式/锁定和崩溃恢复。
+  依据 dsh-session-persistence-jsonl/src/index.ts:1033，src/index.ts:1413，src/index.ts:1824；装载 lib/index.js
+
+dsh-subagent @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID subagent]
+  负责子 Agent 能力、父子关系、任务执行和安全上下文。需要与 Rust Core 的标识、取消和归属协调。
+  依据 dsh-subagent/src/index.ts:216，src/catalog.ts:155；装载 lib/index.js
+
+dsh-subagent-fork-in-process @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID subagent-fork-in-process]
+  原实现 fork 实际 Agent/Session 及日志边界，需建立 Rust 原子分叉与生命周期契约。
+  依据 dsh-subagent-fork-in-process/src/index.ts:21，src/index.ts:30；装载 lib/index.js
+
+dsh-subagent-spawn-in-process @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID subagent-spawn-in-process]
+  直接创建同进程 Agent 和会话，需将资格、生命周期、取消接到 Rust 会话树。
+  依据 dsh-subagent-spawn-in-process/src/index.ts:20，src/index.ts:17；装载 lib/index.js
+
+dsh-terminal @ 0.2.2-rc.5  [bundle dsh-experimental-terminal-bundle、dsh-sdk-minimal；预设 minimal]
+  PTY 拥有者绑定实际 Agent 对象并管理输出、结束及回收，需和 Rust 生命周期协调。
+  依据 dsh-terminal/src/index.ts:135，src/index.ts:163，src/index.ts:214；装载 lib/index.js
+
+dsh-terminal-bash @ 0.2.2-rc.5  [bundle dsh-sdk-minimal；预设 minimal]
+  Bash 后端创建真实 PTY 并绑 Agent 的目录、环境、输入和关闭。需要对齐 Rust PTY 的所有权与取消。
+  依据 dsh-terminal-bash/src/index.ts:49，src/index.ts:207；装载 lib/index.js
+
+dsh-tool-call-timeout-policy @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID timeout-policy]
+  确定工具超时并参与调用生命周期。Rust/native/PTC 须在同一截止时间和取消责任下运行。
+  依据 dsh-tool-call-timeout-policy/src/index.ts:31，src/index.ts:56；装载 lib/index.js
+
+dsh-tool-executor-ptc @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base；预设 ptc；Host ID tool-executor-ptc]
+  PTC 将 VM 调用重新转入 tools，涉及工具可用性、结果转换和副作用。需对齐 Rust 工具执行和权限。
+  依据 dsh-tool-executor-ptc/src/index.ts:105，src/ptc.ts:560；装载 lib/index.js
+
+dsh-tools @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base、dsh-sdk-minimal]
+  中心目录、准备和执行路径带授权以及 Agent 作用域。Rust 必须有唯一决策路径，协调 Node 内部 hook、PTC 和普通调用。
+  依据 dsh-tools/src/index.ts:376，src/batch.ts:50；装载 lib/index.js
+
+dsh-user-approval @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID approval]
+  审批是暂停工具副作用的一次性关卡。需 Rust 处理决议、取消、过期和会话归属并保持 fail-closed。
+  依据 dsh-user-approval/src/index.ts:242，src/index.ts:293，src/index.ts:323；装载 lib/index.js
+
+dsh-user-questions @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-base；Host ID user-questions]
+  等待真实用户答复和取消，有挂起调用与一次性解析器。需定义 Rust 会话队列与问答等待的恢复协议。
+  依据 dsh-user-questions/src/index.ts:131，src/index.ts:256；装载 lib/index.js
+
+dsh-workflow-ptc @ 0.2.2-rc.5  [Desktop 有效图 禁用；bundle dsh-base、dsh-experimental-ralph-bundle；预设 cordis、ptc、standard；Host ID workflow-ptc]
+  拥有 workflow 运行状态及 VM/步骤推进。需处理 Rust 工具权限、生命周期和恢复边界。
+  依据 dsh-workflow-ptc/src/index.ts:104，src/index.ts:118；装载 lib/index.js
+
+dsh-workspace @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-sdk-app、dsh-web-app；Host ID workspace]
+  维护会话与工作区的绑定及持久引用。需要和 Rust 会话创建、移动和权限变更建立事务。
+  依据 dsh-workspace/src/index.ts:187，src/index.ts:38；装载 lib/index.js
+
+dsh-workspace-changes @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID workspace-changes]
+  比较各轮前后的工作区变化并写关联事件。Rust turn 要提供明确的捕获、写入和取消边界。
+  依据 dsh-workspace-changes/src/recorder.ts:351，src/index.ts:155；装载 lib/index.js
+
+U  仅 UI 或 UI 专用 Host（69）
+
+仅列源码证据。57 个入口的原 Host apply 为空，其余为界面所需引导、配置或目录选择。
+
+dsh-client-resources @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID resources]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-resources/src/index.ts:4；装载 lib/index.js
+
+dsh-client-shortcuts @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID shortcuts]
+  Host 入口为前端快捷键配置，主要行为在浏览器。
+  依据 dsh-client-shortcuts/src/index.ts:15；装载 lib/index.js
+
+dsh-client-ui-account-notifications @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-account-notifications]
+  Host 入口只接 UI 配置，通知列表和刷新属于浏览器。
+  依据 dsh-client-ui-account-notifications/src/index.ts:8；装载 lib/index.js
+
+dsh-client-ui-action-cards @ 0.2.2-rc.5  [bundle dsh-personalized-recommendations]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-action-cards/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-agent-preset @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-agent-preset]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-agent-preset/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-agent-team @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-agent-team]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-agent-team/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-approval @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-approval]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-approval/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-attachment @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-attachment]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-attachment/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-brand-official @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-brand-official]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-brand-official/src/index.ts:7；装载 lib/index.js
+
+dsh-client-ui-chat @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-chat]
+  Host 只配置 settings 挂载策略。Chat 组件在客户端。
+  依据 dsh-client-ui-chat/src/index.ts:44；装载 lib/index.js
+
+dsh-client-ui-commands @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-commands]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-commands/src/index.ts:10；装载 lib/index.js
+
+dsh-client-ui-context-menu @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-context-menu]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-context-menu/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-conversation @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-conversation]
+  Host 只配置 settings 挂载策略。会话组件由客户端提供。
+  依据 dsh-client-ui-conversation/src/index.ts:31；装载 lib/index.js
+
+dsh-client-ui-cordis @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-cordis]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-cordis/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-creation-recommendations @ 0.2.2-rc.5  [bundle dsh-personalized-recommendations]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-creation-recommendations/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-directory-picker-browse @ 0.2.2-rc.5  [动态挂载，随环境选型]
+  动态挂载的目录选择浏览器组件，原 Host apply 为空。
+  依据 dsh-client-ui-directory-picker-browse/src/index.ts:10；装载 lib/index.js；引用 dsh-host-directory-picker-auto/src/index.ts:59,96–97
+
+dsh-client-ui-directory-picker-native @ 0.2.2-rc.5  [Desktop 有效图 启用]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-directory-picker-native/src/index.ts:10；装载 lib/index.js
+
+dsh-client-ui-entry-customization @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID entry-customization]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-entry-customization/src/index.ts:2；装载 lib/index.js
+
+dsh-client-ui-file-actions @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-file-actions]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-file-actions/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-file-drag @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-file-drag]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-file-drag/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-goal @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-goal]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-goal/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-input-trigger @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-input-trigger]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-input-trigger/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-jobs @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-jobs]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-jobs/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-layout @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-layout]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-layout/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-message-feedback @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-message-feedback]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-message-feedback/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-model-selection @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-model-selection]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-model-selection/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-open-in-app @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-open-in-app]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-open-in-app/src/index.ts:10；装载 lib/index.js
+
+dsh-client-ui-permission-presets @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-permission]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-permission-presets/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-plan @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-plan]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-plan/src/index.ts:11；装载 lib/index.js
+
+dsh-client-ui-plugin-market @ 0.2.2-rc.5  [bundle dsh-experimental-plugin-market-bundle]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-plugin-market/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-plugin-recommendations @ 0.2.2-rc.5  [bundle dsh-personalized-recommendations]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-plugin-recommendations/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-reference @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-reference]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-reference/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-renderer @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-renderer]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-renderer/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-schedule @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-schedule]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-schedule/src/index.ts:7；装载 lib/index.js
+
+dsh-client-ui-secret-mask @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-secret-mask]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-secret-mask/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-session @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-session]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-session/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-settings @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings]
+  Host 配置前端 settings fiber。设置页面在客户端。
+  依据 dsh-client-ui-settings/src/index.ts:24；装载 lib/index.js
+
+dsh-client-ui-settings-account @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-account]
+  Host 注册账户 UI 的设置和配置，账户业务由 dsh-deepseek-account 提供。
+  依据 dsh-client-ui-settings-account/src/index.ts:45；装载 lib/index.js
+
+dsh-client-ui-settings-agent-loop @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-agent-loop]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-settings-agent-loop/src/index.ts:10；装载 lib/index.js
+
+dsh-client-ui-settings-general @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-general]
+  Host 配置 settings 挂载策略。欢迎和常规设置组件在客户端。
+  依据 dsh-client-ui-settings-general/src/index.ts:23；装载 lib/index.js
+
+dsh-client-ui-settings-models @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-models]
+  Host 仅供应模型设置 UI 的配置。模型服务另由 llm 包提供。
+  依据 dsh-client-ui-settings-models/src/index.ts:14；装载 lib/index.js
+
+dsh-client-ui-settings-plugin-inventory @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-settings-plugin-inventory/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-settings-plugins @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-plugins]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-settings-plugins/src/index.ts:11；装载 lib/index.js
+
+dsh-client-ui-settings-session-log @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-session-log]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-settings-session-log/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-settings-shell @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-shell]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-settings-shell/src/index.ts:10；装载 lib/index.js
+
+dsh-client-ui-settings-subagent @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-subagent]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-settings-subagent/src/index.ts:11；装载 lib/index.js
+
+dsh-client-ui-settings-web-search @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-settings-web-search]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-settings-web-search/src/index.ts:11；装载 lib/index.js
+
+dsh-client-ui-shortcuts @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-shortcuts]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-shortcuts/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-sidebar @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-sidebar]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-sidebar/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-sidebar-browser @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-sidebar-browser]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-sidebar-browser/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-sidebar-documentpreview @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-sidebar-documentpreview]
+  Host 供应浏览器预览配置。预览组件在浏览器。
+  依据 dsh-client-ui-sidebar-documentpreview/src/index.ts:13；装载 lib/index.js
+
+dsh-client-ui-sidebar-files @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-sidebar-files]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-sidebar-files/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-sidebar-right @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-sidebar-right]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-sidebar-right/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-sidebar-terminal @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-sidebar-terminal]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-sidebar-terminal/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-skill @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-skill]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-skill/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-subagent @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-subagent]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-subagent/src/index.ts:9；装载 lib/index.js
+
+dsh-client-ui-theme @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-theme]
+  Host 提供 UI 颜色引导和外观设置注册。主题行为面向客户端。
+  依据 dsh-client-ui-theme/src/index.ts:53；装载 lib/index.js
+
+dsh-client-ui-tool @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-tool]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-tool/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-user-questions @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-user-questions]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-user-questions/src/index.ts:11；装载 lib/index.js
+
+dsh-client-ui-workflow-run @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-workflow-run]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-workflow-run/src/index.ts:4；装载 lib/index.js
+
+dsh-client-ui-workspace @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID ui-workspace]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-client-ui-workspace/src/index.ts:9；装载 lib/index.js
+
+dsh-cordis-client-runner @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID cordis-client-runner]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-cordis-client-runner/src/index.ts:9；装载 lib/index.js
+
+dsh-cua @ 0.2.2-rc.5  [bundle dsh-cua-bundle]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-cua/src/index.ts:415；装载 lib/index.js
+
+dsh-experimental-client-ui-stats @ 0.2.2-rc.5  [bundle dsh-experimental-inspector-profile]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-experimental-client-ui-stats/src/index.ts:4；装载 lib/index.js
+
+dsh-experimental-client-ui-voice-input @ 0.2.2-rc.5  [bundle dsh-experimental-voice-input-bundle]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-experimental-client-ui-voice-input/src/index.ts:3；装载 lib/index.js
+
+dsh-experimental-session-inspector @ 0.2.2-rc.5  [bundle dsh-experimental-inspector-profile]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-experimental-session-inspector/src/index.ts:4；装载 lib/index.js
+
+dsh-host-directory-picker-browse @ 0.2.2-rc.5  [动态挂载，随环境选型]
+  动态挂载的浏览器目录选择后端，仅为该界面提供枚举，列为 UI 专用。
+  依据 dsh-host-directory-picker-browse/src/index.ts:187；装载 lib/index.js；引用 dsh-host-directory-picker-auto/src/index.ts:47,96–97
+
+dsh-host-directory-picker-native @ 0.2.2-rc.5  [Desktop 有效图 启用]
+  功能本体是弹系统目录选择界面，单独列为 UI 入口。
+  依据 dsh-host-directory-picker-native/src/index.ts:22；装载 lib/index.js
+
+dsh-message-quotes @ 0.2.2-rc.5  [Desktop 有效图 启用；bundle dsh-web-app；Host ID message-quotes]
+  原 Host apply 为空。行为由 manifest 指定的客户端模块提供。
+  依据 dsh-message-quotes/src/index.ts:4；装载 lib/index.js
+
+X  Windows 锁定包未提供（1）
+
+dsh-experimental-cua-macos  [bundle dsh-cua-bundle]
+  原 patch 声明的 macOS provider 未装入锁定的 Windows x64 ASAR。这个产物无法加载。
+  依据 dsh-cua-bundle/cordis.patch.yml:5–6
+
+附录  原包还有这 5 个可装载的公开导出
+
+这些包出现在 ASAR。扫描的锁定图、bundle 与预设未把它们作为单独入口挂载。shell 的两个基类有实际导入记录。
+下列分类描述手工装载时对 DSHR 的要求，未列入原厂组合与动态入口合计。
+
+[P]
+dsh-agent-tool-presentation @ 0.2.2-rc.5  [独立导出，未见默认或预设激活]
+  随包，未发现默认图、bundle 或预设激活。改变注册工具的模型可见呈现，可留在 Node 并经统一工具目录消费。
+  依据 dsh-agent-tool-presentation/src/index.ts:19，src/index.ts:52；装载 lib/index.js
+
+[D]
+dsh-bash-local @ 0.2.2-rc.5  [独立导出，默认以基类使用]
+  随包独立实现，在 Windows 锁定默认 shell 图中由 Bash sandbox 作为基类导入。若独立配置，可留在统一的受控子进程/Node 执行边界后。
+  依据 dsh-bash-local/src/index.ts:97，src/index.ts:404；装载 lib/index.js；引用 dsh-bash-sandbox/src/index.ts:25,45
+
+[D]
+dsh-pwsh-local @ 0.2.2-rc.5  [独立导出，默认以基类使用]
+  随包独立实现，由 PowerShell sandbox 作为基类导入，终端也复用其工具函数。若独立配置，可留在受控子进程/Node 执行边界后。
+  依据 dsh-pwsh-local/src/index.ts:123，src/index.ts:449；装载 lib/index.js；引用 dsh-pwsh-sandbox/src/index.ts:28,52
+
+[P]
+dsh-tmux-context @ 0.2.2-rc.5  [独立导出，未见默认或预设激活]
+  随包，未发现默认图、bundle 或预设激活。依赖 tmux 及 TMUX_PANE，投影和每轮上下文可用共享接口；锁定 Windows 环境未验证该外部依赖。
+  依据 dsh-tmux-context/src/index.ts:128，src/index.ts:240；装载 lib/index.js
+
+[P]
+dsh-tool-str-replace-editor @ 0.2.2-rc.5  [独立导出，未见默认或预设激活]
+  随包，未发现默认图、bundle 或预设激活。向 tools 注册编辑工具并委托 fs。统一工具、路径授权和文件规则即可。
+  依据 dsh-tool-str-replace-editor/src/index.ts:434，src/index.ts:508；装载 lib/index.js
+
+可复用的已有实测证据
+
+docs/spec/0001-runtime-and-compatibility.md:48  原 Session 同身份要求，包含对象替身失败与真实实例写入。
+docs/progress/evidence/m0.5/auto-title-interop.json  CLI 原包标题与 Rust 写入互操作。
+docs/progress/evidence/m0.5/session-projection-cache-cross-process.json  committed v4 事件由 Node 原包接续投影。
+docs/progress/evidence/m1.2/windows-desktop-compat-model-providers.json  Windows 账户与 Pi 经现有 Desktop 兼容链有测试证据，覆盖范围以文件内场景为准。

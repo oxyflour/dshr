@@ -1,11 +1,13 @@
+use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
-use std::io::{self, Read, Take};
+use std::io::{self, Read, Seek, SeekFrom, Take};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 use dshr_agent_core::{Cancellation, Session, ToolReply};
 use dshr_plugin_host::profile::ProfilePlan;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
@@ -17,6 +19,16 @@ use super::{
     observation::{FileObservations, FileVersion, Observation},
     paths, spill,
 };
+use crate::{
+    file_attachments::{FILES_DIRECTORY, Reference},
+    win_file::relative::Parent,
+};
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Sources<'a> {
+    pub(super) spill: Option<&'a spill::SpillStore>,
+    pub(super) attachment_home: Option<&'a Path>,
+}
 
 const CHUNK_BYTES: usize = 256 * 1024;
 
@@ -70,7 +82,7 @@ impl Settings {
 
 pub(super) struct Access<'a> {
     directory: &'a paths::SearchDirectory,
-    spill: Option<&'a spill::SpillStore>,
+    sources: Sources<'a>,
     cancellation: &'a Cancellation,
     expected: Option<String>,
     opened: bool,
@@ -127,7 +139,7 @@ impl FsFailure {
 impl<'a> Access<'a> {
     pub(super) fn new(
         directory: &'a paths::SearchDirectory,
-        spill: Option<&'a spill::SpillStore>,
+        sources: Sources<'a>,
         cancellation: &'a Cancellation,
         arguments: &str,
         observations: Option<&'a FileObservations>,
@@ -137,7 +149,7 @@ impl<'a> Access<'a> {
             .and_then(|input| input["file_path"].as_str().map(str::to_owned));
         Self {
             directory,
-            spill,
+            sources,
             cancellation,
             expected,
             opened: false,
@@ -170,53 +182,64 @@ impl<'a> Access<'a> {
                     .filter(|path| Some(*path) == self.expected.as_deref())
                     .ok_or_else(|| invalid("original read requested a different file"))?;
                 self.opened = true;
-                Ok(match open(self.directory, session, self.spill, path) {
-                    Ok(target) => {
-                        let Target {
-                            display,
-                            canonical,
-                            kind,
-                        } = target;
-                        let info = match kind {
-                            FileKind::Missing => {
-                                if self.observations.is_some() {
-                                    self.observed = Some((canonical.clone(), Observation::Absent));
+                Ok(
+                    match open(
+                        self.directory,
+                        session,
+                        self.sources,
+                        path,
+                        self.cancellation,
+                    ) {
+                        Ok(target) => {
+                            let Target {
+                                display,
+                                canonical,
+                                kind,
+                            } = target;
+                            let info = match kind {
+                                FileKind::Missing => {
+                                    if self.observations.is_some() {
+                                        self.observed =
+                                            Some((canonical.clone(), Observation::Absent));
+                                    }
+                                    Value::Null
                                 }
-                                Value::Null
-                            }
-                            FileKind::Other => json!({"type": "other"}),
-                            FileKind::Regular(handle) => {
-                                let size = handle.limit();
-                                if self.observations.is_some() {
-                                    match FileVersion::read(handle.get_ref()) {
-                                        Ok(version) => {
-                                            self.observed = Some((
-                                                canonical.clone(),
-                                                Observation::Present(version),
-                                            ))
-                                        }
-                                        Err(error) => {
-                                            return Ok(io_failure("stat", &display, error).wire());
+                                FileKind::Other => json!({"type": "other"}),
+                                FileKind::Regular(handle) => {
+                                    let size = handle.limit();
+                                    if self.observations.is_some() {
+                                        match FileVersion::read(handle.get_ref()) {
+                                            Ok(version) => {
+                                                self.observed = Some((
+                                                    canonical.clone(),
+                                                    Observation::Present(version),
+                                                ))
+                                            }
+                                            Err(error) => {
+                                                return Ok(
+                                                    io_failure("stat", &display, error).wire()
+                                                );
+                                            }
                                         }
                                     }
+                                    self.input = Some(ReadFile {
+                                        handle,
+                                        display: display.clone(),
+                                        buffer: vec![
+                                            0;
+                                            CHUNK_BYTES.min(
+                                                usize::try_from(size).unwrap_or(usize::MAX)
+                                            )
+                                        ],
+                                    });
+                                    json!({"type": "file", "size": size})
                                 }
-                                self.input = Some(ReadFile {
-                                    handle,
-                                    display: display.clone(),
-                                    buffer: vec![
-                                        0;
-                                        CHUNK_BYTES.min(
-                                            usize::try_from(size).unwrap_or(usize::MAX)
-                                        )
-                                    ],
-                                });
-                                json!({"type": "file", "size": size})
-                            }
-                        };
-                        json!({"path": canonical, "displayPath": display, "info": info})
-                    }
-                    Err(error) => error.wire(),
-                })
+                            };
+                            json!({"path": canonical, "displayPath": display, "info": info})
+                        }
+                        Err(error) => error.wire(),
+                    },
+                )
             }
             "fs/chunk" if self.input.is_some() => {
                 let input = self.input.as_mut().expect("opened read file");
@@ -240,17 +263,83 @@ impl<'a> Access<'a> {
 pub(super) fn open(
     directory: &paths::SearchDirectory,
     session: &Session,
-    spill: Option<&spill::SpillStore>,
+    sources: Sources<'_>,
     requested: &str,
+    cancellation: &Cancellation,
 ) -> Result<Target, FsFailure> {
     let path = expand_home(requested);
-    let artifact = spill.and_then(|store| store.target(session, &path));
+    if let Some(home) = sources.attachment_home
+        && path.starts_with(home.join(FILES_DIRECTORY))
+    {
+        let reference = session
+            .events()
+            .iter()
+            .filter_map(|event| match event["type"].as_str() {
+                Some("user/message") => event["data"]["content"].as_array(),
+                Some("tool/result") => event["data"]["message"]["content"].as_array(),
+                _ => None,
+            })
+            .flatten()
+            .filter(|block| block["type"] == "file")
+            .filter_map(|block| Reference::from_wire(&block["attachment"]))
+            .find(|file| file.path(home) == path)
+            .ok_or_else(|| {
+                FsFailure::new(
+                    "FS_SANDBOX_DENIED",
+                    "the file is not an attachment in this session",
+                )
+            })?;
+        return attachment_target(home, &reference, requested, cancellation)
+            .map_err(|error| io_failure("read attachment", requested, error));
+    }
+    let artifact = sources.spill.and_then(|store| store.target(session, &path));
     open_target(
         directory,
         artifact.as_ref().map(|target| target.path.clone()),
         &path,
         requested,
     )
+}
+
+fn attachment_target(
+    home: &Path,
+    reference: &Reference<'_>,
+    display: &str,
+    cancellation: &Cancellation,
+) -> io::Result<Target> {
+    let parent = Parent::open(&home.canonicalize()?, &reference.directory(), false)?;
+    let mut file = parent
+        .existing(OsStr::new(reference.name()), true)?
+        .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    let info = file.metadata()?;
+    if !info.is_file() || info.len() != reference.bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "stored attachment length does not match",
+        ));
+    }
+    let mut digest = Sha256::new();
+    let mut remaining = reference.bytes;
+    let mut chunk = vec![0; CHUNK_BYTES.min(usize::try_from(remaining).unwrap_or(usize::MAX))];
+    while remaining > 0 {
+        cancellation.check()?;
+        let count = remaining.min(chunk.len() as u64) as usize;
+        file.read_exact(&mut chunk[..count])?;
+        digest.update(&chunk[..count]);
+        remaining -= count as u64;
+    }
+    if format!("{:x}", digest.finalize()) != reference.digest {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "stored attachment digest does not match",
+        ));
+    }
+    file.seek(SeekFrom::Start(0))?;
+    Ok(Target {
+        display: display.to_owned(),
+        canonical: display.to_owned(),
+        kind: FileKind::Regular(file.take(reference.bytes)),
+    })
 }
 
 pub(super) fn open_target(

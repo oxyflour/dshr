@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3", "M1.4"],
+  "requirements": ["D-01", "D-02", "D-03"],
+  "version": "0.1.76",
+  "artifact": "target/m1-desktop-preview/message-actions-0.1.76-final/dshr-desktop-preview-0.1.76-windows-x64.msi",
+  "sha256": "5A32B0964E3463A6E84716D216009054D20424424C6AD194849B17B1ACAEA91F",
+  "bytes": 30081024,
+  "productCode": "{8D25B7C6-4184-E1F3-C7DA-CBBF89179C08}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "turnPreviewSourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnNavigator.tsx:267-280",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnNavigator.module.css:154-194"
+    ]
+  },
+  "featureEvidence": [
+    "../m1.3/windows-desktop-message-quotes.json",
+    "../m1.2/windows-desktop-message-actions.json"
+  ],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/message-actions-0.1.76-final/installed-messages-800b4313a2b14168b7bd1b79e17b7c84",
+    "perUser": true,
+    "startMenu": true,
+    "desktopSha256": "354F4E5263B23920512ED27E0E172547E5C5907A09B8EA634FEE7D72413272DF",
+    "cliSha256": "F266C1C92F95479F4A1E9024527FAF4B6C9F0FEDB7A9E593870FA0DDCC9BDCB7",
+    "quote": {
+      "quotedUserSeq": 10,
+      "originalSelectionRemovalAndSend": true,
+      "pluginDisableApplication": "applied",
+      "originalShowsRawWhileDisabled": true,
+      "originalShowsRawAfterRestart": true,
+      "pluginEnableApplication": "applied",
+      "nativeEnabledAndReenabledImagesMatch": true,
+      "nativeDisabledAndRestartedImagesMatch": true
+    },
+    "branch": {
+      "sourceEvents": 12,
+      "branchEvents": 7,
+      "turnEndSeq": 5,
+      "sourceUnchanged": true
+    },
+    "uninstalled": true,
+    "preservedSessionSha256": {
+      "quote": "752FECC474D6E2687B7601355E6F56E28A8EE3203359ED0E42D2799B657CB386",
+      "branchSource": "FFD32F76954697CA86DAE41686CCB5D8FBC156E20B279AD127A3065F98308163",
+      "branch": "EADAB723C9DAACAAB405A667220A8CD7CF1B2FF51EEEC499EC0CCE8176555138"
+    },
+    "raw": "target/m1-desktop-preview/message-actions-0.1.76-final/verify-message-actions.json"
+  },
+  "upgrade": {
+    "from": "0.1.75",
+    "fixture": "target/m1-desktop-preview/verify-55d1f64a428e4a8899cc00ae5b0e3bae",
+    "startMenu": true,
+    "emptyPathCli": true,
+    "downgradeRefused": true,
+    "reopenedSession": true,
+    "originalPermissionBridge": "target/m1-desktop-preview/verify-55d1f64a428e4a8899cc00ae5b0e3bae/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "9BDE12B4DC632B2B750B2CDA267EA4C3EF1166DA461EE08762F7CBDEAE7D753C",
+    "raw": "target/m1-desktop-preview/message-actions-0.1.76-final/verify-upgrade.json"
+  },
+  "longHistory": {
+    "fixture": "target/m1-desktop-preview/message-actions-0.1.76-final/long-history-7e22464993ad4db9befcd0b2e3595095",
+    "sourceTurns": 1000,
+    "sourceEvents": 6000,
+    "sourceSha256BeforeAndAfter": "F76484F6AADA65D9FAF9999FF41FF8E9ABCBC5F1665EFA470AC91184FE6D3DE5",
+    "roundTrip": ["latest turn", "turn 1", "returned to latest turn", "turn 1"],
+    "branchEvents": 7,
+    "branchEndSeq": 5,
+    "branchPrefixMatchesSource": true,
+    "turnPreview": { "maximumLogicalPixels": 300, "promptLines": 1, "responseLines": 3 },
+    "screenshotsSha256": {
+      "jumped.png": "93F4DDA8C49F9932FB86D1E4EFECA9F888FE33270D1937C53962ADCC4D696EA1",
+      "returned.png": "E66066FD6FBCEE7AB05E0657CAEBEFEDF9962807CB6605569686A05DAE152791",
+      "branch.png": "11ED2919A13A33BF1A8282FC9D9FB4AD03BD9F613FA219A400DD69434F153F24"
+    },
+    "scope": "The pointer test ran the staged executable with the same hash as the installed binary, using a copy of the locked synthetic history."
+  },
+  "defaultRegressionsPassed": 77,
+  "verificationScope": "The per-user install used isolated directories on the existing Windows host. The earlier debug fixture verified Windows clipboard contents. The installed message fixture exercised the copy action layout, quote interactions, and branch operation without writing to the clipboard."
+}

@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-subagent/src/child-agent.ts:177-218",
+      "@deepseek-ai/dsh-subagent/src/descriptor.ts:137-155,208-220",
+      "@deepseek-ai/dsh-tool-subagent/src/index.ts:149-155",
+      "@deepseek-ai/dsh-mcp-client/src/transport.ts:40-44",
+      "@deepseek-ai/dsh-mcp-manager/src/index.ts:220-227,339-402"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedTestPassed": "installed_delegated_mcp_reuses_authenticated_http_and_restores_only_admitted_tools",
+    "installedRegressionsPassed": [
+      "installed_delegation_tools_follow_the_official_profile_and_create_rust_children",
+      "installed_subagent_control_routes_native_calls_to_the_same_children",
+      "installed_mcp_manager_exposes_structured_results_only_inside_ptc",
+      "installed_mcp_images_reach_native_model_and_reopen_in_both_modes"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked --offline -p dshr-desktop installed_delegated_mcp_reuses_authenticated_http_and_restores_only_admitted_tools -- --ignored --nocapture, with loopback available.",
+    "cases": [
+      "Original MCP settings configured the Streamable HTTP service with an Authorization header. The original manager probed the service, confirmed close, and restarted the connection.",
+      "The standard root and its Rust child called the original package tools over the same authenticated HTTP protocol session. The child result returned to the parent model.",
+      "After the compatibility host reopened, the parent catalog advertised a second server configured after delegation. The original subagent prompt API resumed the persisted child with its original tool grant. The added tool was absent from the child model request, and an attempted call was rejected before reaching the HTTP service.",
+      "The local service recorded three calls with the submitted arguments. The resumed call used a fresh HTTP protocol session. The subagent prompt API rejected an unrelated session ID."
+    ]
+  },
+  "pending": [
+    "Visible panel and tool card comparison",
+    "PTC delegation, custom child compositions, OAuth and SSE",
+    "Network deployments beyond the authenticated loopback fixture"
+  ]
+}

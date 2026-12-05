@@ -1,0 +1,40 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml",
+      "@deepseek-ai/dsh-api-workspace-files/src/index.ts",
+      "@deepseek-ai/dsh-api-workspace-files/src/types.ts",
+      "@deepseek-ai/dsh-client-ui-sidebar-files/src/client/index.ts",
+      "@deepseek-ai/dsh-client-ui-sidebar-files/src/client/definition.tsx",
+      "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/service.ts"
+    ]
+  },
+  "window": {
+    "fixture": "isolated data home and workspace with README.md and notes/reference.txt",
+    "session": "file-browser-check",
+    "gpuiAction": "工作区文件",
+    "windowTitle": "DSHR · 工作区文件",
+    "officialFilesTabOpenedForCurrentSession": true,
+    "originalChatAndWorkspaceVisible": true,
+    "searchQuery": "reference",
+    "searchResult": "notes/reference.txt",
+    "originalViewerRenderedFixture": true,
+    "viewerUpdatedAfterExternalAppend": true,
+    "settingsStillOpenedOriginalModelsPage": true
+  },
+  "integration": {
+    "test": "installed_workspace_files_follow_the_selected_workspace",
+    "wireNamespace": "workspaceFiles",
+    "sameSessionDirectoryReadSearchAndWatch": true,
+    "differentSessionLookupRejected": true,
+    "outsideWorkspaceDirectoryRejected": true,
+    "rustHistoryUnchanged": true
+  }
+}

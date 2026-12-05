@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml:86-115,127-128",
+      "@deepseek-ai/dsh-tool-subagent/src/index.ts:207-273,316-338",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts:506-524,640-665",
+      "@deepseek-ai/dsh-subagent/src/child-agent.ts:177-218"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedTestsPassed": [
+      "installed_ptc_subagent_activation_uses_native_children_and_mcp_bindings",
+      "installed_mcp_manager_exposes_structured_results_only_inside_ptc",
+      "installed_delegation_tools_follow_the_official_profile_and_create_rust_children"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Make Node and loopback available. Run cargo test --locked --offline -p dshr-desktop installed_ptc_subagent_activation_uses_native_children_and_mcp_bindings -- --ignored --nocapture.",
+    "cases": [
+      "The PTC root receives run_code as its sole top-level tool. The original TypeScript SDK declares subagent and subagent_fork with the active preset input and output schemas.",
+      "Both calls return activation values to the program. Each committed nested dispatch precedes its native child catalog event, which precedes the corresponding successful PTC settlement.",
+      "The fork sees the settled parent prompt. The independently spawned child lacks that prefix, receives run_code, and calls the original MCP package for the calculation. Both completion notices reach the parent model.",
+      "After the parent compatibility window reopens, its original subagents/prompt interface resumes the same child, rejects an unrelated session, and reads a new MCP result through the restored run_code binding. The successful result and child turn ending are durable."
+    ]
+  },
+  "pending": [
+    "PTC list, wait, send, interrupt, and model discovery bindings",
+    "Full delegated plugin composition and interactive tool card comparison"
+  ]
+}

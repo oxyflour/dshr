@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/InputBar.tsx",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/service.ts",
+      "@deepseek-ai/dsh-client-ui-attachment/src/client/ComposerAttachments.tsx",
+      "@deepseek-ai/dsh-client-ui-attachment/src/client/drop-events.ts",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/UserContent.tsx",
+      "@deepseek-ai/dsh-attachment-local/src/file-store.ts"
+    ]
+  },
+  "windows": {
+    "session": "native-pick",
+    "fixture": "isolated DSHR home, scripted replies, one TXT file and generated PNG",
+    "nativeFilePickerMultipleSelection": true,
+    "invalidImageBlocksSendAndCanBeRetried": true,
+    "retriedAfterReplacingOnlyTheSyntheticTestFile": true,
+    "removedImageWasNotSubmitted": true,
+    "draftTextAndAttachmentsScopedToSessionAcrossNavigation": true,
+    "mixedAttachmentRowAndSingleImageShownAfterDesktopRestart": true,
+    "originalWindowReadsNativeFileImageAndText": true,
+    "imageCopiedFromOriginalAndPastedIntoNative": true,
+    "imageOnlyKeyboardSubmissionShownLiveInOriginalWindow": true,
+    "queuedFileRetainedAfterStoppingAndConsumedBeforeNewText": true,
+    "cliReadBack": {
+      "mixedSeq": 11,
+      "mixedParts": ["file", "image", "text"],
+      "clipboardSeq": 19,
+      "clipboardParts": ["image"],
+      "abortedTurnEndSeq": 28,
+      "preservedQueueInsertionSeq": 29,
+      "queuedFileMessageSeq": 34,
+      "followUpTextSeq": 41
+    }
+  },
+  "tests": {
+    "offlinePassed": 19,
+    "lockedDesktopTestsPassed": 17,
+    "lockedInstallation": "installed_native_attachments_stage_cancel_and_submit_in_picker_order",
+    "coverage": [
+      "cancellation at the original worker's stream checkpoint",
+      "invalid image reports an attachment error and later files can still be staged",
+      "verbatim file and normalized image are written to the existing shared store",
+      "clipboard bytes use the same original normalizer as selected images",
+      "a mixed prompt keeps attachment order in the Rust v4 session"
+    ]
+  }
+}

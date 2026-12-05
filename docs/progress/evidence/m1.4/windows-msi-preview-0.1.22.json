@@ -1,0 +1,36 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.22",
+  "artifact": "target/m1-desktop-preview/web-cards-0.1.22/dshr-desktop-preview-0.1.22-windows-x64.msi",
+  "sha256": "984A6787FC9CB70AC1D813F58B51012A8B89CBF07DF8AFA466851928E2590341",
+  "productCode": "{B4C0BA41-B780-3452-8D94-04A53D1EA37D}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": [
+    "../m1.2/windows-desktop-web-fetch.json",
+    "../m1.2/windows-desktop-web-cards.json"
+  ],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-191556d7f8f44efaba3484dfda1e3514",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpened": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "DC67E5C0B9AF9EB04B8132E4001E935850FFB13162C4FBB87B1054C291628C28"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-84da207bcccd4e50bbad954a1a2b8f5c",
+    "from": "0.1.21",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpened": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "FC5E1BF97F958ED9906D3FA300AB423A71AB395D682381302541F58BDD876534"
+  }
+}

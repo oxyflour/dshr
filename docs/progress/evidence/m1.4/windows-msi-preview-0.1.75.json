@@ -1,0 +1,74 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64, Microsoft Windows NT 10.0.26200.0",
+  "tasks": ["M1.2", "M1.3", "M1.4"],
+  "requirements": ["D-01", "D-02", "D-03"],
+  "version": "0.1.75",
+  "artifact": "target/m1-desktop-preview/continuation-0.1.75/dshr-desktop-preview-0.1.75-windows-x64.msi",
+  "sha256": "9A9A19E7F6A8EBD3DC7244CDBBB6AF9A79B984CA320C75A54B40F5D3B2BB81CA",
+  "bytes": 30064640,
+  "productCode": "{560A0BE9-619A-C4CD-043D-20F6EC114DED}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5"
+  },
+  "featureEvidence": "../m1.2/windows-desktop-continue-generation.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/continuation-0.1.75/installed-continuation-13a5c61f1ab4420197340e7257373953",
+    "perUser": true,
+    "startMenu": true,
+    "desktopSha256": "7BA74B6D0226A174829262ED64764CF540D5313D8EA76EB280FA9162F95BB81F",
+    "cliSha256": "F266C1C92F95479F4A1E9024527FAF4B6C9F0FEDB7A9E593870FA0DDCC9BDCB7",
+    "sameV4EventPositionsInBothSessions": {
+      "originalUserSeq": 2,
+      "terminalTransportFailureSeq": 5,
+      "retryAdmissionSeq": 6,
+      "emptyRetryUserSeq": 10,
+      "completedTurnSeq": 14
+    },
+    "originalClientTimeZone": "Asia/Shanghai",
+    "originalReceiptAfterReopen": {
+      "duplicateAccepted": true,
+      "addedEvents": 0,
+      "freshEmptyRequestAfterSuccess": "session/agent-busy",
+      "whitespaceOnlyRequest": "gateway/bad-request"
+    },
+    "uninstalled": true,
+    "preservedSessionSha256": {
+      "native": "7172AE88B0C7DB1F87590DCC633ABA660FBBCECD1B37B86C57254F003FA3FAD1",
+      "original": "329CBC6A13FFC23C68BEABCCC23F33E0AAFC8855D84B2BD9915056E8E3FBEE3D"
+    },
+    "raw": "target/m1-desktop-preview/continuation-0.1.75/verify-continuation.json"
+  },
+  "upgrade": {
+    "from": "0.1.74",
+    "fixture": "target/m1-desktop-preview/verify-c62257bbbed44f84950de6af80401369",
+    "startMenu": true,
+    "emptyPathCli": true,
+    "downgradeRefused": true,
+    "reopenedSession": true,
+    "originalPermissionBridge": "target/m1-desktop-preview/verify-c62257bbbed44f84950de6af80401369/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "6DCDA4BF70FE08BA52EDCE2B4B8D55E3A5A6AAD7E926CE6425FC13A7C919161D",
+    "raw": "target/m1-desktop-preview/continuation-0.1.75/verify-upgrade.json"
+  },
+  "startupBenchmark": {
+    "metric": "Process start to the first visible and responsive Win32 main window",
+    "sharedFixture": {
+      "turns": 1000,
+      "events": 6000,
+      "eventSha256": "413be472ea4f11f58fd8152239390d3b109191bb7ce70ad3ecbb3e3a1b3c6de3"
+    },
+    "warmAlternatingPairs": 5,
+    "otherOfficialProcessesAtStart": 7,
+    "medianMs": { "native": 560.4, "official": 4508.5 },
+    "firstLaunchMs": { "native": 745.2, "official": 4574.2 },
+    "allLaunchesExitedWithCodeZero": true,
+    "raw": "target/m1-desktop-preview/continuation-0.1.75/desktop-startup-benchmark.json"
+  },
+  "verificationScope": "The per-user installer used isolated application and data directories on the existing Windows host. The continuation buttons used a seeded transient failure and a local scripted response. The startup benchmark measures window readiness on that host."
+}

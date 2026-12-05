@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-03",
+  "platform": "Windows x64",
+  "requirements": ["D-01", "D-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/terminal-card-model.ts",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/toolviews/bash-sample.tsx",
+      "@deepseek-ai/dsh-tool-pwsh/src/render.ts",
+      "@deepseek-ai/dsh-spill-policy/src/notice.ts"
+    ]
+  },
+  "tests": [
+    {
+      "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop powershell -- --include-ignored --test-threads=2",
+      "passed": 2,
+      "coverage": ["Actual standard and PTC PowerShell tool result events", "Exit codes 7 and 9", "Standard stdout and stderr", "Recorded cwd", "Live expansion across settlement", "Reopen and folding", "Original text available in call details"]
+    },
+    {
+      "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop -- --test-threads=3",
+      "passed": 17,
+      "coverage": ["Legacy workspace fallback", "Signal and missing exit code", "Background and promoted calls", "Spill and persistent-shell fallback"]
+    }
+  ],
+  "interactiveWindow": {
+    "fixture": "An isolated DSHR data directory with two v4 PowerShell results: a standard call with exit code 7 and a PTC child call with exit code 9.",
+    "observed": ["The Windows GPUI release executable opened, closed, and reopened in the interactive session.", "The collapsed root and PTC child rows displayed their own descriptions and exit badges.", "Clicking each row displayed its cwd, command, copy control, and output. The root also showed stderr.", "After a layout correction, the exit badges stayed beside their descriptions when the cards expanded.", "Clicking and scrolling the call details displayed the retained input and original output, including the exit marker."]
+  },
+  "verificationLimits": [
+    "The interactive fixture checks the native release binary. It uses a seeded session so the automated clicks do not run PowerShell commands.",
+    "The package installation runs are separate. Window clicks cover the PowerShell rows and call details. Clipboard transfer and other tool card types were outside this window check."
+  ]
+}

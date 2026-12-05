@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-client-ui-chat": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-tool": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-llm-deepseek": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/conversation-nodes/tool.ts",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/ToolCallTree.tsx",
+      "@deepseek-ai/dsh-llm/src/assistant-stream.ts",
+      "@deepseek-ai/dsh-llm-deepseek/src/translate.ts"
+    ]
+  },
+  "tests": [
+    {
+      "name": "tool_argument_deltas_precede_settlement_and_are_opt_in",
+      "checks": ["Named tool delta", "Partial UTF-8 arguments", "Block-end arguments", "Authoritative result", "No tool previews in the opt-out path"]
+    },
+    {
+      "name": "live_argument_fragments_replace_one_tool_card_and_disappear_on_retry",
+      "checks": ["One open tool card", "Settled block replaces fragments", "Failed preview discarded", "Same card follows dispatch and results"]
+    },
+    {
+      "name": "reconnect_replays_tool_arguments_using_the_original_stream_schema",
+      "checks": ["Official chunk schema", "Prefix replay", "Committed attempt clears preview"]
+    },
+    {
+      "name": "installed_tool_arguments_reconnect_before_native_dispatch",
+      "checks": [
+        "Real native DeepSeek decoder reads a loopback Messages stream paused mid-argument",
+        "Locked official Host session/follow reconnect returns the tool name and exact partial path before any tool dispatch",
+        "Resuming the stream executes one Rust file read and sends its result to the next model step",
+        "Reopened session has one settled tool call and result with no active preview"
+      ]
+    }
+  ],
+  "commands": [
+    "cargo test --offline --locked -p dshr-desktop installed_tool_arguments_reconnect_before_native_dispatch -- --ignored --nocapture",
+    "cargo test --offline --locked -p dshr-desktop -p dshr-agent-core -p dshr-session-log --lib --bin dshr-desktop --test dispatch_boundaries -- --include-ignored --test-threads=3"
+  ],
+  "desktopTestsPassed": 47,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "Native row behavior and the locked official session protocol were exercised. Installed GUI interaction and visual comparison remain open.",
+    "Nested PTC tool activity and its installed GUI paths remain open."
+  ]
+}

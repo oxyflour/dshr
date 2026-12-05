@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts:518-529,586-593",
+      "@deepseek-ai/dsh-tool-fs/src/edit.ts:119-147",
+      "@deepseek-ai/dsh-tool-fs/src/write.ts:112-131",
+      "@deepseek-ai/dsh-workspace-changes/src/index.ts:145-186",
+      "@deepseek-ai/dsh-workspace-changes/src/recorder.ts:149-184,300-365"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_ptc_workspace_review_captures_git_ignored_mutations",
+      "installed_ptc_workspace_review_captures_mutations_without_git",
+      "installed_workspace_review_replays_original_git_and_file_captures",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+      "installed_ptc_present_delivers_via_the_original_sdk_and_closing_card"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked --offline -p dshr-desktop installed_ptc_workspace_review_captures -- --ignored --test-threads=1. Set DSHR_TEST_KEEP_WORKSPACE_REVIEW=1 to retain the isolated fixture. For a visible desktop check, use its workspace as the starting directory and set DSHR_DESKTOP_HOME to the fixture's desktop directory.",
+    "cases": [
+      "The original PTC program edited an existing file twice and wrote a new file. Both were Git-ignored in the repository case. The second fixture was confirmed outside any Git working tree.",
+      "The original program received success from the allowed child tools and a failure for the attempt to write outside the workspace. The outside file retained its original bytes.",
+      "The original Host restarted over the same committed session. Its review routes listed exactly the two workspace files and returned their exact hunks. The edited file compared the original and final contents. The new file had no before side. An unrelated file, another session ID, and an invalid index had no corresponding comparison.",
+      "The standard-mode review remained usable in the original browser UI. The installed PTC file grants and original present binding also passed."
+    ]
+  },
+  "verificationLimits": [
+    "A staged release binary opened a visible GPUI window on the isolated no-Git fixture. Windows Computer Use failed twice to activate it with GetCursorPos access denied (0x80070005). No native pointer click was verified.",
+    "The same-workload performance baseline and Windows external open or reveal remain unverified."
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/WorkspaceBrowser.tsx:141-181",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/WorkspaceBrowser.tsx:949-968",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/Rows.tsx:513-563",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/tree.ts:229-243",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/tree.ts:534-613",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/stores.ts:21-30",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/index.ts:295-297"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 21,
+    "preferenceTest": "sidebar_archive_filter_reopens_without_changing_session_flags",
+    "searchTest": "installed_sidebar_session_search_reads_original_sqlite_and_refreshes",
+    "searchPathWasEmpty": true,
+    "compatibilityStateTest": "installed_workspace_session_state_streams_and_reopens",
+    "cases": [
+      "Missing preference file or archive filter field restores the hide-archived default",
+      "All three filter values survive reopening their preference file and leave workspace flags unchanged",
+      "The installed SQLite worker and result assembly both respect archived-only visibility",
+      "Unarchiving makes the same result visible under the default filter"
+    ]
+  },
+  "verificationLimits": [
+    "Native filter selection, archive notice actions and live result status styling still require an interactive window check."
+  ]
+}

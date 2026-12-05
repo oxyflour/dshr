@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "appAsarSha256": "5EC8ACD9E72B93B6680C953C1BE44A729FD3A5170E472E8025690A1713D20F69",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-reference/src/client/index.ts:45-97,165-178",
+      "@deepseek-ai/dsh-client-ui-input-trigger/src/client/controller.ts:346-351,360-365",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/facade.ts:719-748",
+      "@deepseek-ai/dsh-session-reference/src/index.ts:128-171",
+      "@deepseek-ai/dsh-file-reference-local/src/index.ts:34-58"
+    ]
+  },
+  "desktop": {
+    "fixture": "target/m1-reference-lifecycle",
+    "build": "Windows debug exe",
+    "sha256": "B46735CECC23421BBF6EDC834FC4BAA0226E9CFD9DBDCDD2CD3F92552A5B8918",
+    "session": "reference-target",
+    "management": "pluginManager/setPluginEnabled in the original WebView2 with the isolated DSHR profile",
+    "cases": [
+      "Disabling and re-enabling session-reference removes and restores the cross-workspace candidate in the active GPUI draft.",
+      "Disabling ui-reference keeps the inserted chip and blocks submission with an inline status. Enabling ui-reference again allows the same native draft to send.",
+      "Disabling ui-input-trigger removes the reference rows. Re-enabling it restores the identical captured view while keeping the same draft and cursor.",
+      "Disabling file-reference-local removes the file rows from the active quoted GPUI query. The disabled window and the reopened window show identical pixel captures. Re-enabling file-reference-local restores the file rows for the same typed query."
+    ],
+    "rustLog": {
+      "resumedUserSeq": 9,
+      "resumedUserText": "Refer to @reference-needle-source needle",
+      "snapshotSeq": 10,
+      "snapshotSource": "reference-needle-source",
+      "literalUserSeq": 17,
+      "literalUserText": "Literal @[source](dsh-session:InJlZmVyZW5jZS1uZWVkbGUtc291cmNlIg)",
+      "snapshotCount": 1
+    },
+    "screenshotSha256": {
+      "session-enabled.png": "8103C5EAFF6ADCA6A97D8600E8B5FD1B360EBE1893C44E6A7EAA5C33368E45E1",
+      "session-disabled.png": "72FD6E5A0989718F3E474C06A65AC4EA155BE8B75642FBDB6B85DD288B3FDED6",
+      "session-reenabled.png": "5880129D81305C30998437CB38B5027FC763E442E905B9E337B5AEB8AF9CA348",
+      "chip-blocked.png": "272A43B94731F0143826C99CDDB17257979E7BD1B93A8E71D4DDA4C2ABEC5918",
+      "chip-resumed.png": "6A7893E21341E3AA87B54D41B55932EF372E3A8423144ECBAEC7AC926E4DABC6",
+      "trigger-enabled.png": "9C56909C0E0C771C752257FE1D8355392E78B9B46DB13839EFC8F537133EDB44",
+      "trigger-disabled.png": "DFE9F79899A490906D1C05D5342F4AE76914AB4D43C969449423613DE849A32D",
+      "trigger-reenabled.png": "9C56909C0E0C771C752257FE1D8355392E78B9B46DB13839EFC8F537133EDB44",
+      "file-enabled.png": "49D1D4E77B4B03D8F0FD95D4BBD49B3EA0A1B5125687E10ECB8DA750B062140A",
+      "file-disabled.png": "57F6AA0806365390C3425957BA887FC8CFA3583FC7F5A57B04D4572DEE88F6AD",
+      "file-disabled-restart.png": "57F6AA0806365390C3425957BA887FC8CFA3583FC7F5A57B04D4572DEE88F6AD",
+      "file-reenabled-restart.png": "088F23A7E633472BBFBC8A2D5F65282D4D1C7585F9489D432A37F0F091842AC9"
+    }
+  },
+  "regressions": {
+    "default": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "lockedDesktop": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --target-dir target/m1-core-check installed_reference -- --ignored --nocapture",
+    "lockedDesktopSetup": "Set DSHR_DESKTOP_DSH to the locked Windows Desktop executable and allow the isolated local loopback Host.",
+    "defaultPassed": 71,
+    "lockedDesktopPassed": 2
+  },
+  "pending": [
+    "Windows MSI verification for this change"
+  ]
+}

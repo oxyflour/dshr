@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "requirements": ["D-01", "D-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "desktopBuild": "0.1.31 MSI payload",
+  "desktopBuildEvidence": "../m1.4/windows-msi-preview-0.1.31.json",
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-api-session-controller/src/index.ts",
+      "@deepseek-ai/dsh-user-approval/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-approval/src/client/index.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_desktop_reattaches_to_offscreen_job_approval",
+    "command": "Set DSHR_DESKTOP_DSH to the locked official Desktop executable and DSHR_TEST_BACKGROUND_DESKTOP to the absolute path to the DSHR desktop executable. Run cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_desktop_reattaches_to_offscreen_job_approval -- --include-ignored --nocapture.",
+    "actions": [
+      "In the selected read-only session, send Start the waiting PowerShell job. Wait for the reply that the job is waiting at its gate.",
+      "Select Neighbor session in the native sidebar. Create the empty gate file printed by the fixture. Wait for Background job owner to show 等待审批 in the sidebar.",
+      "Select Background job owner. Check the pending write and its reason in the native window and in 会话插件. Stop the turn from the native window, check that the original card is withdrawn, and close the fixture windows."
+    ],
+    "passed": true,
+    "verifiedByLog": [
+      "The loopback model received the original session prompt and real PowerShell completion output during the automatic turn.",
+      "The owner log had exactly one approval request for the fixture call and one later cancelled decision for the original approval ID. The second turn ended as aborted.",
+      "The destination file was absent and the neighbor session events matched its original events."
+    ]
+  },
+  "windows": {
+    "sidebarMarkedOriginalSessionWhileNeighborWasSelected": true,
+    "originalSessionRestoredPriorReplyAndCompletionNotice": true,
+    "nativeAndOfficialCardsShowedSamePathModeAndReason": true,
+    "nativeStopWithdrawsBothCardsAndShowsStopped": true
+  },
+  "regressionsPassed": [
+    "installed_session_approval_reconnects_and_accepts_one_live_decision",
+    "installed_powershell_job_wakes_its_idle_owner"
+  ],
+  "verificationLimits": [
+    "The case switched away after the original manual turn and returned during the automatic turn. The native sidebar remains disabled during a selected running turn.",
+    "The original transcript summary displayed 已写入文件 after stopping, matching the known original summary behavior. The logged approval was cancelled and the destination did not exist."
+  ]
+}

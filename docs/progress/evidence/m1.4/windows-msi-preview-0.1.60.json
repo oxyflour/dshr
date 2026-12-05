@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.60",
+  "artifact": "target/m1-desktop-preview/mcp-manager-0.1.60/dshr-desktop-preview-0.1.60-windows-x64.msi",
+  "sha256": "148AFC5BF3485B24AF78BD78786BA0DDE30603C905C9E4105C4EDDE8402E88F0",
+  "productCode": "{1466B3B7-DEE0-0B06-6B44-F2215FB6113B}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-desktop-mcp-manager.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-3c6f21e46de44decbc9fd8f958f10170",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "D1DD536A0D40F1F5A7ABB9180B51321F41F7BF442D81C5CF5FC800E9B43BE032"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-7b50496ae6ef4d75af24ef033cba8973",
+    "from": "0.1.59",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "73BC9BC7B33CB680ED7E26409979C6B2A06BC53114A396CFFB2DB52EAFD3F58D"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The original MCP Settings API and native tool dispatch were verified separately against the locked Desktop installation."
+  ]
+}

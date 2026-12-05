@@ -1,8 +1,9 @@
 import { Console } from 'node:console';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const release = '0.2.2-rc.5';
 const require = createRequire(resolve(process.argv[1], 'package.json'));
@@ -38,6 +39,8 @@ let shell;
 let mcp;
 let web;
 let team;
+let office;
+let workspaceChanges;
 let activations = 0;
 let sequence = 0;
 
@@ -80,7 +83,7 @@ async function onSnapshot({ header, events }, operation, host = context) {
 }
 
 function installSessionRoute(session, startSeq, generation, callHost, host = context) {
-  const boundary = session.seq - startSeq;
+  let boundary = session.seq - startSeq;
   let next = startSeq;
   let pending = [];
   let issue;
@@ -93,22 +96,41 @@ function installSessionRoute(session, startSeq, generation, callHost, host = con
     }
     pending.push({ ...event, seq: event.seq - boundary });
   });
-  const offFlush = host.on('session/flush', (origin) => {
-    if (origin !== session) return;
-    draining ??= (async () => {
-      do {
-        if (issue) throw issue;
-        const events = pending.slice();
-        const receipt = await callHost('session/flush', { session: session.id, generation, startSeq: next, events });
-        if (receipt.nextSeq !== next + events.length) throw Error('host did not confirm the session flush cursor');
-        pending.splice(0, events.length);
-        next = receipt.nextSeq;
-      } while (pending.length > 0 || issue);
-    })().finally(() => { draining = undefined; });
+  async function flush() {
+    do {
+      if (issue) throw issue;
+      const events = pending.slice();
+      const receipt = await callHost('session/flush', { session: session.id, generation, startSeq: next, events });
+      if (receipt.nextSeq !== next + events.length) throw Error('host did not confirm the session flush cursor');
+      pending.splice(0, events.length);
+      next = receipt.nextSeq;
+    } while (pending.length > 0 || issue);
+  }
+  function startDrain(operation) {
+    draining = operation().finally(() => { draining = undefined; });
     return draining;
+  }
+  const offFlush = host.on('session/flush', (origin) => {
+    if (origin === session) return draining ?? startDrain(flush);
   });
   return {
     durableSeq: () => next,
+    expectedSeq: () => session.seq - boundary,
+    async withHostEvents(operation) {
+      while (draining) await draining;
+      return startDrain(async () => {
+        if (pending.length || issue) await flush();
+        const receipt = await operation(next);
+        const added = receipt.nextSeq - next;
+        if (!Number.isSafeInteger(added) || added < 0) throw Error('invalid host event cursor');
+        // The local snapshot omits Rust-owned events. Move queued JS events past them.
+        boundary -= added;
+        next = receipt.nextSeq;
+        for (const event of pending) event.seq += added;
+        if (pending.length || issue) await flush();
+        return receipt;
+      });
+    },
     async dispose() {
       await offFlush();
       await offEvent();
@@ -316,6 +338,35 @@ async function handle(operation, args, callHost) {
     }
     case 'tools/activate': return mountTools(args.mounts);
     case 'tools/execute': return executeTodo(args, callHost);
+    case 'workspace-changes/start': {
+      if (workspaceChanges) throw Error('Workspace recording is already active');
+      const { openWorkspaceChanges } = await loadAdapter(args.adapter);
+      const scope = new Context();
+      try {
+        workspaceChanges = await openWorkspaceChanges(scope, loadDsh, args.settings);
+      } catch (error) {
+        await scope.fiber.dispose();
+        throw error;
+      }
+      return null;
+    }
+    case 'workspace-changes/capture': {
+      if (!workspaceChanges) throw Error('Workspace recording is inactive');
+      await workspaceChanges.capture(args.path);
+      return null;
+    }
+    case 'workspace-changes/finish': {
+      if (!workspaceChanges) throw Error('Workspace recording is inactive');
+      const recorder = workspaceChanges;
+      workspaceChanges = undefined;
+      return recorder.finish(args);
+    }
+    case 'workspace-changes/close': {
+      const recorder = workspaceChanges;
+      workspaceChanges = undefined;
+      await recorder?.dispose();
+      return null;
+    }
     case 'tools/deactivate': {
       if (tools?.generation === args.generation) {
         const { fibers } = tools;
@@ -369,7 +420,9 @@ async function handle(operation, args, callHost) {
     case 'skills/open': {
       if (skillTools) throw Error('skill tools are already active');
       const { createSkillHandlers } = await loadAdapter(args.adapter);
-      const handlers = createSkillHandlers(new Context(), loadDsh, args.measureStartup);
+      const packagedPreset = args.settings.packagedPreset === true
+        ? join(dirname(require.resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills') : undefined;
+      const handlers = createSkillHandlers(new Context(), loadDsh, args.measureStartup, packagedPreset);
       try {
         const schema = await handlers.handle(operation, args.settings, callHost);
         skillTools = handlers;
@@ -384,6 +437,48 @@ async function handle(operation, args, callHost) {
     case 'response-next':
       if (!skillTools) throw Error('skill tools are inactive');
       return skillTools.handle(operation, args, callHost);
+    case 'office/open': {
+      if (office) throw Error('Office tools are already active');
+      const { createOfficeHandlers } = await loadAdapter(args.adapter);
+      const handlers = createOfficeHandlers(new Context(), loadDsh);
+      try {
+        await handlers.open(args.settings);
+        office = handlers;
+        return true;
+      } catch (error) {
+        await handlers.dispose();
+        throw error;
+      }
+    }
+    case 'office/execute':
+      if (!office) throw Error('Office tools are inactive');
+      return office.execute(args, callHost);
+    case 'workspace-dependencies/execute': {
+      const scope = new Context();
+      try {
+        const upstream = await loadDsh('dsh-tool-workspace-dependencies');
+        if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== release) {
+          throw Error('the primary runtime does not match the locked Desktop');
+        }
+        for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-executor-native']) {
+          const pkg = await loadDsh(name);
+          await scope.plugin(pkg.default ?? pkg);
+        }
+        await scope.plugin(upstream, args.config);
+        const { schemas } = scope.tools.selectExecutor().describe(scope.tools.definitions());
+        if (schemas.length !== 1 || !isDeepStrictEqual(JSON.parse(JSON.stringify(schemas[0])), args.schema)) {
+          throw Error('workspace dependency tool schema differs from the locked definition');
+        }
+        const { results, concluded, additionalContexts } = await scope.tools.execute({
+          calls: [{ type: 'tool-call', id: args.callId, name: 'load_workspace_dependencies', arguments: args.arguments }],
+          signal: new AbortController().signal,
+        });
+        if (results.length !== 1 || concluded || additionalContexts.length) throw Error('invalid workspace dependency result');
+        return results[0];
+      } finally {
+        await scope.fiber.dispose();
+      }
+    }
     case 'shell/open': {
       if (shell) throw Error('PowerShell tool is already active');
       const { createShellHandlers } = await loadAdapter(args.adapter);
@@ -412,6 +507,9 @@ async function handle(operation, args, callHost) {
     case 'shell/page':
       if (!shell) throw Error('PowerShell tool is inactive');
       return shell.page();
+    case 'shell/job-ui':
+      if (!shell) throw Error('PowerShell tool is inactive');
+      return shell.jobUi(args);
     case 'mcp/open': {
       if (mcp) throw Error('MCP tools are already active');
       const { createMcpHandlers } = await loadAdapter(args.adapter);
@@ -472,6 +570,16 @@ async function handle(operation, args, callHost) {
   }
 }
 
+// Keep each adapter's mutable state, mounts and pagination together. The
+// root service registry and legacy title/tools share one lane.
+function executorLane(operation) {
+  const family = operation.split('/')[0];
+  if (operation === 'response-next') return 'skills';
+  if (operation === 'web/render-html') return operation;
+  return ['team', 'fs', 'skills', 'office', 'workspace-dependencies', 'workspace-changes', 'shell', 'mcp', 'web']
+    .includes(family) ? family : 'root';
+}
+
 await serveExecutor(handle, async () => {
   try {
     try {
@@ -493,9 +601,9 @@ await serveExecutor(handle, async () => {
         await skillTools?.dispose();
       }
     } finally {
-      await fileTools?.dispose();
+      try { await office?.dispose(); } finally { await fileTools?.dispose(); }
     }
   } finally {
     await context.fiber.dispose();
   }
-});
+}, executorLane);

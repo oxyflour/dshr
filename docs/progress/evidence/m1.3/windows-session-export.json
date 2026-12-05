@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-session-log-export/src/index.ts:75-115,132-159,173-233",
+      "@deepseek-ai/dsh-session-log-export/src/archive.ts:138-168,347-415",
+      "@deepseek-ai/dsh-session-log-export/src/markdown.ts:1-8,56-62",
+      "@deepseek-ai/dsh-session-log-export/src/client/index.ts:62-84",
+      "@deepseek-ai/dsh-session-log-export/src/client/controller.ts:113-131",
+      "@deepseek-ai/dsh-session-log-export/src/client/copy-controller.ts:125-144",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/ConversationSession.tsx:205-215",
+      "@deepseek-ai/dsh-client-connection/src/index.ts:146-160",
+      "@deepseek-ai/dsh-commands/src/index.ts:361-430,457-471"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_session_export_reads_fresh_logs_without_reopening",
+      "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "installed_session_title_renames_in_both_directions",
+      "installed_subagent_history_follows_committed_children_without_reopening",
+      "installed_workspace_review_replays_original_git_and_file_captures"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to a local Chrome executable. Run cargo test --locked --offline -p dshr-desktop installed_session_export_reads_fresh_logs_without_reopening -- --ignored --test-threads=1.",
+    "cases": [
+      "The compatibility Host started with a seed containing the former title. The Rust session then committed a prompt, reply, file attachment and new title. Two descendant logs were added after Host launch. Its physical startup seed still held the old title and lacked the newly created child.",
+      "The installed export route returned Markdown with the latest title, human prompt, reply and file reference. It omitted reasoning and the Host seed path. The original ZIP response contained contiguous v4 JSONL, the child and grandchild logs, and the original attachment bytes. The root-only request excluded descendants. A malformed selector returned 400 and anonymous and cross-workspace reads were rejected.",
+      "The original conversation header menu in headless Chrome copied the expected Markdown to an isolated test clipboard and downloaded a ZIP whose root log and entry names matched the direct original API response.",
+      "The original /export command appeared in the same-session command catalog. Its success and both path and attachment errors produced the corresponding command/run and command/done in the exported v4 log.",
+      "After reopening the Host, disabling the original plugin removed its startup entry, read route and /export descriptor. Re-enabling restored all three."
+    ]
+  },
+  "verificationLimits": [
+    "Visible Windows WebView2 download, native OS clipboard, image attachments during ZIP export, and GPUI-native /export are outside these fixtures.",
+    "The menu routes read committed records during a session without acquiring its write lease. The /export command needs the write lease to record the original receipt and can return busy."
+  ]
+}

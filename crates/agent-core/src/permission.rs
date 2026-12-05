@@ -108,7 +108,7 @@ impl ApprovalDecision {
     }
 }
 
-pub(crate) type ApprovalResponder<'a> =
+pub type ApprovalResponder<'a> =
     dyn FnMut(ApprovalRequest<'_>, &Cancellation) -> ApprovalDecision + 'a;
 
 #[derive(Default)]
@@ -225,7 +225,7 @@ impl Permissions<'_> {
         Ok(events)
     }
 
-    fn current<'config>(
+    pub(crate) fn current<'config>(
         &self,
         config: &'config PermissionConfig,
     ) -> Option<&'config PermissionPreset> {

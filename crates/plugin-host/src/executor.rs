@@ -13,22 +13,29 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::Mutex;
 use tokio::time::timeout;
 
+#[path = "executor-mux.rs"]
+mod mux;
+
 const VERSION: u64 = 1;
 const MESSAGE_LIMIT: usize = 8 * 1024 * 1024;
 const PAYLOAD_CHUNK: usize = 512 * 1024;
 const NODE_SOURCE: &str = concat!(
     include_str!("executor.mjs"),
     "\n",
-    include_str!("executor-protocol.mjs")
+    include_str!("executor-protocol.mjs"),
+    "\n",
+    include_str!("executor-mux.mjs")
 );
 
 pub(crate) type Callback<'a> = dyn FnMut(&str, Value) -> io::Result<Value> + Send + 'a;
 
-/// Owns one lazily started Node process for the compatibility tools of a turn.
+/// Owns one lazily started, multiplexed Node process for compatibility tools.
 pub struct ToolWorker {
     installation: PathBuf,
+    desktop: Option<PathBuf>,
     timeout: Duration,
     title_key_env: Option<String>,
+    managed_title_key: Option<String>,
     current: Mutex<Option<Arc<Executor>>>,
 }
 
@@ -36,10 +43,20 @@ impl ToolWorker {
     pub fn new(installation: &Path, timeout: Duration) -> Self {
         Self {
             installation: installation.into(),
+            desktop: None,
             timeout,
             title_key_env: None,
+            managed_title_key: None,
             current: Mutex::new(None),
         }
+    }
+
+    pub fn for_desktop(executable: &Path, timeout: Duration) -> io::Result<Self> {
+        let installation = desktop_installation(executable)?;
+        Ok(Self {
+            desktop: Some(executable.into()),
+            ..Self::new(&installation, timeout)
+        })
     }
 
     pub(crate) fn for_title_provider(
@@ -53,8 +70,25 @@ impl ToolWorker {
         }
     }
 
+    pub(crate) fn for_desktop_title_provider(
+        executable: &Path,
+        timeout: Duration,
+        api_key_env: &str,
+        key: Option<String>,
+    ) -> io::Result<Self> {
+        Ok(Self {
+            title_key_env: Some(api_key_env.to_owned()),
+            managed_title_key: key,
+            ..Self::for_desktop(executable, timeout)?
+        })
+    }
+
     pub fn installation(&self) -> &Path {
         &self.installation
+    }
+
+    pub fn uses_desktop_runtime(&self) -> bool {
+        self.desktop.is_some()
     }
 
     pub(crate) fn has_worker(&self) -> bool {
@@ -91,16 +125,22 @@ impl ToolWorker {
         } else {
             json!({"services": dependencies})
         };
-        let mut command = node_command(NODE_SOURCE);
+        let mut command = self.desktop.as_deref().map_or_else(
+            || node_command(NODE_SOURCE),
+            |executable| desktop_node_command(executable, NODE_SOURCE),
+        );
         if let Some(api_key_env) = &self.title_key_env {
             for name in [api_key_env.as_str(), "DEEPSEEK_BASE_URL"] {
                 if let Some(value) = env::var_os(name) {
                     command.env(name, value);
                 }
             }
+            if let Some(key) = &self.managed_title_key {
+                command.env(api_key_env, key);
+            }
         }
         let executor = Arc::new(
-            Executor::open_with_hello(command, &self.installation, self.timeout, hello, &[])
+            Executor::open_with_hello(command, &self.installation, self.timeout, hello, &[], true)
                 .await?,
         );
         *current = Some(executor.clone());
@@ -115,30 +155,51 @@ impl ToolWorker {
 }
 
 pub(crate) struct Executor {
-    link: Mutex<Option<Link>>,
+    connection: Connection,
     timeout: Duration,
     pid: u32,
+}
+
+enum Connection {
+    Serial(Mutex<Option<Link>>),
+    Multiplexed(mux::Transport),
+}
+
+#[derive(Clone, Copy)]
+enum RequestEncoding<'a> {
+    Inline,
+    Payload,
+    Paged(&'a str),
 }
 
 impl Executor {
     pub(crate) async fn open_model_source(
         source: &str,
-        installation: &Path,
+        runtime: &Path,
+        desktop: bool,
         home: Option<&Path>,
         credential: Option<&std::ffi::OsStr>,
         args: Value,
     ) -> io::Result<Self> {
-        let mut command = node_command(source);
+        let (mut command, installation) = if desktop {
+            (
+                desktop_node_command(runtime, source),
+                desktop_installation(runtime)?,
+            )
+        } else {
+            (node_command(source), runtime.to_owned())
+        };
         if let Some(key) = credential {
             command.env("DSHR_MODEL_CREDENTIAL", key);
         }
         let environment: Vec<_> = home.into_iter().map(|path| ("DSH_HOME", path)).collect();
         Self::open_with_hello(
             command,
-            installation,
+            &installation,
             Duration::from_secs(10),
             args,
             &environment,
+            true,
         )
         .await
     }
@@ -154,6 +215,25 @@ impl Executor {
             operation_timeout,
             Value::Null,
             &[],
+            false,
+        )
+        .await
+    }
+
+    pub(crate) async fn open_desktop_source(
+        source: &str,
+        executable: &Path,
+        operation_timeout: Duration,
+    ) -> io::Result<Self> {
+        let installation = desktop_installation(executable)?;
+        let command = desktop_node_command(executable, source);
+        Self::open_with_hello(
+            command,
+            &installation,
+            operation_timeout,
+            Value::Null,
+            &[],
+            false,
         )
         .await
     }
@@ -170,6 +250,7 @@ impl Executor {
             operation_timeout,
             Value::Null,
             environment,
+            false,
         )
         .await
     }
@@ -186,6 +267,7 @@ impl Executor {
             operation_timeout,
             Value::Null,
             environment,
+            false,
         )
         .await
     }
@@ -196,11 +278,16 @@ impl Executor {
         operation_timeout: Duration,
         args: Value,
         environment: &[(&str, &Path)],
+        multiplexed: bool,
     ) -> io::Result<Self> {
         command
             .arg(std::path::absolute(installation)?)
             .envs(environment.iter().copied());
-        let executor = Self::spawn(command, operation_timeout)?;
+        let executor = if multiplexed {
+            Self::spawn_mux(command, operation_timeout)?
+        } else {
+            Self::spawn(command, operation_timeout)?
+        };
         match executor.request("hello", args).await {
             Ok(hello)
                 if hello["dsh"] == crate::profile::DSH_VERSION && hello["cordis"] == "4.1.0" =>
@@ -236,14 +323,24 @@ impl Executor {
         Ok(Self {
             pid,
             timeout: operation_timeout,
-            link: Mutex::new(Some(Link {
+            connection: Connection::Serial(Mutex::new(Some(Link {
                 child,
                 input,
                 output: BufReader::new(output),
                 last_id: 0,
                 counters: (env::var_os("DSHR_BENCH_IPC").as_deref() == Some("1".as_ref()))
                     .then(IpcCounters::default),
-            })),
+            }))),
+        })
+    }
+
+    fn spawn_mux(mut command: Command, timeout: Duration) -> io::Result<Self> {
+        command.env("DSHR_IPC_MUX", "1");
+        let (pid, transport) = mux::Transport::spawn(command)?;
+        Ok(Self {
+            pid,
+            timeout,
+            connection: Connection::Multiplexed(transport),
         })
     }
 
@@ -252,7 +349,13 @@ impl Executor {
     }
 
     pub(crate) async fn is_alive(&self) -> bool {
-        let mut slot = self.link.lock().await;
+        let link = match &self.connection {
+            Connection::Serial(link) => link,
+            Connection::Multiplexed(transport) => return transport.is_alive(),
+        };
+        let Ok(mut slot) = link.try_lock() else {
+            return true;
+        };
         if let Some(link) = slot.as_mut()
             && matches!(link.child.try_wait(), Ok(None))
         {
@@ -263,8 +366,14 @@ impl Executor {
     }
 
     pub(crate) async fn request(&self, operation: &str, args: Value) -> io::Result<Value> {
-        self.request_inner(operation, args, None, false, self.timeout)
-            .await
+        self.request_inner::<Callback<'_>>(
+            operation,
+            args,
+            None,
+            RequestEncoding::Inline,
+            Some(self.timeout),
+        )
+        .await
     }
 
     pub(crate) async fn request_payload(
@@ -273,7 +382,7 @@ impl Executor {
         args: Value,
         callback: Option<&mut Callback<'_>>,
     ) -> io::Result<Value> {
-        self.request_inner(operation, args, callback, true, self.timeout)
+        self.request_payload_with_timeout(operation, args, callback, self.timeout)
             .await
     }
 
@@ -284,8 +393,31 @@ impl Executor {
         callback: Option<&mut Callback<'_>>,
         deadline: Duration,
     ) -> io::Result<Value> {
-        self.request_inner(operation, args, callback, true, deadline)
-            .await
+        self.request_inner(
+            operation,
+            args,
+            callback,
+            RequestEncoding::Payload,
+            Some(deadline),
+        )
+        .await
+    }
+
+    pub(crate) async fn request_on_caller(
+        &self,
+        operation: &str,
+        args: Value,
+        callback: &mut impl FnMut(&str, Value) -> io::Result<Value>,
+        deadline: Option<Duration>,
+    ) -> io::Result<Value> {
+        self.request_inner(
+            operation,
+            args,
+            Some(callback),
+            RequestEncoding::Payload,
+            deadline,
+        )
+        .await
     }
 
     pub(crate) async fn request_paged(
@@ -294,8 +426,8 @@ impl Executor {
         args: Value,
         callback: Option<&mut Callback<'_>>,
     ) -> io::Result<Value> {
-        let page = self.request_payload(operation, args, callback).await?;
-        self.collect_pages(page, "response-next").await
+        self.request_adapter(operation, "response-next", args, callback, self.timeout)
+            .await
     }
 
     pub(crate) async fn request_adapter(
@@ -306,61 +438,65 @@ impl Executor {
         callback: Option<&mut Callback<'_>>,
         deadline: Duration,
     ) -> io::Result<Value> {
-        let page = self
-            .request_inner(operation, args, callback, true, deadline)
-            .await?;
-        self.collect_pages(page, next).await
+        self.request_inner(
+            operation,
+            args,
+            callback,
+            RequestEncoding::Paged(next),
+            Some(deadline),
+        )
+        .await
     }
 
-    async fn collect_pages(&self, mut page: Value, next_operation: &str) -> io::Result<Value> {
-        let mut response = String::new();
-        loop {
-            response.push_str(page["part"].as_str().ok_or_else(malformed_page)?);
-            match page["more"].as_bool() {
-                Some(false) => return serde_json::from_str(&response).map_err(io::Error::from),
-                Some(true) => page = self.request(next_operation, Value::Null).await?,
-                None => return Err(malformed_page()),
-            }
-        }
-    }
-
-    async fn request_inner(
+    async fn request_inner<C: FnMut(&str, Value) -> io::Result<Value> + ?Sized>(
         &self,
         operation: &str,
         args: Value,
-        callback: Option<&mut Callback<'_>>,
-        chunked: bool,
-        deadline: Duration,
+        callback: Option<&mut C>,
+        encoding: RequestEncoding<'_>,
+        deadline: Option<Duration>,
     ) -> io::Result<Value> {
-        let mut slot = self.link.lock().await;
-        // Taking ownership makes an abandoned in-flight call close its process. A subsequent
-        // call cannot accidentally consume the abandoned call's reply.
-        let mut link = slot.take().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotConnected, "Node executor is unavailable")
-        })?;
-        let result = timeout(deadline, async {
-            if chunked {
-                link.exchange_payload(operation, args, callback).await
-            } else {
-                link.exchange(operation, args, callback).await
-            }
-        })
-        .await;
-        match result {
-            Ok(Ok(reply)) => {
-                *slot = Some(link);
-                reply
-            }
-            Ok(Err(error)) => Err(error),
-            Err(_) => Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("Node executor timed out during {operation}"),
-            )),
+        let request = async {
+            let serial = match &self.connection {
+                Connection::Serial(serial) => serial,
+                Connection::Multiplexed(transport) => {
+                    return transport.request(operation, args, callback, encoding).await;
+                }
+            };
+            let mut slot = serial.lock().await;
+            // A queued timeout leaves the worker alone. Once a request owns
+            // the link, abandoning it must retire the worker and its replies.
+            let mut link = slot.take().ok_or_else(|| {
+                io::Error::new(io::ErrorKind::NotConnected, "Node executor is unavailable")
+            })?;
+            let reply = match encoding {
+                RequestEncoding::Inline => link.exchange(operation, args, callback).await?,
+                _ => link.exchange_payload(operation, args, callback).await?,
+            };
+            let reply = match (encoding, reply) {
+                (RequestEncoding::Paged(next), Ok(page)) => link.collect_pages(page, next).await?,
+                (_, reply) => reply,
+            };
+            *slot = Some(link);
+            reply
+        };
+        match deadline {
+            Some(deadline) => timeout(deadline, request).await.map_err(|_| {
+                io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!("Node executor timed out during {operation}"),
+                )
+            })?,
+            None => request.await,
         }
     }
 
     pub(crate) async fn stop(&self) {
-        let link = self.link.lock().await.take();
+        let serial = match &self.connection {
+            Connection::Serial(serial) => serial,
+            Connection::Multiplexed(transport) => return transport.stop().await,
+        };
+        let link = serial.lock().await.take();
         if let Some(mut link) = link {
             drop(link.input);
             // EOF gives Cordis a chance to dispose. Killing is the bounded fallback.
@@ -379,17 +515,69 @@ fn node_command(source: &str) -> Command {
     node_command_with_flags(source, &[])
 }
 
-fn node_command_with_flags(source: &str, flags: &[&str]) -> Command {
-    let mut command = Command::new("node");
+fn desktop_installation(executable: &Path) -> io::Result<PathBuf> {
+    executable
+        .parent()
+        .filter(|_| executable.is_absolute())
+        .map(|root| root.join("resources/app.asar/dsh"))
+        .ok_or_else(|| io::Error::other("expected the installed Desktop executable path"))
+}
+
+fn desktop_node_command(executable: &Path, source: &str) -> Command {
+    let mut command =
+        configure_node_command(Command::new(executable), source, &["--expose-internals"]);
+    command.env("ELECTRON_RUN_AS_NODE", "1");
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
     command
-        .args(flags)
-        .args(["--input-type=module", "-e", source, "--"])
+}
+
+fn node_command_with_flags(source: &str, flags: &[&str]) -> Command {
+    configure_node_command(Command::new("node"), source, flags)
+}
+
+fn configure_node_command(mut command: Command, source: &str, flags: &[&str]) -> Command {
+    command
         .env_clear()
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .kill_on_drop(true);
     command.envs(tool_worker_environment());
+    // The embedded bridge may exceed the Windows command-line limit. Hand
+    // the larger source to a small ESM bootstrap and erase it before startup.
+    const BOOTSTRAP: &str = r#"
+const parts = [];
+for (let i = 0; ; i++) {
+  const key = 'DSHR_IPC_SOURCE_' + i;
+  if (!(key in process.env)) break;
+  parts.push(process.env[key]);
+  delete process.env[key];
+}
+await import('data:text/javascript;base64,' +
+  Buffer.from(parts.join('') + '\n//# sourceURL=dshr-node-executor.mjs').toString('base64'));
+"#;
+    let entry = if cfg!(windows) && source.len() > 25_000 {
+        let mut remaining = source;
+        for index in 0.. {
+            if remaining.is_empty() {
+                break;
+            }
+            let mut end = remaining.len().min(16_000);
+            while !remaining.is_char_boundary(end) {
+                end -= 1;
+            }
+            let (part, rest) = remaining.split_at(end);
+            command.env(format!("DSHR_IPC_SOURCE_{index}"), part);
+            remaining = rest;
+        }
+        BOOTSTRAP
+    } else {
+        source
+    };
+    command
+        .args(flags)
+        .args(["--input-type=module", "-e", entry, "--"]);
     command
 }
 
@@ -435,6 +623,8 @@ struct RequestFrame<'a, T> {
     id: u64,
     operation: &'a str,
     args: &'a T,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next: Option<&'a str>,
 }
 
 #[derive(Default)]
@@ -460,11 +650,35 @@ impl Drop for IpcCounters {
 }
 
 impl Link {
-    async fn exchange_payload(
+    async fn collect_pages(
+        &mut self,
+        mut page: Value,
+        next: &str,
+    ) -> io::Result<io::Result<Value>> {
+        let mut response = String::new();
+        loop {
+            response.push_str(page["part"].as_str().ok_or_else(malformed_page)?);
+            match page["more"].as_bool() {
+                Some(false) => return Ok(serde_json::from_str(&response).map_err(io::Error::from)),
+                Some(true) => {
+                    page = match self
+                        .exchange::<Callback<'_>>(next, Value::Null, None)
+                        .await?
+                    {
+                        Ok(page) => page,
+                        Err(error) => return Ok(Err(error)),
+                    };
+                }
+                None => return Err(malformed_page()),
+            }
+        }
+    }
+
+    async fn exchange_payload<C: FnMut(&str, Value) -> io::Result<Value> + ?Sized>(
         &mut self,
         operation: &str,
         args: Value,
-        callback: Option<&mut Callback<'_>>,
+        callback: Option<&mut C>,
     ) -> io::Result<io::Result<Value>> {
         let encoded = to_raw_value(&args)?;
         drop(args);
@@ -482,7 +696,8 @@ impl Link {
                 end -= 1;
             }
             let (part, rest) = remaining.split_at(end);
-            self.exchange("request-part", part, None).await??;
+            self.exchange::<Callback<'_>>("request-part", part, None)
+                .await??;
             remaining = rest;
         }
         self.exchange("request-commit", operation, callback).await
@@ -499,14 +714,15 @@ impl Link {
             id,
             operation,
             args,
+            next: None,
         })?)
     }
 
-    async fn exchange(
+    async fn exchange<C: FnMut(&str, Value) -> io::Result<Value> + ?Sized>(
         &mut self,
         operation: &str,
         args: impl Serialize,
-        callback: Option<&mut Callback<'_>>,
+        callback: Option<&mut C>,
     ) -> io::Result<io::Result<Value>> {
         let request = self.encode_request(operation, &args)?;
         drop(args);
@@ -520,11 +736,11 @@ impl Link {
     }
 
     // The outer result indicates transport integrity. The inner result is the executor's reply.
-    async fn exchange_frame(
+    async fn exchange_frame<C: FnMut(&str, Value) -> io::Result<Value> + ?Sized>(
         &mut self,
         operation: &str,
         request: Vec<u8>,
-        mut callback: Option<&mut Callback<'_>>,
+        mut callback: Option<&mut C>,
     ) -> io::Result<io::Result<Value>> {
         self.last_id += 1;
         self.write_frame(request).await?;
@@ -534,10 +750,10 @@ impl Link {
             let mut frame = self.read_frame().await?;
             if let Some(sequence) = frame.get("callback") {
                 callback_sequence += 1;
-                if sequence.as_u64() != Some(callback_sequence)
-                    || frame.get("ok").is_some()
-                    || callback_failure.is_some()
-                {
+                if let Some(error) = callback_failure {
+                    return Err(error);
+                }
+                if sequence.as_u64() != Some(callback_sequence) || frame.get("ok").is_some() {
                     return Err(io::Error::other(
                         "Node executor callback is out of sequence",
                     ));
@@ -716,6 +932,310 @@ mod tests {
         "#,
     );
 
+    const QUEUE_REPLY: &str = concat!(
+        include_str!("executor-protocol.mjs"),
+        r#"
+        import { setTimeout as sleep } from 'node:timers/promises';
+        let page;
+        await serveExecutor(async (operation, args, callHost) => {
+          switch (operation) {
+            case 'hold':
+              await callHost('entered', null);
+              await sleep(400);
+              return 'finished';
+            case 'start-pages':
+              await callHost('entered', null);
+              await sleep(50);
+              page = '1]';
+              return { part: '[', more: true };
+            case 'next-page': {
+              const part = page;
+              page = undefined;
+              return { part, more: false };
+            }
+            case 'short':
+              if (page !== undefined) throw Error('a request interrupted an active response');
+              return 'ready';
+            default:
+              throw Error(operation);
+          }
+        }, async () => {});
+        "#,
+    );
+
+    const MUX_REPLY: &str = concat!(
+        include_str!("executor-protocol.mjs"),
+        include_str!("executor-mux.mjs"),
+        r#"
+        import { setTimeout as sleep } from 'node:timers/promises';
+        let queuedRuns = 0;
+        let page;
+        await serveExecutor(async (operation, args, callHost, signal) => {
+          switch (operation) {
+            case 'pid': return process.pid;
+            case 'queued': return ++queuedRuns;
+            case 'queued-runs': return queuedRuns;
+            case 'hold':
+            case 'stuck':
+              await callHost('entered', null);
+              if (operation === 'stuck') await sleep(10000);
+              else await sleep(400, undefined, { signal });
+              return 'finished';
+            case 'roundtrip': {
+              const echoed = await callHost('echo', args);
+              return { echoed, pid: process.pid };
+            }
+            case 'start-pages':
+              await callHost('entered', null);
+              await sleep(35);
+              page = '1]';
+              return { part: '[', more: true };
+            case 'next-page': {
+              const part = page;
+              page = undefined;
+              return { part, more: false };
+            }
+            default: throw Error(operation);
+          }
+        }, () => {}, operation => ['hold', 'stuck', 'queued', 'start-pages', 'next-page'].includes(operation)
+          ? 'stateful' : operation);
+        "#
+    );
+
+    #[test]
+    #[ignore = "starts Node; run with --include-ignored when validating compatibility"]
+    fn multiplexed_worker_bypasses_busy_lanes_and_cancels_queued_work() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let executor = Arc::new(
+                Executor::spawn_mux(node_command(MUX_REPLY), Duration::from_secs(3)).unwrap(),
+            );
+            let pid = executor.request("pid", Value::Null).await.unwrap();
+            assert_eq!(pid, executor.pid());
+            let (signal, entered) = tokio::sync::oneshot::channel();
+            let running = tokio::spawn({
+                let executor = Arc::clone(&executor);
+                async move {
+                    let mut signal = Some(signal);
+                    let mut started = |name: &str, _: Value| {
+                        assert_eq!(name, "entered");
+                        signal.take().unwrap().send(()).unwrap();
+                        Ok(Value::Null)
+                    };
+                    executor
+                        .request_payload("hold", Value::Null, Some(&mut started))
+                        .await
+                }
+            });
+            entered.await.unwrap();
+            assert_eq!(executor.request("pid", Value::Null).await.unwrap(), pid);
+            assert!(!running.is_finished());
+            let queued_error = executor
+                .request_payload_with_timeout(
+                    "queued",
+                    Value::Null,
+                    None,
+                    Duration::from_millis(20),
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(queued_error.kind(), io::ErrorKind::TimedOut);
+            assert_eq!(running.await.unwrap().unwrap(), "finished");
+            assert_eq!(
+                executor.request("queued-runs", Value::Null).await.unwrap(),
+                0
+            );
+            assert_eq!(executor.request("pid", Value::Null).await.unwrap(), pid);
+            executor.stop().await;
+        });
+    }
+
+    #[test]
+    #[ignore = "starts Node; run with --include-ignored when validating compatibility"]
+    fn multiplexed_callbacks_pages_and_chunks_keep_request_identity() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let deadline = Duration::from_secs(5);
+            let executor = Executor::spawn_mux(node_command(MUX_REPLY), deadline).unwrap();
+            let mut saw_page_start = false;
+            let mut relay = |operation: &str, _: Value| {
+                assert_eq!(operation, "entered");
+                saw_page_start = true;
+                Ok(Value::Null)
+            };
+            let paged = executor.request_adapter(
+                "start-pages",
+                "next-page",
+                Value::Null,
+                Some(&mut relay),
+                deadline,
+            );
+            let large = "汉😀\u{2028}\u{2029}\n".repeat(70_000);
+            let mut check = |operation: &str, value: Value| {
+                assert_eq!(operation, "echo");
+                assert_eq!(value["text"], large);
+                Ok(json!("identity preserved"))
+            };
+            let echoed =
+                executor.request_payload("roundtrip", json!({"text":large}), Some(&mut check));
+            let (paged, echoed) = tokio::join!(paged, echoed);
+            assert!(saw_page_start);
+            assert_eq!(paged.unwrap(), json!([1]));
+            assert_eq!(
+                echoed.unwrap(),
+                json!({"echoed":"identity preserved","pid":executor.pid()})
+            );
+            executor.stop().await;
+        });
+    }
+
+    #[test]
+    #[ignore = "starts Node; run with --include-ignored when validating compatibility"]
+    fn multiplexed_cancel_and_stop_do_not_wait_for_an_unrelated_callers_lock() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let executor = Arc::new(
+                Executor::spawn_mux(node_command(MUX_REPLY), Duration::from_secs(3)).unwrap(),
+            );
+            let pid = executor.request("pid", Value::Null).await.unwrap();
+            for operation in ["hold", "stuck"] {
+                let (send, entered) = tokio::sync::oneshot::channel();
+                let pending = tokio::spawn({
+                    let executor = Arc::clone(&executor);
+                    async move {
+                        let mut send = Some(send);
+                        let mut relay = |method: &str, _: Value| {
+                            assert_eq!(method, "entered");
+                            send.take().unwrap().send(()).unwrap();
+                            Ok(Value::Null)
+                        };
+                        executor
+                            .request_on_caller(operation, Value::Null, &mut relay, None)
+                            .await
+                    }
+                });
+                entered.await.unwrap();
+                if operation == "hold" {
+                    pending.abort();
+                    let _ = pending.await;
+                    assert_eq!(executor.request("queued", Value::Null).await.unwrap(), 1);
+                    assert_eq!(executor.request("pid", Value::Null).await.unwrap(), pid);
+                } else {
+                    timeout(Duration::from_secs(2), executor.stop())
+                        .await
+                        .unwrap();
+                    assert!(pending.await.unwrap().is_err());
+                    assert!(!executor.is_alive().await);
+                }
+            }
+        });
+    }
+
+    #[test]
+    #[ignore = "requires the locked official DSH Windows Desktop"]
+    fn installed_desktop_title_and_web_share_the_multiplexed_worker() -> io::Result<()> {
+        let desktop = std::env::var_os("DSHR_LOCKED_DESKTOP_TEST").ok_or_else(|| {
+            io::Error::other("set DSHR_LOCKED_DESKTOP_TEST to the locked Desktop executable")
+        })?;
+        let make_runtime = || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+        };
+        let worker = ToolWorker::for_desktop(Path::new(&desktop), Duration::from_secs(10))?;
+        let opening = make_runtime()?;
+        let executor = opening.block_on(worker.connect_with_dependencies(&[
+            "sessions",
+            "sessionProjections",
+            "agents",
+        ]))?;
+        drop(opening);
+        // The runtime that opens the worker is not responsible for pumping it.
+        make_runtime()?.block_on(async {
+            let activation = executor
+                .request(
+                    "activate",
+                    json!({"config":{
+                        "fallbackMaxWords": 5, "fallbackMaxBytes": 40, "maxTitleBytes": 80
+                    }}),
+                )
+                .await?;
+            let title = executor.request(
+                "probe-title",
+                json!({
+                    "prompt": "A locked Cordis session title",
+                    "generation": activation["generation"],
+                }),
+            );
+            let html = worker.render_web_html(json!({
+                "url":"https://example.invalid", "statusCode":200, "truncated":false,
+                "body":"<main><h1>Multiplexed Web</h1></main>",
+            }));
+            let (title, html) = tokio::try_join!(title, html)?;
+            assert_eq!(title["value"]["title"], "A locked Cordis session title");
+            assert_eq!(title["requiresLiveObject"], true);
+            assert!(
+                html["content"][0]["text"]
+                    .as_str()
+                    .unwrap()
+                    .contains("Multiplexed Web")
+            );
+            assert_eq!(worker.connect().await?.pid(), executor.pid());
+            worker.shutdown().await;
+            Ok(())
+        })
+    }
+
+    #[test]
+    #[ignore = "starts Node; run with --include-ignored when validating compatibility"]
+    fn pagination_keeps_the_connection_until_the_reply_is_complete() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let deadline = Duration::from_secs(3);
+            let executor = Arc::new(Executor::spawn(node_command(QUEUE_REPLY), deadline).unwrap());
+            let (signal, entered) = tokio::sync::oneshot::channel();
+            let paged = tokio::spawn({
+                let executor = Arc::clone(&executor);
+                async move {
+                    let mut signal = Some(signal);
+                    let mut started = |name: &str, _: Value| {
+                        assert_eq!(name, "entered");
+                        signal.take().unwrap().send(()).unwrap();
+                        Ok(Value::Null)
+                    };
+                    executor
+                        .request_adapter(
+                            "start-pages",
+                            "next-page",
+                            Value::Null,
+                            Some(&mut started),
+                            deadline,
+                        )
+                        .await
+                }
+            });
+            entered.await.unwrap();
+            assert_eq!(
+                executor.request("short", Value::Null).await.unwrap(),
+                "ready"
+            );
+            assert_eq!(paged.await.unwrap().unwrap(), json!([1]));
+            executor.stop().await;
+        });
+    }
+
     #[test]
     #[ignore = "starts Node; run with --include-ignored when validating compatibility"]
     fn concurrent_callbacks_are_serial_and_expire_with_their_request() {
@@ -761,11 +1281,14 @@ mod tests {
             let executor =
                 Executor::spawn(node_command(UNICODE_PAYLOAD_REPLY), Duration::from_secs(10))
                     .unwrap();
+            let Connection::Serial(link) = &executor.connection else {
+                unreachable!()
+            };
             let marker = "汉😀\u{2028}\u{2029}\n\\\"";
             for target in [PAYLOAD_CHUNK, MESSAGE_LIMIT] {
                 let repeats = target / marker.len() + 1;
                 let args = json!({"text": marker.repeat(repeats), "repeats": repeats});
-                let previous = executor.link.lock().await.as_ref().unwrap().last_id;
+                let previous = link.lock().await.as_ref().unwrap().last_id;
                 let mut called = false;
                 let reply = executor
                     .request_payload(
@@ -783,7 +1306,7 @@ mod tests {
                     .unwrap();
                 assert!(called);
                 assert_eq!(reply, json!({"accepted": true}));
-                let sent = executor.link.lock().await.as_ref().unwrap().last_id - previous;
+                let sent = link.lock().await.as_ref().unwrap().last_id - previous;
                 if target == MESSAGE_LIMIT {
                     assert!(sent > 1);
                 } else {

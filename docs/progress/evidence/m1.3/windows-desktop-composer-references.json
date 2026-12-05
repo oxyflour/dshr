@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": [
+    "M1.2",
+    "M1.3"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/chip-node.tsx:119-150",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/runtime.ts:289-305",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/ReferenceChip.tsx:22-35",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/ReferenceChip.module.css:1-26",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/reference-activation.ts:19-44",
+      "@deepseek-ai/dsh-client-ui-reference/src/client/index.ts:132-175"
+    ]
+  },
+  "native": {
+    "fixture": "target/m1-composer-reference-ui",
+    "kind": "Windows debug exe",
+    "sha256": "13B42787B5C585152FE505F416D2B2899B858DBB003B533F57233919361282C3",
+    "verified": [
+      "Pick a historical-session label with Enter. Move left over its separator and delete the entire chip with one Backspace.",
+      "Reinsert the label at the existing separator, switch away, reopen the original conversation and send the restored draft.",
+      "Drill into a folder with Tab, pick a draft file and activate the original WebView2 preview by clicking the inline chip."
+    ],
+    "session": {
+      "target": "reference-target",
+      "source": "reference-needle-source",
+      "directText": "Refer to @reference-needle-source for background",
+      "userSeq": 9,
+      "contextSeq": 10,
+      "sourceCut": 6,
+      "crossWorkspace": true
+    },
+    "file": {
+      "session": "reference-target",
+      "seq": 17,
+      "text": "Draft file @\"docs folder/other.md\" for preview"
+    },
+    "draftPreview": {
+      "session": "reference-target",
+      "file": "docs folder/other.md"
+    },
+    "screenshotSha256": {
+      "picked.png": "954AFB728B7901D91A9B70FDD630C78F0E680072738A3867EDA3667F81ECD6C4",
+      "before-atomic-delete.png": "526988FE37E83B7FE136510BA13F06C3C8A3CA98FB2E26050B6849F11729E03B",
+      "deleted.png": "9FB8B44A511091DE2F4A01E3A8D9D19526E577F5989BB7F296C9F2AA235B3AF9",
+      "reinserted.png": "526988FE37E83B7FE136510BA13F06C3C8A3CA98FB2E26050B6849F11729E03B",
+      "switched.png": "8E03E96827E158E6004C06F4E459B83FEF4540F55231A9DE9D964007E7E52DBC",
+      "restored.png": "40C5E035FAE7869AA081FB1469FEE5ADE0486E0B90A7597640B2127B3F0A5644",
+      "transcript.png": "FA8DFC383D53F02E1EEB312E5A87642DD2589C0BEA372A94A82AC478BC8C9025",
+      "file-chip.png": "B622BBFC77EBD85C9E1AC1CB80DA3DA47D1F367AD38F81AA943D8D701B4E174D",
+      "same-session-preview.png": "DD6B2FAD02835052CB52634FA59CFCA19D5066ECF59B36F8E4744744AEA3AA7D"
+    }
+  },
+  "regression": {
+    "command": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "core": 15,
+    "dispatch": 8,
+    "desktop": 47,
+    "draftedReferenceCases": [
+      "Serialized text from a selected range, Unicode caret offsets, duplicate labels, manual text edits and merged restored drafts."
+    ]
+  },
+  "pending": [
+    "Native clipboard round trip, IME edge cases, child-session window, and original composer integration are not covered by this fixture."
+  ]
+}

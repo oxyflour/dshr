@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.50",
+  "artifact": "target/m1-desktop-preview/workspace-dependencies-0.1.50/dshr-desktop-preview-0.1.50-windows-x64.msi",
+  "sha256": "9B6FE125A2A28159B457D65064BF3808D1B10E02C13D16A087A58D1DF951C17F",
+  "productCode": "{C46504D1-DA9F-867A-5265-FC41A525211E}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-workspace-dependencies.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-a221106161dc4526b67a3fcfe9aa1b75",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "64B67982DA40A0BCDA8B08004B84EEF575F576E52D16C57E08E6476862A00202"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-1ca75f5d3c454e6396e17d4e4eea7d06",
+    "from": "0.1.49",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "76CE1DA2622F4BF9AF9C318BC5551EE2CD7950F426473460DADF0F6073B081B7"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The Office dependency tool and bundled Python file round trips were tested separately against the locked official Desktop installation."
+  ]
+}

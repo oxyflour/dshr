@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": [
+    "M1.2",
+    "M1.3",
+    "M1.4"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/TaskDetail.tsx:195-226,270-293,379-387,413-419",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/TaskEditorFields.tsx:62-81,171-198,239-244",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/TaskManagerPage.tsx:134-141,202-218",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/DeliveryHistory.tsx:87-105,159-169",
+      "@deepseek-ai/dsh-schedule/src/index.ts:555-592",
+      "@deepseek-ai/dsh-schedule/src/runtime.ts:287-296,407-414"
+    ]
+  },
+  "build": {
+    "kind": "Local release executable matching the payload staged for 0.1.70",
+    "sha256": "42CCCAC6AA9BE98F08A787688521EDF4EEBAE4BE18752E22F50286C870A5D327",
+    "installerEvidence": "../m1.4/windows-msi-preview-0.1.70.json"
+  },
+  "fixture": "target/m1-desktop-preview/schedule-recurring-e53a3bab94884e2b8310a8906fa05868",
+  "manual": {
+    "originalMenu": [
+      "选择创建方式",
+      "手动创建"
+    ],
+    "taskId": "schedule-218667c6-1a9e-4717-a14f-6bc74fb9928a",
+    "target": {
+      "kind": "new_once",
+      "sessionId": "session-130e5756-05fb-4409-a4b9-b252973e59cd",
+      "create": {}
+    },
+    "originalDeleteConfirmed": true,
+    "absentFromOriginalStore": true
+  },
+  "edit": {
+    "taskId": "schedule-8aba977b-0ae8-46c2-9889-484bcc1a1974",
+    "title": "Recurring fixture after edit",
+    "prompt": "Only the revised recurring reminder should run.",
+    "rule": "DTSTART:20261204T084548Z\nRRULE:FREQ=MINUTELY;COUNT=2",
+    "fixedTarget": "repeat-target",
+    "invalidRuleDisabledSave": true,
+    "conflictPreservedDraftAndReapplySaved": true,
+    "paused": "paused",
+    "resumed": "active"
+  },
+  "timer": {
+    "managerClosedBeforeFirst": true,
+    "desktopRestartedBeforeSecond": true,
+    "noManagerOpenDuringSecond": true,
+    "receipts": [
+      {
+        "scheduledAt": "2026-12-04T08:45:48.000Z",
+        "deliveredAt": "2026-12-04T08:45:48.109Z",
+        "messageId": "51d65de7-956f-430b-a0fb-3ee7702f78f3",
+        "targetSessionId": "repeat-target",
+        "nativeMessageSeq": 11,
+        "nativeReplySeq": 13
+      },
+      {
+        "scheduledAt": "2026-12-04T08:46:48.000Z",
+        "deliveredAt": "2026-12-04T08:46:48.191Z",
+        "messageId": "91faaadd-c7ed-422b-9b4e-525b56e7539c",
+        "targetSessionId": "repeat-target",
+        "nativeMessageSeq": 20,
+        "nativeReplySeq": 21
+      }
+    ],
+    "finalStatus": "ended",
+    "originalHistoryCards": 2,
+    "targetTurns": 3,
+    "otherTurns": 1
+  },
+  "artifacts": [
+    "original-edit.json",
+    "original-history-and-manual.json",
+    "native-history.json",
+    "unrelated-history.json",
+    "invalid-custom-rule.png",
+    "original-conflict.png",
+    "original-recurring-edit.png",
+    "original-recurring-resumed.png",
+    "native-other-session.png",
+    "original-recurring-deliveries.png",
+    "original-manual-create.png",
+    "original-manual-delete-confirm.png"
+  ],
+  "reproduce": "Start an isolated release desktop and open 自动化任务. Seed a fixed task through the original API. Update its title and prompt in the original task detail, change the stored task through a second original request, and verify 保留修改并复核. Save a two-occurrence one-minute rule and pause/resume through the original controls. Close the manager and switch to another Rust session. Restart after the first delivery and before the second. Reopen 任务运行记录 and compare both original receipt identifiers to the Rust history. Open 手动创建, save a future new_once task and remove it through the original confirmation."
+}

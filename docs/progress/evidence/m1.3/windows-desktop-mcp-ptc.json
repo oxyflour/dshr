@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-tool-executor-ptc/src/index.ts:31-62",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts:506-546,590-627,639-649",
+      "@deepseek-ai/dsh-tools/src/pipeline.ts:63-81,272-321,343-370,544-574",
+      "@deepseek-ai/dsh-mcp-client/src/tools.ts:251-289,314-338",
+      "@deepseek-ai/dsh-mcp-client/src/connection.ts:360-376",
+      "@deepseek-ai/dsh-mcp-resources/src/index.ts:61-73,82-126",
+      "@deepseek-ai/dsh-mcp-resources/src/tools.ts:31-64",
+      "@modelcontextprotocol/client/dist/index.mjs:3705-3717"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedTestsPassed": [
+      "installed_mcp_manager_exposes_structured_results_only_inside_ptc",
+      "installed_mcp_manager_tools_run_in_the_native_standard_turn",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and ensure node is on PATH. Run cargo test --locked --offline -p dshr-desktop installed_mcp_manager -- --ignored --nocapture, with loopback available.",
+    "cases": [
+      "The PTC model request advertised only run_code and included the original MCP input and output SDK, including the structuredContent schema, and server instructions.",
+      "The original PTC program read the server's content and typed structured result. A server-declared failure reached the program as a binding error. A direct model call to the same MCP tool was rejected.",
+      "The original resource SDK aggregated pages without a cursor, fetched a single page with an explicit cursor, listed a URI template, and read text from its expanded URI. The standard preset also read the text resource directly.",
+      "Rust session history retained the actual nested call IDs, their parent run_code calls, the original text projection, and the success or error outcomes.",
+      "A program timeout cancelled the live stdio MCP request. The fixture received the cancellation notification and another program on the same connection obtained a successful result."
+    ]
+  },
+  "pending": [
+    "MCP image results and delegation scopes",
+    "Desktop Streamable HTTP and authenticated servers",
+    "Visible settings and tool-card comparison"
+  ]
+}

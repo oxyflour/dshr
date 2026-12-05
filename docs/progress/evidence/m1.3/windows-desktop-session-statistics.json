@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:96-104,358-359",
+      "@deepseek-ai/dsh-session-stats/src/projection.ts:99-192",
+      "@deepseek-ai/dsh-token-meter/src/usage-projection.ts",
+      "@deepseek-ai/dsh-llm/src/assistant-stream.ts:250-344",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/StatsPills.tsx:245-349",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/token-format.ts:9-103",
+      "@deepseek-ai/dsh-client-ui-chat/src/chat-settings.ts"
+    ]
+  },
+  "verification": {
+    "installedTestsPassed": [
+      "installed_session_statistics_match_the_original_projections",
+      "installed_busy_enter_settings_update_and_restore_native_delivery_mode"
+    ],
+    "desktopUnitTestsPassed": 34,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "cases": [
+      "The locked installation evaluated synthetic events with its original sessionStats and tokenUsage projection definitions. The native totals matched all eight timing and count fields and all four token buckets. The sample included two turns, three steps, an interrupted step, a retry, a compaction marker, a matched tool call, an orphan tool call, and usage embedded in the stream. Replaying the same committed events into the live Rust state kept the totals unchanged.",
+      "Two completed scripted turns produced identical live native and reopened native statistics. The installed original Host session/projections endpoint returned the same timing and token fields from the persisted Rust session.",
+      "The original ui-chat settings Remote switched performanceUsage from Detailed to Compact. The native Host notified the desktop and the isolated profile reopened with Compact. Reset through the same Remote restored Detailed and sent the native change event. The existing Busy Enter settings regression also passed."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked -p dshr-desktop --bin dshr-desktop installed_session_statistics_match_the_original_projections -- --ignored --nocapture."
+  },
+  "pending": [
+    "Installed GPUI interaction and visual inspection of the two statistics readings and detail dialogs.",
+    "Whole-session turn navigation uses a different upstream projection and has its own acceptance case."
+  ]
+}

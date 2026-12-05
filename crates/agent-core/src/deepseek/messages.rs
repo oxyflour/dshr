@@ -430,6 +430,12 @@ fn input_blocks<'a>(
                     output.push(WireBlock::Image { source });
                 }
             }
+            Some("file") => output.push(WireBlock::Text {
+                text: Cow::Owned(crate::file_attachments::request_text(
+                    &block["attachment"],
+                    images.attachment_home(),
+                )),
+            }),
             _ => return Err(invalid("unsupported content in the DeepSeek request")),
         }
     }

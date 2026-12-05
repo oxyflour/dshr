@@ -1,4 +1,6 @@
-export function createSkillHandlers(context, load, measureStartup) {
+import { isAbsolute, relative, sep } from 'node:path';
+
+export function createSkillHandlers(context, load, measureStartup, packagedPreset) {
   const dependencies = new Map([
     ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
     ['tool-executor-native', 'dsh-tool-executor-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
@@ -73,26 +75,38 @@ export function createSkillHandlers(context, load, measureStartup) {
     ]));
     await context.plugin(SkillRegistry, args.registry ?? {});
     // Use the original provider and selection ranks, including for packaged skills.
-    // All roots use the same Rust-authorized filesystem in this host.
+    // The locked ASAR root is visible only to Electron's filesystem.
     class ScopedFilesystemProvider extends FileSystemSkillProvider {
       async roots(cwd) {
-        return (await super.roots(cwd)).map(root => ({ ...root, trustedHost: false }));
+        return (await super.roots(cwd)).map(root => ({ ...root, trustedHost: root.path === packagedPreset }));
       }
       async get(candidate, options) {
-        if (candidate.source !== 'bundled') return super.get(candidate, options);
-        const skill = await super.get({ ...candidate, source: 'custom' }, options);
+        const path = packagedPreset && relative(packagedPreset, candidate.locator.path);
+        const packaged = path && !isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`);
+        const source = packaged ? 'bundled' : candidate.source === 'bundled' ? 'custom' : candidate.source;
+        if (source === candidate.source) return super.get(candidate, options);
+        const skill = await super.get({ ...candidate, source }, options);
         return skill === undefined ? undefined : { ...skill, source: candidate.source };
       }
     }
-    await context.plugin({
-      inject: ['skills'],
-      apply(ctx) {
-        let provider;
-        ctx.skills.registerProvider(control => (provider = new ScopedFilesystemProvider(ctx, control,
-          { ...args.filesystem, watch: false })));
-        ctx.effect(() => () => provider.dispose());
-      },
-    });
+    for (const provider of ['office', 'badge']) {
+      if (args[provider] === undefined) continue;
+      const pkg = await measureImport(() => load(`dsh-skill-${provider}`));
+      await context.plugin(pkg.default ?? pkg, args[provider]);
+    }
+    if (args.filesystemEnabled !== false) {
+      await context.plugin({
+        inject: ['skills'],
+        apply(ctx) {
+          let provider;
+          const customSkillDirs = [...(args.filesystem.customSkillDirs ?? [])];
+          if (packagedPreset) customSkillDirs.push(packagedPreset);
+          ctx.skills.registerProvider(control => (provider = new ScopedFilesystemProvider(ctx, control,
+            { ...args.filesystem, customSkillDirs, watch: false })));
+          ctx.effect(() => () => provider.dispose());
+        },
+      });
+    }
     await context.plugin(tool, args.tool ?? {});
     const { schemas } = context.tools.selectExecutor().describe(context.tools.definitions());
     if (schemas.length !== 1 || schemas[0].name !== 'skill') throw Error('unexpected skill registration');

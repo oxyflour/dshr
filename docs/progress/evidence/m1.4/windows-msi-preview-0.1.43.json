@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.43",
+  "artifact": "target/m1-desktop-preview/file-change-cards-0.1.43/dshr-desktop-preview-0.1.43-windows-x64.msi",
+  "sha256": "D927AED63E126571742E60476E61289A4EEFB5743EF1924023880E38E66D3D48",
+  "productCode": "{B0E36C9E-BCD8-012A-FAE5-EA9541EC77E7}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-desktop-file-change-cards.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-2fadbefeebf14d6dae4b92c9fe688855",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "C6498B386F01A556696E6E577C72603AFCAA24C09C28B0C9FEB43549C924DB00"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-294e65c0802b43bb9f6ddd643ae9622a",
+    "from": "0.1.42",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "F531C88FB6543B743EBC05BF2927975455569B25C3CACFCBBD03C10232FEB8D5"
+  },
+  "verificationLimits": [
+    "Installation checks were silent. The file mutation card's transcript model was verified in a separate scripted session. Installed GPUI pointer, scroll and clipboard interactions remain unverified."
+  ]
+}

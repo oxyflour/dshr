@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "node": "24.21.0"
+  },
+  "benchmark": {
+    "machine": "Windows x64, Intel Core i7-8700",
+    "workload": "Rust executor and production NDJSON protocol with 1000 ready, ordered model deltas of 32 text bytes each on a resident worker. Excludes model network, rendering and disk writes.",
+    "samplesPerMode": 40,
+    "perFrame": {
+      "receipts": 1000,
+      "firstMs": {"p50": 0.0947, "p95": 0.1050},
+      "totalMs": {"p50": 88.6748, "p95": 92.6492}
+    },
+    "batched": {
+      "receipts": 33,
+      "firstMs": {"p50": 0.1014, "p95": 0.1185},
+      "totalMs": {"p50": 5.3864, "p95": 6.0610}
+    }
+  },
+  "verification": {
+    "pluginHostCommand": "cargo test --locked --offline -p dshr-plugin-host --lib -- --include-ignored",
+    "pluginHostPassed": 7,
+    "agentCoreCommand": "cargo test --locked --offline -p dshr-agent-core --lib --test dispatch_boundaries",
+    "agentCorePassed": 24,
+    "agentCoreIgnored": 1,
+    "originalPiAi": {
+      "runtime": "Locked Desktop Electron-as-Node",
+      "fixture": "In-memory OpenAI Completions SSE response supplied to the original pi-ai adapter",
+      "sourceDeltas": 80,
+      "receipts": 4,
+      "allTextInOrder": true,
+      "finish": "stop"
+    }
+  }
+}

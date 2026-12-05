@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-subagent/src/index.ts:318-375,377-385",
+      "@deepseek-ai/dsh-subagent/src/manager.ts:509-522,547-619,898-912",
+      "@deepseek-ai/dsh-subagent/src/continuation-messages.ts:48-75,137-163",
+      "@deepseek-ai/dsh-tool-subagent-control/src/index.ts:43-83,119-156"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedTestsPassed": [
+      "installed_desktop_children_message_the_root_and_wake_a_sibling_in_both_modes",
+      "installed_subagent_control_routes_native_calls_to_the_same_children",
+      "installed_ptc_subagent_activation_uses_native_children_and_mcp_bindings",
+      "installed_delegated_mcp_reuses_authenticated_http_and_restores_only_admitted_tools"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Make Node and loopback available. Run cargo test --locked --offline -p dshr-desktop installed_desktop_children_message_the_root_and_wake_a_sibling_in_both_modes -- --ignored --nocapture.",
+    "cases": [
+      "The standard and PTC child list the root and an inactive sibling, then use send_message to wake that sibling and contact lead. PTC exposes the committed message IDs to its program.",
+      "The same workspace's unrelated root receives no message. The real child and the lead record one durable agent-message each with the sender child's actual session ID and name.",
+      "The sibling reopens its existing Rust session and processes the relay. The parent handles the relay and receives completion notices while the tree remains live.",
+      "The last successful action of the sender contacts its direct parent. That parent's completion notice omits the sender's separately generated closing text."
+    ]
+  },
+  "pending": [
+    "Delivery after the root driver has fully exited and outbound tools in standalone compatibility-window continuations",
+    "Full delegated plugin composition, external execution providers, and visual comparison"
+  ]
+}

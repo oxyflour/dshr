@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.52",
+  "artifact": "target/m1-desktop-preview/ptc-office-tools-0.1.52/dshr-desktop-preview-0.1.52-windows-x64.msi",
+  "sha256": "C456B78F131674FC2FAEF821CCC44A552118B349D9F2063CCCC23ED8A83825E7",
+  "productCode": "{22C9706B-CC67-9A5C-34B4-6E4219A25642}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-ptc-office-tools.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-8b03257dbeca4a70abae893397a28f5a",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "247EF3FB2AC44AC1917FCC2BD0034FF4B6BFF73D5A91804FEFC62BC4DE057D7A"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-7ea04161e6de44d3a8713b9071f2b6b0",
+    "from": "0.1.51",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "2C981F3C65127168FFF01B19CF9EC2B52432A98CF7C7A4BC91949EF1036E7516"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The PTC Office workflow was verified separately with the locked official runtime and a loopback model endpoint."
+  ]
+}

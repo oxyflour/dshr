@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml:86-115",
+      "@deepseek-ai/dsh-tool-subagent-control/src/index.ts:39-83,118-157",
+      "@deepseek-ai/dsh-tool-subagent-control/src/list-agents.ts:44-96",
+      "@deepseek-ai/dsh-tool-subagent-control/src/wait-agent.ts:17-76,90-117",
+      "@deepseek-ai/dsh-tool-subagent/src/list-models.ts:40-98,105-135"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedTestsPassed": [
+      "installed_ptc_subagent_activation_uses_native_children_and_mcp_bindings",
+      "installed_subagent_control_routes_native_calls_to_the_same_children",
+      "installed_mcp_manager_exposes_structured_results_only_inside_ptc",
+      "installed_scoped_subagent_model_selection_follows_the_durable_policy",
+      "installed_ptc_office_tools_use_the_original_step_sdk",
+      "installed_ptc_preset_runs_original_powershell_with_native_approval"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Make Node and loopback available. Run cargo test --locked --offline -p dshr-desktop installed_ptc_subagent_activation_uses_native_children_and_mcp_bindings -- --ignored --nocapture.",
+    "cases": [
+      "The model receives only run_code. Its program sees the effective preset's typed model discovery, list, send, and wait bindings. Interrupt is absent before changing the stock profile and present after activating the override.",
+      "Discovery returns the provider, allowed Pro model, and reasoning efforts. A Flash query is refused under the persisted policy. The spawned child's calls, delivered follow-up, and later compatibility-window continuation all request Pro.",
+      "The list contains the root and the now-inactive child. Sending to it starts a new turn, and the program's received message ID matches the agent-message inserted in the child's durable inbox.",
+      "A wait reports a fresh completion. The next wait in the same program times out while that completion is still queued. After interrupting another active child, a fresh wait wakes on its stop notice. The parent model receives both notices after the program.",
+      "The original window interface can still resume the same PTC child with its existing MCP grant."
+    ]
+  },
+  "pending": [
+    "Child-initiated parent and sibling messaging and full delegated plugin composition",
+    "Interactive visual comparison of the native tool cards and compatibility window"
+  ]
+}

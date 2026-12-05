@@ -9,6 +9,12 @@ struct PendingCall<'a> {
     source_seq: Option<u64>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CloseCause {
+    Interrupted,
+    Forked,
+}
+
 pub(crate) fn prepare_turn(events: &[Value]) -> io::Result<(u64, Vec<Value>)> {
     let mut position = RecoveryPosition::default();
     for (index, event) in events.iter().enumerate() {
@@ -71,10 +77,44 @@ impl RecoveryPosition {
         }
         if self.turn_open {
             let start = self.turn_start.expect("open turn has a start");
-            close_turn(events, start + 1, turn, time, &mut closers)?;
+            close_turn(
+                events,
+                start + 1,
+                turn,
+                time,
+                CloseCause::Interrupted,
+                &mut closers,
+            )?;
         }
         Ok((next, closers))
     }
+}
+
+pub(crate) fn fork_closers(events: &[Value]) -> io::Result<Vec<Value>> {
+    let Some(start) = events
+        .iter()
+        .rposition(|event| matches!(event["type"].as_str(), Some("turn/start" | "turn/end")))
+        .filter(|&index| events[index]["type"] == "turn/start")
+    else {
+        return Ok(Vec::new());
+    };
+    let turn = events[start]["data"]["turn"]
+        .as_u64()
+        .ok_or_else(|| invalid("invalid forked turn number"))?;
+    let time = events
+        .last()
+        .and_then(|last| last["time"].as_u64())
+        .ok_or_else(|| invalid("forked turn has no valid timestamp"))?;
+    let mut closers = Vec::new();
+    close_turn(
+        events,
+        start + 1,
+        turn,
+        time,
+        CloseCause::Forked,
+        &mut closers,
+    )?;
+    Ok(closers)
 }
 
 fn close_turn(
@@ -82,6 +122,7 @@ fn close_turn(
     start: usize,
     turn: u64,
     time: u64,
+    cause: CloseCause,
     closers: &mut Vec<Value>,
 ) -> io::Result<()> {
     let mut step = None;
@@ -101,12 +142,12 @@ fn close_turn(
                 step = None;
                 pending.clear();
             }
-            Some("approval/asked") => {
+            Some("approval/asked") if cause == CloseCause::Interrupted => {
                 if let Some(id) = data["id"].as_str() {
                     approvals.push(id);
                 }
             }
-            Some("approval/decided") => {
+            Some("approval/decided") if cause == CloseCause::Interrupted => {
                 approvals.retain(|id| data["id"] != *id);
             }
             Some("assistant/message") if step.is_some() => {
@@ -143,19 +184,20 @@ fn close_turn(
     if let Some(step) = step {
         for call in pending {
             let seq = events.len() + closers.len();
-            closers.push(interrupted_tool_result(
+            closers.push(tool_result(
                 call.id,
                 call.source_seq,
                 turn,
                 step,
                 time,
                 seq,
+                cause,
             ));
         }
         closers
             .push(json!({"type": "step/end", "time": time, "data": {"turn": turn, "step": step}}));
     }
-    closers.push(json!({"type": "turn/end", "time": time, "data": {"turn": turn, "reason": {"kind": "interrupted"}}}));
+    closers.push(json!({"type": "turn/end", "time": time, "data": {"turn": turn, "reason": {"kind": cause.name()}}}));
     Ok(())
 }
 
@@ -167,23 +209,59 @@ pub(crate) fn interrupted_tool_result(
     time: u64,
     seq: usize,
 ) -> Value {
-    let (name, code, text) = if source_seq.is_some() {
-        (
-            "ToolOutcomeUnknownError",
-            "TOOL_OUTCOME_UNKNOWN",
-            "The tool started, but its result was not recorded. Verify any external effects before retrying.",
-        )
+    tool_result(
+        id,
+        source_seq,
+        turn,
+        step,
+        time,
+        seq,
+        CloseCause::Interrupted,
+    )
+}
+
+impl CloseCause {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Interrupted => "interrupted",
+            Self::Forked => "forked",
+        }
+    }
+}
+
+fn tool_result(
+    id: &str,
+    source_seq: Option<u64>,
+    turn: u64,
+    step: u64,
+    time: u64,
+    seq: usize,
+    cause: CloseCause,
+) -> Value {
+    let started = source_seq.is_some();
+    let (name, code) = if started {
+        ("ToolOutcomeUnknownError", "TOOL_OUTCOME_UNKNOWN")
     } else {
-        (
-            "ToolNotStartedError",
-            "TOOL_NOT_STARTED",
-            // The released v4 relationship validator checks this exact wire value.
-            "The tool call was interrupted before the Harness recorded it as started. Retry it if it is still needed.",
-        )
+        ("ToolNotStartedError", "TOOL_NOT_STARTED")
+    };
+    // The fork-seed and v4 relationship validators use these upstream wire values.
+    let text = match (cause, started) {
+        (CloseCause::Interrupted, true) => {
+            "The tool started, but its result was not recorded. Verify any external effects before retrying."
+        }
+        (CloseCause::Interrupted, false) => {
+            "The tool call was interrupted before the Harness recorded it as started. Retry it if it is still needed."
+        }
+        (CloseCause::Forked, true) => {
+            "The history inherited by this branch records this tool call starting but does not include its result. The parent session may have completed it after the fork point. Decide whether to retry from the tool semantics: retry only if the operation is read-only or idempotent; if it may have side effects, first verify external state or ask the user. Do not retry blindly."
+        }
+        (CloseCause::Forked, false) => {
+            "The history inherited by this branch has no record of this tool call starting. The parent session may have executed it after the fork point. Decide whether to retry from the tool semantics: retry only if the operation is read-only or idempotent; if it may have side effects, first verify external state or ask the user. Do not retry blindly."
+        }
     };
     let mut event = json!({"type": "tool/result", "time": time, "surfaceOp": "append", "data": {
         "turn": turn, "step": step, "error": {"name": name, "code": code}, "message": {
-            "id": format!("interrupted-tool-result-{id}-{seq}"), "role": "tool", "toolCallId": id,
+            "id": format!("{}-tool-result-{id}-{seq}", cause.name()), "role": "tool", "toolCallId": id,
             "source": {"kind": "tool", "callId": id}, "isError": true,
             "content": [{"type": "text", "text": text}],
         },

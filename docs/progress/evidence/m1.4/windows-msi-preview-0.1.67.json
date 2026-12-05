@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.67",
+  "artifact": "target/m1-desktop-preview/session-feedback-0.1.67/dshr-desktop-preview-0.1.67-windows-x64.msi",
+  "sha256": "9DFDBF591FF199D1EDE51540342951F6310FBBE1653E57808747C0C6449EA97D",
+  "productCode": "{CDC35722-2F55-AD2E-F2FB-86DD46DC0CDE}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": [
+    "../m1.3/windows-desktop-message-feedback.json",
+    "../m1.3/windows-desktop-session-feedback.json"
+  ],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-7150b86bbde54adcba7a555810a1809d",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "officialPermissionBridge": "target/m1-desktop-preview/verify-7150b86bbde54adcba7a555810a1809d/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "1F1414A5141127B3A0AD0E17DE34E951AC0D12A9FB6E09FE915225DE5285270D"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-39d611f27011429ea51a77e09943b37e",
+    "from": "0.1.66",
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "officialPermissionBridge": "target/m1-desktop-preview/verify-39d611f27011429ea51a77e09943b37e/official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "8BC7286BFE947F12BD216974FE1FEDDD9CD1643F263BA41DC1741B5BF7C18A4E"
+  },
+  "verificationLimits": [
+    "The original permission bridge tests used installed binaries. Installer transactions were silent and did not interact with the GPUI window.",
+    "Original feedback controls and Rust transcript projection were verified separately against this source."
+  ]
+}

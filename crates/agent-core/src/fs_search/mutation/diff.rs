@@ -79,7 +79,12 @@ impl Path {
     }
 }
 
-fn align(old: &[&str], new: &[&str], cancel: &Cancellation) -> io::Result<Vec<(Kind, usize)>> {
+fn align(
+    old: &[&str],
+    new: &[&str],
+    cancel: &Cancellation,
+    max_distance: usize,
+) -> io::Result<Vec<(Kind, usize)>> {
     let mut origin = Path::default();
     let next = origin.extend(0, old, new);
     let old_end = old.len() as isize;
@@ -98,7 +103,7 @@ fn align(old: &[&str], new: &[&str], cancel: &Cancellation) -> io::Result<Vec<(K
     let mut paths = HashMap::from([(0, origin)]);
     let mut low = -(new.len() as isize);
     let mut high = old_end;
-    for distance in 1..=(old.len() + new.len()) as isize {
+    for distance in 1..=(old.len() + new.len()).min(max_distance) as isize {
         let start = low.max(-distance);
         // Start on a diagonal whose parity matches this edit distance.
         let mut k = start + (distance - start).rem_euclid(2);
@@ -162,7 +167,7 @@ pub(super) fn hunks<'a>(
     }
     let old: Vec<_> = before.split_inclusive('\n').collect();
     let new: Vec<_> = after.split_inclusive('\n').collect();
-    let runs = align(&old, &new, cancel)?;
+    let runs = align(&old, &new, cancel, usize::MAX)?;
     let mut output = Vec::new();
     let (mut a, mut b) = (0, 0);
     let mut first = None;
@@ -191,6 +196,85 @@ pub(super) fn hunks<'a>(
         output.push(hunk(path, &old[start_a..a], &new[start_b..b]));
     }
     Ok(output)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileDiffLine<'a> {
+    Added(&'a str),
+    Removed(&'a str),
+    Context(&'a str),
+    Gap,
+}
+
+/// Format tool-result text using the desktop client's three lines of context
+/// and its whole-hunk replacement fallback beyond 256 line edits.
+pub fn chat_file_diff<'a>(before: &'a str, after: &'a str) -> Vec<FileDiffLine<'a>> {
+    fn lines(text: &str) -> Vec<&str> {
+        if text.is_empty() {
+            return Vec::new();
+        }
+        text.strip_suffix('\n')
+            .unwrap_or(text)
+            .split('\n')
+            .collect()
+    }
+    let old = lines(before);
+    let new = lines(after);
+    let runs = align(&old, &new, &Cancellation::default(), 256)
+        .unwrap_or_else(|_| vec![(Kind::Remove, old.len()), (Kind::Add, new.len())]);
+    if runs.iter().all(|run| run.0 == Kind::Keep) {
+        return Vec::new();
+    }
+    let mut output = Vec::new();
+    let (mut before, mut after) = (0, 0);
+    for (index, &(kind, count)) in runs.iter().enumerate() {
+        match kind {
+            Kind::Add => {
+                output.extend(
+                    new[after..after + count]
+                        .iter()
+                        .copied()
+                        .map(FileDiffLine::Added),
+                );
+                after += count;
+            }
+            Kind::Remove => {
+                output.extend(
+                    old[before..before + count]
+                        .iter()
+                        .copied()
+                        .map(FileDiffLine::Removed),
+                );
+                before += count;
+            }
+            Kind::Keep => {
+                let leading = if index > 0 { count.min(3) } else { 0 };
+                let trailing = if index + 1 < runs.len() {
+                    (count - leading).min(3)
+                } else {
+                    0
+                };
+                output.extend(
+                    new[after..after + leading]
+                        .iter()
+                        .copied()
+                        .map(FileDiffLine::Context),
+                );
+                if leading > 0 && trailing > 0 && leading + trailing < count {
+                    output.push(FileDiffLine::Gap);
+                }
+                output.extend(
+                    new[after + count - trailing..after + count]
+                        .iter()
+                        .copied()
+                        .map(FileDiffLine::Context),
+                );
+                before += count;
+                after += count;
+            }
+        }
+    }
+    output
 }
 
 fn hunk<'a>(path: &'a str, old: &[&str], new: &[&str]) -> Hunk<'a> {

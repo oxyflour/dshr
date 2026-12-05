@@ -1,7 +1,8 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use dshr_plugin_host::{TitleChange, TitleProviderSettings, validate_todo_event};
 use dshr_session_log::{SessionLog, VERSION};
@@ -12,6 +13,7 @@ use crate::permission::{ApprovalPolicy, PermissionConfig, Permissions, SandboxMo
 use crate::persistence::{PersistenceBackend, PersistenceWriter};
 use crate::{SessionProjections, invalid, new_id, now};
 
+#[derive(Clone)]
 pub struct SessionLocation {
     id: String,
     workspace: PathBuf,
@@ -81,9 +83,17 @@ pub struct Session {
     header: Arc<Value>,
     events: Vec<Value>,
     local_start: usize,
-    projections: SessionProjections,
+    pub(crate) projections: SessionProjections,
     pub(crate) inbox: Inbox,
     has_image_offloads: bool,
+    pub(crate) omit_subagent_closing_text: bool,
+}
+
+pub(crate) struct ProgramGrants<'a> {
+    pub(crate) tools: &'a BTreeSet<String>,
+    pub(crate) todo_parallel: Option<bool>,
+    pub(crate) delivery_receipts: &'a BTreeMap<String, Value>,
+    pub(crate) native_events: &'a BTreeSet<usize>,
 }
 
 /// Authority to create a direct child without sharing the parent's log writer.
@@ -250,10 +260,20 @@ impl ChildSpawnScope {
                 "agentReasoningEffort",
                 "toolFilter",
             ] {
-                descriptor[key] = composition[key].clone();
+                if let Some(value) = composition.get(key) {
+                    descriptor[key] = value.clone();
+                }
             }
         }
         let mut records = vec![json!({"type":"subagent/descriptor", "data":descriptor})];
+        if let Some(routes) =
+            composition.and_then(|composition| composition.get("modelSelectionPolicy"))
+            && !inherited
+                .iter()
+                .any(|event| event["type"] == crate::subagent_models::POLICY_EVENT)
+        {
+            records.push(json!({"type":crate::subagent_models::POLICY_EVENT,"data":{"allowedModels":routes}}));
+        }
         if !inherited.is_empty()
             && let Some(preset) = &self.preset
         {
@@ -297,6 +317,23 @@ impl ChildSpawnScope {
 
 impl Session {
     pub fn publish_continuable_child(&mut self, child: &mut Session, name: &str) -> io::Result<()> {
+        self.publish_subagent_child(child, Some(name))
+    }
+
+    pub(crate) fn publish_one_shot_child(&mut self, child: &mut Session) -> io::Result<()> {
+        self.publish_subagent_child(child, None)
+    }
+
+    fn publish_subagent_child(
+        &mut self,
+        child: &mut Session,
+        name: Option<&str>,
+    ) -> io::Result<()> {
+        let mode = if name.is_some() {
+            "continuable"
+        } else {
+            "one-shot"
+        };
         let label = child.delegation_descriptor()["label"]
             .as_str()
             .ok_or_else(|| invalid("child has no label"))?
@@ -305,15 +342,18 @@ impl Session {
             .as_u64()
             .ok_or_else(|| invalid("child has no creation time"))?;
         if child.header["parentSession"] != self.id()
-            || child.delegation_descriptor()["mode"] != "continuable"
+            || child.delegation_descriptor()["mode"] != mode
         {
             return Err(invalid("child is outside the active parent"));
         }
         child.writer.flush()?;
-        self.commit(vec![json!({"type":"subagent/catalog", "data":{
-            "version":3, "childId":child.id(), "childCreatedAt":timestamp,
-            "mode":"continuable", "label":label, "name":name,
-        }})])?;
+        let mut fact = json!({"version":1, "childId":child.id(), "childCreatedAt":timestamp,
+            "mode":mode, "label":label});
+        if let Some(name) = name {
+            fact["version"] = json!(3);
+            fact["name"] = json!(name);
+        }
+        self.commit(vec![json!({"type":"subagent/catalog", "data":fact})])?;
         self.writer.flush()
     }
 
@@ -339,21 +379,120 @@ impl Session {
         )?;
         location.parent = Some((self.id().to_owned(), 1));
         let child = Self::open_existing(location)?;
-        let descriptor = child.delegation_descriptor();
         let permissions = child.permissions()?;
         let parent = self.permissions()?;
-        let workspace = self.workspace().canonicalize()?;
-        let cwd = child
-            .recorded_working_directory()?
-            .unwrap_or(child.workspace())
-            .canonicalize()?;
         if child.header["origin"] != "subagent"
             || child.header["parentSession"] != self.id()
             || child.header["delegationDepth"] != 1
             || self.header["origin"] == "subagent"
-            || child.header["createdAt"] != fact["childCreatedAt"]
-            || !child.header["agentPreset"].is_null()
-            || child
+            || parent.preset == Some("auto")
+            || (parent.mode == Some(SandboxMode::ReadOnly) && permissions.mode != parent.mode)
+        {
+            return Err(unsupported_subagent());
+        }
+        child.check_continuation_scope(self.workspace(), fact)?;
+        Ok(child)
+    }
+
+    /// Restore a desktop-addressed child under its own write lease. Ancestor logs are read-only.
+    pub(crate) fn open_interactive_child(
+        persistence: PersistenceBackend,
+        workspace: &Path,
+        root: &str,
+        id: &str,
+    ) -> io::Result<Self> {
+        let location = SessionLocation::new(persistence.clone(), workspace, id.into(), true)?;
+        let child = Self::open_existing(location)?;
+        let mut header = child.header.clone();
+        let mut mode = child.permissions()?.sandbox_mode();
+        let mut seen = HashSet::from([id.to_owned()]);
+        loop {
+            let parent_id = header["parentSession"]
+                .as_str()
+                .ok_or_else(outside_subagent_tree)?;
+            if header["origin"] != "subagent" || !seen.insert(parent_id.to_owned()) {
+                return Err(outside_subagent_tree());
+            }
+            let parent =
+                SessionLocation::new(persistence.clone(), workspace, parent_id.into(), true)?
+                    .read()?;
+            let local = &parent.events()[parent.inherited_event_count()?..];
+            let fact = local
+                .iter()
+                .find_map(|event| {
+                    let fact = &event["data"];
+                    (event["type"] == "subagent/catalog" && fact["childId"] == header["id"])
+                        .then_some(fact)
+                })
+                .ok_or_else(outside_subagent_tree)?;
+            let parent_scope = SessionProjections::restore(parent.events());
+            let parent_permissions = parent_scope.permissions(parent.events())?;
+            let parent_mode = parent_permissions.sandbox_mode();
+            if parent_permissions.preset == Some("auto")
+                || mode > parent_mode
+                || header["delegationDepth"].as_u64()
+                    != parent.header()["delegationDepth"]
+                        .as_u64()
+                        .unwrap_or(0)
+                        .checked_add(1)
+                || fact["childCreatedAt"] != header["createdAt"]
+            {
+                return Err(unsupported_subagent());
+            }
+            if header["id"] == id {
+                if fact["mode"] != "continuable"
+                    || !matches!(fact["version"].as_u64(), Some(0 | 1 | 3))
+                {
+                    return Err(unsupported_subagent());
+                }
+                child.check_continuation_scope(workspace, fact)?;
+            }
+            if parent_id == root {
+                return if parent.header()["origin"] == "subagent" {
+                    Err(outside_subagent_tree())
+                } else {
+                    Ok(child)
+                };
+            }
+            header = Arc::new(parent.header().clone());
+            mode = parent_mode;
+        }
+    }
+
+    pub(crate) fn reopen_interactive_descendant(&self, id: &str) -> io::Result<Self> {
+        self.restore_interactive_tree_member(self.id(), id)
+    }
+
+    pub(crate) fn restore_interactive_tree_member(&self, root: &str, id: &str) -> io::Result<Self> {
+        Self::open_interactive_child(
+            self.location.persistence.clone(),
+            self.workspace(),
+            root,
+            id,
+        )
+    }
+
+    pub(crate) fn read_workspace_session(&self, id: &str) -> io::Result<Arc<SessionLog>> {
+        SessionLocation::new(
+            self.location.persistence.clone(),
+            self.workspace(),
+            id.into(),
+            true,
+        )?
+        .read()
+    }
+
+    fn check_continuation_scope(&self, workspace: &Path, fact: &Value) -> io::Result<()> {
+        let descriptor = self.delegation_descriptor();
+        let permissions = self.permissions()?;
+        let workspace = workspace.canonicalize()?;
+        let cwd = self
+            .recorded_working_directory()?
+            .unwrap_or(self.workspace())
+            .canonicalize()?;
+        if self.header["createdAt"] != fact["childCreatedAt"]
+            || !self.header["agentPreset"].is_null()
+            || self
                 .local_events()
                 .iter()
                 .any(|event| event["type"] == "agent-preset/selected")
@@ -361,20 +500,16 @@ impl Session {
             || descriptor["mode"] != "continuable"
             || descriptor["label"] != fact["label"]
             || permissions.policy != Some(ApprovalPolicy::Never)
-            || permissions.mode == Some(SandboxMode::FullAccess)
+            || permissions.sandbox_mode() == SandboxMode::FullAccess
             || permissions.preset == Some("auto")
-            || parent.preset == Some("auto")
-            || (parent.mode == Some(SandboxMode::ReadOnly) && permissions.mode != parent.mode)
-            || child.workspace().canonicalize()? != workspace
+            || self.workspace().canonicalize()? != workspace
             || !cwd.starts_with(workspace)
             || !cwd.is_dir()
         {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "stored subagent delegation scope cannot be restored",
-            ));
+            Err(unsupported_subagent())
+        } else {
+            Ok(())
         }
-        Ok(child)
     }
 
     pub fn delegation_descriptor(&self) -> &Value {
@@ -386,7 +521,9 @@ impl Session {
 
     /// Acknowledge a relay only after the recipient's own writer has flushed it.
     pub fn accept_delegated_message(&mut self, message: Value, idle: bool) -> io::Result<()> {
-        self.queue_background_messages(vec![message], idle && self.inbox.has_turn_inputs())?;
+        let starts_turn =
+            idle && (self.header["origin"] != "subagent" || self.inbox.has_turn_inputs());
+        self.queue_background_messages(vec![message], starts_turn)?;
         self.writer.flush()
     }
 
@@ -418,6 +555,43 @@ impl Session {
 
     pub fn open_existing(location: SessionLocation) -> io::Result<Self> {
         Self::open_with(location, false)
+    }
+
+    pub(crate) fn open_desktop(
+        location: SessionLocation,
+        create: bool,
+        cancellation: Option<&crate::Cancellation>,
+    ) -> io::Result<Self> {
+        let deadline = Instant::now() + Duration::from_millis(350);
+        loop {
+            if let Some(cancellation) = cancellation {
+                cancellation.check()?;
+            }
+            match Self::open_with(location.clone(), create) {
+                Err(error)
+                    if error.kind() == io::ErrorKind::WouldBlock && Instant::now() < deadline =>
+                {
+                    // A desktop job checkpoint may hold the lease briefly between turns.
+                    std::thread::sleep(Duration::from_millis(15));
+                }
+                result => return result,
+            }
+        }
+    }
+
+    pub(crate) fn desktop_background_location(&self) -> io::Result<SessionLocation> {
+        let mut location = self.location.clone();
+        let PersistenceBackend::Rust(store) = &location.persistence else {
+            return Err(invalid(
+                "Desktop background work requires the native session store",
+            ));
+        };
+        location.persistence = PersistenceBackend::Rust(store.independent());
+        Ok(location)
+    }
+
+    pub(crate) fn flush(&mut self) -> io::Result<()> {
+        self.writer.flush()
     }
 
     fn open_with(location: SessionLocation, create: bool) -> io::Result<Self> {
@@ -463,6 +637,7 @@ impl Session {
             projections,
             inbox,
             has_image_offloads,
+            omit_subagent_closing_text: false,
         })
     }
 
@@ -505,6 +680,15 @@ impl Session {
         self.projections.permissions(&self.events)
     }
 
+    pub(crate) fn inherits_default_permission(&self) -> io::Result<bool> {
+        Ok(crate::interactive_sessions::inherits_default_permission(
+            &self.header,
+            &self.events,
+            &self.projections,
+            &self.permissions()?,
+        ))
+    }
+
     pub fn sandbox_mode(&self) -> io::Result<crate::SandboxMode> {
         Ok(self.permissions()?.sandbox_mode())
     }
@@ -517,12 +701,7 @@ impl Session {
         policy: Option<ApprovalPolicy>,
     ) -> io::Result<bool> {
         let current = self.permissions()?;
-        let records = current.update(
-            config,
-            preset,
-            policy,
-            self.header["isSeeded"] == true || self.projections.has_seed_boundary(),
-        )?;
+        let records = self.permission_updates(&current, config, preset, policy)?;
         let configured = !records.is_empty()
             || current.mode.is_some()
             || current.policy.is_some()
@@ -531,6 +710,21 @@ impl Session {
             self.commit(records)?;
         }
         Ok(configured)
+    }
+
+    pub(crate) fn permission_updates(
+        &self,
+        current: &Permissions<'_>,
+        config: &PermissionConfig,
+        preset: Option<&str>,
+        policy: Option<ApprovalPolicy>,
+    ) -> io::Result<Vec<Value>> {
+        current.update(
+            config,
+            preset,
+            policy,
+            self.header["isSeeded"] == true || self.projections.has_seed_boundary(),
+        )
     }
 
     pub fn restore_workspace_directory(&mut self) -> io::Result<()> {
@@ -593,15 +787,55 @@ impl Session {
             .map(|start| &self.events[start + 1..])
     }
 
+    /// Record that results from a departed desktop job owner are unavailable.
+    pub(crate) fn settle_unavailable_desktop_jobs(&mut self) -> io::Result<()> {
+        let mut open = BTreeMap::new();
+        for event in &self.events {
+            let data = &event["data"];
+            if data["owner"] != self.id() || data["kind"] != "pwsh" {
+                continue;
+            }
+            if let Some(id) = data["jobId"].as_str() {
+                match event["type"].as_str() {
+                    Some("job/registered") => {
+                        open.insert(id, data);
+                    }
+                    Some("job/settled") => {
+                        open.remove(id);
+                    }
+                    _ => (),
+                }
+            }
+        }
+        let settled = open
+            .into_values()
+            .map(|registered| {
+                let mut data = registered.clone();
+                data["finishedAt"] = json!(now());
+                data["status"] = json!("failed");
+                data["cause"] = json!("teardown");
+                data["producerReported"] = json!(false);
+                data["detail"] = json!("Desktop job owner is no longer available.");
+                json!({"type":"job/settled","data":data})
+            })
+            .collect::<Vec<_>>();
+        if settled.is_empty() {
+            return Ok(());
+        }
+        self.record_job_checkpoint(0, None, settled, Vec::new(), false, &BTreeMap::new())?;
+        self.flush()
+    }
+
     /// Commit the scoped job owner's lifecycle events and deliver notices at a turn boundary.
-    pub fn record_job_checkpoint(
+    pub(crate) fn record_job_checkpoint(
         &mut self,
         start: usize,
-        call: Option<&crate::ToolCall>,
+        call: Option<(&crate::ToolCall, &str)>,
         mut events: Vec<Value>,
-        notices: Vec<Value>,
+        mut notices: Vec<Value>,
+        wake: bool,
         workflows: &BTreeMap<String, BTreeSet<String>>,
-    ) -> io::Result<()> {
+    ) -> io::Result<Option<String>> {
         let Some(prior) = self.events.get(start..) else {
             return Err(invalid("invalid job checkpoint position"));
         };
@@ -612,7 +846,12 @@ impl Session {
                 .as_str()
                 .is_some_and(|kind| kind.starts_with("tool-workflow/"))
             {
-                validate_background_workflow_event(event, earlier, call, workflows)?;
+                validate_background_workflow_event(
+                    event,
+                    earlier,
+                    call.map(|(call, _)| call),
+                    workflows,
+                )?;
                 continue;
             }
             let kind = data["kind"].as_str();
@@ -639,18 +878,19 @@ impl Session {
             });
             let valid = match event["type"].as_str() {
                 Some("job/registered") => {
-                    call.is_some_and(|call| {
+                    call.is_some_and(|(call, root)| {
                         kind == Some(call.name.as_str())
-                            && (kind != Some("workflow")
-                                || serde_json::from_str::<Value>(&call.arguments).is_ok_and(
-                                    |args| {
-                                        args["run_in_background"] == true
-                                            && args["meta"]["name"] == data["label"]
-                                    },
-                                ))
+                            && serde_json::from_str::<Value>(&call.arguments).is_ok_and(|args| {
+                                if kind == Some("workflow") {
+                                    args["run_in_background"] == true
+                                        && args["meta"]["name"] == data["label"]
+                                } else {
+                                    args["command"] == data["label"]
+                                }
+                            })
                             && data["toolCall"]
                                 == json!({
-                                    "callId": call.id, "rootCallId": call.id,
+                                    "callId": call.id, "rootCallId": root,
                                 })
                     }) && data.as_object().is_some_and(|data| data.len() == 6)
                         && previous.is_none()
@@ -688,6 +928,7 @@ impl Session {
                 ));
             }
         }
+        let mut wake_id = None;
         if !notices.is_empty() {
             if notices.iter().any(|message| {
                 message.as_object().is_none_or(|message| message.len() != 4)
@@ -702,12 +943,19 @@ impl Session {
             }) {
                 return Err(invalid("invalid PowerShell completion notice"));
             }
-            events.push(self.inbox.enqueue_step(notices));
+            if wake {
+                let first = notices.remove(0);
+                wake_id = first["id"].as_str().map(str::to_owned);
+                events.push(self.inbox.enqueue_turn(vec![first]));
+            }
+            if !notices.is_empty() {
+                events.push(self.inbox.enqueue_step(notices));
+            }
         }
         if !events.is_empty() {
             self.commit(events)?;
         }
-        Ok(())
+        Ok(wake_id)
     }
 
     pub fn header(&self) -> &Value {
@@ -837,6 +1085,37 @@ impl Session {
         })
     }
 
+    pub(crate) fn team_mode(&self) -> Option<bool> {
+        self.local_events()
+            .iter()
+            .rfind(|event| event["type"] == "team/mode")
+            .and_then(|event| event["data"]["enabled"].as_bool())
+            .or_else(|| {
+                self.local_events()
+                    .iter()
+                    .any(|event| {
+                        event["type"] == "team/task" && event["data"]["teamId"] == self.id()
+                    })
+                    .then_some(true)
+            })
+    }
+
+    pub(crate) fn set_team_mode(&mut self, enabled: bool) -> io::Result<bool> {
+        if self.header()["origin"] == "subagent" {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "change Team mode from the root Session",
+            ));
+        }
+        if self.team_mode().unwrap_or(false) == enabled {
+            return Ok(false);
+        }
+        self.commit(vec![
+            json!({"type":"team/mode", "data":{"enabled":enabled}}),
+        ])?;
+        Ok(true)
+    }
+
     pub fn workflow_sandbox(&self, call: &crate::ToolCall) -> io::Result<SandboxMode> {
         self.scoped_program_sandbox(call, "workflow")
     }
@@ -903,6 +1182,16 @@ impl Session {
                 "Team checkpoint does not match the active tool call",
             ));
         }
+        self.commit_team_board(start, events, call)
+    }
+
+    // Used by the Desktop root after authenticating a member or a nested program dispatch.
+    pub(crate) fn commit_team_board(
+        &mut self,
+        start: u64,
+        events: Vec<Value>,
+        call: &crate::ToolCall,
+    ) -> io::Result<u64> {
         let team_id = self.id().to_owned();
         self.commit_plugin_checkpoint(start, events, "team/task", |prior, data| {
             let arguments = serde_json::from_str(&call.arguments)?;
@@ -910,13 +1199,13 @@ impl Session {
         })
     }
 
-    pub fn commit_program(
+    pub(crate) fn commit_program(
         &mut self,
         first: usize,
         start: u64,
         events: Vec<Value>,
         call: &crate::ToolCall,
-        grants: &BTreeSet<String>,
+        grants: ProgramGrants<'_>,
     ) -> io::Result<u64> {
         if start != self.events.len() as u64 {
             return Err(invalid("invalid PTC checkpoint position"));
@@ -934,11 +1223,11 @@ impl Session {
         Ok(self.events.len() as u64)
     }
 
-    pub fn verify_program(
+    pub(crate) fn verify_program(
         &self,
         first: usize,
         call: &crate::ToolCall,
-        grants: &BTreeSet<String>,
+        grants: ProgramGrants<'_>,
     ) -> io::Result<()> {
         if self.program_dispatches(first, &[], call, grants)? {
             return Err(invalid("run_code returned with unsettled nested calls"));
@@ -951,7 +1240,7 @@ impl Session {
         first: usize,
         events: &[Value],
         call: &crate::ToolCall,
-        grants: &BTreeSet<String>,
+        grants: ProgramGrants<'_>,
     ) -> io::Result<bool> {
         let Some(index) = first.checked_sub(1) else {
             return Err(invalid("missing active run_code call"));
@@ -976,8 +1265,57 @@ impl Session {
         let mut dispatches: BTreeMap<&str, Dispatch<'_>> = BTreeMap::new();
         let prefix = format!("{}:ptc:", call.id);
         for (offset, event) in self.events[first..].iter().chain(events).enumerate() {
+            if first + offset < self.events.len()
+                && grants.native_events.contains(&(first + offset))
+            {
+                continue;
+            }
             let data = &event["data"];
             match event["type"].as_str() {
+                Some("todo/write") => {
+                    let allow_parallel = grants
+                        .todo_parallel
+                        .ok_or_else(|| invalid("PTC todo/write is outside the tool grant"))?;
+                    validate_todo_event(data, allow_parallel)?;
+                    let todos = data["todos"].as_array().expect("validated todo list");
+                    let mut matching = dispatches.values_mut().filter(|dispatch| {
+                        !dispatch.settled
+                            && !dispatch.changed
+                            && dispatch.name == "todo_write"
+                            && dispatch.arguments["todos"].as_array().is_some_and(|args| {
+                                args.len() == todos.len()
+                                    && args.iter().zip(todos).all(|(arg, todo)| {
+                                        arg["content"].as_str().map(crate::human_commands::js_trim)
+                                            == todo["content"].as_str()
+                                            && arg["status"] == todo["status"]
+                                    })
+                            })
+                    });
+                    let active = matching
+                        .next()
+                        .ok_or_else(|| invalid("PTC todo/write has no matching active dispatch"))?;
+                    if matching.next().is_some() {
+                        return Err(invalid("PTC todo/write matches several active dispatches"));
+                    }
+                    active.changed = true;
+                }
+                Some(crate::present::EVENT) => {
+                    let id = data["callId"]
+                        .as_str()
+                        .ok_or_else(|| invalid("missing PTC delivery call ID"))?;
+                    let active = dispatches
+                        .get_mut(id)
+                        .filter(|dispatch| {
+                            dispatch.name == crate::present::NAME
+                                && !dispatch.settled
+                                && !dispatch.changed
+                                && grants.delivery_receipts.get(id) == Some(data)
+                        })
+                        .ok_or_else(|| {
+                            invalid("PTC delivery does not match its verified file receipt")
+                        })?;
+                    active.changed = true;
+                }
                 Some("team/task") => {
                     let existing = (first + offset).min(self.events.len());
                     let staged = first + offset - existing;
@@ -1002,6 +1340,19 @@ impl Session {
                         })?;
                     active.changed = true;
                 }
+                Some("web/deepseek-search-llm-request") => {
+                    if !dispatches.values().any(|dispatch| {
+                        !dispatch.settled
+                            && dispatch.name == "web_search"
+                            && web_search_matches_query(data, dispatch.arguments)
+                    }) {
+                        return Err(invalid("Web audit does not match an active program search"));
+                    }
+                    Self::validate_web_search_audit(data)?;
+                }
+                // The worker acknowledges these Rust-owned events through the checkpoint cursor.
+                Some("approval/asked" | "approval/decided" | "job/registered" | "job/settled")
+                    if first + offset < self.events.len() => {}
                 Some(kind @ ("tool/ptc-dispatch-start" | "tool/ptc-dispatch")) => {
                     if data["rootCallId"] != call.id || data["parentCallId"] != call.id {
                         return Err(invalid("PTC dispatch has an unexpected owner"));
@@ -1016,7 +1367,7 @@ impl Session {
                         .ok_or_else(|| invalid("invalid PTC subcall ID"))?;
                     let name = data["name"]
                         .as_str()
-                        .filter(|name| grants.contains(*name))
+                        .filter(|name| grants.tools.contains(*name))
                         .ok_or_else(|| invalid("PTC subcall is outside the tool grant"))?;
                     let arguments = data
                         .get("arguments")
@@ -1048,6 +1399,16 @@ impl Session {
                         if !data["isError"].is_boolean() || !data["content"].is_array() {
                             return Err(invalid("invalid PTC settlement"));
                         }
+                        if name == "todo_write" && dispatch.changed != (data["isError"] == false) {
+                            return Err(invalid("PTC todo result disagrees with its checkpoint"));
+                        }
+                        if name == crate::present::NAME
+                            && dispatch.changed != (data["isError"] == false)
+                        {
+                            return Err(invalid(
+                                "PTC delivery result disagrees with its checkpoint",
+                            ));
+                        }
                         dispatch.settled = true;
                     }
                 }
@@ -1064,13 +1425,30 @@ impl Session {
             .iter()
             .rev()
             .find(|event| matches!(event["type"].as_str(), Some("tool/call" | "tool/result")));
-        if !active.is_some_and(|event| {
-            event["type"] == "tool/call"
-                && event["data"]["callId"] == call_id
-                && event["data"]["name"] == "web_search"
-        }) {
-            return Err(invalid("Web audit does not match the active search call"));
+        let active = active
+            .filter(|event| {
+                event["type"] == "tool/call"
+                    && event["data"]["callId"] == call_id
+                    && event["data"]["name"] == "web_search"
+            })
+            .ok_or_else(|| invalid("Web audit does not match the active search call"))?;
+        let arguments = serde_json::from_str(
+            active["data"]["arguments"]
+                .as_str()
+                .ok_or_else(|| invalid("Web audit is missing the search call arguments"))?,
+        )?;
+        if !web_search_matches_query(&data, &arguments) {
+            return Err(invalid("Web audit does not match the active query"));
         }
+        Self::validate_web_search_audit(&data)?;
+        self.commit(vec![
+            json!({"type": "web/deepseek-search-llm-request", "data": data}),
+        ])?;
+        self.writer.flush()?;
+        Ok(())
+    }
+
+    fn validate_web_search_audit(data: &Value) -> io::Result<()> {
         let fields = |row: &Value, keys: &[&str]| {
             row.as_object().is_some_and(|map| {
                 map.len() == keys.len() && keys.iter().all(|key| map.contains_key(*key))
@@ -1095,7 +1473,7 @@ impl Session {
             if fields(row, &["type", "name", "max_uses"]) && row["type"] == "web_search_20250305"
                 && row["name"] == "web_search" && row["max_uses"].as_u64().is_some_and(|n| n > 0));
         if !safe_endpoint
-            || !fields(&data, &["endpoint", "apiVersion", "body"])
+            || !fields(data, &["endpoint", "apiVersion", "body"])
             || data["apiVersion"].as_str().is_none_or(str::is_empty)
             || !fields(
                 body,
@@ -1109,10 +1487,6 @@ impl Session {
         {
             return Err(invalid("invalid original Web search audit payload"));
         }
-        self.commit(vec![
-            json!({"type": "web/deepseek-search-llm-request", "data": data}),
-        ])?;
-        self.writer.flush()?;
         Ok(())
     }
 
@@ -1147,6 +1521,10 @@ impl Session {
         let _timer = crate::diagnostics::Timer::start(|timings| &mut timings.session_commit);
         let from = self.events.len();
         let batch: Vec<_> = number_events(drafts, from).collect();
+        let reset_closing_text = self.omit_subagent_closing_text
+            && batch
+                .iter()
+                .any(|event| matches!(event["type"].as_str(), Some("turn/start" | "tool/call")));
         let inbox = if batch
             .iter()
             .any(|event| event["type"] == "agent/inbox/spliced")
@@ -1165,6 +1543,9 @@ impl Session {
                 .any(|event| event["type"] == crate::image_offload::EVENT);
         crate::measure_phase!(persistence_append, self.writer.append(&batch))?;
         self.events.extend(batch);
+        if reset_closing_text {
+            self.omit_subagent_closing_text = false;
+        }
         self.has_image_offloads = has_image_offloads;
         self.projections.advance(&self.events)?;
         if let Some(inbox) = inbox {
@@ -1174,7 +1555,7 @@ impl Session {
     }
 }
 
-fn number_events(
+pub(crate) fn number_events(
     drafts: impl IntoIterator<Item = Value>,
     from: usize,
 ) -> impl Iterator<Item = Value> {
@@ -1397,7 +1778,20 @@ fn validate_workflow_events(
     Ok(())
 }
 
-fn validate_checkpoint_envelope(event: &Value, seq: u64) -> io::Result<()> {
+fn web_search_matches_query(audit: &Value, arguments: &Value) -> bool {
+    let query = audit["body"]["messages"][0]["content"][0]["text"]
+        .as_str()
+        .and_then(|text| text.strip_prefix("Perform a web search for the query: "));
+    query.is_some_and(|query| {
+        arguments["queries"].as_array().is_some_and(|queries| {
+            queries
+                .iter()
+                .any(|argument| argument.as_str() == Some(query))
+        })
+    })
+}
+
+pub(crate) fn validate_checkpoint_envelope(event: &Value, seq: u64) -> io::Result<()> {
     if event["seq"].as_u64() != Some(seq)
         || event["time"].as_u64().is_none_or(|time| time >= (1 << 53))
         || event.as_object().is_none_or(|fields| fields.len() != 4)
@@ -1447,6 +1841,20 @@ pub(crate) fn surface_replacement(
 
 pub(crate) fn visible_surface(events: &[Value]) -> io::Result<Vec<&Value>> {
     fold_surface(events, |_, _| Ok(()))
+}
+
+fn outside_subagent_tree() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "target is outside this resumable subagent tree",
+    )
+}
+
+fn unsupported_subagent() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Unsupported,
+        "stored subagent delegation scope cannot be restored",
+    )
 }
 
 pub(crate) fn fold_surface<'a>(

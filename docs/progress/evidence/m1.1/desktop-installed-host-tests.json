@@ -1,0 +1,43 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "hostProtocolVersion": 4
+  },
+  "command": "cargo test --offline --locked -p dshr-desktop installed_ -- --ignored --nocapture --test-threads=1",
+  "exitCode": 0,
+  "passed": 2,
+  "failed": 0,
+  "testSeconds": 23.75,
+  "checks": {
+    "permissionBridge": {
+      "committedByDesktopProcess": true,
+      "rejectedWrongSession": true,
+      "rejectedNodeSessionCreation": true,
+      "unrelatedNativeSessionUnchanged": true,
+      "hostSnapshotUnchanged": true
+    },
+    "preferencesAcrossThreeHostProcesses": {
+      "managerScopeStartedWithoutSession": true,
+      "permissionHostAndClientDisabledLive": true,
+      "permissionDisableRetainedWhenOpeningSession": true,
+      "disabledPermissionCommandRejected": true,
+      "permissionHostAndClientReenabledLive": true,
+      "permissionEnableRetainedWhenReopeningManager": true,
+      "shippedMarketBundleInitiallyDisabled": true,
+      "shippedMarketBundleEnabledLive": true,
+      "marketClientAddedToBootGraph": true,
+      "marketHostListsEmptyIndexes": true,
+      "marketEnableRetainedWhenOpeningSession": true,
+      "marketDisableRetainedWhenReopeningManager": true,
+      "invalidInstallError": "invalid-spec",
+      "nativeSessionUnchanged": true,
+      "temporaryScopesRemoved": true
+    }
+  }
+}

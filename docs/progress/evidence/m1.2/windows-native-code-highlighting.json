@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/AssistantMarkdown.tsx:58-106",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/markdown-labels.ts",
+      "@deepseek-ai/dsh-client-ui-theme/src/styles/shiki.css:7-31",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js (language registry, `codeToTokens` and code-block toolbar)",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/vendor-BUMdD3V7.js (Shiki)",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/langs/*.js (original lazy grammars)"
+    ],
+    "verifiedAssetSha256": {
+      "index-Ciz7DZxv.js": "65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b",
+      "vendor-BUMdD3V7.js": "7675048a90d0419365a342c4eb81713aa8582b82a76b08ba2a8fc27160575265"
+    }
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 26,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_frontend_grammar_colors_native_markdown_fences",
+      "installed_appearance_settings_update_native_preferences_and_reopen",
+      "installed_session_export_reads_fresh_logs_without_reopening"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and run cargo test --locked --offline -p dshr-desktop installed_frontend_grammar_colors_native_markdown_fences -- --ignored --test-threads=1.",
+    "cases": [
+      "The Desktop runtime loaded its original Shiki engine and lazy language grammar chunks for Rust, JavaScript, Python, JSON and HTML. Aliases and case resolved through the original frontend registry.",
+      "Rust checked source-boundary-aligned UTF-8 offsets for a multiline comment and Chinese identifiers. Native styles mapped the original token categories to the light and dark palette. An unregistered language produced no spans.",
+      "Existing streamed Markdown parsing and exact source extraction for copying continued to pass. Official appearance settings and session export also passed their installed-runtime regressions."
+    ]
+  },
+  "verificationLimits": [
+    "The syntax runner and native style mapping were tested directly. Code wrapping, clipboard and rendered colors were not exercised in a visible GPUI window.",
+    "Native rendering falls back to plain text for code blocks larger than 32 KiB. Special diff and math presentation are outside this verification."
+  ]
+}

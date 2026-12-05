@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/recorded-path.ts:1-14",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/tool-call-model.ts:376-396",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/diff-card-model.ts:83-119",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/toolviews/file-mutation-row.tsx:34-79",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/components/ToolRow.tsx:225-250,325-350",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js (Tb, eW, tW, T7 and rW)"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "focusedTests": [
+      "file_cards_preserve_committed_locations_and_diffs_after_directory_switch",
+      "installed_workspace_files_follow_the_selected_workspace",
+      "installed_session_terminal_uses_native_working_directory",
+      "archived_current_session_leaves_the_main_view_after_commit"
+    ],
+    "reproduce": "cargo test --offline --locked -p dshr-desktop file_cards_preserve_committed_locations_and_diffs_after_directory_switch -- --ignored --test-threads=1",
+    "cases": [
+      "The scripted Rust Core session used workspace-write and changed to the first fixture directory. Native read at offset 2, edit, and write produced real v4 events. After another committed directory change, both the live and reopened transcript models continued to target the first directory, which contained the edited file. The second directory's same-named file was untouched.",
+      "The edit card retained before, after and context lines from the applied hunks. The newly created file used the successful write's original content. Reopening the session reproduced the same diff text and open targets.",
+      "The mutation model covers separate paths, consecutive hunks on one path, added and removed counts, malformed result data and stopped operations. The file target parser covers absolute result metadata and rejects an ambiguous nested relative fallback.",
+      "The pinned original file preview, workspace operations, terminal working directory, and archived-session navigation passed their existing regression checks. Chrome exercised the original file preview with an isolated test profile."
+    ]
+  },
+  "verificationLimits": [
+    "The tests verified the native transcript model and diff text. GPUI clicking, full-diff scroll and clipboard were not exercised in a visible installed window.",
+    "Multi-file apply_patch data was tested as fixture metadata. Desktop registration and execution of apply_patch, its per-file links, and intended diffs while a mutation is still running remain to be verified."
+  ]
+}

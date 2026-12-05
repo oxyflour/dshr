@@ -1,0 +1,42 @@
+[
+  {
+    "name": "office_render",
+    "description": "Render document pages, slides, or worksheet areas as images you can view.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "input": { "type": "string", "description": "Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf; not modified." },
+        "pages": { "type": "array", "items": { "type": "integer" }, "description": "Distinct one-based pages or slides; omit for all. Spreadsheets use sheet and range instead." },
+        "sheet": { "type": "string", "description": "Exact worksheet name; omit to render every visible sheet." },
+        "range": { "type": "string", "description": "A1 range, such as A1:H40; requires sheet. Omit for the used area." },
+        "dpi": { "type": "integer", "description": "Resolution from 24 to 600; default 144." }
+      },
+      "required": ["input"]
+    }
+  },
+  {
+    "name": "office_convert",
+    "description": "Convert a document to another format. Return a temporary file to copy to its destination with the shell.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "input": { "type": "string", "description": "Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, or odp; not modified." },
+        "format": { "type": "string", "enum": ["pdf", "docx", "odt", "txt", "xlsx", "ods", "csv", "pptx", "odp"], "description": "Word: pdf, docx, odt, txt. Excel: pdf, xlsx, ods, csv. PowerPoint: pdf, pptx, odp." },
+        "sheet": { "type": "string", "description": "Exact worksheet name for CSV only; required when the workbook has several sheets." }
+      },
+      "required": ["input", "format"]
+    }
+  },
+  {
+    "name": "office_recalculate",
+    "description": "Recalculate spreadsheet formulas. Return a temporary workbook to copy to its destination with the shell.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "input": { "type": "string", "description": "Path to an xls, xlsx, or ods workbook; not modified." },
+        "format": { "type": "string", "enum": ["xlsx", "ods"], "description": "Output workbook format." }
+      },
+      "required": ["input", "format"]
+    }
+  }
+]

@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-03",
+  "platform": "Windows x64",
+  "requirements": ["D-02", "R-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-tool-pwsh/src/index.ts",
+      "@deepseek-ai/dsh-jobs-local/src/index.ts",
+      "@deepseek-ai/dsh-tool-jobs/src/index.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_standard_powershell_jobs_survive_desktop_turns",
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_standard_powershell_jobs_survive_desktop_turns -- --include-ignored --nocapture",
+    "observed": [
+      "Three original PowerShell jobs register before the first model turn ends. The later jobs remain live after that turn.",
+      "Releasing a job while the session is idle creates a durable producer settlement before another model request.",
+      "A neighboring session can neither see, read, nor stop the retained jobs.",
+      "The original owner receives the completion notice on its next model request and can list, read, and stop jobs using their original IDs.",
+      "job_kill terminates its PowerShell process. Closing the desktop shell owner terminates the remaining process and saves the upstream teardown settlement. Neither later write runs."
+    ]
+  },
+  "regression": {
+    "desktopPowerShellPassed": 4,
+    "desktopPermissionPassed": 2,
+    "coreDispatchHostAndSessionLogPassed": 30,
+    "notes": "The idle observer uses its own native persistence instance. Closing a completed turn's persistence instance releases its lease while the desktop job owner's store remains available."
+  },
+  "verificationLimits": [
+    "The model was a local loopback fixture. Execution and the registry were supplied by the locked official Desktop packages.",
+    "Completion notices queue for the next model request. Opening a new model turn solely from an idle completion and PTC job bindings remain pending."
+  ]
+}

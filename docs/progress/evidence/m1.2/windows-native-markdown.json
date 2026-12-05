@@ -1,0 +1,47 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-client-ui-chat": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-plan": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/AssistantMarkdown.tsx",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/ReasoningContent.tsx",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/UserContent.tsx",
+      "@deepseek-ai/dsh-client-ui-plan/src/client/PlanPreview.tsx"
+    ]
+  },
+  "renderer": {
+    "parser": "pulldown-cmark@0.13.6",
+    "entryPoints": ["assistant text", "expanded reasoning", "native plan review"]
+  },
+  "tests": [
+    {
+      "name": "renders_nested_blocks_with_list_starts_tasks_and_table_alignment",
+      "checks": ["Heading level", "Ordered list start", "Nested task marker", "Quote", "Table alignment", "Horizontal rule"]
+    },
+    {
+      "name": "keeps_utf8_styles_and_exposes_only_clickable_web_destinations",
+      "checks": ["UTF-8 style byte ranges", "Strong, italic, strike and code styles", "Link and nested image destinations", "Local and script links stay inert", "HTML stays literal"]
+    },
+    {
+      "name": "refreshes_streamed_markdown_and_preserves_code_for_copy",
+      "checks": ["Cache invalidation after appending content", "Formatting across chunk boundaries", "Incomplete and settled code fences", "Code indentation and final newline"]
+    }
+  ],
+  "commands": [
+    "cargo test --offline --locked -p dshr-desktop markdown_view::tests",
+    "cargo test --offline --locked -p dshr-desktop -- --include-ignored --test-threads=3"
+  ],
+  "desktopTestsPassed": 44,
+  "verificationLimits": [
+    "The parser and inline styles ran in automated tests. Window layout, clipboard interaction and comparison screenshots remain open.",
+    "Syntax highlighting, diagrams, math and Markdown workspace resources remain open."
+  ]
+}

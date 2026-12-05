@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts:382-388",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts:431-455",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts:507-520",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/index.ts:242-269",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/shortcuts.ts:111-116"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 21,
+    "nativeStateTest": "archived_current_session_leaves_the_main_view_after_commit",
+    "originalPackageTest": "installed_workspace_session_state_streams_and_reopens",
+    "cases": [
+      "The GPUI application loop runs the native and remote archive handlers without a window",
+      "Unconfirmed archive holds the original selection; confirmation signals the old worker and changes selection to a blank session in the same workspace",
+      "The old session log and the neighboring session are unchanged by the view switch",
+      "The locked original workspace client receives a successful archive reply and subscription updates even after the host is detached",
+      "The original client can undo through the same connection, and a late rename from that detached connection is rejected"
+    ]
+  },
+  "verificationLimits": [
+    "The GPUI state test opened no window. Shortcut dispatch and the original window's rendered main-view transition await an interactive check.",
+    "After undo, the restored session can be reopened from the native sidebar."
+  ]
+}

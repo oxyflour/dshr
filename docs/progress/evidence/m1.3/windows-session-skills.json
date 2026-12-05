@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:308-309,409-410,542-554",
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml:40-46",
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml:40-43",
+      "@deepseek-ai/dsh-api-session-controller/src/skill-catalog.ts:35-104",
+      "@deepseek-ai/dsh-skill-filesystem/src/index.ts:185-232,251-269,737-769,860-900",
+      "@deepseek-ai/dsh-skill-office/src/index.ts:80-140",
+      "@deepseek-ai/dsh-tool-skill/src/index.ts:84-165,167-229",
+      "@deepseek-ai/dsh-client-ui-skill/src/client/index.ts:115-133,168-246",
+      "@deepseek-ai/dsh-client-ui-skill/src/client/SkillRow.tsx:103-165"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_skill_catalog_and_invocation_use_the_selected_preset",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+      "installed_ptc_workspace_review_captures_mutations_without_git",
+      "installed_session_export_reads_fresh_logs_without_reopening"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to a local Chrome executable. Run cargo test --locked --offline -p dshr-desktop installed_skill_catalog_and_invocation_use_the_selected_preset -- --ignored --test-threads=1.",
+    "cases": [
+      "The stock Standard and PTC preset catalogs included Office, a workspace model-only skill and a DSHR profile-local skill for the model. The browser catalog included the user-only workspace skill with modelInvocable=false and excluded the model-only skill. Standard also listed and loaded dsh-doc from the locked ASAR. A skill lookup against another session was rejected.",
+      "The literal /desk-guide stayed in the submitted user message. The original pre-step skill plugin loaded its user-only body into that session's durable context and excluded it from the model catalog. Direct Standard skill calls loaded a model-only workspace body and rejected the user-only skill.",
+      "The original PTC program consumed the structured tools.skill result from an authorized Rust callback. The two committed nested dispatches recorded a success for the model-only skill and an error for attempting the user-only skill. The program kept run_code as its direct model tool.",
+      "Headless Chrome used the original SkillRow to expand its model-loaded body and activated the transcript's original skill reference to open the workspace SKILL.md in the same session's preview.",
+      "The locked PTC file authorization case, original no-Git workspace review and original session export all passed after the final composition changes."
+    ]
+  },
+  "verificationLimits": [
+    "The fixture verifies Office catalog presence and dsh-doc body loading. It does not exercise the Office workspace-dependencies tool, Office document operations, the optional badge bundle, or links to other assets inside the ASAR.",
+    "Installed GPUI slash completion and visible Windows input were not exercised. The original browser skill catalog, reference, card and preview were exercised.",
+    "The skill worker runs in a separate original Node process so nested PTC requests cannot contend for the program transport. Desktop performance impact has not been measured."
+  ]
+}

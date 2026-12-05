@@ -7,11 +7,13 @@ use crate::{Session, invalid};
 mod goal;
 mod plan;
 
+pub(crate) use goal::{Action as GoalCommandAction, action as goal_command_action};
+
 pub(crate) fn js_trim(text: &str) -> &str {
     text.trim_matches(js_whitespace)
 }
 
-fn js_whitespace(ch: char) -> bool {
+pub(crate) fn js_whitespace(ch: char) -> bool {
     (ch.is_whitespace() && ch != '\u{85}') || ch == '\u{feff}'
 }
 
@@ -22,6 +24,27 @@ struct Receipt<'a> {
 }
 
 impl Session {
+    pub(crate) fn commit_session_export(
+        &mut self,
+        response: &Value,
+        input: &str,
+        has_attachments: bool,
+    ) -> io::Result<()> {
+        let receipt = self.human_command_receipt(response, "export", Some(input))?;
+        let expected = if has_attachments {
+            json!({"kind":"error","text":"/export does not accept attachments"})
+        } else if js_trim(input).is_empty() {
+            json!({"kind":"success","text":"Session log download requested."})
+        } else {
+            json!({"kind":"error","text":"The Web /export command does not accept a path."})
+        };
+        if response["result"] != expected || receipt.effect.is_some() {
+            return Err(invalid("unexpected Web export command result"));
+        }
+        self.commit(receipt.events.clone())?;
+        Ok(())
+    }
+
     fn human_command_receipt<'a>(
         &self,
         response: &'a Value,

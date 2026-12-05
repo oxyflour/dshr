@@ -1,13 +1,20 @@
 import { Console } from 'node:console';
 import { open } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { basename, resolve } from 'node:path';
+import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 globalThis.console = new Console(process.stderr);
 const release = '0.2.2-rc.5';
 const cordis = '4.1.0';
 const require = createRequire(resolve(process.argv[1], 'package.json'));
+if (process.versions.electron !== undefined) {
+  const desktop = require(resolve(process.argv[1], '../package.json'));
+  if (desktop.name !== '@deepseek-ai/dsh-desktop' || desktop.version !== release
+    || desktop.dshBuildCommit !== '3f85d888b1297107937d9bd5b853f7e733e179a4') {
+    throw Error(`The image worker requires the locked Desktop ${release} build`);
+  }
+}
 function check(name, version = release) {
   if (require(`@deepseek-ai/${name}/package.json`).version !== version) {
     throw Error(`${name} requires ${version}`);
@@ -42,19 +49,23 @@ async function readSource(file, remaining) {
     const limit = Math.min(store.imageLimits.maxImageBytes, remaining);
     if (!info.isFile() || info.size <= 0) throw Error('image source must be a nonempty regular file');
     if (info.size > limit) throw Error('image exceeds the configured source byte limit');
-    const bytes = Buffer.allocUnsafe(info.size + 1);
-    let length = 0;
-    while (length < bytes.length) {
-      const { bytesRead } = await handle.read(bytes, length, bytes.length - length, length);
-      if (bytesRead === 0) break;
-      length += bytesRead;
-    }
-    if (length !== info.size) throw Error('image source size changed while reading');
-    const data = bytes.subarray(0, length);
+    const data = await readExactSource(handle, info.size);
     return { data, mediaType: mediaType(data), name: basename(file) };
   } finally {
     await handle.close();
   }
+}
+
+async function readExactSource(handle, size) {
+  const bytes = Buffer.allocUnsafe(size + 1);
+  let length = 0;
+  while (length < bytes.length) {
+    const { bytesRead } = await handle.read(bytes, length, bytes.length - length, length);
+    if (bytesRead === 0) break;
+    length += bytesRead;
+  }
+  if (length !== size) throw Error('image source size changed while reading');
+  return bytes.subarray(0, length);
 }
 
 async function save(paths) {
@@ -67,6 +78,53 @@ async function save(paths) {
     inputs.push(image);
   }
   return store.saveImages(inputs);
+}
+
+const imageExtensions = new Map([
+  ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'],
+  ['.jfif', 'image/jpeg'], ['.jpe', 'image/jpeg'], ['.webp', 'image/webp'], ['.gif', 'image/gif'],
+]);
+
+async function* checkedChunks(handle, checkpoint) {
+  let unchecked = 0;
+  for await (const bytes of handle.createReadStream({ autoClose: false })) {
+    unchecked += bytes.length;
+    if (unchecked >= 1024 * 1024) {
+      await checkpoint();
+      unchecked = 0;
+    }
+    yield bytes;
+  }
+  await checkpoint();
+}
+
+async function stage(path, checkpoint) {
+  await checkpoint();
+  const kind = imageExtensions.get(extname(path).toLowerCase());
+  const name = basename(path);
+  const handle = await open(path, 'r');
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw Error('只能添加普通文件。');
+    if (!kind) {
+      const data = checkedChunks(handle, checkpoint);
+      return { content: { type: 'file', attachment: await store.saveFileStream({ data, name }) } };
+    }
+    const limits = store.imageLimits;
+    if (!info.size) return { error: 'INVALID_IMAGE' };
+    if (info.size > Math.min(limits.maxImageBytes, limits.maxMessageImageBytes)) return { error: 'IMAGE_TOO_LARGE' };
+    const data = await readExactSource(handle, info.size);
+    await checkpoint();
+    const [attachment] = await store.saveImages([{ data, name, mediaType: kind }]);
+    return { content: { type: 'image', attachment }, imageBudget: {
+      sourceBytes: data.length, maxCount: limits.maxImagesPerMessage, maxBytes: limits.maxMessageImageBytes,
+    } };
+  } catch (error) {
+    if (store.isAttachmentError(error)) return { error: error.code };
+    throw error;
+  } finally {
+    await handle.close();
+  }
 }
 
 function nextPage() {
@@ -102,7 +160,7 @@ async function project({ model, block }) {
   return nextPage();
 }
 
-await serveExecutor(async (operation, args) => {
+await serveExecutor(async (operation, args, callHost) => {
   if (operation === 'hello') return { dsh: release, cordis };
   if (operation === 'attachments/open' && !store) {
     const [{ default: Attachments }, llmModule, adapterModule] = await Promise.all([
@@ -121,6 +179,7 @@ await serveExecutor(async (operation, args) => {
   if (operation === 'response-next') return nextPage();
   if (!store || page) throw Error('attachment executor is not ready');
   if (operation === 'attachments/save') return save(args);
+  if (operation === 'attachments/stage') return stage(args.path, () => callHost('attachments/checkpoint', null));
   if (operation === 'attachments/save-image') {
     try {
       return { attachment: await store.saveImage({ ...args, data: Buffer.from(args.data, 'base64') }) };

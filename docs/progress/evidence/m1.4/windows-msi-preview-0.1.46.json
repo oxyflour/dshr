@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.46",
+  "artifact": "target/m1-desktop-preview/workspace-review-0.1.46/dshr-desktop-preview-0.1.46-windows-x64.msi",
+  "sha256": "30241AEA2A53AC6EFDFA9B9FA85B3C05613F73D940114060AECE69722EEAF32F",
+  "productCode": "{FFE22546-E62D-FE05-E604-D451B518F549}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-desktop-workspace-review.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-c50a0b742d524c15b73edc2e0c29df50",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "FB3D2556B086187D8B15210FC4B50E67199BA1917F2E6704C0860E33D337EF15"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-11390b4231214a8f99d4566b8ad2e165",
+    "from": "0.1.45",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "03468D37227D17ECDEB180CEC05841ECC33FA652607EF8ACB56B94F0CB05"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The original recorder, Host routes, and sidebar interactions were exercised separately in the targeted compatibility fixture."
+  ]
+}

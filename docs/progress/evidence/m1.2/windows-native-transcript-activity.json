@@ -1,0 +1,46 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-client-ui-chat": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-tool": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-trajectory": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/ReasoningRow.tsx",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/reasoning-text.ts",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/conversation-nodes/tool.ts",
+      "@deepseek-ai/dsh-client-ui-trajectory/src/client/trajectory-tool-definition.ts"
+    ]
+  },
+  "tests": [
+    {
+      "name": "projects_live_reasoning_and_tool_results_like_reopened_desktop_history",
+      "input": "One scripted model turn with reasoning, text, a successful file read and a failed file read",
+      "checks": [
+        "Partial signature is hidden while reasoning is streaming",
+        "Assistant blocks retain committed order with no repeated provisional rows",
+        "Both tool rows change from waiting to running on committed dispatch",
+        "Arguments, result content and failure state survive reopening"
+      ]
+    },
+    {
+      "name": "failed_attempt_drops_preview_and_unfinished_tool_statuses_remain_distinct",
+      "checks": [
+        "An unsettled assistant attempt does not leave provisional reasoning in the transcript",
+        "Dispatched without a result and never dispatched remain distinct"
+      ]
+    }
+  ],
+  "desktopTestsPassed": 41,
+  "coreAndSessionLogTestsPassed": 24,
+  "verificationLimits": [
+    "The Rust event-to-row pipeline was exercised on Windows. GPU rendering, clicking the disclosure in the installed app, and screenshot comparison remain open.",
+    "Native presentation shows top-level tool activity and plain text. Nested calls, live argument fragments, and rendered Markdown remain open."
+  ]
+}

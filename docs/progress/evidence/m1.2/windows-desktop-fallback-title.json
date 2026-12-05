@@ -1,0 +1,50 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-session-title": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-workspace": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-api-session-controller": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-base/cordis.patch.yml",
+      "@deepseek-ai/cordis-plugin-include/src/patch.ts",
+      "@deepseek-ai/dsh-session-title/src/index.ts",
+      "@deepseek-ai/dsh-session-title/src/normalize.ts",
+      "@deepseek-ai/dsh-session-title/lib/index.js",
+      "@deepseek-ai/dsh-api-session-controller/src/list.ts",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/Rows.tsx"
+    ]
+  },
+  "integration": {
+    "tests": [
+      "installed_session_title_fallback_follows_the_committed_first_prompt",
+      "installed_session_title_renames_in_both_directions"
+    ],
+    "lockedShippedFallbackCompared": true,
+    "configuredMaxWords": 3,
+    "configuredMaxBytes": 11,
+    "expectedTitle": "请 整理",
+    "persistedSource": "fallback",
+    "firstUserMessageSequencePreserved": true,
+    "secondTurnRetainedOneTitleEvent": true,
+    "projectionAndLiveListReadSameTitle": true,
+    "reopenRecoveredTitleInBaselineAndList": true,
+    "managedProfileDisabledAndIncompleteConfigOmittedTitle": true,
+    "manualRenameStillSynchronizesBothDirections": true
+  },
+  "regression": {
+    "offlinePassed": 26,
+    "lockedDesktopPassed": 30,
+    "nativeLabelBuildChecked": true
+  },
+  "remainingCoverage": [
+    "official auxiliary model title provider in Desktop",
+    "installed GPUI visual comparison"
+  ]
+}

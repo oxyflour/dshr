@@ -1,0 +1,50 @@
+{
+  "platform": "Windows x64",
+  "osVersion": "10.0.26200.0",
+  "dependencies": {
+    "gpui": "0.2.2",
+    "rokUi": "0.9.2"
+  },
+  "scriptedModel": true,
+  "observedInWindow": [
+    "chinese-text-input",
+    "ctrl-enter",
+    "incremental-text",
+    "full-response",
+    "stop",
+    "partial-response-retained"
+  ],
+  "cliReadback": {
+    "format": 4,
+    "tail": "complete",
+    "turnEnds": [
+      {
+        "reason": {
+          "kind": "completed"
+        },
+        "turn": 1
+      },
+      {
+        "reason": {
+          "kind": "aborted",
+          "reason": {
+            "kind": "user"
+          }
+        },
+        "turn": 2
+      }
+    ],
+    "assistantMessages": [
+      {
+        "turn": 1,
+        "text": "桌面回合验证通过",
+        "interrupted": false
+      },
+      {
+        "turn": 2,
+        "text": "开始取消测试",
+        "interrupted": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-base/cordis.patch.yml",
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml",
+      "@deepseek-ai/dsh-plugin-manager/src/index.ts",
+      "@deepseek-ai/dsh-tool-subagent/src/index.ts",
+      "@deepseek-ai/dsh-subagent-spawn-in-process/src/index.ts",
+      "@deepseek-ai/dsh-subagent-fork-in-process/src/index.ts"
+    ]
+  },
+  "integration": {
+    "test": "installed_delegation_tools_follow_the_official_profile_and_create_rust_children",
+    "modelFixture": "managed DeepSeek API Key route with loopback SSE responses",
+    "globalToolPatchIds": ["tool-subagent", "tool-subagent-fork"],
+    "originalPluginManagerAppliedIndividualToggles": true,
+    "disabledToolsOmittedFromNativeRequests": true,
+    "enabledConfigurationRetainedAcrossHostRestart": true,
+    "parentDispatchedTwoChildKindsInOneCallBatch": true,
+    "activeChildThreadsRegisteredWithDesktop": true,
+    "spawnExcludedParentOnlyPrompt": true,
+    "forkSeedMatchedSettledParentPrefix": true,
+    "parentProcessedNewInputWhileSpawnPending": true,
+    "parentReceivedBothResults": true,
+    "originalLiveCatalogOpenedBothChildLogs": true,
+    "offlineRegressionTestsPassed": 26,
+    "lockedDesktopRegressionTestsPassed": 25,
+    "debugTargetedRunsPassedAfterLoopbackFixtureFix": 2,
+    "staticCrtReleaseTargetedRunPassed": true
+  }
+}

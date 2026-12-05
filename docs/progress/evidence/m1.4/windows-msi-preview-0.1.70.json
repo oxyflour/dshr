@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.70",
+  "artifact": "target/m1-desktop-preview/schedule-0.1.70/dshr-desktop-preview-0.1.70-windows-x64.msi",
+  "sha256": "086E9F49902DE7A716AD94EA5DC1CFB677941AD7363AF13E89DA7DB20926A849",
+  "bytes": 29753344,
+  "productCode": "{AADAF5FC-A2EE-F9FA-23CD-954E75638895}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": "../m1.3/windows-desktop-schedule-recurring-edit.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-de1f0ad763c5494ab8dab6a2b7785d9e",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopLaunches": [
+      { "phase": "first-launch", "windowReadyMs": 754, "exitCode": 0 },
+      { "phase": "reopen", "windowReadyMs": 632, "exitCode": 0 }
+    ],
+    "officialPermissionBridge": "official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "6A9BF781B99E3AFBDEB6201226D600A581229AFE3130053A9903CE0E3E6C7A95",
+    "raw": "target/m1-desktop-preview/schedule-0.1.70/verify-clean.json"
+  },
+  "upgrade": {
+    "from": "0.1.69",
+    "fixture": "target/m1-desktop-preview/verify-e8b45d52b7014a788a9eb0a9bf86fcba",
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopLaunches": [
+      { "phase": "first-launch", "version": "0.1.69", "windowReadyMs": 795, "exitCode": 0 },
+      { "phase": "reopen", "version": "0.1.70", "windowReadyMs": 581, "exitCode": 0 }
+    ],
+    "reopenedSessionThroughInstalledCli": true,
+    "officialPermissionBridge": "official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "04AB8CEBC0BACC86BAFAB7C71E8524E9D4A29653C49C6202FC29C2CEEF29A5AD",
+    "raw": "target/m1-desktop-preview/schedule-0.1.70/verify-upgrade.json"
+  },
+  "cleanup": { "oldProductState": -1, "newProductState": -1, "startMenuShortcutPresent": false },
+  "reproduce": "Run tools/m1.4/verify-windows-preview.ps1 with -ProbeDesktop, the fixed official desktop and the 0.1.70 installer. Then repeat with 0.1.69 as -Installer and 0.1.70 as -UpgradeInstaller."
+}

@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-session-log-export/src/index.ts:75-114,132-159,173-233",
+      "@deepseek-ai/dsh-session-log-export/src/client/index.ts:62-84",
+      "@deepseek-ai/dsh-session-log-export/src/client/controller.ts:113-131",
+      "@deepseek-ai/dsh-client-ui-commands/src/client/service.ts:407-438",
+      "@deepseek-ai/dsh-client-connection/src/browser-auth.ts:244-254"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 26,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_session_export_reads_fresh_logs_without_reopening",
+      "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "installed_workspace_files_follow_the_selected_workspace",
+      "installed_office_documents_use_the_original_workspace_preview"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH and DSHR_TEST_CHROME, then run cargo test --locked --offline -p dshr-desktop installed_session_export_reads_fresh_logs_without_reopening -- --ignored --test-threads=1.",
+    "cases": [
+      "The native export transport used the same selected-session Host after the original browser client. It received the latest title and assistant reply from the original Markdown formatter and omitted private reasoning.",
+      "With the session writer lease held, the native Markdown request succeeded. The native slash-command request returned busy. Releasing the lease admitted the original path error, attachment error and success; all three outcomes were committed alongside the original client's command events.",
+      "The native ZIP used the original streaming route and wrote an archive with descendant entries and the attached file. Rejecting an unrelated session left the already-saved file unchanged.",
+      "The original browser menu, command discovery and plugin enable/disable behavior passed the existing installed-runtime checks."
+    ]
+  },
+  "verificationLimits": [
+    "The GPUI actions, OS clipboard and native save dialog were not driven in a visible Windows window. The native transport and file write were called directly by the test. The browser menu used isolated headless Chrome."
+  ]
+}

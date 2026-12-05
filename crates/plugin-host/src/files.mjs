@@ -7,6 +7,7 @@ export function createFileToolHandlers(context, loadDsh) {
   let pendingResult;
   let resultSequence = 0;
   let FsError;
+  let SearchError;
   let WorkingDirectoryError;
   let programCalls;
   const current = () => programCalls?.getStore() ?? active;
@@ -42,6 +43,8 @@ export function createFileToolHandlers(context, loadDsh) {
   });
   context.provide('subprocess', {
     spawn(spec) {
+      const call = programCalls?.getStore();
+      if (call) return programRipgrep(call, spec);
       if (!active || active.used || spec.cwd !== active.cwd ||
           !isDeepStrictEqual(spec.argv.slice(1), active.argv)) {
         if (active) active.mismatch = true;
@@ -58,6 +61,36 @@ export function createFileToolHandlers(context, loadDsh) {
       };
     },
   });
+
+  async function programRipgrep(call, spec) {
+    if (!['glob', 'grep'].includes(call.name) || call.used || spec.cwd !== call.cwd) {
+      throw Error('search is outside the authorized program call');
+    }
+    call.used = true;
+    const identity = { session: call.session, callId: call.callId, name: call.name };
+    const first = await call.callHost('search/run', { ...identity, argv: spec.argv.slice(1) });
+    if (first.error) {
+      call.searchFailure = new SearchError(first.error.message, first.error.code);
+      throw call.searchFailure;
+    }
+    const stdout = [first.stdout];
+    const stderr = [first.stderr];
+    for (let more = first.more; more;) {
+      const next = await call.callHost('search/next', identity);
+      stdout.push(next.stdout);
+      stderr.push(next.stderr);
+      more = next.more;
+    }
+    const out = stdout.join('');
+    const err = stderr.join('');
+    return {
+      done: Promise.resolve({ exitCode: first.code, signal: null }),
+      collected: {
+        stdout: { readFrom: () => ({ text: out, lossy: false }) },
+        stderr: { readFrom: () => ({ text: err, lossy: first.stderrLossy }) },
+      },
+    };
+  }
   context.provide('spillStore', {
     async saveText({ owner, source, suggestedName, content }) {
       if (!active?.spillEnabled || !active.used || active.saved || owner.sessionId !== active.session ||
@@ -212,6 +245,7 @@ export function createFileToolHandlers(context, loadDsh) {
       try {
         const beforeLoad = started === undefined ? undefined : performance.now();
         const module = await loadDsh(name);
+        if (settings.program && name === 'dsh-tool-fs-search') ({ SearchError } = module);
         const beforeMount = started === undefined ? undefined : performance.now();
         const plugin = module.default ?? module;
         const missing = (plugin.inject ?? []).filter(service => context.get(service) === undefined);
@@ -233,9 +267,11 @@ export function createFileToolHandlers(context, loadDsh) {
     return schemas;
   }
 
-  async function programDefinitions(file, begin) {
-    await activate({ program: true, file, mounts: ['system-prompt', 'tools', 'tool-executor-native'].map(id => ({ id })) });
-    return context.tools.definitions().map(tool => ({
+  async function programDefinitions(config, begin) {
+    const { search, glob, grep, ...file } = config;
+    await activate({ program: true, file, search, mounts: ['system-prompt', 'tools', 'tool-executor-native'].map(id => ({ id })) });
+    const allowed = tool => tool.name === 'glob' ? glob : tool.name === 'grep' ? grep : true;
+    return context.tools.definitions().filter(allowed).map(tool => ({
       ...tool,
       async execute(args, execution) {
         const call = await begin(tool.name, args, execution);
@@ -244,6 +280,8 @@ export function createFileToolHandlers(context, loadDsh) {
           const value = await programCalls.run(call, () => tool.execute(args, execution));
           completed = true;
           return value;
+        } catch (error) {
+          throw call.searchFailure ?? error;
         } finally {
           await call.finish(completed);
         }

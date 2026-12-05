@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/ChatView.tsx:100-110",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/AssistantMarkdown.tsx:13-28,64-68,85-94",
+      "@deepseek-ai/dsh-util-workspace-path/src/index.ts:114-124",
+      "@deepseek-ai/dsh-api-session-controller/src/media-references.ts:26-64,73-82",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js (Markdown image selection, no-referrer request, failure label and image dialog)"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 30,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "native_web_markdown_images_omit_referrer_and_cookies",
+      "installed_session_image_upload_reaches_native_model_and_reopens",
+      "installed_workspace_files_follow_the_selected_workspace",
+      "installed_frontend_typesets_native_markdown_formulas"
+    ],
+    "reproduce": "Run cargo test --locked --offline -p dshr-desktop markdown_images, then run the same command with native_web_markdown_images_omit_referrer_and_cookies -- --ignored in place of markdown_images with loopback available.",
+    "cases": [
+      "A relative PNG path with Chinese characters, a space and a literal hash resolved against the workspace root and decoded correctly. The workspace accepted an absolute path inside it and rejected both absolute and parent-relative references outside it.",
+      "The Markdown projection retained image alt text, the surrounding link and a neighboring formula. Unsupported schemes and network-share image references were rejected as authored destinations.",
+      "The offline SVG preview rendered its own shapes and did not load an external file reference. A loopback HTTP image returned the expected pixels with neither a Referer nor a Cookie header.",
+      "The locked package still passed image upload, model delivery and session reopen, selected workspace files, and formula rendering."
+    ]
+  },
+  "verificationLimits": [
+    "The native preview uses a bounded decoder and scales images to fit. Nested and external images inside SVG are omitted. Animation has a frame and pixel budget.",
+    "Image parsing, file authorization, decoding and transport were tested. Visible GPUI image dialog, click interactions, and animation playback were outside these tests."
+  ]
+}

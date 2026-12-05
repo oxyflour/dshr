@@ -17,6 +17,13 @@ use crate::workspace_context::{project_root, resolve_home, working_directory};
 
 const SCHEMA: &str = include_str!("../../plugin-host/src/skill-tool-schema.json");
 
+#[derive(Clone)]
+pub struct DesktopSkills {
+    pub executable: PathBuf,
+    pub home: PathBuf,
+    pub config: Value,
+}
+
 pub(crate) struct SkillSettings {
     worker: Value,
     include_defaults: bool,
@@ -25,6 +32,7 @@ pub(crate) struct SkillSettings {
     custom: Vec<PathBuf>,
     bundled: Option<PathBuf>,
     native_description_limit: Option<usize>,
+    packaged_providers: bool,
 }
 
 impl SkillSettings {
@@ -43,8 +51,60 @@ impl SkillSettings {
             }
         };
         let registry = plugin("skill", "@deepseek-ai/dsh-skill")?;
-        let mut filesystem = plugin("skill-filesystem", "@deepseek-ai/dsh-skill-filesystem")?;
+        let filesystem = plugin("skill-filesystem", "@deepseek-ai/dsh-skill-filesystem")?;
         let tool = plugin("tool-skill", "@deepseek-ai/dsh-tool-skill")?;
+        Self::from_configs(plan, home, registry, filesystem, tool, true)
+    }
+
+    pub(crate) fn from_desktop(desktop: &DesktopSkills) -> io::Result<Self> {
+        let config = &desktop.config;
+        let literal = |name: &str| -> io::Result<Option<Value>> {
+            match config.get(name) {
+                None => Ok(None),
+                Some(value) if value.is_object() && value.get("__jsExpr").is_none() => {
+                    Ok(Some(value.clone()))
+                }
+                Some(_) => Err(invalid(format!(
+                    "invalid Desktop skill {name} configuration"
+                ))),
+            }
+        };
+        let filesystem = literal("filesystem")?;
+        let filesystem_enabled = filesystem.is_some();
+        let mut filesystem = filesystem.unwrap_or_else(|| json!({"includeDefaultRoots":false}));
+        if filesystem.get("agentsHome").is_none() {
+            filesystem["agentsHome"] = json!(desktop.home.join("agents"));
+        }
+        let mut settings = Self::from_configs(
+            None,
+            Some(&desktop.home),
+            literal("registry")?.unwrap_or_else(|| json!({})),
+            filesystem,
+            literal("tool")?.unwrap_or_else(|| json!({})),
+            false,
+        )?;
+        settings.native_description_limit = None;
+        settings.worker["filesystemEnabled"] = json!(filesystem_enabled);
+        settings.worker["packagedPreset"] = json!(config["packagedPreset"] == true);
+        for provider in ["office", "badge"] {
+            if let Some(provider_config) = literal(provider)? {
+                settings.worker[provider] = provider_config;
+            }
+        }
+        settings.packaged_providers = settings.worker["packagedPreset"] == true
+            || settings.worker["office"].is_object()
+            || settings.worker["badge"].is_object();
+        Ok(settings)
+    }
+
+    fn from_configs(
+        plan: Option<&ProfilePlan>,
+        home: Option<&Path>,
+        registry: Value,
+        mut filesystem: Value,
+        tool: Value,
+        inherit_bundled_root: bool,
+    ) -> io::Result<Self> {
         for (value, minimum, name) in [
             (
                 registry.get("collectCacheMaxEntries"),
@@ -95,7 +155,7 @@ impl SkillSettings {
             .unwrap_or_default();
         let bundled = configured_path(&filesystem, "bundledSkillDir")?
             .or_else(|| {
-                include_defaults
+                (include_defaults && inherit_bundled_root)
                     .then(|| std::env::var_os("DSH_BUNDLED_SKILL_DIR"))
                     .flatten()
                     .map(PathBuf::from)
@@ -130,6 +190,7 @@ impl SkillSettings {
             custom,
             bundled,
             native_description_limit,
+            packaged_providers: false,
         })
     }
 
@@ -335,6 +396,7 @@ impl<'a> WorkspaceSkills<'a> {
         };
         let prior: Vec<_> = session.events().iter().filter(catalog).collect();
         if prior.is_empty()
+            && !self.settings.packaged_providers
             && !access
                 .roots
                 .iter()
@@ -407,12 +469,38 @@ impl<'a> WorkspaceSkills<'a> {
                 return Ok(reply);
             }
         }
+        let result = self.execute_original(session, call, &cwd, access, cancel)?;
+        crate::plugins_cli::decode_tool_reply(result, "skill")
+    }
+
+    pub(crate) fn execute_program(
+        &self,
+        session: &Session,
+        call: &ToolCall,
+        cancel: &Cancellation,
+    ) -> io::Result<Value> {
+        tokio::task::block_in_place(|| {
+            let cwd = working_directory(session)?;
+            let (project, marker) = project_root(&cwd, &[".git"], cancel)?;
+            let access = SkillAccess::new(self.settings.roots(&project), marker, cancel);
+            self.execute_original(session, call, &cwd, access, cancel)
+        })
+    }
+
+    fn execute_original(
+        &self,
+        session: &Session,
+        call: &ToolCall,
+        cwd: &Path,
+        access: SkillAccess<'_>,
+        cancel: &Cancellation,
+    ) -> io::Result<Value> {
         let args = json!({"id":session.id(),"cwd":cwd,"callId":call.id,"arguments":call.arguments});
         let mut result = self.request("skills/execute", args, access, cancel)?;
         if result["callId"] != call.id {
             return Err(invalid("skill tool result has a different call ID"));
         }
-        crate::plugins_cli::decode_tool_reply(result["result"].take(), "skill")
+        Ok(result["result"].take())
     }
 
     fn try_native<T>(&self, result: io::Result<T>) -> io::Result<Option<T>> {

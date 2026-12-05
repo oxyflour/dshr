@@ -14,6 +14,14 @@ pub(crate) struct UpdateMode {
 }
 
 impl Session {
+    pub(crate) fn latest_system_prompt(&self) -> io::Result<Option<&str>> {
+        Ok(self
+            .visible_events()?
+            .into_iter()
+            .rev()
+            .find(|event| event["type"] == "system/message")
+            .and_then(text))
+    }
     /// The most recent complete system prompt from an original runner.
     pub fn foreign_system_prompt(&self) -> io::Result<Option<&str>> {
         let latest = self.visible_events()?.into_iter().rev().find(|event| {

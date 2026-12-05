@@ -1,0 +1,44 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersions": {
+      "@deepseek-ai/dsh-web-search-deepseek": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-web": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-llm-deepseek": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-base/cordis.patch.yml",
+      "@deepseek-ai/dsh-web/src/index.ts",
+      "@deepseek-ai/dsh-web-search-deepseek/src/index.ts",
+      "@deepseek-ai/dsh-web-search-deepseek/src/provider.ts",
+      "@deepseek-ai/dsh-tool-web/src/search.ts",
+      "@deepseek-ai/dsh-llm-deepseek/src/credential.ts"
+    ]
+  },
+  "test": {
+    "names": [
+      "installed_standard_preset_searches_with_the_official_web_plugin",
+      "installed_ptc_preset_searches_with_the_official_web_plugin"
+    ],
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop searches_with_the_official_web_plugin -- --ignored --nocapture",
+    "passed": 2,
+    "checks": [
+      "The installed settings services configure the auxiliary Messages endpoint and a separate stored credential reference from chat.",
+      "The installed Web provider sends both Chinese queries and uses the expected search credential. The model receives both source titles.",
+      "At receipt, the loopback provider reads a matching audit record in the durable v4 log for each request.",
+      "Only the PTC SDK can dispatch the search under run_code, and the active child dispatch precedes the audit.",
+      "Removing the search credential hides search on the next standard turn, with page fetching still available.",
+      "The credential value is absent from the preset catalog and v4 session history."
+    ]
+  },
+  "regression": { "desktopPassed": 63, "coreDispatchAndSessionLogPassed": 26, "failed": 0 },
+  "verificationLimits": [
+    "Both model and search endpoints were loopback fixtures. The local official Electron runtime loaded the pinned original packages.",
+    "Account-token search, inline search keys and alternate Web providers are open. Installed-window search card interaction remains open."
+  ]
+}

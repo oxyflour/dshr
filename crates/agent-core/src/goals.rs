@@ -1,6 +1,8 @@
+pub(crate) mod interactive;
 mod state;
 
 use std::io;
+use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -9,10 +11,55 @@ use self::state::{BlockReason, Definition, History, Phase, Snapshot, positive};
 use crate::human_commands::js_trim;
 use crate::{Session, ToolCall, ToolDefinition, ToolReply, new_id, now};
 
+#[derive(Clone, Copy)]
 pub struct GoalSettings {
     pub max_rounds: u64,
     pub blocked_after: u64,
     pub auto_continue: bool,
+}
+
+impl GoalSettings {
+    pub fn desktop_profile(home: &Path) -> io::Result<Option<Self>> {
+        const GOAL: (&str, &str) = ("goal", "@deepseek-ai/dsh-goal");
+        const DRIVER: (&str, &str) = ("goal-round-driver", "@deepseek-ai/dsh-goal-round-driver");
+        const TOOL: (&str, &str) = ("tool-goal", "@deepseek-ai/dsh-tool-goal");
+        let entries = dshr_plugin_host::profile::local_builtin_overrides(
+            &home.join("profiles/desktop/cordis.patch.yml"),
+            &[GOAL, DRIVER, TOOL],
+        )?;
+        let active = |(id, package)| {
+            entries
+                .iter()
+                .rev()
+                .find(|entry| entry["id"] == id)
+                .filter(|entry| {
+                    entry["name"] == package
+                        && matches!(
+                            entry.get("disabled"),
+                            None | Some(Value::Null | Value::Bool(false))
+                        )
+                })
+        };
+        let Some(goal) = active(GOAL) else {
+            return Ok(None);
+        };
+        let value = |config: &Value, key, default| {
+            config.get(key).map_or(Ok(default), |value| {
+                value
+                    .as_u64()
+                    .filter(|value| positive(*value))
+                    .ok_or_else(|| crate::invalid(format!("invalid Desktop goal setting {key}")))
+            })
+        };
+        Ok(Some(Self {
+            max_rounds: value(&goal["config"], "defaultMaxGoalRounds", 256)?,
+            blocked_after: match active(TOOL) {
+                Some(tool) => value(&tool["config"], "blockedAfterConsecutiveRounds", 3)?,
+                None => 3,
+            },
+            auto_continue: active(DRIVER).is_some(),
+        }))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -69,7 +116,7 @@ impl GoalTool {
 pub(crate) struct GoalRuntime {
     settings: GoalSettings,
     history: History,
-    armed: bool,
+    activation: interactive::GoalActivation,
 }
 
 pub(crate) enum IdleGoal {
@@ -82,18 +129,28 @@ impl GoalRuntime {
         Self {
             settings,
             history: History::default(),
-            armed: false,
+            activation: interactive::GoalActivation::default(),
         }
     }
 
+    pub(crate) fn bind_activation(&mut self, activation: interactive::GoalActivation) {
+        self.activation = activation;
+    }
+
     pub(crate) fn start(&mut self, session: &Session) -> io::Result<()> {
-        self.armed = false;
         self.history = History::default();
         self.history.advance(session.events())
     }
 
+    fn armed(&self) -> bool {
+        self.history
+            .current
+            .as_ref()
+            .is_some_and(|current| self.activation.matches(&current.goal))
+    }
+
     pub(crate) fn disarm(&mut self) {
-        self.armed = false;
+        self.activation.set(None);
     }
 
     pub(crate) fn execute(
@@ -116,7 +173,7 @@ impl GoalRuntime {
             .map(|event| &event["data"]["source"]);
         let direct = root && sources.clone().any(|source| source["kind"] == "user");
         let automatic = root
-            && self.armed
+            && self.armed()
             && self
                 .history
                 .current
@@ -257,7 +314,7 @@ impl GoalRuntime {
                     };
                     next.goal.max_goal_rounds = cap;
                 }
-                ("edit", self.armed)
+                ("edit", self.armed())
             }
             Action::Pause if current.goal.phase == Phase::Active => {
                 next.goal.phase = Phase::Paused;
@@ -271,7 +328,7 @@ impl GoalRuntime {
             }
             Action::Resume
                 if current.goal.phase != Phase::Complete
-                    && !self.armed
+                    && !self.armed()
                     && current.rounds < current.goal.max_goal_rounds =>
             {
                 next.goal.phase = Phase::Active;
@@ -333,7 +390,13 @@ impl GoalRuntime {
     ) -> io::Result<ToolReply> {
         session.commit(events)?;
         self.history.advance(session.events())?;
-        self.armed = armed;
+        self.activation.set(
+            self.history
+                .current
+                .as_ref()
+                .filter(|_| armed)
+                .map(|state| &state.goal),
+        );
         self.reply()
     }
 
@@ -342,7 +405,7 @@ impl GoalRuntime {
             Some(state) => {
                 let mut goal = serde_json::to_value(&state.goal)?;
                 goal["roundsStarted"] = json!(state.rounds);
-                json!({"goal":goal, "activation":if self.armed { "armed" } else { "disarmed" }})
+                json!({"goal":goal, "activation":if self.armed() { "armed" } else { "disarmed" }})
             }
             None => json!({"goal":null}),
         };
@@ -350,10 +413,13 @@ impl GoalRuntime {
     }
 
     pub(crate) fn idle(&mut self, session: &Session) -> io::Result<Option<IdleGoal>> {
-        if !self.armed || !self.settings.auto_continue {
+        if !self.settings.auto_continue {
             return Ok(None);
         }
         self.history.advance(session.events())?;
+        if !self.armed() {
+            return Ok(None);
+        }
         let Some(state) = self
             .history
             .current
@@ -370,7 +436,7 @@ impl GoalRuntime {
                 code: "round-limit".into(),
                 message: format!("Goal reached its configured limit of {cap} rounds."),
             });
-            self.armed = false;
+            self.disarm();
             return Ok(Some(IdleGoal::Block(next.record("block"))));
         }
         let round = state.rounds + 1;
@@ -388,11 +454,11 @@ impl GoalRuntime {
         session: &Session,
         source: &Value,
     ) -> io::Result<Option<Value>> {
-        if !self.armed {
+        self.history.advance(session.events())?;
+        if !self.armed() {
             return Ok(None);
         }
-        self.armed = false;
-        self.history.advance(session.events())?;
+        self.disarm();
         let Some(state) = self
             .history
             .current

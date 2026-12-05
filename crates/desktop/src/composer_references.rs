@@ -1,0 +1,712 @@
+use std::ops::Range;
+
+use gpui::{
+    App, Bounds, ClipboardItem, Context, EntityInputHandler, Pixels, TransformationMatrix, Window,
+    canvas, div, fill, point, prelude::*, px, size,
+};
+use rok_ui::prelude::{ActiveTheme, IconName, Textarea};
+
+use crate::file_preview::FilePreview;
+
+use super::{Conversation, session_plugins::SessionResourceTarget};
+
+// These characters reserve the icon's space in Rok UI's text layout. They never
+// enter a copied or sent reference.
+const ICON_SPACE: &str = "\u{a0}\u{a0}\u{a0}\u{a0}";
+const PADDING_X: Pixels = px(12.);
+const PADDING_Y: Pixels = px(8.);
+
+#[derive(Clone)]
+pub(super) enum ReferenceKind {
+    File(String),
+    Folder,
+    Session,
+}
+
+impl ReferenceKind {
+    fn icon(&self) -> IconName {
+        match self {
+            Self::File(_) => IconName::File,
+            Self::Folder => IconName::Folder,
+            Self::Session => IconName::Link,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct DraftReference {
+    pub(super) label: String,
+    pub(super) mention: String,
+    pub(super) kind: ReferenceKind,
+}
+
+impl DraftReference {
+    fn display(&self) -> String {
+        let mut text = ICON_SPACE.to_owned();
+        let label: String = self
+            .label
+            .chars()
+            .take(52)
+            .map(|ch| {
+                if ch.is_whitespace() || ch.is_control() {
+                    '\u{a0}'
+                } else {
+                    ch
+                }
+            })
+            .collect();
+        text.push_str(&label);
+        if self.label.chars().count() > 52 {
+            text.push('…');
+        }
+        text.push('\u{a0}');
+        text
+    }
+}
+
+#[derive(Clone)]
+struct Chip {
+    range: Range<usize>,
+    reference: DraftReference,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct ComposerText {
+    text: String,
+    chips: Vec<Chip>,
+}
+
+impl ComposerText {
+    pub(super) fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.text.is_empty()
+    }
+
+    pub(super) fn has_references(&self) -> bool {
+        !self.chips.is_empty()
+    }
+
+    pub(super) fn serialized(&self) -> String {
+        self.serialize_range(0..self.text.len())
+    }
+
+    fn serialize_range(&self, range: Range<usize>) -> String {
+        let mut text = String::new();
+        let mut offset = range.start;
+        for chip in &self.chips {
+            if chip.range.start >= range.start && chip.range.end <= range.end {
+                text.push_str(&self.text[offset..chip.range.start]);
+                text.push_str(&chip.reference.mention);
+                offset = chip.range.end;
+            }
+        }
+        text.push_str(&self.text[offset..range.end]);
+        text
+    }
+
+    pub(super) fn reconcile(&mut self, new: &str) {
+        if self.text == new {
+            return;
+        }
+        if self.chips.is_empty() {
+            self.text = new.to_owned();
+            return;
+        }
+        let prefix = self
+            .text
+            .chars()
+            .zip(new.chars())
+            .take_while(|(a, b)| a == b)
+            .map(|(ch, _)| ch.len_utf8())
+            .sum::<usize>();
+        let suffix = self.text[prefix..]
+            .chars()
+            .rev()
+            .zip(new[prefix..].chars().rev())
+            .take_while(|(a, b)| a == b)
+            .map(|(ch, _)| ch.len_utf8())
+            .sum::<usize>();
+        self.replace(
+            prefix..self.text.len() - suffix,
+            &new[prefix..new.len() - suffix],
+        );
+    }
+
+    fn replace(&mut self, range: Range<usize>, replacement: &str) {
+        self.chips.retain_mut(|chip| {
+            if chip.range.end <= range.start {
+                true
+            } else if chip.range.start >= range.end {
+                chip.range.start = chip.range.start - range.len() + replacement.len();
+                chip.range.end = chip.range.end - range.len() + replacement.len();
+                true
+            } else {
+                false
+            }
+        });
+        self.text.replace_range(range, replacement);
+    }
+
+    fn insert(
+        &mut self,
+        range: Range<usize>,
+        reference: DraftReference,
+        separator: bool,
+    ) -> String {
+        let mut display = reference.display();
+        let end = range.start + display.len();
+        if !separator {
+            display.push(' ');
+        }
+        self.replace(range.clone(), &display);
+        let index = self
+            .chips
+            .partition_point(|chip| chip.range.start < range.start);
+        self.chips.insert(
+            index,
+            Chip {
+                range: range.start..end,
+                reference,
+            },
+        );
+        display
+    }
+
+    pub(super) fn append(&mut self, mut other: Self) {
+        if other.is_empty() {
+            return;
+        }
+        if !self.is_empty() {
+            self.text.push_str("\n\n");
+        }
+        let offset = self.text.len();
+        self.text.push_str(&other.text);
+        for chip in &mut other.chips {
+            chip.range.start += offset;
+            chip.range.end += offset;
+        }
+        self.chips.append(&mut other.chips);
+    }
+
+    pub(super) fn intersects(&self, utf16: Range<usize>) -> bool {
+        if self.chips.is_empty() {
+            return false;
+        }
+        self.byte_range(utf16).is_some_and(|range| {
+            self.chips
+                .iter()
+                .any(|chip| chip.range.start < range.end && range.start < chip.range.end)
+        })
+    }
+
+    fn containing(&self, index: usize) -> Option<&Chip> {
+        self.chips
+            .iter()
+            .find(|chip| chip.range.start < index && index < chip.range.end)
+    }
+
+    fn expand(&self, range: Range<usize>) -> Range<usize> {
+        self.containing(range.start)
+            .map_or(range.start, |chip| chip.range.start)
+            ..self
+                .containing(range.end)
+                .map_or(range.end, |chip| chip.range.end)
+    }
+
+    fn byte_range(&self, range: Range<usize>) -> Option<Range<usize>> {
+        Some(byte_offset(&self.text, range.start)?..byte_offset(&self.text, range.end)?)
+    }
+
+    fn utf16_range(&self, range: Range<usize>) -> Range<usize> {
+        self.text[..range.start].encode_utf16().count()
+            ..self.text[..range.end].encode_utf16().count()
+    }
+}
+
+fn byte_offset(text: &str, units: usize) -> Option<usize> {
+    let mut offset = 0;
+    for (index, ch) in text.char_indices() {
+        if offset == units {
+            return Some(index);
+        }
+        offset += ch.len_utf16();
+    }
+    (offset == units).then_some(text.len())
+}
+
+pub(super) enum ReferenceEdit {
+    Move { forward: bool },
+    Delete { forward: bool },
+    Copy { cut: bool },
+}
+
+impl Conversation {
+    pub(super) fn composer_draft(&self, cx: &App) -> ComposerText {
+        let mut draft = self.composer_text.clone();
+        draft.reconcile(self.composer.read(cx).text().as_ref());
+        draft
+    }
+
+    pub(super) fn insert_draft_reference(
+        &mut self,
+        range: Range<usize>,
+        reference: DraftReference,
+        separator: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.composer_text = self.composer_draft(cx);
+        if let Some(bytes) = self.composer_text.byte_range(range.clone()) {
+            let display = self.composer_text.insert(bytes, reference, separator);
+            self.composer.update(cx, |input, cx| {
+                input.replace_text_in_range(Some(range), &display, window, cx);
+            });
+        }
+    }
+
+    pub(super) fn normalize_reference_selection(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let draft = &self.composer_text;
+        if draft.chips.is_empty() || self.composer.read(cx).text().as_ref() != draft.text() {
+            return;
+        }
+        self.composer.update(cx, |input, cx| {
+            if input.marked_text_range(window, cx).is_some() {
+                return;
+            }
+            let Some(selection) = input.selected_text_range(false, window, cx) else {
+                return;
+            };
+            let Some(bytes) = draft.byte_range(selection.range) else {
+                return;
+            };
+            let adjusted = if bytes.is_empty() {
+                let Some(chip) = draft.containing(bytes.start) else {
+                    return;
+                };
+                let offset = if bytes.start - chip.range.start < chip.range.end - bytes.start {
+                    chip.range.start
+                } else {
+                    chip.range.end
+                };
+                offset..offset
+            } else {
+                draft.expand(bytes.clone())
+            };
+            if adjusted != bytes {
+                set_selection(input, draft, adjusted, window, cx);
+            }
+        });
+    }
+
+    pub(super) fn edit_reference(
+        &mut self,
+        edit: ReferenceEdit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.composer_text.chips.is_empty() {
+            return;
+        }
+        self.composer_text = self.composer_draft(cx);
+        let draft = &mut self.composer_text;
+        if self.composer.update(cx, |input, cx| {
+            if input.marked_text_range(window, cx).is_some() {
+                return false;
+            }
+            let Some(selection) = input.selected_text_range(false, window, cx) else {
+                return false;
+            };
+            let Some(bytes) = draft.byte_range(selection.range) else {
+                return false;
+            };
+            match edit {
+                ReferenceEdit::Move { forward } => {
+                    if !bytes.is_empty() {
+                        return false;
+                    }
+                    let cursor = if selection.reversed {
+                        bytes.start
+                    } else {
+                        bytes.end
+                    };
+                    let chip = draft.chips.iter().find(|chip| {
+                        if forward {
+                            chip.range.start <= cursor && cursor < chip.range.end
+                        } else {
+                            chip.range.start < cursor && cursor <= chip.range.end
+                        }
+                    });
+                    let Some(chip) = chip else {
+                        return false;
+                    };
+                    let next = if forward {
+                        chip.range.end
+                    } else {
+                        chip.range.start
+                    };
+                    set_selection(input, draft, next..next, window, cx);
+                }
+                ReferenceEdit::Delete { forward } => {
+                    let span = if bytes.is_empty() {
+                        let cursor = bytes.start;
+                        draft
+                            .chips
+                            .iter()
+                            .find(|chip| {
+                                if forward {
+                                    chip.range.start <= cursor && cursor < chip.range.end
+                                } else {
+                                    chip.range.start < cursor && cursor <= chip.range.end
+                                }
+                            })
+                            .map(|chip| chip.range.clone())
+                    } else {
+                        Some(draft.expand(bytes))
+                    };
+                    let Some(span) = span else {
+                        return false;
+                    };
+                    let range = draft.utf16_range(span.clone());
+                    draft.replace(span, "");
+                    input.replace_text_in_range(Some(range), "", window, cx);
+                }
+                ReferenceEdit::Copy { cut } => {
+                    let span = draft.expand(bytes);
+                    if span.is_empty()
+                        || !draft.chips.iter().any(|chip| {
+                            span.start <= chip.range.start && chip.range.end <= span.end
+                        })
+                    {
+                        return false;
+                    }
+                    cx.write_to_clipboard(ClipboardItem::new_string(
+                        draft.serialize_range(span.clone()),
+                    ));
+                    if cut {
+                        let range = draft.utf16_range(span.clone());
+                        draft.replace(span, "");
+                        input.replace_text_in_range(Some(range), "", window, cx);
+                    }
+                }
+            }
+            true
+        }) {
+            cx.stop_propagation();
+        }
+    }
+
+    pub(super) fn composer_field(&self, enabled: bool, cx: &Context<Self>) -> impl IntoElement {
+        let text = self.composer.clone();
+        let draft = self.composer_text.clone();
+        let view = cx.entity();
+        let colors = &cx.theme().colors;
+        let ink = if enabled {
+            colors.primary
+        } else {
+            colors.muted_foreground
+        };
+        div()
+            .id("native-composer-field")
+            .relative()
+            .w_full()
+            .child(
+                Textarea::new(&self.composer)
+                    .disabled(!enabled)
+                    .without_focus_ring()
+                    .border_0()
+                    .px(PADDING_X)
+                    .py(PADDING_Y),
+            )
+            .when(!draft.chips.is_empty(), |field| {
+                field.child(
+                    canvas(
+                        |_, _, _| (),
+                        move |bounds, (), window, cx| {
+                            if text.read(cx).text().as_ref() != draft.text() {
+                                return;
+                            }
+                            let origin = bounds.origin + point(PADDING_X, PADDING_Y);
+                            let layout = Bounds::new(
+                                origin,
+                                bounds.size - size(PADDING_X * 2., PADDING_Y * 2.),
+                            );
+                            let badges = text.update(cx, |input, cx| {
+                                draft
+                                    .chips
+                                    .iter()
+                                    .filter_map(|chip| {
+                                        let range = draft.utf16_range(chip.range.clone());
+                                        let start = input.bounds_for_range(
+                                            range.start..range.start,
+                                            layout,
+                                            window,
+                                            cx,
+                                        )?;
+                                        let end = input.bounds_for_range(
+                                            range.end..range.end,
+                                            layout,
+                                            window,
+                                            cx,
+                                        )?;
+                                        Some((chip.reference.kind.icon(), start, end))
+                                    })
+                                    .collect::<Vec<_>>()
+                            });
+                            for (icon, start, end) in badges {
+                                if start.origin.y == end.origin.y && end.origin.x > start.origin.x {
+                                    let mut badge = fill(
+                                        Bounds::from_corners(
+                                            start.origin + point(px(0.), px(1.)),
+                                            point(end.origin.x, start.bottom() - px(1.)),
+                                        ),
+                                        ink.opacity(0.12),
+                                    );
+                                    badge.corner_radii = px(3.).into();
+                                    window.paint_quad(badge);
+                                }
+                                let icon_bounds = Bounds::new(
+                                    start.origin
+                                        + point(px(2.), (start.size.height - px(12.)) / 2.),
+                                    size(px(12.), px(12.)),
+                                );
+                                let _ = window.paint_svg(
+                                    icon_bounds,
+                                    icon.asset_path().into(),
+                                    TransformationMatrix::unit(),
+                                    ink,
+                                    cx,
+                                );
+                            }
+                        },
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+            })
+            .on_click(move |event, window, cx| {
+                let state = view.read(cx);
+                if !enabled
+                    || !state.ui_preferences.references.ui
+                    || state.composer_text.chips.is_empty()
+                    || event.click_count() != 1
+                {
+                    return;
+                }
+                let input = state.composer.clone();
+                let reference = input.update(cx, |input, cx| {
+                    let selection = input.selected_text_range(false, window, cx)?;
+                    if !selection.range.is_empty() {
+                        return None;
+                    }
+                    input.character_index_for_point(event.position(), window, cx)
+                });
+                let Some(reference) = reference else {
+                    return;
+                };
+                let state = view.read(cx);
+                let Some(bytes) = state.composer_text.byte_range(reference..reference) else {
+                    return;
+                };
+                let Some(chip) = state
+                    .composer_text
+                    .chips
+                    .iter()
+                    .find(|chip| chip.range.contains(&bytes.start))
+                else {
+                    return;
+                };
+                if let ReferenceKind::File(path) = &chip.reference.kind
+                    && let Some(file) = FilePreview::new(path.clone(), None)
+                    && let Some(target) = SessionResourceTarget::new(&view, cx)
+                {
+                    target.open(file, cx);
+                }
+            })
+    }
+}
+
+fn set_selection(
+    input: &mut rok_ui::prelude::InputState,
+    draft: &ComposerText,
+    span: Range<usize>,
+    window: &mut Window,
+    cx: &mut Context<rok_ui::prelude::InputState>,
+) {
+    let range = draft.utf16_range(span.clone());
+    if range.is_empty() {
+        input.replace_text_in_range(Some(range), "", window, cx);
+    } else {
+        let len = range.len();
+        input.replace_and_mark_text_in_range(
+            Some(range),
+            &draft.text[span],
+            Some(0..len),
+            window,
+            cx,
+        );
+        input.unmark_text(window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reference(label: &str, mention: &str) -> DraftReference {
+        DraftReference {
+            label: label.to_owned(),
+            mention: mention.to_owned(),
+            kind: ReferenceKind::Session,
+        }
+    }
+
+    #[test]
+    fn duplicate_labels_keep_distinct_references_when_one_is_deleted() {
+        let mut draft = ComposerText::default();
+        draft.reconcile("🙂 @one tail");
+        let first = draft.byte_range(3..7).unwrap();
+        draft.insert(
+            first,
+            reference("会话 1", "@[会话 1](dsh-session:Im9uZSI)"),
+            true,
+        );
+        let next = draft.text.len();
+        draft.insert(
+            next..next,
+            reference("会话 1", "@[会话 1](dsh-session:InR3byI)"),
+            true,
+        );
+        let first = draft.chips[0].range.clone();
+        assert_eq!(
+            draft.expand(first.start + ICON_SPACE.len()..first.end - 2),
+            first
+        );
+        assert_eq!(
+            draft.serialize_range(first.clone()),
+            "@[会话 1](dsh-session:Im9uZSI)"
+        );
+        draft.replace(first, "");
+        assert_eq!(draft.serialized(), "🙂  tail@[会话 1](dsh-session:InR3byI)");
+    }
+
+    #[test]
+    fn draft_merge_and_plain_edits_preserve_serialization() {
+        let mut draft = ComposerText::default();
+        draft.reconcile("See @x");
+        draft.insert(
+            4..6,
+            reference("Earlier log", "@[Earlier log](dsh-session:Ingi)"),
+            false,
+        );
+        let mut other = ComposerText::default();
+        other.reconcile("@docs");
+        other.insert(
+            0..5,
+            DraftReference {
+                label: "my note.md".into(),
+                mention: "@\"docs folder/my note.md\"".into(),
+                kind: ReferenceKind::File("docs folder/my note.md".into()),
+            },
+            false,
+        );
+        draft.append(other);
+        let edited = format!("😀 {}", draft.text());
+        draft.reconcile(&edited);
+        assert_eq!(
+            draft.serialized(),
+            "😀 See @[Earlier log](dsh-session:Ingi) \n\n@\"docs folder/my note.md\" "
+        );
+        assert_eq!(
+            &draft.text()[draft.chips[1].range.clone()],
+            "\u{a0}\u{a0}\u{a0}\u{a0}my\u{a0}note.md\u{a0}"
+        );
+    }
+
+    #[test]
+    #[ignore = "uses a hidden Windows GPUI window and synthetic composition events"]
+    fn marked_input_preserves_reference_and_defers_submission() {
+        let checked = std::rc::Rc::new(std::cell::Cell::new(false));
+        let completed = checked.clone();
+        let fixture = tempfile::tempdir().unwrap();
+        gpui::Application::new()
+            .with_assets(rok_ui::prelude::Assets)
+            .run(move |app| {
+                rok_ui::init(app);
+                let options = gpui::WindowOptions {
+                    show: false,
+                    focus: false,
+                    ..Default::default()
+                };
+                let view = app
+                    .open_window(options, |_, app| {
+                        app.new(|cx| {
+                            Conversation::with_location(
+                                Ok(fixture.path().join("dshr")),
+                                Ok(fixture.path().to_owned()),
+                                cx,
+                            )
+                        })
+                    })
+                    .unwrap();
+                view.update(app, verify_composition).unwrap();
+                completed.set(true);
+                app.quit();
+            });
+        assert!(checked.get());
+    }
+
+    fn verify_composition(
+        this: &mut Conversation,
+        window: &mut Window,
+        cx: &mut Context<Conversation>,
+    ) {
+        let mention = "@[会话](dsh-session:Im9uZSI)";
+        this.composer
+            .update(cx, |input, cx| input.set_text("🙂 @one", cx));
+        this.insert_draft_reference(3..7, reference("会话", mention), false, window, cx);
+        let before = this.composer_draft(cx);
+        let chip = before.chips[0].range.start;
+        this.composer.update(cx, |input, cx| {
+            set_selection(input, &before, chip..chip, window, cx);
+            input.replace_and_mark_text_in_range(None, "@ni", Some(3..3), window, cx);
+        });
+        this.submit_key(false, window, cx);
+        this.submit_key(true, window, cx);
+        assert!(!this.turn_started);
+        assert!(!this.reference_key(
+            super::super::session_commands::SlashKey::Accept,
+            true,
+            window,
+            cx
+        ));
+        assert_eq!(
+            this.composer_draft(cx).serialized(),
+            format!("🙂 @ni{mention} ")
+        );
+
+        this.composer.update(cx, |input, cx| {
+            input.replace_and_mark_text_in_range(None, "nihao", Some(5..5), window, cx);
+            input.replace_text_in_range(None, "", window, cx);
+            assert!(input.marked_text_range(window, cx).is_none());
+        });
+        assert_eq!(this.composer_draft(cx).serialized(), before.serialized());
+
+        this.composer.update(cx, |input, cx| {
+            input.replace_and_mark_text_in_range(None, "nihao", Some(5..5), window, cx);
+            input.replace_text_in_range(None, "你好", window, cx);
+            assert!(input.marked_text_range(window, cx).is_none());
+        });
+        let composed = this.composer_draft(cx);
+        assert_eq!(composed.serialized(), format!("🙂 你好{mention} "));
+        let chip = &composed.chips[0].range;
+        let interior = chip.start + ICON_SPACE.len()..chip.end - '\u{a0}'.len_utf8();
+        assert_eq!(composed.serialize_range(composed.expand(interior)), mention);
+    }
+}

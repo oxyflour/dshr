@@ -1,0 +1,45 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-web-app": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-ptc-runtime-node": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-fs": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-sandbox-local": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+      "@deepseek-ai/dsh-tools/src/index.ts",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/index.ts",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts",
+      "@deepseek-ai/dsh-ptc-runtime-node/src/launch.ts",
+      "@deepseek-ai/dsh-ptc-runtime-node/src/worker.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+    "fixture": "Desktop-managed loopback Messages endpoint and an isolated private Windows workspace",
+    "checks": [
+      "The original preset resolves to the PTC executor",
+      "The model receives only run_code and the original executor guidance",
+      "The original Node program reads a fixture through the Rust file binding",
+      "A nested write fails under read-only policy and creates no file",
+      "A raw model call to read returns a tool error",
+      "Child dispatch is delivered before the first nested result exists",
+      "All published child event sequences match the saved v4 history exactly once"
+    ],
+    "command": "cargo test --offline --locked -p dshr-desktop installed_ptc_preset_executes_the_original_program_with_rust_file_grants -- --ignored --nocapture"
+  },
+  "desktopTestsPassed": 50,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "The runtime adapter handles local per-call Node and the existing read, write and edit bindings.",
+    "Other PTC SDK tools, PTC plan approval, persistent runtime modes, and installed GUI interactions remain open."
+  ]
+}

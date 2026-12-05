@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-chat/src/client/fence/FenceLayers.tsx:25-33",
+      "@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css:260-286,412-438",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js (file language registry, unified diff parser and per-side tokenization)",
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-CSAdOBx6.css (diff rows, side marks and wrap)"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 26,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_frontend_projects_unified_diff_fences",
+      "installed_frontend_grammar_colors_native_markdown_fences",
+      "installed_workspace_review_replays_original_git_and_file_captures"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and run cargo test --locked --offline -p dshr-desktop installed_frontend_projects_unified_diff_fences -- --ignored --test-threads=1.",
+    "cases": [
+      "The original bundle classified a two-file patch into metadata, hunks, context, additions and deletions. Header-like lines inside a hunk were correctly classified as changes. The no-newline marker remained metadata.",
+      "Shiki's Rust grammar colored the added code and carried the old-side multiline comment state across the unchanged Chinese context line. Rust checked offsets against the original UTF-8 rows and markers.",
+      "A patch above the normal 32 KiB grammar budget retained structured rows. The worker returned the plain-text fallback for input above the 256 KiB patch budget.",
+      "Ordinary Markdown fences and the separate original workspace change review continued to pass."
+    ]
+  },
+  "verificationLimits": [
+    "The row model and side tokenization were verified against the installed runtime. Visible GPUI rendering, clipboard and wrap interaction were outside the run."
+  ]
+}

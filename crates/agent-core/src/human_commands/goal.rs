@@ -6,7 +6,7 @@ use crate::{Session, invalid};
 
 use super::{js_trim, js_whitespace};
 
-enum Action<'a> {
+pub(crate) enum Action<'a> {
     View,
     Create(&'a str),
     Edit(&'a str),
@@ -68,7 +68,7 @@ impl Session {
     }
 }
 
-fn action(input: &str) -> Action<'_> {
+pub(crate) fn action(input: &str) -> Action<'_> {
     let input = js_trim(input);
     if input.is_empty() {
         return Action::View;

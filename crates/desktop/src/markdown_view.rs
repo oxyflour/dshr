@@ -1,0 +1,1018 @@
+use std::{
+    cell::{OnceCell, RefCell},
+    ops::Range,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+};
+
+use dshr_plugin_host::{CodeDiffKind, CodeDiffRow, code_diff_lines};
+use gpui::{
+    AnyElement, App, ClipboardItem, Div, FontStyle, FontWeight, HighlightStyle, InteractiveText,
+    IntoElement, StrikethroughStyle, StyledText, TextAlign, UnderlineStyle, div, prelude::*, px,
+};
+use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag};
+use rok_ui::prelude::{ActiveTheme, Button, ThemeColors};
+
+use crate::file_preview::FilePreview;
+
+use super::{
+    code_highlights::{self, CodeContent, CodeHighlights},
+    markdown_images::MarkdownImage,
+    session_plugins::SessionResourceTarget,
+};
+
+#[derive(Default)]
+pub(super) struct Markdown {
+    nodes: OnceCell<Vec<Node>>,
+    code_wrap: RefCell<Vec<Arc<AtomicBool>>>,
+    image_epoch: OnceCell<u64>,
+}
+
+impl Markdown {
+    pub(super) fn clear(&mut self) {
+        self.nodes.take();
+    }
+
+    pub(super) fn render(
+        &self,
+        source: &str,
+        index: usize,
+        font_size: f32,
+        cx: &App,
+    ) -> AnyElement {
+        self.render_with_files(source, index, font_size, None, false, cx)
+    }
+
+    pub(super) fn render_with_files(
+        &self,
+        source: &str,
+        index: usize,
+        font_size: f32,
+        files: Option<SessionResourceTarget>,
+        streaming: bool,
+        cx: &App,
+    ) -> AnyElement {
+        static NEXT_IMAGE_EPOCH: AtomicU64 = AtomicU64::new(1);
+        let nodes = self.nodes(source);
+        let mut renderer = Renderer {
+            colors: &cx.theme().colors,
+            code_highlights: cx.try_global::<CodeHighlights>(),
+            dark: cx.theme().mode.is_dark(),
+            code_wrap: &self.code_wrap,
+            next_code: 0,
+            font_size,
+            next_id: 0,
+            files,
+            streaming,
+            image_epoch: *self
+                .image_epoch
+                .get_or_init(|| NEXT_IMAGE_EPOCH.fetch_add(1, Ordering::Relaxed)),
+        };
+        div()
+            .id(("markdown", index))
+            .w_full()
+            .min_w_0()
+            .text_size(px(font_size))
+            .line_height(px(font_size * (22. / 14.)))
+            .child(renderer.blocks(nodes))
+            .into_any_element()
+    }
+
+    fn nodes(&self, source: &str) -> &[Node] {
+        self.nodes.get_or_init(|| parse(source))
+    }
+}
+
+enum Node {
+    Group(Tag<'static>, Vec<Node>),
+    Leaf(Event<'static>),
+}
+
+fn parse(source: &str) -> Vec<Node> {
+    let options = Options::ENABLE_TABLES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_MATH;
+    let mut root = Vec::new();
+    let mut stack: Vec<(Tag<'static>, Vec<Node>)> = Vec::new();
+    for event in Parser::new_ext(source, options) {
+        let node = match event {
+            Event::Start(tag) => {
+                if stack.len() == 64 {
+                    return vec![Node::Leaf(Event::Text(source.to_owned().into()))];
+                }
+                stack.push((tag.into_static(), Vec::new()));
+                continue;
+            }
+            Event::End(_) => {
+                let (tag, children) = stack.pop().expect("balanced Markdown events");
+                Node::Group(tag, children)
+            }
+            event => Node::Leaf(event.into_static()),
+        };
+        stack
+            .last_mut()
+            .map_or(&mut root, |(_, nodes)| nodes)
+            .push(node);
+    }
+    root
+}
+
+struct Renderer<'a> {
+    colors: &'a ThemeColors,
+    code_highlights: Option<&'a CodeHighlights>,
+    dark: bool,
+    code_wrap: &'a RefCell<Vec<Arc<AtomicBool>>>,
+    next_code: usize,
+    font_size: f32,
+    next_id: usize,
+    files: Option<SessionResourceTarget>,
+    streaming: bool,
+    image_epoch: u64,
+}
+
+impl Renderer<'_> {
+    fn id(&mut self, name: &'static str) -> (&'static str, usize) {
+        let id = (name, self.next_id);
+        self.next_id += 1;
+        id
+    }
+
+    fn blocks(&mut self, nodes: &[Node]) -> Div {
+        let mut body = div().min_w_0().flex().flex_col().gap_2();
+        let mut start = 0;
+        for (index, node) in nodes.iter().enumerate() {
+            if let Some(block) = self.block(node) {
+                if start < index {
+                    body = body.child(self.inline(&nodes[start..index]));
+                }
+                body = body.child(block);
+                start = index + 1;
+            }
+        }
+        if start < nodes.len() {
+            body = body.child(self.inline(&nodes[start..]));
+        }
+        body
+    }
+
+    fn block(&mut self, node: &Node) -> Option<AnyElement> {
+        let (tag, children) = match node {
+            Node::Group(tag, children) => (tag, children),
+            Node::Leaf(Event::Rule) => {
+                return Some(div().h(px(1.)).bg(self.colors.border).into_any_element());
+            }
+            Node::Leaf(Event::DisplayMath(tex)) => {
+                return Some(self.display_formula(tex).unwrap_or_else(|| {
+                    div()
+                        .whitespace_normal()
+                        .child(format!("$${tex}$$"))
+                        .into_any_element()
+                }));
+            }
+            _ => return None,
+        };
+        let body = match tag {
+            Tag::Paragraph
+                if children
+                    .iter()
+                    .any(|node| matches!(node, Node::Leaf(Event::DisplayMath(_)))) =>
+            {
+                self.blocks(children)
+            }
+            Tag::Paragraph | Tag::HtmlBlock => div().child(self.inline(children)),
+            Tag::Heading { level, .. } => {
+                let scale = match level {
+                    HeadingLevel::H1 => 1.55,
+                    HeadingLevel::H2 => 1.35,
+                    HeadingLevel::H3 => 1.20,
+                    _ => 1.08,
+                };
+                let size = self.font_size * scale;
+                div()
+                    .text_size(px(size))
+                    .line_height(px(size * 1.35))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(self.inline(children))
+            }
+            Tag::BlockQuote(_) => div()
+                .border_l_2()
+                .border_color(self.colors.border)
+                .pl_3()
+                .text_color(self.colors.muted_foreground)
+                .child(self.blocks(children)),
+            Tag::List(start) => self.list(*start, children),
+            Tag::CodeBlock(CodeBlockKind::Fenced(info))
+                if !self.streaming && info.split_whitespace().next() == Some("math") =>
+            {
+                if let Some(formula) = self.display_formula(&code_text(children)) {
+                    return Some(formula);
+                }
+                self.code(&CodeBlockKind::Fenced(info.clone()), children)
+            }
+            Tag::CodeBlock(kind) => self.code(kind, children),
+            Tag::Table(alignments) => return Some(self.table(alignments, children)),
+            _ => return None,
+        };
+        Some(body.into_any_element())
+    }
+
+    fn display_formula(&mut self, tex: &str) -> Option<AnyElement> {
+        let cached = self.code_highlights?.math(tex, true)?;
+        let CodeContent::Math(formula, _) = cached.as_ref() else {
+            return None;
+        };
+        Some(
+            div()
+                .id(self.id("display-math"))
+                .w_full()
+                .min_w_0()
+                .overflow_x_scroll()
+                .py_2()
+                .child(div().flex().child(div().mx_auto().child(formula.render(
+                    self.font_size * 1.12,
+                    true,
+                    self.colors.foreground,
+                ))))
+                .into_any_element(),
+        )
+    }
+
+    fn list(&mut self, start: Option<u64>, items: &[Node]) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(items.iter().enumerate().filter_map(|(index, node)| {
+                let Node::Group(Tag::Item, children) = node else {
+                    return None;
+                };
+                let marker = if task_marker(children) {
+                    String::new()
+                } else if let Some(start) = start {
+                    format!("{}.", start.saturating_add(index as u64))
+                } else {
+                    "•".into()
+                };
+                Some(
+                    div()
+                        .flex()
+                        .min_w_0()
+                        .gap_2()
+                        .when(!marker.is_empty(), |row| {
+                            row.child(div().flex_shrink_0().child(marker))
+                        })
+                        .child(self.blocks(children).flex_1()),
+                )
+            }))
+    }
+
+    fn code(&mut self, kind: &CodeBlockKind<'_>, children: &[Node]) -> Div {
+        let source = code_text(children);
+        let copy = source.clone();
+        let language = match kind {
+            CodeBlockKind::Fenced(info) => info.split_whitespace().next().unwrap_or_default(),
+            CodeBlockKind::Indented => "",
+        };
+        let content = self
+            .code_highlights
+            .and_then(|cache| cache.request(&source, language));
+        let wrap = {
+            let mut blocks = self.code_wrap.borrow_mut();
+            if self.next_code == blocks.len() {
+                blocks.push(Arc::new(AtomicBool::new(true)));
+            }
+            let state = Arc::clone(&blocks[self.next_code]);
+            self.next_code += 1;
+            state
+        };
+        let wrapped = wrap.load(Ordering::Relaxed);
+        let body = match content.as_deref() {
+            Some(CodeContent::Diff(rows)) => {
+                self.diff_code(&source, rows, wrapped).into_any_element()
+            }
+            content => {
+                let highlights = match content {
+                    Some(CodeContent::Syntax(spans)) => code_highlights::styles(spans, self.dark),
+                    _ => Vec::new(),
+                };
+                div()
+                    .px_3()
+                    .when(!wrapped, |code| code.whitespace_nowrap())
+                    .child(StyledText::new(source).with_highlights(highlights))
+                    .into_any_element()
+            }
+        };
+        div()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .rounded_md()
+            .border_1()
+            .border_color(self.colors.border)
+            .bg(self.colors.muted)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px_2()
+                    .py_1()
+                    .text_xs()
+                    .text_color(self.colors.muted_foreground)
+                    .child(
+                        div().child(
+                            if language.is_empty() {
+                                "代码"
+                            } else {
+                                language
+                            }
+                            .to_owned(),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .child(
+                                Button::new(self.id("wrap-code"))
+                                    .small()
+                                    .ghost()
+                                    .label(if wrapped {
+                                        "取消换行"
+                                    } else {
+                                        "自动换行"
+                                    })
+                                    .on_click(move |_, window, _| {
+                                        wrap.fetch_xor(true, Ordering::Relaxed);
+                                        window.refresh();
+                                    }),
+                            )
+                            .child(
+                                Button::new(self.id("copy-code"))
+                                    .small()
+                                    .ghost()
+                                    .label("复制")
+                                    .on_click(move |_, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            copy.clone(),
+                                        ))
+                                    }),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .id(self.id("code"))
+                    .w_full()
+                    .min_w_0()
+                    .when(!wrapped, |body| body.overflow_x_scroll())
+                    .pb_2()
+                    .font_family("Consolas")
+                    .child(body),
+            )
+    }
+
+    fn diff_code(&self, source: &str, rows: &[CodeDiffRow], wrapped: bool) -> Div {
+        use gpui::rgb;
+
+        let theme = |light, dark| if self.dark { rgb(dark) } else { rgb(light) };
+        let secondary = theme(0x61666b, 0xcfd3d6);
+        let tertiary = theme(0x81858c, 0xadb2b8);
+        let line_height = px(self.font_size * (22. / 14.));
+        div()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .children(code_diff_lines(source).zip(rows).map(|(line, row)| {
+                // File-diff aliases from the locked UI theme's design-platform.css.
+                let colors = match row.kind {
+                    CodeDiffKind::Add => {
+                        Some((theme(0xe6f4e7, 0x1f3124), theme(0x01a241, 0x41c977)))
+                    }
+                    CodeDiffKind::Del => {
+                        Some((theme(0xfce6e2, 0x3c1f1b), theme(0xba2723, 0xfa423e)))
+                    }
+                    _ => None,
+                };
+                let foreground = match row.kind {
+                    CodeDiffKind::Hunk | CodeDiffKind::Context => secondary.into(),
+                    CodeDiffKind::Meta => tertiary.into(),
+                    _ => self.colors.foreground,
+                };
+                let marker = colors.map_or(foreground, |(_, marker)| marker.into());
+                let has_gutter = matches!(
+                    row.kind,
+                    CodeDiffKind::Add | CodeDiffKind::Del | CodeDiffKind::Context
+                );
+                div()
+                    .flex()
+                    .items_start()
+                    .min_h(line_height)
+                    .px_3()
+                    .text_color(foreground)
+                    .border_l(px(3.))
+                    .border_color(gpui::rgba(0))
+                    .when_some(colors, |line, (background, accent)| {
+                        line.bg(background).border_color(accent)
+                    })
+                    .when(has_gutter, |line| {
+                        line.child(
+                            div()
+                                .w(px(self.font_size * 1.2))
+                                .flex_none()
+                                .text_color(marker)
+                                .child(row.marker.unwrap_or(' ').to_string()),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .when(!wrapped, |body| body.whitespace_nowrap())
+                            .child(
+                                StyledText::new(row.body(line).to_owned()).with_highlights(
+                                    code_highlights::styles(&row.spans, self.dark),
+                                ),
+                            ),
+                    )
+            }))
+    }
+
+    fn table(&mut self, alignments: &[Alignment], rows: &[Node]) -> AnyElement {
+        let id = self.id("table");
+        let body = div()
+            .flex()
+            .flex_col()
+            .border_1()
+            .border_color(self.colors.border)
+            .min_w(px(96. * alignments.len() as f32))
+            .children(rows.iter().enumerate().filter_map(|(index, node)| {
+                let Node::Group(tag @ (Tag::TableHead | Tag::TableRow), cells) = node else {
+                    return None;
+                };
+                let heading = matches!(tag, Tag::TableHead);
+                Some(
+                    div()
+                        .flex()
+                        .when(index > 0, |row| {
+                            row.border_t_1().border_color(self.colors.border)
+                        })
+                        .when(heading, |row| {
+                            row.bg(self.colors.muted).font_weight(FontWeight::SEMIBOLD)
+                        })
+                        .children(cells.iter().zip(alignments).enumerate().filter_map(
+                            |(index, (cell, alignment))| {
+                                let Node::Group(Tag::TableCell, children) = cell else {
+                                    return None;
+                                };
+                                let alignment = match alignment {
+                                    Alignment::Center => TextAlign::Center,
+                                    Alignment::Right => TextAlign::Right,
+                                    _ => TextAlign::Left,
+                                };
+                                Some(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .px_2()
+                                        .py_1()
+                                        .text_align(alignment)
+                                        .when(index > 0, |cell| {
+                                            cell.border_l_1().border_color(self.colors.border)
+                                        })
+                                        .child(self.inline(children)),
+                                )
+                            },
+                        )),
+                )
+            }));
+        div()
+            .id(id)
+            .w_full()
+            .min_w_0()
+            .overflow_x_scroll()
+            .child(body)
+            .into_any_element()
+    }
+
+    fn inline(&mut self, nodes: &[Node]) -> AnyElement {
+        let mut content = Inline::default();
+        content.extend(
+            nodes,
+            HighlightStyle::default(),
+            self.colors,
+            self.files.is_some(),
+        );
+        let mut embedded = Vec::new();
+        for (range, tex) in &content.formulas {
+            let Some(cached) = self
+                .code_highlights
+                .and_then(|cache| cache.math(tex, false))
+            else {
+                continue;
+            };
+            let CodeContent::Math(formula, _) = cached.as_ref() else {
+                continue;
+            };
+            let color = content
+                .styles
+                .iter()
+                .find(|(styled, _)| styled.contains(&range.start))
+                .and_then(|(_, style)| style.color)
+                .unwrap_or(self.colors.foreground);
+            embedded.push((
+                range.clone(),
+                div()
+                    .flex_none()
+                    .child(formula.render(self.font_size, false, color)),
+                None,
+            ));
+        }
+        if let Some(files) = &self.files {
+            for image in &content.images {
+                let Some(request) =
+                    MarkdownImage::new(&image.destination, files.workspace(), self.image_epoch)
+                else {
+                    continue;
+                };
+                let alt = content.text[image.range.clone()].to_owned();
+                let thumbnail = div()
+                    .flex_none()
+                    .w(px(320.))
+                    .max_w_full()
+                    .h(px(200.))
+                    .rounded_md()
+                    .overflow_hidden()
+                    .child(request.render(alt.clone()).size_full());
+                embedded.push((image.range.clone(), thumbnail, Some((request, alt))));
+            }
+        }
+        if embedded.is_empty() {
+            return self.inline_text(content.text, content.styles, content.links);
+        }
+        embedded.sort_unstable_by_key(|(range, _, _)| range.start);
+        let mut rows = div().flex().flex_col().min_w_0();
+        let mut line = math_line(self.font_size);
+        let mut start = 0;
+        for (range, element, image) in embedded {
+            (rows, line) = self.math_prose(&content, start..range.start, rows, line);
+            if let Some((_, destination)) = content
+                .links
+                .iter()
+                .find(|(linked, _)| linked.contains(&range.start))
+            {
+                let destination = destination.clone();
+                let files = self.files.clone();
+                line = line.child(
+                    element
+                        .id(self.id("markdown-inline-link"))
+                        .cursor_pointer()
+                        .on_click(move |_, _, cx| destination.open(files.as_ref(), cx)),
+                );
+            } else if let Some(((image, alt), files)) = image.zip(self.files.clone()) {
+                line = line.child(
+                    element
+                        .id(self.id("markdown-image"))
+                        .cursor_pointer()
+                        .on_click(move |_, _, cx| {
+                            files.preview_markdown_image(image.clone(), alt.clone(), cx);
+                        }),
+                );
+            } else {
+                line = line.child(element);
+            }
+            start = range.end;
+        }
+        (rows, line) = self.math_prose(&content, start..content.text.len(), rows, line);
+        rows.child(line).into_any_element()
+    }
+
+    fn math_prose(
+        &mut self,
+        content: &Inline,
+        range: Range<usize>,
+        mut rows: Div,
+        mut line: Div,
+    ) -> (Div, Div) {
+        let mut offset = range.start;
+        for part in content.text[range].split_inclusive('\n') {
+            let chunk = part.strip_suffix('\n').unwrap_or(part);
+            let mut start = 0;
+            for (end, _) in unicode_linebreak::linebreaks(chunk) {
+                if start < end {
+                    let range = offset + start..offset + end;
+                    let text = content.text[range.clone()].to_owned();
+                    let styles = content
+                        .styles
+                        .iter()
+                        .filter_map(|(style_range, style)| {
+                            inside(style_range, &range).map(|clipped| (clipped, *style))
+                        })
+                        .collect();
+                    let links = content
+                        .links
+                        .iter()
+                        .filter_map(|(linked, destination)| {
+                            inside(linked, &range).map(|clipped| (clipped, destination.clone()))
+                        })
+                        .collect();
+                    line = line.child(
+                        div()
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .child(self.inline_text(text, styles, links)),
+                    );
+                }
+                start = end;
+            }
+            if part.ends_with('\n') {
+                rows = rows.child(line);
+                line = math_line(self.font_size);
+            }
+            offset += part.len();
+        }
+        (rows, line)
+    }
+
+    fn inline_text(
+        &mut self,
+        text: String,
+        styles: Vec<(Range<usize>, HighlightStyle)>,
+        links: Vec<(Range<usize>, LinkDestination)>,
+    ) -> AnyElement {
+        let text = StyledText::new(text).with_highlights(styles);
+        if links.is_empty() {
+            return text.into_any_element();
+        }
+        let (ranges, destinations): (Vec<_>, Vec<_>) = links.into_iter().unzip();
+        let files = self.files.clone();
+        InteractiveText::new(self.id("markdown-links"), text)
+            .on_click(ranges, move |index, _, cx| {
+                destinations[index].open(files.as_ref(), cx)
+            })
+            .into_any_element()
+    }
+}
+
+fn inside(range: &Range<usize>, fragment: &Range<usize>) -> Option<Range<usize>> {
+    let start = range.start.max(fragment.start);
+    let end = range.end.min(fragment.end);
+    (start < end).then(|| start - fragment.start..end - fragment.start)
+}
+
+fn math_line(size: f32) -> Div {
+    div()
+        .min_w_0()
+        .min_h(px(size * (22. / 14.)))
+        .flex()
+        .flex_wrap()
+        .items_baseline()
+}
+
+fn task_marker(nodes: &[Node]) -> bool {
+    match nodes.first() {
+        Some(Node::Leaf(Event::TaskListMarker(_))) => true,
+        Some(Node::Group(Tag::Paragraph, children)) => task_marker(children),
+        _ => false,
+    }
+}
+
+fn code_text(nodes: &[Node]) -> String {
+    nodes
+        .iter()
+        .filter_map(|node| match node {
+            Node::Leaf(Event::Text(text)) => Some(text.as_ref()),
+            _ => None,
+        })
+        .collect()
+}
+
+pub(super) fn external_link(destination: &str) -> Option<url::Url> {
+    let url = url::Url::parse(destination).ok()?;
+    (matches!(url.scheme(), "http" | "https")
+        && url.host().is_some()
+        && url.username().is_empty()
+        && url.password().is_none())
+    .then_some(url)
+}
+
+#[derive(Default)]
+struct Inline {
+    text: String,
+    styles: Vec<(Range<usize>, HighlightStyle)>,
+    links: Vec<(Range<usize>, LinkDestination)>,
+    formulas: Vec<(Range<usize>, String)>,
+    images: Vec<InlineImage>,
+}
+
+struct InlineImage {
+    range: Range<usize>,
+    destination: String,
+}
+
+#[derive(Clone)]
+enum LinkDestination {
+    External(url::Url),
+    File(FilePreview),
+}
+
+impl LinkDestination {
+    fn open(&self, files: Option<&SessionResourceTarget>, cx: &mut App) {
+        match self {
+            Self::External(url) => cx.open_url(url.as_str()),
+            Self::File(file) => {
+                if let Some(files) = files {
+                    files.open(file.clone(), cx);
+                }
+            }
+        }
+    }
+}
+
+impl Inline {
+    fn append(&mut self, text: &str, style: HighlightStyle) {
+        let start = self.text.len();
+        self.text.push_str(text);
+        if !text.is_empty() && style != HighlightStyle::default() {
+            self.styles.push((start..self.text.len(), style));
+        }
+    }
+
+    fn extend(&mut self, nodes: &[Node], style: HighlightStyle, colors: &ThemeColors, files: bool) {
+        for node in nodes {
+            match node {
+                Node::Group(Tag::Image { dest_url, .. }, children) => {
+                    let mut alt = Self::default();
+                    alt.extend(children, HighlightStyle::default(), colors, false);
+                    let start = self.text.len();
+                    self.append(
+                        if alt.text.is_empty() {
+                            "图片"
+                        } else {
+                            &alt.text
+                        },
+                        style,
+                    );
+                    self.images.push(InlineImage {
+                        range: start..self.text.len(),
+                        destination: dest_url.to_string(),
+                    });
+                }
+                Node::Group(tag, children) => {
+                    let mut style = style;
+                    match tag {
+                        Tag::Emphasis => style.font_style = Some(FontStyle::Italic),
+                        Tag::Strong => style.font_weight = Some(FontWeight::SEMIBOLD),
+                        Tag::Strikethrough => {
+                            style.strikethrough = Some(StrikethroughStyle {
+                                thickness: px(1.),
+                                color: None,
+                            })
+                        }
+                        _ => (),
+                    }
+                    let start = self.text.len();
+                    let first_link = self.links.len();
+                    let destination = match tag {
+                        Tag::Link { dest_url, .. } => external_link(dest_url)
+                            .map(LinkDestination::External)
+                            .or_else(|| {
+                                files
+                                    .then(|| FilePreview::markdown(dest_url))
+                                    .flatten()
+                                    .map(LinkDestination::File)
+                            }),
+                        _ => None,
+                    };
+                    if destination.is_some() {
+                        style.color = Some(colors.primary);
+                        style.underline = Some(UnderlineStyle {
+                            thickness: px(1.),
+                            color: None,
+                            wavy: false,
+                        });
+                    }
+                    self.extend(children, style, colors, files);
+                    if let Some(destination) = destination.filter(|_| start < self.text.len()) {
+                        // A linked image inherits the destination of the enclosing link.
+                        self.links.truncate(first_link);
+                        self.links.push((start..self.text.len(), destination));
+                    }
+                }
+                Node::Leaf(event) => match event {
+                    Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => {
+                        self.append(text, style)
+                    }
+                    Event::Code(code) => self.append(
+                        code,
+                        HighlightStyle {
+                            background_color: Some(colors.muted),
+                            ..style
+                        },
+                    ),
+                    Event::InlineMath(tex) => {
+                        let start = self.text.len();
+                        self.append(&format!("${tex}$"), style);
+                        self.formulas
+                            .push((start..self.text.len(), tex.to_string()));
+                    }
+                    Event::SoftBreak => self.append(" ", style),
+                    Event::HardBreak => self.append("\n", style),
+                    Event::TaskListMarker(true) => self.append("☑ ", style),
+                    Event::TaskListMarker(false) => self.append("☐ ", style),
+                    _ => (),
+                },
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rok_ui::prelude::Theme;
+
+    fn inline(nodes: &[Node]) -> Inline {
+        let mut content = Inline::default();
+        content.extend(
+            nodes,
+            HighlightStyle::default(),
+            &Theme::default().colors,
+            false,
+        );
+        content
+    }
+
+    #[test]
+    fn renders_nested_blocks_with_list_starts_tasks_and_table_alignment() {
+        let nodes = parse(concat!(
+            "## 计划\n\n",
+            "7. 步骤\n   - [x] 完成\n\n",
+            "> 检查\n\n",
+            "|项|结果|\n|:---|---:|\n|构建|通过|\n\n---\n",
+        ));
+        let [
+            Node::Group(
+                Tag::Heading {
+                    level: HeadingLevel::H2,
+                    ..
+                },
+                heading,
+            ),
+            Node::Group(Tag::List(Some(7)), items),
+            Node::Group(Tag::BlockQuote(_), _),
+            Node::Group(Tag::Table(alignments), rows),
+            Node::Leaf(Event::Rule),
+        ] = nodes.as_slice()
+        else {
+            panic!("expected heading, list, quote, table and rule");
+        };
+        assert_eq!(inline(heading).text, "计划");
+        let [Node::Group(Tag::Item, item)] = items.as_slice() else {
+            panic!("expected item")
+        };
+        let Some(Node::Group(Tag::List(None), children)) = item.last() else {
+            panic!("expected nested list")
+        };
+        let [Node::Group(Tag::Item, task)] = children.as_slice() else {
+            panic!("expected nested item")
+        };
+        assert!(task_marker(task));
+        assert_eq!(inline(task).text, "☑ 完成");
+        assert_eq!(alignments, &[Alignment::Left, Alignment::Right]);
+        assert!(
+            matches!(rows.as_slice(), [Node::Group(Tag::TableHead, head), Node::Group(Tag::TableRow, body)] if head.len() == 2 && body.len() == 2)
+        );
+    }
+
+    #[test]
+    fn keeps_utf8_styles_and_exposes_only_clickable_web_destinations() {
+        let nodes = parse(concat!(
+            "**中文** *斜体* ~~旧~~ `x` ",
+            "[文档](https://example.org/docs) ",
+            "[本地](file:///C:/temp/a) [相对](notes.md) [命令](javascript:alert%281%29) ",
+            "[![图](https://example.org/image)](https://example.org/page) <b>标签</b>",
+        ));
+        let content = inline(&nodes);
+        assert_eq!(
+            content.text,
+            "中文 斜体 旧 x 文档 本地 相对 命令 图 <b>标签</b>"
+        );
+        assert_eq!(content.styles[0].0, 0.."中文".len());
+        assert_eq!(content.styles[0].1.font_weight, Some(FontWeight::SEMIBOLD));
+        assert_eq!(content.styles[1].1.font_style, Some(FontStyle::Italic));
+        assert!(content.styles[2].1.strikethrough.is_some());
+        assert!(content.styles[3].1.background_color.is_some());
+        let links: Vec<_> = content
+            .links
+            .iter()
+            .map(|(range, target)| {
+                let LinkDestination::External(url) = target else {
+                    panic!("local links require a session")
+                };
+                (&content.text[range.clone()], url.as_str())
+            })
+            .collect();
+        assert_eq!(
+            links,
+            [
+                ("文档", "https://example.org/docs"),
+                ("图", "https://example.org/page")
+            ]
+        );
+        assert!(external_link("https://username:pass@example.org").is_none());
+    }
+
+    #[test]
+    fn maps_only_local_file_links_to_the_session_preview() {
+        let nodes = parse(
+            "[代码](src/%E8%AF%B4%E6%98%8E%20%231.rs#L7-L9) [命令](javascript:alert%281%29) [本地](file:///C:/tmp/example) ![图](notes.png)",
+        );
+        let mut content = Inline::default();
+        content.extend(
+            &nodes,
+            HighlightStyle::default(),
+            &Theme::default().colors,
+            true,
+        );
+        assert!(
+            matches!(content.links.as_slice(), [(range, LinkDestination::File(file))]
+            if &content.text[range.clone()] == "代码" && file.path == "src/说明 #1.rs" && file.line == Some(7))
+        );
+    }
+
+    #[test]
+    fn refreshes_streamed_markdown_and_preserves_code_for_copy() {
+        let mut markdown = Markdown::default();
+        let mut source = "**进行".to_owned();
+        assert_eq!(inline(markdown.nodes(&source)).text, "**进行");
+        source.push_str("中**\n\n```rust\n  let 一 = 1;\n");
+        markdown.clear();
+        let [
+            Node::Group(Tag::Paragraph, paragraph),
+            Node::Group(Tag::CodeBlock(CodeBlockKind::Fenced(info)), code),
+        ] = markdown.nodes(&source)
+        else {
+            panic!("expected paragraph and streaming code fence");
+        };
+        assert_eq!(inline(paragraph).text, "进行中");
+        assert_eq!(info.as_ref(), "rust");
+        assert_eq!(code_text(code), "  let 一 = 1;\n");
+        source.push_str("```\n\n结束");
+        markdown.clear();
+        assert!(
+            matches!(markdown.nodes(&source), [_, Node::Group(Tag::CodeBlock(_), code), Node::Group(Tag::Paragraph, tail)] if code_text(code) == "  let 一 = 1;\n" && inline(tail).text == "结束")
+        );
+    }
+
+    #[test]
+    fn recognizes_inline_and_block_math_without_reclassifying_code_or_links() {
+        let nodes = parse(
+            "中文 $a_1$ [链接](https://example.org) 和 `$b$`。\n\n$$\nc^2\n$$\n\n```math\na+b\n```\n",
+        );
+        let [
+            Node::Group(Tag::Paragraph, paragraph),
+            middle,
+            Node::Group(Tag::CodeBlock(CodeBlockKind::Fenced(info)), fence),
+        ] = nodes.as_slice()
+        else {
+            panic!("unexpected Markdown math fixture")
+        };
+        let content = inline(paragraph);
+        assert_eq!(content.formulas.len(), 1);
+        let (range, source) = &content.formulas[0];
+        assert_eq!(
+            (&content.text[range.clone()], source.as_str()),
+            ("$a_1$", "a_1")
+        );
+        assert!(content.text.contains("$b$"));
+        assert_eq!(&content.text[content.links[0].0.clone()], "链接");
+        assert!(
+            matches!(middle, Node::Group(Tag::Paragraph, parts) if matches!(parts.as_slice(), [Node::Leaf(Event::DisplayMath(tex))] if tex.trim() == "c^2"))
+                || matches!(middle, Node::Leaf(Event::DisplayMath(tex)) if tex.trim() == "c^2")
+        );
+        assert_eq!((info.as_ref(), code_text(fence)), ("math", "a+b\n".into()));
+    }
+
+    #[test]
+    fn keeps_markdown_image_alt_text_and_its_surrounding_link() {
+        let nodes = parse(
+            "见 [![中文示意图](notes/figure%20%231.svg)](https://example.org/image) 和 $a_1$。",
+        );
+        let [Node::Group(Tag::Paragraph, parts)] = nodes.as_slice() else {
+            panic!("expected paragraph")
+        };
+        let rendered = inline(parts);
+        let [image] = rendered.images.as_slice() else {
+            panic!("expected embedded image")
+        };
+        assert_eq!(&rendered.text[image.range.clone()], "中文示意图");
+        assert_eq!(image.destination, "notes/figure%20%231.svg");
+        assert_eq!(rendered.links[0].0, image.range);
+        assert_eq!(rendered.formulas.len(), 1);
+    }
+}

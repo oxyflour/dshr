@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 use std::sync::{
-    Arc, Mutex,
+    Arc, Mutex, OnceLock, Weak,
     mpsc::{self, Receiver, Sender},
 };
 use std::thread::{self, JoinHandle};
@@ -15,7 +15,9 @@ use dshr_plugin_host::profile::ProfilePlan;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::subagent_delivery::{ChildInbox, Delivery};
+use crate::subagent_delivery::{ChildInbox, Delivery, Receipt};
+use crate::subagent_models::{bad_arguments, present_string};
+use crate::{InteractiveDelegation, InteractiveInput};
 
 pub(crate) const CHILD_GUIDANCE: &str = "You are a delegated subagent. Your permissions were fixed at startup. Operations requiring approval are rejected automatically. Include your result and relevant evidence in your final answer so your parent can use it.";
 pub(crate) const SPAWN_TOOL: &str = "subagent";
@@ -35,6 +37,8 @@ pub(crate) struct Subagents {
     fork_depth: u64,
     max_active: usize,
     runner: Option<ChildRunner>,
+    advertise_relay: bool,
+    team_board: Option<crate::team_board::TeamBoard>,
 }
 
 struct State {
@@ -42,6 +46,55 @@ struct State {
     names: BTreeSet<String>,
     completed: Receiver<String>,
     reporter: Sender<String>,
+    notices: Vec<Value>,
+    closed: bool,
+}
+
+pub(crate) struct DesktopSubagentTree {
+    pub(crate) root: String,
+    pub(crate) input: InteractiveInput,
+    signal: Cancellation,
+    supervisor: OnceLock<Weak<Subagents>>,
+}
+
+impl DesktopSubagentTree {
+    pub(crate) fn new(root: &str, input: InteractiveInput, signal: &Cancellation) -> Self {
+        Self {
+            root: root.into(),
+            input,
+            signal: signal.clone(),
+            supervisor: OnceLock::new(),
+        }
+    }
+
+    pub(crate) fn bind(&self, supervisor: &Arc<Subagents>) {
+        assert!(self.supervisor.set(Arc::downgrade(supervisor)).is_ok());
+    }
+
+    pub(crate) fn supervisor(&self) -> Option<Arc<Subagents>> {
+        if self.signal.is_cancelled() {
+            return None;
+        }
+        self.supervisor.get()?.upgrade()
+    }
+}
+
+pub(crate) struct SubagentTurnOwner<'a>(pub(crate) &'a Subagents);
+
+pub(crate) struct DesktopRelay<'a> {
+    pub(crate) tree: &'a DesktopSubagentTree,
+    pub(crate) desktop: &'a InteractiveDelegation,
+    pub(crate) input: Option<&'a InteractiveInput>,
+    pub(crate) inbox: Option<&'a ChildInbox>,
+    pub(crate) sender_name: &'a str,
+    pub(crate) target: &'a str,
+    pub(crate) target_name: &'a str,
+}
+
+impl Drop for SubagentTurnOwner<'_> {
+    fn drop(&mut self) {
+        let _ = self.0.stop();
+    }
 }
 
 struct Child {
@@ -59,6 +112,7 @@ enum ChildStart {
 struct Closing {
     reason: &'static str,
     text: Vec<Value>,
+    omit_closing_text: bool,
 }
 
 struct NotifyOnExit {
@@ -74,11 +128,42 @@ impl Drop for NotifyOnExit {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Arguments {
+pub(crate) struct Arguments {
+    #[serde(skip)]
+    fork: bool,
     name: Option<String>,
     cwd: Option<String>,
     description: String,
     prompt: String,
+    #[serde(default, deserialize_with = "present_string")]
+    provider: Option<String>,
+    #[serde(default, deserialize_with = "present_string")]
+    model: Option<String>,
+    #[serde(default, deserialize_with = "present_string")]
+    reasoning_effort: Option<String>,
+}
+
+impl Arguments {
+    pub(crate) fn parse(call: &ToolCall) -> Result<Self, ToolReply> {
+        let mut args: Self = serde_json::from_str(&call.arguments).map_err(|_| {
+            bad_arguments("Error: subagent requires description and prompt strings")
+        })?;
+        if args.description.trim().is_empty() || args.prompt.trim().is_empty() {
+            return Err(bad_arguments(
+                "Error: subagent requires description and prompt strings",
+            ));
+        }
+        args.fork = call.name == FORK_TOOL;
+        Ok(args)
+    }
+
+    pub(crate) fn requested_model(&self) -> [Option<&str>; 3] {
+        [
+            self.provider.as_deref(),
+            self.model.as_deref(),
+            self.reasoning_effort.as_deref(),
+        ]
+    }
 }
 
 impl Subagents {
@@ -107,6 +192,24 @@ impl Subagents {
             }
             max_active = configured_max_active(service)?;
         }
+        Ok(Self::with_limits(
+            parent,
+            runner,
+            spawn_depth,
+            fork_depth,
+            max_active,
+            true,
+        ))
+    }
+
+    pub(crate) fn with_limits(
+        parent: &Session,
+        runner: Option<ChildRunner>,
+        spawn_depth: u64,
+        fork_depth: u64,
+        max_active: usize,
+        advertise_relay: bool,
+    ) -> Self {
         let names = parent
             .local_events()
             .iter()
@@ -120,18 +223,42 @@ impl Subagents {
             .map(str::to_owned)
             .collect();
         let (reporter, completed) = mpsc::channel();
-        Ok(Self {
+        Self {
             state: Mutex::new(State {
                 active: BTreeMap::new(),
                 names,
                 reporter,
                 completed,
+                notices: Vec::new(),
+                closed: false,
             }),
             spawn_depth,
             fork_depth,
             max_active,
             runner,
-        })
+            advertise_relay,
+            team_board: None,
+        }
+    }
+
+    pub(crate) fn with_team_board(mut self, board: Option<crate::team_board::TeamBoard>) -> Self {
+        self.team_board = board;
+        self
+    }
+
+    pub(crate) fn team_board(&self) -> Option<&crate::team_board::TeamBoard> {
+        self.team_board.as_ref()
+    }
+
+    fn team_member_name(&self, id: &str) -> io::Result<Option<String>> {
+        let state = self.lock()?;
+        Ok(state
+            .active
+            .get(id)
+            .filter(|child| {
+                child.mailbox.is_some() && !child.task.is_finished() && !child.cancel.is_cancelled()
+            })
+            .map(|child| child.name.clone()))
     }
 
     pub(crate) fn available_capacity(&self) -> io::Result<usize> {
@@ -148,7 +275,12 @@ impl Subagents {
         ))
     }
 
-    pub(crate) fn definition(name: &'static str, continuable: bool) -> ToolDefinition {
+    pub(crate) fn definition(
+        name: &'static str,
+        continuable: bool,
+        relay_tool: bool,
+        model_selection: bool,
+    ) -> ToolDefinition {
         let (description, prompt) = if name == FORK_TOOL {
             (
                 "Delegate a task to a subagent that sees all settled turns of this conversation. It returns its result on completion. The current turn is excluded and the child does not accept follow-up messages.",
@@ -161,12 +293,24 @@ impl Subagents {
             )
         };
         let description = if continuable {
-            description.replace(" The current turn is excluded and the child does not accept follow-up messages.", " The current turn is excluded. Use send_message to continue the child session.")
-                .replace("This backend does not accept follow-up messages.", "Use send_message to continue the child session.")
+            let continuation = if relay_tool {
+                "Use send_message to continue the child session."
+            } else {
+                "The child accepts follow-up messages from its conversation."
+            };
+            description
+                .replace(
+                    " and the child does not accept follow-up messages.",
+                    &format!(". {continuation}"),
+                )
+                .replace(
+                    "This backend does not accept follow-up messages.",
+                    continuation,
+                )
         } else {
             description.into()
         };
-        ToolDefinition {
+        let mut definition = ToolDefinition {
             name: name.into(),
             description,
             input_schema: json!({"type":"object","properties":{
@@ -175,29 +319,29 @@ impl Subagents {
                 "name":{"type":"string","description":"Optional short name unique among your children. Omit it to use agent-1, agent-2, and so on."},
                 "prompt":{"type":"string","description":prompt},
             }, "required":["description","prompt"],"additionalProperties":false}),
+        };
+        if model_selection {
+            definition.description.push_str(
+                " Omit provider, model and reasoning_effort to inherit the parent route.",
+            );
+            let properties = &mut definition.input_schema["properties"];
+            properties["provider"] =
+                json!({"type":"string","description":"Child LLM provider id. Requires model."});
+            properties["model"] =
+                json!({"type":"string","description":"Exact child model id. Requires provider."});
+            properties["reasoning_effort"] = json!({"type":"string","description":"Reasoning effort for an explicit route. Omit to use the model default."});
         }
+        definition
     }
 
     pub(crate) fn start(
         &self,
         parent: &mut Session,
-        call: &ToolCall,
+        args: Arguments,
         cancellation: &Cancellation,
         composition: Option<&Value>,
         run: impl FnOnce(&mut Session, &Cancellation, String) -> io::Result<()> + Send + 'static,
     ) -> io::Result<ToolReply> {
-        let args = match serde_json::from_str::<Arguments>(&call.arguments) {
-            Ok(args) if !args.description.trim().is_empty() && !args.prompt.trim().is_empty() => {
-                args
-            }
-            _ => {
-                return Ok(ToolReply::failure(
-                    "Error: subagent requires description and prompt strings".into(),
-                    "ToolArgsError",
-                    "INVALID_ARGS",
-                ));
-            }
-        };
         cancellation.check()?;
         let mut state = self
             .state
@@ -240,7 +384,7 @@ impl Subagents {
             ));
         }
         let cwd = args.cwd.as_deref().map(Path::new);
-        let fork = call.name == FORK_TOOL;
+        let fork = args.fork;
         let opened = if let Some(composition) = composition {
             parent.open_continuable(
                 &args.description,
@@ -269,8 +413,13 @@ impl Subagents {
             }
         };
         let id = child.id().to_owned();
-        if composition.is_some() {
-            validate_composition(child.delegation_descriptor())?;
+        if let Some(composition) = composition {
+            let descriptor = child.delegation_descriptor();
+            if composition.get("agentReasoningEffort").is_none() {
+                crate::cli::check_interactive_child_descriptor(descriptor)?;
+            } else {
+                validate_composition(descriptor)?;
+            }
             parent.publish_continuable_child(&mut child, &name)?;
             state.names.insert(name.clone());
             self.launch_continuable(
@@ -282,6 +431,7 @@ impl Subagents {
             )?;
             return Ok(activation(&name));
         }
+        parent.publish_one_shot_child(&mut child)?;
         let cancel = cancellation.child();
         let child_cancel = cancel.clone();
         let reporter = state.reporter.clone();
@@ -386,6 +536,125 @@ impl Subagents {
         text: &str,
         signal: &Cancellation,
     ) -> io::Result<String> {
+        self.deliver_message(parent, target, text, signal, None)
+    }
+
+    pub(crate) fn send_interactive_message(
+        &self,
+        parent: &mut Session,
+        target: &str,
+        name: &str,
+        text: &str,
+        signal: &Cancellation,
+        desktop: &crate::InteractiveDelegation,
+    ) -> io::Result<String> {
+        self.deliver_message(parent, target, text, signal, Some((desktop, name)))
+    }
+
+    pub(crate) fn send_tree_message(
+        &self,
+        sender: &mut Session,
+        text: &str,
+        signal: &Cancellation,
+        relay: DesktopRelay<'_>,
+    ) -> io::Result<String> {
+        signal.check()?;
+        relay.tree.signal.check()?;
+        let id = new_id()?;
+        let message = json!({"id":id,"role":"user",
+            "content":[{"type":"text","text":format!("Agent {} sent a message: ", relay.sender_name)},
+                {"type":"text","text":text}],
+            "source":{"kind":"agent-message","form":"relay","senderSessionId":sender.id()}});
+        let deadline = Instant::now() + Duration::from_secs(8);
+        let wait = |sender: &mut Session, receipt: Receipt| {
+            receipt.wait_while(signal, deadline, || {
+                if let Some(inbox) = relay.inbox {
+                    inbox.drain(sender, false, signal)?;
+                }
+                if let Some(input) = relay.input {
+                    input.checkpoint(sender, TurnBoundary::BeforeNextStep, signal, false)?;
+                }
+                Ok(())
+            })
+        };
+        if relay.target == relay.tree.root {
+            let (delivery, receipt) = Delivery::from_sender(message, signal);
+            relay.tree.input.submit_relay(delivery)?;
+            return if wait(sender, receipt)? {
+                Ok(id)
+            } else {
+                Err(invalid("the root closed its inbox"))
+            };
+        }
+        let mailbox = {
+            let mut state = self.lock()?;
+            if state.closed {
+                return Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "the subagent tree is closing",
+                ));
+            }
+            state.collect_ready(self.advertise_relay)?;
+            state
+                .active
+                .get(relay.target)
+                .and_then(|child| child.mailbox.clone())
+        };
+        if let Some(mailbox) = mailbox {
+            let (delivery, receipt) = Delivery::from_sender(message.clone(), signal);
+            if mailbox.send(delivery).is_ok() && wait(sender, receipt)? {
+                return Ok(id);
+            }
+        }
+        if let Some(active) = (relay.desktop.active_child)(relay.target) {
+            let (delivery, receipt) = Delivery::from_sender(message.clone(), signal);
+            if active.input.submit_relay(delivery).is_ok() && wait(sender, receipt)? {
+                return Ok(id);
+            }
+        }
+        signal.check()?;
+        relay.tree.signal.check()?;
+        let child = sender.restore_interactive_tree_member(&relay.tree.root, relay.target)?;
+        crate::cli::check_interactive_child_descriptor(child.delegation_descriptor())?;
+        let (delivery, receipt) = Delivery::from_sender(message, signal);
+        {
+            let mut state = self.lock()?;
+            state.collect_ready(self.advertise_relay)?;
+            if state.closed || state.active.contains_key(relay.target) {
+                return Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "the target is closing",
+                ));
+            }
+            if state.active.len() >= self.max_active {
+                return Err(io::Error::new(
+                    io::ErrorKind::WouldBlock,
+                    "subagent active limit reached",
+                ));
+            }
+            self.launch_continuable(
+                &mut state,
+                child,
+                relay.target_name,
+                &relay.tree.signal,
+                ChildStart::Relay(delivery),
+            )?;
+        }
+        if wait(sender, receipt)? {
+            Ok(id)
+        } else {
+            Err(invalid("subagent stopped before message acceptance"))
+        }
+    }
+
+    fn deliver_message(
+        &self,
+        parent: &mut Session,
+        target: &str,
+        text: &str,
+        signal: &Cancellation,
+        desktop: Option<(&crate::InteractiveDelegation, &str)>,
+    ) -> io::Result<String> {
         signal.check()?;
         let id = new_id()?;
         let message = json!({"id":id,"role":"user",
@@ -407,6 +676,14 @@ impl Subagents {
             }
             self.checkpoint(parent, TurnBoundary::BeforeNextStep, signal)?;
         }
+        if let Some((desktop, _)) = desktop
+            && let Some(active) = (desktop.active_child)(target)
+        {
+            let (relay, receipt) = Delivery::new(message.clone());
+            if active.input.submit_relay(relay).is_ok() && receipt.wait(signal, deadline)? {
+                return Ok(id);
+            }
+        }
         signal.check()?;
         let mut state = self
             .state
@@ -424,14 +701,23 @@ impl Subagents {
                 "subagent active limit reached",
             ));
         }
-        let child = parent.reopen_continuable_child(target)?;
-        validate_composition(child.delegation_descriptor())?;
-        let name = parent
-            .local_events()
-            .iter()
-            .find(|event| event["type"] == "subagent/catalog" && event["data"]["childId"] == target)
-            .and_then(|event| event["data"]["name"].as_str())
-            .ok_or_else(|| invalid("missing child name"))?;
+        let (child, name) = if let Some((_, name)) = desktop {
+            let child = parent.reopen_interactive_descendant(target)?;
+            crate::cli::check_interactive_child_descriptor(child.delegation_descriptor())?;
+            (child, name)
+        } else {
+            let child = parent.reopen_continuable_child(target)?;
+            validate_composition(child.delegation_descriptor())?;
+            let name = parent
+                .local_events()
+                .iter()
+                .find(|event| {
+                    event["type"] == "subagent/catalog" && event["data"]["childId"] == target
+                })
+                .and_then(|event| event["data"]["name"].as_str())
+                .ok_or_else(|| invalid("missing child name"))?;
+            (child, name)
+        };
         let (relay, receipt) = Delivery::new(message);
         self.launch_continuable(&mut state, child, name, signal, ChildStart::Relay(relay))?;
         drop(state);
@@ -465,66 +751,96 @@ impl Subagents {
         boundary: TurnBoundary,
         cancel: &Cancellation,
     ) -> io::Result<()> {
-        let mut state = self
-            .state
-            .lock()
-            .map_err(|_| io::Error::other("subagent state is poisoned"))?;
+        self.checkpoint_while(parent, boundary, cancel, || true)
+    }
+
+    pub(crate) fn checkpoint_while(
+        &self,
+        parent: &mut Session,
+        boundary: TurnBoundary,
+        cancel: &Cancellation,
+        can_wait: impl Fn() -> bool,
+    ) -> io::Result<()> {
         if matches!(boundary, TurnBoundary::AfterTurn) {
-            state.stop();
-            return Ok(());
+            return self.stop();
         }
         let idle = matches!(boundary, TurnBoundary::Idle);
-        let mut ready: Vec<_> = state.completed.try_iter().collect();
-        if idle && ready.is_empty() && !state.active.is_empty() {
-            while !cancel.is_cancelled() {
-                match state.completed.recv_timeout(Duration::from_millis(20)) {
-                    Ok(id) => {
-                        ready.push(id);
-                        ready.extend(state.completed.try_iter());
-                        break;
-                    }
-                    Err(mpsc::RecvTimeoutError::Timeout) => (),
-                    Err(mpsc::RecvTimeoutError::Disconnected) => {
-                        return Err(io::Error::other("subagent completion channel closed"));
-                    }
-                }
+        let notices = loop {
+            if cancel.is_cancelled() {
+                return Ok(());
             }
-        }
-        if cancel.is_cancelled() {
-            return Ok(());
-        }
-        let mut notices = Vec::new();
-        for id in ready {
-            let Some(child) = state.active.remove(&id) else {
-                return Err(io::Error::other("unknown subagent completion"));
-            };
-            let result = child.task.join().unwrap_or(Closing {
-                reason: "error",
-                text: Vec::new(),
-            });
-            notices.push(result.notice(&id, &child.name, child.mailbox.is_some())?);
-        }
+            if let Some(board) = &self.team_board {
+                board.checkpoint(parent, cancel, |id| self.team_member_name(id))?;
+            }
+            let mut state = self.lock()?;
+            state.collect_ready(self.advertise_relay)?;
+            if !idle || !state.notices.is_empty() || state.active.is_empty() || !can_wait() {
+                break std::mem::take(&mut state.notices);
+            }
+            drop(state);
+            thread::sleep(Duration::from_millis(20));
+        };
         parent.queue_background_messages(notices, idle)
+    }
+
+    fn lock(&self) -> io::Result<std::sync::MutexGuard<'_, State>> {
+        self.state
+            .lock()
+            .map_err(|_| io::Error::other("subagent state is poisoned"))
+    }
+
+    fn stop(&self) -> io::Result<()> {
+        let children = {
+            let mut state = self.lock()?;
+            state.closed = true;
+            std::mem::take(&mut state.active)
+        };
+        stop_children(children);
+        Ok(())
     }
 }
 
 impl Drop for Subagents {
     fn drop(&mut self) {
-        self.state
+        let state = self
+            .state
             .get_mut()
-            .unwrap_or_else(|error| error.into_inner())
-            .stop();
+            .unwrap_or_else(|error| error.into_inner());
+        stop_children(std::mem::take(&mut state.active));
     }
 }
 
 impl State {
-    fn stop(&mut self) {
-        for child in self.active.values() {
-            child.cancel.cancel();
+    fn collect_ready(&mut self, advertise_relay: bool) -> io::Result<()> {
+        if self.closed {
+            return Ok(());
         }
-        for child in std::mem::take(&mut self.active).into_values() {
-            let _ = child.task.join();
+        for id in self.completed.try_iter() {
+            let Some(child) = self.active.remove(&id) else {
+                return Err(io::Error::other("unknown subagent completion"));
+            };
+            let result = child.task.join().unwrap_or(Closing {
+                reason: "error",
+                text: Vec::new(),
+                omit_closing_text: false,
+            });
+            self.notices.push(result.notice(
+                &id,
+                &child.name,
+                child.mailbox.is_some(),
+                advertise_relay,
+            )?);
         }
+        Ok(())
+    }
+}
+
+fn stop_children(children: BTreeMap<String, Child>) {
+    for child in children.values() {
+        child.cancel.cancel();
+    }
+    for child in children.into_values() {
+        let _ = child.task.join();
     }
 }
 
@@ -559,19 +875,34 @@ impl Closing {
             })
             .find(|blocks| !blocks.is_empty())
             .unwrap_or_default();
-        Self { reason, text }
+        Self {
+            reason,
+            text,
+            omit_closing_text: session.omit_subagent_closing_text,
+        }
     }
 
-    fn notice(self, id: &str, name: &str, continuable: bool) -> io::Result<Value> {
+    fn notice(
+        self,
+        id: &str,
+        name: &str,
+        continuable: bool,
+        advertise_relay: bool,
+    ) -> io::Result<Value> {
         let ending = match self.reason {
-            "completed" if continuable => "finished. Use send_message to continue its session.",
+            "completed" if continuable && advertise_relay => {
+                "finished. Use send_message to continue its session."
+            }
+            "completed" if continuable => "finished.",
             "completed" => "finished. It cannot receive follow-up messages.",
             "aborted" => "was stopped before it finished.",
             "max-tokens" => "ran out of room before it finished.",
             _ => "failed before it finished.",
         };
         let summary = format!("Background subagent {name} {ending}");
-        let detail = if self.text.is_empty() {
+        let detail = if self.omit_closing_text {
+            "It sent you a message just before finishing, so its closing message is omitted."
+        } else if self.text.is_empty() {
             "It left no closing message."
         } else {
             "Its closing message:"
@@ -580,7 +911,9 @@ impl Closing {
             json!({"type":"text","text":summary}),
             json!({"type":"text","text":detail}),
         ];
-        content.extend(self.text);
+        if !self.omit_closing_text {
+            content.extend(self.text);
+        }
         Ok(
             json!({"id":new_id()?,"role":"user","content":content,"source":{
                 "kind":"subagent-settled","form":"notice","summary":summary,"stopReason":self.reason,"senderSessionId":id,

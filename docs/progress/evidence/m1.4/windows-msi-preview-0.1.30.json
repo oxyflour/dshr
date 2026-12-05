@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.30",
+  "artifact": "target/m1-desktop-preview/job-panel-0.1.30/dshr-desktop-preview-0.1.30-windows-x64.msi",
+  "sha256": "9BEC457EC9F1549CC7AA0D6BC1A68765C71CFBCAE4668AA69629C7821588699D",
+  "productCode": "{C391852C-C6C8-67D4-095C-8A791DC284AB}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-session-job-panel.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-ac6fc4cb65d74c0a8d8eb1fa64fee358",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": true,
+    "nativeDesktopDisplayedPersistedHistoryAfterLaunchAndReopen": true,
+    "officialSessionWindowDisplayedSamePromptAndReply": true,
+    "uninstalled": true,
+    "preservedSessionSha256": "606D32C824682ABC284614D8DAB91A016B1BCFE612C2E5C603F1C5221F456B8B"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-9b043bf8046346a3bc1cafce41f47116",
+    "from": "0.1.29",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "5569DC63C0E9D9AE576445B64A9BDFA3178AA3AFFCFCDC94F7A9CE894717C2A8"
+  },
+  "verificationLimits": [
+    "In both installed launches, the official session window began visibly loading after the window was moved or maximized. First presentation without a window geometry change remains open.",
+    "The original live job controls were exercised in a separate official Host browser fixture. The installed WebView was used to verify opening and reopening the same saved session history."
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-workspace/src/index.ts",
+      "@deepseek-ai/dsh-workspace/src/spec.ts",
+      "@deepseek-ai/dsh-api-workspace-controller/src/index.ts",
+      "@deepseek-ai/dsh-api-workspace-controller/src/commands.ts",
+      "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/session-actions/ArchiveSession.tsx"
+    ]
+  },
+  "windows": {
+    "fixture": "isolated DSHR home with two seeded sessions and a delayed scripted model",
+    "session": "workspace-action",
+    "otherSession": "workspace-other",
+    "nativePinPrioritizesAnOlderSession": true,
+    "nativePinAppearsLiveInOriginalSidebar": true,
+    "originalUnpinAppearsLiveInNativeWindow": true,
+    "originalConfirmationNamesRunningTurn": true,
+    "confirmedArchiveStopsNativeTurnAndHidesInput": true,
+    "nativeUnarchiveRestoresOriginalSidebarAndHistory": true,
+    "nativeArchiveClearsOriginalActiveConversation": true,
+    "desktopRestartReopensUnarchivedSessionAndPreservesPin": true,
+    "archivedSessionRestoredFromSidebarAfterRestart": true,
+    "cliReadBack": {
+      "logVersion": 4,
+      "initialTurnEndSeq": 6,
+      "archivedRunningTurnEndSeq": 12,
+      "archivedRunningTurnEndReason": "aborted",
+      "sameFinalSequenceAfterRestore": true,
+      "otherSessionRemainedPinned": true
+    }
+  },
+  "tests": {
+    "offlinePassed": 20,
+    "lockedDesktopTestsPassed": 18,
+    "lockedInstallation": "installed_workspace_session_state_streams_and_reopens",
+    "coverage": [
+      "anonymous access and foreign-session mutation are rejected",
+      "the original Workspace follow stream carries scoped pin and archive membership",
+      "archiving removes the selected pin and preserves another session's pin",
+      "archive while busy reports a turn before explicit confirmation",
+      "reopened Workspace stream restores archive state and accepts unarchive",
+      "list-only mutations do not append session log entries"
+    ]
+  }
+}

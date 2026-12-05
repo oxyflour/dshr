@@ -1,9 +1,10 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::OnceCell;
 
@@ -29,6 +30,82 @@ pub enum ShellAclBackend {
     Rust,
 }
 
+#[derive(Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopShellConfig {
+    tools: BTreeSet<String>,
+    mounts: BTreeMap<String, Value>,
+    timeout_policy: bool,
+    #[serde(default)]
+    persistent: bool,
+}
+
+impl DesktopShellConfig {
+    pub fn is_persistent(&self) -> bool {
+        self.persistent
+    }
+
+    pub fn keeps_session_host(&self) -> bool {
+        self.persistent || self.grants().any(|name| JOB_TOOLS.contains(&name))
+    }
+
+    pub fn grants(&self) -> impl Iterator<Item = &'static str> {
+        ["pwsh"]
+            .into_iter()
+            .chain(JOB_TOOLS)
+            .filter(|name| self.tools.contains(*name))
+    }
+
+    /// The installed job plugin's idle completion policy. The largest value represents no cap.
+    pub fn job_wake_limit(&self) -> Option<u64> {
+        let config = self.mounts.get("tool-jobs")?;
+        (config["completionDelivery"] != "quiet")
+            .then(|| config["maxConsecutiveWakes"].as_u64().unwrap_or(u64::MAX))
+    }
+
+    pub fn program_config(&self, home: &Path) -> io::Result<Option<Value>> {
+        if self.persistent || !self.tools.contains("pwsh") {
+            return Ok(None);
+        }
+        let mut config = json!({"home": home, "timeoutPolicy": self.timeout_policy,
+            "grants": self.grants().collect::<Vec<_>>()});
+        for id in [
+            "subprocess",
+            "sandbox",
+            "pwsh-sandbox",
+            "shell-env",
+            "tool-pwsh",
+        ] {
+            config[id] = self
+                .mounts
+                .get(id)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "missing original Desktop PowerShell dependency {id}"
+                    ))
+                })?
+                .clone();
+        }
+        if self.keeps_session_host() {
+            for id in ["jobs", "tool-jobs"] {
+                config[id] = self
+                    .mounts
+                    .get(id)
+                    .ok_or_else(|| {
+                        invalid(format!("missing original Desktop job dependency {id}"))
+                    })?
+                    .clone();
+            }
+        }
+        Ok(Some(config))
+    }
+}
+
+enum ShellProfile<'a> {
+    Cli(Option<&'a ProfilePlan>),
+    Desktop(&'a DesktopShellConfig),
+}
+
 pub struct ShellSettings {
     settings: Value,
     deadline: Duration,
@@ -44,6 +121,71 @@ impl ShellSettings {
         tools: &[&str],
         workflow: Option<&Value>,
     ) -> io::Result<Self> {
+        Self::assemble(
+            ShellProfile::Cli(profile),
+            home,
+            runner,
+            acl_backend,
+            tools,
+            workflow,
+        )
+    }
+
+    pub fn desktop(config: &DesktopShellConfig, home: &Path) -> io::Result<Self> {
+        if config.persistent {
+            return Self::persistent_desktop(config);
+        }
+        let mut shell = Self::assemble(
+            ShellProfile::Desktop(config),
+            home,
+            None,
+            ShellAclBackend::Dsh,
+            &config.grants().collect::<Vec<_>>(),
+            None,
+        )?;
+        if let Some(controller) = config.mounts.get("job-controller") {
+            shell.settings["desktopJobController"] = json!({"config": controller});
+        }
+        Ok(shell)
+    }
+
+    fn persistent_desktop(config: &DesktopShellConfig) -> io::Result<Self> {
+        if config.grants().collect::<Vec<_>>() != ["pwsh"] {
+            return Err(invalid("unexpected persistent PowerShell grants"));
+        }
+        let mut mounts = Vec::new();
+        for id in [
+            "subprocess",
+            "sandbox",
+            "pty",
+            "terminal-pwsh",
+            "persistent-pwsh",
+        ] {
+            let value = config
+                .mounts
+                .get(id)
+                .ok_or_else(|| invalid(format!("missing persistent PowerShell dependency {id}")))?;
+            mounts.push(json!({"id":id,"config":value}));
+        }
+        let deadline = milliseconds(&config.mounts["persistent-pwsh"], "timeoutMs", 300_000.0)?;
+        let mut shared = native_tool_mounts(None)?;
+        shared.retain(|mount| mount.id != "timeout-policy" || config.timeout_policy);
+        Ok(Self {
+            settings: json!({"shared":shared,"mounts":mounts,"tools":["pwsh"],"persistent":true}),
+            deadline: Duration::from_secs_f64(deadline / 1000.0 + 16.0),
+            foreground_packages: None,
+        })
+    }
+
+    fn assemble(
+        profile: ShellProfile<'_>,
+        home: &Path,
+        runner: Option<&Path>,
+        acl_backend: ShellAclBackend,
+        tools: &[&str],
+        workflow: Option<&Value>,
+    ) -> io::Result<Self> {
+        let desktop = matches!(profile, ShellProfile::Desktop(_));
         let jobs = tools.iter().any(|name| JOB_TOOLS.contains(name));
         let pwsh = tools.contains(&"pwsh");
         let mut mounts = Vec::new();
@@ -72,10 +214,17 @@ impl ShellSettings {
             if !enabled {
                 continue;
             }
-            let config = match profile {
-                Some(profile) if windows => windows_config(profile, id, package)?,
-                Some(profile) => literal_config(profile, id, package)?,
-                None => &Value::Null,
+            let config = match &profile {
+                ShellProfile::Cli(Some(profile)) if windows => {
+                    windows_config(profile, id, package)?
+                }
+                ShellProfile::Cli(Some(profile)) => literal_config(profile, id, package)?,
+                ShellProfile::Cli(None) => &Value::Null,
+                ShellProfile::Desktop(profile) => profile.mounts.get(id).ok_or_else(|| {
+                    invalid(format!(
+                        "missing original Desktop PowerShell dependency {id}"
+                    ))
+                })?,
             };
             mounts.push(json!({"id": id, "config": config}));
             packages.push(package);
@@ -95,7 +244,22 @@ impl ShellSettings {
                 mounts.push(json!({"id":id, "config": workflow[id]}));
             }
         }
-        let shared = native_tool_mounts(profile)?;
+        let (shared, identity) = match profile {
+            ShellProfile::Cli(profile) => (
+                native_tool_mounts(profile)?,
+                profile.map(|plan| json!({"name":plan.profile,"directory":plan.directory})),
+            ),
+            ShellProfile::Desktop(config) => {
+                let mut shared = native_tool_mounts(None)?;
+                if !config.timeout_policy {
+                    shared.retain(|mount| mount.id != "timeout-policy");
+                }
+                (
+                    shared,
+                    Some(json!({"name":"desktop","directory":home.join("profiles/desktop")})),
+                )
+            }
+        };
         let foreground_packages = if tools == ["pwsh"]
             && runner.is_some()
             && mounts.iter().all(|mount| mount["config"].is_null())
@@ -115,7 +279,7 @@ impl ShellSettings {
                 "nativeWriteAcl": acl_backend == ShellAclBackend::Rust && foreground_packages.is_some(),
                 "measureJob": std::env::var_os("DSHR_BENCH_JOB").as_deref() == Some("1".as_ref()),
                 "measureStartup": std::env::var_os("DSHR_BENCH_SHELL_STARTUP").as_deref() == Some("1".as_ref()),
-                "profile": profile.map(|plan| json!({"name": plan.profile, "directory": plan.directory})) }),
+                "profile": identity, "desktopInstructions": desktop }),
             deadline: Duration::from_secs_f64(deadline.max(job_wait) / 1000.0 + 8.0),
             foreground_packages,
         })
@@ -137,6 +301,55 @@ pub struct UpstreamShell {
     deferred: Option<Value>,
     deadline: Duration,
     workflow: bool,
+    desktop_jobs: Option<DesktopJobControl>,
+}
+
+#[derive(Default)]
+struct DesktopJobControl {
+    wire: tokio::sync::Mutex<()>,
+    submit: tokio::sync::Mutex<()>,
+    pending: std::sync::Mutex<Option<JobRequest>>,
+}
+
+struct JobRequest {
+    input: Option<Value>,
+    parts: String,
+    reply: tokio::sync::oneshot::Sender<io::Result<Value>>,
+}
+
+impl DesktopJobControl {
+    fn pending(&self) -> std::sync::MutexGuard<'_, Option<JobRequest>> {
+        self.pending
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    fn receive(&self, cancelled: Value) -> Value {
+        let input = self
+            .pending()
+            .as_mut()
+            .and_then(|request| request.input.take());
+        json!({"cancelled":cancelled, "job":input})
+    }
+
+    fn receive_part(&self, part: Value) -> io::Result<Value> {
+        let mut pending = self.pending();
+        let request = pending
+            .as_mut()
+            .filter(|item| item.input.is_none())
+            .ok_or_else(|| invalid("unsolicited desktop job response"))?;
+        let chunk = part["part"]
+            .as_str()
+            .ok_or_else(|| invalid("invalid desktop job response"))?;
+        request.parts.push_str(chunk);
+        if part["more"] == false {
+            let request = pending.take().expect("active desktop job request");
+            let _ = request
+                .reply
+                .send(serde_json::from_str(&request.parts).map_err(io::Error::from));
+        }
+        Ok(Value::Null)
+    }
 }
 
 impl UpstreamShell {
@@ -150,6 +363,7 @@ impl UpstreamShell {
             foreground_packages,
         } = settings;
         let workflow = settings["workflow"] == true;
+        let desktop_jobs = settings["desktopJobController"].is_object();
         let standard = foreground_packages
             .is_some_and(|packages| locked_packages_present(worker.installation(), packages));
         if settings["nativeAcl"] == true
@@ -177,6 +391,7 @@ impl UpstreamShell {
                 deferred,
                 deadline,
                 workflow,
+                desktop_jobs: desktop_jobs.then(DesktopJobControl::default),
             },
             schemas,
         ))
@@ -212,11 +427,19 @@ impl UpstreamShell {
         self.worker.has_worker()
     }
 
+    pub async fn is_alive(&self) -> bool {
+        match self.executor.get() {
+            Some(executor) => executor.is_alive().await,
+            None => false,
+        }
+    }
+
     pub async fn execute(
         &self,
         request: Value,
         mut relay: impl FnMut(&str, Value) -> io::Result<Value> + Send,
     ) -> io::Result<Value> {
+        let _wire = self.job_wire().await;
         let executor = self
             .executor
             .get_or_try_init(|| async {
@@ -239,12 +462,19 @@ impl UpstreamShell {
                 "PowerShell call cancelled",
             ));
         }
+        let mut callback = |operation: &str, packet| match (&self.desktop_jobs, operation) {
+            (Some(jobs), "shell/job-ui/pump") if packet == Value::Null => {
+                relay("shell/cancel", Value::Null).map(|cancelled| jobs.receive(cancelled))
+            }
+            (Some(jobs), "shell/job-ui/part") => jobs.receive_part(packet),
+            _ => relay(operation, packet),
+        };
         executor
             .request_adapter(
                 "shell/execute",
                 "shell/page",
                 request,
-                Some(&mut relay),
+                Some(&mut callback),
                 self.deadline,
             )
             .await
@@ -256,6 +486,7 @@ impl UpstreamShell {
         finish: bool,
         mut relay: impl FnMut(&str, Value) -> io::Result<Value> + Send,
     ) -> io::Result<Value> {
+        let _wire = self.job_wire().await;
         let operation = if finish {
             "shell/finish"
         } else {
@@ -280,12 +511,51 @@ impl UpstreamShell {
         owner: &str,
         mut relay: impl FnMut(&str, Value) -> io::Result<Value> + Send,
     ) -> io::Result<()> {
+        let _wire = self.job_wire().await;
         self.executor
             .get()
             .ok_or_else(|| invalid("PowerShell jobs are inactive"))?
             .request_payload("shell/pulse", json!({"id": owner}), Some(&mut relay))
             .await?;
         Ok(())
+    }
+
+    async fn job_wire(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
+        Some(self.desktop_jobs.as_ref()?.wire.lock().await)
+    }
+
+    pub async fn desktop_job(&self, input: Value) -> io::Result<Option<Value>> {
+        let Some(jobs) = &self.desktop_jobs else {
+            return Ok(None);
+        };
+        let executor = self
+            .executor
+            .get()
+            .ok_or_else(|| invalid("desktop job owner is inactive"))?;
+        let _submit = jobs.submit.lock().await;
+        let (send, mut reply) = tokio::sync::oneshot::channel();
+        *jobs.pending() = Some(JobRequest {
+            input: Some(input),
+            parts: String::new(),
+            reply: send,
+        });
+        // During a PowerShell call, its callback pump claims the request. The
+        // idle route holds the same wire permit through all pages of its reply.
+        let result = tokio::select! {
+            biased;
+            result = &mut reply => result.map_err(|_| invalid("desktop job reply closed"))?,
+            _wire = jobs.wire.lock() => {
+                let pending = jobs.pending().take();
+                if let Some(request) = pending {
+                    let input = request.input.ok_or_else(|| invalid("desktop job request lost its worker"))?;
+                    executor.request_adapter("shell/job-ui", "shell/page", input, None, Duration::from_secs(8)).await
+                } else {
+                    // The callback published its reply just as execution released the wire.
+                    reply.await.map_err(|_| invalid("desktop job reply closed"))?
+                }
+            }
+        };
+        result.map(Some)
     }
 }
 

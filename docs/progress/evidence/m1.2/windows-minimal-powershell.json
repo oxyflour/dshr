@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-03",
+  "platform": "Windows x64",
+  "requirements": ["D-02", "R-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "bundledConsoleNode": "24.21.0",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-web-app/presets/minimal.patch.yml",
+      "@deepseek-ai/dsh-tool-pwsh-persistent/src/index.ts",
+      "@deepseek-ai/dsh-terminal-bash/src/index.ts",
+      "@deepseek-ai/dsh-terminal-bash/src/session.ts",
+      "@deepseek-ai/dsh-subprocess-local/src/index.ts",
+      "@deepseek-ai/dsh-sandbox-windows-acl/src/runner.ts"
+    ]
+  },
+  "tests": {
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop powershell -- --include-ignored --test-threads=3",
+    "passed": 3,
+    "minimalCase": [
+      "The original command-only PowerShell schema is disclosed under the effective minimal preset.",
+      "An original ConPTY shell retains cwd and environment across desktop turns. An adjacent session starts independently.",
+      "The locked Windows ACL mode prevents a read-only write. A permission change closes the previous shell and a new workspace-write shell can write the approved fixture.",
+      "Cancelling during a PowerShell sleep aborts the turn, terminates that PowerShell process before a later write, and clears its environment on resume.",
+      "A repeated run tracked an idle PowerShell PID and verified that closing the desktop shell owner terminated it."
+    ],
+    "regression": {"desktopPermissionPassed": 2, "coreDispatchHostAndSessionLogPassed": 30}
+  },
+  "timeoutProbe": {
+    "fixture": "target/m1-persistent-probe.mjs --observe-timeout",
+    "commandTimeoutMs": 6500,
+    "observed": ["Partial output was returned before the reset notice.", "The next invocation used a fresh environment."],
+    "log": "target/m1-minimal-powershell-timeout.log",
+    "harnessDisposal": "The standalone probe retained its Node process after reporting the result. Its process was removed by matching the exact probe command line. The desktop owner shutdown was verified independently by PID."
+  },
+  "verificationLimits": [
+    "The desktop turn test uses a loopback model and real official PowerShell plugins. The timeout probe uses the same host adapter with a reduced command timeout.",
+    "Cross-turn standard and PTC jobs are tracked separately. The minimal-preset check exercised the desktop executor and session logs."
+  ]
+}

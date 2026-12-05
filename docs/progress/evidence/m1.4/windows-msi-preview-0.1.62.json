@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.62",
+  "artifact": "target/m1-desktop-preview/mcp-images-scoped-0.1.62/dshr-desktop-preview-0.1.62-windows-x64.msi",
+  "sha256": "52BFFF280B9E855C24ABE352C0B7D184CA44072C976916AFB3F00CB9A3BF0B4C",
+  "productCode": "{BF48A367-7847-3A6A-3ED9-C67BE634CCDA}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-desktop-mcp-images.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-61df2dc5b3e949c5b49bb76d5e9c0251",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "F59A49348C7C16E046EC48047FFF810DE71C608B3AC9095D0F133C7723E462A7"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-0f7cccc86cf24eb9bd4378926e5e5c1f",
+    "from": "0.1.61",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "6B9C55FE427A262E5269776C20447438EA45CD78B4660010ACC2BCC077AF1085"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. MCP image and compatible session behavior were tested separately."
+  ]
+}

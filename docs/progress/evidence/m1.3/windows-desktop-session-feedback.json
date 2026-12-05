@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-command-feedback/src/index.ts:28-128",
+      "@deepseek-ai/dsh-client-ui-message-feedback/src/client/index.ts:40-143",
+      "@deepseek-ai/dsh-client-ui-message-feedback/src/client/surface.ts:26-40",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnTailNodeView.tsx:42-75",
+      "@deepseek-ai/dsh-client-ui-renderer/src/client/registry.ts:403-411",
+      "@deepseek-ai/dsh-client-ui-renderer/lib/client.js (runInject)",
+      "@deepseek-ai/dsh-client-ui-settings-models/src/client/WelcomeNotice.tsx:60-75"
+    ]
+  },
+  "verification": {
+    "installedTestsPassed": [
+      "installed_session_feedback_uses_the_original_form_and_command",
+      "installed_message_feedback_uses_the_rust_session_and_reopens",
+      "installed_session_export_reads_fresh_logs_without_reopening",
+      "installed_agent_team_modes_and_shared_tasks_follow_the_native_root"
+    ],
+    "desktopUnitTestsPassed": 32,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "cases": [
+      "A native session-feedback navigation request opens the actual original form in isolated Chrome. Submit writes one feedback/record event into the selected Rust session, including Chinese text, and the original Client shows its acknowledgement.",
+      "The same native HTTP command helper invokes the original /feedback descriptor. An empty invocation records its original usage failure. A typed remark is trimmed and records one feedback event bracketed by command/run and command/done. The command args are absent, the unrelated session is unchanged, and the Host copy receives no writes.",
+      "For a completed assistant reply, the live and restored native transcript project exactly one feedback target and agree on its selected rating. A native navigation request retracts the existing negative rating through the original reply controls. Another opens the original Like form with the exact message, saves a category and a Chinese note, and retains the original v4 event shape.",
+      "The Chrome fixtures acknowledge the original first-run notice through its visible Continue button using a synthetic local provider configuration."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to local Chrome. Run the installed_session_feedback_uses_the_original_form_and_command and installed_message_feedback_uses_the_rust_session_and_reopens tests with --ignored --nocapture."
+  },
+  "pending": [
+    "Visible interaction and visual inspection of the installed GPUI reply buttons.",
+    "Dedicated delegated-session feedback tests and explicit telemetry configuration remain separate from the local feedback path."
+  ]
+}

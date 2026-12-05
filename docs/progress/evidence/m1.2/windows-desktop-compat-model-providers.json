@@ -1,0 +1,59 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "archiveSources": [
+      "dsh/node_modules/@deepseek-ai/dsh-base/cordis.patch.yml",
+      "dsh/node_modules/@deepseek-ai/dsh-api-session-controller/src/catalog.ts",
+      "dsh/node_modules/@deepseek-ai/dsh-deepseek-account/lib/index.js",
+      "dsh/node_modules/@deepseek-ai/dsh-llm-deepseek-account/src/config.ts",
+      "dsh/node_modules/@deepseek-ai/dsh-llm-pi-ai/src/adapter.ts",
+      "dsh/node_modules/@deepseek-ai/dsh-app-boot/src/profile-context.ts"
+    ]
+  },
+  "compatibilityWindow": {
+    "credentials": "synthetic",
+    "settingsConfiguredPiAi": true,
+    "selectedAccountAndPiAiUsingOfficialClient": true,
+    "unknownModelRejected": true,
+    "signedOutAccountHidden": true,
+    "accountUnavailableAfterGrantRemoval": true,
+    "providersReachedLoopbackFromRustSession": ["deepseek-account", "desktop-fixture"]
+  },
+  "nativeWindow": {
+    "fixture": "target/m1-native-managed-models/native-result.json",
+    "buildSha256": "B8F9BE7F5089C0584E8F7B334AF48880A543B6A130D0773FB5E060B501590C72",
+    "session": "native-model-probe",
+    "selections": [
+      {"provider": "deepseek-account", "model": "deepseek-flash", "seq": 12},
+      {"provider": "m1-fixture-pi", "model": "windows-fixture", "seq": 22}
+    ],
+    "requests": [
+      {"provider": "deepseek-account", "headerSeq": 16, "completedTurnSeq": 21},
+      {"provider": "m1-fixture-pi", "headerSeq": 27, "completedTurnSeq": 31},
+      {"provider": "m1-fixture-pi", "headerSeq": 35, "completedTurnSeq": 38}
+    ],
+    "loopbackSawSwitchMarker": true,
+    "loopbackSawPiAiFollowUp": true,
+    "providerAndModelRetainedInDefault": true,
+    "processExitCode": 0
+  },
+  "verification": {
+    "defaultPassed": 77,
+    "lockedInstallationPassed": [
+      "installed_configured_pi_provider_runs_in_the_same_rust_session",
+      "installed_account_route_uses_the_official_grant_in_the_same_rust_session",
+      "installed_model_picker_uses_the_selected_rust_session",
+      "installed_model_environment_matches_official_desktop_profile",
+      "installed_model_settings_supply_and_remove_the_native_api_key",
+      "installed_compact_command_uses_native_history_and_managed_model"
+    ],
+    "reproduce": "cargo test --locked --offline -p dshr-desktop --bin dshr-desktop -- installed_configured_pi_provider_runs_in_the_same_rust_session installed_account_route_uses_the_official_grant_in_the_same_rust_session --ignored --nocapture"
+  }
+}

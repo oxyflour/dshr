@@ -1,0 +1,41 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-api-session-controller/src/web/controller.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/history/controller.ts",
+      "@deepseek-ai/dsh-session-projection/src/index.ts",
+      "@deepseek-ai/dsh-session-stats/src/projection.ts",
+      "@deepseek-ai/dsh-session-turn-outline/src/projection.ts"
+    ]
+  },
+  "windows": {
+    "session": "journal-fixture",
+    "workspace": "workspace",
+    "originalWindowStayedOpen": true,
+    "nativePromptVisibleBeforeTurnEnd": true,
+    "committedReplyVisible": "Live projection count updated.",
+    "statisticsBefore": { "turns": 2, "steps": 2 },
+    "statisticsAfter": { "turns": 3, "steps": 3 },
+    "trajectorySearch": { "query": "Live journal fixture", "matchedText": "Live journal fixture response." },
+    "cliReadBack": { "logVersion": 4, "completedTurns": 3, "closedSteps": 3, "lastSeq": 18 }
+  },
+  "lockedInstallation": {
+    "test": "installed_session_journal_follows_and_reconnects_to_active_rust_log",
+    "routes": ["session/follow", "session/observeEvent", "session/observeProjections", "session/events", "session/page", "session/projections", "session/control"],
+    "observedRawUtf8PromptBytes": 66014,
+    "contiguousSequences": true,
+    "openTurnReconnectWithoutSyntheticClosers": true,
+    "pinnedOlderReadAgreedWithOriginal": true,
+    "turnOutlineUpdatedAfterCommit": true,
+    "otherSessionUnavailable": true,
+    "onDiskMirrorUnchanged": true
+  },
+  "testCounts": { "offlinePassed": 18, "lockedInstallationPassed": 10 }
+}

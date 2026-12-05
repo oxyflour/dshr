@@ -103,6 +103,14 @@ pub(crate) fn decode_tool_reply(mut result: Value, name: &str) -> io::Result<Too
         })
         .ok_or_else(|| invalid(&format!("expected a text result from {name}")))?
         .join("\n");
+    result["content"] = json!([{"type":"text", "text": text}]);
+    decode_projected_tool_reply(result)
+}
+
+pub(crate) fn decode_projected_tool_reply(mut result: Value) -> io::Result<ToolReply> {
+    let Value::Array(content) = result["content"].take() else {
+        return Err(invalid("missing projected tool content"));
+    };
     let error = (result["isError"] == true).then(|| ToolFailure {
         name: result["error"]["info"]["name"]
             .as_str()
@@ -114,9 +122,11 @@ pub(crate) fn decode_tool_reply(mut result: Value, name: &str) -> io::Result<Too
             .to_owned(),
     });
     let meta = result.get_mut("meta").map(Value::take);
-    let mut reply = ToolReply::text(text, meta);
-    reply.error = error;
-    Ok(reply)
+    Ok(ToolReply {
+        content,
+        error,
+        meta,
+    })
 }
 
 pub fn profile(mut args: impl Iterator<Item = OsString>) -> io::Result<ExitCode> {

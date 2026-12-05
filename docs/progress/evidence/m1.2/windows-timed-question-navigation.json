@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "requirements": ["D-01", "D-02"],
+  "tasks": ["M1.2", "M1.3"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/Rows.tsx",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/Rows.module.css",
+      "@deepseek-ai/dsh-tool-ask-user/src/timed.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/index.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/QuestionComposer.tsx"
+    ]
+  },
+  "test": {
+    "name": "installed_desktop_preserves_timed_question_draft_after_switching",
+    "command": "Set DSHR_DESKTOP_DSH to the locked official Desktop executable and DSHR_TEST_BACKGROUND_DESKTOP to the absolute DSHR desktop executable path. Run cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_desktop_preserves_timed_question_draft_after_switching -- --include-ignored --nocapture.",
+    "scope": "Debug desktop candidate, isolated Windows profile, standard preset with explicit 65-second timed mode, original ask_user_question tool and loopback model.",
+    "actions": [
+      "Send Start the timed navigation question. Type the printed fixture draft into the question field.",
+      "Select the neighboring session and return to inspect the remaining time and preserved draft. Switch away again before expiry.",
+      "After the model receives the pending result, return to the owner session and submit the restored draft without retyping. Open 会话插件 to verify the submitted answer and its follow-up reply."
+    ],
+    "passed": true,
+    "verifiedByLog": [
+      "The original tool reported pending without sending the unsent draft to the model.",
+      "The continued answer entered the same session under the original question call ID. Its Chinese text appeared exactly once in the model request.",
+      "The question was cleared from continued questions after the follow-up and the neighboring session events were unchanged."
+    ]
+  },
+  "windows": {
+    "leftAlignedTitleAndSeparateStatusVisibleWithLongChineseTitle": true,
+    "visibleRemainingSecondsBeforeAndAfterSwitch": [50, 38],
+    "draftStayedInItsSession": true,
+    "restoredDraftWasSubmittedAfterOffscreenExpiry": true,
+    "officialClientRenderedTheSameSubmittedAnswerAndFollowUp": true
+  },
+  "regression": {
+    "defaultDesktopTestsPassed": 17,
+    "lockedStandardAndPtcQuestionCasePassed": "installed_timed_questions_accept_a_late_reply_after_reopen"
+  }
+}

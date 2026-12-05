@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.47",
+  "artifact": "target/m1-desktop-preview/ptc-workspace-review-0.1.47/dshr-desktop-preview-0.1.47-windows-x64.msi",
+  "sha256": "EC9B16FA5F937E2A3570B30F7481F863D3EB49CD8246B8B08E65201FCD1B0621",
+  "productCode": "{D79A4385-72D4-A965-5EA4-9B7894156E31}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-ptc-workspace-review.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-157136b3faca455daa36d0ccdeaa1c2f",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "C0896AB93987A7C3A7F72F818550755243DEEBA3AE5F7CB7CC2EB48098C16AAF"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-581b35d0cb85410c8870970aad2028f8",
+    "from": "0.1.46",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "7801B705E2CECF0B395C0FEFEA7330F0C6BE2F381DB877D2868A69CA43C72704"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The original PTC recorder and review were exercised separately with two isolated workspaces."
+  ]
+}

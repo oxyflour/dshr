@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.34",
+  "artifact": "target/m1-desktop-preview/queue-confirmation-0.1.34/dshr-desktop-preview-0.1.34-windows-x64.msi",
+  "sha256": "39EE6EB15AF021AE77D30AB9230CA8C5EAD2252857698ECD83B2807C6A308E4E",
+  "productCode": "{8CAC833C-8284-92C6-72FF-DF0E18CBB64C}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-queue-confirmation.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-1f4a81045b1443939016559f39a698a8",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "C93D1D7D916D79884BCB2DB86C5A2453BF34ABA24CA339D69EFF5483F0A5A768"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-deb09acfa7034c34b94a602444e6e4c9",
+    "from": "0.1.33",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "E10C792E1A50F75B25F3171B4322E0BB78A749D6937E95D66D627109E85F703C"
+  },
+  "verificationLimits": [
+    "Installer checks were silent. The isolated desktop window test used the same release binary and stopped before UI input because Windows denied window access."
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-plan-mode/src/index.ts:301-362",
+      "@deepseek-ai/dsh-client-ui-plan/src/client/plan.ts:36",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/queue/QueueDock.tsx:126-165",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/service.ts:535-545",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts:447-472"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 18,
+    "stagedQueueRegression": "edited_staged_input_restores_edited_draft_if_turn_stops",
+    "lockedDesktopTestsPassed": [
+      "installed_plan_command_reviews_and_updates_the_next_model_step",
+      "installed_ptc_plan_reviews_share_native_step_boundaries",
+      "installed_session_queue_actions_update_the_selected_rust_log"
+    ]
+  },
+  "pendingWindowCheck": {
+    "test": "installed_desktop_restores_plan_review_and_queue_edit_after_switching",
+    "command": "Set DSHR_DESKTOP_DSH to the locked official Desktop exe and DSHR_TEST_BACKGROUND_DESKTOP to the absolute DSHR Desktop exe. Run cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_desktop_restores_plan_review_and_queue_edit_after_switching -- --include-ignored --nocapture.",
+    "reason": "The isolated DSHR fixture launched. Window capture failed twice with GetCursorPos access denied (0x80070005) before UI input, and the fixture timed out waiting for the first model request."
+  }
+}

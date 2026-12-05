@@ -1,0 +1,45 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-agent-preset-registry": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-agent-preset": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-api-session-controller": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-agent-preset-registry/lib/typert.host.js",
+      "@deepseek-ai/dsh-agent-preset-registry/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-agent-preset/src/client/index.ts",
+      "@deepseek-ai/dsh-client-ui-agent-preset/src/client/AgentPresetSeat.tsx",
+      "@deepseek-ai/dsh-client-ui-agent-preset/src/client/settings-store.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/list.ts"
+    ]
+  },
+  "integration": {
+    "test": "installed_blank_agent_preset_selection_and_default_lock_with_first_turn",
+    "loadedDefaultFromOfficialRegistryOnFreshDataHome": true,
+    "openedBlankNativeSessionBySameIDAndOriginalListReportedBlank": true,
+    "officialSelectionWroteAndPublishedOneV4Event": true,
+    "repeatedSelectionWasIdempotent": true,
+    "unauthenticatedUnknownOrOtherSessionSelectionRejected": true,
+    "nativeSelectionWasReadByOriginalPanelWithoutReconnect": true,
+    "officialDefaultChangePreservedExplicitSelection": true,
+    "untouchedSessionRecordedNewDefaultBeforeFirstTurn": true,
+    "presetRestrictedNativeFileAndDelegationToolAds": true,
+    "officialSelectionRejectedDuringAndAfterFirstTurn": true,
+    "selectedModeAndLockSurvivedHostReopen": true
+  },
+  "regression": {
+    "offlinePassed": 26,
+    "lockedDesktopPassed": 29
+  },
+  "remainingCoverage": [
+    "complete Agent preset compositions and additional model providers",
+    "installed GUI visual comparison and input interaction"
+  ]
+}

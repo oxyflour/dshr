@@ -1,0 +1,44 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-tool-fs-search": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5",
+      "@vscode/ripgrep-win32-x64": "1.18.0"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+      "@deepseek-ai/dsh-tool-fs-search/src/index.ts",
+      "@deepseek-ai/dsh-tool-fs-search/src/glob.ts",
+      "@deepseek-ai/dsh-tool-fs-search/src/grep.ts",
+      "@deepseek-ai/dsh-tool-fs-search/src/search-core.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+    "checks": [
+      "The selected official preset exposes run_code as the sole direct model tool",
+      "The original glob SDK returns its root and paths fields",
+      "The original grep SDK receives all 1500 matches, including the line number and Chinese text in the last match",
+      "The native subprocess capture crosses the IPC chunk boundary without truncating the SDK result",
+      "A search for a file outside the workspace settles with SEARCH_PATH_DENIED",
+      "A direct model call to grep is refused",
+      "Child dispatch, result and permissions remain consistent in the reopened v4 history"
+    ],
+    "commands": [
+      "node tools/m1.4/desktop-preview-assets.mjs $env:DSHR_DESKTOP_DSH target/m1-core-check/debug/deps",
+      "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_ptc_preset_executes_the_original_program_with_rust_file_grants -- --ignored --nocapture"
+    ]
+  },
+  "desktopTestsPassed": 50,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "The installed official runtime and the native model/session protocol were exercised. GPUI mouse interaction and screenshot comparison remain open.",
+    "Other PTC SDK tools and PTC plan approval remain open."
+  ]
+}

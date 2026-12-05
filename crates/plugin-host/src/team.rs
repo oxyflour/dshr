@@ -144,7 +144,7 @@ impl UpstreamTeam {
         let answer = executor
             .request_payload(
                 "team/open",
-                json!({ "adapter": include_str!("team.mjs"), "workflow": workflow, "files": files,
+                json!({ "adapter": concat!(include_str!("web-transport.mjs"), "\n", include_str!("team.mjs")), "workflow": workflow, "files": files,
                     "settings": settings, "benchmark": measure }),
                 None,
             )
@@ -192,10 +192,11 @@ impl UpstreamTeam {
     pub async fn scoped_execution(
         &self,
         mut args: Value,
-        mut callback: impl FnMut(&str, Value) -> io::Result<Value> + Send,
+        mut callback: impl FnMut(&str, Value) -> io::Result<Value>,
     ) -> io::Result<Value> {
         let session = args["header"]["id"].clone();
         let call_id = args["callId"].clone();
+        let human_wait = args["name"] == "ask_user_question";
         args["generation"] = json!(self.generation);
         let mut scoped = |operation: &str, packet: Value| {
             if packet["session"] != session
@@ -210,11 +211,11 @@ impl UpstreamTeam {
         };
         let reply = self
             .executor
-            .request_payload_with_timeout(
+            .request_on_caller(
                 "team/execute",
                 args,
-                Some(&mut scoped),
-                Duration::from_secs(600),
+                &mut scoped,
+                (!human_wait).then_some(Duration::from_secs(600)),
             )
             .await?;
         if reply["callId"] != call_id {

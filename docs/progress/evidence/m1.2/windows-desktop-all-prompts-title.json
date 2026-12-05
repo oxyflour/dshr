@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-experimental-session-titles-bundle/cordis.patch.yml:1-12",
+      "@deepseek-ai/dsh-session-title-all-prompts-llm/src/index.ts:79-103",
+      "@deepseek-ai/dsh-session-title-all-prompts-llm/src/index.ts:154-175",
+      "@deepseek-ai/dsh-session-title/src/index.ts:509-567",
+      "@deepseek-ai/dsh-session-title/src/index.ts:602-639"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 21,
+    "installedPackageTests": [
+      "installed_desktop_experimental_title_bundle_supersedes_older_prompts",
+      "installed_desktop_generates_original_model_titles_after_the_main_turn",
+      "installed_session_title_fallback_follows_the_committed_first_prompt"
+    ],
+    "reproduce": "cargo test --offline --locked -p dshr-desktop installed_desktop_experimental_title_bundle_supersedes_older_prompts -- --ignored --test-threads=1",
+    "cases": [
+      "The original plugin manager reported the installation Bundle applied and enabled. The selected provider survived closing the original manager Host.",
+      "The first bundled all-prompts request used the array framing and the 64-token ceiling. Follow-up requests included all eligible human messages in sequence and the latest provider title as an anchor.",
+      "Each auxiliary audit event was durable before the loopback model observed the request. Rust validated the full message sequence, identity, route and anchor.",
+      "A third prompt superseded the held second response. The current provider title and committed source references advanced to the third prompt. The held response did not replace it.",
+      "The original manager disabled the bundle while the fourth title request was in flight. The late response made no title change.",
+      "The default first-prompt provider and the no-model fallback remained green in the isolated official package regressions."
+    ]
+  },
+  "verificationLimits": [
+    "The fixture verified bundled plugin configuration, request behavior, title updates and v4 history for a root desktop session through the locked original Host and a loopback Messages endpoint.",
+    "The manager and title were not inspected in a rendered GPUI or WebView2 window. Queued prompts within one turn and non-DeepSeek API Key routes were not exercised by this fixture.",
+    "Disablement was verified to prevent a late durable result. The fixture did not measure when the outstanding network request is torn down on manager disable."
+  ]
+}

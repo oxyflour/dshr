@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.72",
+  "artifact": "target/m1-desktop-preview/credential-keyboard-0.1.72/dshr-desktop-preview-0.1.72-windows-x64.msi",
+  "sha256": "FB0B7DDDA3D5A5D467E9E2E3BEB08FEADE2B7F7F21799DDFE865C3ADEA43F494",
+  "bytes": 29851648,
+  "productCode": "{19F6DE32-0C20-7586-8649-896D3B2E89E7}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": "../m1.3/windows-desktop-credential-keyboard.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/credential-keyboard/run-f95b44b4e8af49acbc15d1cfebffe014",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCli": true,
+    "desktopSha256": "484B7B8C3B48ADCDAB6E73AE20FB6D7E91C15BDC3862C43B292D7D47A8F94719",
+    "matchesStagedPayload": true,
+    "nativeKeyboardScreenshotsMatchDebug": [
+      "native-focus-first-with-shift-tab.png",
+      "native-focus-second-with-tab.png",
+      "native-hide-first-with-space.png",
+      "native-hide-second-with-space.png",
+      "native-initial.png",
+      "native-masked-again.png",
+      "native-reveal-first-with-enter.png",
+      "native-reveal-first-with-mouse.png",
+      "native-reveal-second-with-enter.png"
+    ],
+    "originalWebViewVerified": true,
+    "historyUnchanged": true,
+    "uninstalled": true,
+    "raw": "verified-installed-keyboard.json"
+  },
+  "upgrade": {
+    "from": "0.1.71",
+    "fixture": "target/m1-desktop-preview/verify-c5ff3c82451a4b44a87d404de758c25b",
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopLaunches": [
+      {
+        "Phase": "first-launch",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 754,
+        "ExitCode": 0
+      },
+      {
+        "Phase": "reopen",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 570,
+        "ExitCode": 0
+      }
+    ],
+    "reopenedSession": true,
+    "officialPermissionBridge": "official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "2FADDDED00A390FAF3B1193A72129C65522333D19C86EC8300E48994FEC4023B",
+    "raw": "target/m1-desktop-preview/credential-keyboard-0.1.72/verify-upgrade.json"
+  },
+  "cleanup": {
+    "oldProductState": -1,
+    "newProductState": -1,
+    "startMenuShortcutPresent": false
+  },
+  "reproduce": "Use the 0.1.72 MSI on a test Windows account, seed a GPUI conversation via the installed CLI with PATH cleared and run the keyboard checks in the linked feature evidence. Run tools/m1.4/verify-windows-preview.ps1 with -ProbeDesktop, 0.1.71 as -Installer and 0.1.72 as -UpgradeInstaller."
+}

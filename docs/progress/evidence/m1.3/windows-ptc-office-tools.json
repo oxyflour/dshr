@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "libreOfficeKitVersion": "0.2.3",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml:127-131",
+      "@deepseek-ai/dsh-tool-office/src/index.ts:137-162",
+      "@deepseek-ai/dsh-agent-loop/src/agent.ts:289-321,592-609",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/index.ts:16-40,51-63",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ts-types.ts:302-333",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts:507-573,587-627,645-664"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_ptc_office_tools_use_the_original_step_sdk",
+      "installed_ptc_plan_reviews_share_native_step_boundaries",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+      "installed_skill_catalog_and_invocation_use_the_selected_preset",
+      "installed_standard_office_tools_follow_the_skill_activation_boundary"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked --offline -p dshr-desktop installed_ptc_office_tools_use_the_original_step_sdk -- --ignored --test-threads=1.",
+    "cases": [
+      "The original PTC SDK omitted Office bindings before skill activation. The nested program verified that loading office-docx did not change its own current bindings. The next model step received the original SDK declarations for all three Office tools. The directly callable schema remained run_code, and an injected direct Office call was rejected.",
+      "The original program consumed the structured PDF, workbook and rendered-page results. It received the original binding error for an out-of-workspace source file.",
+      "The committed render subcall and the next-step ptc-mode user message contained identical image and text blocks. The next loopback model request received the image bytes as base64.",
+      "An actual PTC PowerShell subcall copied both Office outputs into the workspace after a once-only approval. The PDF signature was valid, copied bytes matched the original results, and bundled openpyxl read the recalculated formula value of 3.",
+      "Rebuilding the Rust Agent for the same PTC session cleared the prior in-memory activation. An explicit /office-docx invocation preserved the first step's original tool set, then exposed the bindings to the next step."
+    ]
+  },
+  "verificationLimits": [
+    "The Office worker and activation are scoped to a Rust turn. The test verifies saving temporary outputs within that turn. Retention across turns and visible GPUI/WebView2 Office result interactions remain open."
+  ]
+}

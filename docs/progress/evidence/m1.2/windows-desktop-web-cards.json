@@ -1,0 +1,44 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersions": {
+      "@deepseek-ai/dsh-client-ui-tool": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-web": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/toolviews/web-row.tsx",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/web-card-model.ts",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/components/ToolRow.tsx",
+      "@deepseek-ai/dsh-tool-web/src/fetch.ts",
+      "@deepseek-ai/dsh-tool-web/src/search.ts"
+    ]
+  },
+  "test": {
+    "names": [
+      "web_cards_follow_live_results_and_replay_from_original_metadata",
+      "web_cards_keep_unsafe_destinations_as_text_and_reject_malformed_metadata"
+    ],
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop web_cards -- --nocapture",
+    "passed": 2,
+    "checks": [
+      "Live and reopened v4 sessions project the same resolved fetch URL, HTTP status and truncation flag.",
+      "The native transcript preserves an open tool row as the result arrives and uses the default collapsed state on reopen.",
+      "Replayed search results retain the Markdown answer and source metadata.",
+      "Failed calls and older results without web metadata still retain their generic text output.",
+      "HTTP(S) URLs are actionable. Other schemes and URLs with embedded credentials stay plain text."
+    ]
+  },
+  "desktopRegression": {
+    "passed": 61,
+    "failed": 0,
+    "officialDesktopInstalled": true
+  },
+  "verificationLimits": [
+    "The focused tests exercise native transcript projection and link eligibility. Installed-window pointer interaction and visual comparison remain open.",
+    "Search coverage is for saved search results. Running new desktop web_search calls and their provider authentication remain open."
+  ]
+}

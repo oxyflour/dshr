@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.29",
+  "artifact": "target/m1-desktop-preview/job-wakes-0.1.29/dshr-desktop-preview-0.1.29-windows-x64.msi",
+  "sha256": "B589008C28F669685B22DBB749D4FA811533EF1D45B5EFEB8189AF7298F8F47C",
+  "productCode": "{F0BADC1F-86F3-9BC7-2298-DFE7E8D754F9}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": [
+    "../m1.2/windows-ptc-cross-turn-jobs.json",
+    "../m1.2/windows-job-completion-wakes.json"
+  ],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-bbf59f8b0c3f4e07a37b466805646835",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "043E076790932831048D1EBF5B7D38584BDB2CE8DA54CD111212D7919A06DD7B"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-906022d746374e008489e0e8d1b7dae7",
+    "from": "0.1.28",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "0056763DBEC6F5ADE0FBD76A8AFB86E573FEADD446244E60FAB15D798DD09C4A"
+  }
+}

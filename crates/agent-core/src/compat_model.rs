@@ -1,11 +1,12 @@
-use std::env;
 use std::io;
 use std::path::Path;
+use std::{collections::BTreeMap, env};
 
 use crate::model_retry::RequestFailure;
 use crate::{
     Cancellation, Model, ModelBlock, ModelDelta, ModelFinish, ModelInput, ModelOutput,
-    ModelRequestMetadata, ReasoningEffort, TextKind, TokenUsage, ToolCall, ToolUpdate,
+    ModelRequestMetadata, ReasoningEffort, SessionModel, TextKind, TokenUsage, ToolCall,
+    ToolUpdate,
 };
 use dshr_plugin_host::CompatModelWorker;
 use dshr_plugin_host::profile::ProfilePlan;
@@ -19,6 +20,129 @@ pub struct CompatRoute<'a> {
     credentials: Option<&'a Value>,
     account: Option<Value>,
     effort: Option<&'a str>,
+}
+
+pub struct DesktopCompatModels(ProfilePlan);
+
+#[derive(Deserialize)]
+pub struct DesktopModelGroup {
+    pub id: String,
+    pub name: String,
+    pub models: Vec<DesktopModelOption>,
+}
+
+#[derive(Deserialize)]
+pub struct DesktopModelOption {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub reasoning: Option<DesktopModelReasoning>,
+}
+
+#[derive(Deserialize)]
+pub struct DesktopModelReasoning {
+    pub efforts: Vec<DesktopModelEffort>,
+}
+
+#[derive(Deserialize)]
+pub struct DesktopModelEffort {
+    pub id: String,
+    pub name: String,
+}
+
+impl DesktopCompatModels {
+    pub fn load(home: &Path) -> io::Result<Self> {
+        let mut entries: Vec<_> = [
+            ("llm", "@deepseek-ai/dsh-llm"),
+            (
+                "llm-deepseek-account",
+                "@deepseek-ai/dsh-llm-deepseek-account",
+            ),
+            ("llm-pi-ai", "@deepseek-ai/dsh-llm-pi-ai"),
+            ("credentials", "@deepseek-ai/dsh-credentials-local"),
+            ("authorization", "@deepseek-ai/dsh-authorization"),
+            ("deepseek-account", "@deepseek-ai/dsh-deepseek-account"),
+        ]
+        .into_iter()
+        .map(|(id, name)| json!({"id": id, "name": name}))
+        .collect();
+        // The Desktop profile mounts the platform authorization flow on Windows and macOS.
+        entries[5]["config"] = json!({
+            "desktopPlatform": if cfg!(windows) { Some("win32") } else if cfg!(target_os = "macos") { Some("darwin") } else { None },
+        });
+        Ok(Self(ProfilePlan::desktop_builtins(home, entries)?))
+    }
+
+    pub fn route<'a>(&'a self, selection: &'a SessionModel) -> io::Result<Option<CompatRoute<'a>>> {
+        CompatRoute::for_selection(
+            &self.0,
+            &selection.provider,
+            &selection.model,
+            selection.reasoning_effort.as_deref(),
+        )
+    }
+
+    pub async fn catalog(
+        &self,
+        executable: &Path,
+        home: &Path,
+    ) -> io::Result<Vec<DesktopModelGroup>> {
+        let account_selection = SessionModel {
+            provider: "deepseek-account".into(),
+            model: String::new(),
+            reasoning_effort: None,
+        };
+        let account = self
+            .route(&account_selection)
+            .ok()
+            .flatten()
+            .filter(|route| route.account.is_some());
+        let profiles: BTreeMap<_, _> = self
+            .0
+            .enabled_config("llm-pi-ai", "@deepseek-ai/dsh-llm-pi-ai")
+            .ok()
+            .and_then(|pi| pi["providers"].as_object())
+            .into_iter()
+            .flatten()
+            .filter(|(id, config)| {
+                id.as_str() != "deepseek-official"
+                    && (id.as_str() != "deepseek-account" || account.is_none())
+                    && !has_expression(config)
+            })
+            .collect();
+        if account.is_none() && profiles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let inherited: BTreeMap<_, _> = profiles
+            .values()
+            .filter_map(|config| credential_ref(config).ok().flatten())
+            .filter_map(|name| env::var(name).ok().map(|value| (name, value)))
+            .collect();
+        let credentials = self
+            .0
+            .enabled_config("credentials", "@deepseek-ai/dsh-credentials-local")
+            .ok()
+            .filter(|config| !has_expression(config))
+            .map(credential_config);
+        let worker = CompatModelWorker::open_desktop(
+            executable,
+            home,
+            None,
+            json!({
+                "profile": account.as_ref().map(|route| route.config),
+                "account": account.and_then(|route| route.account),
+                "credentials": credentials,
+                "desktop": true,
+                "profiles": profiles,
+                "inherited": inherited,
+                "baseUrl": env::var("DEEPSEEK_BASE_URL").ok(),
+            }),
+        )
+        .await?;
+        let catalog = worker.catalog().await;
+        worker.close().await;
+        Ok(serde_json::from_value(catalog?)?)
+    }
 }
 
 impl<'a> CompatRoute<'a> {
@@ -35,11 +159,11 @@ impl<'a> CompatRoute<'a> {
         else {
             return Ok(None);
         };
-        let pi_config = entry("llm-pi-ai").and_then(|pi| pi["config"]["providers"].get(provider));
-        let account_route = provider == "deepseek-account"
-            && (entry("llm-deepseek-account").is_none_or(|adapter| adapter["disabled"] != true)
-                || pi_config.is_none());
-        if !account_route && pi_config.is_none() {
+        if provider != "deepseek-account"
+            && entry("llm-pi-ai")
+                .and_then(|pi| pi["config"]["providers"].get(provider))
+                .is_none()
+        {
             return Ok(None);
         }
         let default = plan.enabled_config(
@@ -61,6 +185,23 @@ impl<'a> CompatRoute<'a> {
                     })
             })
             .transpose()?;
+        Self::for_selection(plan, provider, model, effort)
+    }
+
+    fn for_selection(
+        plan: &'a ProfilePlan,
+        provider: &'a str,
+        model: &'a str,
+        effort: Option<&'a str>,
+    ) -> io::Result<Option<Self>> {
+        let entry = |id: &str| plan.entries.iter().rev().find(|entry| entry["id"] == id);
+        let pi_config = entry("llm-pi-ai").and_then(|pi| pi["config"]["providers"].get(provider));
+        let account_route = provider == "deepseek-account"
+            && (entry("llm-deepseek-account").is_none_or(|adapter| adapter["disabled"] != true)
+                || pi_config.is_none());
+        if !account_route && pi_config.is_none() {
+            return Ok(None);
+        }
         plan.enabled_config("llm", "@deepseek-ai/dsh-llm")?;
         let (config, credentials, account) = if account_route {
             let adapter = plan.enabled_config(
@@ -122,33 +263,59 @@ impl<'a> CompatRoute<'a> {
         home: Option<&Path>,
         effort: Option<ReasoningEffort>,
     ) -> io::Result<impl Model + use<>> {
-        let key = (self.account.is_none())
-            .then(|| self.config.get("apiKeyEnv"))
-            .flatten()
-            .map(|reference| {
-                reference
-                    .as_str()
-                    .filter(|name| !name.is_empty() && !name.contains(['\0', '=']))
-                    .ok_or_else(|| invalid("llm-pi-ai apiKeyEnv requires a credential name"))
-            })
-            .transpose()?
-            .and_then(env::var_os);
-        let credentials = self.credentials.map(|config| {
-            if config.is_null() {
-                json!({})
-            } else {
-                config.clone()
-            }
-        });
+        self.open_runtime(installation, home, false, effort)
+    }
+
+    pub fn open_desktop(
+        self,
+        executable: &Path,
+        home: &Path,
+        effort: Option<ReasoningEffort>,
+    ) -> io::Result<impl Model + use<>> {
+        self.open_runtime(executable, Some(home), true, effort)
+    }
+
+    fn open_runtime(
+        self,
+        engine: &Path,
+        home: Option<&Path>,
+        desktop: bool,
+        effort: Option<ReasoningEffort>,
+    ) -> io::Result<CompatModel> {
+        let key = if self.account.is_none() {
+            credential_ref(self.config)?.and_then(env::var_os)
+        } else {
+            None
+        };
+        let credentials = self.credentials.map(credential_config);
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let worker = runtime.block_on(CompatModelWorker::open(installation, home, key.as_deref(), json!({
+        let config = json!({
             "provider": self.provider, "model": self.model, "profile": self.config, "credentials": credentials,
-            "account": self.account,
-        })))?;
+            "account": self.account, "desktop": desktop,
+            "baseUrl": (desktop && self.account.is_some()).then(|| env::var("DEEPSEEK_BASE_URL").ok()).flatten(),
+        });
+        let worker = runtime.block_on(async {
+            if desktop {
+                CompatModelWorker::open_desktop(
+                    engine,
+                    home.ok_or_else(|| invalid("desktop model home is required"))?,
+                    key.as_deref(),
+                    config,
+                )
+                .await
+            } else {
+                CompatModelWorker::open(engine, home, key.as_deref(), config).await
+            }
+        })?;
         let info = runtime.block_on(worker.metadata());
         let result = info.and_then(|info| {
+            if info["unavailable"] == true {
+                return Err(invalid(
+                    "此模型当前不可用。请检查原版模型设置和账号登录状态。",
+                ));
+            }
             let context_window = info["contextWindow"]
                 .as_u64()
                 .filter(|value| *value > 0)
@@ -188,6 +355,26 @@ impl<'a> CompatRoute<'a> {
                 Err(error)
             }
         }
+    }
+}
+
+fn credential_ref(config: &Value) -> io::Result<Option<&str>> {
+    config
+        .get("apiKeyEnv")
+        .map(|reference| {
+            reference
+                .as_str()
+                .filter(|name| !name.is_empty() && !name.contains(['\0', '=']))
+                .ok_or_else(|| invalid("llm-pi-ai apiKeyEnv requires a credential name"))
+        })
+        .transpose()
+}
+
+fn credential_config(config: &Value) -> Value {
+    if config.is_null() {
+        json!({})
+    } else {
+        config.clone()
     }
 }
 
@@ -249,6 +436,7 @@ impl Model for CompatModel {
             "sessionId": input.session_header.and_then(|head| head["id"].as_str()),
             "reasoningEffort": self.metadata.reasoning_effort.as_deref(),
             "maxTokens": self.metadata.max_tokens,
+            "liveToolArguments": input.live_tool_arguments,
         });
         let response = self.runtime.block_on(async {
             let (send, mut deltas) = tokio::sync::mpsc::unbounded_channel();
@@ -279,33 +467,69 @@ impl Model for CompatModel {
 }
 
 #[derive(Deserialize)]
-struct Delta {
-    index: usize,
-    #[serde(rename = "type")]
-    kind: DeltaKind,
-    text: String,
-}
-
-impl Delta {
-    fn emit(self, emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>) -> io::Result<()> {
-        let kind = match self.kind {
-            DeltaKind::Text => TextKind::Text,
-            DeltaKind::Reasoning => TextKind::Reasoning,
-        };
-        emit(ModelDelta {
-            index: self.index,
-            kind,
-            text: &self.text,
-        })
-    }
+#[serde(tag = "type", rename_all = "kebab-case")]
+enum Delta {
+    TextDelta {
+        index: usize,
+        text: String,
+    },
+    ReasoningDelta {
+        index: usize,
+        text: String,
+    },
+    ToolCallDelta {
+        index: usize,
+        id: String,
+        name: Option<String>,
+        #[serde(rename = "argumentsDelta")]
+        arguments_delta: String,
+    },
+    BlockEnd {
+        index: usize,
+        block: LiveToolCall,
+    },
 }
 
 #[derive(Deserialize)]
-enum DeltaKind {
-    #[serde(rename = "text-delta")]
-    Text,
-    #[serde(rename = "reasoning-delta")]
-    Reasoning,
+struct LiveToolCall {
+    id: String,
+    name: String,
+    arguments: String,
+}
+
+impl Delta {
+    fn emit(&self, emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>) -> io::Result<()> {
+        use crate::ToolArguments;
+        emit(match self {
+            Self::TextDelta { index, text } => ModelDelta::Text {
+                index: *index,
+                kind: TextKind::Text,
+                text,
+            },
+            Self::ReasoningDelta { index, text } => ModelDelta::Text {
+                index: *index,
+                kind: TextKind::Reasoning,
+                text,
+            },
+            Self::ToolCallDelta {
+                index,
+                id,
+                name,
+                arguments_delta,
+            } => ModelDelta::ToolCall {
+                index: *index,
+                id,
+                name: name.as_deref(),
+                arguments: ToolArguments::Fragment(arguments_delta),
+            },
+            Self::BlockEnd { index, block } => ModelDelta::ToolCall {
+                index: *index,
+                id: &block.id,
+                name: Some(&block.name),
+                arguments: ToolArguments::Complete(&block.arguments),
+            },
+        })
+    }
 }
 
 #[derive(Deserialize)]

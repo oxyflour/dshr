@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64, Microsoft Windows NT 10.0.26200.0",
+  "tasks": ["M1.2", "M1.4"],
+  "requirements": ["D-01", "D-03"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "desktopSha256": "96062A66A78BAA8A4E8DDBF16F21057F9719043C37C8DE8C05D04FA062D3029A",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/rows/Rows.tsx:654-674",
+      "@deepseek-ai/dsh-api-session-controller/src/client/sessions/session.ts:52-61,516-567,720",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnNavigator.tsx:49-77,110-176,227-286",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/ChatView.tsx:88-98,215-240"
+    ]
+  },
+  "native": {
+    "previewVersion": "0.1.68",
+    "stagedMsiDesktopSha256": "8187C5F41BE2224F74D404F8134A80B0ECBD8AB01C153A54776934C5FB0CD14F",
+    "renderProbeDesktopSha256": "DE85CD777CA7AA99CA22936B61D536ECBB809B817D9BC8970F412E0C987509AD"
+  },
+  "fixture": {
+    "sessionId": "desktop-history-benchmark",
+    "turns": 1000,
+    "events": 6000,
+    "encoding": "zstd",
+    "eventSha256": "413be472ea4f11f58fd8152239390d3b109191bb7ce70ad3ecbb3e3a1b3c6de3",
+    "storedSha256": "a54f8aa286dbf99e01d92db1c92ab8433bb28fcaafe2a95ed8101575562edf86"
+  },
+  "render": {
+    "warmAlternatingPairs": 3,
+    "otherOfficialProcessesAtStart": 5,
+    "allEightLaunchesExitedWithCodeZero": true,
+    "firstLaunchNewestFrameMs": { "native": 680, "official": 6025 },
+    "medianMs": {
+      "startToNewestFrame": { "native": 686, "official": 5684 },
+      "jumpToOldest": { "native": 3, "official": 2437 },
+      "returnToNewest": { "native": 2, "official": 616 }
+    },
+    "nativeSignal": "GPUI paint callback confirms the expected text row intersects the transcript clip. The probe invokes the ordinary turn-jump and return handlers on the next frame.",
+    "officialSignal": "A matching DOM row intersects the transcript viewport after two requestAnimationFrame callbacks. The probe uses the original sidebar and navigation controls and checks on each launch that the first row is unmounted before the page request.",
+    "scope": "The synthetic session is restored by DSHR and selected through the official workspace sidebar. The two visible-row signals have different frame and polling overhead. These durations describe the tested flows and do not isolate renderer throughput.",
+    "raw": "target/m1-desktop-preview/turn-navigation-0.1.68/desktop-render-benchmark-settled.json"
+  },
+  "memory": {
+    "metric": "Sum of Win32_Process working-set bytes for the benchmark process tree, sampled no earlier than 750 ms after returning to the latest reply.",
+    "warmNativeSamples": [
+      { "processes": 3, "workingSetBytes": 428244992 },
+      { "processes": 1, "workingSetBytes": 77357056 },
+      { "processes": 1, "workingSetBytes": 77664256 }
+    ],
+    "warmOfficialSamples": [
+      { "processes": 7, "workingSetBytes": 1549877248 },
+      { "processes": 7, "workingSetBytes": 1557311488 },
+      { "processes": 7, "workingSetBytes": 1555410944 }
+    ],
+    "scope": "The snapshot includes shared pages. Native process counts changed across launches. Peak and steady-state private memory were not measured."
+  },
+  "packagedNativePointer": {
+    "input": "Wheel and button messages sent to the HWND of the isolated staged MSI executable only. PrintWindow captured the resulting window.",
+    "cases": [
+      "On open the transcript shows turn 1000 and highlights it in the navigator.",
+      "Wheel scrolling the navigator makes turn 1 available. Clicking it brings the first user question and reply into view and highlights turn 1.",
+      "Clicking Back to bottom shows the latest question and reply, highlights turn 1000, and removes the return control."
+    ],
+    "exitCode": 0,
+    "nativeCapturePixels": [2284, 1520],
+    "officialCaptureCssPixels": [1600, 1000],
+    "nativeLatest": "target/m1-desktop-preview/turn-navigation-0.1.68/packaged-pointer-617c4a218d8047e4ac776fd80c5021c7/latest.png",
+    "nativeOldest": "target/m1-desktop-preview/turn-navigation-0.1.68/packaged-pointer-617c4a218d8047e4ac776fd80c5021c7/jumped.png",
+    "nativeReturned": "target/m1-desktop-preview/turn-navigation-0.1.68/packaged-pointer-617c4a218d8047e4ac776fd80c5021c7/returned.png",
+    "officialReturned": "target/m1-desktop-preview/turn-navigation-0.1.68/fixture-327e92a23a104598897f1964e5e83a8b/official-latest.png"
+  },
+  "visualObservations": [
+    "The same workspace and newest prompt and reply are visible on both surfaces after the return action.",
+    "The original view uses short rail marks and a tab strip below the workspace name. The preview uses numbered rail buttons and a session action header.",
+    "The original transcript shows completion time and message actions in the conversation. The preview exposes the feedback buttons below the reply. The captures have different display scales, so dimensions were not compared."
+  ],
+  "reproduction": {
+    "build": "Build the locked release dshr-desktop binary with --features render-probe. Use a normal staged preview CLI for fixture verification.",
+    "measure": "Run tools/m1.4/desktop-startup-benchmark.ps1 with -MeasureRender -Samples 3 -Turns 1000 and the executable and report arguments. The script creates its own data directories and uses Node and loopback CDP for the original renderer.",
+    "pointer": "Start the staged desktop binary with DSHR_DESKTOP_HOME and DSH_HOME set to a scratch profile containing a copy of the generated native sessions directory. In the test window, scroll the right navigator to the top, click 1, then click the return control."
+  },
+  "regression": {
+    "desktopDefaultTestsPassed": 35,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "probeJavaScriptSyntaxChecked": true,
+    "benchmarkPowerShellSyntaxChecked": true
+  }
+}

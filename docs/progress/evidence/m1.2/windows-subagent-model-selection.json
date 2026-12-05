@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-tool-subagent": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-subagent-spawn-in-process": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-settings-subagent": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-llm-deepseek-api-key": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-tool-subagent/src/index.ts",
+      "@deepseek-ai/dsh-tool-subagent/src/list-models.ts",
+      "@deepseek-ai/dsh-tool-subagent/src/model-selection.ts",
+      "@deepseek-ai/dsh-tool-subagent/src/model-selection-settings.ts",
+      "@deepseek-ai/dsh-tool-subagent/src/model-selection-state.ts",
+      "@deepseek-ai/dsh-subagent/src/child-agent.ts",
+      "@deepseek-ai/dsh-subagent/src/descriptor.ts"
+    ]
+  },
+  "integration": {
+    "test": "installed_scoped_subagent_model_selection_follows_the_durable_policy",
+    "originalNamespace": "subagent-model-selection-settings",
+    "preset": "standard",
+    "provider": "deepseek-official",
+    "modelFixture": "managed DeepSeek API Key API with loopback SSE responses",
+    "discoveryListedAuthorizedProvidersModelsAndReasoningEfforts": true,
+    "originalSettingsMutationEnabledProOnly": true,
+    "unauthorizedAndIncompleteToolCallsDidNotCreateChildren": true,
+    "absenceOfPolicyAllowedOnlyExplicitParentRoute": true,
+    "implicitSpawnInheritedParentOffEffort": true,
+    "explicitSameRouteWithoutEffortUsedAdapterHighDefault": true,
+    "defaultEffortWasOmittedFromDescriptorAndMarkedInRequest": true,
+    "explicitProRouteUsedLowEffortAndReturnedResults": true,
+    "policyCommittedBeforeFirstRequestAndInheritedBySpawn": true,
+    "settingsToggleDidNotRewriteExistingPolicyOrOptInStartedSession": true,
+    "originalPanelResumedTheSameProChildAtLowEffort": true,
+    "offlineRegressionTestsPassed": 26,
+    "lockedDesktopRegressionTestsPassed": 28
+  },
+  "catalogRegression": {
+    "test": "installed_delegation_tools_follow_the_official_profile_and_create_rust_children",
+    "observedBeforeFixInParallelRun": "subagent/not-found immediately after the corresponding catalog delta",
+    "rootCatalogOpenPassedInParallelAfterFix": true
+  },
+  "remainingCoverage": [
+    "new session Agent preset selection and complete preset composition",
+    "other providers and dynamic remote model catalog parity",
+    "installed GUI comparison and updated MSI"
+  ]
+}

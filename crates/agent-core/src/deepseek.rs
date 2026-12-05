@@ -24,7 +24,7 @@ use crate::{
     SummaryInput, ToolDefinition, ToolUpdate, invalid,
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReasoningEffort {
     Off,
     Low,
@@ -95,8 +95,14 @@ impl DeepSeekRequestOptions {
 }
 
 impl DeepSeekModel {
+    pub const PROVIDER: &str = "deepseek-official";
     pub const DEFAULT_MODEL: &str = "deepseek-flash";
+    pub const INTERACTIVE_DEFAULT_EFFORT: ReasoningEffort = ReasoningEffort::High;
     pub const DEFAULT_BASE_URL: &str = "https://api.deepseek.com/anthropic";
+    pub const BUILTIN_MODELS: [(&str, &str); 2] = [
+        (Self::DEFAULT_MODEL, "DeepSeek-V4.1-Flash"),
+        ("deepseek-v4-pro", "DeepSeek-V4-Pro"),
+    ];
 
     /// Check the destination before a compatibility worker sends a model request.
     pub fn validate_base_url(base_url: &str) -> io::Result<()> {
@@ -158,6 +164,7 @@ impl<'a> Dispatch<'a> {
     fn run(
         self,
         model: &str,
+        live_tool_arguments: bool,
         cancel: &Cancellation,
         emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
         mut build: impl FnMut(Option<Upload<'a>>) -> io::Result<PreparedRequest>,
@@ -208,7 +215,7 @@ impl<'a> Dispatch<'a> {
         if let Some((delivery, receipt)) = self.delivery {
             *receipt = Some(delivery.receipt());
         }
-        let mut stream = sse::MessagesStream::default();
+        let mut stream = sse::MessagesStream::new(live_tool_arguments);
         loop {
             let bytes = crate::measure_phase!(response_read, response.chunk())?;
             if bytes.is_empty() {
@@ -252,7 +259,7 @@ fn prepare_delivery<'a>(
 
 impl Model for DeepSeekModel {
     fn provider(&self) -> &str {
-        "deepseek-official"
+        Self::PROVIDER
     }
 
     fn name(&self) -> &str {
@@ -315,20 +322,26 @@ impl Model for DeepSeekModel {
             files: self.files.as_ref(),
             delivery: prepare_delivery(&mut self.session_upload, input, cancellation)?,
         };
-        transport.run(&self.model, cancellation, emit, |upload| {
-            messages::request(
-                input,
-                &self.model,
-                self.effort,
-                self.request,
-                RequestImages {
-                    images: &mut self.images,
-                    upload,
-                },
-                None,
-                cancellation,
-            )
-        })
+        transport.run(
+            &self.model,
+            input.live_tool_arguments,
+            cancellation,
+            emit,
+            |upload| {
+                messages::request(
+                    input,
+                    &self.model,
+                    self.effort,
+                    self.request,
+                    RequestImages {
+                        images: &mut self.images,
+                        upload,
+                    },
+                    None,
+                    cancellation,
+                )
+            },
+        )
     }
 
     fn take_session_delivery_receipt(&mut self) -> Option<Value> {
@@ -339,6 +352,7 @@ impl Model for DeepSeekModel {
         &mut self,
         session: &Session,
         tools: &[&ToolDefinition],
+        live_tool_arguments: bool,
         cancellation: &Cancellation,
         emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
     ) -> io::Result<ModelOutput> {
@@ -347,6 +361,7 @@ impl Model for DeepSeekModel {
             workspace: session.workspace(),
             tools,
             session_header: Some(session.header()),
+            live_tool_arguments,
         };
         let transport = Dispatch {
             client: &self.client,
@@ -354,20 +369,26 @@ impl Model for DeepSeekModel {
             files: self.files.as_ref(),
             delivery: prepare_delivery(&mut self.session_upload, input, cancellation)?,
         };
-        transport.run(&self.model, cancellation, emit, |upload| {
-            messages::request(
-                input,
-                &self.model,
-                self.effort,
-                self.request,
-                RequestImages {
-                    images: &mut self.images,
-                    upload,
-                },
-                Some((session, &mut self.prefix)),
-                cancellation,
-            )
-        })
+        transport.run(
+            &self.model,
+            live_tool_arguments,
+            cancellation,
+            emit,
+            |upload| {
+                messages::request(
+                    input,
+                    &self.model,
+                    self.effort,
+                    self.request,
+                    RequestImages {
+                        images: &mut self.images,
+                        upload,
+                    },
+                    Some((session, &mut self.prefix)),
+                    cancellation,
+                )
+            },
+        )
     }
 
     fn summarize(
@@ -400,7 +421,7 @@ impl Model for DeepSeekModel {
             files: self.files.as_ref(),
             delivery: prepare_delivery(&mut self.session_upload, input.conversation, cancellation)?,
         };
-        transport.run(model, cancellation, emit, |upload| {
+        transport.run(model, false, cancellation, emit, |upload| {
             messages::summary(
                 input,
                 effort,

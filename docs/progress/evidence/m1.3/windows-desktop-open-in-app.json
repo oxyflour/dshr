@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:70-85",
+      "@deepseek-ai/dsh-host-open-in-app/src/index.ts:138-310",
+      "@deepseek-ai/dsh-host-open-in-app/src/catalog.ts:182-243",
+      "@deepseek-ai/dsh-host-open-in-app/src/resolver.ts:686-760",
+      "@deepseek-ai/dsh-client-ui-open-in-app/src/client/index.ts:73-116",
+      "@deepseek-ai/dsh-client-ui-open-in-app/src/client/session-open-with.ts:22-51",
+      "@deepseek-ai/dsh-client-ui-open-in-app/src/client/OpenInAppAction.tsx:42-58",
+      "@deepseek-ai/dsh-client-ui-open-in-app/src/client/controller.ts:21-116"
+    ]
+  },
+  "verification": {
+    "installedTestsPassed": [
+      "installed_workspace_open_uses_the_official_app_catalog_and_launcher",
+      "installed_session_export_reads_fresh_logs_without_reopening"
+    ],
+    "desktopUnitTestsPassed": 33,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "cases": [
+      "The stock Settings Host published Explorer through its original authenticated app catalog. A request without a login cookie returned 401. An unknown app and a nonexistent directory were rejected.",
+      "The native profile projection reported the stock Host plugin enabled. After disabling the stock row, the original route was absent and the native profile projection reported it disabled.",
+      "The original package was loaded with isolated discovery and process-launch adapters. The catalog returned Explorer and VS Code in order. VS Code resolved to the fixture executable and the launcher received the selected Chinese workspace path containing an ampersand as exactly one unchanged argument.",
+      "The native app choice persists in the DSHR data directory. The chooser falls back to the first installed app when its preference is unavailable and retains the stored preference. The compatibility window keeps the original browser preference."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked -p dshr-desktop --bin dshr-desktop installed_workspace_open_uses_the_official_app_catalog_and_launcher -- --ignored --nocapture."
+  },
+  "pending": [
+    "Installed GPUI title-bar, keyboard and context-menu interaction and visual inspection.",
+    "Visible opening of a system application. The deterministic process adapter records the executable and arguments."
+  ]
+}

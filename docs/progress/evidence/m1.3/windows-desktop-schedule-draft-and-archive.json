@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": [
+    "M1.2",
+    "M1.3"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/index.ts:218-239",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/TaskManagerPage.tsx:202-218",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/task-manager-locales.ts:171-176",
+      "@deepseek-ai/dsh-client-ui-workspace/src/client/navigation.ts:337-374",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/facade.ts:313-327",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/runtime.ts:216-223",
+      "@deepseek-ai/dsh-schedule/src/index.ts:154-158,319-341,744-760",
+      "@deepseek-ai/dsh-workspace/src/index.ts:382-404,504-514"
+    ]
+  },
+  "build": {
+    "kind": "Local Windows debug executable",
+    "sha256": "B346347C94F1E88FC5F9F6D7E97EEFFD5E677F6A7EA7BC88329A49B4776A2ED9"
+  },
+  "fixture": "target/m1-desktop-preview/schedule-draft-archive-standard-028b25d70a914073a4e80d815dd04fa9",
+  "creation": {
+    "originalButtons": [
+      "新建",
+      "在会话中创建"
+    ],
+    "fromSession": "schedule-standard",
+    "toSession": "eefd4bc2-7e66-4180-9998-93ec15440bd0",
+    "keptWorkspace": true,
+    "priorLogHashUnchangedBeforeSend": true,
+    "newLogExistsOnlyAfterSend": true,
+    "submittedText": "请根据需求创建一个自动化任务。Draft marker\n\n请根据需求创建一个自动化任务。",
+    "readyTaskId": "schedule-d2e15ac9-d26e-4a82-a35a-e309b4c47582",
+    "readyTaskTarget": {
+      "kind": "session",
+      "sessionId": "eefd4bc2-7e66-4180-9998-93ec15440bd0"
+    },
+    "artifacts": [
+      "original-manager-before-draft.png",
+      "original-create-menu.png",
+      "native-draft-from-primary.png",
+      "native-draft-from-menu.png",
+      "native-draft-submitted.png",
+      "draft-evidence.json"
+    ]
+  },
+  "archive": {
+    "entry": "Original selected-session workspace/archiveSession endpoint in WebView2, after restarting and selecting the original session in GPUI.",
+    "firstAttempt": {
+      "code": "workspace/session-active",
+      "message": "会话仍有正在进行的工作。",
+      "details": {
+        "sessionId": "schedule-standard",
+        "activity": [
+          {
+            "kind": "schedule",
+            "items": [
+              {
+                "id": "schedule-e04b2b81-76bc-449d-858b-26c2d0c2ed57",
+                "label": "Standard fixed schedule"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "archivedSessionIds": [
+      "schedule-standard"
+    ],
+    "removed": "schedule-e04b2b81-76bc-449d-858b-26c2d0c2ed57",
+    "remaining": [
+      {
+        "id": "schedule-d2e15ac9-d26e-4a82-a35a-e309b4c47582",
+        "target": "session",
+        "sessionId": "eefd4bc2-7e66-4180-9998-93ec15440bd0",
+        "status": "active"
+      },
+      {
+        "id": "schedule-fda4bb34-b3dc-40b2-be71-fa3f77f0c1c0",
+        "target": "new_once",
+        "sessionId": "session-12fb0dfa-1b1b-491e-8402-35f997e3d344",
+        "status": "active"
+      },
+      {
+        "id": "schedule-353791df-2fff-4c76-b01b-6550ab8a39e6",
+        "target": "session",
+        "sessionId": "schedule-standard",
+        "status": "paused"
+      }
+    ],
+    "durableNativeAndOriginalStateChecked": true,
+    "artifacts": [
+      "archive-evidence.json",
+      "native-after-archive.png",
+      "profile/workspace-session-state.json",
+      "profile/official-desktop/storages/schedule.json"
+    ]
+  },
+  "tests": {
+    "command": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "core": 15,
+    "dispatch": 8,
+    "desktop": 39
+  }
+}

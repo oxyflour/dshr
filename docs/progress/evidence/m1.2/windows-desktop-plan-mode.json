@@ -1,0 +1,43 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersions": {
+      "@deepseek-ai/dsh-plan-mode": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-plan": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-user-questions": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-user-questions": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-plan-mode/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-plan/src/client/index.ts",
+      "@deepseek-ai/dsh-client-ui-user-questions/src/client/PlanReviewPanel.tsx",
+      "@deepseek-ai/dsh-api-gateway/src/index.ts",
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml"
+    ]
+  },
+  "integration": {
+    "test": "installed_plan_command_reviews_and_updates_the_next_model_step",
+    "standardDescriptorAndInputMatchOriginal": true,
+    "minimalDoesNotExposePlan": true,
+    "foreignSessionAndUnauthenticatedAnswerRejected": true,
+    "offRejectsFileAndLeavesReceiptReusable": true,
+    "fileAndTextAdmittedTogetherInOriginalOrder": true,
+    "reviewUsesOriginalUserQuestionsWaterfall": true,
+    "keepPlanningFeedbackReachesModel": true,
+    "approvedToolResultPrecedesModeChange": true,
+    "nextModelRequestOmitsPlanGuidanceAndRetainsTool": true,
+    "originalPlanProjectionReadsCommittedState": true
+  },
+  "coreRegression": "dismissed_plan_review_leaves_the_user_selection_for_the_next_request",
+  "desktopTestsPassed": 39,
+  "coreAndSessionLogTestsPassed": 24,
+  "verificationLimits": [
+    "The installed Desktop gateway and its event protocol were exercised with a local DeepSeek-compatible fixture endpoint.",
+    "Plan review dismissal and deferred selection were exercised through the Core notification interface.",
+    "Installed GPUI interaction, visual comparison, original sidebar preview, and hot reload during a review remain open."
+  ]
+}

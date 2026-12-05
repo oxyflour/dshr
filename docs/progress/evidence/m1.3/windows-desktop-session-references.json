@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": [
+    "M1.2",
+    "M1.3"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-session-reference/src/uri.ts:8-102",
+      "@deepseek-ai/dsh-session-reference/src/index.ts:128-217,246-454",
+      "@deepseek-ai/dsh-session-reference/src/projection.ts:37-179",
+      "@deepseek-ai/dsh-session-reference/src/spill.ts:7-80",
+      "@deepseek-ai/dsh-client-ui-reference/src/client/index.ts:74-175,265-293",
+      "@deepseek-ai/dsh-subagent/src/projection.ts:140-179"
+    ]
+  },
+  "native": {
+    "build": "Windows debug executable",
+    "sha256": "ACB0F4C4EF8075785D332BB8D6FC7C0DCF68D755B7CECDF5A510E041658DDD76",
+    "fixture": "target/m1-session-reference-final",
+    "target": "reference-target",
+    "source": "reference-needle-source",
+    "crossWorkspace": true,
+    "directText": "Refer to @reference-needle-source for background",
+    "userSeq": 9,
+    "contextSeq": 10,
+    "sourceCut": 6,
+    "sourceProjectionContains": [
+      "SOURCE_USER_REFERENCE_MARKER",
+      "SOURCE_ASSISTANT_REFERENCE_MARKER"
+    ],
+    "citationRenderedBeforeAndAfterRestart": true,
+    "screenshots": {
+      "root.png": "8103C5EAFF6ADCA6A97D8600E8B5FD1B360EBE1893C44E6A7EAA5C33368E45E1",
+      "picked.png": "87D7DE8ECBF8409CC2556194254CB2F9919ED990182FD110D324633833343E1C",
+      "transcript.png": "9B4BE8228A1E751DB441CA29566B19F55D481F506ABD198B9531C1E5955CDF52",
+      "reopened.png": "87ACA6E1A43D0612112EFF6B734DACFC30C38AE118635D02E5E41C187E26F1BF"
+    }
+  },
+  "regression": {
+    "command": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "core": 15,
+    "dispatch": 8,
+    "desktop": 45,
+    "installedResolverTest": "installed_reference_admission_uses_original_snapshot",
+    "testSetup": "Set DSHR_DESKTOP_DSH to the locked executable and run cargo test --locked --offline -p dshr-agent-core --lib --target-dir target/m1-core-check installed_reference_admission_uses_original_snapshot -- --ignored --nocapture.",
+    "installedCases": [
+      "Run the locked session reference resolver with Rust persistence, then observe the context from ModelInput.",
+      "Verify same message de-duplication, self-reference rejection, missing source rejection, and the maximum of three distinct sources.",
+      "Verify escaped Unicode labels and tag-safe retained source text.",
+      "Use segmented callbacks to save a restorable full projection larger than 8 MiB.",
+      "Resolve a saved child by its descriptor label and capture its visible user and assistant messages."
+    ]
+  },
+  "pending": [
+    "Drive child selection and reference sending in the installed Windows GUI.",
+    "Verify in-draft reference-chip interaction, compatibility-window submission and plugin lifecycle."
+  ]
+}

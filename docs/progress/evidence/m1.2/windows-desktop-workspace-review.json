@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:381-390",
+      "@deepseek-ai/dsh-workspace-changes/src/index.ts:95-188",
+      "@deepseek-ai/dsh-workspace-changes/src/recorder.ts:127-185,202-248,300-365",
+      "@deepseek-ai/dsh-workspace-changes/src/git.ts:127-170",
+      "@deepseek-ai/dsh-client-connection/src/index.ts:146-160",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/present-open.ts:130-186",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/review-definition.ts:37-48",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/review-store.ts:51-73",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/ReviewTab.tsx:112-157",
+      "@deepseek-ai/dsh-client-ui-deliverables/src/client/FileDiff.tsx:221-247"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_workspace_review_replays_original_git_and_file_captures",
+      "installed_workspace_files_follow_the_selected_workspace",
+      "installed_present_delivers_current_files_to_the_original_closing_card",
+      "installed_ptc_present_delivers_via_the_original_sdk_and_closing_card"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to a local Chrome executable. Run cargo test --locked --offline -p dshr-desktop installed_workspace_review_replays_original_git_and_file_captures -- --ignored --test-threads=1.",
+    "cases": [
+      "A standard Rust Core turn executed read, edit and write using a private Git fixture. The installed original recorder captured a tracked edit, a file written outside the standard file tools during the turn, and a Git-ignored file. An untracked file that existed before the turn was excluded. The real Git index bytes matched before and after the recorded turn.",
+      "The recorder produced different before and after snapshot IDs. DSHR published its original summary and all three text comparisons in a local archive and committed the associated workspace/changes event in the same session.",
+      "The already-running original Host served the new review. After restarting the Host, its original HTTP routes served the same three files and exact line hunks. Another session ID and an invalid file index returned 404.",
+      "A headless Chrome instance opened the same original sidebar resource the GPUI row requests. The page started in side-by-side view, switched to unified and back, enabled wrapping, selected the Git-ignored file and opened it using the original preview control."
+    ]
+  },
+  "verificationLimits": [
+    "DSHR eagerly archives the original per-file comparisons for replay. The time and disk cost have not been measured against the reference Desktop.",
+    "The fixture exercised a Git repository in standard mode. A non-Git workspace, ignored files written by PTC child tools, and Windows external open or reveal still need verification. PTC child tools do not yet forward pre-write file capture.",
+    "The native transcript entry emits the sidebar resource request exercised by the browser fixture. The test did not click the entry in a visible GPUI window."
+  ]
+}

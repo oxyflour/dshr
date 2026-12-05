@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.1", "M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/keymap.ts:52-55,177-206,249-279"
+    ]
+  },
+  "nativeInputSources": [
+    "gpui 0.2.2 src/platform/windows/events.rs:372-406,629-690",
+    "rok-ui 0.9.2 src/components/input/ime.rs:34-94"
+  ],
+  "syntheticComposition": {
+    "test": "conversation::composer_references::tests::marked_input_preserves_reference_and_defers_submission",
+    "command": "cargo test --locked --offline -p dshr-desktop --bin dshr-desktop --target-dir target/m1-core-check marked_input_preserves_reference_and_defers_submission -- --ignored --nocapture",
+    "window": "Hidden GPUI window running the regular Conversation and Rok UI input handler",
+    "checks": [
+      "Provisional @ni before a selected session reference does not trigger reference selection or submit on Enter and accelerated Enter.",
+      "Cancel clears the marked text and restores the prior serialized draft.",
+      "Commit inserts 你好 beside the reference following a supplementary Unicode character and retains the original session URI.",
+      "Expanding a selection from inside the label still serializes the complete original mention."
+    ]
+  },
+  "physicalInputAttempt": {
+    "fixture": "target/m1-ime-reference",
+    "windowsInputProfile": "Microsoft Pinyin (0804)",
+    "desktopPreview": "0.1.74",
+    "matchesMsiDesktopPayloadSha256": "D44415F1E54C1A3A440E1F8FCE3644CB10A4767A358A2B006B0D64475A5F495F",
+    "result": "The computer-use helper found the isolated window, but foreground activation was refused twice by Windows (GetCursorPos, 0x80070005). System candidate selection and the system clipboard round trip remain pending."
+  },
+  "regressions": {
+    "defaultPassed": 72,
+    "lockedReferenceTestsPassed": 2,
+    "lockedPluginGraph": {
+      "test": "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "result": "The effective Windows Host, client and bundle rows matched the locked reference inventory after accounting for the DSHR bridge.",
+      "inventory": "../m1.1/windows-desktop-effective-plugins.json",
+      "hostRows": 205,
+      "clientRows": 77,
+      "bundleRows": 24
+    }
+  }
+}

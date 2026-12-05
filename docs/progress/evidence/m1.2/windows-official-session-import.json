@@ -1,0 +1,52 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-session-persistence-jsonl/src/index.ts",
+      "@deepseek-ai/dsh-session-persistence-jsonl/src/format.ts",
+      "@deepseek-ai/dsh-session-persistence-jsonl/src/storage.ts",
+      "@deepseek-ai/dsh-attachment-local/src/index.ts",
+      "@deepseek-ai/dsh-attachment-local/src/file-store.ts",
+      "@deepseek-ai/dsh-attachment-local/src/store.ts",
+      "@deepseek-ai/dsh-app-boot/src/profile.ts"
+    ]
+  },
+  "fixture": {
+    "generator": "tools/m1.2/seed-official-session-import.mjs",
+    "runtime": "locked Desktop executable with ELECTRON_RUN_AS_NODE=1",
+    "encoding": "session.v4.jsonl.zstd",
+    "session": "official-import-example",
+    "child": "official-import-child",
+    "file": { "name": "original-notes.txt", "bytes": 29, "sha256": "ddd4980fde06011ec4e470c7dcc439ac430a606170daec9fcb35a4b3e785f8c4" },
+    "image": { "name": "original-image.png", "bytes": 2378, "width": 360, "height": 240, "sha256": "485163bc2b7c1619dd11b5fe21a2555e2b57535424a336124b402a37a515b39a" }
+  },
+  "desktop": {
+    "confirmedOnlyTheSelectedWorkspaceSession": true,
+    "nativeAndOfficialWindowsDisplayedCopiedTextAndAttachments": true,
+    "officialComposerAppendedToTheRustSession": true,
+    "nativeWindowReceivedTheSameReply": true,
+    "nativeReopenRestoredHistoryAttachmentsAndReply": true,
+    "cliRestoredChildParentLink": true,
+    "sourceFilesHashedBeforeAndAfter": 5,
+    "sourcePathsAndHashesUnchanged": true,
+    "sourceParentEventCount": 5,
+    "copiedParentEventCountAfterContinuation": 13
+  },
+  "regression": {
+    "command": "cargo test --offline --locked -p dshr-agent-core imports_session_and_subagent_images_and_files_without_touching_source",
+    "plainJsonlToZstandard": true,
+    "rebuiltFileAliasOnlyInDestination": true,
+    "exactReimportIsANoOp": true,
+    "differentHistoryReturnsAConflict": true,
+    "digestMismatchStopsLogPublication": true,
+    "nestedDestinationRejected": true,
+    "offlineTestsPassed": 26,
+    "lockedDesktopTestsPassed": 18
+  }
+}

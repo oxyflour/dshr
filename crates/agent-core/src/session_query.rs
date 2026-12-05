@@ -24,11 +24,16 @@ pub struct SessionQuery {
     root: PathBuf,
     store: SessionPersistence,
     config: Value,
-    installation: Option<PathBuf>,
+    installation: Option<QueryInstallation>,
     original_persistence: bool,
     native: bool,
     backend: QueryBackend,
     original: Option<OriginalQuery>,
+}
+
+enum QueryInstallation {
+    Unpacked(PathBuf),
+    Desktop(PathBuf),
 }
 
 struct OriginalQuery {
@@ -51,6 +56,34 @@ impl SessionQuery {
         config: Value,
         backend: QueryBackend,
     ) -> io::Result<Self> {
+        Self::with_installation(
+            persistence,
+            installation.map(|path| QueryInstallation::Unpacked(path.to_owned())),
+            config,
+            backend,
+        )
+    }
+
+    /// Use the SQLite plugin in the installed Desktop bundle with Rust persistence.
+    pub fn open_desktop(root: PathBuf, executable: &Path, config: Value) -> io::Result<Self> {
+        Self::with_installation(
+            PersistenceConfig {
+                root,
+                engine: PersistenceSelection::Rust,
+                default_encoding: Encoding::Zstandard,
+            },
+            Some(QueryInstallation::Desktop(executable.to_owned())),
+            config,
+            QueryBackend::Dsh,
+        )
+    }
+
+    fn with_installation(
+        persistence: PersistenceConfig,
+        installation: Option<QueryInstallation>,
+        config: Value,
+        backend: QueryBackend,
+    ) -> io::Result<Self> {
         let original_persistence = matches!(persistence.engine, PersistenceSelection::Dsh { .. });
         let native = backend != QueryBackend::Dsh
             && !original_persistence
@@ -61,8 +94,10 @@ impl SessionQuery {
             ));
         }
         let installation = match persistence.engine {
-            PersistenceSelection::Rust => installation.map(Path::to_path_buf),
-            PersistenceSelection::Dsh { installation } => Some(installation),
+            PersistenceSelection::Rust => installation,
+            PersistenceSelection::Dsh { installation } => {
+                Some(QueryInstallation::Unpacked(installation))
+            }
         };
         let root = std::path::absolute(&persistence.root)?;
         let mut session = Self {
@@ -89,7 +124,7 @@ impl SessionQuery {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let installation = self.installation.as_deref().ok_or_else(|| {
+        let installation = self.installation.as_ref().ok_or_else(|| {
             invalid("original session queries require --dsh-install or profile dshInstall")
         })?;
         let original_root = if self.original_persistence {
@@ -103,17 +138,33 @@ impl SessionQuery {
         };
         let query = crate::measure_phase!(
             query_original_open,
-            runtime.block_on(UpstreamSessionQuery::open(
-                installation,
-                self.config.clone(),
-                original_root,
-            ))
+            runtime.block_on(async {
+                match installation {
+                    QueryInstallation::Unpacked(path) => {
+                        UpstreamSessionQuery::open(path, self.config.clone(), original_root).await
+                    }
+                    QueryInstallation::Desktop(executable) => {
+                        UpstreamSessionQuery::open_desktop(executable, self.config.clone()).await
+                    }
+                }
+            })
         )?;
         self.original = Some(OriginalQuery { runtime, query });
         Ok(())
     }
 
     pub fn execute(&mut self, request: Value) -> io::Result<Value> {
+        self.execute_with(request, None, |_, _| {
+            Err(invalid("unexpected session query catalog callback"))
+        })
+    }
+
+    pub(crate) fn execute_with(
+        &mut self,
+        request: Value,
+        cancellation: Option<&crate::Cancellation>,
+        mut additional: impl FnMut(&str, Value) -> io::Result<Value> + Send,
+    ) -> io::Result<Value> {
         if self.native
             && let Some(response) =
                 crate::measure_phase!(query_native, native::execute(&self.store, &request))
@@ -130,9 +181,8 @@ impl SessionQuery {
         let original = self.original.as_mut().expect("connected query executor");
         crate::measure_phase!(
             query_original,
-            original
-                .runtime
-                .block_on(original.query.query(request, |operation, args| {
+            original.runtime.block_on(async {
+                let query = original.query.query(request, |operation, args| {
                     if self.original_persistence {
                         return Err(invalid("original query requested native data"));
                     }
@@ -159,7 +209,10 @@ impl SessionQuery {
                             page = Some((encoded, 0));
                         }
                         "catalog/next" if page.is_some() => (),
-                        _ => return Err(invalid("unexpected session query catalog callback")),
+                        "catalog/read" | "catalog/next" => {
+                            return Err(invalid("unexpected session query catalog callback"));
+                        }
+                        _ => return additional(operation, args),
                     }
                     let (encoded, offset) = page.as_mut().expect("active catalog response");
                     let end =
@@ -171,7 +224,19 @@ impl SessionQuery {
                         page = None;
                     }
                     Ok(reply)
-                }))
+                });
+                if let Some(cancellation) = cancellation {
+                    tokio::select! {
+                        biased;
+                        () = cancellation.cancelled() => {
+                            Err(io::Error::new(io::ErrorKind::Interrupted, "turn cancelled"))
+                        }
+                        result = query => result,
+                    }
+                } else {
+                    query.await
+                }
+            })
         )
     }
 

@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:291-309",
+      "@deepseek-ai/dsh-tool-workspace-dependencies/src/index.ts:82-133,183-197,211-277,285-325",
+      "@deepseek-ai/dsh-tools/src/schema.ts:450-459,641-646",
+      "@deepseek-ai/dsh-tool-office/src/index.ts:137-224"
+    ],
+    "bundledRuntime": {
+      "python": "3.12.14",
+      "node": "24.21.0",
+      "pnpm": "11.28.5",
+      "python-docx": "1.2.0",
+      "openpyxl": "3.1.5",
+      "python-pptx": "1.0.2"
+    }
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_workspace_dependencies_prepare_office_runtime_for_standard_and_ptc",
+      "installed_skill_catalog_and_invocation_use_the_selected_preset",
+      "installed_ptc_preset_executes_the_original_program_with_rust_file_grants",
+      "installed_ptc_workspace_review_captures_mutations_without_git"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable. Run cargo test --locked --offline -p dshr-desktop installed_workspace_dependencies_prepare_office_runtime_for_standard_and_ptc -- --ignored --test-threads=1.",
+    "cases": [
+      "The stock Standard preset exposed the original direct tool in a read-only session. Its first call installed the bundled runtime into a new independent DSHR home and returned absolute paths that all existed, together with the original Python distribution metadata.",
+      "The stock PTC preset used the original structured program binding in a separate read-only session. The nested dispatch committed under run_code, and the preparation reused the earlier installation with the same manifest bytes and modification time.",
+      "The test launched the returned Python interpreter in isolated mode, wrote a DOCX paragraph, XLSX cell and PPTX slide title, and read each value back with the bundled libraries. The official source manifest matched its original bytes."
+    ]
+  },
+  "verificationLimits": [
+    "The test launches the returned Python interpreter from the fixture. Model-driven PowerShell dispatch for the Office skill, office_render, office_convert, office_recalculate and the preview interface still require dedicated runs.",
+    "The first-run regression includes the actual copy. No Desktop performance comparison was conducted."
+  ]
+}

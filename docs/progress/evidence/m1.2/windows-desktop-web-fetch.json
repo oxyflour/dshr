@@ -1,0 +1,54 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersions": {
+      "@deepseek-ai/dsh-web-app": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-web": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-web": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-web-fetch-http": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-call-timeout-policy": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-web-app/presets/standard.patch.yml",
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+      "@deepseek-ai/dsh-base/cordis.patch.yml",
+      "@deepseek-ai/dsh-tool-web/src/fetch.ts",
+      "@deepseek-ai/dsh-web/src/index.ts",
+      "@deepseek-ai/dsh-web-fetch-http/src/policy.ts",
+      "@deepseek-ai/dsh-web-fetch-http/src/provider.ts",
+      "@deepseek-ai/dsh-tool-call-timeout-policy/src/index.ts"
+    ]
+  },
+  "test": {
+    "names": [
+      "installed_standard_preset_fetches_pages_with_the_official_web_plugin",
+      "installed_ptc_preset_fetches_pages_with_the_official_web_plugin"
+    ],
+    "commands": [
+      "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop fetches_pages_with_the_official_web_plugin -- --ignored --nocapture"
+    ],
+    "checks": [
+      "The standard preset exposes the original URL schema and active Web prompt guidance.",
+      "The installed HTTP provider performs a local GET, and the original tool converts the response to Markdown with Chinese text intact.",
+      "The PTC preset exposes only run_code, whose original SDK returns the structured URL fetch result.",
+      "Both paths refuse a redirect from 127.0.0.1 to localhost. Direct model dispatch of web_fetch is refused in PTC.",
+      "The session can be reopened with the top-level results and both PTC child dispatches."
+    ]
+  },
+  "desktopRegression": {
+    "fullRun": { "passed": 58, "failed": 1 },
+    "failedTest": "installed_plugin_bundle_lifecycle_uses_the_official_manager",
+    "failure": "The packaged pnpm reported EPERM while renaming package.json during rollback of the intentionally invalid bundle version.",
+    "isolatedRetry": "passed"
+  },
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "The model endpoint and pages are loopback fixtures. The DSH Desktop plugin packages execute from the pinned local installation.",
+    "Desktop Web search, alternate providers, and the installed window's Web result presentation remain open."
+  ]
+}

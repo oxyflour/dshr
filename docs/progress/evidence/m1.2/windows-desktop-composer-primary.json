@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/InputBar.tsx:366-407,546-588",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/InputBar.module.css:398-449",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/hub.ts:214-230",
+      "@deepseek-ai/dsh-api-session-controller/src/continuation.ts:9-55",
+      "@deepseek-ai/dsh-api-session-controller/src/index.ts:461-491"
+    ]
+  },
+  "windowsDebugExeSha256": "1975DECFC2ACE05E1BC0A42FF360D075BD2327ABE7590DB7487AA1B29DF837E3",
+  "defaultQueue": {
+    "fixture": "target/m1-composer-primary-final",
+    "scope": "subagent-visual-parent",
+    "primaryClick": [1957, 1351],
+    "cases": [
+      "The blank idle composer shows a disabled arrow. Typing enables the arrow in the same slot.",
+      "The empty running composer shows the stop square as its sole primary action. Clicking it aborts the current turn.",
+      "Typing during a running turn switches the primary button to an arrow. Clicking it shows a sending spinner and a separate stop control while the queue admission is pending.",
+      "The queued draft is durably recorded and is admitted by the following turn."
+    ],
+    "stopTurn": 2,
+    "stopSeq": 21,
+    "stopReason": "aborted",
+    "runningTurn": 3,
+    "queueTurn": 4,
+    "enqueueSeq": 26,
+    "queueUserSeq": 32,
+    "screenshotSha256": {
+      "idle-empty.png": "7278274E291759F091648052C4E0FB0628444C9E681E38A5D560B728BA023D91",
+      "idle-send.png": "B91B68E36927108F6A75E031AE8F4234600EA6803B94F55E501C7EA094081A06",
+      "running-stop.png": "0ABD8BB75FF5BBF7BE46C04F7A643B2169C536CAFD9A276DE4CD719F36BE9325",
+      "running-queue.png": "8E9FB592A79325FBD4FED0177F4551E404D8F181ADBBDBE4D2D48C71623F5F14",
+      "queue-submitting.png": "A09A4012ADFE9EA7E4D12A1F44F7DFFDD407D22B13A26A4A0408B5014F89736F"
+    }
+  },
+  "configuredSteer": {
+    "fixture": "target/m1-composer-primary-steer",
+    "setting": "ui-conversation.busyEnter=steer",
+    "turn": 2,
+    "firstStep": 1,
+    "steeredStep": 2,
+    "enqueueSeq": 20,
+    "steeredUserSeq": 24,
+    "runningSteerSha256": "B5B0962645FB40433963FCF317FCF42EFDB1851D7B0D8316E12F1E3A3BC94A06"
+  },
+  "regressions": {
+    "passed": 73,
+    "command": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet"
+  },
+  "continuationGap": "The locked client shows Continue at an eligible durable failure and submits an empty prompt with source retry. The current compatibility prompt bridge rejects empty content, and the GPUI primary button has no continuation action yet."
+}

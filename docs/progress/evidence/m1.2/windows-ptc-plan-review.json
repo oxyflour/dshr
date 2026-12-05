@@ -1,0 +1,42 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-api-gateway": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-user-questions": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-plan-mode": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-tool-executor-ptc": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-user-questions": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-web-app/presets/ptc.patch.yml",
+      "@deepseek-ai/dsh-plan-mode/src/index.ts",
+      "@deepseek-ai/dsh-tool-executor-ptc/src/ptc.ts",
+      "@deepseek-ai/dsh-user-questions/src/index.ts",
+      "@deepseek-ai/dsh-api-gateway/src/stream-protocol.ts"
+    ]
+  },
+  "test": {
+    "name": "installed_ptc_plan_reviews_share_native_step_boundaries",
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_ptc_plan_reviews_share_native_step_boundaries -- --include-ignored --nocapture",
+    "checks": [
+      "The read-only PTC session exposes only run_code as a direct model tool while declaring the original exit_plan_mode SDK binding",
+      "The original user-questions stream uses the nested call ID and rejects an unauthenticated approval",
+      "Keep planning returns the authenticated feedback to the model",
+      "The successful nested result precedes the mode exit event",
+      "With DeepSeek's in-history update, the effective system prompt drops plan guidance on the following request and retains the SDK declaration",
+      "Closing the review ends the turn with a successful nested result and leaves the session in plan mode"
+    ]
+  },
+  "desktopTestsPassed": 51,
+  "coreDispatchAndSessionLogTestsPassed": 26,
+  "verificationLimits": [
+    "The official runtime and event gateway used a loopback fixture provider. Installed GPUI window interaction and visual comparison remain open.",
+    "Other SDK bindings, persistent execution, the official sidebar plan preview and hot reload during review remain open."
+  ]
+}

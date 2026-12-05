@@ -20,12 +20,27 @@ let route;
 let assemblerType;
 let accountRoute;
 
-async function open({ provider, model, profile, credentials, account }) {
+async function open({ provider, model, profile, credentials, account, desktop, baseUrl, profiles, inherited }) {
   const [llm, launch] = await Promise.all(['dsh-llm', 'dsh-launch-environment']
     .map(name => import(locked(name))));
-  const values = credential === undefined || account !== null ? {} : { [profile.apiKeyEnv]: credential };
-  root.provide(launch.DSH_LAUNCH_ENVIRONMENT_KEY,
-    launch.createLaunchEnvironmentSnapshot([{ source: 'process', values }]));
+  const values = inherited ?? (credential === undefined || account !== null ? {} : { [profile.apiKeyEnv]: credential });
+  let environment = launch.createLaunchEnvironmentSnapshot([{ source: 'process', values }]);
+  if (desktop) {
+    const manifest = require(resolve(process.argv[1], '../package.json'));
+    if (manifest.version !== dsh || manifest.dshBuildCommit !== '3f85d888b1297107937d9bd5b853f7e733e179a4') {
+      throw Error('The model worker requires the locked Desktop release');
+    }
+    const { loadLayeredEnv } = await import(locked('dsh-app-boot'));
+    const cwd = resolve(process.env.DSH_HOME, 'profiles/desktop');
+    const original = loadLayeredEnv('dshr', cwd, () => {});
+    if (baseUrl !== null) values.DEEPSEEK_BASE_URL = baseUrl;
+    const selected = launch.createLaunchEnvironmentSnapshot([{ source: 'process', values }]);
+    environment = {
+      get: name => selected.get(name) ?? original.get(name),
+      getFrom: (name, sources) => selected.getFrom(name, sources) ?? original.getFrom(name, sources),
+    };
+  }
+  root.provide(launch.DSH_LAUNCH_ENVIRONMENT_KEY, environment);
   await root.plugin(llm.default);
   if (credentials !== null) {
     const local = await import(locked('dsh-credentials-local'));
@@ -39,12 +54,29 @@ async function open({ provider, model, profile, credentials, account }) {
     await root.plugin(authorization.default, account.authorization ?? {});
     await root.plugin(service.default, account.config ?? {});
     await root.plugin(adapter, profile ?? {});
-  } else {
-    const pi = await import(locked('dsh-llm-pi-ai'));
-    await root.plugin(pi, { providers: { [provider]: profile } });
   }
-  route = { provider, model };
+  const providers = profiles ?? (accountRoute ? {} : { [provider]: profile });
+  if (Object.keys(providers).length > 0) {
+    const pi = await import(locked('dsh-llm-pi-ai'));
+    await root.plugin(pi, { providers });
+  }
+  route = { provider, model, desktop };
   assemblerType = llm.BlockAssembler;
+}
+
+async function catalog() {
+  const groups = await Promise.all(root.llm.listProviders().map(async provider => {
+    try {
+      const models = await Promise.all((await root.llm.listModels(provider.id)).map(async model => {
+        const { reasoning } = await root.llm.resolveModelInfo(provider.id, model.id);
+        return { id: model.id, name: model.name ?? model.id, reasoning };
+      }));
+      return { id: provider.id, name: provider.name, models };
+    } catch {
+      return null;
+    }
+  }));
+  return groups.filter(group => group?.models.length);
 }
 
 function failed(finish, failure) {
@@ -54,21 +86,22 @@ function failed(finish, failure) {
   return { finish, code, ...(Number.isSafeInteger(status) && status >= 100 && status <= 599 && { status }) };
 }
 
-async function stream({ messages, tools, sessionId, reasoningEffort, maxTokens }, callHost) {
+async function stream({ messages, tools, sessionId, reasoningEffort, maxTokens, liveToolArguments }, callHost, signal) {
   const assembled = new assemblerType();
   const order = new Map();
   const abort = new AbortController();
+  const requestSignal = signal ? AbortSignal.any([abort.signal, signal]) : abort.signal;
   try {
     const controls = { ...route };
     if (reasoningEffort != null) controls.reasoningEffort = reasoningEffort;
     if (maxTokens != null) controls.maxTokens = maxTokens;
-    const request = { messages, tools, signal: abort.signal };
+    const request = { messages, tools, signal: requestSignal };
     if (sessionId != null) request.sessionId = sessionId;
     let flow;
     if (accountRoute) {
       // The listing, admissible model and request settings belong to the same original adapter call.
       try {
-        const prepared = await root.llm.prepareCall(controls, abort.signal);
+        const prepared = await root.llm.prepareCall(controls, requestSignal);
         flow = prepared.stream({ ...request, ...prepared.config });
       } catch (error) {
         return failed('error', error?.failure ?? error);
@@ -76,13 +109,19 @@ async function stream({ messages, tools, sessionId, reasoningEffort, maxTokens }
     } else {
       flow = root.llm.stream({ ...request, ...controls });
     }
-    for await (const chunk of flow) {
+    await sendModelDeltas(flow, abort, callHost, chunk => {
       assembled.push(chunk);
       if (chunk.type === 'block-start') order.set(chunk.index, chunk.blockType);
       if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta') {
-        await callHost('model/delta', { index: chunk.index, type: chunk.type, text: chunk.text });
+        return { index: chunk.index, type: chunk.type, text: chunk.text };
+      } else if (liveToolArguments && chunk.type === 'tool-call-delta') {
+        const { type, index, id, name, argumentsDelta } = chunk;
+        return { type, index, id, name, argumentsDelta };
+      } else if (liveToolArguments && chunk.type === 'block-end' && chunk.block.type === 'tool-call') {
+        const { id, name, arguments: input } = chunk.block;
+        return { type: chunk.type, index: chunk.index, block: { id, name, arguments: input } };
       }
-    }
+    });
     const { kind, failure } = assembled.finish;
     if (!['stop', 'tool-calls', 'max-tokens'].includes(kind)) {
       return failed(kind, failure);
@@ -103,17 +142,21 @@ async function stream({ messages, tools, sessionId, reasoningEffort, maxTokens }
   }
 }
 
-async function handle(operation, args, callHost) {
+async function handle(operation, args, callHost, signal) {
   try {
     switch (operation) {
       case 'hello':
         await open(args);
         return { dsh, cordis };
       case 'model/info': {
+        if (route.desktop && !(await root.llm.listModels(route.provider)).some(({ id }) => id === route.model)) {
+          return { unavailable: true };
+        }
         const { context, defaultMaxTokens, reasoning, systemPromptUpdate } = await root.llm.resolveModelInfo(route.provider, route.model);
         return { contextWindow: context?.contextWindow, defaultMaxTokens, reasoning, systemPromptUpdate };
       }
-      case 'model/stream': return await stream(args, callHost);
+      case 'model/stream': return await stream(args, callHost, signal);
+      case 'model/catalog': return await catalog();
       default: throw Error('unsupported model worker operation');
     }
   } catch {
@@ -122,4 +165,5 @@ async function handle(operation, args, callHost) {
   }
 }
 
-await serveExecutor(handle, () => root.fiber.dispose());
+await serveExecutor(handle, () => root.fiber.dispose(), operation =>
+  operation === 'model/stream' ? 'stream' : 'control');

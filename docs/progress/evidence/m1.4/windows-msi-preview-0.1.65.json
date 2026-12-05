@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.65",
+  "artifact": "target/m1-desktop-preview/agent-teams-0.1.65/dshr-desktop-preview-0.1.65-windows-x64.msi",
+  "sha256": "EFBD23C409E9F303E409FDE7367D288396EE6E5025C168E43B6C9AFC134661E1",
+  "productCode": "{05301828-9AA3-B51C-4D50-7D1D770F4485}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": [
+    "../m1.3/windows-desktop-agent-teams.json",
+    "../m1.2/windows-native-subagent-activity.json"
+  ],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-1e68b3dcac59494e8165015568d5505a",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "2D0AFBA1CB5E0BB270AFB661C6EA69EE0F85DB7AAE7B96CDEFE81AD1929CB8A9"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-78e92d768be04e079fd4dc5d45737584",
+    "from": "0.1.64",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "FA4FE5B1B52C6DB275956FCB16F9C199FC5858C72CC4DFCA70E1064A74B1FF02"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. The Agent Teams controls and task board ran in a separate original-browser integration against the same source."
+  ]
+}

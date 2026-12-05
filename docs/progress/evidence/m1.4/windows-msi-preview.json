@@ -1,0 +1,48 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "environment": "Windows 10.0.26200, existing WebView2 Evergreen 151.0.4129.107 and locked official Desktop installation, isolated install and data directories",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "ripgrepPackage": "@vscode/ripgrep-win32-x64@1.18.0",
+    "ripgrepSha256": "02d94a840a6c206f6b5471048b636f6182d586864538693c0b86db0ba9908f24"
+  },
+  "installer": {
+    "file": "target/m1-desktop-preview/dshr-desktop-preview-0.1.0-windows-x64.msi",
+    "version": "0.1.0",
+    "productCode": "{C82BA2ED-02F2-F93A-7FC2-2FD52BBDB615}",
+    "sha256": "11000A32D2E22CF239D8FFF3A9FD09C7F6AC8FD370B2D47322565ED5B85013D0",
+    "bytes": 26116096,
+    "authenticode": "NotSigned",
+    "defaultDirectory": "%LOCALAPPDATA%\\Programs\\DSHR",
+    "defaultDataDirectory": "%LOCALAPPDATA%\\DSHR",
+    "defaultDirectoryResolvedByWindowsInstaller": true,
+    "desktopSha256": "93A1164917C0D17854C74147ADA4CB2BF2752451EC269B42FE20242C1C90E03A",
+    "cliSha256": "B42AD81A0E73CF99682C2F7B4E690EDE1FB455078A9DB366F19480306B831269",
+    "installedBinariesMatchedReleaseSha256": true,
+    "nativeImportTableHasNoExternalVisualCppRuntime": true,
+    "rustDependenciesWithCollectedNotices": 565
+  },
+  "verification": {
+    "script": "tools/m1.4/verify-windows-preview.ps1",
+    "initialInstallExitCode": 0,
+    "perUserRegistrationAndStartMenuTarget": true,
+    "installedCliGlobWithEmptyPath": true,
+    "installedGpuiOpenedCliSession": true,
+    "installedGpuiOpenedOriginalWorkspaceFilesAndMarkdownPreview": true,
+    "upgradeFixture": "0.1.1 MSI metadata with the same release binaries",
+    "upgradeExitCode": 0,
+    "upgradeRecoveredInstalledDirectory": true,
+    "downgradeDetectedNewerProduct": true,
+    "downgradeExitCode": 1603,
+    "gpuiReopenedSessionAfterUpgrade": true,
+    "uninstallExitCode": 0,
+    "uninstallRemovedProductRegistrationShortcutAndOwnedFiles": true,
+    "sessionLogSha256UnchangedByInstallUpgradeAndUninstall": "3E54A2E258550F878F3D87E58BD623F5EA316227E9FE2D1E8BAC71DE5CA77874",
+    "separateCleanMachineVerified": false
+  }
+}

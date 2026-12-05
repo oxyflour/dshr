@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "libreOfficeKitVersion": "0.2.3",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:291-316",
+      "@deepseek-ai/dsh-api-workspace-files/src/index.ts:212-233,272-296",
+      "@deepseek-ai/dsh-office-kit/src/index.ts:252-331",
+      "@deepseek-ai/dsh-office-kit/src/locate.ts:43-70,89-93",
+      "@deepseek-ai/dsh-client-connection/src/rpc-host.ts:376-392",
+      "@deepseek-ai/dsh-client-ui-sidebar-files/src/client/FileTree.tsx:225-255",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/office/index.ts:29-110",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/pdf/pdf.tsx:151-204",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/excel/excel.tsx:21-65"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 25,
+    "focusedTestsPassed": [
+      "installed_office_documents_use_the_original_workspace_preview",
+      "installed_workspace_files_follow_the_selected_workspace",
+      "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "installed_workspace_dependencies_prepare_office_runtime_for_standard_and_ptc"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to a local Chrome executable. Run cargo test --locked --offline -p dshr-desktop installed_office_documents_use_the_original_workspace_preview -- --ignored --test-threads=1.",
+    "cases": [
+      "The original OfficeKit render RPC returned a multipart PDF with the file version and absolute path from the original workspaceFiles stat, the current engine generation and a matching byte count. The preview rejected a directory, a request naming another session and an unauthenticated request.",
+      "The original file tree in Chrome expanded the notes folder and opened a DOCX with a Chinese filename containing a space and #. The original PDF viewer rendered a canvas and the expected Word heading in its PDF text layer.",
+      "The existing native-to-compatibility file request opened a PPTX from the same session. The original PDF viewer rendered the first slide and its expected heading.",
+      "The same file request opened an XLSX. Chrome observed the original workbook canvas and formula notice, and selecting another worksheet changed the active tab.",
+      "The selected Rust session's committed header and v4 log were identical before and after the preview workflow."
+    ]
+  },
+  "verificationLimits": [
+    "These checks exercise the original frontend in isolated Chrome and the compatibility message contract used by GPUI. Visible WebView2 input and the legacy DOC, XLS and PPT formats were outside this run.",
+    "Model-facing office_render, office_convert and office_recalculate remain to be exercised."
+  ]
+}

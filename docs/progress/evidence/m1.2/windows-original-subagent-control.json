@@ -1,0 +1,40 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-subagent/src/index.ts",
+      "@deepseek-ai/dsh-subagent/src/manager.ts",
+      "@deepseek-ai/dsh-subagent/src/descriptor.ts",
+      "@deepseek-ai/dsh-subagent/src/child-agent.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/client/sessions/session.ts"
+    ]
+  },
+  "integration": {
+    "test": "installed_subagent_control_sends_queues_streams_and_interrupts_the_rust_child",
+    "modelFixture": "scripted",
+    "authenticatedOriginalPromptAndInterruptRoutes": true,
+    "messageIdsMatchedDurableInboxRecords": true,
+    "duplicateReceiptMatchedAfterReopening": true,
+    "fileAdmissionScopedToChild": true,
+    "queuedTurns": ["completed", "aborted"],
+    "liveTextPrefixRecoveredAndPartialReplyPersisted": true,
+    "childSurvivedCompatibilityHostShutdown": true,
+    "restartedHostFollowedAndStoppedExistingChild": true,
+    "anonymousForeignTreeAndUncataloguedPromptsRejected": true,
+    "oneShotAndMismatchedApprovalPolicyRejected": true,
+    "parentLogUnchangedAndOtherChildLogsHadNoNewRecords": true,
+    "offlineRegressionTestsPassed": 26,
+    "lockedDesktopRegressionTestsPassed": 24,
+    "expandedTargetedRegressionPassed": true
+  },
+  "window": {
+    "fixtureGenerator": "tools/m1.2/seed-official-session-import.mjs",
+    "manualControlVerification": "blocked by GetCursorPos access denied (0x80070005)"
+  }
+}

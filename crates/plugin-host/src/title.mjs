@@ -1,7 +1,8 @@
 // Mount the locked provider only for a single title operation.
 export async function withTitleProvider(context, loadDsh, session, settings, disposeFibers, run) {
   const [llm, apiKey, provider] = await Promise.all([
-    loadDsh('dsh-llm'), loadDsh('dsh-llm-deepseek-api-key'), loadDsh('dsh-session-title-first-prompt-llm'),
+    loadDsh('dsh-llm'), loadDsh('dsh-llm-deepseek-api-key'),
+    loadDsh(settings.allPrompts ? 'dsh-session-title-all-prompts-llm' : 'dsh-session-title-first-prompt-llm'),
   ]);
   const fibers = [];
   try {

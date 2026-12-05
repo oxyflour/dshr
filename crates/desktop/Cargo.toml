@@ -1,0 +1,33 @@
+[package]
+name = "dshr-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+render-probe = []
+
+[dependencies]
+gpui = "=0.2.2"
+rok-ui = { version = "=0.9.2", default-features = false, features = ["attachment", "button", "dialog", "dropdown-menu", "select", "textarea"] }
+
+[target.'cfg(windows)'.dependencies]
+async-channel = "=2.5.0"
+dshr-agent-core = { path = "../agent-core" }
+dshr-plugin-host = { path = "../plugin-host" }
+dshr-session-log = { path = "../session-log" }
+image = { version = "=0.25.10", default-features = false }
+percent-encoding = "=2.3.2"
+pulldown-cmark = { version = "=0.13.6", default-features = false }
+regex = "=1.13.2"
+reqwest = { version = "=0.13.5", default-features = false }
+resvg = { version = "=0.45.1", default-features = false }
+roxmltree = "=0.20.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tempfile = "=3.27.0"
+tokio = { version = "1", features = ["rt", "time"] }
+unicode-linebreak = "=0.1.5"
+url = "=2.5.9"
+wry = { version = "=0.58.2", default-features = false }

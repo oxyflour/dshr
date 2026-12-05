@@ -1,0 +1,48 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/submission-policy.ts",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/queue/QueueDock.tsx",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts",
+      "@deepseek-ai/dsh-agent-loop/src/agent.ts"
+    ]
+  },
+  "nativeWindow": {
+    "sessionLogVersion": 4,
+    "configuration": "queue",
+    "queueStripVisible": true,
+    "completedTurns": 2,
+    "delivered": [
+      { "turn": 1, "step": 1, "key": "Enter", "text": "opening prompt" },
+      { "turn": 1, "step": 2, "key": "Ctrl+Enter", "text": "steered prompt" },
+      { "turn": 2, "step": 1, "key": "Enter", "text": "queued prompt" }
+    ],
+    "closeWhileBusy": {
+      "closedTurn": 3,
+      "reason": "aborted",
+      "queued": "persist this queue item",
+      "target": "next-turn",
+      "logTail": "complete"
+    }
+  },
+  "core": {
+    "test": "interactive_input_queues_new_turns_and_steers_next_steps",
+    "verifies": ["next-step delivery", "next-turn delivery", "edit", "remove", "promote", "stop preserves queue", "resume preserves FIFO"]
+  },
+  "installedHost": {
+    "test": "installed_busy_enter_settings_update_and_restore_native_delivery_mode",
+    "namespace": "ui-conversation",
+    "field": "busyEnter",
+    "initial": "queue",
+    "savedAndRestored": "steer",
+    "reset": "queue"
+  },
+  "testCounts": { "offlinePassed": 18, "lockedInstallationPassed": 7 }
+}

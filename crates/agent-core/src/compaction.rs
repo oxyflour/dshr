@@ -114,6 +114,12 @@ impl PolicyConfig {
 }
 
 impl CompactionConfig {
+    pub fn from_desktop_rows(rows: &Value) -> io::Result<Self> {
+        let image_offload = rows["imageOffload"].as_bool().unwrap_or(false);
+        Self::from_profile(&rows["config"])?
+            .with_image_offload(image_offload)
+            .with_tool_result_pruner(rows.get("toolPruner"))
+    }
     pub(crate) fn auto_enabled(&self) -> bool {
         self.base.auto != Some(false)
     }
@@ -265,35 +271,81 @@ impl CompactionConfig {
             return Err(invalid("manual compaction requires an idle session"));
         }
         cancellation.check()?;
+        let (done, result) = Self::commit_command(session, "", |session, command| {
+            self.compact_history(model, session, cancellation, command)
+        })?;
+        result.map(|_| done)
+    }
+
+    /// Settle the original argument and attachment rules even if no model is needed.
+    pub(crate) fn desktop_command(
+        &self,
+        session: &mut Session,
+        raw_input: &str,
+        has_attachments: bool,
+        cancellation: &Cancellation,
+        open: impl FnOnce(&Session) -> io::Result<Box<dyn Model>>,
+    ) -> io::Result<Value> {
+        let (done, _) = Self::commit_command(session, raw_input, |session, command| {
+            if let Some(error) = Self::desktop_argument_error(raw_input, has_attachments) {
+                return Err(invalid(error));
+            }
+            if !session.prepare_turn()?.1.is_empty() {
+                return Err(invalid(Self::DESKTOP_BUSY));
+            }
+            let execute = || -> io::Result<Option<(u64, usize, u64)>> {
+                cancellation.check()?;
+                let mut meter = TokenMeter::default();
+                meter.update(session.events())?;
+                if Region::select(&meter, session.events(), 0)?.is_none() {
+                    return Ok(None);
+                }
+                let mut model = open(session)?;
+                self.compact_history(model.as_mut(), session, cancellation, command)
+            };
+            execute().map_err(|error| {
+                if cancellation.is_cancelled() || error.kind() == io::ErrorKind::Interrupted {
+                    invalid("Compaction cancelled.")
+                } else {
+                    error
+                }
+            })
+        })?;
+        Ok(done)
+    }
+
+    const DESKTOP_BUSY: &str = "Compaction is unavailable because this process has an active compaction, or the agent is not idle.";
+
+    fn desktop_argument_error(raw_input: &str, has_attachments: bool) -> Option<&'static str> {
+        if has_attachments {
+            Some("/compact does not accept attachments")
+        } else if !crate::human_commands::js_trim(raw_input).is_empty() {
+            Some("Usage: /compact (no arguments)")
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn reject_busy_command(
+        session: &mut Session,
+        raw_input: &str,
+        has_attachments: bool,
+    ) -> io::Result<Value> {
+        let text =
+            Self::desktop_argument_error(raw_input, has_attachments).unwrap_or(Self::DESKTOP_BUSY);
+        Self::commit_command(session, raw_input, |_, _| Err(invalid(text))).map(|(done, _)| done)
+    }
+
+    fn commit_command(
+        session: &mut Session,
+        raw_input: &str,
+        execute: impl FnOnce(&mut Session, &str) -> io::Result<Option<(u64, usize, u64)>>,
+    ) -> io::Result<(Value, io::Result<Option<(u64, usize, u64)>>)> {
         let command = new_id()?;
         session.commit(vec![json!({"type":"command/run", "data":{
-            "commandId":command, "name":"compact", "args":"", "source":{"kind":"user"}
+            "commandId":command, "name":"compact", "args":raw_input, "source":{"kind":"user"}
         }})])?;
-        let mut execute = || -> io::Result<Option<(u64, usize, u64)>> {
-            let mut meter = TokenMeter::default();
-            meter.measure_model(session.events(), model, cancellation)?;
-            let Some(region) = Region::select(&meter, session.events(), 0)? else {
-                return Ok(None);
-            };
-            let defaults = PolicyConfig::default();
-            let policy = self.summary_policy(
-                self.model_policy(model.provider(), model.name())
-                    .unwrap_or(&defaults),
-            );
-            let seq = region.execute(
-                model,
-                session,
-                &policy,
-                cancellation,
-                CompactionOwner {
-                    turn: None,
-                    command: Some(&command),
-                },
-                |session, events| session.commit(events).map(|_| ()),
-            )??;
-            Ok(Some((seq, region.indices.len(), region.tokens)))
-        };
-        let result = execute();
+        let result = execute(session, &command);
         let done = match &result {
             Ok(Some((seq, items, tokens))) => json!({"commandId":command,"kind":"success",
                 "text":format!("Compacted {items} history items (~{tokens} tokens)."),"sourceEventSeq":seq}),
@@ -303,7 +355,38 @@ impl CompactionConfig {
             Err(error) => json!({"commandId":command,"kind":"error", "text":error.to_string()}),
         };
         session.commit(vec![json!({"type":"command/done","data":done})])?;
-        result.map(|_| done)
+        Ok((done, result))
+    }
+
+    fn compact_history(
+        &self,
+        model: &mut dyn Model,
+        session: &mut Session,
+        cancellation: &Cancellation,
+        command: &str,
+    ) -> io::Result<Option<(u64, usize, u64)>> {
+        let mut meter = TokenMeter::default();
+        meter.measure_model(session.events(), model, cancellation)?;
+        let Some(region) = Region::select(&meter, session.events(), 0)? else {
+            return Ok(None);
+        };
+        let defaults = PolicyConfig::default();
+        let policy = self.summary_policy(
+            self.model_policy(model.provider(), model.name())
+                .unwrap_or(&defaults),
+        );
+        let seq = region.execute(
+            model,
+            session,
+            &policy,
+            cancellation,
+            CompactionOwner {
+                turn: None,
+                command: Some(command),
+            },
+            |session, events| session.commit(events).map(|_| ()),
+        )??;
+        Ok(Some((seq, region.indices.len(), region.tokens)))
     }
 }
 
@@ -504,6 +587,7 @@ impl Region {
                     workspace: session.workspace(),
                     tools: &[],
                     session_header: Some(session.header()),
+                    live_tool_arguments: false,
                 },
                 surface: &surface,
                 saved_header,
@@ -514,7 +598,12 @@ impl Region {
             cancellation,
             &mut |delta| {
                 cancellation.check()?;
-                text.entry(delta.index).or_default().push_str(delta.text);
+                if let crate::ModelDelta::Text {
+                    index, text: chunk, ..
+                } = delta
+                {
+                    text.entry(index).or_default().push_str(chunk);
+                }
                 Ok(())
             },
         )?;

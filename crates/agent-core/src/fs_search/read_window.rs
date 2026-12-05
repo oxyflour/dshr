@@ -11,7 +11,7 @@ use super::read::{self, FileKind, FsFailure, Settings};
 use super::{
     Failure,
     observation::{FileObservations, FileVersion, Observation},
-    paths, read_language, spill,
+    paths, read_language,
 };
 
 pub(super) fn definition(caps: &Settings) -> ToolDefinition {
@@ -33,7 +33,7 @@ pub(super) fn definition(caps: &Settings) -> ToolDefinition {
 pub(super) fn execute(
     directory: &paths::SearchDirectory,
     session: &Session,
-    spill: Option<&spill::SpillStore>,
+    sources: read::Sources<'_>,
     raw: &str,
     caps: &Settings,
     cancellation: &Cancellation,
@@ -48,7 +48,7 @@ pub(super) fn execute(
         Ok(range) => range,
         Err(failure) => return Ok(failure.reply()),
     };
-    let target = match read::open(directory, session, spill, range.path) {
+    let target = match read::open(directory, session, sources, range.path, cancellation) {
         Ok(target) => target,
         Err(failure) => return Ok(failure.reply()),
     };

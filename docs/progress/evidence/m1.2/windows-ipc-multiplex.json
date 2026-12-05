@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-05",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["C-02", "D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "node": "24.21.0"
+  },
+  "protocol": 2,
+  "pluginHost": {
+    "command": "cargo test --offline --locked -p dshr-plugin-host --lib -- --include-ignored",
+    "requires": "DSHR_LOCKED_DESKTOP_TEST points to the original Windows Desktop executable. Node 24.21.0 is in PATH.",
+    "passed": 10,
+    "verified": [
+      "One Node PID completes a short request while another adapter lane is blocked.",
+      "Queued cancellation prevents invocation. Active cooperative cancellation leaves the same process alive.",
+      "Shutdown completes within 2 seconds while an uncooperative request remains active.",
+      "Interleaved pagination and multi-frame Unicode payloads preserve request-scoped callback and result identity.",
+      "The locked session-title probe and tool-web HTML renderer run through one ToolWorker across Rust runtimes."
+    ]
+  },
+  "agentCore": {
+    "command": "cargo test --offline --locked -p dshr-agent-core --lib --test dispatch_boundaries",
+    "passed": 24,
+    "ignored": 1
+  },
+  "desktopBuild": {
+    "command": "cargo check --offline --locked -p dshr-desktop",
+    "passed": true
+  },
+  "piAi": {
+    "command": "node tools/m1.2/desktop-model-ipc-mux.mjs <locked-desktop-executable>",
+    "runtime": "Original Desktop Electron-as-Node and original dsh-llm-pi-ai provider",
+    "modelResponse": "In-memory OpenAI Completions SSE",
+    "catalogCompletedWhileStreamAwaitedReceipt": true,
+    "sourceDeltas": 80,
+    "receipts": 4,
+    "textInOrder": true
+  },
+  "scope": "Transport and locked-package regression. Prior plugin-specific UI results retain their recorded coverage."
+}

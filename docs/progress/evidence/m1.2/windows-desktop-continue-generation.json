@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-api-session-controller/src/continuation.ts:9-57",
+      "@deepseek-ai/dsh-api-session-controller/src/commands.ts:321-338",
+      "@deepseek-ai/dsh-api-session-controller/src/index.ts:467-491",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/hub.ts:214-230",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/InputBar.tsx:376-405,563-588"
+    ]
+  },
+  "windowsDebugExeSha256": "C6FC2EDFA0A1A2BE984C0D447B0A518C089F791315C0D5157726D11754E45A1A",
+  "windowFixture": {
+    "path": "target/m1-session-continuation-final",
+    "setup": "Two isolated profiles seeded by the locked original JSONL persistence plugin. Each contained a root session with one accepted human message, a model attempt and a terminal TRANSPORT error at seq 5. A local scripted model supplied the recovery reply.",
+    "native": {
+      "action": "Clicked the GPUI triangle in the composer primary-action slot",
+      "click": [1957, 1372],
+      "beforeSha256": "041B59ED2EBC265DB3E66405AEE7250E020F206F6A2EB610FFDD0A47478DD2C4",
+      "afterSha256": "DC8A49C31D0F4CDDB065853C8979359312D8DEA1F46D548A883B6A7D741649A9"
+    },
+    "original": {
+      "action": "Clicked the original 继续生成 button in the authenticated WebView2 composer and observed the recovery reply",
+      "clientTimeZone": "Asia/Shanghai",
+      "beforeSha256": "FF9565BBFDE9AA648CC311BEBEEEAB6A2105F0E8028F4D8420D87029CD0E9AA2",
+      "afterSha256": "573062ED259B0F6E191E365E6006E1C328CBB400B04B53749BA907FD21199180"
+    },
+    "bothSessions": {
+      "originalMessageSeq": 2,
+      "retryAdmissionSeq": 6,
+      "retryMessageSeq": 10,
+      "retryMessageContent": [],
+      "completedTurn": 2,
+      "completedSeq": 14
+    },
+    "originalAfterReopen": {
+      "duplicateAccepted": true,
+      "duplicateAddedEvents": 0,
+      "newEmptyRequestAfterSuccess": "session/agent-busy",
+      "reason": "NO_CONTINUABLE_FAILURE_OR_PENDING_INPUT",
+      "whitespaceOnlyRequest": "gateway/bad-request"
+    }
+  },
+  "regressions": {
+    "defaultPassed": 74,
+    "defaultCommand": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "installedPassed": 1,
+    "installedCommand": "cargo test --locked --offline -p dshr-desktop --bin dshr-desktop --target-dir target/m1-core-check installed_desktop_model_retries_and_retains_turn_failures -- --ignored --nocapture"
+  }
+}

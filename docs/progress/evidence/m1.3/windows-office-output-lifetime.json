@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "libreOfficeKitVersion": "0.2.3",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-office-kit/src/index.ts:86-109,145-174",
+      "@deepseek-ai/dsh-office-kit/src/outputs.ts:28-59,94-149,192-217",
+      "@deepseek-ai/dsh-tool-office/src/index.ts:373-425",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/office-card-model.ts:16-47",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/toolviews/office-row.tsx:18-51"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 26,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_office_outputs_survive_desktop_turns_and_stay_with_their_session",
+      "installed_office_documents_use_the_original_workspace_preview",
+      "installed_standard_office_tools_follow_the_skill_activation_boundary",
+      "installed_ptc_office_tools_use_the_original_step_sdk"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and run cargo test --locked --offline -p dshr-desktop installed_office_outputs_survive_desktop_turns_and_stay_with_their_session -- --ignored --test-threads=1.",
+    "cases": [
+      "The original Office Kit retained a Standard session's ODT after the Rust turn closed and while a separate PTC session ran in the same workspace.",
+      "The second session received a rejection when it submitted the first session's retained absolute path to office_convert. Its own successful conversion produced an ODT in a separate original owner directory.",
+      "A later turn of the first session used the original ODT path to produce a valid PDF. Dropping the desktop's shared worker invoked the original provider's disposal and removed all three temporary outputs.",
+      "The native Office row's input and format summary and its file link were checked using a Unicode path. The settled link used the recorded input path, including for a nested tool event. An unrecorded relative input had no preview link."
+    ]
+  },
+  "verificationLimits": [
+    "The test verifies a graceful worker disposal and cross-turn use against the original Office Kit. Its configured retention and byte limits were taken from source. An elapsed 24-hour expiry and an application crash were outside this run.",
+    "Native Office presentation was checked at row-model level. Visible GPUI/WebView2 interaction and the lifetime of outputs from delegated Office tools remain open."
+  ]
+}

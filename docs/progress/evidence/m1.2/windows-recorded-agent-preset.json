@@ -1,0 +1,42 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "packageVersions": {
+      "@deepseek-ai/dsh-agent-preset": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-agent-preset-registry": "0.2.2-rc.5",
+      "@deepseek-ai/dsh-client-ui-agent-preset": "0.2.2-rc.5"
+    },
+    "sources": [
+      "@deepseek-ai/dsh-agent-preset-registry/src/session.ts",
+      "@deepseek-ai/dsh-agent-preset-registry/src/index.ts",
+      "@deepseek-ai/dsh-agent-preset-registry/src/composition-inventory.ts",
+      "@deepseek-ai/dsh-client-ui-agent-preset/src/client/AgentPresetLabel.tsx",
+      "@deepseek-ai/dsh-client-ui-agent-preset/src/client/AgentPresetLabel.module.css",
+      "@deepseek-ai/dsh-client-ui-agent-preset/src/client/locales.ts",
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml"
+    ]
+  },
+  "integration": {
+    "test": "installed_recorded_agent_preset_controls_native_delegation",
+    "originalPresetRegistryListedStandardAsDefault": true,
+    "originalSessionProjectionMatchedRustForBothSessions": true,
+    "latestSelectionTookPrecedenceOverHeader": true,
+    "standardScopedToolsVisibleWithGlobalToolsDisabled": true,
+    "minimalDidNotAdvertiseTheScopedDelegationTools": true,
+    "forkExecutedAndReturnedToTheStandardParent": true,
+    "stockStandardKeptInterruptDisabled": true,
+    "lockedHostReopenedForTheOtherSession": true,
+    "offlineRegressionTestsPassed": 26,
+    "lockedDesktopRegressionTestsPassed": 27
+  },
+  "remainingCoverage": [
+    "new-session preset selection and default-setting applied by the native runtime",
+    "complete preset composition, spawn model routing and descendant preset inheritance",
+    "installed GUI visual comparison"
+  ]
+}

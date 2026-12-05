@@ -1,6 +1,8 @@
 mod directory;
 mod mutation;
 mod observation;
+mod office;
+pub(crate) use office::OfficeInput;
 mod paths;
 pub(crate) mod program;
 mod read;
@@ -11,6 +13,7 @@ mod render;
 mod spill;
 
 pub(crate) use mutation::Selection as FileMutations;
+pub use mutation::{FileDiffLine, chat_file_diff};
 use observation::FileObservations;
 pub(crate) use paths::unprefixed;
 pub(crate) use read::encode_hex;
@@ -34,6 +37,35 @@ use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 const VCS_DIRECTORIES: [&str; 6] = [".git", ".svn", ".hg", ".bzr", ".jj", ".sl"];
 const RIPGREP_PACKAGE_VERSION: &str = "1.18.0";
+
+pub(crate) fn presented_file(session: &mut Session, path: &Path) -> io::Result<PathBuf> {
+    let directory = paths::SearchDirectory::read(session)
+        .map_err(|failure| io::Error::new(io::ErrorKind::PermissionDenied, failure.text))?;
+    resolve_presentation(&directory, path)
+}
+
+pub(crate) fn workspace_capture_path(session: &Session, path: &Path) -> io::Result<PathBuf> {
+    let cwd = crate::workspace_context::working_directory(session)?;
+    let directory = paths::SearchDirectory::at(session.workspace(), &cwd)?;
+    let (display, checked) = directory.file_target(&read::expand_home(
+        path.to_str()
+            .ok_or_else(|| invalid("invalid workspace change path"))?,
+    ))?;
+    paths::unprefixed(checked.as_deref().unwrap_or(&display))
+}
+
+pub(crate) fn presented_file_at(workspace: &Path, cwd: &Path, path: &Path) -> io::Result<PathBuf> {
+    resolve_presentation(&paths::SearchDirectory::at(workspace, cwd)?, path)
+}
+
+fn resolve_presentation(directory: &paths::SearchDirectory, path: &Path) -> io::Result<PathBuf> {
+    let (display, checked) = directory.file_target(path)?;
+    let checked = checked.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+    if !display.symlink_metadata()?.is_file() {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    }
+    paths::unprefixed(&checked)
+}
 
 pub(crate) fn open_scoped_text(
     root: &Path,
@@ -97,6 +129,10 @@ impl Default for Settings {
 impl Settings {
     fn from_profile(profile: &ProfilePlan) -> io::Result<Self> {
         let config = profile.enabled_config("tool-fs-search", "@deepseek-ai/dsh-tool-fs-search")?;
+        Self::from_config(config)
+    }
+
+    fn from_config(config: &Value) -> io::Result<Self> {
         if !config["sampleOverCapGlobResults"].is_boolean() {
             return Err(invalid(
                 "tool-fs-search requires boolean sampleOverCapGlobResults",
@@ -131,11 +167,84 @@ enum SearchKind {
 }
 
 impl SearchKind {
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            "glob" => Some(Self::Glob),
+            "grep" => Some(Self::Grep),
+            _ => None,
+        }
+    }
+
     fn name(self) -> &'static str {
         match self {
             Self::Glob => "glob",
             Self::Grep => "grep",
         }
+    }
+}
+
+struct SearchArguments<'a> {
+    pattern: &'a str,
+    path: Option<&'a Path>,
+    include: Option<&'a str>,
+}
+
+impl<'a> SearchArguments<'a> {
+    fn parse(kind: SearchKind, input: &'a Value) -> Result<Self, Failure> {
+        let fields = input
+            .as_object()
+            .ok_or_else(|| Failure::args("expected an object"))?;
+        let pattern = string_property(fields, "pattern")?
+            .ok_or_else(|| Failure::args("missing required property \"pattern\""))?;
+        let empty = match kind {
+            SearchKind::Glob => pattern.trim().is_empty(),
+            SearchKind::Grep => pattern.is_empty(),
+        };
+        if empty {
+            return Err(Failure::args("pattern must be a non-empty string"));
+        }
+        let path = string_property(fields, "path")?;
+        if path.is_some_and(|path| path.trim().is_empty()) {
+            return Err(Failure::args("path must be a non-empty string when given"));
+        }
+        let include = match kind {
+            SearchKind::Glob => None,
+            SearchKind::Grep => string_property(fields, "include")?.filter(|text| !text.is_empty()),
+        };
+        if let Some(include) = include {
+            validate_include(include)?;
+        }
+        Ok(Self {
+            pattern,
+            path: path.map(Path::new),
+            include,
+        })
+    }
+
+    fn argv(&self, kind: SearchKind, path: Option<&Path>) -> Vec<OsString> {
+        let mut argv = vec![OsString::from("--no-config")];
+        match kind {
+            SearchKind::Glob => glob_args(self.pattern, path.is_none(), &mut argv),
+            SearchKind::Grep => {
+                argv.extend(["--json".into(), format!("--regexp={}", self.pattern).into()]);
+                if let Some(include) = self.include {
+                    argv.push(format!("--glob={include}").into());
+                }
+            }
+        }
+        if let Some(path) = path {
+            argv.extend(["--".into(), path.as_os_str().to_owned()]);
+        }
+        argv
+    }
+}
+
+fn search_operand(path: &Path) -> &Path {
+    // "./-" is a file, while "-" is ripgrep's stdin operand.
+    if path == Path::new("-") {
+        Path::new("./-")
+    } else {
+        path
     }
 }
 
@@ -154,6 +263,7 @@ struct ReadTool {
 pub struct FileToolSelection<'a> {
     pub program: bool,
     pub search: Option<ToolBackend>,
+    pub search_config: Option<Value>,
     pub read: Option<ToolBackend>,
     pub mutations: FileMutations,
     pub mutation_backend: Option<ToolBackend>,
@@ -168,6 +278,7 @@ pub struct WorkspaceFiles<'a> {
     runtime: &'a tokio::runtime::Runtime,
     original: Option<UpstreamFileTools>,
     spill: Option<&'a SpillStore>,
+    attachment_home: Option<PathBuf>,
     mutations: FileMutations,
     mutation_backend: ToolBackend,
     mutation_root: Option<PathBuf>,
@@ -184,10 +295,12 @@ impl<'a> WorkspaceFiles<'a> {
         profile: Option<&ProfilePlan>,
         selection: FileToolSelection<'a>,
         spill: Option<&'a SpillStore>,
+        attachment_home: Option<PathBuf>,
     ) -> io::Result<Self> {
         let FileToolSelection {
             program,
             search: search_backend,
+            search_config,
             read: read_backend,
             mutations,
             mutation_backend,
@@ -196,14 +309,21 @@ impl<'a> WorkspaceFiles<'a> {
             writable_roots,
         } = selection;
         let observations = FileObservations::from_profile(profile)?;
+        let search_installation = worker
+            .filter(|worker| !worker.uses_desktop_runtime())
+            .map(|worker| worker.installation());
         let search = search_backend
             .map(|backend| -> io::Result<Search> {
                 Ok(Search {
-                    executable: ripgrep(worker.map(|worker| worker.installation()))?,
-                    settings: profile
-                        .map(Settings::from_profile)
-                        .transpose()?
-                        .unwrap_or_default(),
+                    executable: ripgrep(search_installation)?,
+                    settings: if let Some(config) = search_config.as_ref() {
+                        Settings::from_config(config)?
+                    } else {
+                        profile
+                            .map(Settings::from_profile)
+                            .transpose()?
+                            .unwrap_or_default()
+                    },
                     enforce_timeout: profile.is_none_or(|profile| {
                         profile
                             .entries
@@ -291,6 +411,7 @@ impl<'a> WorkspaceFiles<'a> {
             runtime,
             original,
             spill,
+            attachment_home,
             mutations,
             mutation_backend,
             mutation_root: mutations.enabled().then(|| data_root.to_owned()),
@@ -302,6 +423,13 @@ impl<'a> WorkspaceFiles<'a> {
 
     pub(crate) fn observations(&self) -> Option<&FileObservations> {
         self.observations.as_ref()
+    }
+
+    fn read_sources(&self) -> read::Sources<'_> {
+        read::Sources {
+            spill: self.spill,
+            attachment_home: self.attachment_home.as_deref(),
+        }
     }
 
     pub fn definition(&self, name: &'static str) -> io::Result<Option<ToolDefinition>> {
@@ -387,11 +515,7 @@ impl<'a> WorkspaceFiles<'a> {
         if matches!(call.name.as_str(), "read" | "write" | "edit") {
             return self.execute_file(session, call, cancellation);
         }
-        let kind = match call.name.as_str() {
-            "glob" => SearchKind::Glob,
-            "grep" => SearchKind::Grep,
-            _ => return Err(invalid("unknown search tool")),
-        };
+        let kind = SearchKind::named(&call.name).ok_or_else(|| invalid("unknown search tool"))?;
         let search = self
             .search
             .as_ref()
@@ -411,34 +535,12 @@ impl<'a> WorkspaceFiles<'a> {
     ) -> Result<ToolReply, Failure> {
         let mut input: Value = serde_json::from_str(&call.arguments)
             .map_err(|_| Failure::args("expected a JSON object"))?;
-        let fields = input
-            .as_object()
-            .ok_or_else(|| Failure::args("expected an object"))?;
-        let pattern = string_property(fields, "pattern")?
-            .ok_or_else(|| Failure::args("missing required property \"pattern\""))?;
-        let empty = match kind {
-            SearchKind::Glob => pattern.trim().is_empty(),
-            SearchKind::Grep => pattern.is_empty(),
-        };
-        if empty {
-            return Err(Failure::args("pattern must be a non-empty string"));
-        }
-        let path = string_property(fields, "path")?;
-        if path.is_some_and(|path| path.trim().is_empty()) {
-            return Err(Failure::args("path must be a non-empty string when given"));
-        }
-        let include = match kind {
-            SearchKind::Glob => None,
-            SearchKind::Grep => string_property(fields, "include")?.filter(|text| !text.is_empty()),
-        };
-        if let Some(include) = include {
-            validate_include(include)?;
-        }
+        let args = SearchArguments::parse(kind, &input)?;
         let directory = paths::SearchDirectory::read(session)?;
         let mut _spill_target = None;
-        let path = path
+        let path = args
+            .path
             .map(|path| {
-                let path = Path::new(path);
                 if matches!(kind, SearchKind::Grep)
                     && let Some(artifact) = self.spill.and_then(|store| store.target(session, path))
                 {
@@ -449,28 +551,9 @@ impl<'a> WorkspaceFiles<'a> {
                 directory.target(path)
             })
             .transpose()?;
-        let mut argv = vec![OsString::from("--no-config")];
-        match kind {
-            SearchKind::Glob => glob_args(pattern, path.is_none(), &mut argv),
-            SearchKind::Grep => {
-                argv.extend([
-                    OsString::from("--json"),
-                    format!("--regexp={pattern}").into(),
-                ]);
-                if let Some(include) = include {
-                    argv.push(format!("--glob={include}").into());
-                }
-            }
-        }
-        if let Some(path) = &path {
-            argv.push("--".into());
-            // "./-" is a file, while "-" is ripgrep's stdin operand.
-            let operand = if path == Path::new("-") {
-                Path::new("./-")
-            } else {
-                path
-            };
-            argv.push(operand.as_os_str().to_owned());
+        let operand = path.as_deref().map(search_operand);
+        let argv = args.argv(kind, operand);
+        if let Some(operand) = operand {
             input["path"] = Value::String(
                 operand
                     .to_str()
@@ -635,7 +718,7 @@ impl<'a> WorkspaceFiles<'a> {
             let reply = read_window::execute(
                 &directory,
                 session,
-                self.spill,
+                self.read_sources(),
                 &call.arguments,
                 &read.settings,
                 cancellation,
@@ -670,7 +753,7 @@ impl<'a> WorkspaceFiles<'a> {
         if call.name == "read" {
             let mut access = read::Access::new(
                 &directory,
-                self.spill,
+                self.read_sources(),
                 cancellation,
                 &call.arguments,
                 self.observations(),
@@ -697,7 +780,7 @@ impl<'a> WorkspaceFiles<'a> {
         )?;
         let result = self
             .invoke_file_tool(original, request, cancellation, |op, args| {
-                access.respond(op, args)
+                access.respond(op, args, None)
             })
             .and_then(|reply| crate::plugins_cli::decode_tool_reply(reply, &call.name));
         if let Some(denial) = access.take_denial() {
@@ -887,7 +970,7 @@ async fn wait_until(limit: Option<tokio::time::Instant>) {
     }
 }
 
-fn ripgrep(installation: Option<&Path>) -> io::Result<PathBuf> {
+pub(crate) fn ripgrep(installation: Option<&Path>) -> io::Result<PathBuf> {
     let executable = if let Some(installation) = installation {
         let arch = match env::consts::ARCH {
             "x86_64" => "x64",

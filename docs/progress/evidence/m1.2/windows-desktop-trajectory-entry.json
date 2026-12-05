@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-trajectory/src/client/index.ts:45-60,75-114",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/apply.ts:210-230,453-460",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/ConversationContent.tsx:190-208",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/ConversationSession.tsx:119-144,222-251",
+      "@deepseek-ai/dsh-client-ui-trajectory/src/client/TrajectoryToolbar.tsx:133-142",
+      "@deepseek-ai/dsh-client-ui-settings/src/developer-tools-settings.ts:4-19"
+    ]
+  },
+  "regression": {
+    "desktopTestsPassed": 35,
+    "coreDispatchTestsPassed": 6,
+    "lockedInstallationTest": "installed_turn_navigation_pages_an_old_compacted_turn",
+    "cases": [
+      "The original journal and old-history page still agree with the Rust turn outline.",
+      "The original browser ignores a trajectory request for another session and opens its trajectory toolbar for the active session.",
+      "Searching the original trajectory marks a matching record. Switching the same window to Chat and sending the request again reselects Trajectory.",
+      "Turning developer tools off in original settings restores Chat. The direct entry reports that the view is unavailable. Re-enabling the setting restores the entry's action.",
+      "Restricting the width of the original view strip moves Trajectory to the official overflow menu. A direct request selects it there."
+    ]
+  },
+  "installedPreview": {
+    "previewVersion": "0.1.69",
+    "desktopSha256": "268315D3B9A2C0465427202DC844253D4C72BDAAE122007544E5D4692451D556",
+    "fixture": "target/m1-desktop-preview/verify-f323c140a571411db8bfef1c3f1ddb5c",
+    "sessionId": "installed-fixture",
+    "firstClick": "trajectory-first-launch.json",
+    "reselectedInSameWebView": "trajectory-reselected.json",
+    "afterRestart": "trajectory-after-restart.json",
+    "nativeEntryImage": "native-trajectory-entry.png",
+    "originalSearchImage": "official-trajectory-search.png",
+    "restartedSearchImage": "official-trajectory-after-restart.png",
+    "observedSearch": "smoke test",
+    "matchedRecordIndex": 4,
+    "reusedRenderer": true,
+    "scope": "The actual GPUI HWND received the pointer action. Search and original tab changes were driven inside that window's isolated WebView2 renderer."
+  },
+  "reproduce": "Set DSHR_DESKTOP_DSH and DSHR_TEST_CHROME, then run cargo test --locked -p dshr-desktop --bin dshr-desktop installed_turn_navigation_pages_an_old_compacted_turn -- --ignored --test-threads=1. For the installed check, use verify-windows-preview.ps1 with -OpenDesktop and 0.1.69. Click 轨迹 next to the workspace in a saved conversation and search the original trajectory."
+}

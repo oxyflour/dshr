@@ -1,0 +1,36 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "hostProtocolVersion": 4,
+    "tag": "dsh-v0.2.2-rc.5"
+  },
+  "gui": {
+    "entry": "插件",
+    "canOpenWithoutExistingSession": true,
+    "openedOnOriginalPluginManager": true,
+    "visible": [
+      "内置插件配置",
+      "实验性插件",
+      "刷新",
+      "添加插件"
+    ],
+    "closeAction": "在主窗口按 Alt+F4"
+  },
+  "before": {
+    "PluginProcesses": 2,
+    "ScopeDirectories": 1,
+    "ScopeHasSessionLogs": 0,
+    "ManifestPersisted": true,
+    "EditablePatchPersisted": true
+  },
+  "after": {
+    "scopedHostProcesses": 0,
+    "scopeDirectories": 0,
+    "profileManifestRetained": true,
+    "editablePatchRetained": true
+  }
+}

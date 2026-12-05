@@ -1,0 +1,42 @@
+{
+  "desktopLaunches": 2,
+  "sessions": 1,
+  "requests": [
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": "enabled",
+      "effort": "high",
+      "prompt": "吗"
+    },
+    {
+      "model": "deepseek-v4-pro",
+      "thinking": "enabled",
+      "effort": "high",
+      "prompt": "m2"
+    },
+    {
+      "model": "deepseek-flash",
+      "thinking": "disabled",
+      "effort": null,
+      "prompt": "m3"
+    }
+  ],
+  "configurations": [
+    {
+      "provider": "deepseek-official",
+      "model": "deepseek-v4-pro",
+      "reasoningEffort": "high"
+    },
+    {
+      "provider": "deepseek-official",
+      "model": "deepseek-v4-pro",
+      "reasoningEffort": "high"
+    },
+    {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "reasoningEffort": "off"
+    }
+  ],
+  "completedTurns": 3
+}

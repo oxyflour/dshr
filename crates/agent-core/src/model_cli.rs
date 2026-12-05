@@ -1,7 +1,9 @@
 use std::collections::HashSet;
 use std::io;
 
-use dshr_agent_core::{DeepSeekModel, DeepSeekRequestOptions, ReasoningEffort, ToolUpdate};
+use dshr_agent_core::{
+    DeepSeekModel, DeepSeekRequestOptions, ReasoningEffort, SessionModel, ToolUpdate,
+};
 use dshr_plugin_host::profile::{ProfilePlan, deepseek_api_key_env};
 use serde_json::Value;
 
@@ -14,6 +16,48 @@ pub(crate) struct Selection {
 }
 
 impl Selection {
+    pub(crate) fn for_interactive(
+        explicit_model: Option<String>,
+        explicit_effort: Option<ReasoningEffort>,
+        events: &[Value],
+        default_model: Option<&SessionModel>,
+        adapter: Option<&Value>,
+    ) -> io::Result<Self> {
+        let (model, effort) = if let Some(explicit) = explicit_model {
+            (explicit, explicit_effort)
+        } else {
+            let route = recorded_selection(events).or_else(|| {
+                default_model.map(|model| {
+                    [
+                        Some(model.provider.as_str()),
+                        Some(model.model.as_str()),
+                        model.reasoning_effort.as_deref(),
+                    ]
+                })
+            });
+            match route {
+                Some([Some(DeepSeekModel::PROVIDER), Some(model), effort]) => (
+                    model.to_owned(),
+                    explicit_effort.or(effort.map(ReasoningEffort::parse).transpose()?),
+                ),
+                Some([Some(_), Some(_), _]) => {
+                    return Err(invalid(
+                        "当前会话的模型提供方尚未接入。请从模型菜单选择 DeepSeek 模型。",
+                    ));
+                }
+                _ => (DeepSeekModel::DEFAULT_MODEL.to_owned(), explicit_effort),
+            }
+        };
+        if let Some(adapter) = adapter.filter(|adapter| !adapter.is_null()) {
+            return Self::for_adapter(adapter, model, effort);
+        }
+        let mut selected = Self::resolve(None, Some(model), effort, events)?;
+        if selected.request.uses_default_effort {
+            selected.effort = DeepSeekModel::INTERACTIVE_DEFAULT_EFFORT;
+        }
+        Ok(selected)
+    }
+
     pub(crate) fn resolve(
         profile: Option<&ProfilePlan>,
         explicit_model: Option<String>,
@@ -213,11 +257,7 @@ fn header_selection(event: &Value) -> [Option<&str>; 3] {
     ]
 }
 
-fn restored_effort(events: &[Value], model: &str) -> io::Result<Option<ReasoningEffort>> {
-    let latest = events
-        .iter()
-        .rev()
-        .find(|event| event["type"] == "request/header");
+pub(crate) fn recorded_selection(events: &[Value]) -> Option<[Option<&str>; 3]> {
     let pending = events
         .iter()
         .rposition(|event| event["type"] == "model/selection")
@@ -233,8 +273,19 @@ fn restored_effort(events: &[Value], model: &str) -> io::Result<Option<Reasoning
             });
             (!settled).then_some(selected)
         });
-    let Some([Some("deepseek-official"), Some(previous), effort]) =
-        pending.or_else(|| latest.map(header_selection))
+    pending.or_else(|| last_used_selection(events))
+}
+
+pub(crate) fn last_used_selection(events: &[Value]) -> Option<[Option<&str>; 3]> {
+    events
+        .iter()
+        .rev()
+        .find(|event| event["type"] == "request/header")
+        .map(header_selection)
+}
+
+fn restored_effort(events: &[Value], model: &str) -> io::Result<Option<ReasoningEffort>> {
+    let Some([Some(DeepSeekModel::PROVIDER), Some(previous), effort]) = recorded_selection(events)
     else {
         return Ok(None);
     };
@@ -280,4 +331,34 @@ fn positive(data: &Value, key: &str) -> io::Result<Option<u64>> {
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message.into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn desktop_follows_high_by_default_and_restores_an_explicit_off() -> io::Result<()> {
+        let default = Selection::for_interactive(None, None, &[], None, None)?;
+        assert_eq!(default.model, "deepseek-flash");
+        assert_eq!(default.effort, ReasoningEffort::High);
+        assert!(default.request.uses_default_effort);
+
+        let selected = json!({"type": "model/selection", "data": {
+            "provider": "deepseek-official", "model": "deepseek-v4-pro", "reasoningEffort": "off"
+        }});
+        let preferred = SessionModel::native("deepseek-flash", Some(ReasoningEffort::Low))?;
+        let new = Selection::for_interactive(None, None, &[], Some(&preferred), None)?;
+        assert_eq!(new.effort, ReasoningEffort::Low);
+        let restored = Selection::for_interactive(None, None, &[selected], Some(&preferred), None)?;
+        assert_eq!(restored.model, "deepseek-v4-pro");
+        assert_eq!(restored.effort, ReasoningEffort::Off);
+        assert!(!restored.request.uses_default_effort);
+        assert_eq!(
+            Selection::resolve(None, None, None, &[])?.effort,
+            ReasoningEffort::Off
+        );
+        Ok(())
+    }
 }

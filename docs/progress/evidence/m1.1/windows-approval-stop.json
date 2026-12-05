@@ -1,0 +1,34 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "sessionId": "desktop-approval-smoke",
+  "initialMode": "read-only",
+  "card": {
+    "tool": "write",
+    "target": "审批工作区/approval.txt",
+    "requestedMode": "workspace-write",
+    "justification": "写入临时测试文件",
+    "actionsShown": [
+      "拒绝",
+      "允许一次"
+    ]
+  },
+  "guiAction": "停止",
+  "guiFinalStatus": "已停止",
+  "persisted": {
+    "askedSeq": 15,
+    "decidedSeq": 16,
+    "outcome": "cancelled",
+    "turnEndSeq": 19,
+    "turnEnd": {
+      "turn": 2,
+      "reason": {
+        "kind": "aborted",
+        "reason": {
+          "kind": "user"
+        }
+      }
+    },
+    "targetCreated": false
+  }
+}

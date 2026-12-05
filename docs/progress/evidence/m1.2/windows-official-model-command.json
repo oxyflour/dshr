@@ -1,0 +1,29 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5"
+  },
+  "reopenedModel": {
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "reasoningEffort": "off"
+  },
+  "interaction": "/model",
+  "selectedModelVisibleInBothWindows": true,
+  "sessionCount": 1,
+  "completedTurns": 3,
+  "appendedSelection": {
+    "type": "model/selection",
+    "seq": 29,
+    "data": {
+      "provider": "deepseek-official",
+      "model": "deepseek-v4-pro",
+      "reasoningEffort": "high"
+    }
+  }
+}

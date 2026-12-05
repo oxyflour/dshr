@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.69",
+  "artifact": "target/m1-desktop-preview/trajectory-0.1.69/dshr-desktop-preview-0.1.69-windows-x64.msi",
+  "sha256": "C905080CA1CA8AD5082C5A566AEAFCBCFE29EF6E4F4AA862EA4748E3B08E408A",
+  "bytes": 29622272,
+  "productCode": "{6B997EEA-2562-62D2-FD3F-A17B986B2B0D}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": "../m1.2/windows-desktop-trajectory-entry.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-f323c140a571411db8bfef1c3f1ddb5c",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "twoNativeWindowLaunchesAndNormalExits": true,
+    "originalTrajectoryPointerEntryAndSearchVerified": true,
+    "verificationFromReopen": "trajectory-after-restart.json",
+    "officialPermissionBridge": "official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "5219FFEBCE253236C57EB382686A598893590631E78FCC5E95E4CBF63D5DEA94"
+  },
+  "upgrade": {
+    "from": "0.1.68",
+    "fixture": "target/m1-desktop-preview/verify-c8358d076a434223b2829f010b5210e5",
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopLaunches": [
+      { "phase": "first-launch", "version": "0.1.68", "windowTitle": "DSHR", "windowReadyMs": 744, "exitCode": 0 },
+      { "phase": "reopen", "version": "0.1.69", "windowTitle": "DSHR", "windowReadyMs": 575, "exitCode": 0 }
+    ],
+    "reopenedSessionThroughInstalledCli": true,
+    "officialPermissionBridge": "official-permission-bridge.json",
+    "uninstalled": true,
+    "preservedSessionSha256": "200F2CAC28ACF56686011F3783B34F953D0DB82AFA63AF5616F3A011B238CFAC",
+    "raw": "target/m1-desktop-preview/trajectory-0.1.69/verify-upgrade.json"
+  },
+  "cleanup": { "remainingRelatedProducts": 0, "startMenuShortcutPresent": false },
+  "reproduce": "Run tools/m1.4/verify-windows-preview.ps1 with -OpenDesktop for the clean install and visible feature test. Run it with -ProbeDesktop, 0.1.68 as -Installer and 0.1.69 as -UpgradeInstaller for the adjacent upgrade and downgrade checks."
+}

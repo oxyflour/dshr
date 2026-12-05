@@ -1,0 +1,46 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-user-approval/src/index.ts",
+      "@deepseek-ai/dsh-client-ui-approval/src/client/index.ts",
+      "@deepseek-ai/dsh-api-gateway/src/index.ts",
+      "@deepseek-ai/dsh-api-gateway/src/stream-protocol.ts",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/conversation-nodes/process-activity.ts"
+    ]
+  },
+  "windows": {
+    "session": "official-approval",
+    "fixture": "read-only session, scripted file write, isolated DSHR home",
+    "bothWindowsShowedSamePendingWrite": true,
+    "originalWindowCouldOpenAndReopenDuringNativeApproval": true,
+    "nativeDecisionRemovedOriginalApprovalCardAndPublishedReply": true,
+    "onlyWrittenFile": { "name": "original-allow.txt", "content": "approved once", "absentBeforeApproval": true },
+    "cliReadBack": [
+      { "control": "original allow once", "askSeq": 17, "decisionSeq": 18, "outcome": "allowed-once", "toolResultSeq": 19, "fileWritten": true },
+      { "control": "original reject", "askSeq": 32, "decisionSeq": 33, "outcome": "rejected", "toolResultSeq": 34, "fileWritten": false },
+      { "control": "GPUI stop", "askSeq": 47, "decisionSeq": 48, "outcome": "cancelled", "toolResultSeq": 49, "abortedTurnSeq": 51, "fileWritten": false },
+      { "control": "GPUI reject after reopening original window", "askSeq": 57, "decisionSeq": 58, "outcome": "rejected", "toolResultSeq": 59, "fileWritten": false }
+    ],
+    "originalSummaryMismatch": "The locked Chat process summary labels an attempted write as 已写入文件 after stopping, while the durable outcome is cancelled and the target file is absent. The original summary counts calls by name, including errored calls."
+  },
+  "tests": {
+    "offlinePassed": 19,
+    "lockedDesktopTestsPassed": 13,
+    "lockedSessionTestsPassed": 5,
+    "lockedInstallation": "installed_session_approval_reconnects_and_accepts_one_live_decision",
+    "coverage": [
+      "stock approval/request waterfall is addressed to the selected session",
+      "pending approval is redelivered on a reconnected event stream",
+      "an unauthenticated answer does not reach Rust",
+      "a duplicate answer after rejection does not reach Rust",
+      "stopping sends the stock cancel frame and a late approval does not reach Rust"
+    ]
+  }
+}

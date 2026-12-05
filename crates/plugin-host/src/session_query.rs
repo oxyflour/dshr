@@ -24,6 +24,20 @@ impl UpstreamSessionQuery {
         original_root: Option<(&Path, &str)>,
     ) -> io::Result<Self> {
         let executor = Executor::open_source(SOURCE, installation, Duration::from_secs(60)).await?;
+        Self::activate(executor, config, original_root).await
+    }
+
+    pub async fn open_desktop(executable: &Path, config: Value) -> io::Result<Self> {
+        let executor =
+            Executor::open_desktop_source(SOURCE, executable, Duration::from_secs(60)).await?;
+        Self::activate(executor, config, None).await
+    }
+
+    async fn activate(
+        executor: Executor,
+        config: Value,
+        original_root: Option<(&Path, &str)>,
+    ) -> io::Result<Self> {
         let original = original_root
             .map(|(root, compression)| json!({"root": root, "compression": compression}));
         let settings = json!({"config": config, "original": original});

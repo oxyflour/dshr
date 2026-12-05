@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:101-104",
+      "@deepseek-ai/dsh-session-turn-outline/src/projection.ts:26-138",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/ChatView.tsx:88-98,215-240",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnNavigator.tsx:49-77,110-176,227-286",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/TurnNavigator.module.css:207-211",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/use-chat-navigation.ts:88-114",
+      "@deepseek-ai/dsh-api-session-controller/src/client/sessions/session.ts:516-567"
+    ]
+  },
+  "verification": {
+    "installedTestsPassed": [
+      "installed_turn_navigation_pages_an_old_compacted_turn",
+      "installed_session_journal_follows_and_reconnects_to_active_rust_log",
+      "installed_compact_command_uses_native_history_and_managed_model"
+    ],
+    "desktopUnitTestsPassed": 35,
+    "coreUnitTestsPassed": 14,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "cases": [
+      "Three native turns were recorded and compacted. On reopen the model surface contained a checkpoint. The native transcript retained the old messages, resolved three distinct ordered anchors and matched the live prompt and response previews.",
+      "The official session/projections endpoint returned the same 32 outline entries as the native fold, including the Chinese prompt and response previews. An independent session/page RPC returned the first turn boundary and original prompt, outside the short latest window.",
+      "At 1600 by 1000, isolated headless Chrome displayed the original rail. The earliest turn was absent from the visible transcript at entry. Its unloaded marker showed the prompt on hover, clicking paged in the original prompt and made the turn current, and Back to bottom resumed following the last turn.",
+      "The existing official journal regression still published the final turn preview to the live control stream. The official /compact regression confirmed the older text was sent to the summary request and the latest prompt remained in the model surface."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to local Chrome. Run cargo test --locked -p dshr-desktop --bin dshr-desktop installed_turn_navigation_pages_an_old_compacted_turn -- --ignored --nocapture."
+  },
+  "pending": [
+    "Installed GPUI pointer and keyboard interaction, tooltip placement, and visual inspection of the numbered rail.",
+    "Native history-open time and memory for a large compacted session. Native rows are virtualized and loaded from the durable log on reopen."
+  ]
+}

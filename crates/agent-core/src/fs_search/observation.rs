@@ -20,10 +20,10 @@ pub(super) enum Observation {
     Present(FileVersion),
 }
 
-#[derive(Clone, Copy, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq, serde::Serialize)]
 pub(super) struct FileVersion {
     identity: (u64, [u8; 16]),
-    length: u64,
+    pub(super) length: u64,
     last_write: i64,
     last_change: i64,
 }

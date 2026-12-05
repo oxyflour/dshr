@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-base/cordis.patch.yml:366-372",
+      "@deepseek-ai/dsh-agent-team/src/index.ts:46-84,89-160",
+      "@deepseek-ai/dsh-agent-team/src/projection.ts:87-123,133-152",
+      "@deepseek-ai/dsh-tool-agent-team/src/index.ts:94-234",
+      "@deepseek-ai/dsh-client-ui-agent-team/src/client/mount.ts:34-70",
+      "@deepseek-ai/dsh-client-ui-agent-team/src/client/TeamModeToggle.tsx:29-68",
+      "@deepseek-ai/dsh-client-ui-agent-team/src/client/TeamBoard.tsx:45-109"
+    ]
+  },
+  "verification": {
+    "test": "installed_agent_team_modes_and_shared_tasks_follow_the_native_root",
+    "desktopUnitTestsPassed": 32,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedRegressionTestsPassed": [
+      "installed_subagent_sidebar_opens_the_original_child_conversation",
+      "installed_ptc_subagent_activation_uses_native_children_and_mcp_bindings",
+      "installed_ptc_todo_updates_follow_the_same_session"
+    ],
+    "cases": [
+      "The selected root accepts the original setEnabled API; invalid value types and calls for another session are rejected. Replaying the same selection appends only one mode event.",
+      "The standard root calls the locked Team tools directly. The PTC root uses the same locked operations inside run_code. Both create, claim, complete, list, and get the same task through the persisted root board. The three durable revisions record pending, in progress, and completed states and the selected root as owner.",
+      "Disabling, closing, reopening, and re-enabling keep all three task revisions. Forced standard calls are denied while disabled and the PTC SDK has no Team grant. The native board entry uses the same live and restored view state.",
+      "An isolated Chrome browser opens the actual official board from the native catalog request, expands the finished task, and disables and enables Team mode through the official model-menu switch."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to local Chrome. Run cargo test --locked --offline -p dshr-desktop installed_agent_team_modes_and_shared_tasks_follow_the_native_root -- --ignored --nocapture."
+  },
+  "pending": [
+    "Task tools invoked by delegated children and full cross-member coordination through the shared board.",
+    "Visual inspection of the GPUI title-bar entry."
+  ]
+}

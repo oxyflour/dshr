@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:131-136",
+      "@deepseek-ai/dsh-tool-schedule/src/index.ts:192-219,299-339,350-487",
+      "@deepseek-ai/dsh-agent-preset-registry/src/index.ts:170-174,329-333,389-397",
+      "@deepseek-ai/dsh-subagent/src/depth.ts:28-35",
+      "@deepseek-ai/dsh-tools/src/pipeline.ts:191-203,263-282,302-309",
+      "@deepseek-ai/dsh-client-ui-schedule/src/client/schedule-turn.ts:105-124,127-157"
+    ]
+  },
+  "build": {
+    "kind": "Local Windows debug executable",
+    "sha256": "69C46004F3BE15A52B0AF8979726C2CFFE474DE174ECE910E66332104959E548"
+  },
+  "standard": {
+    "fixture": "target/m1-desktop-preview/schedule-tools-standard-da914b5fd2544c8fb046925c9cdbea2f",
+    "session": "schedule-standard",
+    "entry": "Submitted two prompts in the native GPUI composer with an isolated scripted model and no compatibility window open during the turns.",
+    "settledResultSequences": { "schedule_create": [11, 13], "schedule_list": 18, "schedule_view": 29, "schedule_edit": 34 },
+    "fixedTask": "schedule-37841209-2db2-430b-b522-771402945f45",
+    "fixedTaskAfterViewAndEdit": { "sessionId": "schedule-standard", "title": "Standard reviewed schedule", "status": "paused" },
+    "newTask": "schedule-740b41cf-5008-4af8-8853-c1acaa8cb626",
+    "newTaskAfterCreate": { "kind": "new_once", "reservedId": "session-00f76eed-46f8-44eb-a9b2-16ccdba49caf", "preset": "standard", "status": "active" },
+    "originalReadback": "Reopened the same Rust session in the original WebView2 conversation. The two task cards displayed the original task names, including the updated title. The original management panel then returned the same task IDs, targets and statuses.",
+    "artifacts": {
+      "rustHistory": "native-history.json",
+      "durableTasks": "created-tasks.json",
+      "originalConversationCards": "official-session-model-tasks.png",
+      "originalConversationDom": "official-session-readback.json",
+      "originalTaskManager": "official-schedules-model-tasks.png",
+      "originalManagerReceipts": "official-schedules-readback.json"
+    }
+  },
+  "ptc": {
+    "fixture": "target/m1-desktop-preview/schedule-tools-ptc-93c51b457f8b4b32bcd3d1cdd0d68ffe",
+    "session": "schedule-ptc",
+    "entry": "Submitted one native GPUI prompt. The original program executor created a task, used its typed ID to read and pause it, and verified it in the typed list result.",
+    "task": "schedule-433d9ad5-27c9-47a9-a6d0-214dd347b7b1",
+    "reservedId": "session-22c8abc8-3a6a-450e-a44d-ab8f8a4e9c88",
+    "taskStatus": "paused",
+    "presetCapturedByOriginalTool": "ptc",
+    "successfulNestedSequences": { "schedule_create": 12, "schedule_view": 14, "schedule_edit": 16, "schedule_list": 18 },
+    "artifacts": { "rustHistory": "native-history.json", "durableTasks": "created-tasks.json", "nativeConversation": "native-after-model-tools.png" }
+  },
+  "minimal": {
+    "fixture": "target/m1-desktop-preview/schedule-tools-minimal-b4f9a66360c945c99b60bb14e9a8bd4e",
+    "session": "schedule-minimal",
+    "attempt": "schedule_list",
+    "errorCode": "TOOL_NOT_FOUND",
+    "resultSeq": 10,
+    "taskStoreCreated": false,
+    "artifact": "verified-tool-absence.json"
+  },
+  "regression": {
+    "passed": { "core": 15, "dispatchBoundaries": 8, "desktop": 38, "lockedDesktop": 3 },
+    "lockedDesktop": [
+      "installed_schedule_tool_catalog_and_delegated_refusal_follow_the_original",
+      "installed_plugin_graph_covers_the_stock_desktop_profile",
+      "installed_session_journal_follows_and_reconnects_to_active_rust_log"
+    ],
+    "presetCatalog": "The original standard, Cordis and PTC catalogs included all four Schedule tools and the explicit-user-authorization guidance. The minimal catalog omitted them. A delegated caller using the standard catalog got the original subagent_session payload."
+  },
+  "reproduce": "With the locked official installation, run the ignored installed_schedule_tool_catalog_and_delegated_refusal_follow_the_original desktop test. In an isolated native desktop profile, use scripted standard and PTC turns for schedule_create, schedule_list, schedule_view and schedule_edit. Compare the original task storage, the Rust log, two original task cards shown in the same conversation, and the task manager after reopening.",
+  "remaining": [
+    "Wire the task manager's conversational-create action to the native composer and verify the full entry.",
+    "Recurring execution, stopping active tasks on archive, and MSI verification remain open."
+  ]
+}

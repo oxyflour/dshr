@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-llm-retry/src/index.ts:155-186",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/conversation-nodes/retry.ts:23-87",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/conversation-nodes/turn-error.ts:25-76",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/MessageItem.tsx:63-127",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/chat/MessageItem.tsx:131-146"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 21,
+    "fixture": "installed_desktop_model_retries_and_retains_turn_failures",
+    "reproduce": "cargo test --offline --locked -p dshr-desktop installed_desktop_model_retries_and_retains_turn_failures -- --ignored --test-threads=1",
+    "cases": [
+      "The locked official provider settings UI contract configured the isolated loopback Messages endpoint.",
+      "Two HTTP 503 responses in the same step kept the same model request and retry ID. The third attempt completed.",
+      "A cancellation during Retry-After closed the wait without a retry-started event. The live and reopened transcript marked the retry cancelled.",
+      "A step with a retry followed by HTTP 400 kept both the retry activity and the terminal INVALID_REQUEST row at the end of the failing turn.",
+      "The native live event handler and restored transcript agreed on the latest attempt for each retry chain. Updating the live chain preserved its expanded state.",
+      "The locked original compatibility session/events route read all four scheduled attempts, matched the three started attempts and preserved the terminal reason in the same v4 session."
+    ]
+  },
+  "windowCheck": {
+    "previewVersion": "0.1.38",
+    "isolation": "Two scripted sessions in a temporary DSHR-only profile under the workspace target directory",
+    "windowEnumerated": true,
+    "capture": "Black client area on both Windows.Graphics.Capture attempts",
+    "activationError": "GetCursorPos failed: access denied (0x80070005)",
+    "accessibility": "Window and system titlebar controls only",
+    "fixtureWindowClosed": true
+  },
+  "verificationLimits": [
+    "The native model activity assertions covered transcript state, not the rendered countdown, appearance or click delivery.",
+    "The compatibility check used the installed original session protocol over loopback, not the rendered WebView2 client.",
+    "Interrupted history presentation was matched to upstream source. The loopback fixture exercised terminal request failure and user cancellation."
+  ]
+}

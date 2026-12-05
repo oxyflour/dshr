@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js (Kb and Fp)",
+      "@deepseek-ai/dsh-client-ui-chat/src/client/apply.ts:259-282",
+      "@deepseek-ai/dsh-util-workspace-path/src/index.ts:6-33,92-99",
+      "@deepseek-ai/dsh-util-workspace-path/src/file-address.ts:41-66",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/models/tool-call-model.ts:273-277,337-343",
+      "@deepseek-ai/dsh-client-ui-tool/src/client/tool/toolviews/read-row.tsx:15-23",
+      "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-registry.ts:338-369",
+      "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/service.ts:375-383",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/TextPreview.tsx:157-179",
+      "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/text/TextBody.tsx:7-29"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 24,
+    "focusedTests": [
+      "installed_workspace_files_follow_the_selected_workspace",
+      "installed_session_terminal_uses_native_working_directory",
+      "archived_current_session_leaves_the_main_view_after_commit"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to a local Chrome executable. Run cargo test --offline --locked -p dshr-desktop installed_workspace_files_follow_the_selected_workspace -- --ignored --test-threads=1.",
+    "cases": [
+      "Rust decodes a local Markdown link once and parses a safe line or range start. HTTP(S) remains a web destination. Malformed escapes, control characters and non-web URL schemes have no preview action.",
+      "Rust extracts raw file arguments for read, write and edit. Only a valid read offset supplies a line. A URL-only read result has no local-file preview action.",
+      "The compatibility adapter waits for the mounted session and a registered file viewer, discards a request for another session and uses the same address as the installed workspace-path utility. Original file RPCs read the intended file and reject a sibling session and out-of-workspace directory listing.",
+      "A scripted Rust Core turn committed working_directory cd notes. A freshly opened headless Chrome used the locked original frontend on that saved session. The bridge supplied a relative filename containing Chinese characters and #. The original text preview rendered the expected file and marked its second line, then marked the first line in the same resource after another request.",
+      "Existing workspace tree and search, file notifications, terminal working directory, and archived-session navigation passed their focused regressions."
+    ]
+  },
+  "verificationLimits": [
+    "The original renderer ran in headless Chrome. The GPUI pointer action and the installed WebView2 window were not driven during this verification.",
+    "Only text preview was exercised by the browser fixture. The structured tool affordance covers read, write and edit. Multi-file patch links and other original preview types remain to be verified."
+  ]
+}

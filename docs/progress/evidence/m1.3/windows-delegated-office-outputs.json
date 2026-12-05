@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.3"],
+  "requirements": ["D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "libreOfficeKitVersion": "0.2.3",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-subagent/src/manager.ts:503-528",
+      "@deepseek-ai/dsh-tool-office/src/index.ts:373-425"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 26,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "focusedTestsPassed": [
+      "installed_office_outputs_survive_desktop_turns_and_stay_with_their_session",
+      "installed_standard_office_tools_follow_the_skill_activation_boundary",
+      "installed_ptc_office_tools_use_the_original_step_sdk",
+      "installed_delegation_tools_follow_the_official_profile_and_create_rust_children",
+      "installed_subagent_control_routes_native_calls_to_the_same_children",
+      "installed_subagent_control_sends_queues_streams_and_interrupts_the_rust_child"
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and run cargo test --locked --offline -p dshr-desktop installed_office_outputs_survive_desktop_turns_and_stay_with_their_session -- --ignored --test-threads=1.",
+    "cases": [
+      "The original Office Kit converted a Standard root session's DOCX fixture to ODT. A reopened continuable fork used the root's saved preset to load the Office skill and converted that ODT to DOCX after the root turn ended.",
+      "The original Office Kit stored both files in the same root owner directory. A later root turn used the child's committed DOCX result to produce a valid PDF.",
+      "An unrelated PTC session in the same workspace was denied the child's absolute output path and produced its own artifact under a separate owner. Closing the shared worker removed all four outputs."
+    ]
+  },
+  "verificationLimits": [
+    "The Office test creates the continuable fork using Rust's session APIs and runs its normal continuation entry point with a scripted model. The separate delegation tests cover model-started children and the original subagent control client.",
+    "This run did not exercise an Office output through a visible GPUI or WebView2 window."
+  ]
+}

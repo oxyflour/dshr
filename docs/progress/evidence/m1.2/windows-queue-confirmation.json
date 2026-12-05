@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/queue/QueueDock.tsx:126-165",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/queue/QueueDock.tsx:166-381",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/queue/QueueDock.module.css:113-135",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/service.ts:535-545",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/locales.ts:376-389"
+    ]
+  },
+  "verified": {
+    "defaultDesktopTestsPassed": 19,
+    "desktopQueueTests": [
+      "queue_echo_is_not_editable_until_the_row_is_committed",
+      "queue_edit_closes_only_after_the_owning_operation_is_applied"
+    ],
+    "coreTest": "interactive_input_queues_new_turns_and_steers_next_steps",
+    "originalPackageTests": [
+      "installed_session_queue_actions_update_the_selected_rust_log",
+      "installed_busy_enter_settings_update_and_restore_native_delivery_mode",
+      "installed_plan_command_reviews_and_updates_the_next_model_step"
+    ]
+  },
+  "windowCheck": {
+    "test": "installed_desktop_restores_plan_review_and_queue_edit_after_switching",
+    "scope": "Inspect disabled controls before queue admission, edit after the first review's checkpoint, switch sessions before saving, then keep the editor open until approving the revised plan lets the Rust writer confirm the edit.",
+    "binary": "Windows 0.1.34 preview payload",
+    "status": "blocked by window access",
+    "observation": "The isolated window opened and exposed its title bar. Its capture was black, and both window activation and the accessibility Raise action failed with GetCursorPos access denied (0x80070005). The fixture was stopped before entering a prompt."
+  }
+}

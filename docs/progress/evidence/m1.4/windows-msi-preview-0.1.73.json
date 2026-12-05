@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.73",
+  "artifact": "target/m1-desktop-preview/reference-chips-0.1.73/dshr-desktop-preview-0.1.73-windows-x64.msi",
+  "sha256": "74B2F728576CF9351CE5058ED59AFCB8D39C2133452BE33E29B0FEF698B80A32",
+  "bytes": 29999104,
+  "productCode": "{EDD01216-FF0A-DA2F-F418-40AA5EB28C4D}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "upstreamDesktopPackageVersion": "0.2.2-rc.5",
+  "featureEvidence": "../m1.3/windows-desktop-composer-references.json",
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/reference-chips-0.1.73/installed-reference-aa7f46217cd64677bb7d062602a0d28e",
+    "perUserInstall": true,
+    "startMenu": true,
+    "desktopSha256": "FB70CF539819905A5B4D67A0492F872DA08F2806FE37F5B0EB0723F55A0CF79B",
+    "matchesStagedPayload": true,
+    "session": {
+      "target": "reference-target",
+      "source": "reference-needle-source",
+      "directText": "Refer to @reference-needle-source for background",
+      "userSeq": 9,
+      "contextSeq": 10,
+      "sourceCut": 6,
+      "crossWorkspace": true
+    },
+    "pickedReferencePixels": "97524625B661819A55DAEA4BF3BA3F1F4D4911218C4DBE168B8409B5AEF995CB",
+    "deletedReferencePixels": "F053EDA3D71AAFD31E95C30E3421FBC246099272CF2F34879174229F49B3AFEF",
+    "restoredReferencePixels": "97524625B661819A55DAEA4BF3BA3F1F4D4911218C4DBE168B8409B5AEF995CB",
+    "preservedHistory": true,
+    "uninstalled": true,
+    "raw": "installed-reference-proof.json"
+  },
+  "upgrade": {
+    "from": "0.1.72",
+    "fixture": "target/m1-desktop-preview/verify-5b516e9e538f45d48f2cc0e3ac9b6f1b",
+    "startMenu": true,
+    "emptyPathCli": true,
+    "downgradeRefused": true,
+    "desktopLaunches": [
+      {
+        "Phase": "first-launch",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 739,
+        "ExitCode": 0
+      },
+      {
+        "Phase": "reopen",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 569,
+        "ExitCode": 0
+      }
+    ],
+    "reopenedSession": true,
+    "originalPermissionBridge": "target/m1-desktop-preview/verify-5b516e9e538f45d48f2cc0e3ac9b6f1b/official-permission-bridge.json",
+    "preservedSessionSha256": "327266A04244D7DC493602A5B2A145A46D7E0D5AF3EEE821CCFD77440713F65B",
+    "uninstalled": true,
+    "raw": "verify-upgrade.json"
+  }
+}

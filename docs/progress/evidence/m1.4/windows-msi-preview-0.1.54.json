@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.54",
+  "artifact": "target/m1-desktop-preview/delegated-office-0.1.54/dshr-desktop-preview-0.1.54-windows-x64.msi",
+  "sha256": "29EF426BA6A4A6C5DDFD0EB7F06D575C536D125465F9AEF0542110DE1EDCADC2",
+  "productCode": "{45CCB4E8-F8E5-E968-D0E6-DE667F6B3D21}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-delegated-office-outputs.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-bb66e4b1bb9a4512ae7e9b0867c2db7a",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "189FE53A583B404B03CBC0021D5B51594EB3B913FFBB3D35AD6D52A2044C7A18"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-f7de05102a73452a82c318bd00bbe85f",
+    "from": "0.1.53",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "CB62FBEF28EA1F7A9F7352E7AE9DA5C4818301839CC16DB28E8653C030AD77A5"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Delegated Office output ownership and reuse were verified separately against the locked official runtime."
+  ]
+}

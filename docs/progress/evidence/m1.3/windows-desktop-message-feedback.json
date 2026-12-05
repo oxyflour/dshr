@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": ["M1.2", "M1.3"],
+  "requirements": ["D-01", "D-02"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-web-app/cordis.patch.yml:62-64,439-445",
+      "@deepseek-ai/dsh-message-feedback/src/index.ts:129-314",
+      "@deepseek-ai/dsh-message-feedback/src/types.ts:20-122",
+      "@deepseek-ai/dsh-client-ui-message-feedback/src/client/MessageFeedbackActions.tsx:38-110",
+      "@deepseek-ai/dsh-client-ui-message-feedback/src/client/FeedbackDialog.tsx:85-131"
+    ]
+  },
+  "verification": {
+    "test": "installed_message_feedback_uses_the_rust_session_and_reopens",
+    "desktopUnitTestsPassed": 32,
+    "coreDispatchBoundaryTestsPassed": 6,
+    "installedRegressionTestsPassed": [
+      "installed_host_routes_permission_to_the_desktop_process",
+      "installed_desktop_team_members_share_the_root_board_in_both_modes"
+    ],
+    "cases": [
+      "Authenticated original Remotes list, put, replace and delete assistant-message feedback. They reject unauthenticated access, a different session, user-message targets, stale versions, and invalid note lengths. Matching put and repeated delete append no extra events.",
+      "An isolated Chrome session opens the locked original Client. The existing disapproval loads on hover and is removed with the original rating button. The original Like form submits a selected category and a Chinese note. Rust reopens and reads the corresponding v4 events.",
+      "While the selected Rust session owns the live writer, the same Remote reaches its input queue, confirms at a checkpoint, and exposes exactly one new feedback event. The separate Host snapshot and the unrelated session are unchanged.",
+      "Feedback records contain time, sequence and session ownership, and do not carry a model-message surface operation."
+    ],
+    "reproduce": "Set DSHR_DESKTOP_DSH to the locked Desktop executable and DSHR_TEST_CHROME to local Chrome. Run cargo test --locked --offline -p dshr-desktop installed_message_feedback_uses_the_rust_session_and_reopens -- --ignored --nocapture."
+  },
+  "pending": [
+    "Native GPUI reply actions and installed-window visual verification.",
+    "Session-level /feedback, explicit telemetry dispatch and dedicated delegated-session feedback cases."
+  ]
+}

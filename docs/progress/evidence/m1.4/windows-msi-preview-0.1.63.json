@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.63",
+  "artifact": "target/m1-desktop-preview/mcp-delegated-http-0.1.63/dshr-desktop-preview-0.1.63-windows-x64.msi",
+  "sha256": "4DEF4833C8F39231833F2BC6BD2C9A931FCE08E5449D33615AB6FACF9BBB6FB2",
+  "productCode": "{6ABBF02C-E8F8-89CF-0D37-4B386313797D}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.3/windows-desktop-mcp-delegated-http.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-ac6ddb7bf0e8428bb935a032d50fcb1e",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "14729146348415EAD8E486B8036B3E69E3CFD51FA75F8AC9FBA18CF98EDADC35"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-a86f4a3fe81d4d868670a6a14e90f5ec",
+    "from": "0.1.62",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "8CF4197DE6ADF298D56899A73C836A17B8BB555C0731532FB00CE3E5B55BC0E1"
+  },
+  "verificationLimits": [
+    "Installer transactions were silent. Delegated MCP and authenticated loopback HTTP were tested separately against the locked original Desktop."
+  ]
+}

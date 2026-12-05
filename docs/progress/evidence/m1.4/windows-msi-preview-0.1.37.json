@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-04",
+  "platform": "win32",
+  "arch": "x64",
+  "version": "0.1.37",
+  "artifact": "target/m1-desktop-preview/archive-transition-0.1.37/dshr-desktop-preview-0.1.37-windows-x64.msi",
+  "sha256": "5788777D45B127178D67EE7D5C3F7AC82C0962F94F3D80228F54F7B53D6C4C5D",
+  "productCode": "{5BDB4A17-C13B-1431-7089-6EE989F202A3}",
+  "authenticode": "NotSigned",
+  "build": "x86_64-pc-windows-msvc release, crt-static",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamTagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "upstreamDesktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "featureEvidence": ["../m1.2/windows-archive-session-navigation.json"],
+  "cleanInstall": {
+    "fixture": "target/m1-desktop-preview/verify-b35bd4033f9c4ecb9d0f67c9ee16376c",
+    "perUserInstall": true,
+    "startMenuTargetMatchedInstalledExe": true,
+    "emptyPathCliSearchAndPersistedHistory": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "2EC72649ADC22D6D5623BE2266B5D7D58F5277619A8EB8BA881CDC2D606EFD57"
+  },
+  "upgrade": {
+    "fixture": "target/m1-desktop-preview/verify-0dcc861adea34d05b094552cc72fe362",
+    "from": "0.1.36",
+    "perUserInstall": true,
+    "retainedOriginalProgramPathAndStartMenuTarget": true,
+    "olderInstallerRefusedDowngrade": true,
+    "desktopOpenedDuringInstallerTest": false,
+    "uninstalled": true,
+    "preservedSessionSha256": "D68044F675C937DC95AE3324DBFAE7976BC0C9F6C10EB4E3A4E66D79B6E65E82"
+  },
+  "verificationLimits": [
+    "Installer tests were silent. GPUI state and original RPC tests did not open a rendered window."
+  ]
+}

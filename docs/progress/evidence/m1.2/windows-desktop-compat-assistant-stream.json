@@ -1,0 +1,55 @@
+{
+  "platform": "win32",
+  "arch": "x64",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopVersion": "0.2.2-rc.5",
+    "bundledCliVersion": "0.2.2-rc.5",
+    "sources": [
+      "@deepseek-ai/dsh-api-session-controller/src/web/controller.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/history/assistant-stream.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/client/sessions/assistant-stream.ts",
+      "@deepseek-ai/dsh-api-session-controller/src/client/transport.ts",
+      "@deepseek-ai/dsh-llm/src/assistant-stream.ts"
+    ]
+  },
+  "windows": {
+    "session": "official-stream",
+    "fixture": "delayed scripted model and isolated DSHR home",
+    "firstVisibleBeforeAssistantCommit": "Early fragment appears before commit.",
+    "shownAfterClosingAndReopeningOriginalWindowDuringTurn": "Early fragment appears before commit. Second fragment reaches both windows.",
+    "completedReplyOnceInBothWindows": true,
+    "stoppedReplyOnceInBothWindows": "Visible retained prefix.",
+    "originalChineseReasoningBeforeTurnEnd": "先显示这一段推理。",
+    "originalChineseTextBeforeTurnEnd": "正文已开始。",
+    "cliReadBack": {
+      "logVersion": 4,
+      "completedAssistantSeq": 12,
+      "completedTurnEndSeq": 14,
+      "interruptedAssistantSeq": 20,
+      "interruptedTurnEndSeq": 22,
+      "chineseAssistantSeq": 28,
+      "chineseTurnEndSeq": 30,
+      "chineseContent": [
+        { "type": "reasoning", "text": "先显示这一段推理。" },
+        { "type": "text", "text": "正文已开始。 中文段落已补全。" }
+      ],
+      "standardCliJsonNotificationTypes": ["committed", "text"]
+    }
+  },
+  "tests": {
+    "offlinePassed": 19,
+    "lockedDesktopTestsPassed": 14,
+    "lockedInstallation": "installed_session_assistant_stream_reconnects_and_settles_once",
+    "coverage": [
+      "dense assistant revisions and chunk indexes after the owning durable cut",
+      "one original opt-in follower and a reconnect baseline with all generated chunks",
+      "durable settlement before its terminal stream frame",
+      "ordinary history subscriber only receives committed events",
+      "interrupted message retains generated text and retires its live prefix",
+      "settled history contains exactly one assistant message per turn"
+    ]
+  }
+}

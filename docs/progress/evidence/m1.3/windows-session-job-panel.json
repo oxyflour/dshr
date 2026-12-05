@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "requirements": ["D-02", "R-02"],
+  "tasks": ["M1.3"],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourcePathsInDesktopPackage": [
+      "@deepseek-ai/dsh-api-job-controller/src/index.ts",
+      "@deepseek-ai/dsh-api-job-controller/src/rows.ts",
+      "@deepseek-ai/dsh-api-job-controller/src/observe.ts",
+      "@deepseek-ai/dsh-api-job-controller/src/client/service.ts",
+      "@deepseek-ai/dsh-client-ui-jobs/src/client/JobListAction.tsx"
+    ]
+  },
+  "test": {
+    "name": "installed_job_panel_follows_and_stops_the_original_session_job",
+    "command": "cargo test --offline --locked --target-dir target/m1-core-check -p dshr-desktop installed_job_panel_follows -- --include-ignored --nocapture",
+    "observed": [
+      "The selected session's official Client boot graph included the original Jobs plugin.",
+      "The original job.list and job.follow Remote methods returned live PowerShell rows and output. The second observation opened at the previous absolute output offset.",
+      "The original job.kill receipt stopped the targeted job while the model waited for another job. The live roster and observation stream both reached the killed state with the original human cancellation reason.",
+      "The model received a completion notice for the human stop, and a later model job_output call returned the bytes that the panel had already observed.",
+      "Unauthenticated requests, requests for a different session in the selected window, and a neighboring session's attempt to control the original job were rejected."
+    ]
+  },
+  "regression": {
+    "desktopPowerShellPassed": 6,
+    "coreDispatchHostAndSessionLogPassed": 30
+  },
+  "interactiveWindow": {
+    "fixture": "The locked official Host served its original conversation UI to a local browser. The isolated Rust session had two live PowerShell jobs before the window opened.",
+    "command": "Set DSHR_TEST_JOB_PANEL_BROWSER_URL to a temporary locator path, then run installed_job_panel_follows_and_stops_the_original_session_job with --include-ignored. Open the local fixture window and stop the job labelled job-panel-observed-first.",
+    "observed": [
+      "The original session header displayed two background tasks, and the original popover listed both as running.",
+      "Expanding the target row displayed the actual job-panel-observed-first output.",
+      "The first stop click displayed the confirmation. The second click moved just that job from the active list to the finished group.",
+      "The finished row retained its output and displayed killed before exit; cancelled by the user. The same reason was recorded in the original job settlement for the Rust session."
+    ]
+  },
+  "verificationLimits": [
+    "The live producers were PowerShell jobs in the standard desktop preset. Other producers were outside this case."
+  ]
+}

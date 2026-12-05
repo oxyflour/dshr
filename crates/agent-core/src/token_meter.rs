@@ -86,7 +86,7 @@ impl TokenMeter {
         Ok(self.pressure(events))
     }
 
-    fn update(&mut self, events: &[Value]) -> io::Result<()> {
+    pub(crate) fn update(&mut self, events: &[Value]) -> io::Result<()> {
         let latest_assistant = events
             .get(self.seen..)
             .and_then(|fresh| {

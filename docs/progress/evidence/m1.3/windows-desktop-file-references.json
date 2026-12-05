@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-04",
+  "platform": "Windows x64",
+  "tasks": [
+    "M1.2",
+    "M1.3"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "packageVersion": "0.2.2-rc.5",
+    "sourceInAppAsar": [
+      "@deepseek-ai/dsh-client-ui-reference/src/client/index.ts:74-175,188-262",
+      "@deepseek-ai/dsh-client-ui-reference/src/client/user-text-rules.ts:16-47",
+      "@deepseek-ai/dsh-client-ui-conversation/src/client/input/editor/runtime.ts:289-304",
+      "@deepseek-ai/dsh-file-reference/src/grammar.ts:26-54",
+      "@deepseek-ai/dsh-file-reference-local/src/index.ts:116-128",
+      "@deepseek-ai/dsh-file-reference-local/src/search.ts:15-47,114-129,201-353",
+      "@deepseek-ai/dsh-working-directory/src/index.ts:145-174",
+      "@deepseek-ai/dsh-session-reference/src/index.ts:128-217"
+    ]
+  },
+  "native": {
+    "build": "Windows debug executable",
+    "sha256": "7DD042E8002762C236FA5E8027CB2CA8C0B346A51D0889A046DD3C71E75B7EA4",
+    "fixture": "target/m1-file-reference-smoke/verified",
+    "session": "a70276ba-fbd6-45d5-bb52-022f5c200155",
+    "committedUserText": "File reference @\"docs folder/other.md\" please read it",
+    "originalPreview": {
+      "session": "a70276ba-fbd6-45d5-bb52-022f5c200155",
+      "relativePath": "docs folder/other.md",
+      "bodyMarker": "OTHER FILE"
+    },
+    "screenshotSha256": {
+      "root.png": "64A1FBC5791F308DA50625487B0B2B935DA0F2865D71D1BE592780FF04D10451",
+      "drill.png": "C9083964CCCB2681141F3C41AE82E3E181E15F2C001DCF24CA0F1725D8958122",
+      "highlight.png": "C91A6C835345C766B0326A8C74E6981A4B019F42105CCFE6AA8B0A6E10797617",
+      "ref-bubble.png": "B0F665A9B58DB0802A23440D4CB040DEC2C368ED4E5E64670C8CD04BF6518091",
+      "same-session-preview.png": "2505C2B2E6D4BB52121AB1F6C71B1294F737B0F402CECD1BBD16FC8F84661802"
+    }
+  },
+  "restoredDirectory": {
+    "fixture": "target/m1-file-reference-smoke/current-directory",
+    "sha256": "B036140B18409B0DC489F9CCAD99D5D819E6208B0433E7B47B8AAB56A339197D",
+    "session": "file-reference-cwd",
+    "workingDirectory": "docs folder",
+    "committedUserText": "Current directory @other.md ",
+    "originalPreview": {
+      "session": "file-reference-cwd",
+      "relativePath": "other.md",
+      "bodyMarker": "OTHER FILE"
+    },
+    "previewScreenshotSha256": "6117EB6136D9FD89D56144F31E50C09E2803FE7842C8B09B84029F790A037400"
+  },
+  "regression": {
+    "command": "cargo test --locked --offline -p dshr-desktop -p dshr-agent-core --lib --bin dshr-desktop --test dispatch_boundaries --target-dir target/m1-core-check -- --quiet",
+    "core": 15,
+    "dispatch": 8,
+    "desktop": 44,
+    "ignoredDesktop": 99
+  },
+  "pending": [
+    "Historical session and subagent selections, model snapshot preparation, plugin lifecycle, and MSI verification."
+  ]
+}
