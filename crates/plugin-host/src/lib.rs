@@ -4,7 +4,9 @@ mod attachments;
 mod code_highlight;
 mod desktop_environment;
 mod executor;
-pub use code_highlight::{CodeDiffKind, CodeDiffRow, CodeSpan, DesktopCodeHighlighter, code_diff_lines};
+pub use code_highlight::{
+    CodeDiffKind, CodeDiffRow, CodeSpan, DesktopCodeHighlighter, code_diff_lines,
+};
 pub use desktop_environment::{DesktopProviderEnvironment, desktop_provider_environment};
 mod workspace_changes;
 pub use workspace_changes::OriginalWorkspaceRecorder;
@@ -21,6 +23,8 @@ mod persistence;
 pub mod profile;
 mod session_query;
 mod settings;
+mod shared_profile;
+mod shared_transport;
 mod shell;
 mod skills;
 mod team;
@@ -37,6 +41,7 @@ pub use model::CompatModelWorker;
 pub use persistence::UpstreamPersistence;
 pub use session_query::UpstreamSessionQuery;
 pub use settings::{PROFILE_MANAGEMENT_SCHEMA, execute_profile_admin};
+pub use shared_profile::SharedProfile;
 pub use shell::{DesktopShellConfig, JOB_TOOLS, ShellAclBackend, ShellSettings, UpstreamShell};
 pub use skills::UpstreamSkills;
 pub use team::UpstreamTeam;

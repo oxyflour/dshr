@@ -1,0 +1,87 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cordis": "4.1.0",
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.14.0",
+  "cliSha256": "98b6de6d7403125a37ad839ad908729ace9f9007513d3fbfe66fcd2b8e4d8fdd",
+  "requestsPerPositiveRun": 2,
+  "modelToolSchema": {
+    "name": "review_echo",
+    "description": "Read the accepted review text.",
+    "input_schema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  "committedUserInput": [
+    "Cordis accepted this message."
+  ],
+  "toolResult": "Cordis accepted this message.",
+  "lifecycle": [
+    "mounted",
+    "step:1",
+    "executed",
+    "step:2",
+    "disposed"
+  ],
+  "modelCases": [
+    {
+      "runner": "official",
+      "mode": "wrap",
+      "providerRequests": 2,
+      "text": "FIXTURE ACKNOWLEDGED.",
+      "toolResult": "Cordis accepted this message."
+    },
+    {
+      "runner": "shared",
+      "mode": "wrap",
+      "providerRequests": 2,
+      "text": "FIXTURE ACKNOWLEDGED.",
+      "toolResult": "Cordis accepted this message."
+    },
+    {
+      "runner": "official",
+      "mode": "replace",
+      "providerRequests": 0,
+      "text": "Model replaced in Cordis."
+    },
+    {
+      "runner": "shared",
+      "mode": "replace",
+      "providerRequests": 0,
+      "text": "Model replaced in Cordis."
+    }
+  ],
+  "drivers": {
+    "selection": "profile-assembly",
+    "obsoleteFieldsRejected": [
+      "driver",
+      "host"
+    ],
+    "stockRequests": 1,
+    "toolResult": "Cordis accepted this message.",
+    "replacementInput": [
+      "Factory drove Review this message."
+    ],
+    "officialReplacementInput": [
+      "Factory drove Review this message."
+    ],
+    "resumedInputs": [
+      "Factory drove Review this message.",
+      "Factory drove Resume with the replacement factory."
+    ],
+    "missingFactoryRequests": 0
+  },
+  "verified": [
+    "same plugin on official and shared Rust Headless",
+    "same Session in hook and tool",
+    "model schema parity",
+    "explicit authorization",
+    "disabled plugin and driver",
+    "rejection before opening a step",
+    "native default"
+  ]
+}

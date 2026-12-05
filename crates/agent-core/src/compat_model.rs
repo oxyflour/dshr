@@ -468,7 +468,7 @@ impl Model for CompatModel {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
-enum Delta {
+pub(crate) enum Delta {
     TextDelta {
         index: usize,
         text: String,
@@ -491,14 +491,17 @@ enum Delta {
 }
 
 #[derive(Deserialize)]
-struct LiveToolCall {
+pub(crate) struct LiveToolCall {
     id: String,
     name: String,
     arguments: String,
 }
 
 impl Delta {
-    fn emit(&self, emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>) -> io::Result<()> {
+    pub(crate) fn emit(
+        &self,
+        emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
+    ) -> io::Result<()> {
         use crate::ToolArguments;
         emit(match self {
             Self::TextDelta { index, text } => ModelDelta::Text {
@@ -548,7 +551,8 @@ enum Block {
     },
 }
 
-fn settle(mut response: Value) -> io::Result<ModelOutput> {
+#[doc(hidden)]
+pub fn settle(mut response: Value) -> io::Result<ModelOutput> {
     let finish = match response["finish"].as_str() {
         Some("stop") => ModelFinish::Stop,
         Some("tool-calls") => ModelFinish::ToolCalls,

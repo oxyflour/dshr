@@ -442,6 +442,22 @@ Rust 接回 Headless 续写的会话时，保留历史开发者文本。模型�
 
 快照请求只编码一次正文。完整报文可放进 8 MiB 帧时直接发送。超出时按 UTF-8 字符边界分块，最终提交才执行该请求，继续校验每帧和回调的 ID。原版执行器恢复会话所见的事件、内容和顺序一致。[千轮对照](../progress/evidence/m0.5/cli-ipc-frame-ab.json) · [超限分块对照](../progress/evidence/m0.5/cli-ipc-frame-large.json)
 
+#### 共享 Cordis 宿主验证
+
+`C-14` Windows `dshr headless` 使用已初始化的 `headless` Cordis profile 时，先比较实际装配与锁定发行版条目。额外启用的插件、需由 Cordis 解析的条目变更或经 `--allow-tool` 授权的 Cordis 工具会触发共享宿主。仅使用标准 Rust 路径时直接运行 Rust，验收在正常 `PATH` 下统计过程中的全部子进程。专用兼容执行器沿用各自入口。
+
+Node 通过官方 Loader 装配 JS 依赖，Rust 接管默认 Agent Loop、运行入口和会话写入。共享宿主公布原版全局工具注册表中经 `--allow-tool` 授权的额外工具，并在派发时核对注册身份。`agent/pre-step` 在 Node 内调用 waterfall，Rust 在写入 `step/start` 和消息前消费接纳决定。拒绝产生 `turn/end` 的 `blocked` 终态。
+
+首批覆盖独立 v4 根会话。共享 Node 宿主逐次接收已提交的连续事件，保留原事件序号、时间和同一个活 Session。额外工具使用文本结果。动态工具清单、插件会话写入、请求序列重启、Agent 生命周期的完整投影、驱动替换、跨会话共享和通用 `llm/stream` 桥接继续另行验收。默认 profile 的运行入口和专用兼容执行器沿用现有配置。[提案 P-0002](../proposal/0002-rust-cordis-runtime.md#共享宿主验证切片) · [对照脚本](../../tools/m0.5/shared-cordis-headless.mjs)
+
+`C-15` 共享宿主使用 IPC 协议 2。单条标准流连接允许多个在途请求，结果按请求 ID 路由，回调和回执同时核对请求 ID 与调用内序号。取消针对单个请求的 `AbortSignal`，旧回执不会交给其他请求。Headless 后端仅并行执行模型同一步骤中连续的已授权共享工具调用，且原包对各自参数声明可并发。Rust 在派发前按模型调用顺序提交 `tool/call`，统一同步已提交会话视图，再按原顺序提交 `tool/result`。`session/flush` 校验调用身份和游标，由 Rust 确认持久化。工具的 `timeoutMs` 可独立取消其 IPC 请求。验收覆盖同一 Worker 的重叠执行、超时隔离、正反向回调配对、顺序提交和不可并发工具的串行行为。
+
+`C-16` 验证同一次共享宿主运行内，同工作区的根会话和受其委托的子会话共用一个 Worker。Node 按会话 ID 注册各自的活对象。Rust 分别同步并校验两个 v4 游标。带种子的子会话从 Rust 已提交的继承边界构建。关闭任一会话时撤销其对象和回调范围。验证独立历史、同一 Node PID 以及子会话结束后父会话继续执行。
+
+`C-17` 在共享 profile 装配 `llm/stream` 监听器后，Rust 主回合把模型流接入原版 Cordis waterfall。监听器通过 `next()` 按需消费由 Rust 模型适配器生成的块，也可返回替代流。IPC 校验会话 ID 和同步游标，Rust 用最终文本、工具调用、用量和终态提交会话。原生请求的路由与参数由 Rust 决定。验收对照官方 Headless 的流包装、无上游调用的替换，以及包装后的工具派发。
+
+`C-18` 共享宿主按现有 Cordis profile 装配驱动。标准 `agent-loop` 条目由 Rust 实现。禁用、替换该条目或由 Cordis 求值其配置时，宿主使用已注册的 `AgentFactory`，缺少工厂时报告注册错误。工厂负责根会话文本回合，Rust 持有本地会话写句柄。Node 持有一个与当前根会话绑定的持久化代理。打开、追加和刷新校验会话与偏移，模型流和工具执行前可确认检查点。模型与凭据来自 Cordis profile，工具使用 `--allow-tool` 显式授权的 Cordis 注册项。验收覆盖标准驱动、替换工厂、重开同一 v4 会话以及无工厂错误。
+
 ### M0.3 会话标题
 
 | 编号 | 要求 | 验证 |

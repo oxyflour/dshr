@@ -1,0 +1,972 @@
+{
+  "date": "2026-12-05",
+  "platform": "windows-x64",
+  "upstream": {
+    "npm": "0.2.2-rc.5",
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "cordis": "4.1.0"
+  },
+  "trialArchive": {
+    "workspacePath": "target/m0-closeout/candidate/dshr-m0-windows-x64-preview.zip",
+    "sizeBytes": 11988033,
+    "sha256": "3529B59D573DE2B7BEF415EEE4A4E9AB532D542EAC6654C97377BF7ED6388550",
+    "cliVersion": "dshr 0.1.0",
+    "cliSha256": "90F9612DE37C8C02AB36A6CFEE50D9C2760B290CA786E0535A69A3607759A036",
+    "matchesLocalReleaseBinary": true,
+    "offlineTryWithEmptyPath": true,
+    "mixedTryWithLockedInstallation": true
+  },
+  "r83Reference": {
+    "workspacePath": "target/preview/dshr-m0-windows-x64-preview.zip",
+    "zipSha256": "F303E9D8CDFBE939723E5513ABA27CADB1BA4C16059E28257423B9EA868E4F6A",
+    "cliSha256": "12A19D0467A4107AB555AA2DAE848E9F0043D7D1AA2CE1339548B38470C11998",
+    "realDeepSeekFlashTwoProcesses": "r83-preview-text-live.json",
+    "currentBuildModelValidation": "fixed loopback Messages SSE and scripted models",
+    "currentBuildLiveApiRun": false,
+    "liveApiRunSkippedReason": "No DeepSeek API key was available in the verification environment."
+  },
+  "cargoChecks": {
+    "workspacePassed": 19,
+    "coreHeadlessScriptedRunsWithEmptyPathAndResumes": true,
+    "pluginHostWithIgnoredPassed": 4,
+    "commands": [
+      "cargo test --offline --locked --workspace",
+      "cargo test --offline --locked -p dshr-plugin-host --lib -- --include-ignored",
+      "cargo fmt --all -- --check",
+      "cargo clippy --offline --locked --workspace --all-targets -- -D warnings"
+    ]
+  },
+  "packagedCliChecks": {
+    "inventory": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "inventoryIds": 101,
+      "distinctEvidenceFiles": 98,
+      "sameAsFrozenHeadlessIds": true,
+      "sameAsPackagedHeadlessIds": true,
+      "everyRowHasExistingEvidenceLink": true,
+      "inventorySha256": "0214193196C469C0A60C6534CD3C47351D55BE2C9F7BAF8BF9C686DC1A272E30",
+      "baselineDumpSha256": "0182AE19F65EA647EC2AEC1AD66B783AE32CFDB779C46CD1ED0E79C658366DE7",
+      "matchingRustLicenseNoticesSha256": "1BF27A7542FD62DF13E43EB43EDD52B5BEBD5F2BEF639A2065467393495E527D"
+    },
+    "profile": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "upstreamTag": "dsh-v0.2.2-rc.5",
+      "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "node": "v24.14.0",
+      "platform": "win32",
+      "arch": "x64",
+      "defaultEntries": {
+        "base": 99,
+        "headless": 101
+      },
+      "expandedUserProfileEntries": 103,
+      "runtime": {
+        "encoding": "jsonl",
+        "nativeAndOriginalHistoryEqual": true,
+        "title": {
+          "fallback": "one two",
+          "maxTitleBytes": 96
+        },
+        "disabledEntriesRejected": true
+      },
+      "verified": [
+        "ordered entries and config including unevaluated !!js",
+        "profile is read-only",
+        "legacy tuple",
+        "bundle patch array and install precedence",
+        "profile/home/argv precedence",
+        "replacement config, nested inserts and local file URL",
+        "warning on stale id and name mismatch",
+        "invalid patch, missing bundle, wrong release",
+        "default dump ignores broken user patch"
+      ]
+    },
+    "core": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "originalReadsNativeTurns": true,
+      "rustResumesAfterOriginalAppend": true,
+      "durableTurns": 2,
+      "sessionEvents": 24,
+      "authorizedToolReturnedCharacterCount": true,
+      "unauthorizedToolReturnedError": true,
+      "cancellationExitCode": 130,
+      "cancellationRetainedVisiblePrefix": true,
+      "cancelledToolNotDispatched": true,
+      "crashRecovery": {
+        "neverStartedDistinguishedFromUnknownOutcome": true,
+        "toolNotReplayed": true,
+        "originalReadsRecoveredHistory": true
+      }
+    },
+    "stream": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "upstreamTag": "dsh-v0.2.2-rc.5",
+      "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "cliSha256": "90f9612de37c8c02ab36a6cfee50d9c2760b290ca786e0535a69a3607759a036",
+      "node": "v24.14.0",
+      "platform": "win32",
+      "arch": "x64",
+      "windowsBuild": "10.0.26200",
+      "processor": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+      "workload": "Cold headless JSON output with the same stdin, thinking, one working_directory call and fixed localhost Messages SSE. Agent instructions and automatic titles are disabled in both profiles.",
+      "explicitAndImplicitStdin": true,
+      "positionalWords": true,
+      "durableStreamMatchesOfficial": true,
+      "twoWayAdoptionPreservesLog": true,
+      "missingAndWrongWorkspaceRejected": true,
+      "existingWriterPresetAndSubagentRejected": true,
+      "missingAndExplicitZeroCacheUsageDistinguished": true,
+      "ordinaryAndLosslessOversizeOutput": true,
+      "errorsAndCancelledOutcomes": true,
+      "legacyRunJsonPreserved": true,
+      "rustWithEmptyPath": true,
+      "trials": 1,
+      "warmups": 0,
+      "pauseMs": 125,
+      "summaries": {
+        "rust": {
+          "totalMs": {
+            "p50": 88.318299999999,
+            "p95": 88.318299999999
+          },
+          "firstMs": {
+            "p50": 65.38329999999769,
+            "p95": 65.38329999999769
+          }
+        },
+        "official": {
+          "totalMs": {
+            "p50": 7059.024600000001,
+            "p95": 7059.024600000001
+          },
+          "firstMs": {
+            "p50": 6894.960200000001,
+            "p95": 6894.960200000001
+          }
+        }
+      },
+      "samples": [
+        {
+          "rust": {
+            "totalMs": 88.318299999999,
+            "firstMs": 65.38329999999769
+          },
+          "official": {
+            "totalMs": 7059.024600000001,
+            "firstMs": 6894.960200000001
+          }
+        }
+      ]
+    },
+    "plugin-host": {
+      "cordisRust": "0.6.1",
+      "cordisNode": "4.1.0",
+      "dsh": "0.2.2-rc.5",
+      "rustGatesActivation": true,
+      "withdrawalClearsRegistration": true,
+      "duplicateMountHasOneHook": true,
+      "workerCrashRevokesServices": true,
+      "workerReconnectRestartsOneGeneration": true,
+      "toolChainReconnectsWithTitle": true,
+      "originalFallbackAndSynchronousHook": true,
+      "originalRenamePersistsThroughRust": true,
+      "originalReaderSeesNativeCommit": true,
+      "invalidRenameDidNotAppend": true,
+      "liveCheckpointKeepsOriginalTitleReferences": true,
+      "liveCheckpointUsesProfileBackend": true,
+      "emptyCheckpointDidNotAppend": true,
+      "workerRestartWithinTurn": true
+    },
+    "tool-chain": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "upstreamTag": "dsh-v0.2.2-rc.5",
+      "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "platform": "win32",
+      "arch": "x64",
+      "node": "v24.14.0",
+      "chain": [
+        "dsh-session",
+        "dsh-session-projection",
+        "dsh-system-prompt",
+        "dsh-tools",
+        "dsh-tool-executor-native",
+        "dsh-tool-call-timeout-policy",
+        "dsh-tool-todo"
+      ],
+      "scope": "same tool package group under direct Node Cordis, the published DSH Loader and the Rust host with one Node executor",
+      "runtime": {
+        "upstreamToolDefinition": true,
+        "upstreamTextEqual": true,
+        "blockedWithoutGrant": true,
+        "configuredSingleInProgress": true,
+        "multipleCallsKeepEventOrder": true,
+        "bothPersistenceImplementationsReadSameEvents": true,
+        "bothPersistenceImplementationsAcceptToolWrites": true,
+        "retractAndRepublish": true,
+        "officialLoaderActivePackageSetAndTodoResultVerified": true
+      }
+    },
+    "headless": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "upstreamTag": "dsh-v0.2.2-rc.5",
+      "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "cordis": "4.1.0",
+      "platform": "win32",
+      "arch": "x64",
+      "node": "v24.14.0",
+      "cliSha256": "90f9612de37c8c02ab36a6cfee50d9c2760b290ca786e0535a69a3607759a036",
+      "requestsPerPositiveRun": 2,
+      "modelToolSchema": {
+        "name": "review_echo",
+        "description": "Read the accepted review text.",
+        "input_schema": {
+          "properties": {},
+          "type": "object"
+        }
+      },
+      "committedUserInput": [
+        "Cordis accepted this message."
+      ],
+      "toolResult": "Cordis accepted this message.",
+      "lifecycle": [
+        "mounted",
+        "step:1",
+        "executed",
+        "step:2",
+        "disposed"
+      ],
+      "modelCases": [
+        {
+          "runner": "official",
+          "mode": "wrap",
+          "providerRequests": 2,
+          "text": "FIXTURE ACKNOWLEDGED.",
+          "toolResult": "Cordis accepted this message."
+        },
+        {
+          "runner": "shared",
+          "mode": "wrap",
+          "providerRequests": 2,
+          "text": "FIXTURE ACKNOWLEDGED.",
+          "toolResult": "Cordis accepted this message."
+        },
+        {
+          "runner": "official",
+          "mode": "replace",
+          "providerRequests": 0,
+          "text": "Model replaced in Cordis."
+        },
+        {
+          "runner": "shared",
+          "mode": "replace",
+          "providerRequests": 0,
+          "text": "Model replaced in Cordis."
+        }
+      ],
+      "drivers": {
+        "selection": "profile-assembly",
+        "obsoleteFieldsRejected": [
+          "driver",
+          "host"
+        ],
+        "stockRequests": 1,
+        "toolResult": "Cordis accepted this message.",
+        "replacementInput": [
+          "Factory drove Review this message."
+        ],
+        "officialReplacementInput": [
+          "Factory drove Review this message."
+        ],
+        "resumedInputs": [
+          "Factory drove Review this message.",
+          "Factory drove Resume with the replacement factory."
+        ],
+        "missingFactoryRequests": 0
+      },
+      "verified": [
+        "same plugin on official and shared Rust Headless",
+        "same Session in hook and tool",
+        "model schema parity",
+        "explicit authorization",
+        "disabled plugin and driver",
+        "rejection before opening a step",
+        "native default"
+      ],
+      "processCounts": {
+        "pathNodeVersion": "v24.14.0",
+        "processBaseline": 2,
+        "native": 2,
+        "nativeNodeProcesses": 0,
+        "nativeToolResult": "3",
+        "disabledPlugin": 2,
+        "plugin": 3,
+        "pluginNodeProcesses": 1,
+        "hookOnly": 3
+      }
+    },
+    "multiplex": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "upstreamTag": "dsh-v0.2.2-rc.5",
+      "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "cordis": "4.1.0",
+      "ipcProtocol": 2,
+      "platform": "win32",
+      "arch": "x64",
+      "node": "v24.14.0",
+      "cliSha256": "90f9612de37c8c02ab36a6cfee50d9c2760b290ca786e0535a69a3607759a036",
+      "cases": [
+        {
+          "mode": "out-of-order",
+          "traceOrder": [
+            "mux_wait:started",
+            "mux_finish:started",
+            "mux_finish:own-checkpoint",
+            "mux_wait:own-checkpoint",
+            "mux_finish:returned",
+            "mux_wait:second-checkpoint",
+            "mux_wait:returned"
+          ],
+          "workerCount": 1,
+          "callSeqs": [
+            10,
+            11
+          ],
+          "resultSeqs": [
+            12,
+            13
+          ],
+          "resultCodes": [
+            "completed",
+            "completed"
+          ]
+        },
+        {
+          "mode": "cancel",
+          "traceOrder": [
+            "mux_wait:started",
+            "mux_finish:started",
+            "mux_finish:own-checkpoint",
+            "mux_wait:own-checkpoint",
+            "mux_wait:aborted",
+            "mux_wait:late-checkpoint-rejected",
+            "mux_finish:checkpoint-after-other-cancelled",
+            "mux_finish:returned"
+          ],
+          "workerCount": 1,
+          "callSeqs": [
+            10,
+            11
+          ],
+          "resultSeqs": [
+            12,
+            13
+          ],
+          "resultCodes": [
+            "TOOL_TIMEOUT",
+            "completed"
+          ]
+        },
+        {
+          "mode": "serial",
+          "traceOrder": [
+            "mux_wait:started",
+            "mux_wait:only-checkpoint",
+            "mux_wait:returned",
+            "mux_finish:started",
+            "mux_finish:only-checkpoint",
+            "mux_finish:returned"
+          ],
+          "workerCount": 1,
+          "callSeqs": [
+            10,
+            12
+          ],
+          "resultSeqs": [
+            11,
+            13
+          ],
+          "resultCodes": [
+            "completed",
+            "completed"
+          ]
+        }
+      ]
+    },
+    "spawn": {
+      "dsh": "0.2.2-rc.5",
+      "tag": "dsh-v0.2.2-rc.5",
+      "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "cordis": "4.1.0",
+      "cliSha256": "90f9612de37c8c02ab36a6cfee50d9c2760b290ca786e0535a69a3607759a036",
+      "workerCount": 1,
+      "mode": "spawn",
+      "toolTrace": [
+        [
+          "child",
+          "started"
+        ],
+        [
+          "root",
+          "started"
+        ],
+        [
+          "child",
+          "flushed"
+        ],
+        [
+          "root",
+          "flushed"
+        ],
+        [
+          "child",
+          "child-closed"
+        ],
+        [
+          "root",
+          "after-child-flush"
+        ]
+      ],
+      "root": {
+        "callSeq": 20,
+        "resultSeq": 21
+      },
+      "child": {
+        "callSeq": 11,
+        "resultSeq": 12
+      },
+      "rootAfterChild": {
+        "callSeq": 25,
+        "resultSeq": 26
+      }
+    },
+    "fork": {
+      "dsh": "0.2.2-rc.5",
+      "tag": "dsh-v0.2.2-rc.5",
+      "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "cordis": "4.1.0",
+      "cliSha256": "90f9612de37c8c02ab36a6cfee50d9c2760b290ca786e0535a69a3607759a036",
+      "workerCount": 1,
+      "mode": "fork",
+      "toolTrace": [
+        [
+          "root",
+          "started"
+        ],
+        [
+          "child",
+          "started"
+        ],
+        [
+          "root",
+          "flushed"
+        ],
+        [
+          "child",
+          "flushed"
+        ],
+        [
+          "child",
+          "child-closed"
+        ],
+        [
+          "root",
+          "after-child-flush"
+        ]
+      ],
+      "root": {
+        "callSeq": 27,
+        "resultSeq": 28
+      },
+      "child": {
+        "callSeq": 29,
+        "resultSeq": 30,
+        "inheritedCount": 16
+      },
+      "rootAfterChild": {
+        "callSeq": 32,
+        "resultSeq": 33
+      }
+    },
+    "session-profile": {
+      "baseline": "0.2.2-rc.5",
+      "platform": "win32",
+      "node": "v24.14.0",
+      "results": [
+        {
+          "mode": "none",
+          "profileRustDshRust": true,
+          "rustAndOriginalTurns": 3,
+          "profileOverrideAndFallbackInstallation": true,
+          "utf8BomProfile": true,
+          "namespaceAndReadParity": true,
+          "originalWriterFencesBothChoices": true,
+          "titleUsesSameDshPersistence": true,
+          "existingLegacyOnlyUpgradesOnWrite": true,
+          "originalCreatesNativeReadableSession": true
+        },
+        {
+          "mode": "zstd",
+          "profileRustDshRust": true,
+          "rustAndOriginalTurns": 3,
+          "profileOverrideAndFallbackInstallation": true,
+          "utf8BomProfile": true,
+          "namespaceAndReadParity": true,
+          "originalWriterFencesBothChoices": true,
+          "titleUsesSameDshPersistence": true,
+          "existingLegacyOnlyUpgradesOnWrite": true,
+          "originalCreatesNativeReadableSession": true
+        }
+      ],
+      "chunkedUnicodeBytes": 14191444,
+      "chunkedTitleSnapshot": true,
+      "wrongPackageVersionRejected": true,
+      "benchmarkScope": "same dshr history command, cold process, one provider, equivalent output and teardown"
+    },
+    "permission": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "upstreamTag": "dsh-v0.2.2-rc.5",
+      "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "node": "v24.14.0",
+      "cliSha256": "90f9612de37c8c02ab36a6cfee50d9c2760b290ca786e0535a69a3607759a036",
+      "cases": [
+        {
+          "label": "named-default",
+          "backend": "rust",
+          "variant": "pinned",
+          "allowed": false,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "before",
+          "refusal": [
+            {
+              "type": "text",
+              "text": "Error: [sandbox: file access denied under read-only mode]"
+            }
+          ],
+          "historyPrefixPreserved": true,
+          "permissionEvents": [
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "z-locked"
+              }
+            },
+            {
+              "type": "sandbox/mode",
+              "data": {
+                "mode": "read-only"
+              }
+            },
+            {
+              "type": "approval/policy",
+              "data": {
+                "policy": "never"
+              }
+            }
+          ],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "same-knobs-different-name",
+          "backend": "rust",
+          "preset": "a-locked",
+          "variant": "pinned",
+          "allowed": false,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "before",
+          "refusal": [
+            {
+              "type": "text",
+              "text": "Error: [sandbox: file access denied under read-only mode]"
+            }
+          ],
+          "historyPrefixPreserved": true,
+          "permissionEvents": [
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "a-locked"
+              }
+            }
+          ],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "resume-with-changed-default",
+          "backend": "rust",
+          "variant": "changed",
+          "allowed": false,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "before",
+          "refusal": [
+            {
+              "type": "text",
+              "text": "Error: [sandbox: file access denied under read-only mode]"
+            }
+          ],
+          "historyPrefixPreserved": true,
+          "permissionEvents": [],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "switch-to-write",
+          "backend": "rust",
+          "preset": "quiet-write",
+          "variant": "changed",
+          "allowed": true,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "switch-to-write",
+          "historyPrefixPreserved": true,
+          "permissionEvents": [
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "quiet-write"
+              }
+            },
+            {
+              "type": "sandbox/mode",
+              "data": {
+                "mode": "workspace-write"
+              }
+            }
+          ],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "permission-then-policy-override",
+          "backend": "rust",
+          "preset": "a-review",
+          "policy": "never",
+          "variant": "pinned",
+          "allowed": true,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "permission-then-policy-override",
+          "historyPrefixPreserved": true,
+          "permissionEvents": [
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "a-review"
+              }
+            },
+            {
+              "type": "approval/policy",
+              "data": {
+                "policy": "ask"
+              }
+            },
+            {
+              "type": "approval/policy",
+              "data": {
+                "policy": "never"
+              }
+            }
+          ],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "preserve-on-original-readback",
+          "variant": "pinned",
+          "allowed": true,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "preserve-on-original-readback",
+          "historyPrefixPreserved": true,
+          "permissionEvents": []
+        },
+        {
+          "label": "infer-first-configured-alias",
+          "backend": "rust",
+          "variant": "inferred",
+          "allowed": true,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "infer-first-configured-alias",
+          "historyPrefixPreserved": true,
+          "permissionEvents": [
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "z-review"
+              }
+            },
+            {
+              "type": "sandbox/mode",
+              "data": {
+                "mode": "workspace-write"
+              }
+            },
+            {
+              "type": "approval/policy",
+              "data": {
+                "policy": "ask"
+              }
+            }
+          ],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "reselect-effective-name",
+          "backend": "rust",
+          "preset": "z-review",
+          "variant": "inferred",
+          "allowed": true,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "reselect-effective-name",
+          "historyPrefixPreserved": true,
+          "permissionEvents": [],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "fresh-explicit-after-default",
+          "backend": "rust",
+          "preset": "quiet-write",
+          "variant": "pinned",
+          "allowed": true,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "fresh-explicit-after-default",
+          "historyPrefixPreserved": true,
+          "permissionEvents": [
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "z-locked"
+              }
+            },
+            {
+              "type": "sandbox/mode",
+              "data": {
+                "mode": "read-only"
+              }
+            },
+            {
+              "type": "approval/policy",
+              "data": {
+                "policy": "never"
+              }
+            },
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "quiet-write"
+              }
+            },
+            {
+              "type": "sandbox/mode",
+              "data": {
+                "mode": "workspace-write"
+              }
+            }
+          ],
+          "nodeWorkers": 0
+        },
+        {
+          "label": "ordered-index-keys-from-yaml-alias",
+          "backend": "rust",
+          "variant": "numbered",
+          "allowed": true,
+          "tool": "write",
+          "toolAdvertised": true,
+          "requestCount": 2,
+          "finalContent": "ordered-index-keys-from-yaml-alias",
+          "historyPrefixPreserved": true,
+          "permissionEvents": [
+            {
+              "type": "permission/preset",
+              "data": {
+                "preset": "2"
+              }
+            },
+            {
+              "type": "sandbox/mode",
+              "data": {
+                "mode": "workspace-write"
+              }
+            },
+            {
+              "type": "approval/policy",
+              "data": {
+                "policy": "ask"
+              }
+            }
+          ],
+          "nodeWorkers": 0
+        }
+      ]
+    },
+    "approval": {
+      "upstreamVersion": "0.2.2-rc.5",
+      "upstreamTag": "dsh-v0.2.2-rc.5",
+      "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "node": "v24.14.0",
+      "cliSha256": "90f9612de37c8c02ab36a6cfee50d9c2760b290ca786e0535a69a3607759a036",
+      "originalApprovalService": {
+        "allowOnce": true,
+        "rejected": true,
+        "neverSkipsResponder": true,
+        "lateApprovalCancelled": true
+      },
+      "cases": [
+        {
+          "label": "allow-once-replay-denied",
+          "backend": "rust",
+          "headless": true,
+          "outcomes": [
+            "allowed-once",
+            "rejected"
+          ],
+          "resultCodes": [
+            null,
+            "SANDBOX_ESCALATION_REJECTED",
+            "FS_SANDBOX_DENIED"
+          ],
+          "displayedRequests": 2,
+          "finalFile": "after",
+          "officialReadback": true,
+          "workers": 0
+        },
+        {
+          "label": "allow-original-edit",
+          "backend": "dsh",
+          "headless": true,
+          "outcomes": [
+            "allowed-once"
+          ],
+          "resultCodes": [
+            null
+          ],
+          "displayedRequests": 1,
+          "finalFile": "after",
+          "officialReadback": true,
+          "workers": 1
+        },
+        {
+          "label": "caller-disconnected",
+          "backend": "rust",
+          "headless": true,
+          "outcomes": [
+            "unavailable"
+          ],
+          "resultCodes": [
+            "SANDBOX_ESCALATION_UNAVAILABLE"
+          ],
+          "displayedRequests": 1,
+          "finalFile": "before",
+          "officialReadback": true,
+          "workers": 0
+        },
+        {
+          "label": "caller-cancelled",
+          "backend": "rust",
+          "headless": true,
+          "outcomes": [
+            "cancelled"
+          ],
+          "resultCodes": [
+            "SANDBOX_ESCALATION_CANCELLED"
+          ],
+          "displayedRequests": 1,
+          "finalFile": "before",
+          "officialReadback": true,
+          "workers": 0
+        },
+        {
+          "label": "turn-timeout",
+          "backend": "rust",
+          "headless": false,
+          "outcomes": [
+            "cancelled"
+          ],
+          "resultCodes": [
+            "SANDBOX_ESCALATION_CANCELLED"
+          ],
+          "displayedRequests": 1,
+          "finalFile": "before",
+          "officialReadback": true,
+          "workers": 0
+        },
+        {
+          "label": "invalid-reply",
+          "backend": "rust",
+          "headless": true,
+          "outcomes": [
+            "unavailable"
+          ],
+          "resultCodes": [
+            "SANDBOX_ESCALATION_UNAVAILABLE"
+          ],
+          "displayedRequests": 1,
+          "finalFile": "before",
+          "officialReadback": true,
+          "workers": 0
+        },
+        {
+          "label": "never-skips-answerer",
+          "backend": "rust",
+          "headless": true,
+          "outcomes": [
+            "rejected"
+          ],
+          "resultCodes": [
+            "SANDBOX_ESCALATION_REJECTED"
+          ],
+          "displayedRequests": 0,
+          "finalFile": "before",
+          "officialReadback": true,
+          "workers": 0
+        },
+        {
+          "label": "outside-workspace",
+          "backend": "rust",
+          "headless": true,
+          "outcomes": [],
+          "resultCodes": [
+            "FS_SANDBOX_DENIED"
+          ],
+          "displayedRequests": 0,
+          "finalFile": "before",
+          "officialReadback": true,
+          "workers": 0
+        },
+        {
+          "label": "directory-moved-while-waiting",
+          "backend": "rust",
+          "headless": true,
+          "outcomes": [
+            "allowed-once"
+          ],
+          "resultCodes": [
+            null,
+            "FS_STALE_VERSION"
+          ],
+          "displayedRequests": 1,
+          "finalFile": "before",
+          "officialReadback": true,
+          "workers": 0
+        }
+      ]
+    }
+  },
+  "performanceSamples": [
+    "m0-closeout-cold.json",
+    "m0-closeout-read-chain.json",
+    "m0-closeout-r83-read-chain.json"
+  ]
+}

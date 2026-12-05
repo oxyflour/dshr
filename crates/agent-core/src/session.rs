@@ -1070,6 +1070,33 @@ impl Session {
         })
     }
 
+    pub fn confirm_shared_tool_checkpoint(
+        &mut self,
+        call: &crate::ToolCall,
+        next: usize,
+    ) -> io::Result<usize> {
+        let pending = self
+            .events
+            .iter()
+            .rev()
+            .take_while(|event| event["type"] != "step/start")
+            .find(|event| {
+                event["data"]["callId"] == call.id
+                    || event["data"]["message"]["toolCallId"] == call.id
+            });
+        if next != self.events.len()
+            || !pending.is_some_and(|event| {
+                event["type"] == "tool/call" && event["data"]["name"] == call.name
+            })
+        {
+            return Err(invalid(
+                "shared session flush does not match the active tool and cursor",
+            ));
+        }
+        self.writer.flush()?;
+        Ok(next)
+    }
+
     pub fn commit_team_startup(
         &mut self,
         start: u64,
@@ -1514,6 +1541,28 @@ impl Session {
         }
         self.writer.flush()?;
         Ok(self.events.len() as u64)
+    }
+
+    #[doc(hidden)]
+    pub fn append_driver_events(
+        &mut self,
+        from: usize,
+        events: Vec<Value>,
+    ) -> io::Result<&[Value]> {
+        if from != self.events.len()
+            || events.iter().enumerate().any(|(offset, event)| {
+                event["seq"] != from + offset
+                    || event["time"].as_u64().is_none_or(|time| time >= (1 << 53))
+                    || !event["type"].is_string()
+            })
+        {
+            return Err(invalid(
+                "shared Cordis driver sent an invalid session suffix",
+            ));
+        }
+        self.commit(events)?;
+        self.writer.flush()?;
+        Ok(&self.events[from..])
     }
 
     pub(crate) fn commit(&mut self, drafts: Vec<Value>) -> io::Result<&[Value]> {

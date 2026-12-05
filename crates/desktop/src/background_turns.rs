@@ -388,7 +388,7 @@ impl Conversation {
                         Ok(TurnOutcome::Completed) => TurnStatus::Completed,
                         Ok(TurnOutcome::Aborted) => TurnStatus::Stopped,
                         Ok(TurnOutcome::MaxTokens) => TurnStatus::OutputLimit,
-                        Err(_) => TurnStatus::Failed,
+                        Ok(TurnOutcome::Blocked) | Err(_) => TurnStatus::Failed,
                     };
                     if let Err(error) = &result {
                         eprintln!("dshr: background turn in {}: {error}", scope.1);

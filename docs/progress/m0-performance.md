@@ -1,8 +1,34 @@
 # M0 Windows 性能对照
 
-2026-12-01 · R-75 试用版 · M0 验收继续进行。[发布校验](evidence/m0.5/windows-preview.json) · [验收清单](../plan/m0-native-inventory.md) · [试用说明](../../tools/m0.5/windows-preview/README.md)
+2026-12-05 · Windows x64 M0 收尾。[本次发布校验](evidence/m0.5/m0-closeout.json) · [R-83 发布校验](evidence/m0.5/windows-preview.json) · [验收清单](../plan/m0-native-inventory.md) · [试用说明](../../tools/m0.5/windows-preview/README.md)
 
 官方对照固定 DSH Headless `0.2.2-rc.5`，对应 `dsh-v0.2.2-rc.5` 与提交 `9c2670d3bce5275e0d1610272958121af87787bb`。各版本使用对应试用 ZIP 解包后的 `dshr.exe`。处理器为 Intel Core i7-8700，系统为 Windows x64 `10.0.26200`。模型和响应来自本机合成夹具。进程树从启动前计量至完全退出，整程耗时包含会话写盘。真实 DeepSeek 验收按 P-01 单列。[运行规格](../spec/0001-runtime-and-compatibility.md)
+
+## M0 收尾构建复测
+
+在同一 Windows x64 主机上对照收尾 ZIP 解包版及锁定官方 Headless。每种场景先预热 2 对，再交替采 7 对。每对通过相同的本机 Messages SSE 夹具，核对模型可见结果及双方日志，另由锁定原包读回每种场景的 14 份日志。千轮场景从 6,001 条种子事件恢复，共处理 33 次请求和 32 次短读。
+
+| 工作负载 | 官方整程 P50／P95 | 收尾构建整程 P50／P95 | 官方 → 收尾构建峰值提交量 P50 |
+| --- | ---: | ---: | ---: |
+| 无工具冷启动，已初始化官方 profile | 7,155／7,649 ms | 256／363 ms | 368.1 → 6.9 MiB |
+| 从 1,000 轮历史恢复，再执行 32 次短读 | 10,388／11,166 ms | 1,764／2,383 ms | 455.9 → 26.5 MiB |
+
+两种工作负载下收尾构建都未启动 Node Worker，Rust↔Node IPC 为零。真实 DeepSeek Flash 两轮续跑沿用 R-83 验收证据。收尾 ZIP 用本机固定 Messages SSE 回包复测适配器。[冷启动样本](evidence/m0.5/m0-closeout-cold.json) · [千轮样本](evidence/m0.5/m0-closeout-read-chain.json) · [R-83 真实模型](evidence/m0.5/r83-preview-text-live.json)
+
+千轮场景另将 R-83 与收尾构建直接配对，预热 2 对后采 21 对。两版的 33 次模型请求 JSON 逐对一致，42 份日志由锁定原包读回。同批整程 P50 为 1,732 → 1,791 ms，P95 为 2,867 → 2,422 ms。按每对计算，收尾构建减去 R-83 的耗时差中位数为 −64 ms。[R-83 与收尾构建配对样本](evidence/m0.5/m0-closeout-r83-read-chain.json)
+
+```powershell
+$env:DSHR_PROCESS_TREE_EXE = (Resolve-Path target/release/examples/measure_process_tree.exe).Path
+$env:DSHR_BENCH_ORIGINAL_LOG_READBACK = '1'
+$env:DSHR_BENCH_PAUSE_MS = '125'
+$env:DSHR_BENCH_PRIOR_TURNS = '1000'
+$env:DSHR_BENCH_READ_BACKEND = 'rust'
+node tools/m0.2/cli-bench.mjs $dsh $cli 7 messages initialized text > target/m0-closeout/cold.json
+node tools/m0.2/cli-bench.mjs $dsh $cli 7 messages resume read-chain > target/m0-closeout/read-chain.json
+$env:DSHR_BENCH_CONTROL_CLI = (Resolve-Path target/m0-closeout/r83-baseline/dshr.exe).Path
+node tools/m0.2/cli-bench.mjs $dsh $cli 21 messages resume read-chain > target/m0-closeout/r83-paired-read-chain.json
+$env:DSHR_BENCH_CONTROL_CLI = $null
+```
 
 ## M0 Windows x64 整程对照
 

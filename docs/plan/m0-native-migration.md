@@ -1,8 +1,16 @@
 # M0 内置后端迁移计划
 
-`done` · 2026-12-01 · Windows x64 R-83 · [M0 路线图](roadmap.md#m0-rust-core-与-dsh-内置后端插件) · [验收记录](../progress/m0.md#m0-windows-x64-验收)
+`done` · 2026-12-05 · Windows x64 · [M0 路线图](roadmap.md#m0-rust-core-与-dsh-内置后端插件) · [收尾复核](../progress/m0.md#m0-windows-x64-收尾复核) · [R-83 验收](../progress/m0.md#m0-windows-x64-验收)
 
 `session-persistence-jsonl` 已有原生实现。后续按锁定版 DSH `0.2.2-rc.5` 同机对照的收益安排原生迁移。101 个配置条目继续记录启用条件、默认执行位置和兼容证据。[性能优先提案](../proposal/0004-m0-performance-first.md) · [逐条兼容清单](m0-native-inventory.md)
+
+## 共享 Cordis 宿主验证
+
+`M0.3-02` · `done` · 按 [P-0002 共享宿主验证切片](../proposal/0002-rust-cordis-runtime.md#共享宿主验证切片) 和 [C-14](../spec/0001-runtime-and-compatibility.md#共享-cordis-宿主验证) 接入 Rust Headless。共享 Loader、工具授权和 `agent/pre-step` 通过锁定版 DSH 对照。覆盖同一活 Session、拒绝、禁用、退出回收和默认路径。[验收记录](../progress/m0.md#m03-共享-cordis-宿主对照)
+
+`M0.3-03` · `done` · 基于 `M0.3-02` 交付 [C-15](../spec/0001-runtime-and-compatibility.md#共享-cordis-宿主验证) 的请求复用、取消和回调。Headless 的同回合工具实测覆盖一个 Worker 内的反序完成、独立取消、迟到回调、v4 提交顺序和不可并发参数。[验收记录](../progress/m0.md#m03-共享-cordis-ipc-多路复用)
+
+`M0.3-04` · `done` · 按 [C-16 至 C-18](../spec/0001-runtime-and-compatibility.md#共享-cordis-宿主验证) 验收同一 Worker 内的父子会话、主模型流以及根会话按现有 Cordis profile 替换驱动和续跑。按需启动复验覆盖正常 `PATH` 的原生路径和插件路径。[跨会话结果](../progress/m0.md#m03-跨会话共享-cordis-worker) · [进程计数及装配复验](../progress/m0.md#m03-共享宿主按需启动)
 
 ## R-78 后的实施顺序
 
@@ -28,13 +36,13 @@ R-75 已交付标准 HTML 表格的 Rust 转换。R-74 的标准只读前台 Pow
 | 1 · done | `M0.4-06` · `tool-pwsh` 与 Windows 沙箱装配 | R-74 默认优先省去标准只读前台调用的 Worker 装配。两次调用的同构建整程 P50 由 1,769 降至 1,441 ms。已有 Worker 时复用原包，工作区写入和后台作业沿用原包工具。解包验证了输出、权限、回收和回退。[R-74 对照](../progress/m0-performance.md#r-74-标准只读前台-powershell) |
 | 2 · done | `M0.4-06` · 标准 HTML 表格及高频混合链 | R-75 用同一张表对照 Markdown、会话记录及混合整程。21 对的混合链 P50 由 1,326 降到 959 ms，R-75 均为零 Node Worker。复杂结构和超出预算的正文回退已验收。[R-75 对照](../progress/m0-performance.md#r-75-html-表格) |
 | 3 · done | `M0.4-05`／`M0.4-06` · 会话恢复、回合调度和 `llm-deepseek` 分段 | R-75 已复测同一千轮历史和 32 次短读。可明确归因的本地耗时以 99 次耐久同步为主，历史投影、请求编码和 SSE 占比较小。保留现有 Rust 持久化边界和默认选路。[千轮续跑分段](../progress/m0-performance.md#r-75-千轮续跑与真实模型验收) |
-| 4 · in-progress | `M0.5-01` · 交付 Windows x64 混合版 | R-82 已验收标准 PTC 文件绑定及真实 Flash 续跑。R-81 MCP、R-80 前台 PowerShell、R-79 插件管理及 R-77 账号对照按各自入口记录。101 个配置 ID 均有至少一条可定位的证据链接，继续核对默认路径和待验收差异。[性能报告](../progress/m0-performance.md) · [发布校验](../progress/evidence/m0.5/windows-preview.json) |
+| 4 · done | `M0.5-01` · 交付 Windows x64 混合版 | R-83 通过里程碑验收。收尾构建从 ZIP 复验按需启动、共享宿主及双后端回退，101 个配置 ID 均有可定位的证据。[收尾复核](../progress/m0.md#m0-windows-x64-收尾复核) · [性能报告](../progress/m0-performance.md#m0-收尾构建复测) |
 
 工作流、PTC 的 JavaScript 执行与常驻环境、低频团队管理、账号与插件管理、SQLite 全文检索以及未覆盖的提供方继续走 Node 原包兼容队列，按实际入口记录适用配置和已知差异。代表性混合任务的收益若集中到这些路径，再调整原生迁移顺序。
 
 基准在同一 Windows 主机使用相同 profile、输入和本机固定模型回包，并复用下文的配对采样口径。同时记录 CLI 冷启动、首条工具、常驻回合的 P50／P95、峰值内存及 Node 启动和 IPC。默认切换要求整程 P50 或 P95 有可复测收益，且行为、权限、取消、官方 v4 读回和同会话回退均通过。
 
-## 当前收尾与性能迁移顺序
+## R-47 后的收尾与性能迁移顺序
 
 `R-47` 设置与 `R-49` 本地插件管理的本批范围已随 Windows x64 试用包发布，沿用锁定 Node 原包。`R-48` 已默认用 Rust 处理满足条件的 Streamable HTTP `mcp-client`。[设置解包对照](../progress/evidence/m0.5/settings-profile-package-proof.json) · [插件管理](../progress/m0.md#m03-本地插件管理) · [MCP 默认选路](../progress/m0.md#m04-mcp-默认选路)
 
@@ -52,7 +60,7 @@ R-75 已交付标准 HTML 表格的 Rust 转换。R-74 的标准只读前台 Pow
 | 后续 · 已发布 | `R-55` · 标准 HTTP 的 Rust HTML 转换 | 常见文档的转换、截断、持久化和回退已通过锁定原包对照。四次常见 HTML 抓取的整程 P50 从官方 Headless 的 7,826 ms 降至 273 ms，两次抓取的首条工具往返 P50 从 R-54 的约 210 ms 降至 4 ms。[验证与基准](../progress/m0.md#m04-r55-html-原生转换) |
 | 后续 · 已发布 | `R-56` · DSH profile 模型连接 | 解包核对具名凭据、明确地址、缺失拒绝、原包读回与标题刷新。官方与 R-56 的无工具冷启动整程 P50 为 7,598 → 242 ms。同配置复测记录了 Web 与 MCP 混用的尾延迟增加。[解包验证与性能](../progress/m0.md#m03-r56-模型连接) |
 | 6 · 已发布 | `R-57` · 根会话团队任务板 | Rust Headless 从活动根会话授权派发四个原包工具。解包对照模型声明、任务依赖和冲突、权限、取消与重启读回。下一批转向同机性能剖析。[解包对照](../progress/evidence/m0.5/team-headless-package-proof.json) |
-| 7 · 进行中 | 交付混合版试用和性能报告 | R-72 Windows x64 ZIP 已交付 DeepSeek 工作流子模型，有锁定官方行为和性能对照。已回归前台结构化、后台作业及模型请求边界。真实 DeepSeek 冒烟单列。[本轮性能对照](../progress/m0-performance.md) · [验收条件](roadmap.md#m0-rust-core-与-dsh-内置后端插件) |
+| 7 · 已收尾 | 交付混合版试用和性能报告 | R-72 Windows x64 ZIP 已交付 DeepSeek 工作流子模型，有锁定官方行为和性能对照。已回归前台结构化、后台作业及模型请求边界。[最终验收](../progress/m0.md#m0-windows-x64-收尾复核) |
 | 8 · 已发布 | `R-58` · 标准 HTTP 和 stdio MCP 组合 | 含一个标准 stdio 服务的混合 profile 默认走 Rust。解包验收启动失败、动态目录、重定向回退、取消、同会话切换和进程回收。同包两轮整程 P50 为 770 → 385 ms 和 870 → 465 ms。[验收及基准](../progress/m0.md#m04-r58-mcp-混合传输默认选路) |
 | 9 · 已发布 | `R-59` · 根会话子代理查询与等待 | 原包查询与读取 v4 子代理树通过。Rust 单次子任务完成能唤醒原包等待，通知在下一模型步投递一次。兼容入口仍由 Node 执行，性能按同机对照记录。[解包验收](../progress/evidence/m0.5/subagent-control-package-proof.json) |
 | 10 · 已发布 | `R-60` · 可续跑子代理的消息与中断 | 原包解析目标与映射工具结果，Rust 校验活动调用与直接父子关系并负责续跑、写入和取消。Windows 解包版覆盖两种持久化、活动与空闲送达、继承历史的 fork、官方续跑、中断后重启及跨树拒绝。[发布与证据](../progress/m0.md#m03-r60-子代理消息与中断) |
@@ -68,7 +76,7 @@ R-75 已交付标准 HTML 表格的 Rust 转换。R-74 的标准只读前台 Pow
 | 2 · done | `M0.3-01`／`M0.5-01` · 前台 PowerShell 首次调用装配 | R-68 在首次获准调用为只读时延后原包写入授权服务装配。纯 PowerShell 和与原包 `read` 同 Worker 的两种场景均已做配对。通过审批后装配、私有临时目录清理和原包回退。[R-68 分段对照](../progress/m0-performance.md#r-68-前台-powershell-只读装配) |
 | 3 · done | `M0.3-01` · 后台工作流 | R-69 已对照父模型生成期间的并行推进、结果收集、停止、通知、PowerShell 共享作业列表和挂起子任务的退出回收。解包核对了官方工具声明、父子 v4 日志和带作业授权的前台调用。[R-69 验收](../progress/m0.md#m03-r69-后台工作流) |
 | 4 · done | `M0.4-05` · `agent-loop`、`tools`、`tool-executor-native` | 同一 R-69 解包版从千轮历史执行 32 次短读，21 对验证模型请求字节和原包读回。默认 Rust 短读的主要收益来自首次原包调用及内存，后续模型请求间隔的中位数差低于 1 ms。保留既有 v4 提交边界。[分段对照](../progress/m0-performance.md#r-69-千轮续跑的短读后端对照) |
-| 5 · in-progress | `M0.4-06` · 常用混合工具链及模型流 | R-70 已交付多个标准 stdio 服务的默认 Rust 选路。两次同包整程 P50 为 965 → 693 ms 和 891 → 705 ms。已通过整组回退、取消、启动失败、进程回收和同会话切换。其他 Web／MCP 回退和模型流按端到端剖析决定。[R-70 验收](../progress/m0.md#m04-r70-双-stdio-默认选路) |
+| 5 · done | `M0.4-06` · 常用混合工具链及模型流 | R-70 已交付多个标准 stdio 服务的默认 Rust 选路。两次同包整程 P50 为 965 → 693 ms 和 891 → 705 ms。已通过整组回退、取消、启动失败、进程回收和同会话切换。收尾构建复验 Cordis `llm/stream` 包装与替换。[R-70 验收](../progress/m0.md#m04-r70-双-stdio-默认选路) · [解包复核](../progress/evidence/m0.5/m0-closeout.json) |
 | 6 · done | `M0.3-01` · Headless 额外写入目录 | R-71 对照 `--add-dir` 和 profile 字面列表。覆盖 Rust 及原包文件工具、只读、一次性批准、物理路径及进程沙箱。重开须由新运行配置重新授权。[R-71 验收](../progress/m0.md#m03-r71-额外写入目录) |
 | 7 · done | `M0.3-01` · 工作流自定义 DeepSeek 子模型 | R-72 验证同模型继承、模型变更时用选中模型的配置、前后台路由、取消和原包 v4 读回。未接入提供方按失败子任务结算。[R-72 验收](../progress/m0.md#m03-r72-工作流子模型) |
 | 兼容队列 · planned | `M0.3-01` · 其他模型提供方和 PTC 入口 | 跨提供方的子模型、目前收尾范围之外的 PTC 内嵌工具及持久运行环境继续通过锁定 Node 原包逐项验收。记录授权、恢复和适用配置。[当前收尾](#r-72-后的性能迁移计划) |
@@ -142,11 +150,11 @@ R-75 已交付标准 HTML 表格的 Rust 转换。R-74 的标准只读前台 Pow
 
 | 任务 | 状态 | 范围和完成条件 |
 | --- | --- | --- |
-| `M0.4-01` 常用工具和回合调度 | `in-progress` | 已复测 1、8 和 32 次短工具调用的冷启动及千轮续跑。首次原包读取主要耗在装配，纯 Rust 连续回合主要耗在持久化同步。优先验收常用 `tool-fs` 剩余路径和 `agent-loop` 调度，复用已有 Rust 文件和附件能力。原生候选须通过权限、取消、恢复、事件顺序和同 profile 回退对照。[冷启动](../progress/evidence/m0.5/cli-m04-tool-baseline-cold.json) · [千轮续跑](../progress/evidence/m0.5/cli-m04-tool-baseline-resume.json) |
+| `M0.4-01` 常用工具和回合调度 | `done` | 已复测 1、8 和 32 次短工具调用的冷启动及千轮续跑。首次原包读取主要耗在装配，纯 Rust 连续回合主要耗在持久化同步。常用文件工具和回合调度通过权限、取消、恢复、事件顺序和同 profile 回退对照。[冷启动](../progress/evidence/m0.5/cli-m04-tool-baseline-cold.json) · [解包复核](../progress/evidence/m0.5/m0-closeout.json) |
 | `M0.4-02` 首次附加标准图片 | `done` | 标准 PNG、JPEG、WebP 在 Windows CLI 默认由 Rust 完整解码，整批验证后原样发布。四个图片引用的完整任务 P50 从 740 ms 降到 285 ms，验证了对象和请求字节、去重、边界和官方双向续写。试用包已通过真实 Flash 首传和重启读图。转码、缓存变体与特殊配置走原包。[入库 A/B](../progress/evidence/m0.5/cli-native-image-ingest-ab.json) · [试用包用例](../progress/evidence/m0.5/native-image-ingest-package-proof.json) · [真实 Flash](../progress/evidence/m0.5/native-image-ingest-live.json) |
-| `M0.4-03` 大历史续跑和模型请求组装 | `in-progress` | 用千轮续跑和短工具链对照，分开测量 `session-projection`、`token-meter` 和 `llm-deepseek` 的历史折叠、请求投影、编码及发送，区分本地处理与接收端等待。优先复用多次请求中的稳定部分。候选须逐字节对照请求，并验证改工具声明、图片、压缩和旧 profile。内置投影恢复 P50 为 0.49 ms，持久投影缓存由原包承载。[续跑分段](../progress/evidence/m0.5/cli-projection-restore-phases.json) |
-| `M0.3` 原包兼容验收 | `in-progress` | 已对照 Rust 和原包的标准及字面自定义权限 preset、只读接管和恢复写入，文件工具的一次性批准、拒绝、断开、超时和撤回已验证。其他工具和客户端的审批待验收。低频标题、设置、账号、插件管理和 SQLite 检索继续按同 profile 验证 Node 原包。Shell、MCP 和远端服务先测本地适配与外部等待，再决定调度层迁移范围。[R-02](../spec/0001-runtime-and-compatibility.md#验收要求) · [审批应答端](../progress/evidence/m0.5/custom-permission-approval-package.json) · [逐项清单](m0-native-inventory.md) |
-| `M0.5` 混合版试用和性能报告 | `in-progress` | 按批更新 Windows x64 试用包。报告锁定版官方 Headless 对照及同一构建的 Rust／Node A/B，覆盖冷启动、长历史续跑、连续工具和附件。用固定回包测本地开销，另做真实 DeepSeek 验证。附各场景 P50/P95、进程树峰值内存、配置差异和复现命令。 |
+| `M0.4-03` 大历史续跑和模型请求组装 | `done` | 千轮续跑测量历史折叠、请求投影、编码和发送，复验两端输出与日志。内置投影恢复 P50 为 0.49 ms，持久投影缓存由原包承载。[续跑分段](../progress/evidence/m0.5/cli-projection-restore-phases.json) · [收尾复测](../progress/m0-performance.md#m0-收尾构建复测) |
+| `M0.3` 原包兼容验收 | `done` | 已对照标准及自定义权限 preset、只读接管、恢复写入和文件工具审批。锁定原包及已知差异按 profile 记录，其他审批分支留在兼容清单。[R-02](../spec/0001-runtime-and-compatibility.md#验收要求) · [逐项清单](m0-native-inventory.md) |
+| `M0.5` 混合版试用和性能报告 | `done` | Windows x64 ZIP 包含试用说明。固定回包的同机对照记录整程 P50／P95、进程树和 IPC。真实 DeepSeek 两轮续跑见 R-83 验收。[性能报告](../progress/m0-performance.md#m0-收尾构建复测) · [真实模型](../progress/evidence/m0.5/r83-preview-text-live.json) |
 
 每批用同机、同历史和相同模型回包做两组对照。与官方 Headless 比较完整体验，用同配置的新旧构建或 Rust／Node 后端比较单项收益。预热后交替采样至少 20 对，记录启动到首请求、首个及后续工具结果、完整任务的 P50/P95 和进程树峰值内存。只有目标场景的收益能复测、行为对照和回退均通过时，才切换该路径的默认后端。
 

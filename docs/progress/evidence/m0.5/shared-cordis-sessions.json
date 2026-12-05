@@ -1,0 +1,47 @@
+{
+  "dsh": "0.2.2-rc.5",
+  "tag": "dsh-v0.2.2-rc.5",
+  "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cordis": "4.1.0",
+  "cliSha256": "90527f9d9870bb6d95346795f31d7830e8e052580c1d674546130e153771b4d7",
+  "workerCount": 1,
+  "mode": "spawn",
+  "toolTrace": [
+    [
+      "child",
+      "started"
+    ],
+    [
+      "root",
+      "started"
+    ],
+    [
+      "child",
+      "flushed"
+    ],
+    [
+      "root",
+      "flushed"
+    ],
+    [
+      "child",
+      "child-closed"
+    ],
+    [
+      "root",
+      "after-child-flush"
+    ]
+  ],
+  "root": {
+    "callSeq": 20,
+    "resultSeq": 21
+  },
+  "child": {
+    "callSeq": 11,
+    "resultSeq": 12
+  },
+  "rootAfterChild": {
+    "callSeq": 25,
+    "resultSeq": 26
+  }
+}

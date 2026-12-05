@@ -1,0 +1,88 @@
+{
+  "upstreamVersion": "0.2.2-rc.5",
+  "upstreamTag": "dsh-v0.2.2-rc.5",
+  "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+  "cordis": "4.1.0",
+  "ipcProtocol": 2,
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.14.0",
+  "cliSha256": "bf6c98bc5d984bea81a4778e253291240972f4fe2d4c8107943e357671d31ef9",
+  "cases": [
+    {
+      "mode": "out-of-order",
+      "traceOrder": [
+        "mux_wait:started",
+        "mux_finish:started",
+        "mux_finish:own-checkpoint",
+        "mux_wait:own-checkpoint",
+        "mux_finish:returned",
+        "mux_wait:second-checkpoint",
+        "mux_wait:returned"
+      ],
+      "workerCount": 1,
+      "callSeqs": [
+        10,
+        11
+      ],
+      "resultSeqs": [
+        12,
+        13
+      ],
+      "resultCodes": [
+        "completed",
+        "completed"
+      ]
+    },
+    {
+      "mode": "cancel",
+      "traceOrder": [
+        "mux_wait:started",
+        "mux_finish:started",
+        "mux_finish:own-checkpoint",
+        "mux_wait:own-checkpoint",
+        "mux_wait:aborted",
+        "mux_wait:late-checkpoint-rejected",
+        "mux_finish:checkpoint-after-other-cancelled",
+        "mux_finish:returned"
+      ],
+      "workerCount": 1,
+      "callSeqs": [
+        10,
+        11
+      ],
+      "resultSeqs": [
+        12,
+        13
+      ],
+      "resultCodes": [
+        "TOOL_TIMEOUT",
+        "completed"
+      ]
+    },
+    {
+      "mode": "serial",
+      "traceOrder": [
+        "mux_wait:started",
+        "mux_wait:only-checkpoint",
+        "mux_wait:returned",
+        "mux_finish:started",
+        "mux_finish:only-checkpoint",
+        "mux_finish:returned"
+      ],
+      "workerCount": 1,
+      "callSeqs": [
+        10,
+        12
+      ],
+      "resultSeqs": [
+        11,
+        13
+      ],
+      "resultCodes": [
+        "completed",
+        "completed"
+      ]
+    }
+  ]
+}

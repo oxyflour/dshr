@@ -8,7 +8,7 @@ M0 按首批性能基线和混合运行的兼容验证重估工期。按一位�
 
 ## M0 Rust Core 与 DSH 内置后端插件
 
-Windows x64 于 2026-12-01 用 R-83 试用包通过验收。[验收记录](../progress/m0.md#m0-windows-x64-验收) · [同机性能对照](../progress/m0-performance.md#m0-windows-x64-整程对照)
+`done` · Windows x64 · 2026-12-05。R-83 于 2026-12-01 通过验收，共享 Cordis 宿主和按需启动随后在新解包构建中复验通过。[收尾复核](../progress/m0.md#m0-windows-x64-收尾复核) · [R-83 验收](../progress/m0.md#m0-windows-x64-验收) · [同机性能复核](../progress/m0-performance.md#m0-收尾构建复测)
 
 交付可试用的 Rust CLI、Node 兼容执行器、关键性能路径的 Rust 实现和逐项兼容矩阵。[性能优先提案](../proposal/0004-m0-performance-first.md)
 

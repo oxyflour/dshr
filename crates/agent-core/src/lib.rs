@@ -57,6 +57,7 @@ mod session;
 mod session_import;
 mod session_query;
 mod session_references;
+mod shared_cordis_cli;
 mod shell_cli;
 mod shell_workspace;
 mod skills_cli;
@@ -106,8 +107,8 @@ macro_rules! measure_phase {
 pub(crate) use measure_phase;
 
 pub use agent::{
-    Agent, AssistantDelta, Notification, Tool, ToolExecution, ToolFailure, ToolReply, TurnBoundary,
-    TurnOutcome,
+    Agent, AssistantDelta, ModelProducer, Notification, SharedModelStream, SharedTools, StepInput,
+    Tool, ToolExecution, ToolFailure, ToolReply, TurnBoundary, TurnOutcome,
 };
 pub use cli::{
     InteractiveCompaction, InteractivePresetTurn, InteractivePtc, InteractiveQuestions,

@@ -17,8 +17,8 @@ use tokio::time::timeout;
 mod mux;
 
 const VERSION: u64 = 1;
-const MESSAGE_LIMIT: usize = 8 * 1024 * 1024;
-const PAYLOAD_CHUNK: usize = 512 * 1024;
+pub(crate) const MESSAGE_LIMIT: usize = 8 * 1024 * 1024;
+pub(crate) const PAYLOAD_CHUNK: usize = 512 * 1024;
 const NODE_SOURCE: &str = concat!(
     include_str!("executor.mjs"),
     "\n",
@@ -532,7 +532,7 @@ fn desktop_node_command(executable: &Path, source: &str) -> Command {
     command
 }
 
-fn node_command_with_flags(source: &str, flags: &[&str]) -> Command {
+pub(crate) fn node_command_with_flags(source: &str, flags: &[&str]) -> Command {
     configure_node_command(Command::new("node"), source, flags)
 }
 

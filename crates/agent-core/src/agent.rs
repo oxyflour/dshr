@@ -21,8 +21,8 @@ use crate::system_prompt;
 use crate::token_meter::TokenMeter;
 use crate::workspace_changes::{DesktopWorkspaceChanges, WorkspaceCapture};
 use crate::{
-    Cancellation, Model, ModelBlock, ModelFinish, ModelInput, ModelOutput, SandboxMode, Session,
-    SessionTitles, TextKind, ToolCall, ToolDefinition, invalid, new_id, now,
+    Cancellation, Model, ModelBlock, ModelDelta, ModelFinish, ModelInput, ModelOutput, SandboxMode,
+    Session, SessionTitles, TextKind, ToolCall, ToolDefinition, invalid, new_id, now,
 };
 
 pub struct Tool<'a> {
@@ -51,6 +51,7 @@ type ProgramTool<'a> = dyn FnMut(
 pub enum ToolExecution<'a> {
     Native(fn(&Path, &Value, &Cancellation) -> io::Result<String>),
     External(&'a mut ExternalTool<'a>),
+    Shared,
     WithModel(&'a mut ModelTool<'a>),
     Shell(&'a mut ShellTool<'a>),
     Program(&'a mut ProgramTool<'a>),
@@ -61,6 +62,43 @@ pub enum ToolExecution<'a> {
     Goal(GoalTool),
     Present(usize),
     PlanReview,
+}
+
+/// Tool bridge for one shared Cordis host.
+pub trait SharedTools {
+    /// Resolve permission to run each call concurrently before dispatch.
+    fn concurrent(
+        &self,
+        session: &Session,
+        calls: &[&ToolCall],
+        cancel: &Cancellation,
+    ) -> io::Result<Vec<bool>>;
+    /// Execute committed calls and return one result per call in input order.
+    fn execute(
+        &self,
+        session: &mut Session,
+        calls: &[&ToolCall],
+        cancel: &Cancellation,
+    ) -> io::Result<Vec<ToolReply>>;
+}
+
+pub type ModelProducer<'a> = dyn FnMut(
+        &Cancellation,
+        &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
+    ) -> io::Result<ModelOutput>
+    + 'a;
+
+/// A profile model waterfall operating on the current Rust model stream.
+pub trait SharedModelStream {
+    fn sync(&self, session: &Session, cancel: &Cancellation) -> io::Result<()>;
+
+    fn stream(
+        &self,
+        request: Value,
+        cancel: &Cancellation,
+        produce: &mut ModelProducer<'_>,
+        emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
+    ) -> io::Result<ModelOutput>;
 }
 
 pub struct ToolReply {
@@ -142,6 +180,7 @@ pub struct AssistantDelta<'a> {
 #[derive(Debug, Eq, PartialEq)]
 pub enum TurnOutcome {
     Completed,
+    Blocked,
     MaxTokens,
     Aborted,
 }
@@ -156,6 +195,8 @@ pub enum TurnBoundary {
 pub struct Agent<'a> {
     model: &'a mut dyn Model,
     tools: BTreeMap<Cow<'static, str>, &'a mut Tool<'a>>,
+    shared_tools: Option<&'a dyn SharedTools>,
+    shared_model: Option<&'a dyn SharedModelStream>,
     authorize: &'a dyn Fn(&str) -> bool,
     approval_responder: Option<&'a mut ApprovalResponder<'a>>,
     file_writable_roots: &'a [PathBuf],
@@ -170,6 +211,7 @@ pub struct Agent<'a> {
     compaction: Option<CompactionConfig>,
     image_offload: bool,
     step_context: Option<&'a mut StepContext<'a>>,
+    pre_step: Option<&'a mut PreStep<'a>>,
     turn_checkpoint: Option<&'a mut TurnCheckpoint<'a>>,
     interactive_input: Option<&'a crate::InteractiveInput>,
     session_references: Option<crate::session_references::SessionReferences<'a>>,
@@ -185,6 +227,14 @@ pub struct Agent<'a> {
 
 type StepContext<'a> =
     dyn FnMut(&Session, u64, &[String], &Cancellation) -> io::Result<Vec<Value>> + 'a;
+type PreStep<'a> =
+    dyn FnMut(&Session, u64, u64, Vec<Value>, &Cancellation) -> io::Result<StepInput> + 'a;
+
+/// The input decision returned by an Agent's host before it opens a step.
+pub enum StepInput {
+    Enter(Vec<Value>),
+    Reject,
+}
 type TurnCheckpoint<'a> = dyn FnMut(&mut Session, TurnBoundary) -> io::Result<()> + 'a;
 type ToolResultFilter<'a> = dyn FnMut(&Session, &ToolCall, &mut ToolReply, &Cancellation) + 'a;
 
@@ -212,6 +262,8 @@ impl<'a> Agent<'a> {
             model,
             tool_order: None,
             tools,
+            shared_tools: None,
+            shared_model: None,
             authorize,
             approval_responder: None,
             file_writable_roots: &[],
@@ -225,6 +277,7 @@ impl<'a> Agent<'a> {
             compaction: None,
             image_offload: false,
             step_context: None,
+            pre_step: None,
             turn_checkpoint: None,
             interactive_input: None,
             session_references: None,
@@ -319,6 +372,21 @@ impl<'a> Agent<'a> {
 
     pub fn with_step_context(mut self, context: &'a mut StepContext<'a>) -> Self {
         self.step_context = Some(context);
+        self
+    }
+
+    pub fn with_pre_step(mut self, hook: &'a mut PreStep<'a>) -> Self {
+        self.pre_step = Some(hook);
+        self
+    }
+
+    pub fn with_shared_tools(mut self, tools: &'a dyn SharedTools) -> Self {
+        self.shared_tools = Some(tools);
+        self
+    }
+
+    pub fn with_shared_model(mut self, model: &'a dyn SharedModelStream) -> Self {
+        self.shared_model = Some(model);
         self
     }
 
@@ -574,7 +642,7 @@ impl<'a> Agent<'a> {
         if self.terminal_tool.is_some() {
             return Ok(outcome);
         }
-        while outcome != TurnOutcome::Aborted {
+        while matches!(outcome, TurnOutcome::Completed | TurnOutcome::MaxTokens) {
             if outcome == TurnOutcome::MaxTokens
                 && let Some(goals) = &mut self.goals
             {
@@ -692,12 +760,19 @@ impl<'a> Agent<'a> {
         } else {
             user
         };
-        run.draft_step(
+        let mut pre_step = self.pre_step.take();
+        let drafted = run.draft_step(
             &mut drafts,
             user,
             self.system_text(run.session, run.office_active).as_deref(),
             if switching { None } else { admission.as_mut() },
-        )?;
+            pre_step.as_deref_mut(),
+            false,
+        );
+        self.pre_step = pre_step;
+        if let Some(outcome) = drafted? {
+            return Ok(outcome);
+        }
         let context_window = self
             .session_references
             .as_ref()
@@ -760,7 +835,16 @@ impl<'a> Agent<'a> {
                         run.session.events(),
                     );
                 }
-                run.draft_step(&mut drafts, None, None, None)?;
+                if let Some(outcome) = run.draft_step(
+                    &mut drafts,
+                    None,
+                    None,
+                    None,
+                    self.pre_step.as_deref_mut(),
+                    matches!(result, Ok(ModelFinish::ToolCalls)),
+                )? {
+                    return Ok(outcome);
+                }
                 preparation_error = run
                     .prepare_references(
                         &mut drafts,
@@ -1004,12 +1088,14 @@ impl<'a> Agent<'a> {
             mut first_call_seq,
         } = output;
         let mut reminders = Vec::new();
-        let dispatch_result = output.calls().try_for_each(|call| {
-            if let Some(reminder) = self.dispatch(run, call, first_call_seq.take())? {
-                reminders.push(reminder);
-            }
-            Ok::<_, io::Error>(())
-        });
+        let dispatch_result = if self.shared_tools.is_some() {
+            self.dispatch_shared(run, output.calls(), first_call_seq, &mut reminders)
+        } else {
+            output.calls().try_for_each(|call| {
+                reminders.extend(self.dispatch(run, call, first_call_seq.take())?);
+                Ok::<_, io::Error>(())
+            })
+        };
         if !reminders.is_empty() {
             run.commit(vec![run.session.inbox.enqueue_step(reminders)])?;
         }
@@ -1212,7 +1298,34 @@ impl<'a> Agent<'a> {
             }
             Ok(())
         };
-        let output = if let Some(title) = title {
+        let shared = self.shared_model;
+        let options = shared.map(|_| {
+            let mut options = json!({"provider":self.model.provider(), "model":self.model.name()});
+            if let Some(metadata) = self.model.request_metadata() {
+                if let Some(effort) = metadata.reasoning_effort {
+                    options["reasoningEffort"] = json!(effort);
+                }
+                if let Some(tokens) = metadata.max_tokens {
+                    options["maxTokens"] = json!(tokens);
+                }
+            }
+            options
+        });
+        let dispatch =
+            |request,
+             producer: &mut ModelProducer<'_>,
+             emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>| {
+                if let (Some(shared), Some(request)) = (shared, request) {
+                    shared.stream(request, cancellation, producer, emit)
+                } else {
+                    producer(cancellation, emit)
+                }
+            };
+        let output = if let Err(error) =
+            shared.map_or(Ok(()), |model| model.sync(run.session, cancellation))
+        {
+            Err(error)
+        } else if let Some(title) = title {
             let from = run.session.events().len();
             let output = title.concurrent(run.session, |events, workspace, id, header| {
                 let input = ModelInput {
@@ -1222,8 +1335,14 @@ impl<'a> Agent<'a> {
                     session_header: Some(header),
                     live_tool_arguments: interactive,
                 };
-                self.model
-                    .stream(input, cancellation, &mut |delta| emit(id, delta))
+                dispatch(
+                    options
+                        .as_ref()
+                        .map(|options| shared_model_options(input, options))
+                        .transpose()?,
+                    &mut |cancel, emit| self.model.stream(input, cancel, emit),
+                    &mut |delta| emit(id, delta),
+                )
             });
             for event in &run.session.events()[from..] {
                 notify(Notification::Committed {
@@ -1233,13 +1352,33 @@ impl<'a> Agent<'a> {
             }
             output
         } else {
-            self.model.stream_session(
-                run.session,
-                &definitions,
-                interactive,
-                cancellation,
-                &mut |delta| emit(run.session.id(), delta),
-            )
+            let session: &Session = run.session;
+            let input = ModelInput {
+                events: session.events(),
+                workspace: session.workspace(),
+                tools: &definitions,
+                session_header: Some(session.header()),
+                live_tool_arguments: interactive,
+            };
+            options
+                .as_ref()
+                .map(|options| shared_model_options(input, options))
+                .transpose()
+                .and_then(|request| {
+                    dispatch(
+                        request,
+                        &mut |cancel, emit| {
+                            self.model.stream_session(
+                                session,
+                                &definitions,
+                                interactive,
+                                cancel,
+                                emit,
+                            )
+                        },
+                        &mut |delta| emit(session.id(), delta),
+                    )
+                })
         };
         let output = output.and_then(|output| {
             run.cancellation.check()?;
@@ -1313,6 +1452,96 @@ impl<'a> Agent<'a> {
             }))
     }
 
+    fn dispatch_shared<'call>(
+        &mut self,
+        run: &mut Run<'_>,
+        calls: impl Iterator<Item = &'call ToolCall>,
+        mut first_seq: Option<usize>,
+        reminders: &mut Vec<Value>,
+    ) -> io::Result<()> {
+        let shared = self.shared_tools.expect("shared tool host");
+        let mut calls = calls.peekable();
+        while let Some(call) = calls.next() {
+            if run.concluded
+                || run.cancellation.is_cancelled()
+                || self.terminal_tool.is_some()
+                || !self.is_shared(call)
+                || !calls.peek().is_some_and(|next| self.is_shared(next))
+            {
+                reminders.extend(self.dispatch(run, call, first_seq.take())?);
+                continue;
+            }
+            let mut group = vec![call];
+            while let Some(call) = calls.next_if(|next| self.is_shared(next)) {
+                group.push(call);
+            }
+            let concurrent = shared.concurrent(run.session, &group, run.cancellation)?;
+            if concurrent.len() != group.len() {
+                return Err(invalid(
+                    "shared tool concurrency plan does not match its calls",
+                ));
+            }
+            let mut start = 0;
+            while start < group.len() {
+                let end = if concurrent[start] {
+                    start + concurrent[start..].iter().take_while(|&&safe| safe).count()
+                } else {
+                    start + 1
+                };
+                if end - start > 1 && !run.cancellation.is_cancelled() {
+                    self.dispatch_parallel(run, &group[start..end], first_seq.take(), reminders)?;
+                } else {
+                    for call in &group[start..end] {
+                        reminders.extend(self.dispatch(run, call, first_seq.take())?);
+                    }
+                }
+                start = end;
+            }
+        }
+        Ok(())
+    }
+
+    fn is_shared(&self, call: &ToolCall) -> bool {
+        self.tools.get(call.name.as_str()).is_some_and(|tool| {
+            matches!(tool.execute, ToolExecution::Shared)
+                && (self.authorize)(tool.definition.name.as_ref())
+        })
+    }
+
+    fn dispatch_parallel(
+        &mut self,
+        run: &mut Run<'_>,
+        calls: &[&ToolCall],
+        first_seq: Option<usize>,
+        reminders: &mut Vec<Value>,
+    ) -> io::Result<()> {
+        let start = run.session.events().len();
+        let precommitted = usize::from(first_seq.is_some());
+        run.commit(
+            calls[precommitted..]
+                .iter()
+                .map(|call| run.tool_call(call))
+                .collect(),
+        )?;
+        let replies = self.shared_tools.expect("shared tool host").execute(
+            run.session,
+            calls,
+            run.cancellation,
+        )?;
+        if replies.len() != calls.len() {
+            return Err(invalid("shared tool results do not match their calls"));
+        }
+        for (index, (call, reply)) in calls.iter().zip(replies).enumerate() {
+            let seq = if index < precommitted {
+                first_seq.unwrap()
+            } else {
+                start + index - precommitted
+            };
+            reminders.extend(self.settle_tool(run, call, seq, reply, false, None)?);
+        }
+        Ok(())
+    }
+
     fn dispatch(
         &mut self,
         run: &mut Run<'_>,
@@ -1340,7 +1569,7 @@ impl<'a> Agent<'a> {
         };
         let blocked = run.concluded;
         let mut next_event = source_seq + 1;
-        let mut reply = crate::measure_phase!(tool_invoke, {
+        let reply = crate::measure_phase!(tool_invoke, {
             if blocked {
                 Ok(ToolReply::text(
                     format!(
@@ -1353,6 +1582,19 @@ impl<'a> Agent<'a> {
                 self.invoke(run, call, &mut next_event)
             }
         })?;
+        self.settle_tool(run, call, source_seq, reply, blocked, Some(next_event))
+    }
+
+    fn settle_tool(
+        &mut self,
+        run: &mut Run<'_>,
+        call: &ToolCall,
+        source_seq: usize,
+        mut reply: ToolReply,
+        blocked: bool,
+        next_event: Option<usize>,
+    ) -> io::Result<Option<Value>> {
+        let (turn, step) = (run.turn, run.step);
         if let Some(filter) = &mut self.tool_result_filter {
             filter(run.session, call, &mut reply, run.cancellation);
         }
@@ -1382,11 +1624,13 @@ impl<'a> Agent<'a> {
         {
             run.instruction_touches.push(path.to_owned());
         }
-        for event in &run.session.events()[next_event..] {
-            (run.notify)(Notification::Committed {
-                session: run.session.id(),
-                event,
-            })?;
+        if let Some(next_event) = next_event {
+            for event in &run.session.events()[next_event..] {
+                (run.notify)(Notification::Committed {
+                    session: run.session.id(),
+                    event,
+                })?;
+            }
         }
         let mut data = json!({"turn": turn, "step": step, "message": {
             "id": new_id()?, "role": "tool", "toolCallId": call.id, "source": {"kind": "tool", "callId": call.id},
@@ -1526,6 +1770,13 @@ impl<'a> Agent<'a> {
                         reply
                     })
                 }
+                ToolExecution::Shared => self
+                    .shared_tools
+                    .ok_or_else(|| invalid("missing shared tool host"))?
+                    .execute(run.session, &[call], run.cancellation)?
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| invalid("missing shared tool result")),
                 ToolExecution::ProfileManagement { profile, execute } => {
                     if let Some(denied) = admit_profile_management(
                         run.session,
@@ -1598,6 +1849,38 @@ impl<'a> Agent<'a> {
     }
 }
 
+fn shared_model_options(input: ModelInput<'_>, options: &Value) -> io::Result<Value> {
+    let messages = input
+        .visible_events()?
+        .into_iter()
+        .filter_map(|event| match event["type"].as_str() {
+            Some("user/message") => Some(&event["data"]),
+            Some("assistant/message" | "tool/result" | "system/message" | "developer/message") => {
+                Some(&event["data"]["message"])
+                    .filter(|message| !message["content"].as_array().is_none_or(Vec::is_empty))
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let tools = input
+        .tools
+        .iter()
+        .map(|tool| {
+            json!({"name":tool.name,
+        "description":tool.description, "parameters":tool.input_schema})
+        })
+        .collect::<Vec<_>>();
+    let mut options = options.clone();
+    options["messages"] = json!(messages);
+    options["tools"] = json!(tools);
+    options["sessionId"] = json!(
+        input
+            .session_header
+            .and_then(|header| header["id"].as_str())
+    );
+    Ok(options)
+}
+
 struct Run<'a> {
     session: &'a mut Session,
     cancellation: &'a Cancellation,
@@ -1663,12 +1946,14 @@ impl Run<'_> {
     }
 
     fn draft_step(
-        &self,
+        &mut self,
         drafts: &mut Vec<Value>,
         prompt: Option<Value>,
         profile_prompt: Option<&str>,
         admission: Option<&mut RequestAdmission>,
-    ) -> io::Result<()> {
+        pre_step: Option<&mut PreStep<'_>>,
+        continue_for_tools: bool,
+    ) -> io::Result<Option<TurnOutcome>> {
         let first_step = self.step == 1;
         if first_step {
             drafts.push(record("turn/start", json!({"turn": self.turn})));
@@ -1685,6 +1970,58 @@ impl Run<'_> {
         } else {
             None
         };
+        let messages = inputs
+            .into_iter()
+            .flatten()
+            .cloned()
+            .chain(prompt.or_else(|| queued_turn.cloned()));
+        if let Some(hook) = pre_step {
+            let claimed = messages.collect();
+            self.commit(std::mem::take(drafts))?;
+            let decision = hook(
+                self.session,
+                self.turn,
+                self.step,
+                claimed,
+                self.cancellation,
+            )
+            .and_then(|decision| self.cancellation.check().map(|()| decision));
+            let (reason, outcome) = match decision {
+                Ok(StepInput::Enter(messages)) if !messages.is_empty() || continue_for_tools => {
+                    self.draft_entered_step(drafts, profile_prompt, admission, messages)?;
+                    return Ok(None);
+                }
+                Ok(StepInput::Enter(_)) => {
+                    (json!({"kind":"completed"}), Ok(TurnOutcome::Completed))
+                }
+                Ok(StepInput::Reject) => (json!({"kind":"blocked"}), Ok(TurnOutcome::Blocked)),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => (
+                    json!({"kind":"aborted", "reason":{"kind":"user"}}),
+                    Ok(TurnOutcome::Aborted),
+                ),
+                Err(error) => (
+                    json!({"kind":"error", "error":RequestFailure::logged(&error)}),
+                    Err(error),
+                ),
+            };
+            self.commit(vec![record(
+                "turn/end",
+                json!({"turn":self.turn, "reason":reason}),
+            )])?;
+            return outcome.map(Some);
+        }
+        self.draft_entered_step(drafts, profile_prompt, admission, messages)?;
+        Ok(None)
+    }
+
+    fn draft_entered_step(
+        &self,
+        drafts: &mut Vec<Value>,
+        profile_prompt: Option<&str>,
+        admission: Option<&mut RequestAdmission>,
+        messages: impl IntoIterator<Item = Value>,
+    ) -> io::Result<()> {
+        let first_step = self.step == 1;
         drafts.push(self.step_boundary("step/start"));
         if first_step {
             let events = self.session.events();
@@ -1697,16 +2034,11 @@ impl Run<'_> {
                 self.update_system(drafts, text, request)?;
             }
         }
-        if let Some(messages) = inputs {
-            drafts.extend(
-                messages
-                    .iter()
-                    .map(|input| surface("user/message", input.clone())),
-            );
-        }
-        if let Some(prompt) = prompt.or_else(|| queued_turn.cloned()) {
-            drafts.push(surface("user/message", prompt));
-        }
+        drafts.extend(
+            messages
+                .into_iter()
+                .map(|message| surface("user/message", message)),
+        );
         Ok(())
     }
 

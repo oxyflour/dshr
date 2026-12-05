@@ -1,8 +1,22 @@
 # Rust Cordis 内核选型
 
-`P-0002` · `draft` · 2026-11-29
+`P-0002` · `draft` · 2026-11-29，2026-12-05 更新
 
-Rust 持有插件图、服务依赖、激活与卸载状态以及资源清理的权威记录。原生模块直接在 Rust 内注册。原版 DSH 插件仍可在 Node 子进程执行，子进程按 Rust 的生命周期指令装载模块、运行回调和清理 JS 对象。选型以锁定的 DSH `0.2.2-rc.5` 和 `@deepseek-ai/cordis@4.1.0` 为行为对照。[框架提案](0001-framework-direction.md) · [M0.1 基线与实测](../progress/m0.md#m01-基线与原包验证)
+Rust 持有会话、工具授权、回合调度、v4 写入和 Node 宿主的进程生命周期。原生模块直接在 Rust 内注册。选定共享宿主的 profile 由官方 Loader 在一个 Node Cordis 上下文装配。Cordis 管理 JS 插件的服务注入、Fiber、注册和卸载。Rust 在回合边界通过宿主适配层消费这些能力。选型以锁定的 DSH `0.2.2-rc.5`、commit `9c2670d3bce5275e0d1610272958121af87787bb` 以及 `@deepseek-ai/cordis@4.1.0` 为行为对照。[框架提案](0001-framework-direction.md) · [M0.1 基线与实测](../progress/m0.md#m01-基线与原包验证)
+
+## 共享宿主验证切片
+
+现有 R-83 管理宿主能用官方 Loader 挂载第三方插件。Rust 主回合由能力专用执行器装配，配置条目与实际可用工具之间已有实测差异。同一进程里的多套 Cordis Context 分别持有服务、会话对象和 hook。继续按能力启动进程有助于冷启动和隔离，却会使跨插件依赖和同步 waterfall 依赖额外的专用适配。[M0 插件装配评审](../progress/m0.md#m0-插件装配评审) · [性能优先范围](0004-m0-performance-first.md)
+
+采用同一运行实例的共享 Cordis 宿主验证主回合接入。复用官方 profile 解析和包加载，明确各服务的所有者。在 Node 内执行 Cordis 注入和同步 `next()` 链。Rust 向共享宿主同步会话已提交前缀，只在拥有写入权的 Core 接受并提交授权事件。独立的 IPC 请求可逐步并行化，同一会话仍按 v4 游标提交。共享宿主的首批验证沿用单连接请求及回执顺序，工作流跨会话共享前需解决嵌套调用和取消的传输边界。
+
+Rust Headless 先用现有 profile 和工具授权判断是否需要共享宿主。发行版原生路径直接运行 Rust。需要装配额外 Node 插件或解析 Cordis 工具时，启动一次共享宿主。相同的本地 Cordis 插件须能在官方 DSH 与 DSHR 中注册 `review_echo`，让模型看到同一工具定义，获得同一结果，并通过 `agent/pre-step` 在输入提交和模型请求前改写消息。用正常 `PATH` 统计子进程并核对插件行为。共享宿主按已装配的 `agent-loop` 决定驱动。[共享宿主约定](../spec/0001-runtime-and-compatibility.md#共享-cordis-宿主验证) · [验证任务 M0.3-02](../plan/m0-native-migration.md#共享-cordis-宿主验证)
+
+第二批在共享宿主内按请求 ID 分流。独立请求各有取消信号及调用内回调序号，会话写入仍由 Rust 按步骤和工具调用顺序提交。Headless 依据原包工具对实际参数的并发声明派发。用真实工具回合验证反序完成、单独取消、两边的回调配对以及同会话顺序。专用兼容执行器继续使用协议 1。[C-15](../spec/0001-runtime-and-compatibility.md#共享-cordis-宿主验证) · [验证任务 M0.3-03](../plan/m0-native-migration.md#共享-cordis-宿主验证)
+
+下一批让同一工作区的父子会话复用一个共享宿主。父子会话分别同步 v4 游标，释放一个会话的投影时保留其他会话及宿主。Rust 主模型接入 Cordis 的 `llm/stream`，并将驱动选择交给 profile。按模型流、父子会话和驱动替换分别对照官方 DSH。跨边界保留工具授权、取消和会话提交证据。[验证任务 M0.3-04](../plan/m0-native-migration.md#共享-cordis-宿主验证)
+
+驱动由现有 Cordis profile 装配决定。标准 `agent-loop` 条目由 Rust 实现。禁用或替换该条目后，共享宿主通过原版 `ctx.agents` 使用已注册的工厂。Node 按 v4 游标提交批次，Rust 持有写句柄并确认检查点。替换工厂的验证从根 Headless 回合开始，复用该 profile 的模型和工具注册。
 
 ## 内核候选
 
@@ -22,7 +36,7 @@ Rust 持有插件图、服务依赖、激活与卸载状态以及资源清理的
 - **Tessivum** 在 Rust 中运行 Host、Agent、会话和工具，通过 Legacy Node Host 挂载现有 npm 插件。它的目标基线是 `0.1.0-rc.5`，兼容表对未桥接的 JS 对象身份和服务有明确边界。公开 `Cargo.toml` 还锁定了独立的 `tessivum-core` Git 修订，本次未能读取该核心仓库。适合参考领域桥接与逐项声明兼容。[兼容矩阵](https://github.com/wavetao2010/tessivum/blob/main/docs/PLUGIN_COMPATIBILITY.md) · [依赖清单](https://github.com/wavetao2010/tessivum/blob/main/Cargo.toml)
 - **deepseek-harness-native（dshn）** 实现 Rust Context/Fiber 并保留完整官方 profile 的 Node 路径。作者的 P0 报告用 `0.2.1-rc.5` 和官方 `dsh-app-boot` 运行过原版 bundle。该路径中官方 Node Cordis 安排原版插件的生命周期，可作为原包行为对照。[源码](https://github.com/vicfei/deepseek-harness-native) · [P0 报告](https://github.com/vicfei/deepseek-harness-native/blob/main/docs/P0-spike-report.md)
 
-在上述公开实现里，已看到 Rust 内核、跨语言执行和原包兼容分别成立的证据。仍需验证同一个 Rust 内核能否决定锁定版本的原版 npm 插件何时激活、撤销服务和重载，同时让 Node 保留插件实际使用的 JS 对象和同步调用语义。
+上述公开实现为 Rust 内核、跨语言执行和原包兼容提供了各自的验证证据。早期预研以原版标题插件为样本，考察 Rust 侧的激活和撤销指令如何与 Node 内的 JS 对象身份和同步调用语义配合。
 
 ## M0.3 首个集成选择
 

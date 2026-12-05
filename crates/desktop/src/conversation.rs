@@ -1901,6 +1901,7 @@ impl Conversation {
         match result {
             Ok(TurnOutcome::Completed) => None,
             Ok(TurnOutcome::Aborted) => Some("已停止".into()),
+            Ok(TurnOutcome::Blocked) => Some("本轮被插件阻止".into()),
             Ok(TurnOutcome::MaxTokens) => Some("模型达到输出上限".into()),
             Err(error) => Some(error.to_string()),
         }
