@@ -1,0 +1,864 @@
+{
+  "date": "2026-12-05",
+  "platform": "Windows x64 10.0.26200",
+  "tasks": [
+    "M1.2",
+    "M1.3"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "mergeCommit": "8a4605f",
+  "build": {
+    "profile": "dev",
+    "desktopSha256": "73df370bb6068d8572d353cf60165ca01a32724a0dea90efa8eee0f0050c6a2f"
+  },
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4"
+  },
+  "reproduction": "cargo build --offline --locked -p dshr-desktop, then node tools/m1.4/verify-embedded-sidebar.mjs target/debug/dshr-desktop.exe <locked official Desktop executable> from an interactive Windows session.",
+  "memoryMetric": "Private committed bytes of the DSHR Windows process and its observed descendants at each checkpoint. The total includes the Node host. The WebView process subset can be selected by the msedgewebview2 process name.",
+  "assertions": {
+    "originalFileTreeAndMarkdownPreview": true,
+    "onlyOneVisibleTopLevelWindow": true,
+    "oneWebViewChildAfterFirstOpen": true,
+    "sameChildHandleAfterTabAndSessionSwitches": true,
+    "sameDocumentDuringTabSwitches": true,
+    "terminalInputCreatedAFile": true,
+    "terminalPidKeptWhenSwitchingTabsAndCollapsingSidebar": true,
+    "terminalPidExitedAfterSwitchingSessions": true,
+    "returnedSessionStartedAnotherShell": true
+  },
+  "windows": {
+    "baseline": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": []
+      }
+    ],
+    "files": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": true,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ],
+    "terminal": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": true,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ],
+    "terminal-hidden-by-files": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": true,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ],
+    "terminal-reopened": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": true,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ],
+    "sidebar-collapsed": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": false,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ],
+    "session-b": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": true,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ],
+    "session-b-settled": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": true,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ],
+    "session-a-returned": [
+      {
+        "title": "DSHR",
+        "handle": 33361126,
+        "views": [
+          {
+            "handle": 792180,
+            "visible": true,
+            "x": 1566,
+            "y": 315,
+            "width": 733,
+            "height": 1138
+          }
+        ]
+      }
+    ]
+  },
+  "documents": {
+    "files": {
+      "session": "sidebar-session-a",
+      "timeOrigin": 1796452958170.8
+    },
+    "terminal": {
+      "session": "sidebar-session-a",
+      "timeOrigin": 1796452958170.8
+    },
+    "sessionB": {
+      "session": "sidebar-session-b",
+      "timeOrigin": 1796452983142
+    },
+    "sessionAReturned": {
+      "session": "sidebar-session-a",
+      "timeOrigin": 1796452999791.7
+    }
+  },
+  "shell": {
+    "initial": {
+      "pid": 58800,
+      "name": "cmd",
+      "privateBytes": 1638400,
+      "workingSet": 3072000
+    },
+    "inputConfirmed": true,
+    "aliveAfterTabSwitch": true,
+    "aliveAfterSessionSwitch": false,
+    "sessionB": [
+      {
+        "pid": 47416,
+        "name": "cmd",
+        "privateBytes": 1630208,
+        "workingSet": 3067904
+      }
+    ],
+    "sessionAReturned": [
+      {
+        "pid": 56592,
+        "name": "cmd",
+        "privateBytes": 1622016,
+        "workingSet": 3072000
+      }
+    ]
+  },
+  "samples": {
+    "baseline": {
+      "processCount": 3,
+      "privateBytes": 447741952,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 133718016,
+          "workingSet": 86884352
+        },
+        {
+          "pid": 56984,
+          "name": "DeepSeek Harness",
+          "privateBytes": 72663040,
+          "workingSet": 169730048
+        },
+        {
+          "pid": 2088,
+          "name": "DeepSeek Harness",
+          "privateBytes": 241360896,
+          "workingSet": 303964160
+        }
+      ]
+    },
+    "files": {
+      "processCount": 11,
+      "privateBytes": 800538624,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134356992,
+          "workingSet": 94793728
+        },
+        {
+          "pid": 56288,
+          "name": "DeepSeek Harness",
+          "privateBytes": 72736768,
+          "workingSet": 170209280
+        },
+        {
+          "pid": 24896,
+          "name": "DeepSeek Harness",
+          "privateBytes": 309174272,
+          "workingSet": 366829568
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 42532864,
+          "workingSet": 132714496
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 2576384,
+          "workingSet": 11255808
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 96886784,
+          "workingSet": 77643776
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 19390464,
+          "workingSet": 48697344
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9842688,
+          "workingSet": 21766144
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 110927872,
+          "workingSet": 163115008
+        },
+        {
+          "pid": 58456,
+          "name": "reg",
+          "privateBytes": 901120,
+          "workingSet": 4345856
+        },
+        {
+          "pid": 56764,
+          "name": "conhost",
+          "privateBytes": 1212416,
+          "workingSet": 7938048
+        }
+      ]
+    },
+    "terminal": {
+      "processCount": 11,
+      "privateBytes": 850034688,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134356992,
+          "workingSet": 94793728
+        },
+        {
+          "pid": 56288,
+          "name": "DeepSeek Harness",
+          "privateBytes": 72744960,
+          "workingSet": 170287104
+        },
+        {
+          "pid": 24896,
+          "name": "DeepSeek Harness",
+          "privateBytes": 330866688,
+          "workingSet": 379793408
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 44191744,
+          "workingSet": 140386304
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 2576384,
+          "workingSet": 11251712
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 113209344,
+          "workingSet": 84791296
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 19128320,
+          "workingSet": 48758784
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9637888,
+          "workingSet": 21893120
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 119332864,
+          "workingSet": 174006272
+        },
+        {
+          "pid": 48764,
+          "name": "OpenConsole",
+          "privateBytes": 2351104,
+          "workingSet": 11755520
+        },
+        {
+          "pid": 58800,
+          "name": "cmd",
+          "privateBytes": 1638400,
+          "workingSet": 3072000
+        }
+      ]
+    },
+    "terminal-hidden-by-files": {
+      "processCount": 11,
+      "privateBytes": 847790080,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134373376,
+          "workingSet": 94810112
+        },
+        {
+          "pid": 56288,
+          "name": "DeepSeek Harness",
+          "privateBytes": 72761344,
+          "workingSet": 170373120
+        },
+        {
+          "pid": 24896,
+          "name": "DeepSeek Harness",
+          "privateBytes": 332079104,
+          "workingSet": 381284352
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 44191744,
+          "workingSet": 140677120
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 2576384,
+          "workingSet": 11251712
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 109088768,
+          "workingSet": 84799488
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 18632704,
+          "workingSet": 48283648
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9641984,
+          "workingSet": 21909504
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 114180096,
+          "workingSet": 171196416
+        },
+        {
+          "pid": 48764,
+          "name": "OpenConsole",
+          "privateBytes": 2420736,
+          "workingSet": 11911168
+        },
+        {
+          "pid": 58800,
+          "name": "cmd",
+          "privateBytes": 7843840,
+          "workingSet": 8404992
+        }
+      ]
+    },
+    "terminal-reopened": {
+      "processCount": 11,
+      "privateBytes": 851734528,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134373376,
+          "workingSet": 94814208
+        },
+        {
+          "pid": 56288,
+          "name": "DeepSeek Harness",
+          "privateBytes": 72769536,
+          "workingSet": 170446848
+        },
+        {
+          "pid": 24896,
+          "name": "DeepSeek Harness",
+          "privateBytes": 331972608,
+          "workingSet": 381329408
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 44199936,
+          "workingSet": 140689408
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 2576384,
+          "workingSet": 11251712
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 108867584,
+          "workingSet": 85270528
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 18632704,
+          "workingSet": 48283648
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9650176,
+          "workingSet": 21917696
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 118427648,
+          "workingSet": 175796224
+        },
+        {
+          "pid": 48764,
+          "name": "OpenConsole",
+          "privateBytes": 2420736,
+          "workingSet": 11911168
+        },
+        {
+          "pid": 58800,
+          "name": "cmd",
+          "privateBytes": 7843840,
+          "workingSet": 8404992
+        }
+      ]
+    },
+    "sidebar-collapsed": {
+      "processCount": 11,
+      "privateBytes": 840413184,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134410240,
+          "workingSet": 94867456
+        },
+        {
+          "pid": 56288,
+          "name": "DeepSeek Harness",
+          "privateBytes": 73035776,
+          "workingSet": 170520576
+        },
+        {
+          "pid": 24896,
+          "name": "DeepSeek Harness",
+          "privateBytes": 331976704,
+          "workingSet": 381333504
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 44429312,
+          "workingSet": 140980224
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 2576384,
+          "workingSet": 11251712
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 96960512,
+          "workingSet": 84361216
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 18632704,
+          "workingSet": 48283648
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9650176,
+          "workingSet": 21917696
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 118476800,
+          "workingSet": 175927296
+        },
+        {
+          "pid": 48764,
+          "name": "OpenConsole",
+          "privateBytes": 2420736,
+          "workingSet": 11911168
+        },
+        {
+          "pid": 58800,
+          "name": "cmd",
+          "privateBytes": 7843840,
+          "workingSet": 8404992
+        }
+      ]
+    },
+    "session-b": {
+      "processCount": 13,
+      "privateBytes": 898838528,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134414336,
+          "workingSet": 94814208
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 44564480,
+          "workingSet": 141713408
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 2576384,
+          "workingSet": 11251712
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 105123840,
+          "workingSet": 84004864
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 21659648,
+          "workingSet": 51372032
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9682944,
+          "workingSet": 21958656
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 172429312,
+          "workingSet": 230027264
+        },
+        {
+          "pid": 40472,
+          "name": "DeepSeek Harness",
+          "privateBytes": 75612160,
+          "workingSet": 173060096
+        },
+        {
+          "pid": 59500,
+          "name": "DeepSeek Harness",
+          "privateBytes": 326688768,
+          "workingSet": 375767040
+        },
+        {
+          "pid": 54888,
+          "name": "reg",
+          "privateBytes": 892928,
+          "workingSet": 4345856
+        },
+        {
+          "pid": 41068,
+          "name": "conhost",
+          "privateBytes": 1200128,
+          "workingSet": 7933952
+        },
+        {
+          "pid": 42324,
+          "name": "OpenConsole",
+          "privateBytes": 2363392,
+          "workingSet": 11747328
+        },
+        {
+          "pid": 47416,
+          "name": "cmd",
+          "privateBytes": 1630208,
+          "workingSet": 3067904
+        }
+      ]
+    },
+    "session-b-settled": {
+      "processCount": 11,
+      "privateBytes": 892219392,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134414336,
+          "workingSet": 94793728
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 44355584,
+          "workingSet": 141664256
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 3477504,
+          "workingSet": 20512768
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 102973440,
+          "workingSet": 87261184
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 21573632,
+          "workingSet": 51281920
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9797632,
+          "workingSet": 22081536
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 171823104,
+          "workingSet": 229101568
+        },
+        {
+          "pid": 40472,
+          "name": "DeepSeek Harness",
+          "privateBytes": 75902976,
+          "workingSet": 173223936
+        },
+        {
+          "pid": 59500,
+          "name": "DeepSeek Harness",
+          "privateBytes": 318091264,
+          "workingSet": 370528256
+        },
+        {
+          "pid": 42324,
+          "name": "OpenConsole",
+          "privateBytes": 2420736,
+          "workingSet": 11857920
+        },
+        {
+          "pid": 47416,
+          "name": "cmd",
+          "privateBytes": 7389184,
+          "workingSet": 8290304
+        }
+      ]
+    },
+    "session-a-returned": {
+      "processCount": 13,
+      "privateBytes": 940748800,
+      "processes": [
+        {
+          "pid": 56180,
+          "name": "dshr-desktop",
+          "privateBytes": 134688768,
+          "workingSet": 94879744
+        },
+        {
+          "pid": 58160,
+          "name": "msedgewebview2",
+          "privateBytes": 44392448,
+          "workingSet": 141750272
+        },
+        {
+          "pid": 56712,
+          "name": "msedgewebview2",
+          "privateBytes": 3477504,
+          "workingSet": 20512768
+        },
+        {
+          "pid": 58460,
+          "name": "msedgewebview2",
+          "privateBytes": 101556224,
+          "workingSet": 84267008
+        },
+        {
+          "pid": 59616,
+          "name": "msedgewebview2",
+          "privateBytes": 24178688,
+          "workingSet": 53821440
+        },
+        {
+          "pid": 59676,
+          "name": "msedgewebview2",
+          "privateBytes": 9707520,
+          "workingSet": 22011904
+        },
+        {
+          "pid": 41304,
+          "name": "msedgewebview2",
+          "privateBytes": 218525696,
+          "workingSet": 274558976
+        },
+        {
+          "pid": 55700,
+          "name": "DeepSeek Harness",
+          "privateBytes": 71434240,
+          "workingSet": 169967616
+        },
+        {
+          "pid": 57624,
+          "name": "DeepSeek Harness",
+          "privateBytes": 326676480,
+          "workingSet": 375361536
+        },
+        {
+          "pid": 31584,
+          "name": "reg",
+          "privateBytes": 909312,
+          "workingSet": 4345856
+        },
+        {
+          "pid": 57440,
+          "name": "conhost",
+          "privateBytes": 1212416,
+          "workingSet": 7938048
+        },
+        {
+          "pid": 46752,
+          "name": "OpenConsole",
+          "privateBytes": 2367488,
+          "workingSet": 11755520
+        },
+        {
+          "pid": 56592,
+          "name": "cmd",
+          "privateBytes": 1622016,
+          "workingSet": 3072000
+        }
+      ]
+    }
+  },
+  "limits": [
+    "One debug run with an isolated two-session fixture on the same Windows installation. The samples are point observations, including a 3.5 second settle in session B.",
+    "The rightbar uses the locked Web Client and its providers. No MSI or release memory benchmark was run."
+  ]
+}

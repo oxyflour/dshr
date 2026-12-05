@@ -1,0 +1,140 @@
+window.__ModuleLoader__.load({
+  id: 'dshr-sidebar',
+  factory() {
+    return {
+      apply(ctx) {
+        ctx.effect(() => {
+          const style = document.createElement('style');
+          style.textContent = `
+            html, body { overflow: hidden; }
+            #root:not([inert]), html[data-dshr-plugin-manager] #root { visibility: hidden; }
+            html:not([data-dshr-plugin-manager]) #root div:has(> [data-shell-bottom]) { min-width: 1100px; }
+            html:not([data-dshr-plugin-manager]) #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open],
+            html[data-dshr-plugin-manager] #root [data-plugin-panel] {
+              position: fixed !important;
+              inset: 0 !important;
+              width: 100% !important;
+              max-width: none !important;
+              visibility: visible;
+              pointer-events: auto;
+            }
+            html[data-dshr-plugin-manager] #root [role="dialog"][aria-modal="true"] { visibility: visible; }
+            #root [data-sidebar-right-panel] { --dsh-sidebar-width: 100vw !important; }
+          `;
+          document.head.append(style);
+          const selectMode = () => {
+            const request = globalThis.__DSHR_SIDEBAR_REQUEST__;
+            document.documentElement.toggleAttribute('data-dshr-plugin-manager', request?.page === 'manager');
+          };
+          window.addEventListener('dshr:sidebar-select', selectMode);
+          return () => {
+            window.removeEventListener('dshr:sidebar-select', selectMode);
+            document.documentElement.removeAttribute('data-dshr-plugin-manager');
+            style.remove();
+          };
+        }, 'DSHR displays the active original panel');
+        ctx.inject(['pluginNavigation'], manager => manager.effect(() => {
+          const open = () => {
+            if (document.documentElement.hasAttribute('data-dshr-plugin-manager')) manager.pluginNavigation.openList();
+          };
+          window.addEventListener('dshr:sidebar-select', open);
+          open();
+          return () => window.removeEventListener('dshr:sidebar-select', open);
+        }, 'DSHR opens the original plugin manager'));
+        ctx.inject(['sessions', 'uiWorkspace', 'sidebarRight', 'sidebarRightTabs'], sidebar => sidebar.effect(() => {
+          let selected;
+          let requested;
+          let frame;
+          let previousMode;
+          const { sessions, uiWorkspace, sidebarRight, sidebarRightTabs } = sidebar;
+          const applyRequest = () => {
+            frame = undefined;
+            if (!requested || !sessions.list.getSnapshot().byId[requested.sessionId]) return;
+            const { sessionId, tab } = requested;
+            if (selected !== sessionId) {
+              selected = sessionId;
+              uiWorkspace.openSession(sessionId);
+            }
+            if (sidebarRight.mounted.getSnapshot() !== sessionId) return;
+            // The service publishes the selected Session before React adopts
+            // its sidebar store. Wait for that Session's own seat to commit.
+            if (!document.querySelector(`[data-sidebar-right-session="${CSS.escape(sessionId)}"]:not([hidden])`)) return;
+            if (tab === 'files' && sidebarRightTabs.get('files')) sidebarRight.openTab('files');
+            if (!sidebarRight.isExpanded()) sidebarRight.toggleExpanded();
+            const workspace = sessions.list.getSnapshot().byId[sessionId]?.cwd;
+            const bound = sessions.binding(sessionId)?.session;
+            const current = bound?.projections.faceOf('workingDirectory').getSnapshot();
+            const remaining = [];
+            for (const item of requested.items ?? []) {
+              if (item.sessionId !== sessionId || typeof item.path !== 'string') continue;
+              if (typeof workspace !== 'string' || !bound) {
+                remaining.push(item);
+                continue;
+              }
+              const address = previewAddress(sessionId, workspace, current, item.path);
+              if (!sidebarRightTabs.candidates(address).length) {
+                remaining.push(item);
+                continue;
+              }
+              sidebarRight.openResource(address, Number.isSafeInteger(item.line) && item.line > 0
+                ? { params: { line: item.line } } : undefined);
+            }
+            requested = undefined;
+            if (remaining.length) requested = { sessionId, items: remaining };
+            globalThis.__DSHR_SIDEBAR_MOUNTED__ = sessionId;
+          };
+          const update = () => {
+            if (frame === undefined) frame = requestAnimationFrame(applyRequest);
+          };
+          const select = () => {
+            const request = globalThis.__DSHR_SIDEBAR_REQUEST__;
+            if (request?.page === 'manager') {
+              selected = undefined;
+              requested = undefined;
+              return;
+            }
+            if (typeof request?.sessionId !== 'string') return;
+            delete globalThis.__DSHR_SIDEBAR_REQUEST__;
+            if (requested?.sessionId === request.sessionId) {
+              request.items = [...(requested.items ?? []), ...(request.items ?? [])];
+            }
+            requested = request;
+            update();
+          };
+          const stopList = sessions.list.subscribe(update);
+          const stopMount = sidebarRight.mounted.subscribe(update);
+          const stopTabs = sidebarRightTabs.subscribe(update);
+          const seat = new MutationObserver(() => {
+            update();
+            if (requested || !selected) return;
+            const panel = document.querySelector(
+              `[data-sidebar-right-session="${CSS.escape(selected)}"]:not([hidden]) [data-sidebar-right-panel]`,
+            );
+            if (!panel) return;
+            const mode = panel.hasAttribute('data-sidebar-right-open') ? panel.dataset.sidebarRightPanel : 'collapsed';
+            if (mode === previousMode || (!previousMode && mode === 'collapsed')) return;
+            previousMode = mode;
+            window.kurogane?.invoke('dshr.sidebar.chrome', mode).catch(() => {});
+          });
+          const root = document.getElementById('root');
+          if (root) seat.observe(root, { childList: true, subtree: true, attributes: true,
+            attributeFilter: ['hidden', 'data-sidebar-right-open', 'data-sidebar-right-panel'] });
+          window.addEventListener('dshr:sidebar-select', select);
+          select();
+          if (!document.documentElement.hasAttribute('data-dshr-plugin-manager')) {
+            window.kurogane?.invoke('dshr.sidebar.ready', null).catch(() => {});
+          }
+          return () => {
+            stopList();
+            stopMount();
+            stopTabs();
+            seat.disconnect();
+            if (frame !== undefined) cancelAnimationFrame(frame);
+            window.removeEventListener('dshr:sidebar-select', select);
+          };
+        }, 'DSHR navigation of the original sidebar'));
+        window.kurogane?.invoke('dshr.sidebar.ready', null).catch(() => {});
+      },
+    };
+  },
+});

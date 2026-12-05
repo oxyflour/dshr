@@ -1,7 +1,11 @@
 use std::sync::Arc;
 
 use dshr_agent_core::Cancellation;
-use gpui::{AnyWindowHandle, App, Context, Entity, WeakEntity, WindowHandle};
+use gpui::{
+    AnyWindowHandle, App, Context, Div, Entity, WeakEntity, WindowHandle, div, prelude::*, px, rgb,
+    svg,
+};
+use rok_ui::prelude::{ActiveTheme, Button};
 use tempfile::TempDir;
 use tokio::sync::watch;
 use url::Url;
@@ -9,7 +13,9 @@ use url::Url;
 use crate::compatibility_host::{ActiveSession, Host, HostEvent, PluginsPage};
 use crate::compatibility_turns::{ActionResult, ApprovalNotice, TurnAction};
 use crate::file_preview::{FilePreview, SidebarItem, SidebarRequest};
-use crate::web_compat::{PluginView, ScheduleNavigation, open_plugins_window};
+use crate::web_compat::{
+    PluginView, ScheduleNavigation, SidebarChrome, SidebarTab, open_plugins_window,
+};
 use crate::workspace_state::WorkspaceAction;
 
 use super::{ApprovalPrompt, Conversation, TurnScope, copy_io_error};
@@ -105,6 +111,20 @@ impl Conversation {
         if !self.is_turn_scope(scope) || !self.can_open_session_plugins() {
             return;
         }
+        if matches!(&item, SidebarItem::File(_)) {
+            if self.open_embedded_sidebar(SidebarTab::Files, cx) {
+                self.embedded_sidebar.update(cx, |view, cx| {
+                    view.queue(
+                        SidebarRequest {
+                            session_id: scope.1.clone(),
+                            item,
+                        },
+                        cx,
+                    )
+                });
+            }
+            return;
+        }
         let needs_session_page = matches!(
             &item,
             SidebarItem::Subagent { .. }
@@ -163,7 +183,165 @@ impl Conversation {
     }
 
     pub(super) fn open_plugins(&mut self, page: PluginsPage, cx: &mut Context<Self>) {
-        self.open_plugins_inner(page, true, cx);
+        if page != PluginsPage::Manager {
+            self.open_plugins_inner(page, true, cx);
+            return;
+        }
+        if !self.can_navigate() {
+            return;
+        }
+        if self.embedded_plugin_manager {
+            self.restore_embedded_sidebar(cx);
+        } else if let Ok(home) = &self.data_home {
+            self.embedded_plugin_manager = true;
+            self.embedded_sidebar
+                .update(cx, |view, cx| view.open_manager(home, cx));
+            cx.notify();
+        }
+    }
+
+    pub(super) fn open_embedded_sidebar(
+        &mut self,
+        tab: SidebarTab,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((workspace, id)) = self.selected_scope() else {
+            return false;
+        };
+        if !self.can_open_session_plugins() || self.workspace_state.flags(&id).archived {
+            return false;
+        }
+        if !self.turn_started
+            && !self
+                .sessions
+                .iter()
+                .any(|entry| entry.id == id && entry.workspace == workspace)
+        {
+            self.status = Some("当前会话尚未保存。打开已有会话即可使用官方会话插件。".into());
+            cx.notify();
+            return false;
+        }
+        let Ok(home) = &self.data_home else {
+            return false;
+        };
+        self.embedded_sidebar_tab = Some(tab);
+        self.embedded_plugin_manager = false;
+        let selection = crate::sidebar_host::SidebarSelection {
+            id,
+            directory: self
+                .working_directory
+                .clone()
+                .filter(|path| path.is_dir())
+                .unwrap_or_else(|| workspace.clone()),
+            workspace,
+        };
+        self.embedded_sidebar.update(cx, |view, cx| {
+            view.open(selection, tab, home, cx)
+        });
+        cx.notify();
+        true
+    }
+
+    pub(super) fn restore_embedded_sidebar(&mut self, cx: &mut Context<Self>) {
+        if self
+            .embedded_sidebar_tab
+            .is_some_and(|tab| self.open_embedded_sidebar(tab, cx))
+        {
+            return;
+        }
+        if self.embedded_plugin_manager {
+            self.embedded_plugin_manager = false;
+            self.embedded_sidebar_tab = None;
+            self.embedded_sidebar_fullscreen = false;
+            self.embedded_sidebar.update(cx, |view, _| view.hide(true));
+            cx.notify();
+        }
+    }
+
+    pub(super) fn embedded_sidebar_trigger(&self, cx: &Context<Self>) -> Option<Button> {
+        let (workspace, id) = self.selected_scope()?;
+        if self.embedded_sidebar_tab.is_some()
+            || self.workspace_state.flags(&id).archived
+            || (!self.turn_started
+                && !self
+                    .sessions
+                    .iter()
+                    .any(|entry| entry.id == id && entry.workspace == workspace))
+        {
+            return None;
+        }
+        let theme = cx.theme();
+        let icon_color = if theme.mode.is_dark() {
+            rgb(0xcfd3d6).into()
+        } else {
+            theme.colors.muted_foreground
+        };
+        Some(
+            Button::new("expand-right-sidebar")
+                .ghost()
+                .small()
+                .w(px(28.))
+                .h(px(28.))
+                .p_0()
+                .rounded(px(8.))
+                .tooltip("打开侧边栏")
+                .disabled(!self.can_open_session_plugins())
+                .child(
+                    svg()
+                        .path("dsh/sidebar-right.svg")
+                        .size(px(15.))
+                        .text_color(icon_color),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.open_embedded_sidebar(SidebarTab::Current, cx);
+                })),
+        )
+    }
+
+    pub(super) fn update_embedded_sidebar_chrome(
+        &mut self,
+        chrome: SidebarChrome,
+        cx: &mut Context<Self>,
+    ) {
+        if self.embedded_plugin_manager || self.embedded_sidebar_tab.is_none() {
+            return;
+        }
+        match chrome {
+            SidebarChrome::Collapsed => {
+                self.embedded_sidebar_tab = None;
+                self.embedded_sidebar_fullscreen = false;
+                self.embedded_sidebar.update(cx, |view, _| view.hide(true));
+            }
+            SidebarChrome::Docked => self.embedded_sidebar_fullscreen = false,
+            SidebarChrome::Fullscreen => self.embedded_sidebar_fullscreen = true,
+        }
+        cx.notify();
+    }
+
+    pub(super) fn render_embedded_sidebar(&self, cx: &Context<Self>) -> Option<Div> {
+        if !self.embedded_plugin_manager && self.embedded_sidebar_tab.is_none() {
+            return None;
+        }
+        let full_width = self.embedded_plugin_manager || self.embedded_sidebar_fullscreen;
+        let colors = &cx.theme().colors;
+        Some(
+            div()
+                .when(full_width, |panel| panel.flex_1())
+                .when(!full_width, |panel| panel.w(px(420.)))
+                .flex_shrink_0()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .border_l_1()
+                .border_color(colors.border)
+                .bg(colors.background)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .child(self.embedded_sidebar.clone()),
+                ),
+        )
     }
 
     pub(super) fn selected_session_host(
@@ -683,6 +861,12 @@ impl Conversation {
             return false;
         }
         self.save_pending_question_drafts(cx);
+        if let Some(finished) = self
+            .embedded_sidebar
+            .update(cx, |view, cx| view.shutdown(cx))
+        {
+            self.closing_hosts.push(finished);
+        }
         self.close_plugins(cx);
         if let Some(load) = self.preset_catalog_load.take() {
             self.closing_hosts.push(load.finished.clone());
@@ -781,7 +965,8 @@ impl Conversation {
                 plugins
                     .ready
                     .send_replace(Some(ReadyPluginHost { url, files }));
-                if plugins.show_window && !self.show_current_plugin_window(cx) {
+                let show_window = plugins.show_window;
+                if show_window && !self.show_current_plugin_window(cx) {
                     return false;
                 }
             }

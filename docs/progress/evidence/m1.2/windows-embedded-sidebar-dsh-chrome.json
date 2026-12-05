@@ -1,0 +1,251 @@
+{
+  "date": "2026-12-05",
+  "platform": "Windows x64 10.0.26200",
+  "task": "M1.2",
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4"
+  },
+  "build": {
+    "profile": "dev",
+    "desktopSha256": "c51e01e5f9332cc21e12c0cc27821158e8f75fc0d21011b2339c4c9cf9f96bdf"
+  },
+  "reference": {
+    "source": "Locked original Web Client with its own conversation header and right sidebar.",
+    "expand": {
+      "label": "打开右侧边栏",
+      "width": 28.000001907348633,
+      "height": 28.000001907348633,
+      "radius": "8px"
+    },
+    "controls": [
+      {
+        "label": "全屏",
+        "entry": null,
+        "text": "",
+        "bounds": {
+          "x": 1030,
+          "y": 10,
+          "width": 28.000001907348633,
+          "height": 28.000001907348633,
+          "top": 10,
+          "right": 1058.0000019073486,
+          "bottom": 38.00000190734863,
+          "left": 1030
+        }
+      },
+      {
+        "label": "收起右侧边栏",
+        "entry": null,
+        "text": "",
+        "bounds": {
+          "x": 1066,
+          "y": 10,
+          "width": 28.000001907348633,
+          "height": 28.000001907348633,
+          "top": 10,
+          "right": 1094.0000019073486,
+          "bottom": 38.00000190734863,
+          "left": 1066
+        }
+      },
+      {
+        "label": null,
+        "entry": "files",
+        "text": "工作区文件\n浏览会话工作区的文件\nCtrl\n+\nAlt\n+\nP",
+        "bounds": {
+          "x": 704.5714721679688,
+          "y": 249.50894165039062,
+          "width": 371.4285888671875,
+          "height": 67.1339340209961,
+          "top": 249.50894165039062,
+          "right": 1076.0000610351562,
+          "bottom": 316.6428756713867,
+          "left": 704.5714721679688
+        }
+      },
+      {
+        "label": null,
+        "entry": "terminal",
+        "text": "新建终端\n在会话工作区运行命令\nCtrl\n+\n`",
+        "bounds": {
+          "x": 704.5714721679688,
+          "y": 330.64288330078125,
+          "width": 371.4285888671875,
+          "height": 67.53572082519531,
+          "top": 330.64288330078125,
+          "right": 1076.0000610351562,
+          "bottom": 398.17860412597656,
+          "left": 704.5714721679688
+        }
+      },
+      {
+        "label": null,
+        "entry": "browser",
+        "text": "浏览器\n浏览网页\nCtrl\n+\nAlt\n+\nT",
+        "bounds": {
+          "x": 704.5714721679688,
+          "y": 412.1785888671875,
+          "width": 371.4285888671875,
+          "height": 67.1339340209961,
+          "top": 412.1785888671875,
+          "right": 1076.0000610351562,
+          "bottom": 479.3125228881836,
+          "left": 704.5714721679688
+        }
+      }
+    ]
+  },
+  "embedded": {
+    "controls": [
+      {
+        "label": "全屏",
+        "entry": null,
+        "text": "",
+        "bounds": {
+          "x": 349.4285888671875,
+          "y": 10,
+          "width": 28.000001907348633,
+          "height": 28.000001907348633,
+          "top": 10,
+          "right": 377.42859077453613,
+          "bottom": 38.00000190734863,
+          "left": 349.4285888671875
+        }
+      },
+      {
+        "label": "收起右侧边栏",
+        "entry": null,
+        "text": "",
+        "bounds": {
+          "x": 385.4285888671875,
+          "y": 10,
+          "width": 28.000001907348633,
+          "height": 28.000001907348633,
+          "top": 10,
+          "right": 413.42859077453613,
+          "bottom": 38.00000190734863,
+          "left": 385.4285888671875
+        }
+      },
+      {
+        "label": null,
+        "entry": "files",
+        "text": "工作区文件\n浏览会话工作区的文件\nCtrl\n+\nAlt\n+\nP",
+        "bounds": {
+          "x": 24.571430206298828,
+          "y": 249.50894165039062,
+          "width": 370.8571472167969,
+          "height": 67.1339340209961,
+          "top": 249.50894165039062,
+          "right": 395.4285774230957,
+          "bottom": 316.6428756713867,
+          "left": 24.571430206298828
+        }
+      },
+      {
+        "label": null,
+        "entry": "terminal",
+        "text": "新建终端\n在会话工作区运行命令\nCtrl\n+\n`",
+        "bounds": {
+          "x": 24.571430206298828,
+          "y": 330.64288330078125,
+          "width": 370.8571472167969,
+          "height": 67.53572082519531,
+          "top": 330.64288330078125,
+          "right": 395.4285774230957,
+          "bottom": 398.17860412597656,
+          "left": 24.571430206298828
+        }
+      },
+      {
+        "label": null,
+        "entry": "browser",
+        "text": "浏览器\n浏览网页\nCtrl\n+\nAlt\n+\nT",
+        "bounds": {
+          "x": 24.571430206298828,
+          "y": 412.1785888671875,
+          "width": 370.8571472167969,
+          "height": 67.1339340209961,
+          "top": 412.1785888671875,
+          "right": 395.4285774230957,
+          "bottom": 479.3125228881836,
+          "left": 24.571430206298828
+        }
+      }
+    ],
+    "docked": {
+      "handle": 13503682,
+      "visible": true,
+      "x": 1565,
+      "y": 82,
+      "width": 733,
+      "height": 1331
+    },
+    "fullscreen": {
+      "handle": 13503682,
+      "visible": true,
+      "x": 487,
+      "y": 82,
+      "width": 1812,
+      "height": 1331
+    },
+    "collapsed": {
+      "handle": 13503682,
+      "visible": false,
+      "x": 1565,
+      "y": 82,
+      "width": 733,
+      "height": 1331
+    },
+    "switched": {
+      "handle": 13503682,
+      "visible": true,
+      "x": 1565,
+      "y": 82,
+      "width": 733,
+      "height": 1331
+    },
+    "returned": {
+      "handle": 13503682,
+      "visible": true,
+      "x": 1565,
+      "y": 82,
+      "width": 733,
+      "height": 1331
+    }
+  },
+  "assertions": {
+    "originalStartCardsAndLabels": true,
+    "originalFileTreeAndMarkdownPreview": true,
+    "originalToolbarFullscreenAndRestore": true,
+    "originalToolbarCollapseAndNativeReopen": true,
+    "singleMainWindowAndPersistentWebViewHandle": true,
+    "terminalInputAndPidRetainedAcrossTabSwitch": true,
+    "sessionSwitchReboundPageAndStoppedOldShell": true
+  },
+  "reproduction": "cargo build --offline --locked -p dshr-desktop, then node tools/m1.4/verify-embedded-sidebar.mjs target/debug/dshr-desktop.exe <locked original Desktop executable> on the interactive Windows desktop.",
+  "visualComparison": "Compared the original Start panel and the embedded panel at the same Windows scale in the dark theme. The guide card sizes and toolbar placement were checked in paired crops. The GPUI conversation and workspace controls outside the sidebar were outside the visual comparison scope."
+}

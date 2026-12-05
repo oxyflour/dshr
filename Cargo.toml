@@ -1,4 +1,4 @@
 [workspace]
 members = ["crates/session-log", "crates/agent-core", "crates/plugin-host", "crates/desktop"]
-default-members = ["crates/session-log", "crates/agent-core", "crates/plugin-host"]
+default-members = ["crates/session-log", "crates/agent-core", "crates/plugin-host", "crates/desktop"]
 resolver = "3"

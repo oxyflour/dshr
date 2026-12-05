@@ -1,0 +1,331 @@
+{
+  "date": "2026-12-05",
+  "task": "M1.4",
+  "requirements": [
+    "C-12",
+    "C-13",
+    "D-01",
+    "D-02"
+  ],
+  "branch": "M1-v0",
+  "platform": "Windows x64 Release",
+  "windowsBuild": "26200",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4"
+  },
+  "kurogane": "0.0.6-beta.1",
+  "cef": "154.0.33",
+  "installer": "target/m1-desktop-unified/release/dshr-desktop-preview-0.2.1-windows-x64.msi",
+  "installerSha256": "3dde0e94011cd84c81be909f1f1c0e63a14a61c25fa43b3f892f2a640f213d32",
+  "cliSha256": "886ccd36955ca326eb68cf4457cd496e6b3968f5b13de71a81acd66379d7f640",
+  "installedSha256MatchesStandalone": true,
+  "headless": {
+    "source": "target/headless-profile-entry-aNYmDK/report.json",
+    "files": [
+      "dshr.exe"
+    ],
+    "matchingPairs": 16,
+    "successfulPairs": 9,
+    "rejectedPairs": 7,
+    "literalCefArgument": {
+      "label": "literal-cef-type",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "--",
+        "--type=renderer"
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "json",
+      "stdout": [
+        {
+          "type": "session",
+          "sessionId": "<same-session>",
+          "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-aNYmDK\\workspace"
+        },
+        {
+          "type": "status",
+          "phase": "turn_start",
+          "turn": 1
+        },
+        {
+          "type": "status",
+          "phase": "step_start",
+          "turn": 1,
+          "step": 1
+        },
+        {
+          "type": "text",
+          "text": "Fixture acknowledged."
+        },
+        {
+          "type": "status",
+          "phase": "step_end",
+          "turn": 1,
+          "step": 1,
+          "usage": {
+            "inputTokens": 7,
+            "outputTokens": 3,
+            "totalTokens": 10
+          }
+        },
+        {
+          "type": "status",
+          "phase": "turn_end",
+          "turn": 1,
+          "reason": {
+            "kind": "completed"
+          }
+        },
+        {
+          "type": "final",
+          "sessionId": "<same-session>",
+          "reason": {
+            "kind": "completed"
+          },
+          "text": "Fixture acknowledged."
+        }
+      ],
+      "stderr": ""
+    },
+    "legacyProfile": {
+      "label": "legacy-json-file",
+      "headlessExit": 0,
+      "runExit": 0,
+      "historyExit": 0
+    }
+  },
+  "installation": {
+    "source": "target/m1-desktop-unified/release/install-report.json",
+    "upgradedFrom": "0.1.0",
+    "version": "0.2.1",
+    "startMenu": true,
+    "launches": [
+      {
+        "Phase": "first-launch",
+        "Route": "shortcut",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 813,
+        "ExitCode": 0,
+        "CefLoaded": false
+      },
+      {
+        "Phase": "reopen",
+        "Route": "shortcut",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 643,
+        "ExitCode": 0,
+        "CefLoaded": false
+      },
+      {
+        "Phase": "explicit-profile",
+        "Route": "profile",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 599,
+        "ExitCode": 0,
+        "CefLoaded": false
+      },
+      {
+        "Phase": "double-click",
+        "Route": "default",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 620,
+        "ExitCode": 0,
+        "CefLoaded": false
+      }
+    ],
+    "formerDesktopExecutableRemoved": true,
+    "originalPermissionBridge": "target/m1-desktop-preview/verify-7f230cf503fb488ba37230c7cb48eb3e/official-permission-bridge.json",
+    "sessionSha256": "6777D03AA430EC1741E0C49BC9913F1B4B3CEF2AA60BB587FBC63E1DA72943BC",
+    "uninstalled": true
+  },
+  "sidebar": {
+    "source": "target/kurogane-sidebar-MYCw7k/report.json",
+    "cefBesideApplication": true,
+    "managerFirst": {
+      "hwnd": 1378252,
+      "document": 1796472969139.2
+    },
+    "documents": {
+      "a": {
+        "id": "sidebar-test-a",
+        "document": 1796473010892.9,
+        "origin": "http://127.0.0.1:51027"
+      },
+      "b": {
+        "id": "sidebar-test-b",
+        "document": 1796473010892.9,
+        "origin": "http://127.0.0.1:51027"
+      },
+      "returned": {
+        "id": "sidebar-test-a",
+        "document": 1796473010892.9,
+        "origin": "http://127.0.0.1:51027"
+      }
+    },
+    "shells": {
+      "a": 60108,
+      "aTerminalId": "8ac52b23-f6c8-4def-bf75-43390f83e4d5",
+      "survivedManagement": true,
+      "b": 60020,
+      "aReturned": 60108,
+      "preSwitchOutput": "DSHR-before-switch",
+      "backgroundOutput": "DSHR-while-B-selected",
+      "resumedInput": true,
+      "closedTabIsolated": true,
+      "cleanedUp": true
+    },
+    "samples": {
+      "before-manager": {
+        "cefLoaded": false,
+        "windows": 1,
+        "chromiumChildren": 0,
+        "chromiumHwnd": null,
+        "webView2Processes": 0,
+        "privateBytes": 442187776
+      },
+      "manager-first": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 1378252,
+        "webView2Processes": 0,
+        "privateBytes": 832159744
+      },
+      "sidebar-after-manager": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 1378252,
+        "webView2Processes": 0,
+        "privateBytes": 1091506176
+      },
+      "profile-initial": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 1378252,
+        "webView2Processes": 0,
+        "privateBytes": 1091506176
+      },
+      "profile-manager-open-1": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 1378252,
+        "webView2Processes": 0,
+        "privateBytes": 1122369536
+      },
+      "profile-manager-open-2": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 1378252,
+        "webView2Processes": 0,
+        "privateBytes": 1159057408
+      },
+      "profile-manager-open-3": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 1378252,
+        "webView2Processes": 0,
+        "privateBytes": 1063325696
+      },
+      "before-sidebar": {
+        "cefLoaded": false,
+        "windows": 1,
+        "chromiumChildren": 0,
+        "chromiumHwnd": null,
+        "webView2Processes": 0,
+        "privateBytes": 374280192
+      },
+      "profile-restarted": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 4788710,
+        "webView2Processes": 0,
+        "privateBytes": 903405568
+      },
+      "profile-reenabled-after-restart": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 4788710,
+        "webView2Processes": 0,
+        "privateBytes": 1043152896
+      },
+      "a-guide": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 4788710,
+        "webView2Processes": 0,
+        "privateBytes": 1079697408
+      },
+      "a-terminal": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 4788710,
+        "webView2Processes": 0,
+        "privateBytes": 1121828864
+      },
+      "profile-terminal-running": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 4788710,
+        "webView2Processes": 0,
+        "privateBytes": 1125859328
+      },
+      "b-settled": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 4788710,
+        "webView2Processes": 0,
+        "privateBytes": 790540288
+      },
+      "a-returned-settled": {
+        "cefLoaded": true,
+        "windows": 1,
+        "chromiumChildren": 1,
+        "chromiumHwnd": 4788710,
+        "webView2Processes": 0,
+        "privateBytes": 791273472
+      }
+    }
+  },
+  "tests": {
+    "desktop": 53,
+    "headlessCliIntegration": 1
+  },
+  "reproduction": {
+    "build": "cargo build --offline --locked --release --target x86_64-pc-windows-msvc --target-dir target/m1-static-release -p dshr-desktop --bin dshr (with -C target-feature=+crt-static)",
+    "headless": "node tools/m0.5/headless-profile-entry-interop.mjs \"<locked DSH npm installation>\" \"<MSI staging directory>/dshr.exe\"",
+    "upgrade": "./tools/m1.4/verify-windows-preview.ps1 -Installer \"<old MSI>\" -UpgradeInstaller \"<unified MSI>\" -OfficialDesktop \"<locked DeepSeek Harness.exe>\" -ProbeDesktop"
+  }
+}

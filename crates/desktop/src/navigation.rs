@@ -148,6 +148,7 @@ impl Conversation {
             if reopen_plugins {
                 self.open_plugins(PluginsPage::Session, cx);
             }
+            self.restore_embedded_sidebar(cx);
             cx.notify();
             return;
         }
@@ -184,6 +185,7 @@ impl Conversation {
                         if reopen_plugins {
                             this.open_plugins(PluginsPage::Session, cx);
                         }
+                        this.restore_embedded_sidebar(cx);
                     }
                     Err(error) => this.status = Some(error.to_string()),
                 }
@@ -266,6 +268,7 @@ impl Conversation {
                         } else {
                             this.refresh_sessions(false, cx);
                         }
+                        this.restore_embedded_sidebar(cx);
                     }
                     Err(error) => this.status = Some(error.to_string()),
                 }

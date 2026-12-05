@@ -4,8 +4,13 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[[bin]]
+name = "dshr"
+path = "src/main.rs"
+
 [features]
 render-probe = []
+agent-phase-timings = ["dshr-agent-core/agent-phase-timings"]
 
 [dependencies]
 gpui = "=0.2.2"
@@ -16,7 +21,9 @@ async-channel = "=2.5.0"
 dshr-agent-core = { path = "../agent-core" }
 dshr-plugin-host = { path = "../plugin-host" }
 dshr-session-log = { path = "../session-log" }
+futures-lite = "=2.6.1"
 image = { version = "=0.25.10", default-features = false }
+kurogane = "=0.0.6-beta.1"
 percent-encoding = "=2.3.2"
 pulldown-cmark = { version = "=0.13.6", default-features = false }
 regex = "=1.13.2"
@@ -30,4 +37,5 @@ tempfile = "=3.27.0"
 tokio = { version = "1", features = ["rt", "time"] }
 unicode-linebreak = "=0.1.5"
 url = "=2.5.9"
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 wry = { version = "=0.58.2", default-features = false }

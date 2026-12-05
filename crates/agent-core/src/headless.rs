@@ -12,6 +12,124 @@ use dshr_agent_core::{
 };
 use serde_json::{Value, json};
 
+pub(crate) const TASK_REQUIRED: &str =
+    "a task is required, for example: dshr --profile headless \"run the tests\"";
+
+pub(crate) const NAMED_HELP: &str = "\
+Usage: dshr --profile headless [options] [task...]
+
+Answer one task and exit; the answer goes to stdout and diagnostics to stderr.
+
+Arguments:
+  task...                     the task text; multiple words are joined by spaces, and `-` reads stdin
+
+Options:
+  --json                      write newline-delimited run events to stdout instead of the final message
+  --session-id <id>           adopt the persisted Session with this id; an unknown id is an error
+  --permission-mode <preset>  select a configured permission preset for this task, including on resume
+  --approval-policy <policy>  set approval behavior after selecting the permission preset
+  --add-dir <path>             allow an additional physical absolute directory under workspace-write (repeatable)
+  --data-dir <path>            use this DSHR session directory
+  --dsh-install <path>         use the locked DSH installation for profile composition
+  -h, --help                  show this help";
+
+fn named_option_value(flag: &str) -> Option<&'static str> {
+    match flag {
+        "--session-id" => Some("<id>"),
+        "--permission-mode" => Some("<preset>"),
+        "--approval-policy" => Some("<policy>"),
+        "--add-dir" | "--data-dir" | "--dsh-install" => Some("<path>"),
+        _ => None,
+    }
+}
+
+pub(crate) fn named_requests_json(args: &[OsString]) -> bool {
+    let mut args = args.iter();
+    while let Some(argument) = args.next() {
+        match argument.to_str() {
+            Some("--json") => return true,
+            Some("--") => break,
+            Some(flag) if named_option_value(flag).is_some() => {
+                args.next();
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Normalize the launcher form to the existing Headless options. In the locked
+/// app, options can occur on either side of the task and `--` ends parsing.
+pub(crate) fn named_args(args: &[OsString]) -> io::Result<Option<Vec<OsString>>> {
+    let mut args = args.iter();
+    let mut options = Vec::new();
+    let mut words = Vec::new();
+    while let Some(argument) = args.next() {
+        let Some(text) = argument.to_str() else {
+            return Err(invalid("task and options must be Unicode"));
+        };
+        match text {
+            "--" => {
+                words.extend(args.cloned());
+                break;
+            }
+            "--help" | "-h" => return Ok(None),
+            "--json" => options.push(argument.clone()),
+            flag if flag.starts_with('-') && flag != "-" => {
+                let (flag, inline) = flag
+                    .split_once('=')
+                    .map_or((flag, None), |(flag, value)| (flag, Some(value)));
+                let placeholder = named_option_value(flag)
+                    .ok_or_else(|| invalid(format!("unknown option '{text}'")))?;
+                let value = if let Some(value) = inline {
+                    value.into()
+                } else {
+                    args.next().cloned().ok_or_else(|| {
+                        invalid(format!("option '{flag} {placeholder}' argument missing"))
+                    })?
+                };
+                let value = match flag {
+                    "--add-dir" => {
+                        if !Path::new(&value).is_absolute() {
+                            return Err(invalid(
+                                "--add-dir requires an absolute directory path in the execution environment",
+                            ));
+                        }
+                        value
+                    }
+                    "--permission-mode" => {
+                        let value = value
+                            .to_str()
+                            .ok_or_else(|| invalid("permission preset must be Unicode"))?
+                            .trim();
+                        if value.is_empty() {
+                            return Err(invalid(
+                                "--permission-mode requires a non-empty preset name",
+                            ));
+                        }
+                        value.into()
+                    }
+                    _ => value,
+                };
+                options.extend([flag.into(), value]);
+            }
+            _ => words.push(argument.clone()),
+        }
+    }
+    if words.len() > 1 && words.iter().any(|word| word == "-") {
+        return Err(invalid("`-` must be the only task argument"));
+    }
+    let task = task(words.into_iter())?;
+    if task.as_ref().is_some_and(|task| task.trim().is_empty())
+        || (task.is_none() && io::stdin().is_terminal())
+    {
+        return Err(invalid(TASK_REQUIRED));
+    }
+    options.push("--".into());
+    options.extend(task.map(OsString::from));
+    Ok(Some(options))
+}
+
 pub(crate) fn task(args: impl Iterator<Item = OsString>) -> io::Result<Option<String>> {
     let words = args
         .map(|word| {
@@ -25,11 +143,14 @@ pub(crate) fn task(args: impl Iterator<Item = OsString>) -> io::Result<Option<St
     Ok((!words.is_empty()).then(|| words.join(" ")))
 }
 
-pub(crate) fn read_task(task: Option<String>) -> io::Result<String> {
+pub(crate) fn read_task(
+    task: Option<String>,
+    required_message: &'static str,
+) -> io::Result<String> {
     let stdin = io::stdin();
     let text = match task {
         Some(text) if text != "-" => text,
-        None if stdin.is_terminal() => return Err(invalid("a task is required")),
+        None if stdin.is_terminal() => return Err(invalid(required_message)),
         _ => {
             let mut bytes = Vec::new();
             stdin.lock().read_to_end(&mut bytes)?;
@@ -37,7 +158,7 @@ pub(crate) fn read_task(task: Option<String>) -> io::Result<String> {
         }
     };
     if text.trim().is_empty() {
-        return Err(invalid("a task is required"));
+        return Err(invalid(required_message));
     }
     Ok(text)
 }

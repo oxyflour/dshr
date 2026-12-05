@@ -106,8 +106,11 @@ window.__ModuleLoader__.load({
         }
         if (typeof sessionId !== 'string') return;
         const sidebarTab = page === 'workspace-files' ? 'files' : page === 'terminal' ? 'terminal' : undefined;
+        const embedded = globalThis.__DSHR_EMBEDDED_SIDEBAR__ === true;
         ctx.inject(['sidebarRight', 'sidebarRightTabs', 'slots'], (scope) => scope.effect(() => {
           const { sidebarRight, sidebarRightTabs } = scope;
+          const embeddedStyle = embedded ? mountEmbeddedSidebarStyle() : undefined;
+          const observeChrome = embedded ? observeEmbeddedSidebarChrome() : undefined;
           let active = true;
           let opened = false;
           let catalogFace;
@@ -228,6 +231,16 @@ window.__ModuleLoader__.load({
             if (!mounted) return;
             selectingFeedbackRoot = false;
             const openingResources = Array.isArray(queue) && queue.length !== 0;
+            const requestedTab = globalThis.__DSHR_SIDEBAR_TAB__;
+            if (embedded && (requestedTab === 'current' || (requestedTab === 'files' && sidebarRightTabs.get('files')))) {
+              delete globalThis.__DSHR_SIDEBAR_TAB__;
+              if (requestedTab === 'files') {
+                const existing = sidebarRight.openTabs.getSnapshot().find(tab => tab.sessionId === sessionId && tab.kind === 'files');
+                if (existing) sidebarRight.focus(existing.tabId);
+                else sidebarRight.openTab('files');
+              }
+              if (!sidebarRight.isExpanded()) sidebarRight.toggleExpanded();
+            }
             if (!opened && sidebarTab !== undefined && sidebarRightTabs.get(sidebarTab)) {
               opened = true;
               if (!openingResources) {
@@ -322,6 +335,7 @@ window.__ModuleLoader__.load({
           const feedbackObserver = root && new MutationObserver(reveal);
           feedbackObserver?.observe(root, { attributes: true, attributeFilter: ['inert'] });
           window.addEventListener('dshr:open-file-preview', reveal);
+          if (embedded) window.addEventListener('dshr:select-sidebar-tab', reveal);
           reveal();
           return () => {
             active = false;
@@ -335,6 +349,9 @@ window.__ModuleLoader__.load({
             stopCatalogWait();
             trajectory.close();
             window.removeEventListener('dshr:open-file-preview', reveal);
+            if (embedded) window.removeEventListener('dshr:select-sidebar-tab', reveal);
+            observeChrome?.disconnect();
+            embeddedStyle?.remove();
           };
         }, 'DSHR opens the selected sidebar resource'));
         ctx.effect(() => {
@@ -352,6 +369,49 @@ window.__ModuleLoader__.load({
     };
   },
 });
+
+function mountEmbeddedSidebarStyle() {
+  const style = document.createElement('style');
+  // Keep the locked Client's workspace and Session providers mounted. Only the
+  // original rightbar is visible inside the native sidebar HWND.
+  style.textContent = `
+    html, body { overflow: hidden; }
+    #root:not([inert]) { visibility: hidden; }
+    /* Let the hidden AppFrame use its desktop layout inside the narrower child HWND.
+       The visible panel itself always fills the actual WebView viewport. */
+    #root div:has(> [data-shell-bottom]) { min-width: 1100px; }
+    #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open] {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100% !important;
+      max-width: none !important;
+      --dsh-sidebar-width: 100vw !important;
+      visibility: visible;
+      pointer-events: auto;
+    }
+  `;
+  document.head.append(style);
+  return style;
+}
+
+function observeEmbeddedSidebarChrome() {
+  const root = document.getElementById('root');
+  if (!root) return undefined;
+  let previous;
+  const observer = new MutationObserver(() => {
+    const panel = root.querySelector('[data-sidebar-right-panel]');
+    if (!panel) return;
+    const mode = panel.hasAttribute('data-sidebar-right-open') ? panel.dataset.sidebarRightPanel : 'collapsed';
+    if (mode === previous || (!previous && mode === 'collapsed')) return;
+    previous = mode;
+    window.ipc?.postMessage(`dshr-sidebar:${mode}`);
+  });
+  observer.observe(root, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['data-sidebar-right-open', 'data-sidebar-right-panel'],
+  });
+  return observer;
+}
 
 function trajectoryNavigation(root, sessionId, slots, mounted) {
   let observer;
@@ -424,20 +484,4 @@ function trajectoryNavigation(root, sessionId, slots, mounted) {
       message?.remove();
     },
   };
-}
-
-// Match the locked workspace-path utilities used by the original chat client.
-function previewAddress(sessionId, workspace, current, path) {
-  const absolute = value => /^(?:\/|[a-z]:[/\\]|\\\\)/i.test(value);
-  if (typeof current === 'string' && current && !absolute(path)) {
-    const separator = /^[a-z]:[/\\]|^\\\\/i.test(current) && current.includes('\\') ? '\\' : '/';
-    path = `${current.replace(/[/\\]+$/, '')}${separator}${path.replace(/^(?:\.?[/\\])+/, '')}`;
-  }
-  path = path.replace(/\\/g, '/');
-  const root = workspace.replace(/\\/g, '/').replace(/\/+$/, '');
-  if (root && path === root) path = '';
-  else if (root && path.startsWith(`${root}/`)) path = path.slice(root.length + 1);
-  const segment = value => encodeURIComponent(value).replace(/%3A/gi, ':');
-  const encoded = path.replace(/^(?:\.\/)+/, '').split('/').map(segment).join('/');
-  return `dsh-resource://file/session/${segment(sessionId)}/${encoded}`;
 }

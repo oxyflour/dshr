@@ -1,5 +1,3 @@
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-
 #[cfg(windows)]
 mod child_turns;
 #[cfg(windows)]
@@ -23,6 +21,10 @@ mod model_preferences;
 #[cfg(windows)]
 mod permission_probe;
 #[cfg(windows)]
+mod sidebar_browser;
+#[cfg(windows)]
+mod sidebar_host;
+#[cfg(windows)]
 mod ui_preferences;
 #[cfg(windows)]
 mod web_compat;
@@ -34,6 +36,27 @@ use gpui::{
     WindowBounds, WindowOptions, div, prelude::*, px, size,
 };
 use rok_ui::prelude::{ActiveTheme, AppRoot, Assets, Button, InputEvent, InputState, Textarea};
+
+struct DesktopAssets;
+
+impl gpui::AssetSource for DesktopAssets {
+    fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        if path == "dsh/sidebar-right.svg" {
+            return Ok(Some(std::borrow::Cow::Borrowed(include_bytes!(
+                "../assets/dsh/sidebar-right.svg"
+            ))));
+        }
+        Assets.load(path)
+    }
+
+    fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
+        let mut assets = Assets.list(path)?;
+        if "dsh/sidebar-right.svg".starts_with(path) {
+            assets.push("dsh/sidebar-right.svg".into());
+        }
+        Ok(assets)
+    }
+}
 
 struct Desktop {
     composer: Entity<InputState>,
@@ -103,63 +126,97 @@ impl Render for Desktop {
     }
 }
 
-fn main() {
-    #[cfg(windows)]
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|arg| arg == "--compat-permission-probe")
-    {
-        if let Err(error) = permission_probe::run() {
-            eprintln!("dshr: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    #[cfg(windows)]
-    if std::env::args_os()
-        .nth(1)
-        .is_some_and(|arg| arg == "--compat-window")
-    {
-        if let Err(error) = web_compat::run_probe() {
-            eprintln!("dshr: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
-    Application::new().with_assets(Assets).run(|app: &mut App| {
-        rok_ui::init(app);
-        #[cfg(windows)]
-        conversation::bind_composer_keys(app);
-        let window_size = size(px(1100.), px(760.));
-        #[cfg(all(windows, feature = "render-probe"))]
-        let window_size = if std::env::var_os("DSHR_RENDER_PROBE_CONFIG").is_some() {
-            size(px(1600.), px(1000.))
-        } else {
-            window_size
-        };
-        let bounds = Bounds::centered(None, window_size, app);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("DSHR".into()),
-                ..TitlebarOptions::default()
-            }),
-            ..WindowOptions::default()
-        };
-        #[cfg(windows)]
-        if !std::env::args_os()
-            .skip(1)
-            .any(|arg| arg == "--input-probe")
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    use std::process::ExitCode;
+
+    let mut args = std::env::args_os().skip(1);
+    let first = args.next();
+    let flag = first.as_deref().and_then(std::ffi::OsStr::to_str);
+    let desktop_profile = match flag {
+        Some("--profile") => args
+            .next()
+            .is_some_and(|name| name.eq_ignore_ascii_case("desktop")),
+        Some(flag) => flag
+            .strip_prefix("--profile=")
+            .is_some_and(|name| name.eq_ignore_ascii_case("desktop")),
+        None => false,
+    };
+    match flag {
+        // CEF puts its process type at the front of the child command line.
+        // Leave a literal --type= argument in a CLI task to the CLI parser.
+        Some(flag) if flag.starts_with("--type=") => sidebar_browser::dispatch_helper(),
+        Some("--compat-permission-probe") => probe_exit(permission_probe::run()),
+        Some("--compat-window") => probe_exit(web_compat::run_probe()),
+        _ if desktop_profile
+            && args
+                .next()
+                .is_some_and(|arg| arg == "--help" || arg == "-h") =>
         {
-            app.open_window(options, |window, app| {
-                conversation::Conversation::open(window, app)
-            })
-            .expect("open DSHR conversation window");
-            app.activate(true);
-            return;
+            println!("Usage: dshr --profile desktop\n       dshr");
+            ExitCode::SUCCESS
         }
-        app.open_window(options, |_, app| app.new(Desktop::new))
-            .expect("open DSHR desktop window");
-        app.activate(true);
-    });
+        _ if desktop_profile || first.is_none() || flag == Some("--input-probe") => {
+            run_desktop();
+            ExitCode::SUCCESS
+        }
+        _ => dshr_agent_core::run_cli(),
+    }
+}
+
+#[cfg(windows)]
+fn probe_exit(result: std::io::Result<()>) -> std::process::ExitCode {
+    match result {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("dshr: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn main() {
+    run_desktop();
+}
+
+fn run_desktop() {
+    Application::new()
+        .with_assets(DesktopAssets)
+        .run(|app: &mut App| {
+            rok_ui::init(app);
+            #[cfg(windows)]
+            conversation::bind_composer_keys(app);
+            let window_size = size(px(1100.), px(760.));
+            #[cfg(all(windows, feature = "render-probe"))]
+            let window_size = if std::env::var_os("DSHR_RENDER_PROBE_CONFIG").is_some() {
+                size(px(1600.), px(1000.))
+            } else {
+                window_size
+            };
+            let bounds = Bounds::centered(None, window_size, app);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("DSHR".into()),
+                    ..TitlebarOptions::default()
+                }),
+                ..WindowOptions::default()
+            };
+            #[cfg(windows)]
+            if !std::env::args_os()
+                .skip(1)
+                .any(|arg| arg == "--input-probe")
+            {
+                app.open_window(options, |window, app| {
+                    conversation::Conversation::open(window, app)
+                })
+                .expect("open DSHR conversation window");
+                app.activate(true);
+                return;
+            }
+            app.open_window(options, |_, app| app.new(Desktop::new))
+                .expect("open DSHR desktop window");
+            app.activate(true);
+        });
 }

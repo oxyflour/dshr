@@ -68,6 +68,7 @@ dshr run --session ID [--script FILE | --model ID] [--workspace DIR]
          [--approval-stdio]
          [--allow-tool NAME] [--cancel-after-ms MS] [--json] -- PROMPT
 dshr headless [--session-id ID] [--json] [run options] [-- PROMPT | -- -]
+dshr --profile headless [--patch FILE]... [--json] [--session-id ID] [-- TASK | -- -]
 dshr history --session ID [--workspace DIR]
 dshr export-headless --session ID --output-data-dir NEW_DIR
 dshr projections --session ID [--workspace DIR]
@@ -156,6 +157,21 @@ pub fn run() -> io::Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
 
+    if command == "--profile" {
+        return run_named_profile(args.next(), args.collect());
+    }
+    if let Some(name) = command
+        .to_str()
+        .and_then(|arg| arg.strip_prefix("--profile="))
+    {
+        return run_named_profile(Some(name.into()), args.collect());
+    }
+    if command
+        .to_str()
+        .is_some_and(|name| name.eq_ignore_ascii_case("desktop"))
+    {
+        return run_named_profile(Some(command), args.collect());
+    }
     let mut args = args.peekable();
     if args
         .peek()
@@ -195,6 +211,89 @@ pub fn run() -> io::Result<ExitCode> {
     }
 }
 
+fn run_named_profile(name: Option<OsString>, args: Vec<OsString>) -> io::Result<ExitCode> {
+    use crate::headless;
+
+    let Some(name) = name else {
+        eprintln!("error: option '--profile <name>' argument missing");
+        return Ok(ExitCode::FAILURE);
+    };
+    let name = unicode(name, "profile name")?;
+    if name.eq_ignore_ascii_case("desktop") {
+        eprintln!("error: profile \"desktop\" is managed exclusively by the desktop application");
+        return Ok(ExitCode::FAILURE);
+    }
+    if name.is_empty() {
+        eprintln!("error: --profile needs a name");
+        return Ok(ExitCode::FAILURE);
+    }
+    if name != "headless" {
+        return Err(input_error(format!(
+            "unsupported launch profile {name:?}; use headless"
+        )));
+    }
+
+    let mut args = args.into_iter().peekable();
+    let mut patches = Vec::new();
+    while let Some(flag) = args.peek().and_then(|arg| arg.to_str()) {
+        let patch = if flag == "--patch" {
+            args.next();
+            let Some(path) = args.next() else {
+                eprintln!("error: option '--patch <path>' argument missing");
+                return Ok(ExitCode::FAILURE);
+            };
+            path
+        } else if let Some(path) = flag.strip_prefix("--patch=") {
+            let path = OsString::from(path);
+            args.next();
+            path
+        } else if flag == "--profile" || flag.starts_with("--profile=") {
+            eprintln!("error: select a profile only once");
+            return Ok(ExitCode::FAILURE);
+        } else {
+            break;
+        };
+        if patch.is_empty() {
+            eprintln!("error: --patch needs a path");
+            return Ok(ExitCode::FAILURE);
+        }
+        patches.push(PathBuf::from(patch));
+    }
+    let args: Vec<_> = args.collect();
+    let json = headless::named_requests_json(&args);
+    let parsed = match headless::named_args(&args) {
+        Ok(None) => {
+            println!("{}", headless::NAMED_HELP);
+            return Ok(ExitCode::SUCCESS);
+        }
+        Ok(Some(args)) => Options::parse(args.into_iter(), Mode::Headless),
+        Err(error) => Err(error),
+    };
+    let mut options = match parsed {
+        Ok(options) => options,
+        Err(error) => {
+            if json {
+                headless::report_error(&error)?;
+            } else {
+                eprintln!("error: {error}");
+            }
+            return Ok(ExitCode::FAILURE);
+        }
+    };
+    options.named_headless_patches = Some(patches);
+    let result =
+        headless::read_task(options.prompt.take(), headless::TASK_REQUIRED).and_then(|prompt| {
+            options.prompt = Some(prompt);
+            with_persistence(options, run_turn)
+        });
+    if let Err(error) = &result
+        && json
+    {
+        headless::report_error(error)?;
+    }
+    result
+}
+
 fn with_persistence(
     mut options: Options,
     command: impl FnOnce(Options, PersistenceBackend) -> io::Result<ExitCode>,
@@ -230,6 +329,7 @@ fn with_persistence(
 struct Options {
     root: Option<PathBuf>,
     profile: Option<PathBuf>,
+    named_headless_patches: Option<Vec<PathBuf>>,
     persistence: Option<StorageMode>,
     workspace: Option<PathBuf>,
     id: Option<String>,
@@ -643,17 +743,39 @@ impl Options {
     }
 
     fn persistence_config(&mut self) -> io::Result<PersistenceConfig> {
-        let profile = self
+        let mut profile = self
             .profile
             .as_deref()
             .map(Profile::read)
             .transpose()?
             .unwrap_or_default();
-        let root = required(
+        let named = self.named_headless_patches.is_some();
+        let explicit_root = self.root.is_some() || profile.data_dir.is_some();
+        if let Some(patches) = self.named_headless_patches.take() {
+            let home = crate::workspace_context::resolve_home(
+                env::var_os("DSH_HOME").map(PathBuf::from),
+                ".dshr",
+            )?;
+            profile
+                .data_dir
+                .get_or_insert_with(|| home.join("sessions"));
+            self.dsh_home = Some(home.clone());
+            if self.installation.is_some() || profile.dsh_install.is_some() {
+                profile.dsh_profile = Some(DshProfile {
+                    name: "headless".into(),
+                    home: Some(home),
+                    patches,
+                });
+            } else if !patches.is_empty() {
+                return Err(input_error(
+                    "--patch requires --dsh-install for the named Headless profile",
+                ));
+            }
+        }
+        let mut root = required(
             self.root.take().or(profile.data_dir),
             "--data-dir or profile dataDir",
         )?;
-        self.root = Some(root.clone());
         self.installation = self.installation.take().or(profile.dsh_install);
         self.search_backend = self.search_backend.or(profile.plugins.search);
         self.read_backend = self.read_backend.or(profile.plugins.read);
@@ -688,6 +810,18 @@ impl Options {
                     "session-persistence-jsonl expects a literal config object",
                 ));
             }
+            if named && !explicit_root {
+                match &config["root"] {
+                    Value::Null => {}
+                    Value::String(path) => root = std::path::absolute(path)?,
+                    expression if expression["__jsExpr"] == "dshHomePath('sessions')" => {}
+                    _ => {
+                        return Err(input_error(
+                            "session-persistence-jsonl config.root must be a path or the default DSH sessions directory",
+                        ));
+                    }
+                }
+            }
             let encoding = match &config["compression"] {
                 Value::Null => Encoding::Zstandard,
                 Value::String(value) if value == "zstd" => Encoding::Zstandard,
@@ -720,6 +854,7 @@ impl Options {
                 )?,
             },
         };
+        self.root = Some(root.clone());
         Ok(PersistenceConfig {
             root,
             engine,
@@ -1353,7 +1488,7 @@ fn run_for_client(
     let prompt = if queued_child {
         String::new()
     } else if options.headless {
-        crate::headless::read_task(options.prompt.take())?
+        crate::headless::read_task(options.prompt.take(), "a task is required")?
     } else {
         required(options.prompt.take(), "-- PROMPT")?
     };

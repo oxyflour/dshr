@@ -1,5 +1,6 @@
 import { fork } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -32,10 +33,15 @@ async function boot() {
   }
 
   const home = process.argv[2];
-  const profile = join(home, 'profiles', 'desktop');
+  // The embedded sidebar owns its runtime home but uses the managed Desktop profile.
+  const profile = process.argv[3] ?? join(home, 'profiles', 'desktop');
   const resolve = createRequire(anchor).resolve;
   const { initProfile } = await import(pathToFileURL(resolve('@deepseek-ai/dsh-app-boot')));
-  initProfile(profile, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']);
+  const { withFileLock } = await import(pathToFileURL(resolve('@deepseek-ai/dsh-atomic-write')));
+  await mkdir(profile, { recursive: true });
+  await withFileLock(join(profile, 'package.json'), async () => {
+    initProfile(profile, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']);
+  });
   const host = fork(join(runtime, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js'), [
     runtime, profile, primary, join(primary, 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'), join(support, 'bin'),
   ], {
@@ -50,8 +56,8 @@ async function boot() {
     execArgv: ['--expose-internals'],
     silent: true,
   });
-  host.stdout.resume();
-  host.stderr.resume();
+  host.stdout.pipe(process.stderr, { end: false });
+  host.stderr.pipe(process.stderr, { end: false });
 
   let stopping = false;
   function stop() {
@@ -72,7 +78,8 @@ async function boot() {
         'dshr:message-feedback-result', 'dshr:reference-candidates-result',
         'dshr:turn-activity', 'dshr:approval', 'dshr:approval-closed',
         'dshr:workspace-flags', 'dshr:subagent-open', 'dshr:goal-activation', 'dshr:plan-review', 'dshr:plan-review-closed',
-        'dshr:question', 'dshr:question-closed', 'dshr:job-result', 'dshr:mcp-request', 'dshr:mcp-cancel'].includes(reply.type)
+        'dshr:question', 'dshr:question-closed', 'dshr:job-result', 'dshr:mcp-request', 'dshr:mcp-cancel',
+        'dshr:sidebar-activate'].includes(reply.type)
         && !stopping && host.connected) {
         host.send(reply, (error) => { if (error) stop(); });
       }
@@ -83,6 +90,11 @@ async function boot() {
   host.on('message', (message) => {
     if (stopping) return;
     if (message.type === 'ready') send({ type: 'ready', url: message.url });
+    else if (message.type === 'dshr:sidebar-online') send({ type: 'sidebarOnline' });
+    else if (message.type === 'dshr:sidebar-activated') {
+      const { id, sessionId, error } = message;
+      send({ type: 'sidebarActivated', id, sessionId, error });
+    }
     else if (message.type === 'dshr:permission') {
       const { id, sessionId, preset } = message;
       send({ type: 'permission', id, sessionId, preset });

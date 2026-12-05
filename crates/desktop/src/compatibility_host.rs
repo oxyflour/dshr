@@ -170,6 +170,7 @@ pub(super) enum PluginsPage {
     Schedules,
     Session,
     WorkspaceFiles,
+    #[cfg_attr(not(test), allow(dead_code))] // Legacy page covered by the locked terminal fixture.
     Terminal,
 }
 
@@ -522,32 +523,9 @@ impl Drop for Host {
     }
 }
 
-fn run(
-    home: &Path,
-    session: Option<&ActiveSession>,
-    page: PluginsPage,
-    shutdown: &Cancellation,
-    events: &HostEvents,
-) -> io::Result<()> {
-    shutdown.check()?;
-    let executable = desktop_installation()?;
-    let host_home = home.join("official-desktop");
-    let _profile_lease = lock_profile(&host_home, shutdown)?;
-    let scratch = home.join("compat-runtime");
-    fs::create_dir_all(&scratch)?;
-    let files = Arc::new(
-        tempfile::Builder::new()
-            .prefix("desktop-")
-            .tempdir_in(scratch)?,
-    );
-    let (supervisor, snapshot) = prepare(files.path(), &host_home, session)?;
-    let preferred =
-        model_preferences::load(home).unwrap_or_else(|_| SessionModel::native_default());
-    shutdown.check()?;
-    let mut child = Command::new(executable)
-        .arg(&supervisor)
-        .arg(&host_home)
-        .current_dir(files.path())
+pub(super) fn desktop_node(executable: PathBuf) -> Command {
+    let mut command = Command::new(executable);
+    command
         .env_clear()
         .envs(env::vars_os().filter(|(key, _)| {
             matches!(
@@ -570,6 +548,36 @@ fn run(
             )
         }))
         .env("ELECTRON_RUN_AS_NODE", "1")
+        .creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+fn run(
+    home: &Path,
+    session: Option<&ActiveSession>,
+    page: PluginsPage,
+    shutdown: &Cancellation,
+    events: &HostEvents,
+) -> io::Result<()> {
+    shutdown.check()?;
+    let executable = desktop_installation()?;
+    let host_home = home.join("official-desktop");
+    let _profile_lease = lock_profile(&host_home, shutdown)?;
+    let scratch = home.join("compat-runtime");
+    fs::create_dir_all(&scratch)?;
+    let files = Arc::new(
+        tempfile::Builder::new()
+            .prefix("desktop-")
+            .tempdir_in(scratch)?,
+    );
+    let (supervisor, snapshot) = prepare(files.path(), &host_home, session)?;
+    let preferred =
+        model_preferences::load(home).unwrap_or_else(|_| SessionModel::native_default());
+    shutdown.check()?;
+    let mut child = desktop_node(executable)
+        .arg(&supervisor)
+        .arg(&host_home)
+        .current_dir(files.path())
         .env(
             "DSHR_COMPAT_SESSION_ID",
             session.map_or("", |session| &session.id),
@@ -612,7 +620,6 @@ fn run(
             "DSHR_COMPAT_MODEL_CATALOG",
             native_model_catalog(&preferred).to_string(),
         )
-        .creation_flags(CREATE_NO_WINDOW)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -773,7 +780,10 @@ fn prepare(
     )?;
     fs::write(
         bridge.join("client.js"),
-        include_str!("../compat/client.js"),
+        concat!(
+            include_str!("../compat/client.js"),
+            include_str!("../compat/sidebar-preview.js")
+        ),
     )?;
     let supervisor = scratch.join("host.mjs");
     fs::write(&supervisor, include_str!("../compat/host.mjs"))?;
@@ -2146,7 +2156,7 @@ fn write_frame(stdin: &mut ChildStdin, frame: &Value) -> io::Result<()> {
     stdin.write_all(b"\n")
 }
 
-fn stop_child(child: &mut Child) {
+pub(super) fn stop_child(child: &mut Child) {
     let started = Instant::now();
     while matches!(child.try_wait(), Ok(None)) && started.elapsed() < Duration::from_secs(4) {
         thread::sleep(Duration::from_millis(35));

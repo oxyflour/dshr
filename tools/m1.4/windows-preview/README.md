@@ -1,12 +1,12 @@
 # DSHR Windows x64 桌面预览
 
-双击 MSI 后从开始菜单打开 **DSHR Desktop Preview**。按当前 Windows 用户安装，默认程序目录是 `%LOCALAPPDATA%\Programs\DSHR`。同目录的 `dshr.exe` 是 CLI，和桌面共用 Rust Core。
+双击 MSI 后从开始菜单打开 **DSHR Desktop Preview**。按当前 Windows 用户安装，默认程序目录是 `%LOCALAPPDATA%\Programs\DSHR`。双击 `dshr.exe` 或运行 `dshr --profile desktop` 也可打开桌面。Headless 和其他 CLI 命令从同一个 `dshr.exe` 运行。
 
 DSHR 的默认桌面数据目录是 `%LOCALAPPDATA%\DSHR`。从 Windows「已安装的应用」卸载会移除程序和开始菜单入口，保留会话和配置。覆盖安装使用版本号更高的安装包。
 
 ## 官方桌面插件
 
-插件、兼容设置及原版文件和终端视图需要 Windows x64 的 DeepSeek Harness Desktop `0.2.2-rc.5` 正式分发包和 Microsoft Edge WebView2 Evergreen Runtime。请先安装这两项。若官方 Desktop 安装在其他位置，可以在启动 DSHR 的环境中将 `DSHR_DESKTOP_DSH` 设为官方 exe 的绝对路径。[Microsoft WebView2 运行时说明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)
+原版插件需要 Windows x64 的 DeepSeek Harness Desktop `0.2.2-rc.5` 正式分发包。管理页和同窗右栏使用 MSI 随包的 CEF，首次打开时加载。独立兼容窗口使用 Microsoft Edge WebView2 Evergreen Runtime。若官方 Desktop 安装在其他位置，可将 `DSHR_DESKTOP_DSH` 设为官方 exe 的绝对路径。[Microsoft WebView2 运行时说明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)
 
 点击「会话插件」会打开同一工作区、会话及审批状态的原版兼容窗口。侧栏「导入官方会话」可明确选取官方历史并在 DSHR 数据目录生成副本。
 

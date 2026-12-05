@@ -19,7 +19,6 @@ $stage = Join-Path $output ('stage-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
 $payload = [ordered]@{
-    DesktopExe = 'dshr-desktop.exe'
     CliExe = 'dshr.exe'
     RipgrepExe = 'dshr-rg.exe'
     Readme = 'README.md'
@@ -30,15 +29,70 @@ $payload = [ordered]@{
     MarkdownLicense = 'WEB-MARKDOWN-LICENSE.txt'
     RustNotices = 'RUST-THIRD-PARTY-NOTICES.txt'
 }
-Copy-Item -LiteralPath (Join-Path $binaries $payload.DesktopExe), (Join-Path $binaries $payload.CliExe) -Destination $stage
-foreach ($binary in @($payload.DesktopExe, $payload.CliExe)) {
-    $bytes = [IO.File]::ReadAllBytes((Join-Path $stage $binary))
-    if ([BitConverter]::ToUInt16($bytes, 0) -ne 0x5a4d -or
-        [BitConverter]::ToUInt32($bytes, [BitConverter]::ToInt32($bytes, 60)) -ne 0x4550 -or
-        [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4) -ne 0x8664) {
-        throw "Expected a Windows x64 executable for $binary."
-    }
+Copy-Item -LiteralPath (Join-Path $binaries $payload.CliExe) -Destination $stage
+$bytes = [IO.File]::ReadAllBytes((Join-Path $stage $payload.CliExe))
+if ([BitConverter]::ToUInt16($bytes, 0) -ne 0x5a4d -or
+    [BitConverter]::ToUInt32($bytes, [BitConverter]::ToInt32($bytes, 60)) -ne 0x4550 -or
+    [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4) -ne 0x8664) {
+    throw 'Expected a Windows x64 dshr.exe.'
 }
+$cef = if ($env:CEF_PATH) { (Resolve-Path -LiteralPath $env:CEF_PATH).Path } else { $binaries }
+$cefDll = Get-Item -LiteralPath (Join-Path $cef 'libcef.dll')
+if ($cefDll.VersionInfo.FileVersion -notmatch '^154\.0\.33(?:[.+]|$)') {
+    throw 'Use the pinned CEF 154.0.33 runtime.'
+}
+$cefFiles = [ordered]@{
+    CefLibrary = 'libcef.dll'
+    CefElf = 'chrome_elf.dll'
+    CefD3d = 'd3dcompiler_47.dll'
+    CefDxCompiler = 'dxcompiler.dll'
+    CefDxil = 'dxil.dll'
+    CefIcu = 'icudtl.dat'
+    CefResources = 'resources.pak'
+    CefScale100 = 'chrome_100_percent.pak'
+    CefScale200 = 'chrome_200_percent.pak'
+    CefV8 = 'v8_context_snapshot.bin'
+    CefVulkan = 'vulkan-1.dll'
+    CefSwiftshader = 'vk_swiftshader.dll'
+    CefSwiftshaderManifest = 'vk_swiftshader_icd.json'
+}
+foreach ($entry in $cefFiles.GetEnumerator()) {
+    Copy-Item -LiteralPath (Join-Path $cef $entry.Value) -Destination $stage
+    $payload.Add($entry.Key, $entry.Value)
+}
+Copy-Item -LiteralPath (Join-Path $cef 'LICENSE.txt') -Destination (Join-Path $stage 'CEF-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $cef 'CREDITS.html') -Destination (Join-Path $stage 'CEF-CREDITS.html')
+$payload.Add('CefLicense', 'CEF-LICENSE.txt')
+$payload.Add('CefCredits', 'CEF-CREDITS.html')
+$localeSource = Join-Path $cef 'locales'
+if (-not (Test-Path -LiteralPath (Join-Path $localeSource 'en-US.pak') -PathType Leaf)) {
+    throw 'The CEF runtime must include locales.'
+}
+$localeStage = Join-Path $stage 'locales'
+New-Item -ItemType Directory -Path $localeStage | Out-Null
+foreach ($locale in (Get-ChildItem -LiteralPath $localeSource -Filter '*.pak' -File | Sort-Object Name)) {
+    Copy-Item -LiteralPath $locale.FullName -Destination $localeStage
+    $payload.Add(('CefLocale_' + ($locale.BaseName -replace '-', '_')), ('locales\' + $locale.Name))
+}
+$mt = Get-Command mt.exe -ErrorAction SilentlyContinue
+if ($mt) {
+    $manifestTool = $mt.Source
+} else {
+    $sdkBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+    $manifestTool = Get-ChildItem -LiteralPath $sdkBin -Directory |
+        Where-Object Name -match '^\d+\.\d+\.\d+\.\d+$' |
+        Sort-Object { [version]$_.Name } -Descending |
+        ForEach-Object { Join-Path $_.FullName 'x64\mt.exe' } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+        Select-Object -First 1
+}
+if (!$manifestTool) { throw 'The Windows SDK manifest tool (mt.exe) is required.' }
+# GPUI already embeds its DPI and common-controls settings. Merge into the
+# staged application before the installer packages or signs it.
+$manifest = Join-Path $repo 'crates\desktop\dshr.manifest'
+$application = Join-Path $stage $payload.CliExe
+& $manifestTool '-nologo' "-inputresource:$application;#1" '-manifest' $manifest "-outputresource:$application;#1"
+if ($LASTEXITCODE -ne 0) { throw 'Could not merge the application console manifest.' }
 $official = (Resolve-Path -LiteralPath $OfficialDesktop).Path
 & node (Join-Path $PSScriptRoot 'desktop-preview-assets.mjs') $official $stage
 if ($LASTEXITCODE -ne 0) { throw 'Could not stage the pinned Desktop ripgrep.' }
@@ -104,6 +158,7 @@ Import-InstallerTable 'Property' @('Property','Value') @('s72','l0') @('Property
 Import-InstallerTable 'Directory' @('Directory','Directory_Parent','DefaultDir') @('s72','S72','l255') @('Directory') @(
     @('TARGETDIR','','SourceDir'), @('LocalAppDataFolder','TARGETDIR','.'),
     @('LocalPrograms','LocalAppDataFolder','Programs'), @('INSTALLFOLDER','LocalPrograms','DSHR'),
+    @('CefLocales','INSTALLFOLDER','locales'),
     @('ProgramMenuFolder','TARGETDIR','.'), @('PersonalFolder','TARGETDIR','.')
 )
 Import-InstallerTable 'Feature' @('Feature','Feature_Parent','Title','Description','Display','Level','Directory_','Attributes') @('s38','S38','L64','L255','I2','i2','S72','i2') @('Feature') @(
@@ -117,11 +172,14 @@ $files = [Collections.Generic.List[object[]]]::new()
 foreach ($entry in $payload.GetEnumerator()) {
     $id = $entry.Key
     $file = Get-Item -LiteralPath (Join-Path $stage $entry.Value)
-    $components.Add(@($id, (InstallerGuid "component/$id"), 'INSTALLFOLDER', 260, '', $id))
+    $directory = if ($id.StartsWith('CefLocale_')) { 'CefLocales' } else { 'INSTALLFOLDER' }
+    $components.Add(@($id, (InstallerGuid "component/$id"), $directory, 260, '', $id))
     $featureComponents.Add(@('Desktop', $id))
     $registry.Add(@($id, 1, 'Software\DSHR\DesktopInstaller', $id, '[INSTALLFOLDER]', $id))
-    $files.Add(@($id, $id, $entry.Value, $file.Length, '', '', 16384, ($files.Count + 1)))
+    $files.Add(@($id, $id, $file.Name, $file.Length, '', '', 16384, ($files.Count + 1)))
 }
+# Keep the installation-directory lookup used by the two-executable MSI.
+$registry.Add(@('LegacyDesktopDirectory',1,'Software\DSHR\DesktopInstaller','DesktopExe','[INSTALLFOLDER]','CliExe'))
 $components.Add(@('StartShortcut', (InstallerGuid 'component/StartShortcut'), 'ProgramMenuFolder', 260, '', 'StartShortcut'))
 $featureComponents.Add(@('Desktop','StartShortcut'))
 $registry.Add(@('StartShortcut',1,'Software\DSHR\DesktopInstaller','StartShortcut','#1','StartShortcut'))
@@ -133,7 +191,7 @@ Import-InstallerTable 'Media' @('DiskId','LastSequence','DiskPrompt','Cabinet','
     ,@(1,$files.Count,'',"#$cabinet",'','')
 )
 Import-InstallerTable 'Shortcut' @('Shortcut','Directory_','Name','Component_','Target','Arguments','Description','Hotkey','Icon_','IconIndex','ShowCmd','WkDir','DisplayResourceDLL','DisplayResourceId','DescriptionResourceDLL','DescriptionResourceId') @('s72','s72','l128','s72','s72','S255','L255','I2','S72','I2','I2','S72','S255','I2','S255','I2') @('Shortcut') @(
-    ,@('LaunchDSHR','ProgramMenuFolder',$productName,'StartShortcut','[#DesktopExe]','','DSHR Desktop','', '', '', 1,'PersonalFolder','','','','')
+    ,@('LaunchDSHR','ProgramMenuFolder',$productName,'StartShortcut','[#CliExe]','--profile desktop','DSHR Desktop','', '', '', 1,'PersonalFolder','','','','')
 )
 Import-InstallerTable 'LaunchCondition' @('Condition','Description') @('s255','l255') @('Condition') @(
     @('NOT ALLUSERS OR Installed','This package installs for the current Windows user.'),

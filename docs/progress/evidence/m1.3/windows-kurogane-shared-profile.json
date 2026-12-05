@@ -1,0 +1,208 @@
+{
+  "date": "2026-12-05",
+  "task": "M1.3",
+  "requirements": [
+    "D-02"
+  ],
+  "platform": "Windows x64 Debug",
+  "branch": "M1-v0",
+  "source": "target/kurogane-sidebar-dx60th/report.json",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4"
+  },
+  "desktopSha256": "c574901a2a8e60e54b1369c67aa3edb3115d710b5525a2e4f5e681d96903b940",
+  "browser": {
+    "package": "kurogane",
+    "version": "0.0.6-beta.1",
+    "cef": "154.0.33"
+  },
+  "profile": {
+    "path": "official-desktop/profiles/desktop",
+    "plugin": "ui-sidebar-files",
+    "liveTransitions": [
+      false,
+      true,
+      false
+    ],
+    "restoredEnabled": false,
+    "reenabledAfterRestart": true,
+    "initialTheme": "system",
+    "savedTheme": "dark",
+    "restoredTheme": "dark",
+    "voiceSwitch": [
+      true,
+      false
+    ],
+    "savedShellTimeout": 23456,
+    "restoredShellTimeout": 23456,
+    "beforeRestart": {
+      "id": "sidebar-test-a",
+      "document": 1796462367552.5,
+      "origin": "http://127.0.0.1:64944"
+    },
+    "afterRestart": {
+      "id": "sidebar-test-a",
+      "document": 1796462403643.5,
+      "origin": "http://127.0.0.1:49976"
+    },
+    "filesControl": "Original pluginManager API from the authenticated manager page. The locked UI hides the built-in Web bundle card.",
+    "voiceControl": "Original bundle switch and setup prompt. No model setup was started.",
+    "shellConfigControl": "Original Plugins page Shell form. The effective value and the reopened input were verified.",
+    "themeControl": "Original settings API from the authenticated manager page, checked on the rendered sidebar."
+  },
+  "documents": {
+    "a": {
+      "id": "sidebar-test-a",
+      "document": 1796462403643.5,
+      "origin": "http://127.0.0.1:49976"
+    },
+    "b": {
+      "id": "sidebar-test-b",
+      "document": 1796462403643.5,
+      "origin": "http://127.0.0.1:49976"
+    },
+    "returned": {
+      "id": "sidebar-test-a",
+      "document": 1796462403643.5,
+      "origin": "http://127.0.0.1:49976"
+    }
+  },
+  "shells": {
+    "a": 58064,
+    "aTerminalId": "cffddb07-1ac7-47db-addc-b3feb0c66d7a",
+    "survivedManagement": true,
+    "b": 47776,
+    "aReturned": 58064,
+    "preSwitchOutput": "DSHR-before-switch",
+    "backgroundOutput": "DSHR-while-B-selected",
+    "resumedInput": true,
+    "closedTabIsolated": true,
+    "cleanedUp": true
+  },
+  "originalFileTree": true,
+  "rustSourceLogsIntact": true,
+  "browserErrors": [],
+  "samples": {
+    "before-sidebar": {
+      "windows": 1,
+      "browsers": 0,
+      "sidebarHwnd": null,
+      "webView2Processes": 0,
+      "privateBytes": 372531200,
+      "workingSet": 440463360
+    },
+    "profile-initial": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 2231924,
+      "webView2Processes": 0,
+      "privateBytes": 880304128,
+      "workingSet": 1054580736
+    },
+    "profile-manager-open-1": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 2231924,
+      "webView2Processes": 0,
+      "privateBytes": 1030311936,
+      "workingSet": 1137414144
+    },
+    "profile-manager-open-2": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 2231924,
+      "webView2Processes": 0,
+      "privateBytes": 1152737280,
+      "workingSet": 1136455680
+    },
+    "profile-manager-open-3": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 2231924,
+      "webView2Processes": 0,
+      "privateBytes": 1100660736,
+      "workingSet": 1135468544
+    },
+    "profile-restarted": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 28052908,
+      "webView2Processes": 0,
+      "privateBytes": 900689920,
+      "workingSet": 1043976192
+    },
+    "profile-reenabled-after-restart": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 28052908,
+      "webView2Processes": 0,
+      "privateBytes": 1015783424,
+      "workingSet": 1112379392
+    },
+    "a-guide": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 28052908,
+      "webView2Processes": 0,
+      "privateBytes": 1068040192,
+      "workingSet": 1080524800
+    },
+    "a-terminal": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 28052908,
+      "webView2Processes": 0,
+      "privateBytes": 1111764992,
+      "workingSet": 1129676800
+    },
+    "profile-terminal-running": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 28052908,
+      "webView2Processes": 0,
+      "privateBytes": 1119334400,
+      "workingSet": 1130905600
+    },
+    "b-settled": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 28052908,
+      "webView2Processes": 0,
+      "privateBytes": 1109090304,
+      "workingSet": 1147850752
+    },
+    "a-returned-settled": {
+      "windows": 1,
+      "browsers": 1,
+      "sidebarHwnd": 28052908,
+      "webView2Processes": 0,
+      "privateBytes": 802836480,
+      "workingSet": 1061146624
+    }
+  },
+  "desktopTests": {
+    "passed": 53,
+    "failed": 0,
+    "ignored": 105
+  },
+  "reproduction": "node tools/m1.4/verify-kurogane-sidebar.mjs target/debug/dshr-desktop.exe \"<locked DeepSeek Harness.exe>\" \"<verified CEF runtime>\" --rust-sessions --check-profile"
+}

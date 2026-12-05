@@ -15,6 +15,10 @@ use wry::{
 use crate::compat_question_drafts::CompatQuestionDrafts;
 use crate::file_preview::SidebarRequest;
 
+#[path = "sidebar_webview.rs"]
+mod sidebar;
+pub(super) use sidebar::{SidebarChrome, SidebarTab, SidebarWebView};
+
 struct PluginScope {
     files: Arc<TempDir>,
     drafts: Option<CompatQuestionDrafts>,
@@ -71,19 +75,7 @@ impl PluginView {
         let Ok(Some(webview)) = &self.webview else {
             return Ok(());
         };
-        let queued =
-            serde_json::to_string(&self.sidebar_requests).map_err(|error| error.to_string())?;
-        webview
-            .evaluate_script(&format!(
-                concat!(
-                    "(globalThis.__DSHR_FILE_PREVIEWS__ ??= []).push(...{});",
-                    "window.dispatchEvent(new Event('dshr:open-file-preview'));",
-                ),
-                queued
-            ))
-            .map_err(|error| error.to_string())?;
-        self.sidebar_requests.clear();
-        Ok(())
+        send_sidebar_requests(webview, &mut self.sidebar_requests)
     }
 
     fn mount_webview(
@@ -151,6 +143,33 @@ impl PluginView {
     }
 }
 
+fn send_sidebar_requests(
+    webview: &WebView,
+    requests: &mut Vec<SidebarRequest>,
+) -> Result<(), String> {
+    if requests.is_empty() {
+        return Ok(());
+    }
+    let queued = serde_json::to_string(requests).map_err(|error| error.to_string())?;
+    webview
+        .evaluate_script(&format!(
+            "(globalThis.__DSHR_FILE_PREVIEWS__ ??= []).push(...{queued});\
+             window.dispatchEvent(new Event('dshr:open-file-preview'));",
+        ))
+        .map_err(|error| error.to_string())?;
+    requests.clear();
+    Ok(())
+}
+
+fn restricted_builder(context: &mut WebContext) -> WebViewBuilder<'_> {
+    WebViewBuilder::new_with_web_context(context)
+        .with_incognito(true)
+        .with_devtools(false)
+        .with_general_autofill_enabled(false)
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+        .with_permission_handler(|_| PermissionResponse::Deny)
+}
+
 fn build_webview(
     parent: &WebViewParent,
     files: Option<&TempDir>,
@@ -163,18 +182,13 @@ fn build_webview(
     let mut web_context = WebContext::new(files.map(|root| root.path().join("webview")));
     let navigation = origin.clone();
     let page_origin = origin.clone();
-    let mut builder = WebViewBuilder::new_with_web_context(&mut web_context)
-        .with_incognito(true)
-        .with_devtools(false)
-        .with_general_autofill_enabled(false)
+    let mut builder = restricted_builder(&mut web_context)
         .with_navigation_handler(move |candidate| allow_navigation(&navigation, &candidate))
         .with_on_page_load_handler(move |event, candidate| {
             if allow_navigation(&page_origin, &candidate) {
                 let _ = load.try_send(matches!(event, PageLoadEvent::Finished));
             }
         })
-        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
-        .with_permission_handler(|_| PermissionResponse::Deny)
         .with_url(url.to_string());
     if let Some(drafts) = &drafts {
         builder =

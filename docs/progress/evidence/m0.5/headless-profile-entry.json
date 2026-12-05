@@ -1,0 +1,1089 @@
+{
+  "date": "2026-12-05",
+  "task": "M0.3",
+  "requirements": [
+    "C-12",
+    "C-13"
+  ],
+  "platform": "Windows x64 Debug",
+  "branch": "M1-v0",
+  "source": "target/headless-profile-entry-b136G4/report.json",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packages": {
+      "dsh": "0.2.2-rc.5",
+      "dsh-headless": "0.2.2-rc.5",
+      "dsh-base": "0.2.2-rc.5"
+    },
+    "node": "v24.14.0"
+  },
+  "cliSha256": "531858a082dd331bd65ecb548df47c392074d7981bc6493f038da2929c07fcd5",
+  "fixture": "Fixed local Messages event stream. The isolated homes disable background session title generation.",
+  "comparison": "Identical argv in 16 paired invocations. Compare stdout text or parsed JSON events, stderr, and exit code. Normalize generated session IDs, diagnostic branding, desktop shell naming, and line endings.",
+  "cases": [
+    {
+      "label": "plain",
+      "args": [
+        "--profile",
+        "headless",
+        "Return",
+        "the fixture acknowledgement. 中文"
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "text",
+      "stdout": "Fixture acknowledged.\n",
+      "stderr": ""
+    },
+    {
+      "label": "json-after-task",
+      "args": [
+        "--profile=headless",
+        "Return the fixture acknowledgement. 中文",
+        "--json"
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "json",
+      "stdout": [
+        {
+          "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-b136G4\\workspace",
+          "sessionId": "<same-session>",
+          "type": "session"
+        },
+        {
+          "phase": "turn_start",
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "phase": "step_start",
+          "step": 1,
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "text": "Fixture acknowledged.",
+          "type": "text"
+        },
+        {
+          "phase": "step_end",
+          "step": 1,
+          "turn": 1,
+          "type": "status",
+          "usage": {
+            "inputTokens": 7,
+            "outputTokens": 3,
+            "totalTokens": 10
+          }
+        },
+        {
+          "phase": "turn_end",
+          "reason": {
+            "kind": "completed"
+          },
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "reason": {
+            "kind": "completed"
+          },
+          "sessionId": "<same-session>",
+          "text": "Fixture acknowledged.",
+          "type": "final"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "explicit-stdin",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "-"
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "json",
+      "stdout": [
+        {
+          "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-b136G4\\workspace",
+          "sessionId": "<same-session>",
+          "type": "session"
+        },
+        {
+          "phase": "turn_start",
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "phase": "step_start",
+          "step": 1,
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "text": "Fixture acknowledged.",
+          "type": "text"
+        },
+        {
+          "phase": "step_end",
+          "step": 1,
+          "turn": 1,
+          "type": "status",
+          "usage": {
+            "inputTokens": 7,
+            "outputTokens": 3,
+            "totalTokens": 10
+          }
+        },
+        {
+          "phase": "turn_end",
+          "reason": {
+            "kind": "completed"
+          },
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "reason": {
+            "kind": "completed"
+          },
+          "sessionId": "<same-session>",
+          "text": "Fixture acknowledged.",
+          "type": "final"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "implicit-stdin",
+      "args": [
+        "--profile",
+        "headless"
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "text",
+      "stdout": "Fixture acknowledged.\n",
+      "stderr": ""
+    },
+    {
+      "label": "literal-after-separator",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "--",
+        "--literal-task"
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "json",
+      "stdout": [
+        {
+          "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-b136G4\\workspace",
+          "sessionId": "<same-session>",
+          "type": "session"
+        },
+        {
+          "phase": "turn_start",
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "phase": "step_start",
+          "step": 1,
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "text": "Fixture acknowledged.",
+          "type": "text"
+        },
+        {
+          "phase": "step_end",
+          "step": 1,
+          "turn": 1,
+          "type": "status",
+          "usage": {
+            "inputTokens": 7,
+            "outputTokens": 3,
+            "totalTokens": 10
+          }
+        },
+        {
+          "phase": "turn_end",
+          "reason": {
+            "kind": "completed"
+          },
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "reason": {
+            "kind": "completed"
+          },
+          "sessionId": "<same-session>",
+          "text": "Fixture acknowledged.",
+          "type": "final"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "explicit-permissions",
+      "args": [
+        "--profile",
+        "headless",
+        "--permission-mode=read-only",
+        "Return the fixture acknowledgement. 中文",
+        "--approval-policy",
+        "never",
+        "--json"
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "json",
+      "stdout": [
+        {
+          "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-b136G4\\workspace",
+          "sessionId": "<same-session>",
+          "type": "session"
+        },
+        {
+          "phase": "turn_start",
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "phase": "step_start",
+          "step": 1,
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "text": "Fixture acknowledged.",
+          "type": "text"
+        },
+        {
+          "phase": "step_end",
+          "step": 1,
+          "turn": 1,
+          "type": "status",
+          "usage": {
+            "inputTokens": 7,
+            "outputTokens": 3,
+            "totalTokens": 10
+          }
+        },
+        {
+          "phase": "turn_end",
+          "reason": {
+            "kind": "completed"
+          },
+          "turn": 1,
+          "type": "status"
+        },
+        {
+          "reason": {
+            "kind": "completed"
+          },
+          "sessionId": "<same-session>",
+          "text": "Fixture acknowledged.",
+          "type": "final"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "resume-locked-session",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "--session-id=session-26146e43-c6ee-4726-9047-cd4c3761e971",
+        "Continue the same fixture session."
+      ],
+      "stockExit": 0,
+      "dshrExit": 0,
+      "output": "json",
+      "stdout": [
+        {
+          "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-b136G4\\workspace",
+          "sessionId": "<same-session>",
+          "type": "session"
+        },
+        {
+          "phase": "turn_start",
+          "turn": 2,
+          "type": "status"
+        },
+        {
+          "phase": "step_start",
+          "step": 1,
+          "turn": 2,
+          "type": "status"
+        },
+        {
+          "text": "Fixture acknowledged.",
+          "type": "text"
+        },
+        {
+          "phase": "step_end",
+          "step": 1,
+          "turn": 2,
+          "type": "status",
+          "usage": {
+            "inputTokens": 7,
+            "outputTokens": 3,
+            "totalTokens": 10
+          }
+        },
+        {
+          "phase": "turn_end",
+          "reason": {
+            "kind": "completed"
+          },
+          "turn": 2,
+          "type": "status"
+        },
+        {
+          "reason": {
+            "kind": "completed"
+          },
+          "sessionId": "<same-session>",
+          "text": "Fixture acknowledged.",
+          "type": "final"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "unknown-session",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "--session-id=missing",
+        "Return the fixture acknowledgement. 中文"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "json",
+      "stdout": [
+        {
+          "message": "session \"missing\" does not exist; omit --session-id to start a new Session",
+          "type": "error"
+        }
+      ],
+      "stderr": "dsh: session \"missing\" does not exist; omit --session-id to start a new Session\n"
+    },
+    {
+      "label": "missing-value",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "--session-id"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "json",
+      "stdout": [
+        {
+          "message": "option '--session-id <id>' argument missing",
+          "type": "error"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "unknown-option",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "--unknown"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "json",
+      "stdout": [
+        {
+          "message": "unknown option '--unknown'",
+          "type": "error"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "unknown-option-text",
+      "args": [
+        "--profile",
+        "headless",
+        "--unknown"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "text",
+      "stdout": "",
+      "stderr": "error: unknown option '--unknown'\n"
+    },
+    {
+      "label": "invalid-add-dir",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "--add-dir",
+        "relative"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "json",
+      "stdout": [
+        {
+          "message": "--add-dir requires an absolute directory path in the execution environment",
+          "type": "error"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "invalid-stdin-position",
+      "args": [
+        "--profile",
+        "headless",
+        "--json",
+        "-",
+        "extra"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "json",
+      "stdout": [
+        {
+          "message": "`-` must be the only task argument",
+          "type": "error"
+        }
+      ],
+      "stderr": ""
+    },
+    {
+      "label": "stdin-required",
+      "args": [
+        "--profile",
+        "headless",
+        "--json"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "json",
+      "stdout": [
+        {
+          "message": "a task is required, for example: dsh --profile headless \"run the tests\"",
+          "type": "error"
+        }
+      ],
+      "stderr": "dsh: a task is required, for example: dsh --profile headless \"run the tests\"\n"
+    },
+    {
+      "label": "desktop-reserved",
+      "args": [
+        "--profile",
+        "desktop"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "text",
+      "stdout": "",
+      "stderr": "error: profile \"desktop\" is managed exclusively by the Electron application\n"
+    },
+    {
+      "label": "desktop-reserved-case-insensitive",
+      "args": [
+        "--profile=DESKTOP",
+        "--help"
+      ],
+      "stockExit": 1,
+      "dshrExit": 1,
+      "output": "text",
+      "stdout": "",
+      "stderr": "error: profile \"desktop\" is managed exclusively by the Electron application\n"
+    },
+    {
+      "label": "named-profile-storage-overlay",
+      "dshrExit": 0,
+      "sessionLog": "jsonl"
+    },
+    {
+      "label": "legacy-json-file",
+      "headlessExit": 0,
+      "runExit": 0,
+      "historyExit": 0
+    }
+  ],
+  "agentCoreTests": {
+    "passed": 16,
+    "failed": 0,
+    "ignored": 1
+  },
+  "reproduction": "node tools/m0.5/headless-profile-entry-interop.mjs \"<locked DSH CLI installation>\" target/debug/dshr.exe",
+  "release": {
+    "platform": "Windows x64 Release",
+    "windowsBuild": "10.0.26200",
+    "cliSha256": "802d388b7d5bcbeff2c40513e0507706b4ba22243c38de0e30fb4251156c637f",
+    "build": "cargo build --offline --locked --release -p dshr-agent-core --bin dshr",
+    "source": "target/headless-profile-entry-a7us1j/report.json",
+    "matchingPairs": 17,
+    "successfulPairs": 8,
+    "rejectedPairs": 9,
+    "verifiedDefaultHomes": {
+      "dsh": "~/.dsh/sessions",
+      "dshr": "~/.dshr/sessions"
+    },
+    "cases": [
+      {
+        "label": "plain",
+        "args": [
+          "--profile",
+          "headless",
+          "Return",
+          "the fixture acknowledgement. 中文"
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "text",
+        "stdout": "Fixture acknowledged.\n",
+        "stderr": ""
+      },
+      {
+        "label": "default-home",
+        "args": [
+          "--profile",
+          "headless",
+          "Return the fixture acknowledgement. 中文"
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "text",
+        "stdout": "Fixture acknowledged.\n",
+        "stderr": ""
+      },
+      {
+        "label": "json-after-task",
+        "args": [
+          "--profile=headless",
+          "Return the fixture acknowledgement. 中文",
+          "--json"
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "json",
+        "stdout": [
+          {
+            "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-a7us1j\\workspace",
+            "sessionId": "<same-session>",
+            "type": "session"
+          },
+          {
+            "phase": "turn_start",
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "phase": "step_start",
+            "step": 1,
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "text": "Fixture acknowledged.",
+            "type": "text"
+          },
+          {
+            "phase": "step_end",
+            "step": 1,
+            "turn": 1,
+            "type": "status",
+            "usage": {
+              "inputTokens": 7,
+              "outputTokens": 3,
+              "totalTokens": 10
+            }
+          },
+          {
+            "phase": "turn_end",
+            "reason": {
+              "kind": "completed"
+            },
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "reason": {
+              "kind": "completed"
+            },
+            "sessionId": "<same-session>",
+            "text": "Fixture acknowledged.",
+            "type": "final"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "explicit-stdin",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "-"
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "json",
+        "stdout": [
+          {
+            "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-a7us1j\\workspace",
+            "sessionId": "<same-session>",
+            "type": "session"
+          },
+          {
+            "phase": "turn_start",
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "phase": "step_start",
+            "step": 1,
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "text": "Fixture acknowledged.",
+            "type": "text"
+          },
+          {
+            "phase": "step_end",
+            "step": 1,
+            "turn": 1,
+            "type": "status",
+            "usage": {
+              "inputTokens": 7,
+              "outputTokens": 3,
+              "totalTokens": 10
+            }
+          },
+          {
+            "phase": "turn_end",
+            "reason": {
+              "kind": "completed"
+            },
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "reason": {
+              "kind": "completed"
+            },
+            "sessionId": "<same-session>",
+            "text": "Fixture acknowledged.",
+            "type": "final"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "implicit-stdin",
+        "args": [
+          "--profile",
+          "headless"
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "text",
+        "stdout": "Fixture acknowledged.\n",
+        "stderr": ""
+      },
+      {
+        "label": "literal-after-separator",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "--",
+          "--literal-task"
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "json",
+        "stdout": [
+          {
+            "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-a7us1j\\workspace",
+            "sessionId": "<same-session>",
+            "type": "session"
+          },
+          {
+            "phase": "turn_start",
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "phase": "step_start",
+            "step": 1,
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "text": "Fixture acknowledged.",
+            "type": "text"
+          },
+          {
+            "phase": "step_end",
+            "step": 1,
+            "turn": 1,
+            "type": "status",
+            "usage": {
+              "inputTokens": 7,
+              "outputTokens": 3,
+              "totalTokens": 10
+            }
+          },
+          {
+            "phase": "turn_end",
+            "reason": {
+              "kind": "completed"
+            },
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "reason": {
+              "kind": "completed"
+            },
+            "sessionId": "<same-session>",
+            "text": "Fixture acknowledged.",
+            "type": "final"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "explicit-permissions",
+        "args": [
+          "--profile",
+          "headless",
+          "--permission-mode=read-only",
+          "Return the fixture acknowledgement. 中文",
+          "--approval-policy",
+          "never",
+          "--json"
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "json",
+        "stdout": [
+          {
+            "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-a7us1j\\workspace",
+            "sessionId": "<same-session>",
+            "type": "session"
+          },
+          {
+            "phase": "turn_start",
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "phase": "step_start",
+            "step": 1,
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "text": "Fixture acknowledged.",
+            "type": "text"
+          },
+          {
+            "phase": "step_end",
+            "step": 1,
+            "turn": 1,
+            "type": "status",
+            "usage": {
+              "inputTokens": 7,
+              "outputTokens": 3,
+              "totalTokens": 10
+            }
+          },
+          {
+            "phase": "turn_end",
+            "reason": {
+              "kind": "completed"
+            },
+            "turn": 1,
+            "type": "status"
+          },
+          {
+            "reason": {
+              "kind": "completed"
+            },
+            "sessionId": "<same-session>",
+            "text": "Fixture acknowledged.",
+            "type": "final"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "resume-locked-session",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "--session-id=session-b55a40bf-7996-4773-9aa2-6f8174292189",
+          "Continue the same fixture session."
+        ],
+        "stockExit": 0,
+        "dshrExit": 0,
+        "output": "json",
+        "stdout": [
+          {
+            "cwd": "C:\\Projects\\dshr-codex\\target\\headless-profile-entry-a7us1j\\workspace",
+            "sessionId": "<same-session>",
+            "type": "session"
+          },
+          {
+            "phase": "turn_start",
+            "turn": 2,
+            "type": "status"
+          },
+          {
+            "phase": "step_start",
+            "step": 1,
+            "turn": 2,
+            "type": "status"
+          },
+          {
+            "text": "Fixture acknowledged.",
+            "type": "text"
+          },
+          {
+            "phase": "step_end",
+            "step": 1,
+            "turn": 2,
+            "type": "status",
+            "usage": {
+              "inputTokens": 7,
+              "outputTokens": 3,
+              "totalTokens": 10
+            }
+          },
+          {
+            "phase": "turn_end",
+            "reason": {
+              "kind": "completed"
+            },
+            "turn": 2,
+            "type": "status"
+          },
+          {
+            "reason": {
+              "kind": "completed"
+            },
+            "sessionId": "<same-session>",
+            "text": "Fixture acknowledged.",
+            "type": "final"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "unknown-session",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "--session-id=missing",
+          "Return the fixture acknowledgement. 中文"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "json",
+        "stdout": [
+          {
+            "message": "session \"missing\" does not exist; omit --session-id to start a new Session",
+            "type": "error"
+          }
+        ],
+        "stderr": "dsh: session \"missing\" does not exist; omit --session-id to start a new Session\n"
+      },
+      {
+        "label": "missing-value",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "--session-id"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "json",
+        "stdout": [
+          {
+            "message": "option '--session-id <id>' argument missing",
+            "type": "error"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "unknown-option",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "--unknown"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "json",
+        "stdout": [
+          {
+            "message": "unknown option '--unknown'",
+            "type": "error"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "unknown-option-text",
+        "args": [
+          "--profile",
+          "headless",
+          "--unknown"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "text",
+        "stdout": "",
+        "stderr": "error: unknown option '--unknown'\n"
+      },
+      {
+        "label": "invalid-add-dir",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "--add-dir",
+          "relative"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "json",
+        "stdout": [
+          {
+            "message": "--add-dir requires an absolute directory path in the execution environment",
+            "type": "error"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "invalid-stdin-position",
+        "args": [
+          "--profile",
+          "headless",
+          "--json",
+          "-",
+          "extra"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "json",
+        "stdout": [
+          {
+            "message": "`-` must be the only task argument",
+            "type": "error"
+          }
+        ],
+        "stderr": ""
+      },
+      {
+        "label": "stdin-required",
+        "args": [
+          "--profile",
+          "headless",
+          "--json"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "json",
+        "stdout": [
+          {
+            "message": "a task is required, for example: dsh --profile headless \"run the tests\"",
+            "type": "error"
+          }
+        ],
+        "stderr": "dsh: a task is required, for example: dsh --profile headless \"run the tests\"\n"
+      },
+      {
+        "label": "desktop-reserved",
+        "args": [
+          "--profile",
+          "desktop"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "text",
+        "stdout": "",
+        "stderr": "error: profile \"desktop\" is managed exclusively by the Electron application\n"
+      },
+      {
+        "label": "desktop-reserved-case-insensitive",
+        "args": [
+          "--profile=DESKTOP",
+          "--help"
+        ],
+        "stockExit": 1,
+        "dshrExit": 1,
+        "output": "text",
+        "stdout": "",
+        "stderr": "error: profile \"desktop\" is managed exclusively by the Electron application\n"
+      },
+      {
+        "label": "named-profile-storage-overlay",
+        "dshrExit": 0,
+        "sessionLog": "jsonl"
+      },
+      {
+        "label": "legacy-json-file",
+        "headlessExit": 0,
+        "runExit": 0,
+        "historyExit": 0
+      }
+    ],
+    "legacyStream": {
+      "source": "target/headless-profile-entry-release-stream.json",
+      "checks": [
+        "explicitAndImplicitStdin",
+        "positionalWords",
+        "durableStreamMatchesOfficial",
+        "twoWayAdoptionPreservesLog",
+        "missingAndWrongWorkspaceRejected",
+        "existingWriterPresetAndSubagentRejected",
+        "missingAndExplicitZeroCacheUsageDistinguished",
+        "ordinaryAndLosslessOversizeOutput",
+        "errorsAndCancelledOutcomes",
+        "legacyRunJsonPreserved",
+        "rustWithEmptyPath"
+      ]
+    },
+    "reproduction": [
+      "node tools/m0.5/headless-profile-entry-interop.mjs \"<locked DSH CLI installation>\" target/release/dshr.exe",
+      "node tools/m0.5/headless-stream-interop.mjs \"<locked DSH CLI installation>\" target/release/dshr.exe target/headless-profile-entry-release-stream.json"
+    ]
+  }
+}

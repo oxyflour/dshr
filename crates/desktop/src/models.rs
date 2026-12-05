@@ -221,6 +221,7 @@ impl Conversation {
                         } else {
                             this.refresh_sessions(false, cx);
                         }
+                        this.restore_embedded_sidebar(cx);
                     }
                     Err(error) => this.status = Some(error.to_string()),
                 }

@@ -574,6 +574,10 @@ pub struct Conversation {
     turn_completion: Option<async_channel::Receiver<()>>,
     approval: Option<ApprovalPrompt>,
     plugins: Option<SessionPlugins>,
+    embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
+    embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
+    embedded_sidebar_fullscreen: bool,
+    embedded_plugin_manager: bool,
     child_turns: ChildTurns,
     background_turns: HashMap<TurnScope, BackgroundTurn>,
     background_results: HashMap<TurnScope, (TurnStatus, Option<String>)>,
@@ -583,6 +587,7 @@ pub struct Conversation {
     loading: bool,
     status: Option<String>,
     _composer_changed: Subscription,
+    _embedded_sidebar_subscriptions: [Subscription; 2],
     _release: Subscription,
 }
 
@@ -644,6 +649,14 @@ impl Conversation {
                 .with_placeholder("输入消息")
         });
         let composer_changed = cx.observe(&composer, |this, _, cx| this.composer_changed(cx));
+        let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
+        let embedded_sidebar_chrome = cx.subscribe(&embedded_sidebar, |this, _, chrome, cx| {
+            this.update_embedded_sidebar_chrome(*chrome, cx);
+        });
+        let embedded_sidebar_preferences =
+            cx.subscribe(&embedded_sidebar, |this, _, preferences: &UiPreferences, cx| {
+                this.apply_ui_preferences(*preferences, cx);
+            });
         let transcript = ListState::new(0, ListAlignment::Top, px(600.));
         let weak = cx.weak_entity();
         transcript.set_scroll_handler(move |event, _, cx| {
@@ -724,6 +737,10 @@ impl Conversation {
             turn_completion: None,
             approval: None,
             plugins: None,
+            embedded_sidebar,
+            embedded_sidebar_tab: None,
+            embedded_sidebar_fullscreen: false,
+            embedded_plugin_manager: false,
             child_turns: ChildTurns::new(env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from))
                 .with_job_wakes(wakes)
                 .with_title_updates(publish_title)
@@ -736,6 +753,7 @@ impl Conversation {
             loading: false,
             status: None,
             _composer_changed: composer_changed,
+            _embedded_sidebar_subscriptions: [embedded_sidebar_chrome, embedded_sidebar_preferences],
             _release: release,
         };
         cx.spawn(async move |view, cx| {
@@ -825,6 +843,11 @@ impl Conversation {
                 } else {
                     self.close_session_plugins(cx);
                 }
+                self.embedded_sidebar
+                    .update(cx, |view, _| view.detach_session());
+                self.embedded_sidebar_tab = None;
+                self.embedded_sidebar_fullscreen = false;
+                self.embedded_plugin_manager = false;
                 self.suspend_selected_turn(cx);
                 self.markdown_image_preview = None;
                 self.statistics_panel = None;
@@ -2966,104 +2989,83 @@ impl Render for Conversation {
                     .bg(colors.background)
                     .text_color(colors.foreground)
                     .child(self.sidebar(editing, window, cx))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .flex_1()
-                            .flex()
-                            .flex_col()
-                            .child(
-                                div()
-                                    .px_5()
-                                    .py_3()
-                                    .gap_3()
-                                    .border_b_1()
-                                    .border_color(colors.border)
-                                    .flex()
-                                    .items_center()
-                                    .justify_between()
-                                    .child(
-                                        div()
-                                            .min_w_0()
-                                            .flex()
-                                            .flex_col()
-                                            .gap_1()
-                                            .child(self.session_title_row(title, window, cx))
-                                            .children(self.workspace.as_ref().ok().map(|path| {
-                                                div()
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap_2()
-                                                    .child(
+                    .when(!self.embedded_sidebar_fullscreen && !self.embedded_plugin_manager, |frame| {
+                        frame.child(
+                            div()
+                                .min_w_0()
+                                .flex_1()
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    div()
+                                        .pl_5()
+                                        .pr_3()
+                                        .py_3()
+                                        .gap_3()
+                                        .border_b_1()
+                                        .border_color(colors.border)
+                                        .flex()
+                                        .items_start()
+                                        .justify_between()
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .flex()
+                                                .flex_col()
+                                                .gap_1()
+                                                .child(self.session_title_row(title, window, cx))
+                                                .children(self.workspace.as_ref().ok().map(
+                                                    |path| {
                                                         div()
-                                                            .text_xs()
-                                                            .text_color(colors.muted_foreground)
-                                                            .truncate()
-                                                            .child(folder_label(path)),
-                                                    )
-                                                    .children(self.trajectory_button(archived, cx))
-                                            })),
-                                    )
-                                    .child(
+                                                            .flex()
+                                                            .items_center()
+                                                            .gap_2()
+                                                            .child(
+                                                                div()
+                                                                    .text_xs()
+                                                                    .text_color(
+                                                                        colors.muted_foreground,
+                                                                    )
+                                                                    .truncate()
+                                                                    .child(folder_label(path)),
+                                                            )
+                                                            .children(
+                                                                self.trajectory_button(
+                                                                    archived, cx,
+                                                                ),
+                                                            )
+                                                    },
+                                                )),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap_1()
+                                                .children(self.session_list_actions(cx))
+                                                .children(self.workspace_open_control(cx))
+                                                .children(self.subagent_catalog_button(cx))
+                                                .children(self.session_more_menu(cx))
+                                                .children(self.embedded_sidebar_trigger(cx)),
+                                        ),
+                                )
+                                .children(self.import_panel(cx))
+                                .when(!archived, |column| column.child(transcript).child(composer))
+                                .when(archived, |column| {
+                                    column.child(
                                         div()
+                                            .flex_1()
                                             .flex()
                                             .items_center()
-                                            .gap_1()
-                                            .children(self.session_list_actions(cx))
-                                            .children(self.workspace_open_control(cx))
-                                            .children(self.subagent_catalog_button(cx))
-                                            .child(
-                                                Button::new("workspace-files")
-                                                    .label("工作区文件")
-                                                    .small()
-                                                    .ghost()
-                                                    .disabled(!self.can_open_session_plugins())
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.open_plugins(
-                                                            PluginsPage::WorkspaceFiles,
-                                                            cx,
-                                                        )
-                                                    })),
-                                            )
-                                            .child(
-                                                Button::new("session-terminal")
-                                                    .label("终端")
-                                                    .small()
-                                                    .ghost()
-                                                    .disabled(!self.can_open_session_plugins())
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.open_plugins(PluginsPage::Terminal, cx)
-                                                    })),
-                                            )
-                                            .child(
-                                                Button::new("session-plugins")
-                                                    .label("会话插件")
-                                                    .tooltip("打开当前会话的官方插件")
-                                                    .small()
-                                                    .ghost()
-                                                    .disabled(!self.can_open_session_plugins())
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.open_plugins(PluginsPage::Session, cx)
-                                                    })),
-                                            )
-                                            .children(self.session_export_menu(cx)),
-                                    ),
-                            )
-                            .children(self.import_panel(cx))
-                            .when(!archived, |column| column.child(transcript).child(composer))
-                            .when(archived, |column| {
-                                column.child(
-                                    div()
-                                        .flex_1()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .text_sm()
-                                        .text_color(colors.muted_foreground)
-                                        .child("会话已归档"),
-                                )
-                            }),
-                    ),
+                                            .justify_center()
+                                            .text_sm()
+                                            .text_color(colors.muted_foreground)
+                                            .child("会话已归档"),
+                                    )
+                                }),
+                        )
+                    })
+                    .children(self.render_embedded_sidebar(cx)),
             )
     }
 }

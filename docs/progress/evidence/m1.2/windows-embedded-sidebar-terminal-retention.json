@@ -1,0 +1,216 @@
+{
+  "date": "2026-12-05",
+  "platform": "Windows x64 10.0.26200",
+  "task": "M1.2",
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4"
+  },
+  "testedPackages": {
+    "@deepseek-ai/dsh-api-terminal-controller": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-sidebar-terminal": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5"
+  },
+  "build": {
+    "branch": "M1-v0",
+    "base": "8a4605f",
+    "profile": "dev",
+    "desktopSha256": "04b98f935b551af241675e1227205cc5dd095ed7dd537a5f57ff9c1a66a0461c"
+  },
+  "webView": {
+    "hwnd": 10949064,
+    "windows": 1,
+    "controllerReused": true,
+    "documentIdentity": {
+      "files": {
+        "session": "sidebar-session-a",
+        "timeOrigin": 1796455528796.9
+      },
+      "terminal": {
+        "session": "sidebar-session-a",
+        "timeOrigin": 1796455528796.9
+      },
+      "sessionB": {
+        "session": "sidebar-session-b",
+        "timeOrigin": 1796455557668.7
+      },
+      "sessionAReturned": {
+        "session": "sidebar-session-a",
+        "timeOrigin": 1796455575319.3
+      }
+    }
+  },
+  "terminalRuntime": {
+    "pid": 24896,
+    "privateBytes": {
+      "files": 70213632,
+      "terminal": 134680576,
+      "session-b-settled": 135897088,
+      "session-a-returned-settled": 136122368
+    }
+  },
+  "shell": {
+    "sessionAPid": 48844,
+    "sessionBPid": 59032,
+    "sessionAPidAfterReturn": 48844,
+    "aliveWhileBSelected": true,
+    "restoredOutputLine": "retained-session-a-output",
+    "resumedInputInOriginalEnvironment": true,
+    "outputIsolatedBySession": true,
+    "closeATabLeavesBRunning": true,
+    "exitsWithDesktop": true
+  },
+  "samples": {
+    "baseline": {
+      "visibleWindows": 1,
+      "webViews": [],
+      "processes": 3,
+      "privateBytes": 439328768,
+      "privateMiB": 419
+    },
+    "files": {
+      "visibleWindows": 1,
+      "webViews": [
+        {
+          "handle": 10949064,
+          "visible": true,
+          "x": 1565,
+          "y": 82,
+          "width": 733,
+          "height": 1331
+        }
+      ],
+      "processes": 12,
+      "privateBytes": 968167424,
+      "privateMiB": 923.3
+    },
+    "terminal": {
+      "visibleWindows": 1,
+      "webViews": [
+        {
+          "handle": 10949064,
+          "visible": true,
+          "x": 1565,
+          "y": 82,
+          "width": 733,
+          "height": 1331
+        }
+      ],
+      "processes": 12,
+      "privateBytes": 1090015232,
+      "privateMiB": 1039.5
+    },
+    "sidebar-collapsed": {
+      "visibleWindows": 1,
+      "webViews": [
+        {
+          "handle": 10949064,
+          "visible": false,
+          "x": 1565,
+          "y": 82,
+          "width": 733,
+          "height": 1331
+        }
+      ],
+      "processes": 12,
+      "privateBytes": 1033846784,
+      "privateMiB": 986
+    },
+    "session-b": {
+      "visibleWindows": 1,
+      "webViews": [
+        {
+          "handle": 10949064,
+          "visible": true,
+          "x": 1565,
+          "y": 82,
+          "width": 733,
+          "height": 1331
+        }
+      ],
+      "processes": 16,
+      "privateBytes": 1139757056,
+      "privateMiB": 1087
+    },
+    "session-b-settled": {
+      "visibleWindows": 1,
+      "webViews": [
+        {
+          "handle": 10949064,
+          "visible": true,
+          "x": 1565,
+          "y": 82,
+          "width": 733,
+          "height": 1331
+        }
+      ],
+      "processes": 14,
+      "privateBytes": 1014710272,
+      "privateMiB": 967.7
+    },
+    "session-a-returned": {
+      "visibleWindows": 1,
+      "webViews": [
+        {
+          "handle": 10949064,
+          "visible": true,
+          "x": 1565,
+          "y": 82,
+          "width": 733,
+          "height": 1331
+        }
+      ],
+      "processes": 16,
+      "privateBytes": 1161175040,
+      "privateMiB": 1107.4
+    },
+    "session-a-returned-settled": {
+      "visibleWindows": 1,
+      "webViews": [
+        {
+          "handle": 10949064,
+          "visible": true,
+          "x": 1565,
+          "y": 82,
+          "width": 733,
+          "height": 1331
+        }
+      ],
+      "processes": 14,
+      "privateBytes": 1090064384,
+      "privateMiB": 1039.6
+    }
+  },
+  "checks": {
+    "policy": "one sample per phase; settled session samples taken after 3500 ms",
+    "passed": true,
+    "desktopUnitTests": 53,
+    "originalSessionTerminalConPtyTest": true
+  },
+  "repro": "node tools/m1.4/verify-embedded-sidebar.mjs target/debug/dshr-desktop.exe \"<locked DeepSeek Harness.exe>\"",
+  "artifacts": {
+    "report": "target/embedded-sidebar-27D5ZX/report.json"
+  }
+}

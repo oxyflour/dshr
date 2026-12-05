@@ -7,10 +7,6 @@ publish = false
 [features]
 agent-phase-timings = ["dshr-session-log/phase-timings", "windows-sys/Win32_System_Performance"]
 
-[[bin]]
-name = "dshr"
-path = "src/main.rs"
-
 [target.'cfg(windows)'.dependencies]
 async-compression = { version = "=0.4.51", features = ["tokio", "brotli", "deflate", "gzip", "zlib", "zstd"] }
 base64 = "=0.23.1"

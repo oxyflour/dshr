@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-05",
+  "task": "M1.2",
+  "requirements": [
+    "D-01",
+    "D-02"
+  ],
+  "platform": "Windows x64",
+  "branch": "M1-v0",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4"
+  },
+  "browser": {
+    "package": "kurogane",
+    "version": "0.0.6-beta.1",
+    "cef": "154.0.33",
+    "mode": "native child browser"
+  },
+  "originalSessions": {
+    "scope": "GPUI fixture with original DSH session ownership",
+    "source": "target/kurogane-sidebar-v9D4t8/report.json",
+    "documents": {
+      "a": {
+        "id": "sidebar-test-a",
+        "document": 1796458652092.7,
+        "origin": "http://127.0.0.1:60517"
+      },
+      "b": {
+        "id": "sidebar-test-b",
+        "document": 1796458652092.7,
+        "origin": "http://127.0.0.1:60517"
+      },
+      "returned": {
+        "id": "sidebar-test-a",
+        "document": 1796458652092.7,
+        "origin": "http://127.0.0.1:60517"
+      }
+    },
+    "shells": {
+      "a": 51444,
+      "aTerminalId": "7ab1d3f0-e9a2-4e61-a2d4-f92bfe92f4e6",
+      "b": 58000,
+      "aReturned": 51444,
+      "preSwitchOutput": "DSHR-before-switch",
+      "backgroundOutput": "DSHR-while-B-selected",
+      "resumedInput": true,
+      "closedTabIsolated": true,
+      "cleanedUp": true
+    },
+    "samples": {
+      "a-guide": {
+        "browsers": 1,
+        "sidebarHwnd": 108991552,
+        "windows": 1,
+        "processes": 8,
+        "privateBytes": 840519680,
+        "workingSet": 972972032
+      },
+      "a-terminal": {
+        "browsers": 1,
+        "sidebarHwnd": 108991552,
+        "windows": 1,
+        "processes": 8,
+        "privateBytes": 881672192,
+        "workingSet": 1028734976
+      },
+      "b-settled": {
+        "browsers": 1,
+        "sidebarHwnd": 108991552,
+        "windows": 1,
+        "processes": 10,
+        "privateBytes": 904024064,
+        "workingSet": 1054076928
+      },
+      "a-returned-settled": {
+        "browsers": 1,
+        "sidebarHwnd": 108991552,
+        "windows": 1,
+        "processes": 10,
+        "privateBytes": 894046208,
+        "workingSet": 1045266432
+      }
+    }
+  },
+  "reproduction": "node tools/m1.4/verify-kurogane-sidebar.mjs target/debug/examples/kurogane_sidebar.exe \"<locked DeepSeek Harness.exe>\" \"<verified CEF runtime>\"",
+  "rustSessions": {
+    "scope": "Actual GPUI session selector and saved Rust state in an isolated data home",
+    "source": "target/kurogane-sidebar-Pm5joZ/report.json",
+    "desktopSha256": "e2bcb5bbb876eca135aa2a72a13b799b442a361a867879648ce56bc31a55c073",
+    "originalFileTree": true,
+    "rustSourceLogsIntact": true,
+    "documents": {
+      "a": {
+        "id": "sidebar-test-a",
+        "document": 1796459771716.1,
+        "origin": "http://127.0.0.1:54269"
+      },
+      "b": {
+        "id": "sidebar-test-b",
+        "document": 1796459771716.1,
+        "origin": "http://127.0.0.1:54269"
+      },
+      "returned": {
+        "id": "sidebar-test-a",
+        "document": 1796459771716.1,
+        "origin": "http://127.0.0.1:54269"
+      }
+    },
+    "shells": {
+      "a": 20240,
+      "aTerminalId": "be58dd84-7dd5-45fb-9252-05ba54cef2d5",
+      "b": 54360,
+      "aReturned": 20240,
+      "preSwitchOutput": "DSHR-before-switch",
+      "backgroundOutput": "DSHR-while-B-selected",
+      "resumedInput": true,
+      "closedTabIsolated": true,
+      "cleanedUp": true
+    },
+    "samples": {
+      "before-sidebar": {
+        "windows": 1,
+        "browsers": 0,
+        "sidebarHwnd": null,
+        "processes": 3,
+        "privateBytes": 338358272,
+        "workingSet": 437821440
+      },
+      "a-guide": {
+        "windows": 1,
+        "browsers": 1,
+        "sidebarHwnd": 7540470,
+        "processes": 8,
+        "privateBytes": 932847616,
+        "workingSet": 1061310464
+      },
+      "a-terminal": {
+        "windows": 1,
+        "browsers": 1,
+        "sidebarHwnd": 7540470,
+        "processes": 8,
+        "privateBytes": 995082240,
+        "workingSet": 1132949504
+      },
+      "b-settled": {
+        "windows": 1,
+        "browsers": 1,
+        "sidebarHwnd": 7540470,
+        "processes": 10,
+        "privateBytes": 1007398912,
+        "workingSet": 1140744192
+      },
+      "a-returned-settled": {
+        "windows": 1,
+        "browsers": 1,
+        "sidebarHwnd": 7540470,
+        "processes": 10,
+        "privateBytes": 1007456256,
+        "workingSet": 1141469184
+      }
+    },
+    "passed": true
+  },
+  "rustReproduction": "node tools/m1.4/verify-kurogane-sidebar.mjs target/debug/dshr-desktop.exe \"<locked DeepSeek Harness.exe>\" \"<verified CEF runtime>\" --rust-sessions",
+  "desktopUnitTests": {
+    "passed": 53,
+    "failed": 0,
+    "ignored": 105
+  }
+}

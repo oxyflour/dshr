@@ -11,7 +11,7 @@ use rok_ui::prelude::{Button, DropdownMenu, IconName, Menu, MenuItem};
 use serde_json::{Value, json};
 use url::Url;
 
-use super::{Conversation, Message, TurnScope, composer_attachments::NativeDraft};
+use super::{Conversation, Message, PluginsPage, TurnScope, composer_attachments::NativeDraft};
 
 pub(crate) enum ExportRequest {
     Copy,
@@ -41,46 +41,52 @@ impl Conversation {
             })
     }
 
-    pub(super) fn session_export_menu(&self, cx: &Context<Self>) -> Option<DropdownMenu> {
-        if !self.can_export_session() {
-            return None;
-        }
+    pub(super) fn session_more_menu(&self, cx: &Context<Self>) -> Option<DropdownMenu> {
         let scope = self.selected_scope()?;
-        let copy_scope = scope.clone();
-        let busy = self.session_exporting;
+        let mut menu = Menu::new().item(
+            MenuItem::new("会话插件")
+                .icon(IconName::Sparkles)
+                .disabled(!self.can_open_session_plugins())
+                .on_select(
+                    cx.listener(|this, _, _, cx| this.open_plugins(PluginsPage::Session, cx)),
+                ),
+        );
+        if self.can_export_session() {
+            let copy_scope = scope.clone();
+            let busy = self.session_exporting;
+            menu = menu
+                .item(
+                    MenuItem::new("复制会话为 Markdown")
+                        .icon(IconName::Copy)
+                        .disabled(busy)
+                        .on_select(cx.listener(move |this, _, _, cx| {
+                            this.start_session_export(
+                                copy_scope.clone(),
+                                ExportRequest::Copy,
+                                None,
+                                cx,
+                            )
+                        })),
+                )
+                .item(
+                    MenuItem::new("下载会话日志")
+                        .icon(IconName::Download)
+                        .disabled(busy)
+                        .on_select(cx.listener(move |this, _, _, cx| {
+                            this.choose_session_export_path(scope.clone(), cx)
+                        })),
+                );
+        }
         Some(
             DropdownMenu::new("session-export-menu")
                 .trigger(
                     Button::new("session-export-actions")
                         .icon_only(IconName::Ellipsis)
-                        .tooltip("导出会话")
+                        .tooltip("更多操作")
                         .ghost()
                         .small(),
                 )
-                .menu(
-                    Menu::new()
-                        .item(
-                            MenuItem::new("复制会话为 Markdown")
-                                .icon(IconName::Copy)
-                                .disabled(busy)
-                                .on_select(cx.listener(move |this, _, _, cx| {
-                                    this.start_session_export(
-                                        copy_scope.clone(),
-                                        ExportRequest::Copy,
-                                        None,
-                                        cx,
-                                    )
-                                })),
-                        )
-                        .item(
-                            MenuItem::new("下载会话日志")
-                                .icon(IconName::Download)
-                                .disabled(busy)
-                                .on_select(cx.listener(move |this, _, _, cx| {
-                                    this.choose_session_export_path(scope.clone(), cx)
-                                })),
-                        ),
-                ),
+                .menu(menu),
         )
     }
 

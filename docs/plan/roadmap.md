@@ -22,6 +22,8 @@ M0 按首批性能基线和混合运行的兼容验证重估工期。按一位�
 
 CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历史时才可验收。试用构建以混合模式运行。迁移的能力要通过同一套行为、数据及回退用例，保留在 Node 的能力以原包兼容验收。按兼容矩阵说明默认路径、配置条件和已知差异，附使用说明及与锁定 DSH 的性能对照。[运行时验收要求](../spec/0001-runtime-and-compatibility.md)
 
+`M0.3` 的 Headless 命名入口补充按 S-0001 0.257-draft 的 C-12、C-13 验收。用锁定版相同参数对照文本、JSON 事件、stdin、恢复和错误退出，并复验既有子命令的 JSON profile。[Headless 规格](../spec/0001-runtime-and-compatibility.md#m03-headless-一次性执行)
+
 ## M1 GPUI Desktop 与 DSH 桌面插件
 
 交付可安装的桌面包，在同一 Rust Core 上完成官方 Desktop 的主要工作流，并为目标版本的随包插件提供可用入口。[M1 启动决策与待验证事项](../proposal/0005-m1-desktop-kickoff.md) · [M1 进度](../progress/m1.md)
@@ -34,6 +36,12 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 | `M1.4` 验收与打包 | `in-progress` | 并行验证安装，最终验收依赖 `M1.2`、`M1.3` | 构建每用户 Windows x64 MSI，验证安装、升级、卸载及数据保留。复验新机器首次启动、重启和数据恢复。记录官方流程对照结果和桌面性能基准，冻结用于 M2 的插件迁移清单。[D-03，S-0001 0.249-draft](../spec/0001-runtime-and-compatibility.md#验收要求) |
 
 规定平台上须通过 D-03 的安装验证，并可从安装包完成 D-01 的每条流程。该平台上的随包插件在 GPUI 或指定的 Web 兼容入口通过 D-02 后，方可完成 M1。会话内扩展连同其交互一起验收。若上游组件只能挂载在完整 Web Client，需用其实际工作流验证入口可达和会话状态一致，再确认是否满足对齐要求。随包插件确有平台或运行条件限制时，矩阵记录上游条件和取舍，影响验收范围的变更经规格评审确认。[桌面验收要求](../spec/0001-runtime-and-compatibility.md#验收要求)
+
+`M1.2` 的 Windows 同窗侧栏原型按 S-0001 0.255-draft 验证原版文件树、预览和手动终端。先使用 Kurogane 和锁定版 DSH 的隔离会话核对 A→B→A 时的浏览器、页面、Shell PID、切换前和离开期间的输出、重新输入及会话隔离。采样切换稳定后的进程树内存，检查标签和应用退出时的进程清理。通过后接入 Rust 会话。[运行时规格](../spec/0001-runtime-and-compatibility.md#m1-desktop-插件验证)
+
+`M1.3` 按 S-0001 0.256-draft 接通管理页与同窗右栏的 Desktop profile。用原包页面修改启停和配置，核对右栏实时生效及重启恢复，并在实际 Rust 会话回归 A→B→A 的浏览器、页面、Shell PID 和输出。[运行时规格](../spec/0001-runtime-and-compatibility.md#m1-desktop-插件验证)
+
+`M1.4` 按 S-0001 0.258-draft 验证统一 `dshr.exe`。复跑 Release 的无 CEF Headless 和旧文件 profile，从旧 MSI 升级后实测开始菜单与无参数启动。检查 CEF 在首次打开管理页或右栏时加载，并复验原版 Shell 接续。[启动决策](../proposal/0005-m1-desktop-kickoff.md) · [验收规格](../spec/0001-runtime-and-compatibility.md#验收要求)
 
 ## M2 原生模块规范与大部分插件迁移
 

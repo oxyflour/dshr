@@ -26,7 +26,13 @@ function Read-Product($inputPath) {
     $properties = @{}
     while ($record = $view.Fetch()) { $properties[$record.StringData(1)] = $record.StringData(2) }
     [void]$view.Close()
-    [pscustomobject]@{ Path = $path; Code = $properties.ProductCode; UpgradeCode = $properties.UpgradeCode; Version = $properties.ProductVersion }
+    $view = $database.OpenView('SELECT `Arguments` FROM `Shortcut` WHERE `Shortcut` = ''LaunchDSHR''')
+    [void]$view.Execute()
+    $launch = $view.Fetch()
+    [pscustomobject]@{
+        Path = $path; Code = $properties.ProductCode; UpgradeCode = $properties.UpgradeCode; Version = $properties.ProductVersion
+        Unified = ($launch.StringData(1) -eq '--profile desktop')
+    }
 }
 
 function Run-Installer($operation, $value, $phase, $expected = 0) {
@@ -37,20 +43,32 @@ function Run-Installer($operation, $value, $phase, $expected = 0) {
     if ($process.ExitCode -ne $expected) { throw "$phase returned $($process.ExitCode). See $log" }
 }
 
+function Desktop-Executable($product) {
+    Join-Path $targetFolder $(if ($product.Unified) { 'dshr.exe' } else { 'dshr-desktop.exe' })
+}
+
 function Check-Installed($product) {
     if ($windowsInstaller.ProductState($product.Code) -ne 5 -or
         $windowsInstaller.ProductInfo($product.Code, 'AssignmentType') -ne '0') {
         throw 'Expected a registered per-user product.'
     }
-    foreach ($file in @('dshr-desktop.exe','dshr.exe','dshr-rg.exe','RIPGREP-LICENSE.txt','RUST-THIRD-PARTY-NOTICES.txt','README.md')) {
+    $files = @('dshr.exe','dshr-rg.exe','RIPGREP-LICENSE.txt','RUST-THIRD-PARTY-NOTICES.txt','README.md')
+    if ($product.Unified) {
+        $files += @('libcef.dll','resources.pak','locales\en-US.pak','CEF-LICENSE.txt','CEF-CREDITS.html')
+        if (Test-Path -LiteralPath (Join-Path $targetFolder 'dshr-desktop.exe')) { throw 'The former desktop executable is still installed.' }
+    } else {
+        $files += 'dshr-desktop.exe'
+    }
+    foreach ($file in $files) {
         if (-not (Test-Path -LiteralPath (Join-Path $targetFolder $file) -PathType Leaf)) { throw "Missing $file" }
     }
     if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) { throw 'Missing Start menu shortcut.' }
-    $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
-    if ($target -ne (Join-Path $targetFolder 'dshr-desktop.exe')) { throw 'Wrong Start menu target.' }
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+    if ($link.TargetPath -ne (Desktop-Executable $product)) { throw 'Wrong Start menu target.' }
+    if ($product.Unified -and $link.Arguments -ne '--profile desktop') { throw 'Wrong Start menu arguments.' }
 }
 
-function Open-InstalledDesktop($phase) {
+function Open-InstalledDesktop($phase, $product, $route = 'shortcut') {
     $savedData = $env:DSHR_DESKTOP_HOME
     $savedScript = $env:DSHR_DESKTOP_SCRIPT
     $savedOfficial = $env:DSHR_DESKTOP_DSH
@@ -58,21 +76,20 @@ function Open-InstalledDesktop($phase) {
         $env:DSHR_DESKTOP_HOME = $dataFolder
         $env:DSHR_DESKTOP_SCRIPT = $script
         if ($OfficialDesktop) { $env:DSHR_DESKTOP_DSH = (Resolve-Path -LiteralPath $OfficialDesktop).Path }
-        $exe = Join-Path $targetFolder 'dshr-desktop.exe'
+        $exe = Desktop-Executable $product
+        $start = [Diagnostics.ProcessStartInfo]::new($(if ($route -eq 'shortcut') { $shortcut } else { $exe }))
+        $start.UseShellExecute = ($route -ne 'profile')
+        if ($route -ne 'shortcut') { $start.WorkingDirectory = $workspace }
+        if ($route -eq 'profile') { $start.Arguments = '--profile desktop' }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $desktop = [Diagnostics.Process]::Start($start)
         if ($OpenDesktop) {
-            $desktop = Start-Process -FilePath $exe -WorkingDirectory $workspace -PassThru
             Write-Host "Installed preview $phase PID $($desktop.Id). Fixture: $fixture"
             $desktop.WaitForExit()
             if ($desktop.ExitCode -ne 0) { throw "The installed desktop returned $($desktop.ExitCode)." }
             return
         }
 
-        $start = [Diagnostics.ProcessStartInfo]::new($exe)
-        $start.WorkingDirectory = $workspace
-        $start.UseShellExecute = $false
-        $start.CreateNoWindow = $true
-        $clock = [Diagnostics.Stopwatch]::StartNew()
-        $desktop = [Diagnostics.Process]::Start($start)
         try {
             do {
                 $desktop.Refresh()
@@ -86,10 +103,17 @@ function Open-InstalledDesktop($phase) {
             $readyMs = $clock.ElapsedMilliseconds
             $title = $desktop.MainWindowTitle
             if ($title -ne 'DSHR') { throw "$phase opened unexpected window '$title'." }
-            if (-not $desktop.CloseMainWindow() -or -not $desktop.WaitForExit(10000) -or $desktop.ExitCode -ne 0) {
-                throw "$phase did not exit cleanly through the main window."
+            if ($desktop.MainModule.FileName -ne $exe) { throw "$phase used the wrong executable." }
+            $cefLoaded = @($desktop.Modules | Where-Object ModuleName -eq 'libcef.dll').Count -gt 0
+            if ($product.Unified -and $cefLoaded) { throw "$phase loaded CEF before opening the sidebar." }
+            Start-Sleep -Milliseconds 250
+            $desktop.Refresh()
+            if (!$desktop.CloseMainWindow()) { throw "$phase could not close the main window." }
+            if (!$desktop.WaitForExit(15000)) { throw "$phase did not exit after closing its main window." }
+            if ($desktop.ExitCode -ne 0) {
+                throw "$phase returned $($desktop.ExitCode) after closing its main window."
             }
-            [pscustomobject]@{ Phase = $phase; WindowTitle = $title; WindowReadyMs = $readyMs; ExitCode = $desktop.ExitCode }
+            [pscustomobject]@{ Phase = $phase; Route = $route; WindowTitle = $title; WindowReadyMs = $readyMs; ExitCode = $desktop.ExitCode; CefLoaded = $cefLoaded }
         } finally {
             if (-not $desktop.HasExited) {
                 $desktop.Kill()
@@ -130,7 +154,7 @@ Set-Content -LiteralPath $script -Value '[{"calls":[{"name":"glob","arguments":{
 try {
     Run-Installer '/i' $current.Path 'install'
     Check-Installed $current
-    $ownedFiles = @(Get-ChildItem -LiteralPath $targetFolder -File | Select-Object -ExpandProperty FullName)
+    $ownedFiles = @(Get-ChildItem -LiteralPath $targetFolder -File -Recurse | Select-Object -ExpandProperty FullName)
     $cli = Join-Path $targetFolder 'dshr.exe'
     $previousPath = $env:PATH
     $previousDshDirectory = $env:DSH_HOME
@@ -148,10 +172,11 @@ try {
     $logFile = Get-ChildItem -LiteralPath $sessions -File -Recurse -Filter 'session.v4.jsonl.zstd' | Select-Object -First 1
     $before = (Get-FileHash -LiteralPath $logFile.FullName).Hash
     $launches = @()
-    if ($OpenDesktop -or $ProbeDesktop) { $launches += @(Open-InstalledDesktop 'first-launch') }
+    if ($OpenDesktop -or $ProbeDesktop) { $launches += @(Open-InstalledDesktop 'first-launch' $current) }
     if ($upgrade) {
         Run-Installer '/i' $upgrade.Path 'upgrade'
         Check-Installed $upgrade
+        $ownedFiles += @(Get-ChildItem -LiteralPath $targetFolder -File -Recurse | Select-Object -ExpandProperty FullName)
         if ($windowsInstaller.ProductState($current.Code) -eq 5) { throw 'The upgrade retained the former product.' }
         Run-Installer '/i' $current.Path 'downgrade-refusal' 1603
         $refusal = Join-Path $fixture 'downgrade-refusal.log'
@@ -161,21 +186,30 @@ try {
         Check-Installed $upgrade
     }
 
-    if ($OpenDesktop -or $ProbeDesktop) { $launches += @(Open-InstalledDesktop 'reopen') }
+    $installed = if ($upgrade) { $upgrade } else { $current }
+    if ($OpenDesktop -or $ProbeDesktop) { $launches += @(Open-InstalledDesktop 'reopen' $installed) }
+    if ($ProbeDesktop -and $installed.Unified) {
+        $launches += @(Open-InstalledDesktop 'explicit-profile' $installed 'profile')
+        $launches += @(Open-InstalledDesktop 'double-click' $installed 'default')
+    }
     Read-FixtureHistory $cli
 
     $permissionEvidence = $null
+    $sidebarEvidence = $null
     if ($OfficialDesktop) {
         $official = (Resolve-Path -LiteralPath $OfficialDesktop).Path
-        $desktop = Join-Path $targetFolder 'dshr-desktop.exe'
+        $desktop = Desktop-Executable $installed
         $probe = Join-Path $PSScriptRoot '..\m1.1\desktop-host-baseline.mjs'
         $result = & node $probe --bridge $official $cli $desktop
         if ($LASTEXITCODE -ne 0) { throw 'The installed original-plugin permission bridge test failed.' }
         $permissionEvidence = Join-Path $fixture 'official-permission-bridge.json'
         $result | Set-Content -LiteralPath $permissionEvidence -Encoding utf8
+        if ($ProbeDesktop -and $installed.Unified) {
+            $sidebarEvidence = & node (Join-Path $PSScriptRoot 'verify-kurogane-sidebar.mjs') $desktop $official $targetFolder --rust-sessions --check-profile
+            if ($LASTEXITCODE -ne 0) { throw 'The installed single-browser regression failed.' }
+        }
     }
 
-    $installed = if ($upgrade) { $upgrade } else { $current }
     Run-Installer '/x' $installed.Code 'uninstall'
     if ($windowsInstaller.ProductState($installed.Code) -eq 5 -or (Test-Path -LiteralPath $shortcut) -or
         @($ownedFiles | Where-Object { Test-Path -LiteralPath $_ }).Count -gt 0) { throw 'The installer left owned app files or registration.' }
@@ -190,6 +224,7 @@ try {
         DesktopLaunches = $launches
         ReopenedSession = $true
         OfficialPermissionBridge = $permissionEvidence
+        InstalledSidebar = $sidebarEvidence
         Uninstalled = $true
         SessionSha256 = $before
     }
