@@ -43,6 +43,8 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 `M1.4` 按 S-0001 0.258-draft 验证统一 `dshr.exe`。复跑 Release 的无 CEF Headless 和旧文件 profile，从旧 MSI 升级后实测开始菜单与无参数启动。检查 CEF 在首次打开管理页或右栏时加载，并复验原版 Shell 接续。[启动决策](../proposal/0005-m1-desktop-kickoff.md) · [验收规格](../spec/0001-runtime-and-compatibility.md#验收要求)
 
+`M1.3`、`M1.4` 按 S-0001 0.259-draft 将余下的独立插件窗口迁入已有 Kurogane 页面，迁移 Rust 会话桥接和自动化后移除 WebView2。使用锁定版 DSH `0.2.2-rc.5` 和 Release MSI 逐入口验证浏览器、Shell 接续、定时投递、配置恢复和内存。[同窗承载](../spec/0001-runtime-and-compatibility.md#m1-desktop-插件验证)
+
 ## M2 原生模块规范与大部分插件迁移
 
 交付原生模块规范 v1、Rust SDK、参考实现以及完成迁移和性能验收的插件清单。后端用 Rust，含界面的模块用 rok-ui。

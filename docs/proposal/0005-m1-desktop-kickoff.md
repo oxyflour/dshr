@@ -4,6 +4,8 @@
 
 2026-12-05 补充启动决策。Windows 将桌面和 CLI 合为一个 `dshr.exe`。无参数和顶层 `--profile desktop` 进入 GPUI。该命名入口是 DSHR 扩展。CLI 使用控制台子系统，Windows 11 24H2 起由应用清单处理资源管理器启动时的控制台分配。CEF 在首次打开插件管理或会话右栏时加载。[C-12、D-01 与 D-02](../spec/0001-runtime-and-compatibility.md#验收要求)
 
+2026-12-05 采纳同窗承载。下表原有独立兼容窗口方案由同一个 Kurogane 浏览器和常驻原版 Web Client 替代。插件管理、设置、自动化和会话扩展在 GPUI 主窗口内复用原版导航。会话切换由宿主绑定，原版终端标签和 Shell 保留。完成安装版逐入口验收后移除 WebView2 依赖。[D-02、D-03](../spec/0001-runtime-and-compatibility.md#验收要求)
+
 ## 启动条件
 
 M0 R-83 已通过 Windows x64 验收，启动评估复跑了离线试用流程。现有 Core 提供回合、通知、取消和审批回调，模型、工具与 profile 的部分装配仍在 CLI 入口。桌面从 `M1.1` 开始提取可复用的装配与会话命令入口，并验证长驻状态、订阅和恢复。[M0 验收](../progress/m0.md#m0-windows-x64-验收) · [M1 启动检查](../progress/m1.md) · [Core 回合接口](../../crates/agent-core/src/agent.rs) · [CLI 装配入口](../../crates/agent-core/src/cli.rs)

@@ -12,6 +12,9 @@ use std::{
 
 use gpui::{BackgroundExecutor, Bounds, ForegroundExecutor, Pixels, Task, Window};
 use kurogane::{AppInstance, BrowserBounds, BrowserHandle, NavigationDecision, NewWindowDecision};
+use raw_window_handle::{
+    HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
+};
 use url::Url;
 use windows_sys::Win32::{
     Foundation::HWND,
@@ -19,9 +22,6 @@ use windows_sys::Win32::{
         CreateWindowExW, DestroyWindow, HWND_TOP, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SetWindowPos,
         ShowWindow, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
     },
-};
-use wry::raw_window_handle::{
-    HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
 };
 
 const MAX_PUMP_DELAY: Duration = Duration::from_millis(33);

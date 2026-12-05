@@ -6,11 +6,11 @@ DSHR 的默认桌面数据目录是 `%LOCALAPPDATA%\DSHR`。从 Windows「已安
 
 ## 官方桌面插件
 
-原版插件需要 Windows x64 的 DeepSeek Harness Desktop `0.2.2-rc.5` 正式分发包。管理页和同窗右栏使用 MSI 随包的 CEF，首次打开时加载。独立兼容窗口使用 Microsoft Edge WebView2 Evergreen Runtime。若官方 Desktop 安装在其他位置，可将 `DSHR_DESKTOP_DSH` 设为官方 exe 的绝对路径。[Microsoft WebView2 运行时说明](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)
+原版插件需要 Windows x64 的 DeepSeek Harness Desktop `0.2.2-rc.5` 正式分发包。管理页、设置、自动化与会话扩展共用 MSI 随包的 Kurogane/CEF 浏览器，首次打开插件界面时加载。若官方 Desktop 安装在其他位置，可将 `DSHR_DESKTOP_DSH` 设为官方 exe 的绝对路径。
 
-点击「会话插件」会打开同一工作区、会话及审批状态的原版兼容窗口。侧栏「导入官方会话」可明确选取官方历史并在 DSHR 数据目录生成副本。
+点击「会话插件」在主窗口内打开原版会话面板，沿用当前工作区、会话及审批状态。侧栏「导入官方会话」可明确选取官方历史并在 DSHR 数据目录生成副本。
 
-从侧栏「自动化任务」可打开原版任务管理页。以已保存的根会话为目标的任务在 DSHR 运行期间继续调度，关闭任务窗口或切到其他会话也会投递到原目标。点击规则详情或任务运行记录中的关联会话，可在 DSHR 主窗口打开对应会话。
+从侧栏「自动化任务」可打开原版任务管理页。以已保存的根会话为目标的任务在 DSHR 运行期间继续调度，收起管理页或切到其他会话也会投递到原目标。点击规则详情或任务运行记录中的关联会话，可在 DSHR 主窗口打开对应会话。
 
 在会话标题栏点击「在应用中打开」图标或按 Ctrl+Alt+O，可用已发现的本机应用打开会话的工作区根目录。标题栏下拉菜单和会话行右键菜单可选择其他可用应用。
 

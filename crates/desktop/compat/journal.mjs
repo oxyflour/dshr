@@ -1,4 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { zstdDecompressSync } from 'node:zlib';
 
 function freezeJson(value) {
   if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -17,15 +20,65 @@ async function openingFrame(original) {
   }
 }
 
-export function mountJournal(ctx, sessionId, lifetime, catalogs) {
+export function decodeV4Snapshot(bytes) {
+  const frames = [];
+  let offset = 0;
+  // The v4 header and every flush are separate Zstandard frames. Node's
+  // convenience API returns one frame, with bytesWritten reporting input consumed.
+  while (offset < bytes.length) {
+    const { buffer, engine } = zstdDecompressSync(bytes.subarray(offset), { info: true });
+    const consumed = engine.bytesWritten;
+    if (!Number.isSafeInteger(consumed) || consumed < 1 || offset + consumed > bytes.length) {
+      throw new Error('会话快照包含无效的 Zstandard 帧。');
+    }
+    frames.push(buffer);
+    offset += consumed;
+  }
+  return Buffer.concat(frames);
+}
+
+function snapshotReader(root) {
+  const files = new Map();
+  function index() {
+    for (const workspace of readdirSync(root, { withFileTypes: true })) {
+      if (!workspace.isDirectory()) continue;
+      const directory = join(root, workspace.name);
+      for (const session of readdirSync(directory, { withFileTypes: true })) {
+        if (!session.isDirectory()) continue;
+        const path = join(directory, session.name, 'session.v4.jsonl.zstd');
+        if (files.has(path)) continue;
+        // The artifact uses a canonical filesystem slug, while the API uses the v4 identity.
+        const [header, ...events] = decodeV4Snapshot(readFileSync(path)).toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+        files.set(path, { header, events });
+      }
+    }
+  }
+  return id => {
+    let snapshot = [...files.values()].find(({ header }) => header.id === id);
+    if (!snapshot) {
+      index();
+      snapshot = [...files.values()].find(({ header }) => header.id === id);
+    }
+    if (!snapshot) throw new Error('找不到 Rust 会话快照。');
+    const { header, events } = snapshot;
+    const inheritedEventCount = header.isSeeded
+      ? events.findLastIndex(event => event.type === 'session/end-seed' && event.data?.inherited === true) : 0;
+    if (inheritedEventCount < 0) throw new Error('Rust 会话快照缺少继承边界。');
+    return { header, events, inheritedEventCount };
+  };
+}
+
+export function mountJournal(ctx, sessionId, lifetime, catalogs, snapshotRoot) {
   const journals = new Map();
   const forks = new Set();
   const controls = new Set();
   const query = ctx.sessionQuery;
   const observe = query.observeSession;
   const readEvent = query.readEvent;
+  const readSnapshot = snapshotRoot && snapshotReader(snapshotRoot);
   const add = (id, initial) => {
-    const journal = sessionJournal(ctx, id, lifetime, catalogs, initial, controls);
+    const journal = sessionJournal(ctx, id, lifetime, catalogs, initial, controls, readSnapshot,
+      id === sessionId ? () => ctx.get('agentPresets')?.defaultId : undefined);
     journals.set(id, journal);
     return journal;
   };
@@ -126,7 +179,7 @@ export function mountJournal(ctx, sessionId, lifetime, catalogs) {
 }
 
 // The private Host snapshot only seeds the original history reader. Rust owns subsequent writes.
-function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls) {
+function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls, readSnapshot, defaultPreset) {
   const waiting = new Set();
   const projections = new Set();
   const queued = [];
@@ -193,6 +246,18 @@ function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls) {
       events = [];
       return;
     }
+    if (readSnapshot) {
+      const snapshot = readSnapshot(sessionId);
+      header = freezeJson(snapshot.header);
+      inheritedEventCount = snapshot.inheritedEventCount;
+      events = snapshot.events.map(freezeJson);
+      for (const event of events) {
+        indexPrompt(event);
+        assistant.committed(event);
+      }
+      for (const message of queued.splice(0)) accept(message);
+      return;
+    }
     const handle = await ctx.sessionPersistence.open(sessionId, 'read', { signal: lifetime });
     try {
       const read = await handle.read(0, undefined, { signal: lifetime });
@@ -227,6 +292,16 @@ function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls) {
     return { ...snapshot, values: { ...snapshot.values, subagentCatalog: [...existing, ...missing] } };
   }
 
+  function presentSnapshot(snapshot) {
+    snapshot = withStoredCatalog(snapshot);
+    const values = snapshot?.values;
+    if (values?.sessionListMetadata?.blank === true && values.agentPreset == null) {
+      const agentPreset = defaultPreset?.();
+      if (agentPreset !== undefined) return { ...snapshot, values: { ...values, agentPreset } };
+    }
+    return snapshot;
+  }
+
   async function observe(options) {
     await seed;
     verify(options.signal);
@@ -253,7 +328,7 @@ function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls) {
   }
   function project() {
     const restored = ctx.sessionProjections.restore({}, events, 0, header, inheritedEventCount);
-    return { ...restored, snapshot: withStoredCatalog(restored.snapshot) };
+    return { ...restored, snapshot: presentSnapshot(restored.snapshot) };
   }
 
   function watchedProjections() {
@@ -270,7 +345,7 @@ function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls) {
         const restored = ctx.sessionProjections.restore(
           previous.checkpoint, [event], event.seq, header, inheritedEventCount,
         );
-        state = { ...restored, snapshot: withStoredCatalog(restored.snapshot) };
+        state = { ...restored, snapshot: presentSnapshot(restored.snapshot) };
       } catch {
         // A hot-loaded projection unit may not have a row in the previous checkpoint.
         state = project();

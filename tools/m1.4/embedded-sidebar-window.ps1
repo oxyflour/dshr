@@ -1,9 +1,10 @@
 param(
     [Parameter(Mandatory)][int]$ProcessId,
     [Parameter(Mandatory)][string]$Executable,
-    [ValidateSet('inspect', 'resize', 'click', 'capture', 'close')][string]$Action = 'inspect',
+    [ValidateSet('inspect', 'resize', 'click', 'capture', 'type', 'close')][string]$Action = 'inspect',
     [int]$X,
     [int]$Y,
+    [string]$Text,
     [string]$CapturePath,
     [int]$ExtraProcessId
 )
@@ -39,6 +40,7 @@ public static class SidebarProbe {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder value, int length);
     [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr window);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect bounds);
+    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll", SetLastError=true)] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
@@ -151,6 +153,7 @@ switch ($Action) {
     }
     'capture' {
         Add-Type -AssemblyName System.Drawing
+        [void][SidebarProbe]::SetThreadDpiAwarenessContext([IntPtr](-4))
         $rect = [SidebarProbe+Rect]::new()
         if (![SidebarProbe]::GetWindowRect($window,[ref]$rect)) { throw 'No test window bounds.' }
         $bitmap = [Drawing.Bitmap]::new(($rect.Right-$rect.Left),($rect.Bottom-$rect.Top))
@@ -161,6 +164,16 @@ switch ($Action) {
             finally { $graphics.ReleaseHdc($dc) }
             $bitmap.Save($CapturePath, [Drawing.Imaging.ImageFormat]::Png)
         } finally { $graphics.Dispose(); $bitmap.Dispose() }
+    }
+    'type' {
+        foreach ($char in $Text.ToCharArray()) {
+            if (![SidebarProbe]::PostMessage($window, 0x102, [IntPtr][int]$char, [IntPtr]1)) {
+                throw 'Could not type in the owned GPUI window.'
+            }
+        }
+        Start-Sleep -Milliseconds 70
+        [void][SidebarProbe]::PostMessage($window, 0x100, [IntPtr]13, [IntPtr]1)
+        [void][SidebarProbe]::PostMessage($window, 0x101, [IntPtr]13, [IntPtr]0xC0000001)
     }
     'close' { [void][SidebarProbe]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) }
 }

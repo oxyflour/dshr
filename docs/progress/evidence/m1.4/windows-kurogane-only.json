@@ -1,0 +1,236 @@
+{
+  "date": "2026-12-05",
+  "tasks": [
+    "M1.2",
+    "M1.3",
+    "M1.4"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02",
+    "D-03"
+  ],
+  "platform": "Windows x64 Release",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4"
+  },
+  "runtime": {
+    "kurogane": "0.0.6-beta.1",
+    "cef": "154.0.33",
+    "webview2BuildDependency": false
+  },
+  "installer": {
+    "artifact": "target/m1-kurogane-release/dshr-desktop-preview-0.2.2-windows-x64.msi",
+    "sha256": "B665E36FB06557082111892D50306BD94073960CA9B0DA25B5341BE92DEF1547",
+    "perUserInstall": true,
+    "startMenu": true,
+    "emptyPathCli": true,
+    "launches": [
+      {
+        "Phase": "first-launch",
+        "Route": "shortcut",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 686,
+        "ExitCode": 0,
+        "CefLoaded": false
+      },
+      {
+        "Phase": "reopen",
+        "Route": "shortcut",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 615,
+        "ExitCode": 0,
+        "CefLoaded": false
+      },
+      {
+        "Phase": "explicit-profile",
+        "Route": "profile",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 600,
+        "ExitCode": 0,
+        "CefLoaded": false
+      },
+      {
+        "Phase": "double-click",
+        "Route": "default",
+        "WindowTitle": "DSHR",
+        "WindowReadyMs": 590,
+        "ExitCode": 0,
+        "CefLoaded": false
+      }
+    ],
+    "sessionSha256AfterUninstall": "D49569324463B260F1F4E8A6CEEAF9F8FFB91E73D2C7D69BC6A247BA1106550C",
+    "uninstalled": true,
+    "packagedExeSha256": "6EF3B24569B2F93EDEB016A31B79DDF3FF37539424E4ACA20C9FD2E6E107F03D"
+  },
+  "installedUi": {
+    "entries": [
+      "plugin manager",
+      "file tree",
+      "manual terminal",
+      "settings",
+      "trajectory",
+      "automation tasks"
+    ],
+    "browserHwnd": 21762632,
+    "documentTimeOrigin": 1796480349645.8,
+    "sameDocumentForAtoBtoA": true,
+    "webview2ProcessesObserved": false,
+    "shells": {
+      "a": 37724,
+      "aTerminalId": "648c9a1e-bbc3-459e-b604-b14fd1d298c6",
+      "survivedManagement": true,
+      "b": 54636,
+      "aReturned": 37724,
+      "preSwitchOutput": "DSHR-before-switch",
+      "backgroundOutput": "DSHR-while-B-selected",
+      "resumedInput": true,
+      "closedTabIsolated": true,
+      "cleanedUp": true
+    },
+    "schedule": {
+      "task": "schedule-b26b6dc3-9494-4b36-b3ac-d2c176413248",
+      "receipt": {
+        "prompt": 11,
+        "reply": 13
+      },
+      "restarted": {
+        "task": "schedule-ac4b888a-fbcc-4e2e-a33f-39afda8aca85",
+        "receipt": {
+          "prompt": 20,
+          "reply": 21
+        }
+      }
+    },
+    "profile": {
+      "fileTransitions": [
+        false,
+        true,
+        false
+      ],
+      "disabledFileStateRestored": true,
+      "voiceSwitch": [
+        true,
+        false
+      ],
+      "shellTimeoutMilliseconds": 23456,
+      "theme": "dark"
+    },
+    "rustSourceLogsIntact": true
+  },
+  "stagedUi": {
+    "entries": [
+      "session /feedback",
+      "session plugins menu",
+      "positive reply feedback",
+      "negative reply feedback",
+      "goal details",
+      "subagent directory",
+      "subagent tool card",
+      "workspace review"
+    ],
+    "source": "target/kurogane-sidebar-mn2NxS/report.json",
+    "sameBrowser": true,
+    "manual": [
+      {
+        "fixture": "target/m1-kurogane-manual-8a4f2a3bad5d47ff9d1c471f80d86dcc",
+        "sessionId": "sidebar-test-a",
+        "document": 1796481343751.7,
+        "browserPages": 1,
+        "actions": [
+          [
+            "session plugins menu",
+            "original Rust reply visible"
+          ],
+          [
+            "positive reply feedback",
+            "original Submit feedback dialog"
+          ],
+          [
+            "negative reply feedback",
+            "original Submit feedback dialog"
+          ]
+        ]
+      },
+      {
+        "fixture": "target/m1-kurogane-context-4nojwW",
+        "sessionId": "subagent-visual-parent",
+        "document": 1796481553569.5,
+        "browserPages": 1,
+        "actions": [
+          [
+            "goal details",
+            "original goal objective visible"
+          ],
+          [
+            "subagent directory",
+            "original directory dialog mounted"
+          ],
+          [
+            "subagent tool card",
+            "original child history visible"
+          ],
+          [
+            "workspace review",
+            "original Review · turn 1 tab visible"
+          ]
+        ],
+        "reviewArchive": {
+          "file": "fixture-review.txt",
+          "summaryStatus": 200,
+          "diffStatus": 200,
+          "hunk": [
+            "-before",
+            "+after"
+          ]
+        }
+      }
+    ]
+  },
+  "processTreePrivateBytes": {
+    "before-manager": 449974272,
+    "manager-first": 820379648,
+    "a-terminal": 979587072,
+    "page-settings": 1075019776,
+    "page-trajectory": 1086914560,
+    "page-schedules": 1024729088,
+    "b-settled": 1031344128,
+    "a-returned-settled": 1034416128,
+    "schedule-restart-without-browser": 376147968,
+    "schedule-delivered-without-browser": 500043776
+  },
+  "regression": {
+    "desktopUnitPassed": 53,
+    "headlessIntegrationPassed": 1
+  },
+  "reports": {
+    "install": "target/m1-kurogane-release/install-report.json",
+    "installedUi": "target/kurogane-sidebar-ZggFBk/report.json"
+  },
+  "pendingVisualChecksAtTimeOfRun": [
+    "mode selector fallback during cold catalog load",
+    "standalone Agent Teams task board",
+    "retracting a stored reply rating"
+  ],
+  "followUpReleaseVerification": "windows-kurogane-remaining-entries.json",
+  "reproduction": "pwsh -File tools/m1.4/verify-windows-preview.ps1 -Installer <0.2.2 MSI> -OfficialDesktop <locked DSH executable> -ProbeDesktop"
+}

@@ -1,5 +1,7 @@
 (function ({ origin, sessionId, entries }) {
   if (window.top !== window || location.origin !== origin) return;
+  const embedded = typeof window.kurogane?.invoke === 'function';
+  if (embedded) window.__DSHR_DISPOSE_QUESTION_DRAFTS__?.();
 
   const name = 'dsh.user-questions.drafts.v1';
   const scopedName = `${name}.${sessionId}`;
@@ -16,7 +18,9 @@
     if (value === null) delete entries[key];
     else entries[key] = value;
     try {
-      window.ipc.postMessage(JSON.stringify({ kind: 'question-draft', key, value }));
+      const body = JSON.stringify({ kind: 'question-draft', key, value });
+      if (embedded) window.kurogane.invoke('dshr.sidebar.question-draft', { sessionId, body }).catch(() => {});
+      else window.ipc.postMessage(body);
     } catch {
       // The original localStorage remains usable while this window is alive.
     }
@@ -36,5 +40,10 @@
   Storage.prototype.removeItem = function (key) {
     removeItem.call(this, key);
     if (isDraft(key) && this === window.localStorage) send(key, null);
+  };
+  if (embedded) window.__DSHR_DISPOSE_QUESTION_DRAFTS__ = () => {
+    Storage.prototype.getItem = getItem;
+    Storage.prototype.setItem = setItem;
+    Storage.prototype.removeItem = removeItem;
   };
 })

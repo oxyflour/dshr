@@ -205,7 +205,9 @@ try {
         $permissionEvidence = Join-Path $fixture 'official-permission-bridge.json'
         $result | Set-Content -LiteralPath $permissionEvidence -Encoding utf8
         if ($ProbeDesktop -and $installed.Unified) {
-            $sidebarEvidence = & node (Join-Path $PSScriptRoot 'verify-kurogane-sidebar.mjs') $desktop $official $targetFolder --rust-sessions --check-profile
+            $sidebarChecks = @('--rust-sessions', '--check-profile')
+            if ([version]$installed.Version -ge [version]'0.2.2') { $sidebarChecks += '--check-pages' }
+            $sidebarEvidence = & node (Join-Path $PSScriptRoot 'verify-kurogane-sidebar.mjs') $desktop $official $targetFolder @sidebarChecks
             if ($LASTEXITCODE -ne 0) { throw 'The installed single-browser regression failed.' }
         }
     }

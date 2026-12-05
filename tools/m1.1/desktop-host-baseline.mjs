@@ -326,7 +326,7 @@ async function readWebIndex(ready) {
 async function openCompatibilityWindow(ready, afterOpen) {
   const child = spawn(resolve(desktopPath), ['--compat-window'], {
     cwd: home,
-    env: { ...process.env, WEBVIEW2_USER_DATA_FOLDER: join(home, 'webview2') },
+    env: process.env,
     stdio: ['pipe', 'ignore', 'inherit'],
   });
   const timeout = setTimeout(() => child.kill(), 150000);

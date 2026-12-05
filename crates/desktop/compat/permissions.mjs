@@ -73,7 +73,7 @@ export function apply(ctx, config) {
     };
   }, 'DSHR permission bridge IPC');
 
-  if (config.selectedWindow === true) {
+  if (config.selectedWindow === true && !config.sessionOnly) {
     const scheduleRequest = (targetSessionId, request) => mutate('dshr:turn', {
       operation: 'schedule', targetSessionId, request,
     }, pluginLifetime.signal, null);
@@ -102,12 +102,12 @@ export function apply(ctx, config) {
         process.send({ type: 'dshr:ui-settings-changed' }, () => {});
       }
     });
-    ctx.on('webserver/index-inject', (table) => {
+    if (!config.shared) ctx.on('webserver/index-inject', (table) => {
       table.push({ kind: 'global', name: '__DSHR_SELECTED_SESSION__', value: sessionId ?? null });
       table.push({ kind: 'global', name: '__DSHR_COMPAT_PAGE__', value: config.page });
     });
     // The selected-session window routes authoritative mutations through the desktop.
-    ctx.inject(['agents'], (agentCtx) => {
+    if (!config.shared) ctx.inject(['agents'], (agentCtx) => {
       const agents = agentCtx.agents;
       agentCtx.effect(() => {
         const { create, resume } = agents;
@@ -120,6 +120,12 @@ export function apply(ctx, config) {
         };
       }, 'DSHR selected-session ownership');
     });
+  }
+  if (config.shared) {
+    ctx.on('plugin-manager/changed', () => {
+      if (process.connected) process.send({ type: 'dshr:ui-settings-changed' }, () => {});
+    });
+    return;
   }
 
   function mutate(type, input, signal, timeout = 6000) {
@@ -139,7 +145,7 @@ export function apply(ctx, config) {
       }
       pending.set(id, { complete, reply: `${type}-result` });
       signal.addEventListener('abort', cancel, { once: true });
-      process.send({ type, id, sessionId, ...input }, (error) => {
+      process.send({ type, id, sessionId, dshrScope: config.sharedScope, ...input }, (error) => {
         if (error) cancel();
       });
     });
@@ -258,7 +264,7 @@ export function apply(ctx, config) {
         const catalogs = config.subagentCatalogsPath
           ? new Map(Object.entries(JSON.parse(readFileSync(config.subagentCatalogsPath, 'utf8'))))
           : new Map();
-        const mounted = mountJournal(scope, sessionId, pluginLifetime.signal, catalogs);
+        const mounted = mountJournal(scope, sessionId, pluginLifetime.signal, catalogs, config.snapshotRoot);
         journal = mounted;
         const disposeExport = mountSessionExport(scope, sessionId, mounted,
           (id, signal) => mutate('dshr:export-sync', { sessionId: id }, signal), pluginLifetime.signal);
@@ -277,7 +283,7 @@ export function apply(ctx, config) {
         return next();
       });
     });
-    ctx.inject(['typertGateway', 'terminalController', 'subprocess', 'sandboxPolicy', 'fs'], (scope) => {
+    if (!config.sessionOnly) ctx.inject(['typertGateway', 'terminalController', 'subprocess', 'sandboxPolicy', 'fs'], (scope) => {
       scope.effect(() => mountTerminal(scope, sessionId, () => {
         if (journal === undefined) throw new Error('当前会话的历史尚未载入。');
         return journal.workingDirectories();
@@ -619,7 +625,7 @@ export function apply(ctx, config) {
     return { ok: true, value: { commandId: result.commandId, result: { kind: 'success', text: `preset ${preset}` } } };
   });
   if (config.selectedWindow === true) {
-    ctx.on('plugin-manager/changed', () => {
+    if (!config.sessionOnly) ctx.on('plugin-manager/changed', () => {
       if (process.connected) process.send({ type: 'dshr:ui-settings-changed' }, () => {});
     });
     const syncTitle = (message) => {

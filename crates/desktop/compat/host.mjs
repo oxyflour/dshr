@@ -9,8 +9,8 @@ import { pathToFileURL } from 'node:url';
 const version = '0.2.2-rc.5';
 const build = '3f85d888b1297107937d9bd5b853f7e733e179a4';
 
-function send(message) {
-  process.stdout.write(JSON.stringify(message) + '\n');
+function writeFrame(message, dshrScope) {
+  process.stdout.write(JSON.stringify(dshrScope === undefined ? message : { ...message, dshrScope }) + '\n');
 }
 
 async function boot() {
@@ -79,7 +79,7 @@ async function boot() {
         'dshr:turn-activity', 'dshr:approval', 'dshr:approval-closed',
         'dshr:workspace-flags', 'dshr:subagent-open', 'dshr:goal-activation', 'dshr:plan-review', 'dshr:plan-review-closed',
         'dshr:question', 'dshr:question-closed', 'dshr:job-result', 'dshr:mcp-request', 'dshr:mcp-cancel',
-        'dshr:sidebar-activate'].includes(reply.type)
+        'dshr:sidebar-activate', 'dshr:compat-attach', 'dshr:compat-detach'].includes(reply.type)
         && !stopping && host.connected) {
         host.send(reply, (error) => { if (error) stop(); });
       }
@@ -89,11 +89,15 @@ async function boot() {
   });
   host.on('message', (message) => {
     if (stopping) return;
+    const send = frame => writeFrame(frame, message.dshrScope);
     if (message.type === 'ready') send({ type: 'ready', url: message.url });
     else if (message.type === 'dshr:sidebar-online') send({ type: 'sidebarOnline' });
     else if (message.type === 'dshr:sidebar-activated') {
       const { id, sessionId, error } = message;
       send({ type: 'sidebarActivated', id, sessionId, error });
+    }
+    else if (message.type === 'dshr:compat-attached') {
+      send({ type: 'bridgeAttached', id: message.id, error: message.error });
     }
     else if (message.type === 'dshr:permission') {
       const { id, sessionId, preset } = message;
@@ -167,11 +171,11 @@ async function boot() {
     }
   });
   host.on('error', () => {
-    send({ type: 'fatal', message: '无法启动官方插件 Host' });
+    writeFrame({ type: 'fatal', message: '无法启动官方插件 Host' });
     stop();
   });
   host.once('close', (code) => {
-    if (!stopping) send({ type: 'fatal', message: '官方插件 Host 已退出' });
+    if (!stopping) writeFrame({ type: 'fatal', message: '官方插件 Host 已退出' });
     input.close();
     process.stdin.pause();
     process.stdin.unref?.();
@@ -180,6 +184,6 @@ async function boot() {
 }
 
 boot().catch((error) => {
-  send({ type: 'fatal', message: String(error.message).slice(0, 512) });
+  writeFrame({ type: 'fatal', message: String(error.message).slice(0, 512) });
   process.exitCode = 1;
 });

@@ -4,7 +4,7 @@ use crate::workspace_state::{ArchiveFilter, WorkspaceState};
 use dshr_agent_core::SessionHistory;
 use gpui::{Context, SharedString};
 
-use super::{Conversation, PluginsPage, session_transcript::TranscriptRows};
+use super::{Conversation, session_transcript::TranscriptRows};
 
 impl Conversation {
     pub(super) fn refresh_sessions(&mut self, reopen: bool, cx: &mut Context<Self>) {
@@ -140,14 +140,11 @@ impl Conversation {
                 return;
             }
             let background = self.background_turns.remove(&scope).expect("ready turn");
-            let reopen_plugins = self.close_session_plugins(cx);
+            self.close_session_plugins(cx);
             self.suspend_selected_turn(cx);
             self.title_editor = None;
             self.archive_confirm = None;
             self.resume_background_turn(scope, background, cx);
-            if reopen_plugins {
-                self.open_plugins(PluginsPage::Session, cx);
-            }
             self.restore_embedded_sidebar(cx);
             cx.notify();
             return;
@@ -172,7 +169,7 @@ impl Conversation {
                 this.loading = false;
                 match result {
                     Ok((workspace, id, history)) => {
-                        let reopen_plugins = this.close_session_plugins(cx);
+                        this.close_session_plugins(cx);
                         this.suspend_selected_turn(cx);
                         this.title_editor = None;
                         this.archive_confirm = None;
@@ -182,9 +179,6 @@ impl Conversation {
                             .and_then(|(_, status)| status);
                         this.restore(workspace, id, history, cx);
                         this.status = status;
-                        if reopen_plugins {
-                            this.open_plugins(PluginsPage::Session, cx);
-                        }
                         this.restore_embedded_sidebar(cx);
                     }
                     Err(error) => this.status = Some(error.to_string()),
@@ -246,7 +240,7 @@ impl Conversation {
         };
         let (workspace, id, preset) = (workspace.clone(), id.clone(), preset.clone());
         let children = self.child_turns.clone();
-        let reopen_plugins = self.close_session_plugins(cx);
+        self.close_session_plugins(cx);
         let task = cx.background_executor().spawn(async move {
             store.set_permission_before_mode_change(&workspace, &id, &preset, |session| {
                 children.close_session_shell(session)
@@ -263,11 +257,7 @@ impl Conversation {
                         this.permission = Some(permission);
                         this.inherits_default_permission = false;
                         this.status = None;
-                        if reopen_plugins {
-                            this.open_plugins(PluginsPage::Session, cx);
-                        } else {
-                            this.refresh_sessions(false, cx);
-                        }
+                        this.refresh_sessions(false, cx);
                         this.restore_embedded_sidebar(cx);
                     }
                     Err(error) => this.status = Some(error.to_string()),

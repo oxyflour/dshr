@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inspectDesktopArchive, readLockedDesktopRelease } from '../dsh/desktop-asar.mjs';
+import { decodeV4Snapshot } from '../../crates/desktop/compat/journal.mjs';
 
 const exe = resolve(process.argv[2] ?? 'target/debug/examples/kurogane_sidebar.exe');
 const official = resolve(process.argv[3] ?? join(process.env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'));
@@ -15,6 +16,8 @@ const cef = resolve(process.argv[4]);
 const cefBesideApplication = cef === dirname(exe);
 const rustSessions = process.argv[5] === '--rust-sessions';
 const checkProfile = rustSessions && process.argv.includes('--check-profile');
+const checkPages = rustSessions && process.argv.includes('--check-pages');
+const checkFeedback = rustSessions && process.argv.includes('--check-feedback');
 const root = mkdtempSync(resolve('target/kurogane-sidebar-'));
 const workspace = join(root, 'workspace');
 const home = join(root, 'host');
@@ -22,6 +25,7 @@ const sessions = join(home, 'sessions');
 const bridge = join(home, 'bridge');
 const [a, b] = ['sidebar-test-a', 'sidebar-test-b'];
 const sourceLogs = new Map();
+const model = join(root, 'schedule-model.json');
 const armed = join(workspace, 'waiting-for-b.txt');
 const emit = join(workspace, 'emit-while-b-selected.txt');
 const away = join(workspace, 'away.txt');
@@ -36,12 +40,30 @@ const report = {
   })),
   rustSessions, cefBesideApplication, sessions: { a, b }, documents: {}, shells: {}, samples: {},
 };
+if (checkPages) writeFileSync(model, JSON.stringify([{ text: ['The Rust session received the scheduled reminder.'] }]));
 const core = resolve('crates/desktop/compat');
 mkdirSync(workspace, { recursive: true });
 mkdirSync(bridge, { recursive: true });
 writeFileSync(join(workspace, 'sidebar-fixture.txt'), 'Original file tree fixture\n');
-for (const [offset, id] of [a, b].entries()) {
+const seedModel = join(root, 'seed-model.json');
+if (checkPages) writeFileSync(seedModel, JSON.stringify([{ text: ['Initial Rust conversation reply.'] }]));
+
+function readLog(path) {
+  const bytes = readFileSync(path);
+  return (path.endsWith('.zstd') ? decodeV4Snapshot(bytes) : bytes).toString('utf8');
+}
+
+for (const [offset, id] of (checkPages ? [b, a] : [a, b]).entries()) {
   const directory = join(sessions, '--' + workspace.replace(/[:/\\]+/g, '-') + '--', id);
+  if (checkPages) {
+    execFileSync(exe, ['run', '--data-dir', sessions, '--workspace', workspace, '--session', id,
+      '--script', seedModel, '--', `Initial Rust conversation ${id}`], { cwd: workspace, windowsHide: true });
+    const log = ['session.v4.jsonl.zstd', 'session.v4.jsonl'].map(file => join(directory, file)).find(existsSync);
+    assert.ok(log, `No committed Rust fixture for ${id}`);
+    sourceLogs.set(log, readLog(log));
+    await wait(40);
+    continue;
+  }
   const now = Date.now() - offset * 1000;
   mkdirSync(directory, { recursive: true });
   const records = [
@@ -117,7 +139,7 @@ function sample(phase, browserHwnd, expectedViews = 1) {
   assert.equal(windows.length, 1, JSON.stringify(windows));
   assert.equal(windows[0].title, 'DSHR');
   assert.ok(windows[0].views.every(view => view.className !== 'WRY_WEBVIEW'), JSON.stringify(windows));
-  if (checkProfile) assert.ok(processes.every(process => process.name.toLowerCase() !== 'msedgewebview2'));
+  if (rustSessions) assert.ok(processes.every(process => process.name.toLowerCase() !== 'msedgewebview2'));
   const views = windows[0].views.filter(view => view.chromium);
   assert.equal(views.length, expectedViews, JSON.stringify(windows));
   if (rustSessions) assert.equal(cefLoaded, expectedViews === 1, phase);
@@ -266,7 +288,8 @@ async function openDesktop(port, ready, browserErrors) {
   if (!cefBesideApplication) env.CEF_PATH = cef;
   app = spawn(exe, host ? [fixture] : ['--profile', 'desktop', `--remote-debugging-port=${port}`], {
     cwd: rustSessions ? workspace : root,
-    env: { ...env, DSHR_DESKTOP_HOME: home, DSHR_DESKTOP_DSH: official },
+    env: { ...env, DSHR_DESKTOP_HOME: home, DSHR_DESKTOP_DSH: official,
+      ...(checkPages ? { DSHR_DESKTOP_SCRIPT: model } : {}) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   app.stdout.pipe(createWriteStream(join(root, 'app-stdout.log'), { flags: 'a' }));
@@ -334,8 +357,90 @@ async function expectManager() {
 
 async function closeManager(session) {
   clickPlugins();
-  await until(() => evaluate(`!document.documentElement.hasAttribute("data-dshr-plugin-manager")
+  await until(() => evaluate(`document.documentElement.dataset.dshrSurface === 'sidebar'
+    && !document.documentElement.hasAttribute("data-dshr-plugin-manager")
     && globalThis.__DSHR_SIDEBAR_MOUNTED__ === ${JSON.stringify(session)}`), 'The original sidebar did not return');
+}
+
+function clickPluginPage(page) {
+  native('click', '-X', 130, '-Y', page === 'settings' ? 194 : 154);
+}
+
+async function checkPluginPage(page, hwnd) {
+  clickPluginPage(page);
+  await until(async () => {
+    await dismissPreviewNotice();
+    await evaluate(`(() => {
+      const welcome = [...document.querySelectorAll('[role="dialog"]')].find(dialog =>
+        /Get started|开始使用/.test(dialog.innerText) && /API Key|API 密钥/.test(dialog.innerText));
+      welcome?.querySelector('button[aria-label="Close"], button[aria-label="关闭"]')?.click();
+    })()`);
+    return evaluate(`document.documentElement.dataset.dshrSurface === ${JSON.stringify(page)} && ${page === 'settings'
+      ? '!!document.querySelector(\'[data-shortcut-modal="settings"]\')'
+      : '!!document.querySelector(\'[data-testid="task-manager-page"]\')'}`);
+  }, `The native ${page} entry did not show the original panel`);
+  sample(`page-${page}`, hwnd);
+  assert.equal(await evaluate('performance.timeOrigin'), report.documents.a.document);
+  await snapshot(`page-${page}`);
+}
+
+async function closePluginPage(page) {
+  clickPluginPage(page);
+  await until(() => evaluate(`document.documentElement.dataset.dshrSurface === 'sidebar' && globalThis.__DSHR_SIDEBAR_MOUNTED__ === ${JSON.stringify(a)}`),
+    `The original sidebar did not return after ${page}`);
+}
+
+async function checkTrajectory(hwnd) {
+  const { namespaces } = await rpc('settings/describe', {});
+  const developer = namespaces.find(({ ns }) => ns === 'ui-settings');
+  if (!developer.value.enabled) {
+    await rpc('settings/mutate', { ns: developer.ns, expectedRevision: developer.revision,
+      ops: [{ op: 'set', path: ['enabled'], value: true }] });
+  }
+  native('click', '-X', 374, '-Y', 65);
+  await until(() => evaluate(`document.documentElement.dataset.dshrSurface === 'session'
+    && !!document.querySelector('[data-trajectory-scroll]')`), 'The native trajectory entry did not show the original trajectory');
+  sample('page-trajectory', hwnd);
+  assert.equal(await evaluate('performance.timeOrigin'), report.documents.a.document);
+  await snapshot('page-trajectory');
+  native('click', '-X', 1250, '-Y', 18);
+  await until(() => evaluate(`document.documentElement.dataset.dshrSurface === 'sidebar' && globalThis.__DSHR_SIDEBAR_MOUNTED__ === ${JSON.stringify(a)}`),
+    'The original sidebar did not return after trajectory');
+}
+
+async function checkSessionFeedback(hwnd) {
+  native('click', '-X', 355, '-Y', 665);
+  native('type', '-Text', '/feedback');
+  await until(async () => {
+    await dismissPreviewNotice();
+    return evaluate(`document.documentElement.dataset.dshrSurface === 'session'
+      && [...document.querySelectorAll('[role="dialog"]')].some(dialog => /feedback|反馈/i.test(dialog.innerText))`);
+  }, 'The GPUI /feedback command did not open the original feedback form');
+  sample('page-session-feedback', hwnd);
+  assert.equal(await evaluate('performance.timeOrigin'), report.documents.a.document);
+  await snapshot('page-session-feedback');
+  native('click', '-X', 1250, '-Y', 18);
+  await until(() => evaluate(`document.documentElement.dataset.dshrSurface === 'sidebar'`), 'The sidebar did not return after feedback');
+}
+
+
+async function scheduleReminder(title, after_seconds) {
+  return rpc('schedule/create', { request: {
+    title, prompt: title, timing: { kind: 'after', after_seconds }, target: { kind: 'session', sessionId: a },
+  } });
+}
+
+function scheduledReceipt(title) {
+  for (const path of sourceLogs.keys()) {
+    if (!path.includes(a)) continue;
+    const content = readLog(path);
+    if (content.includes(title) && content.includes('The Rust session received the scheduled reminder.')) {
+      const events = content.trim().split('\n').map(line => JSON.parse(line));
+      const prompt = events.find(event => event.type === 'user/message' && JSON.stringify(event.data).includes(title));
+      const reply = events.find(event => event.seq > prompt?.seq && event.type === 'assistant/message');
+      if (reply) return { prompt: prompt.seq, reply: reply.seq };
+    }
+  }
 }
 
 async function rpc(method, args) {
@@ -439,6 +544,7 @@ async function changeTheme(preference) {
   await until(() => evaluate(`${theme} === ${JSON.stringify(preference)}`), 'The original sidebar did not apply the appearance setting');
 }
 
+const browserErrors = [];
 try {
   const ready = rustSessions ? undefined : await until(() => {
     const fatal = messages.find(message => message.type === 'fatal');
@@ -450,7 +556,6 @@ try {
     assert.equal(new URL(ready.url).hostname, '127.0.0.1');
   }
   let port = await debugPort();
-  const browserErrors = [];
   report.documents.a = await openDesktop(port, ready, browserErrors);
   if (checkProfile) {
     const before = report.documents.a;
@@ -501,6 +606,7 @@ try {
   await dismissPreviewNotice();
   await until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(guide)}))`), 'Missing Original terminal guide');
   const { hwnd } = sample('a-guide');
+  if (checkFeedback) await checkSessionFeedback(hwnd);
   await evaluate('document.querySelector(\'[data-sidebar-right-guide-entry="files"]\').click()');
   await until(() => evaluate('Boolean(document.querySelector(\'[data-files-path$="sidebar-fixture.txt"]\'))'),
     'The original file tree did not show the workspace fixture');
@@ -529,6 +635,19 @@ try {
     assert.equal(await terminalId(a), report.shells.aTerminalId);
     assert.ok(alive(report.shells.a));
     report.shells.survivedManagement = true;
+  }
+  if (checkPages) {
+    await checkPluginPage('settings', hwnd);
+    await closePluginPage('settings');
+    await checkTrajectory(hwnd);
+    await checkPluginPage('schedules', hwnd);
+    const title = 'Single browser scheduled delivery after the panel closes';
+    const task = await scheduleReminder(title, 20);
+    await closePluginPage('schedules');
+    const receipt = await until(() => scheduledReceipt(title), 'The scheduled task did not reach the Rust session', 45_000);
+    report.schedule = { task: task.id, receipt };
+    assert.equal(await terminalId(a), report.shells.aTerminalId);
+    assert.ok(alive(report.shells.a));
   }
   const quoted = path => "'" + path.replaceAll("'", "''") + "'";
   const backgroundCommand = [
@@ -580,14 +699,31 @@ try {
   await until(() => !alive(report.shells.a), 'Closing A did not clean up its Shell');
   assert.ok(alive(report.shells.b), 'Closing A also stopped B');
   report.shells.closedTabIsolated = true;
+  if (checkPages) {
+    await checkPluginPage('schedules', hwnd);
+    const title = 'Single browser scheduled delivery after restarting';
+    const task = await scheduleReminder(title, 16);
+    native('close');
+    await once(app, 'exit', { signal: AbortSignal.timeout(12_000) });
+    socket.close();
+    app = spawn(exe, ['--profile', 'desktop'], { cwd: workspace, env: { ...process.env, CEF_PATH: cef,
+      DSHR_DESKTOP_HOME: home, DSHR_DESKTOP_DSH: official, DSHR_DESKTOP_SCRIPT: model }, stdio: 'ignore' });
+    await until(() => { native('resize'); return true; }, 'The restart did not open GPUI');
+    sample('schedule-restart-without-browser', undefined, 0);
+    const receipt = await until(() => scheduledReceipt(title), 'The saved schedule did not dispatch after restart', 45_000);
+    report.schedule.restarted = { task: task.id, receipt };
+    sample('schedule-delivered-without-browser', undefined, 0);
+  }
   native('close');
   if (app.exitCode === null) await once(app, 'exit', { signal: AbortSignal.timeout(8000) });
   report.passed = true;
 } catch (error) {
   report.error = String(error.stack ?? error) + (error.cause ? '\n' + error.cause : '');
+  report.browserErrors = browserErrors;
   console.error(report.error);
   if (socket?.readyState === WebSocket.OPEN) {
     report.visibleText = await evaluate('document.body?.innerText?.slice(0, 2500)').catch(() => undefined);
+    report.visibleSurface = await evaluate('({ page: document.documentElement.dataset.dshrSurface, shared: globalThis.__DSHR_SHARED_DESKTOP__ })').catch(() => undefined);
     await snapshot('failure').catch(() => {});
   }
   if (app && app.exitCode === null) {
@@ -609,7 +745,10 @@ try {
     report.shells.cleanedUp = !alive(report.shells.a) && !alive(report.shells.b);
     if (!report.shells.cleanedUp) { report.passed = false; process.exitCode = 1; }
     if (rustSessions) {
-      report.rustSourceLogsIntact = [...sourceLogs].every(([path, data]) => readFileSync(path, 'utf8') === data);
+      report.rustSourceLogsIntact = [...sourceLogs].every(([path, data]) => {
+        const current = readLog(path);
+        return checkPages && path.includes(a) ? current.startsWith(data) : current === data;
+      });
       if (!report.rustSourceLogsIntact) { report.passed = false; process.exitCode = 1; }
     }
   }

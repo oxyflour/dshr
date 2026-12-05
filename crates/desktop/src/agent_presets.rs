@@ -41,12 +41,18 @@ impl Conversation {
             return;
         };
         let home = home.clone();
+        if crate::compatibility_host::desktop_installation().is_err() {
+            return;
+        }
+        let Some(host) = self.turn_tool_host(cx) else {
+            return;
+        };
         let cancel = Cancellation::default();
         let worker_cancel = cancel.clone();
         let (complete, finished) = async_channel::bounded(1);
         let task = cx.background_executor().spawn(async move {
             let _complete = complete;
-            let _ = delegation_preferences::prepare_catalog(&home, &worker_cancel);
+            let _ = delegation_preferences::wait_for_catalog(&home, &host, &worker_cancel);
         });
         self.preset_catalog_load = Some(PresetCatalogLoad { cancel, finished });
         cx.spawn(async move |view, cx| {

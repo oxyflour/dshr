@@ -1,0 +1,194 @@
+{
+  "date": "2026-12-05",
+  "tasks": [
+    "M1.2",
+    "M1.3",
+    "M1.4"
+  ],
+  "requirements": [
+    "D-01",
+    "D-02",
+    "D-03"
+  ],
+  "platform": "Windows x64 Release",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "appAsarSha256": "5EC8ACD9E72B93B6680C953C1BE44A729FD3A5170E472E8025690A1713D20F69"
+  },
+  "runtime": {
+    "kurogane": "0.0.6-beta.1",
+    "cef": "154.0.33",
+    "webview2BuildDependency": false
+  },
+  "installer": {
+    "artifact": "target/m1-kurogane-accepted/dshr-desktop-preview-0.2.2-windows-x64.msi",
+    "version": "0.2.2",
+    "productCode": "{2609E109-05CC-873F-5775-DE0B60E574AA}",
+    "installerSha256": "2783124EB2CDE54A87F8CE128E47688D9A8435CB4CE859AA28EDBB84B38F7436",
+    "installedExeSha256": "B96469F527179B884831F5B7427E6DE0792148420365090F2FC51FE69FFABEAD",
+    "perUserInstall": true,
+    "uninstall": {
+      "exitCode": 0,
+      "fixtureDataRetained": true,
+      "removedProduct": "{2609E109-05CC-873F-5775-DE0B60E574AA}"
+    }
+  },
+  "method": "Windows UI clicks against the MSI-registered executable, read-only CEF DevTools snapshots, native child window and process-tree inspection, and committed Rust log comparison.",
+  "modeFallback": {
+    "catalogUnavailable": true,
+    "session": "e4a6f041-6c5c-41da-9c98-0072a94a3bb9",
+    "storedDraftCount": 1,
+    "workspaceDraftId": "e4a6f041-6c5c-41da-9c98-0072a94a3bb9",
+    "turns": 0,
+    "selection": {
+      "type": "agent-preset/selected",
+      "data": {
+        "agentPreset": "minimal"
+      },
+      "seq": 0,
+      "time": 1796485946686
+    },
+    "trigger": "选择模式",
+    "initialPreset": "Standard mode",
+    "selectedPreset": "Minimal mode",
+    "browser": {
+      "entry": {
+        "gpuiWindow": 12980054,
+        "browserWindow": 6558006,
+        "page": "66712F1FF74C5CA49FF5FF58A7AF97E5",
+        "pageTimeOrigin": 1796485923298.2,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 735326208
+      },
+      "selected": {
+        "gpuiWindow": 12980054,
+        "browserWindow": 6558006,
+        "page": "66712F1FF74C5CA49FF5FF58A7AF97E5",
+        "pageTimeOrigin": 1796485923298.2,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 753340416
+      },
+      "manager": {
+        "gpuiWindow": 12980054,
+        "browserWindow": 6558006,
+        "page": "66712F1FF74C5CA49FF5FF58A7AF97E5",
+        "pageTimeOrigin": 1796485923298.2,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 805228544
+      }
+    }
+  },
+  "standaloneTeamBoard": {
+    "session": "team-board-parent",
+    "count": 0,
+    "task": {
+      "id": "1",
+      "status": "pending",
+      "text": "Release isolated shared task"
+    },
+    "memberSection": false,
+    "browser": {
+      "board": {
+        "gpuiWindow": 9309954,
+        "browserWindow": 464678,
+        "page": "82A5255D2C6B999591C3EB716022266C",
+        "pageTimeOrigin": 1796486012757.7,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 779706368
+      },
+      "manager": {
+        "gpuiWindow": 9309954,
+        "browserWindow": 464678,
+        "page": "82A5255D2C6B999591C3EB716022266C",
+        "pageTimeOrigin": 1796486012757.7,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 849670144
+      }
+    }
+  },
+  "savedRatingRetract": {
+    "session": "saved-feedback-session",
+    "message": "610e9904-5c93-408c-b8e0-ae349240f07f",
+    "events": [
+      {
+        "type": "feedback/message-put",
+        "seq": 7
+      },
+      {
+        "type": "feedback/message-delete",
+        "seq": 8
+      }
+    ],
+    "eventCount": {
+      "before": 9,
+      "after": 10,
+      "reopened": 10
+    },
+    "savedRating": "positive",
+    "priorLogPrefixUnchanged": true,
+    "reopenBothUnselected": true,
+    "browser": {
+      "manager": {
+        "gpuiWindow": 32705692,
+        "browserWindow": 7213366,
+        "page": "72D0C285CB2B426B309CF0C4ACC8C6EC",
+        "pageTimeOrigin": 1796486072904.8,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 836210688
+      },
+      "retract": {
+        "gpuiWindow": 32705692,
+        "browserWindow": 7213366,
+        "page": "72D0C285CB2B426B309CF0C4ACC8C6EC",
+        "pageTimeOrigin": 1796486072904.8,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 813957120
+      },
+      "reopen": {
+        "gpuiWindow": 16845788,
+        "browserWindow": 8394376,
+        "page": "1946DB5FB6BE95115291028A652497B2",
+        "pageTimeOrigin": 1796486149284,
+        "browserCount": 1,
+        "pageCount": 1,
+        "webView2Processes": 0,
+        "privateBytes": 817033216
+      }
+    }
+  },
+  "rawEvidence": "target/m1-remaining-installed-accepted",
+  "priorRegression": "windows-kurogane-only.json"
+}

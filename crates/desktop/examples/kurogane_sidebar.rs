@@ -11,9 +11,9 @@ mod fixture {
         App, Application, Bounds, Context, Pixels, Render, Window, WindowBounds, WindowOptions,
         canvas, div, prelude::*, px, size,
     };
+    use raw_window_handle::HasWindowHandle;
     use serde::Deserialize;
     use url::Url;
-    use wry::raw_window_handle::HasWindowHandle;
 
     use super::sidebar_browser::{SidebarBrowser, dispatch_helper, physical_bounds};
 

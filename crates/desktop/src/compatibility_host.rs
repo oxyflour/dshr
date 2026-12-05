@@ -2,7 +2,7 @@ use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -31,7 +31,10 @@ use crate::compatibility_turns::{
     ActionReply, ActionResult, ApprovalNotice, PendingActions, RemoteApprovalDecision, TurnAction,
 };
 use crate::workspace_state::{SessionFlags, WorkspaceAction, WorkspaceState};
-use crate::{model_preferences, ui_preferences::UiPreferences, web_compat::host_url};
+use crate::{
+    model_preferences, sidebar_host::SharedHost, ui_preferences::UiPreferences,
+    web_compat::host_url,
+};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const FRAME_LIMIT: u64 = 1024 * 1024;
@@ -175,6 +178,16 @@ pub(super) enum PluginsPage {
 }
 
 impl PluginsPage {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Manager => "manager",
+            Self::Settings => "settings",
+            Self::Schedules => "schedules",
+            Self::Session => "session",
+            Self::WorkspaceFiles => "workspace-files",
+            Self::Terminal => "terminal",
+        }
+    }
     pub(super) fn has_session(self) -> bool {
         matches!(self, Self::Session | Self::WorkspaceFiles | Self::Terminal)
     }
@@ -221,7 +234,7 @@ pub(super) enum HostEvent {
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
-enum HostFrame {
+pub(super) enum HostFrame {
     ReferenceCandidates {
         id: String,
         session_id: String,
@@ -425,6 +438,52 @@ impl Host {
         page: PluginsPage,
         children: ChildTurns,
     ) -> io::Result<(Self, Receiver<HostEvent>)> {
+        Self::spawn(children, move |shutdown, events| {
+            run(&home, session.as_ref(), page, shutdown, events)
+        })
+    }
+
+    pub(super) fn attach(
+        shared: SharedHost,
+        home: PathBuf,
+        session: Option<ActiveSession>,
+        children: ChildTurns,
+    ) -> io::Result<(Self, Receiver<HostEvent>)> {
+        let scope = dshr_agent_core::new_id()?;
+        Self::spawn(children, move |shutdown, events| {
+            let files = Arc::new(
+                tempfile::Builder::new()
+                    .prefix("session-")
+                    .tempdir_in(shared.scratch())?,
+            );
+            let snapshot = prepare_snapshot(files.path(), session.as_ref())?;
+            shutdown.check()?;
+            let config = session.as_ref().map(|active| json!({
+                "workspace": active.workspace,
+                "sessionId": active.id,
+                "snapshotRoot": files.path().join("host-sessions"),
+                "subagentCatalogsPath": files.path().join("subagent-catalogs.json"),
+                "workspaceFlags": WorkspaceState::load(&home).map(|state| state.flags(&active.id)).unwrap_or_default(),
+                "workspaceChangesRoot": home.join("workspace-changes"),
+                "modelCatalog": native_model_catalog(&model_preferences::load(&home).unwrap_or_else(|_| SessionModel::native_default())),
+            }));
+            let (frames, mut writer) = shared.attach(scope, config, shutdown.clone())?;
+            serve(
+                frames,
+                &mut writer,
+                (files, snapshot),
+                session.as_ref(),
+                &home,
+                shutdown,
+                events,
+            )
+        })
+    }
+
+    fn spawn(
+        children: ChildTurns,
+        start: impl FnOnce(&Cancellation, &HostEvents) -> io::Result<()> + Send + 'static,
+    ) -> io::Result<(Self, Receiver<HostEvent>)> {
         let cancellation = Cancellation::default();
         let shutdown = cancellation.clone();
         let (updates, inbox) = async_channel::bounded(16);
@@ -454,7 +513,7 @@ impl Host {
                     mcp: mcp_commands,
                     mcp_channel,
                 };
-                let result = run(&home, session.as_ref(), page, &shutdown, &events);
+                let result = start(&shutdown, &events);
                 shutdown.cancel();
                 drop(finish);
                 let _ = events.updates.send_blocking(HostEvent::Closed(result));
@@ -605,17 +664,7 @@ fn run(
                     .unwrap_or_default(),
             )?,
         )
-        .env(
-            "DSHR_COMPAT_PAGE",
-            match page {
-                PluginsPage::Manager => "manager",
-                PluginsPage::Settings => "settings",
-                PluginsPage::Schedules => "schedules",
-                PluginsPage::Session => "session",
-                PluginsPage::WorkspaceFiles => "workspace-files",
-                PluginsPage::Terminal => "terminal",
-            },
-        )
+        .env("DSHR_COMPAT_PAGE", page.name())
         .env(
             "DSHR_COMPAT_MODEL_CATALOG",
             native_model_catalog(&preferred).to_string(),
@@ -677,36 +726,12 @@ fn prepare(
     host_home: &Path,
     session: Option<&ActiveSession>,
 ) -> io::Result<(PathBuf, Option<CompatibilitySnapshot>)> {
-    let mirror = scratch.join("host-sessions");
-    fs::create_dir(&mirror)?;
-    let snapshot = if let Some(session) = session {
-        let snapshot = || {
-            session
-                .store
-                .write_compatibility_snapshot(&session.workspace, &session.id, &mirror)
-        };
-        let snapshot = match snapshot() {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                session.store.save_draft(&session.workspace, &session.id)?;
-                snapshot()?
-            }
-            result => result?,
-        };
-        fs::write(
-            scratch.join("subagent-catalogs.json"),
-            serde_json::to_vec(&snapshot.subagent_catalogs)?,
-        )?;
-        Some(snapshot)
-    } else {
-        None
-    };
+    let snapshot = prepare_snapshot(scratch, session)?;
     let bridge = host_home.join("bridge");
-    fs::create_dir_all(&bridge)?;
     let module = Url::from_file_path(bridge.join("permissions.mjs"))
         .map_err(|()| io::Error::other("无法定位会话插件桥接模块"))?;
     let module = serde_json::to_string(module.as_str())?;
     // The installation-owned patch loads after the editable Desktop profile patch.
-    // Each process resolves its own selected session and a private copy directory.
     let overlay = format!(
         concat!(
             "- id: session-persistence-jsonl\n",
@@ -732,6 +757,51 @@ fn prepare(
         module
     );
     fs::write(host_home.join("cordis.patch.yml"), overlay)?;
+    prepare_bridge(&bridge)?;
+    fs::write(
+        bridge.join("client.js"),
+        concat!(
+            include_str!("../compat/client.js"),
+            include_str!("../compat/sidebar-preview.js")
+        ),
+    )?;
+    let supervisor = scratch.join("host.mjs");
+    fs::write(&supervisor, include_str!("../compat/host.mjs"))?;
+    Ok((supervisor, snapshot))
+}
+
+fn prepare_snapshot(
+    scratch: &Path,
+    session: Option<&ActiveSession>,
+) -> io::Result<Option<CompatibilitySnapshot>> {
+    let mirror = scratch.join("host-sessions");
+    fs::create_dir(&mirror)?;
+    let snapshot = if let Some(session) = session {
+        let snapshot = || {
+            session
+                .store
+                .write_compatibility_snapshot(&session.workspace, &session.id, &mirror)
+        };
+        let snapshot = match snapshot() {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                session.store.save_draft(&session.workspace, &session.id)?;
+                snapshot()?
+            }
+            result => result?,
+        };
+        fs::write(
+            scratch.join("subagent-catalogs.json"),
+            serde_json::to_vec(&snapshot.subagent_catalogs)?,
+        )?;
+        Some(snapshot)
+    } else {
+        None
+    };
+    Ok(snapshot)
+}
+
+pub(super) fn prepare_bridge(bridge: &Path) -> io::Result<()> {
+    fs::create_dir_all(bridge)?;
     fs::write(
         bridge.join("package.json"),
         serde_json::to_vec(&json!({
@@ -778,16 +848,7 @@ fn prepare(
         bridge.join("terminal.mjs"),
         include_str!("../compat/terminal.mjs"),
     )?;
-    fs::write(
-        bridge.join("client.js"),
-        concat!(
-            include_str!("../compat/client.js"),
-            include_str!("../compat/sidebar-preview.js")
-        ),
-    )?;
-    let supervisor = scratch.join("host.mjs");
-    fs::write(&supervisor, include_str!("../compat/host.mjs"))?;
-    Ok((supervisor, snapshot))
+    Ok(())
 }
 
 fn native_model_catalog(preferred: &SessionModel) -> Value {
@@ -866,7 +927,7 @@ pub(super) fn desktop_installation() -> io::Result<PathBuf> {
 
 fn serve(
     frames: mpsc::Receiver<io::Result<HostFrame>>,
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
     snapshot: (Arc<TempDir>, Option<CompatibilitySnapshot>),
     session: Option<&ActiveSession>,
     home: &Path,
@@ -1386,10 +1447,9 @@ fn serve(
                 session_id,
                 agent_preset,
             } if ready => {
+                // The original registry validates the choice before the bridge sends this frame.
                 let result = if let Some(active) =
                     attached_session.filter(|active| active.id == session_id)
-                    && crate::delegation_preferences::registered(home, &agent_preset)
-                        .unwrap_or(false)
                     && WorkspaceState::load(home)
                         .is_ok_and(|state| !state.flags(&session_id).archived)
                 {
@@ -1910,7 +1970,7 @@ fn forward_action(
     action: TurnAction,
     actions: &mut PendingActions,
     updates: &Sender<HostEvent>,
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
 ) -> io::Result<()> {
     if !session.is_some_and(|active| active.id == session_id) {
         return action_reply(stdin, &id, ActionResult::Unavailable);
@@ -1921,7 +1981,7 @@ fn forward_action(
     Ok(())
 }
 
-fn action_reply(stdin: &mut ChildStdin, id: &str, result: ActionResult) -> io::Result<()> {
+fn action_reply(stdin: &mut dyn Write, id: &str, result: ActionResult) -> io::Result<()> {
     write_reply(stdin, "dshr:turn-result", id, Some(json!(result)))
 }
 
@@ -1929,7 +1989,7 @@ fn sync_journal(
     journal: &JournalReceiver,
     session: Option<&ActiveSession>,
     next: &mut usize,
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
     cursors: &mut HashMap<String, CompatibilityChildCursor>,
 ) -> io::Result<()> {
     if let Some(active) = session {
@@ -1941,7 +2001,7 @@ fn sync_journal(
 }
 
 fn write_parent_event(
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
     active: &ActiveSession,
     cursors: &mut HashMap<String, CompatibilityChildCursor>,
     event: &Value,
@@ -1973,7 +2033,7 @@ fn write_parent_event(
 }
 
 fn sync_subagents(
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
     active: &ActiveSession,
     cursors: &mut HashMap<String, CompatibilityChildCursor>,
 ) -> io::Result<()> {
@@ -2009,7 +2069,7 @@ fn sync_subagents(
 }
 
 fn sync_subagent_log(
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
     cursors: &mut HashMap<String, CompatibilityChildCursor>,
     id: &str,
     log: &dshr_session_log::SessionLog,
@@ -2045,7 +2105,7 @@ fn sync_subagent_log(
 }
 
 fn sync_child_assistant(
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
     running: HashMap<String, TurnJournal>,
     feeds: &mut HashMap<String, (TurnJournal, AssistantCursor)>,
     subagents: &HashMap<String, CompatibilityChildCursor>,
@@ -2090,7 +2150,7 @@ fn sync_child_assistant(
     Ok(())
 }
 
-fn write_journal_event(stdin: &mut ChildStdin, id: &str, event: &Value) -> io::Result<()> {
+fn write_journal_event(stdin: &mut dyn Write, id: &str, event: &Value) -> io::Result<()> {
     #[derive(serde::Serialize)]
     struct Frame<'a> {
         #[serde(rename = "type")]
@@ -2143,7 +2203,7 @@ fn reference_candidates(
 }
 
 fn write_reply(
-    stdin: &mut ChildStdin,
+    stdin: &mut dyn Write,
     kind: &str,
     id: &str,
     reply: Option<Value>,
@@ -2151,7 +2211,7 @@ fn write_reply(
     write_frame(stdin, &json!({"type": kind, "id": id, "result": reply}))
 }
 
-fn write_frame(stdin: &mut ChildStdin, frame: &Value) -> io::Result<()> {
+fn write_frame(stdin: &mut dyn Write, frame: &Value) -> io::Result<()> {
     serde_json::to_writer(&mut *stdin, frame)?;
     stdin.write_all(b"\n")
 }

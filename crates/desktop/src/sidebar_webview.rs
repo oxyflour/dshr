@@ -6,11 +6,13 @@ use std::{
 use async_channel::Receiver;
 use gpui::{Bounds, Context, EventEmitter, Pixels, Window, canvas, div, prelude::*};
 use kurogane::BrowserBounds;
+use raw_window_handle::HasWindowHandle;
 use serde_json::json;
 use url::Url;
-use wry::raw_window_handle::HasWindowHandle;
 
 use crate::{
+    compat_question_drafts::CompatQuestionDrafts,
+    compatibility_host::PluginsPage,
     file_preview::SidebarRequest,
     sidebar_browser::{SidebarBrowser, physical_bounds},
     sidebar_host::{SidebarHost, SidebarHostEvent, SidebarSelection},
@@ -42,6 +44,46 @@ pub(crate) enum SidebarChrome {
 enum PageEvent {
     Ready,
     Chrome(SidebarChrome),
+    Schedule(ScheduleNavigation),
+    Draft(DraftUpdate),
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub(crate) enum ScheduleNavigation {
+    OpenScheduledSession { session_id: String },
+    StartScheduleConversation { prompt: String },
+}
+
+impl ScheduleNavigation {
+    pub(super) fn valid(&self) -> bool {
+        match self {
+            Self::OpenScheduledSession { session_id } => {
+                !session_id.is_empty()
+                    && session_id.len() <= 256
+                    && !session_id.chars().any(char::is_control)
+            }
+            Self::StartScheduleConversation { prompt } => {
+                prompt.len() <= 2048
+                    && !prompt.trim().is_empty()
+                    && !prompt
+                        .chars()
+                        .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+            }
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DraftUpdate {
+    session_id: String,
+    body: String,
 }
 
 struct PendingSelection {
@@ -49,6 +91,7 @@ struct PendingSelection {
     session_id: String,
     tab: SidebarTab,
     activated: bool,
+    page: Option<PluginsPage>,
 }
 
 /// Owns the desktop-lifetime DSH sidebar Host and its single Chromium browser.
@@ -59,11 +102,13 @@ pub(crate) struct SidebarWebView {
     browser: Option<SidebarBrowser>,
     url: Option<Url>,
     profile: Option<PathBuf>,
+    data_home: Option<PathBuf>,
+    initialized_drafts: Option<String>,
     bounds: Option<BrowserBounds>,
     mounting: bool,
     loaded: bool,
     visible: bool,
-    manager: bool,
+    page: Option<PluginsPage>,
     closing: bool,
     selection: Option<PendingSelection>,
     resources: Vec<SidebarRequest>,
@@ -72,12 +117,23 @@ pub(crate) struct SidebarWebView {
 
 impl EventEmitter<SidebarChrome> for SidebarWebView {}
 impl EventEmitter<UiPreferences> for SidebarWebView {}
+impl EventEmitter<ScheduleNavigation> for SidebarWebView {}
 
 impl SidebarWebView {
+    pub(super) fn probe(url: Url, profile: PathBuf) -> Self {
+        Self {
+            url: Some(url),
+            profile: Some(profile),
+            visible: true,
+            loaded: true,
+            ..Self::default()
+        }
+    }
     fn ensure_host(&mut self, data_home: &Path, cx: &mut Context<Self>) -> std::io::Result<()> {
         if self.host.is_none() {
             let (host, events, profile) = SidebarHost::start(data_home)?;
             self.profile = Some(profile);
+            self.data_home = Some(data_home.to_owned());
             self.host = Some(host);
             cx.spawn(async move |view, cx| {
                 while let Ok(event) = events.recv().await {
@@ -94,11 +150,30 @@ impl SidebarWebView {
         Ok(())
     }
 
-    pub(crate) fn open_manager(&mut self, data_home: &Path, cx: &mut Context<Self>) {
+    pub(crate) fn shared_host(
+        &mut self,
+        data_home: &Path,
+        cx: &mut Context<Self>,
+    ) -> std::io::Result<crate::sidebar_host::SharedHost> {
+        self.ensure_host(data_home, cx)?;
+        Ok(self
+            .host
+            .as_ref()
+            .expect("desktop Host started")
+            .shared
+            .clone())
+    }
+
+    pub(crate) fn open_page(
+        &mut self,
+        page: PluginsPage,
+        data_home: &Path,
+        cx: &mut Context<Self>,
+    ) {
         if self.closing {
             return;
         }
-        self.manager = true;
+        self.page = Some(page);
         self.visible = true;
         self.error = self
             .ensure_host(data_home, cx)
@@ -115,6 +190,7 @@ impl SidebarWebView {
         &mut self,
         session: SidebarSelection,
         tab: SidebarTab,
+        page: Option<PluginsPage>,
         data_home: &Path,
         cx: &mut Context<Self>,
     ) {
@@ -122,7 +198,7 @@ impl SidebarWebView {
             return;
         }
         self.visible = true;
-        self.manager = false;
+        self.page = page;
         self.error = None;
         if self
             .selection
@@ -144,6 +220,7 @@ impl SidebarWebView {
                 session_id,
                 tab,
                 activated: false,
+                page,
             });
             Ok(())
         })();
@@ -174,7 +251,7 @@ impl SidebarWebView {
                     return;
                 }
                 selected.activated = error.is_none();
-                if self.manager {
+                if self.page != selected.page {
                     return;
                 }
                 self.error = error;
@@ -201,6 +278,14 @@ impl SidebarWebView {
     pub(crate) fn hide(&mut self, _restore_focus: bool) {
         self.visible = false;
         self.hide_browser();
+        if self.loaded
+            && let Some(browser) = &self.browser
+        {
+            browser.browser().execute_javascript(
+                "globalThis.__DSHR_SIDEBAR_REQUEST__={page:'hidden'};window.dispatchEvent(new CustomEvent('dshr:sidebar-select',{detail:{page:'hidden'}}));",
+                "", 0,
+            );
+        }
     }
 
     fn hide_browser(&mut self) {
@@ -222,8 +307,8 @@ impl SidebarWebView {
         if !self.loaded || !self.visible {
             return;
         }
-        let request = if self.manager {
-            json!({ "page": "manager" })
+        let request = if let Some(page) = self.page.filter(|page| !page.has_session()) {
+            json!({ "page": page.name() })
         } else {
             let Some(selected) = self
                 .selection
@@ -233,12 +318,21 @@ impl SidebarWebView {
                 return;
             };
             let items = std::mem::take(&mut self.resources);
-            let request = json!({ "sessionId": selected.session_id, "tab": selected.tab.name(), "items": items });
+            if self.initialized_drafts.as_ref() != Some(&selected.session_id)
+                && let (Some(home), Some(url)) = (&self.data_home, &self.url)
+                && let Ok(script) = CompatQuestionDrafts::new(home, &selected.session_id)
+                    .initialization(&url.origin())
+            {
+                browser.browser().execute_javascript(&script, "", 0);
+                self.initialized_drafts = Some(selected.session_id.clone());
+            }
+            let request = json!({ "page": selected.page.map(PluginsPage::name).unwrap_or("sidebar"),
+                "sessionId": selected.session_id, "tab": selected.tab.name(), "items": items });
             selected.tab = SidebarTab::Current;
             request
         };
         browser.browser().execute_javascript(
-            &format!("globalThis.__DSHR_SIDEBAR_REQUEST__={request};window.dispatchEvent(new Event('dshr:sidebar-select'));"),
+            &format!("{{ const request={request};globalThis.__DSHR_SIDEBAR_REQUEST__=request;window.dispatchEvent(new CustomEvent('dshr:sidebar-select',{{detail:request}})); }}"),
             "",
             0,
         );
@@ -293,6 +387,8 @@ impl SidebarWebView {
                             |app| {
                                 let origin = kurogane::Origin::from_url(url.as_str());
                                 let ready = send.clone();
+                                let navigation = send.clone();
+                                let drafts = send.clone();
                                 app.command("dshr.sidebar.ready", move |(): (), _| {
                                     let _ = ready.try_send(PageEvent::Ready);
                                     Ok(())
@@ -309,7 +405,17 @@ impl SidebarWebView {
                                     }
                                     Ok(())
                                 })
+                                .command("dshr.sidebar.schedule", move |request: ScheduleNavigation, _| {
+                                    if request.valid() { let _ = navigation.try_send(PageEvent::Schedule(request)); }
+                                    Ok(())
+                                })
+                                .command("dshr.sidebar.question-draft", move |update: DraftUpdate, _| {
+                                    if update.body.len() <= 1024 * 1024 { let _ = drafts.try_send(PageEvent::Draft(update)); }
+                                    Ok(())
+                                })
                                 .permit("dshr.sidebar.ready", [origin.clone()])
+                                .permit("dshr.sidebar.schedule", [origin.clone()])
+                                .permit("dshr.sidebar.question-draft", [origin.clone()])
                                 .permit("dshr.sidebar.chrome", [origin])
                             },
                             &foreground,
@@ -351,6 +457,19 @@ impl SidebarWebView {
                                 cx.notify();
                             }
                             PageEvent::Chrome(chrome) => cx.emit(chrome),
+                            PageEvent::Schedule(request) => {
+                                if this.visible && this.page == Some(PluginsPage::Schedules) {
+                                    cx.emit(request);
+                                }
+                            }
+                            PageEvent::Draft(update) => {
+                                if let Some(home) = &this.data_home
+                                    && this.selection.as_ref().is_some_and(|selected| selected.session_id == update.session_id)
+                                    && let Err(error) = CompatQuestionDrafts::new(home, &update.session_id).receive(&update.body)
+                                {
+                                    eprintln!("dshr: cannot persist the compatibility question draft: {error}");
+                                }
+                            }
                         })
                         .is_err()
                     {
@@ -362,7 +481,10 @@ impl SidebarWebView {
     }
 
     pub(crate) fn shutdown(&mut self, cx: &mut Context<Self>) -> Option<Receiver<()>> {
-        let host = self.host.take()?;
+        if self.closing || (self.host.is_none() && self.browser.is_none() && !self.mounting) {
+            return None;
+        }
+        let host = self.host.take();
         self.closing = true;
         self.hide(false);
         if let Some(browser) = &self.browser {
@@ -382,8 +504,10 @@ impl SidebarWebView {
                 }
                 clock.timer(Duration::from_millis(20)).await;
             }
-            host.stop();
-            let _ = host.finished.recv().await;
+            if let Some(host) = host {
+                host.stop();
+                let _ = host.finished.recv().await;
+            }
             drop(done);
         })
         .detach();

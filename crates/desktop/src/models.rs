@@ -7,7 +7,7 @@ use rok_ui::prelude::Select;
 
 use crate::model_preferences;
 
-use super::{Conversation, PluginsPage};
+use super::Conversation;
 
 impl Conversation {
     fn current_model(&self) -> &SessionModel {
@@ -190,7 +190,7 @@ impl Conversation {
         };
         let (home, workspace, session) = (home.clone(), workspace.clone(), session.clone());
         let default_permission = self.default_permission_preset();
-        let reopen_plugins = self.close_session_plugins(cx);
+        self.close_session_plugins(cx);
         let save = cx.background_executor().spawn(async move {
             if selected.provider != DeepSeekModel::PROVIDER
                 && DesktopCompatModels::load(&home.join("official-desktop"))?
@@ -216,11 +216,7 @@ impl Conversation {
                     Ok((model, preference_error)) => {
                         this.inherits_default_permission = false;
                         this.apply_model_choice(model, preference_error);
-                        if reopen_plugins {
-                            this.open_plugins(PluginsPage::Session, cx);
-                        } else {
-                            this.refresh_sessions(false, cx);
-                        }
+                        this.refresh_sessions(false, cx);
                         this.restore_embedded_sidebar(cx);
                     }
                     Err(error) => this.status = Some(error.to_string()),

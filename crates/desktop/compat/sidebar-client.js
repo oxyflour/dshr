@@ -3,13 +3,15 @@ window.__ModuleLoader__.load({
   factory() {
     return {
       apply(ctx) {
+        if (globalThis.__DSHR_SHARED_DESKTOP__ === true) mountSharedClientRoutes(ctx);
         ctx.effect(() => {
           const style = document.createElement('style');
           style.textContent = `
             html, body { overflow: hidden; }
-            #root:not([inert]), html[data-dshr-plugin-manager] #root { visibility: hidden; }
-            html:not([data-dshr-plugin-manager]) #root div:has(> [data-shell-bottom]) { min-width: 1100px; }
-            html:not([data-dshr-plugin-manager]) #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open],
+            html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]),
+            html[data-dshr-plugin-manager] #root { visibility: hidden; }
+            html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root div:has(> [data-shell-bottom]) { min-width: 1100px; }
+            html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open],
             html[data-dshr-plugin-manager] #root [data-plugin-panel] {
               position: fixed !important;
               inset: 0 !important;
@@ -22,14 +24,17 @@ window.__ModuleLoader__.load({
             #root [data-sidebar-right-panel] { --dsh-sidebar-width: 100vw !important; }
           `;
           document.head.append(style);
-          const selectMode = () => {
-            const request = globalThis.__DSHR_SIDEBAR_REQUEST__;
+          const selectMode = event => {
+            const request = event?.detail ?? globalThis.__DSHR_SIDEBAR_REQUEST__;
+            document.documentElement.dataset.dshrSurface = request?.page ?? 'sidebar';
             document.documentElement.toggleAttribute('data-dshr-plugin-manager', request?.page === 'manager');
           };
+          selectMode();
           window.addEventListener('dshr:sidebar-select', selectMode);
           return () => {
             window.removeEventListener('dshr:sidebar-select', selectMode);
             document.documentElement.removeAttribute('data-dshr-plugin-manager');
+            delete document.documentElement.dataset.dshrSurface;
             style.remove();
           };
         }, 'DSHR displays the active original panel');
@@ -41,7 +46,7 @@ window.__ModuleLoader__.load({
           open();
           return () => window.removeEventListener('dshr:sidebar-select', open);
         }, 'DSHR opens the original plugin manager'));
-        ctx.inject(['sessions', 'uiWorkspace', 'sidebarRight', 'sidebarRightTabs'], sidebar => sidebar.effect(() => {
+        ctx.inject(['sessions', 'uiWorkspace', 'sidebarRight', 'sidebarRightTabs', 'layout'], sidebar => sidebar.effect(() => {
           let selected;
           let requested;
           let frame;
@@ -50,7 +55,7 @@ window.__ModuleLoader__.load({
           const applyRequest = () => {
             frame = undefined;
             if (!requested || !sessions.list.getSnapshot().byId[requested.sessionId]) return;
-            const { sessionId, tab } = requested;
+            const { sessionId, tab, page } = requested;
             if (selected !== sessionId) {
               selected = sessionId;
               uiWorkspace.openSession(sessionId);
@@ -60,7 +65,7 @@ window.__ModuleLoader__.load({
             // its sidebar store. Wait for that Session's own seat to commit.
             if (!document.querySelector(`[data-sidebar-right-session="${CSS.escape(sessionId)}"]:not([hidden])`)) return;
             if (tab === 'files' && sidebarRightTabs.get('files')) sidebarRight.openTab('files');
-            if (!sidebarRight.isExpanded()) sidebarRight.toggleExpanded();
+            if (page !== 'session' && !sidebarRight.isExpanded()) sidebarRight.toggleExpanded();
             const workspace = sessions.list.getSnapshot().byId[sessionId]?.cwd;
             const bound = sessions.binding(sessionId)?.session;
             const current = bound?.projections.faceOf('workingDirectory').getSnapshot();
@@ -80,7 +85,7 @@ window.__ModuleLoader__.load({
                 ? { params: { line: item.line } } : undefined);
             }
             requested = undefined;
-            if (remaining.length) requested = { sessionId, items: remaining };
+            if (remaining.length) requested = { sessionId, page, items: remaining };
             globalThis.__DSHR_SIDEBAR_MOUNTED__ = sessionId;
           };
           const update = () => {
@@ -88,12 +93,13 @@ window.__ModuleLoader__.load({
           };
           const select = () => {
             const request = globalThis.__DSHR_SIDEBAR_REQUEST__;
-            if (request?.page === 'manager') {
+            if (['manager', 'settings', 'schedules', 'hidden'].includes(request?.page)) {
               selected = undefined;
               requested = undefined;
               return;
             }
             if (typeof request?.sessionId !== 'string') return;
+            sidebar.layout.selectPanel(null);
             delete globalThis.__DSHR_SIDEBAR_REQUEST__;
             if (requested?.sessionId === request.sessionId) {
               request.items = [...(requested.items ?? []), ...(request.items ?? [])];

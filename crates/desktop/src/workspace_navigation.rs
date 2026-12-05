@@ -515,7 +515,6 @@ impl Conversation {
                     this.schedule_stop_pending = false;
                     this.report_archive_outcome(result, reply, cx);
                     if stopped.is_ok() {
-                        this.close_idle_scheduler(cx);
                     } else if let Err(error) = stopped {
                         eprintln!("dshr: stop archived session schedules: {error}");
                         this.status = Some(format!("会话已归档，停止自动化任务时出错：{error}"));
