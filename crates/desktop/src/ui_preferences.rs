@@ -44,6 +44,7 @@ pub(super) struct UiPreferences {
     pub(super) mask_credentials: bool,
     pub(super) message_quotes: bool,
     pub(super) references: ReferencePreferences,
+    pub(super) approval_client: bool,
 }
 
 impl Default for UiPreferences {
@@ -59,6 +60,7 @@ impl Default for UiPreferences {
             mask_credentials: true,
             message_quotes: true,
             references: ReferencePreferences::default(),
+            approval_client: true,
         }
     }
 }
@@ -82,6 +84,7 @@ impl UiPreferences {
             "file-reference-local",
             "@deepseek-ai/dsh-file-reference-local",
         );
+        const APPROVAL: (&str, &str) = ("ui-approval", "@deepseek-ai/dsh-client-ui-approval");
         let profile = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
         let entries = local_builtin_overrides(
             &profile,
@@ -96,6 +99,7 @@ impl UiPreferences {
                 REFERENCE,
                 FILE_REFERENCE,
                 SESSION_REFERENCE_PLUGIN,
+                APPROVAL,
             ],
         )?;
         let active_entry = |key| active_builtin_override(&entries, key);
@@ -149,6 +153,7 @@ impl UiPreferences {
                 files: reference_ui && active_entry(FILE_REFERENCE).is_some(),
                 sessions: reference_ui && active_entry(SESSION_REFERENCE_PLUGIN).is_some(),
             },
+            approval_client: active_entry(APPROVAL).is_some(),
         })
     }
 

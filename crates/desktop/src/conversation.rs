@@ -134,6 +134,8 @@ mod message_quotes;
 mod models;
 #[path = "navigation.rs"]
 mod navigation;
+#[path = "react_approval.rs"]
+mod react_approval;
 #[cfg(feature = "render-probe")]
 #[path = "render_probe.rs"]
 mod render_probe;
@@ -209,6 +211,7 @@ gpui::actions!(
 );
 
 pub(crate) fn bind_composer_keys(app: &mut App) {
+    react_approval::bind_keys(app);
     session_titles::bind_keys(app);
     workspace_navigation::bind_keys(app);
     workspace_open::bind_keys(app);
@@ -588,7 +591,7 @@ pub struct Conversation {
     turn_journal: Option<TurnJournal>,
     turn_completion: Option<async_channel::Receiver<()>>,
     approval: Option<ApprovalPrompt>,
-    approval_focus: FocusHandle,
+    react_approval: react_approval::ReactApproval,
     plugins: Option<SessionPlugins>,
     desktop_host: Option<crate::compatibility_host::Host>,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
@@ -775,7 +778,7 @@ impl Conversation {
             turn_journal: None,
             turn_completion: None,
             approval: None,
-            approval_focus: cx.focus_handle(),
+            react_approval: react_approval::ReactApproval::default(),
             plugins: None,
             embedded_sidebar,
             embedded_sidebar_tab: None,
@@ -2172,97 +2175,6 @@ impl Conversation {
         prompt.reply.send(decision).is_ok()
     }
 
-    fn approval_panel(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let prompt = self.approval.as_ref()?;
-        let reject_id = prompt.id.clone();
-        let allow_id = prompt.id.clone();
-        let keyboard_id = prompt.id.clone();
-        let colors = cx.theme().colors.clone();
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .rounded_md()
-                .bg(colors.muted)
-                .p_3()
-                .text_sm()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(colors.muted_foreground)
-                        .child("等待审批"),
-                )
-                .child(
-                    div()
-                        .id("approval-details")
-                        .track_focus(&self.approval_focus)
-                        .tab_stop(true)
-                        .focus(|style| style.border_color(colors.ring))
-                        .rounded_sm()
-                        .border_1()
-                        .border_color(colors.muted)
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
-                            let modifiers = event.keystroke.modifiers;
-                            if event.is_held
-                                || modifiers.control
-                                || modifiers.shift
-                                || modifiers.alt
-                                || modifiers.platform
-                            {
-                                return;
-                            }
-                            let decision = match event.keystroke.key.as_str() {
-                                "enter" => ApprovalDecision::AllowOnce,
-                                "escape" => ApprovalDecision::Reject,
-                                _ => return,
-                            };
-                            cx.stop_propagation();
-                            this.decide_approval(&keyboard_id, decision, cx);
-                        }))
-                        .child(
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(format!("工具 {} 请求越权执行", prompt.tool)),
-                        )
-                        .child(format!("{} · {}", prompt.mode, prompt.path.display()))
-                        .child(prompt.justification.clone())
-                        .when_some(prompt.command.clone(), |panel, command| {
-                            panel.child(
-                                div()
-                                    .id("approval-command")
-                                    .overflow_y_scroll()
-                                    .max_h(px(160.))
-                                    .font_family("Consolas")
-                                    .child(command),
-                            )
-                        }),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap_2()
-                        .child(
-                            Button::new("reject-approval")
-                                .label("拒绝")
-                                .outline()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.decide_approval(&reject_id, ApprovalDecision::Reject, cx);
-                                })),
-                        )
-                        .child(Button::new("allow-approval").label("允许一次").on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.decide_approval(&allow_id, ApprovalDecision::AllowOnce, cx);
-                            }),
-                        )),
-                ),
-        )
-    }
-
     fn workspace_group(
         &self,
         path: PathBuf,
@@ -3169,7 +3081,7 @@ impl Render for Conversation {
                     )
                 },
             )
-            .children(self.approval_panel(cx))
+            .children(self.react_approval_panel(cx))
             .children(self.goal_dock(cx))
             .children(self.todo_dock(cx))
             .children(self.plan_review_panel(cx))

@@ -47,6 +47,8 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 `M1.2` · `in-progress` · 按 S-0001 0.266-draft 调整主界面、重命名和归档确认，并接通同窗通用、模型、内置插件与 Agent 预设。补齐合并式模型选择、输入区统计详情和上下文占用。依赖 `M1.3` 现有 Desktop profile 和 Kurogane 承载。以 Cargo 默认路径 `target/debug/dshr.exe` 运行 Windows 桌面验收，覆盖空白 profile 首次打开、四个设置分类的浅色和深色样式及原版交互。用真实模型复验首轮提交反馈、流式正文、内部提示隐藏和工作区会话树和连续思考与工具调用的过程组。[D-04](../spec/0001-runtime-and-compatibility.md#d-04-桌面基础界面对齐)
 
+`M1.2`、`M1.3` · `in-progress` · 优先按 [D-06，S-0001 0.268-draft](../spec/0001-runtime-and-compatibility.md#d-06-原版-react-client-直渲-gpui) 试验原包 React 承载。先用审批 Client 验证自定义 renderer 的提交和事件，再接同一 GPUI 主窗口及真实 Rust 会话。审批同窗回归后继续接命令、引用、模型、权限、计划审阅和提问。保留 [D-05 原生适配试验](../spec/0001-runtime-and-compatibility.md#d-05-内置桌面-client-的原生承载) 的记录。
+
 ## M2 原生模块规范与大部分插件迁移
 
 交付原生模块规范 v1、Rust SDK、参考实现以及完成迁移和性能验收的插件清单。后端用 Rust，含界面的模块用 rok-ui。

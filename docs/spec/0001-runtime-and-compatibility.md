@@ -1,6 +1,6 @@
 # 运行时与 DSH 兼容规格草案
 
-`S-0001` · `0.266-draft` · `draft`
+`S-0001` · `0.268-draft` · `draft`
 
 适用于 M0 的 Rust Core 与 DSH 后端兼容，以及 M1 的桌面兼容。M2 将另立原生模块规格，沿用本文件中已经验证的能力与回归用例。[框架提案](../proposal/0001-framework-direction.md) · [M0 性能优先提案](../proposal/0004-m0-performance-first.md) · [里程碑计划](../plan/roadmap.md)
 
@@ -54,6 +54,10 @@ Windows D-02 的原包 UI 共用 GPUI 主窗口中的一个 Kurogane 浏览器�
 2026-12-06 复用同一份 Windows x64 Release MSI，对锁定版原包实测轨迹跳转、工作区审阅、回复及会话反馈提交、目标编辑、子智能体续接。前四项通过。原版侧栏可见子会话历史，发送续接消息仍失败。每次运行始终只有一个 Kurogane 子窗口和同一个页面。[0.2.2 安装版五项工作流实测](../progress/evidence/m1.3/windows-kurogane-workflows.json)
 
 Windows x64 随包构建 `dsh-v0.2.2-rc.5`。发布标签 commit 为 `9c2670d3bce5275e0d1610272958121af87787bb`，安装包实际记录的 `dshBuildCommit` 为 `3f85d888b1297107937d9bd5b853f7e733e179a4`。锁定运行清单记录 Desktop 默认 Host 的 205 条插件记录、77 个客户端启动入口、16 个可手动启用的随包 Bundle 以及其余目录项。DSHR 回归对照默认记录、客户端启动入口和 Bundle 目录。本表列出已有功能证据的条目，逐项交互仍按 D-02 验收。[随包包清单](../progress/evidence/m1.1/desktop-inventory.json) · [锁定运行清单](../progress/evidence/m1.1/windows-desktop-effective-plugins.json) · [D-02 用例](../progress/m1.md#m11m13--原生入口插件配置与重启)
+
+D-05 记录曾用有效预设的原包命令目录、权限选项和同会话文件引用服务验证原生适配。该实验的 Rust 桌面改动已回退，实施顺序按 D-06 调整。[首批实验记录](../progress/m1.md#m12m13--优先的原生-client-承载)
+
+D-06 首项在 GPUI 主窗口承载未修改的 `dsh-client-ui-approval@0.2.2-rc.5`。Windows 隔离 Rust 会话已覆盖允许、拒绝、待定请求 A→B→A、独立文件写入结果、CEF 模块及子进程采样。原生 Ctrl/Cmd 键仲裁、中文输入法和安装版样式逐屏对照继续核验。[同窗审批记录](../progress/m1.md#m12m13--原版审批借现有-gpui-窗口渲染)
 
 M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 Host 行为的 166 个组合入口按源码分为可直接运行 48、共用代理 70、需要专门适配 48。源码分类与实际运行验收分别记录。[逐项源码盘点](../progress/evidence/m1.1/windows-locked-host-source-audit.txt) · [多路复用实测](../progress/evidence/m1.2/windows-ipc-multiplex.json)
 
@@ -126,6 +130,20 @@ M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 
 | `@deepseek-ai/dsh-client-ui-reference`、`@deepseek-ai/dsh-client-ui-input-trigger`、`@deepseek-ai/dsh-file-reference-local`、`@deepseek-ai/dsh-session-reference` | `部分可用`。Rust 和兼容 Host 共用本地会话候选的排序。原包远程接口为绑定会话读取 Rust 会话目录，并在当前工作目录运行原包文件搜索。候选接口保留原版认证和参数校验。模型调用前用原包解析链接、读取 Rust 会话可见快照、裁剪和生成引用上下文。v4 保存可读用户消息及同一步的快照。已验证拒绝错误会话、自引用、来源缺失和数量超限。 | `部分可用`。GPUI 支持文件候选键盘导航、目录展开和面包屑。「子智能体」及「对话」候选接入同一菜单。选中的引用以带图标的整体显示，方向键跨越整个引用，退格或 Delete 可整项删除。切回会话恢复未发送的引用。原版兼容窗口已验证跨工作区会话选择、目录展开、文件选择、发送及原包启停。子智能体的真实窗口选择和原生界面启停继续验收。 | [Windows 文件引用](../progress/evidence/m1.3/windows-desktop-file-references.json) · [Windows 会话引用](../progress/evidence/m1.3/windows-desktop-session-references.json) · [Windows 草稿引用](../progress/evidence/m1.3/windows-desktop-composer-references.json) · [原版输入框引用](../progress/evidence/m1.3/windows-desktop-original-references.json) |
 | `@deepseek-ai/dsh-message-quotes` | `部分可用`。同会话兼容窗口沿用原包选择动作和草稿控件。Rust 按普通用户文本接纳原包生成的显式 Markdown 引文。 | `部分可用`。原版窗口可拖选、引用、移除和发送。GPUI 在已发送消息及重开历史中显示字面引文，并沿用原包配置的启停状态。 | [Windows 消息文本引用](../progress/evidence/m1.3/windows-desktop-message-quotes.json) |
 | `@deepseek-ai/dsh-client-ui-chat` 的消息操作 | `经适配运行`。按已提交的用户消息和助手文本块提供复制内容。按目标回复所属的 `turn/end` 序号分叉。 | `部分可用`。GPUI 在用户消息和回合最终回复下提供复制，完成后显示勾号。从旧回复创建分支会在同一工作区打开该分支。 | [Windows 消息复制和分支](../progress/evidence/m1.2/windows-desktop-message-actions.json) |
+
+### D-06 原版 React Client 直渲 GPUI
+
+优先使用锁定版随包 Client 的原始发布包及 React 组件。宿主在现有 GPUI 主窗口中承载 Slot 子树并回传输入，沿用当前 Desktop profile、会话身份及 Host 接口。内置原生渲染路径的验收要求为 CEF 模块、浏览器和相关子进程数均为零。第三方 Web 界面沿用 D-02 的按需同窗浏览器。
+
+首项端到端验收使用真实 Rust 工具审批请求。原包 Client 在当前会话输入区渲染，并将确认或拒绝回传给同一请求。覆盖键盘、IME、拒绝、取消、切换会话与停用。随后逐项对照命令、引用、模型、权限、计划审阅和提问的原版状态、交互及日志结果。记录样式、焦点和原生输入验证。[P-0007](../proposal/0007-original-react-in-gpui.md)
+
+### D-05 内置桌面 Client 的原生承载
+
+保留该原生适配实验及已有结果。实施优先级按 [D-06](#d-06-原版-react-client-直渲-gpui) 调整。
+
+参照锁定版 `dsh-v0.2.2-rc.5`。斜杠菜单读取当前会话预设的有效命令目录，保留既有内置命令的提交方式。目录中暂未适配的命令应显示原因。会话切换、插件启停和预设变更使用对应目录。附件仍可从原生输入区选择。引用、模型与权限选择、审批、计划审阅及提问的原生入口按 Client 装配，沿用同一会话状态和已有安全约束。
+
+逐项验证无 CEF 时的目录、键盘与选中操作，启停后可见状态和重启恢复，以及会话切换后动作归属。对照原包交互和 v4 日志验证实际提交。现有 Web 兼容入口按 D-02 验收。[P-0006](../proposal/0006-native-desktop-client-ownership.md)
 
 ### D-04 桌面基础界面对齐
 
