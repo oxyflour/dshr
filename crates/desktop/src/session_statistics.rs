@@ -1,22 +1,32 @@
-use dshr_agent_core::{SessionStatsTotals, SessionTokenTotals};
-use gpui::{Context, Div, FontWeight, div, prelude::*};
-use rok_ui::prelude::{ActiveTheme, Button, Dialog};
+use dshr_agent_core::{SessionContextUsage, SessionStatsTotals, SessionTokenTotals};
+use gpui::{
+    Context, Div, ElementId, FontWeight, Hsla, PathBuilder, canvas, div, point, prelude::*, px,
+    relative,
+};
+use rok_ui::prelude::{ActiveTheme, Button, Icon, IconName, Popover, Side};
 
 use super::Conversation;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum StatisticsPanel {
     Activity,
     Tokens,
+    Context,
 }
 
 impl Conversation {
-    pub(super) fn statistics_dock(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let scope = self.selected_scope()?;
+    pub(super) fn statistics_dock(&self, blank: bool, cx: &Context<Self>) -> Div {
+        let mut readings = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_center()
+            .gap_2()
+            .px_1()
+            .when(!blank, |row| row.min_h(px(22.)));
         let stats = self.messages.stats.totals;
         let usage = self.messages.stats.tokens;
         let compact = self.ui_preferences.compact_performance_usage;
-        let mut readings = div().flex().flex_wrap().items_center().gap_2().px_1();
         let colors = cx.theme().colors.clone();
         let speed = output_speed(stats);
         let activity = if compact {
@@ -35,92 +45,268 @@ impl Conversation {
         } else {
             None
         };
-        if activity.is_none() && usage_label.is_none() {
-            return None;
-        }
-        for (panel, id, label, clickable) in [
+
+        for (panel, id, icon, label, title, total, rows) in [
             (
                 StatisticsPanel::Activity,
                 "session-performance",
+                IconName::Calendar,
                 activity,
-                stats.llm_ms > 0
-                    || stats.tool_ms > 0
-                    || stats.ttft_steps > 0
-                    || stats.decode_ms > 0,
+                "会话统计",
+                counts(stats),
+                activity_rows(stats),
             ),
             (
                 StatisticsPanel::Tokens,
                 "session-token-usage",
+                IconName::FileText,
                 usage_label,
-                total > 0,
+                "Token 用量",
+                exact_tokens(total),
+                usage_rows(usage),
             ),
         ] {
             let Some(label) = label else { continue };
-            if compact || !clickable {
+            if compact || rows.is_empty() {
                 readings = readings.child(
                     div()
-                        .px_2()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .px_1()
                         .text_xs()
                         .text_color(colors.muted_foreground)
+                        .child(Icon::new(icon).size(px(12.)).color(colors.muted_foreground))
                         .child(label),
                 );
             } else {
-                let scope = scope.clone();
-                readings = readings.child(Button::new(id).label(label).small().ghost().on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        if this.is_turn_scope(&scope) {
-                            this.statistics_panel = Some((scope.clone(), panel));
-                            cx.notify();
-                        }
-                    }),
+                let trigger = stat_button(id).label(label).icon(icon);
+                readings = readings.child(self.stat_popover(
+                    panel,
+                    id,
+                    trigger,
+                    stat_details(title, total, rows, cx),
+                    cx,
                 ));
             }
         }
-        Some(readings)
+
+        let model = self.current_model();
+        if let Some(context) = self
+            .messages
+            .stats
+            .context_usage_for(&model.provider, &model.model)
+        {
+            let fraction = (context.used as f64 / context.capacity as f64).min(1.) as f32;
+            let percent = format!("{}%", (fraction * 100.).round() as u32);
+            let trigger = stat_button("session-context-usage")
+                .tooltip(format!("上下文占用 {percent}"))
+                .child(context_ring(fraction, colors.muted_foreground))
+                .child(div().child(percent.clone()));
+            readings = readings.child(self.stat_popover(
+                StatisticsPanel::Context,
+                "session-context-usage",
+                trigger,
+                context_details(context, fraction, percent, cx),
+                cx,
+            ));
+        }
+        readings
     }
 
-    pub(super) fn statistics_dialog(&self, cx: &mut Context<Self>) -> Option<Dialog> {
-        let (scope, panel) = self.statistics_panel.as_ref()?;
-        if !self.is_turn_scope(scope) || self.ui_preferences.compact_performance_usage {
-            return None;
-        }
-        let stats = self.messages.stats.totals;
-        let tokens = self.messages.stats.tokens;
-        let (title, total, rows) = match panel {
-            StatisticsPanel::Activity => ("会话统计", counts(stats), activity_rows(stats)),
-            StatisticsPanel::Tokens => (
-                "Token 用量",
-                exact_tokens(token_total(tokens)),
-                usage_rows(tokens),
-            ),
-        };
-        let muted = cx.theme().colors.muted_foreground;
-        Some(
-            Dialog::new("session-statistics")
-                .open(true)
-                .title(title)
+    fn stat_popover(
+        &self,
+        panel: StatisticsPanel,
+        id: &'static str,
+        trigger: Button,
+        detail: Div,
+        cx: &Context<Self>,
+    ) -> Popover {
+        let open = self
+            .statistics_panel
+            .as_ref()
+            .is_some_and(|(scope, active)| *active == panel && self.is_turn_scope(scope));
+        let scope = self.selected_scope();
+        Popover::new((ElementId::from("statistics"), id))
+            .side(Side::Top)
+            .open(open)
+            .on_open_change(cx.listener(move |this, open: &bool, _, cx| {
+                if *open {
+                    this.statistics_panel = scope
+                        .clone()
+                        .filter(|scope| this.is_turn_scope(scope))
+                        .map(|scope| (scope, panel));
+                } else if this
+                    .statistics_panel
+                    .as_ref()
+                    .is_some_and(|(_, active)| *active == panel)
+                {
+                    this.statistics_panel = None;
+                }
+                cx.notify();
+            }))
+            .w(px(286.))
+            .p_3()
+            .trigger(trigger)
+            .child(detail)
+    }
+}
+
+fn stat_button(id: &'static str) -> Button {
+    Button::new(id)
+        .ghost()
+        .small()
+        .h(px(22.))
+        .gap_1()
+        .px_1()
+        .text_xs()
+        .rounded_md()
+}
+
+fn stat_details(
+    title: &'static str,
+    total: String,
+    rows: Vec<(&'static str, String)>,
+    cx: &Context<Conversation>,
+) -> Div {
+    let muted = cx.theme().colors.muted_foreground;
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .text_sm()
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .items_center()
+                .gap_2()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title)
+                .child(total),
+        )
+        .children(rows.into_iter().map(|(label, value)| {
+            div()
+                .flex()
+                .justify_between()
+                .gap_2()
+                .child(div().text_color(muted).child(label))
+                .child(value)
+        }))
+}
+
+fn context_details(
+    context: SessionContextUsage,
+    fraction: f32,
+    percent: String,
+    cx: &Context<Conversation>,
+) -> Div {
+    let colors = &cx.theme().colors;
+    let total = context
+        .system
+        .saturating_add(context.tools)
+        .saturating_add(context.messages);
+    let parts = [
+        ("系统提示词", context.system, colors.primary),
+        ("工具定义", context.tools, colors.secondary_foreground),
+        ("消息", context.messages, colors.muted_foreground),
+    ];
+    let bar = div()
+        .w_full()
+        .h(px(6.))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(colors.muted)
+        .child(
+            div()
+                .flex()
+                .w(relative(fraction))
+                .h_full()
+                .when(total == 0, |bar| bar.bg(colors.primary))
+                .when(total > 0, |bar| {
+                    bar.children(parts.iter().filter(|(_, tokens, _)| *tokens > 0).map(
+                        |(_, tokens, color)| {
+                            div()
+                                .w(relative((*tokens as f64 / total as f64) as f32))
+                                .h_full()
+                                .bg(*color)
+                        },
+                    ))
+                }),
+        );
+    let figures = format!(
+        "约 {} / {} tok",
+        abbreviated(context.used),
+        abbreviated(context.capacity)
+    );
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .text_sm()
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .items_center()
+                .gap_2()
                 .child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .text_sm()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(total))
-                        .children(rows.into_iter().map(|(label, value)| {
-                            div()
-                                .flex()
-                                .justify_between()
-                                .gap_4()
-                                .child(div().text_color(muted).child(label))
-                                .child(value)
-                        })),
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(format!("上下文占用 {percent}")),
                 )
-                .on_close(cx.listener(|this, _, _, cx| {
-                    this.statistics_panel = None;
-                    cx.notify();
-                })),
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child(figures),
+                ),
         )
-    }
+        .child(bar)
+        .children(parts.into_iter().filter(|(_, tokens, _)| *tokens > 0).map(
+            |(label, tokens, color)| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(div().size(px(6.)).rounded_full().bg(color))
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(colors.muted_foreground)
+                            .child(label),
+                    )
+                    .child(exact_tokens(tokens))
+            },
+        ))
+}
+
+fn context_ring(fraction: f32, ink: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let midpoint = bounds.center();
+            for (sweep, color) in [(1., ink.opacity(0.28)), (fraction, ink)] {
+                if sweep <= 0. {
+                    continue;
+                }
+                let mut path = PathBuilder::stroke(px(1.4));
+                for step in 0..=32 {
+                    let angle = std::f32::consts::TAU * (sweep * step as f32 / 32. - 0.25);
+                    let position = midpoint + point(px(5. * angle.cos()), px(5. * angle.sin()));
+                    if step == 0 {
+                        path.move_to(position);
+                    } else {
+                        path.line_to(position);
+                    }
+                }
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        },
+    )
+    .size(px(14.))
 }
 
 fn counts(stats: SessionStatsTotals) -> String {

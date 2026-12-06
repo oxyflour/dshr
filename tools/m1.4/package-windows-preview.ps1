@@ -242,9 +242,41 @@ $summary.Property(15) = 10
 
 $archive = Join-Path $output "dshr-desktop-preview-$Version-windows-x64.msi"
 [IO.File]::Copy($packagePath, $archive, $true)
+
+# Publish the packaged runtime at a predictable path after the full payload is ready.
+$outputRoot = (Resolve-Path -LiteralPath $output).Path
+$stageRoot = (Resolve-Path -LiteralPath $stage).Path
+if ((Split-Path -Parent $stageRoot) -ne $outputRoot) {
+    throw 'The staging directory must be directly inside the output directory.'
+}
+$preview = Join-Path $outputRoot 'current'
+$ready = Join-Path $stageRoot 'preview'
+$previous = Join-Path $stageRoot 'previous-preview'
+New-Item -ItemType Directory -Path (Join-Path $ready 'locales') -Force | Out-Null
+foreach ($relativePath in $payload.Values) {
+    Copy-Item -LiteralPath (Join-Path $stage $relativePath) -Destination (Join-Path $ready $relativePath)
+}
+if (Test-Path -LiteralPath $preview) {
+    $current = Get-Item -LiteralPath $preview -Force
+    if (!$current.PSIsContainer -or $current.FullName -ne $preview -or
+        ($current.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "The preview path must be a local directory: $preview"
+    }
+    [IO.Directory]::Move($current.FullName, $previous)
+}
+try {
+    [IO.Directory]::Move((Resolve-Path -LiteralPath $ready).Path, $preview)
+} catch {
+    if ((Test-Path -LiteralPath $previous) -and !(Test-Path -LiteralPath $preview)) {
+        [IO.Directory]::Move($previous, $preview)
+    }
+    throw
+}
+
 [pscustomobject]@{
     Archive = $archive
     SHA256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash
     ProductCode = $productCode
     Version = $Version
+    PreviewExecutable = Join-Path $preview $payload.CliExe
 }

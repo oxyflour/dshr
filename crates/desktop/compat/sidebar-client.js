@@ -1,15 +1,38 @@
 window.__ModuleLoader__.load({
   id: 'dshr-sidebar',
-  factory() {
+  factory(require) {
+    const { useEffect } = require('react');
     return {
       apply(ctx) {
-        if (globalThis.__DSHR_SHARED_DESKTOP__ === true) mountSharedClientRoutes(ctx);
+        if (globalThis.__DSHR_SHARED_DESKTOP__ === true) {
+          mountSharedClientRoutes(ctx);
+          // This embedded client implements desktop panels. Skip the web-only
+          // notice for its lifetime without saving an acknowledgement.
+          ctx.inject(['slots'], scope => scope.slots.inject('settings.onboarding', () =>
+            scope.slots.register({ name: 'settings.onboarding', id: 'welcome-notice', priority: -1, order: -100 },
+              function SkipWebPreview({ complete }) {
+                useEffect(() => { complete(); }, [complete]);
+                return null;
+              })));
+        }
         ctx.effect(() => {
           const style = document.createElement('style');
           style.textContent = `
             html, body { overflow: hidden; }
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]),
+            html[data-dshr-surface="settings"] #root:not([inert]),
+            html[data-dshr-surface="settings"] body:has([data-shortcut-modal="settings"]) #root,
             html[data-dshr-plugin-manager] #root { visibility: hidden; }
+            html[data-dshr-surface="settings"] [role="presentation"]:has(> [data-shortcut-modal="settings"]) {
+              padding: 0 !important;
+            }
+            html[data-dshr-surface="settings"] [data-shortcut-modal="settings"] {
+              width: 100% !important;
+              max-width: none !important;
+              height: 100% !important;
+              max-height: none !important;
+              border-radius: 0 !important;
+            }
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root div:has(> [data-shell-bottom]) { min-width: 1100px; }
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open],
             html[data-dshr-plugin-manager] #root [data-plugin-panel] {

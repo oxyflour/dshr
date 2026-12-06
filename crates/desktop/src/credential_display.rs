@@ -449,6 +449,18 @@ impl Conversation {
     }
 }
 
+pub(super) fn mask_text(text: &str) -> String {
+    let mut masked = String::new();
+    let mut cursor = 0;
+    for item in credential_matches(text) {
+        masked.push_str(&text[cursor..item.range.start]);
+        masked.push_str(&mask(&text[item.range.clone()], item.format));
+        cursor = item.range.end;
+    }
+    masked.push_str(&text[cursor..]);
+    masked
+}
+
 fn credential_matches(text: &str) -> Vec<Match> {
     let mut cursor = 0;
     let mut matches = Vec::new();

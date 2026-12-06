@@ -1,7 +1,7 @@
 use std::{
     fs::{self, OpenOptions, TryLockError},
     io::{self, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
@@ -9,6 +9,105 @@ use tempfile::NamedTempFile;
 
 const STATE_FILE: &str = "workspace-session-state.json";
 const SIDEBAR_FILE: &str = "sidebar-preferences.json";
+const FOLDERS_FILE: &str = "desktop-workspaces.json";
+
+#[derive(Default, Deserialize, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct WorkspaceFolders {
+    pub(super) selected: Option<PathBuf>,
+    pub(super) paths: Vec<PathBuf>,
+    expansion: Vec<(PathBuf, bool)>,
+}
+
+impl WorkspaceFolders {
+    pub(super) fn load(home: &Path) -> io::Result<Self> {
+        match fs::read(home.join(FOLDERS_FILE)) {
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(super) fn remember(&mut self, path: &Path) {
+        if !self.paths.iter().any(|entry| same_workspace(entry, path)) {
+            self.paths.push(path.to_owned());
+        }
+    }
+
+    pub(super) fn save_selection(
+        home: &Path,
+        previous: Option<&Path>,
+        workspace: &Path,
+    ) -> io::Result<Self> {
+        Self::update(home, |folders| {
+            if let Some(previous) = previous {
+                folders.remember(previous);
+                if folders.expanded(previous).is_none() {
+                    folders.set_expanded(previous, true);
+                }
+            }
+            folders.remember(workspace);
+            folders.selected = Some(workspace.to_owned());
+        })
+    }
+
+    pub(super) fn expanded(&self, path: &Path) -> Option<bool> {
+        self.expansion
+            .iter()
+            .find_map(|(entry, expanded)| same_workspace(entry, path).then_some(*expanded))
+    }
+
+    fn set_expanded(&mut self, path: &Path, expanded: bool) {
+        self.expansion
+            .retain(|(entry, _)| !same_workspace(entry, path));
+        self.expansion.push((path.to_owned(), expanded));
+    }
+
+    pub(super) fn save_expansion(home: &Path, path: &Path, expanded: bool) -> io::Result<Self> {
+        Self::update(home, |folders| folders.set_expanded(path, expanded))
+    }
+
+    fn update(home: &Path, update: impl FnOnce(&mut Self)) -> io::Result<Self> {
+        fs::create_dir_all(home)?;
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(home.join("desktop-workspaces.lock"))?;
+        lock.try_lock().map_err(|error| match error {
+            TryLockError::WouldBlock => {
+                io::Error::new(io::ErrorKind::WouldBlock, "工作区列表正在更新。")
+            }
+            TryLockError::Error(error) => error,
+        })?;
+        let mut folders = Self::load(home)?;
+        update(&mut folders);
+        let mut staged = NamedTempFile::new_in(home)?;
+        serde_json::to_writer(&mut staged, &folders)?;
+        writeln!(staged)?;
+        staged.as_file().sync_all()?;
+        staged
+            .persist(home.join(FOLDERS_FILE))
+            .map_err(|error| error.error)?;
+        Ok(folders)
+    }
+}
+
+pub(super) fn same_workspace(left: &Path, right: &Path) -> bool {
+    if left == right {
+        return true;
+    }
+    #[cfg(windows)]
+    if let (Ok(left), Ok(right)) = (
+        dshr_agent_core::win_file::unprefixed(left),
+        dshr_agent_core::win_file::unprefixed(right),
+    ) {
+        return dshr_agent_core::win_file::relative::relative(&left, &right)
+            .is_some_and(|rest| rest.as_os_str().is_empty());
+    }
+    false
+}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -170,6 +269,35 @@ impl WorkspaceState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn selecting_folders_persists_empty_workspaces_and_active_selection() -> io::Result<()> {
+        let home = tempfile::tempdir()?;
+        let alpha = home.path().join("Workspace Alpha");
+        let beta = home.path().join("Workspace Beta");
+        WorkspaceFolders::save_selection(home.path(), Some(&alpha), &beta)?;
+        WorkspaceFolders::save_expansion(home.path(), &beta, false)?;
+        WorkspaceFolders::save_selection(home.path(), Some(&beta), &alpha)?;
+        let reopened = WorkspaceFolders::load(home.path())?;
+        assert_eq!(reopened.expanded(&alpha), Some(true));
+        assert_eq!(reopened.expanded(&beta), Some(false));
+        assert_eq!(reopened.paths, [alpha.clone(), beta]);
+        assert_eq!(reopened.selected, Some(alpha));
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_workspaces_match_case_and_extended_path_aliases() {
+        assert!(same_workspace(
+            Path::new(r"C:\Projects\Alpha"),
+            Path::new(r"\\?\c:\projects\ALPHA")
+        ));
+        assert!(!same_workspace(
+            Path::new(r"C:\Projects\Alpha"),
+            Path::new(r"C:\Projects\Alpha\nested")
+        ));
+    }
 
     #[test]
     fn sidebar_archive_filter_reopens_without_changing_session_flags() -> io::Result<()> {

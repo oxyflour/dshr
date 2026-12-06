@@ -169,7 +169,9 @@ pub use session::{ChildSpawnScope, Session, SessionLocation};
 pub use session_import::{OfficialSession, OfficialSessions, SessionImport};
 pub use session_query::{QueryBackend, SessionQuery};
 pub use session_references::{rank_session_references, session_reference_mention};
-pub use session_stats::{SessionStats, SessionStatsEvent, SessionStatsTotals, SessionTokenTotals};
+pub use session_stats::{
+    SessionContextUsage, SessionStats, SessionStatsEvent, SessionStatsTotals, SessionTokenTotals,
+};
 pub use shell_cli::{DesktopJobActivity, DesktopJobCommand, DesktopJobWake, DesktopShellSessions};
 pub use titles::{DesktopTitleTasks, DesktopTitleUpdate, SessionTitles};
 pub use tool_result_spill::{SPILL_READ_HINT, retain_tool_text};

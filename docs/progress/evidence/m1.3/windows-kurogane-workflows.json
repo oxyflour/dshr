@@ -1,0 +1,167 @@
+{
+  "date": "2026-12-06",
+  "task": "M1.3",
+  "requirements": [
+    "D-01",
+    "D-02",
+    "D-03"
+  ],
+  "branch": "M1-v0",
+  "commit": "631866e",
+  "platform": "Windows x64 Release",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    },
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "appAsarSha256": "5EC8ACD9E72B93B6680C953C1BE44A729FD3A5170E472E8025690A1713D20F69"
+  },
+  "runtime": {
+    "kurogane": "0.0.6-beta.1",
+    "cef": "154.0.33",
+    "webview2BuildDependency": false
+  },
+  "release": {
+    "artifact": "target/m1-kurogane-accepted/dshr-desktop-preview-0.2.2-windows-x64.msi",
+    "version": "0.2.2",
+    "productCode": "{2609E109-05CC-873F-5775-DE0B60E574AA}",
+    "installerSha256": "2783124EB2CDE54A87F8CE128E47688D9A8435CB4CE859AA28EDBB84B38F7436",
+    "installedExeSha256": "B96469F527179B884831F5B7427E6DE0792148420365090F2FC51FE69FFABEAD",
+    "perUserInstall": true,
+    "uninstall": {
+      "exitCode": 0,
+      "fixtureDataRetained": true,
+      "removedProduct": "{2609E109-05CC-873F-5775-DE0B60E574AA}"
+    }
+  },
+  "method": "Actual Windows UI clicks on the MSI-registered GPUI executable and its embedded original Web Client. CEF target and DOM observations were read-only. Inputs were synthetic. Child inference used a local scripted model.",
+  "browser": {
+    "firstRun": {
+      "gpuiWindow": 3215540,
+      "browserWindow": 28578266,
+      "devToolsPage": "256C4BA7C1D2354FBCA05B5AA608050B",
+      "pageTimeOrigin": 1796487313659.3,
+      "browserCount": 1,
+      "pageCount": 1,
+      "webView2ProcessCount": 0
+    },
+    "secondRun": {
+      "gpuiWindow": 2756898,
+      "browserWindow": 854666,
+      "devToolsPage": "E9EF4B0B13BDEEFC56F74DA83B7FC4F8",
+      "pageTimeOrigin": 1796488023946.6,
+      "browserCount": 1,
+      "pageCount": 1,
+      "webView2ProcessCount": 0
+    },
+    "restartReason": "The synthetic fixture initially encoded an invalid goal creation in the paused phase. It was corrected to create then pause while the app was closed. The same MSI remained installed."
+  },
+  "trajectory": {
+    "result": "passed",
+    "session": "trajectory-workflow",
+    "turns": 18,
+    "startingScrollTop": 661.7142944335938,
+    "timelineJumpScrollTop": 244,
+    "jumpVisibleUserRows": [
+      "Trajectory isolated source 05",
+      "Trajectory isolated source 06",
+      "Trajectory isolated source 07",
+      "Trajectory isolated source 08",
+      "Trajectory isolated source 09",
+      "Trajectory isolated source 10",
+      "Trajectory isolated source 11",
+      "Trajectory isolated source 12",
+      "Trajectory isolated source 13",
+      "Trajectory isolated source 14"
+    ],
+    "oldTurnSearch": "Trajectory isolated source 02",
+    "returnedToNativeTurn": 18
+  },
+  "workspaceReview": {
+    "result": "passed",
+    "session": "subagent-visual-parent",
+    "turn": 1,
+    "files": [
+      "fixture-review.txt",
+      "second-review.txt"
+    ],
+    "viewModes": [
+      "split",
+      "unified"
+    ],
+    "lineWrap": true,
+    "inlinePreview": true,
+    "explorer": {
+      "title": "workspace - 文件资源管理器",
+      "parentFolder": "m1-workflows-installed",
+      "listedFile": "second-review.txt"
+    },
+    "externalEditorLaunch": "not tested"
+  },
+  "feedback": {
+    "result": "passed",
+    "session": "subagent-visual-parent",
+    "replyMessage": "visual-root-done",
+    "replyRating": "positive",
+    "category": "task-result",
+    "commits": [
+      {
+        "type": "feedback/message-put",
+        "seq": 17
+      },
+      {
+        "type": "feedback/record",
+        "seq": 18
+      }
+    ],
+    "acknowledgements": [
+      "Thanks for your feedback",
+      "Thanks for your feedback"
+    ],
+    "sessionFeedbackEntry": "Original Chat /feedback command suggestion",
+    "transport": "Loopback and local Rust journal"
+  },
+  "goalEdit": {
+    "result": "passed",
+    "session": "subagent-visual-parent",
+    "id": "goal-6546e6aa-a328-40ae-af20-dfac3b3e0c37",
+    "phase": "paused",
+    "previousRevision": 2,
+    "revision": 3,
+    "commitSeq": 20,
+    "objective": "Verify the installed workspace workflow.",
+    "visibleInNativeConversation": true
+  },
+  "childContinuation": {
+    "result": "failed",
+    "session": "visual-reader",
+    "parent": "subagent-visual-parent",
+    "error": "Rust Core 暂时无法接收子代理消息。 (subagent/delivery-unavailable)",
+    "millisecondsUntilFailure": 29987,
+    "priorHistoryVisible": true,
+    "submittedDraftRestored": true,
+    "childEventsBefore": 10,
+    "childEventsAfter": 10,
+    "otherChildEventsAppended": 0,
+    "parentContinuationEventsAppended": 0,
+    "scriptedReplyVisible": false,
+    "isolatedCoreDiagnostic": "The same corrected child history and local script completed with the Core diagnostic and an empty profile preset adapter. This does not exercise the installed shared Host."
+  },
+  "rawEvidence": "target/m1-workflows-installed"
+}

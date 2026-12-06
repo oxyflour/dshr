@@ -21,11 +21,12 @@ function mountSharedClientRoutes(ctx) {
       if (!detail) return;
       navigation = navigation.then(async () => {
         if (!alive) return;
-        const { page, sessionId, items } = detail;
+        const { page, sessionId, items, settingsRevision } = detail;
         const route = page === 'session' || page === 'sidebar'
           ? (sessionId ? 'session' : undefined)
           : ['settings', 'schedules'].includes(page) ? page : undefined;
-        if (mounted && (mounted.route !== route || mounted.id !== sessionId)) {
+        if (mounted && (mounted.route !== route || mounted.id !== sessionId
+          || mounted.settingsRevision !== settingsRevision)) {
           await mounted.fiber.dispose();
           mounted = undefined;
         }
@@ -36,9 +37,9 @@ function mountSharedClientRoutes(ctx) {
           const fiber = ctx.plugin({
             name: 'dshr-shared-client-page',
             inject: ['sessions', 'uiWorkspace'],
-            apply: scope => mountPage(scope, sessionId ?? null, route, true),
+            apply: scope => mountPage(scope, sessionId ?? null, route, true, settingsRevision),
           });
-          mounted = { route, id: sessionId, fiber };
+          mounted = { route, id: sessionId, settingsRevision, fiber };
           await fiber;
         } else if (resources.length) {
           globalThis.__DSHR_FILE_PREVIEWS__.push(...resources);
@@ -54,7 +55,7 @@ function mountSharedClientRoutes(ctx) {
   }, 'DSHR routes the shared Web Client');
 }
 
-function mountPage(ctx, sessionId, page, shared) {
+function mountPage(ctx, sessionId, page, shared, settingsRevision) {
   if (page === 'schedules') {
     ctx.inject(['layout', 'slots', 'remote'], scope => scope.effect(() => {
       const root = document.getElementById('root');
@@ -129,34 +130,110 @@ function mountPage(ctx, sessionId, page, shared) {
     if (page === 'settings') {
       ctx.inject(['slots'], (settingsCtx) => settingsCtx.effect(() => {
         const root = document.getElementById('root');
+        const selector = '[data-shortcut-modal="settings"]';
         let requested = false;
+        let presented = false;
+        let interacted = false;
+        let confirming;
         let shell;
+        let unsubscribeActiveSection;
+        const markActiveSection = () => {
+          const { open, activeId } = shell.getSnapshot();
+          const data = document.documentElement.dataset;
+          if (open && ['general', 'models', 'plugins', 'agent-presets'].includes(activeId)) {
+            data.dshrSettingsSection = activeId;
+          } else {
+            delete data.dshrSettingsSection;
+          }
+        };
+        const cancelConfirmation = () => {
+          if (confirming === undefined) return;
+          clearTimeout(confirming);
+          confirming = undefined;
+        };
         const open = () => {
+          const panel = document.querySelector(selector);
+          if (panel) {
+            if (shared && !presented && confirming === undefined && !root?.inert) {
+              // Let the shell settle its onboarding slots while the native
+              // child is hidden, when animation frames may be suspended.
+              confirming = setTimeout(() => {
+                confirming = undefined;
+                if (!panel.isConnected || root?.inert) {
+                  if (!panel.isConnected) requested = false;
+                  open();
+                  return;
+                }
+                presented = true;
+                window.kurogane?.invoke('dshr.sidebar.settings-ready', settingsRevision).catch(console.error);
+              }, 75);
+            }
+            return;
+          }
+          if (confirming !== undefined) {
+            cancelConfirmation();
+            requested = false;
+          }
           // First-run onboarding can close the settings shell when it appears.
           if (root?.inert) {
-            if (!document.querySelector('[data-shortcut-modal="settings"]')) requested = false;
+            requested = false;
+            presented = false;
             return;
+          }
+          if (presented && shared) {
+            presented = false;
+            if (interacted) {
+              if (document.documentElement.dataset.dshrSurface === 'settings') {
+                window.kurogane?.invoke('dshr.sidebar.settings-closed', settingsRevision).catch(console.error);
+              }
+              return;
+            }
+            // Host startup can replace the original modal after it first
+            // appears. Keep the native request open until the user acts.
+            requested = false;
           }
           if (requested) return;
           const settings = settingsCtx.slots.entries('sidebar.settings')[0]?.store;
-          const models = settingsCtx.slots.entries('settings.section').some(({ options }) => options.id === 'models');
-          if (!settings || !models) return;
+          const sections = settingsCtx.slots.entries('settings.section');
+          const section = shared && sections.some(({ options }) => options.id === 'general')
+            ? 'general' : 'models';
+          if (!settings || !sections.some(({ options }) => options.id === section)) return;
           requested = true;
-          shell = settings.create();
-          shell.actions.openSection('models');
+          const currentShell = settings.create();
+          if (currentShell !== shell) {
+            unsubscribeActiveSection?.();
+            shell = currentShell;
+            if (shared) unsubscribeActiveSection = shell.subscribe(markActiveSection);
+          }
+          shell.actions.openSection(section);
+          if (shared) markActiveSection();
         };
         const unsubscribeShell = settingsCtx.slots.subscribe('sidebar.settings', open);
         const unsubscribeSections = settingsCtx.slots.subscribe('settings.section', open);
         const observer = new MutationObserver(open);
-        if (root) observer.observe(root, { attributes: true, attributeFilter: ['inert'] });
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['inert'] });
+        const onInteraction = event => {
+          if (presented && (event.key === 'Escape' || event.target.closest?.(selector))) interacted = true;
+        };
+        if (shared) {
+          document.addEventListener('click', onInteraction, true);
+          document.addEventListener('keydown', onInteraction, true);
+        }
         open();
         return () => {
-          if (shared) shell?.actions.close();
+          cancelConfirmation();
           observer.disconnect();
+          if (shared) {
+            document.removeEventListener('click', onInteraction, true);
+            document.removeEventListener('keydown', onInteraction, true);
+            unsubscribeActiveSection?.();
+            delete document.documentElement.dataset.dshrSettingsSection;
+            shell?.actions.close();
+          }
           unsubscribeShell();
           unsubscribeSections();
         };
-      }, 'DSHR opens the Models settings'));
+      }, 'DSHR opens the original settings'));
       return;
     }
     ctx.inject(['pluginNavigation'], (pluginCtx) => pluginCtx.pluginNavigation.openList());

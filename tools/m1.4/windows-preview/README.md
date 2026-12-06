@@ -2,6 +2,8 @@
 
 双击 MSI 后从开始菜单打开 **DSHR Desktop Preview**。按当前 Windows 用户安装，默认程序目录是 `%LOCALAPPDATA%\Programs\DSHR`。双击 `dshr.exe` 或运行 `dshr --profile desktop` 也可打开桌面。Headless 和其他 CLI 命令从同一个 `dshr.exe` 运行。
 
+开发工作区统一从 `target/debug/dshr.exe` 双击启动。使用 `cargo build --locked -p dshr-desktop --bin dshr` 更新该文件，程序从同目录加载已准备的 CEF，沿用默认桌面数据目录。默认 Windows 打包另提供 MSI 与完整的试用运行目录。
+
 DSHR 的默认桌面数据目录是 `%LOCALAPPDATA%\DSHR`。从 Windows「已安装的应用」卸载会移除程序和开始菜单入口，保留会话和配置。覆盖安装使用版本号更高的安装包。
 
 ## 官方桌面插件

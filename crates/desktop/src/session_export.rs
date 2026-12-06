@@ -43,7 +43,7 @@ impl Conversation {
 
     pub(super) fn session_more_menu(&self, cx: &Context<Self>) -> Option<DropdownMenu> {
         let scope = self.selected_scope()?;
-        let mut menu = Menu::new().item(
+        let mut menu = self.session_list_actions(Menu::new(), cx).item(
             MenuItem::new("会话插件")
                 .icon(IconName::Sparkles)
                 .disabled(!self.can_open_session_plugins())

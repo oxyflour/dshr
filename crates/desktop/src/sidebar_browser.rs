@@ -19,8 +19,9 @@ use url::Url;
 use windows_sys::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, HWND_TOP, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SetWindowPos,
-        ShowWindow, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
+        CreateWindowExW, DestroyWindow, GWL_STYLE, GetWindowLongW, HWND_TOP, SW_HIDE, SW_SHOWNA,
+        SWP_NOACTIVATE, SetWindowLongW, SetWindowPos, ShowWindow, WS_CHILD, WS_CLIPCHILDREN,
+        WS_CLIPSIBLINGS,
     },
 };
 
@@ -42,6 +43,18 @@ impl BrowserParent {
         let RawWindowHandle::Win32(parent) = parent else {
             return Err(io::Error::other("侧栏需要 Win32 父窗口"));
         };
+        let parent = parent.hwnd.get() as HWND;
+        // SAFETY: GPUI owns this HWND on the current UI thread. Clip the
+        // parent swap chain around the visible embedded browser window.
+        let style = unsafe { GetWindowLongW(parent, GWL_STYLE) } as u32;
+        if style == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if style & WS_CLIPCHILDREN == 0
+            && unsafe { SetWindowLongW(parent, GWL_STYLE, (style | WS_CLIPCHILDREN) as i32) } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
         let class: Vec<_> = "STATIC\0".encode_utf16().collect();
         // SAFETY: GPUI owns the parent on this thread. The built-in STATIC
         // class gives us one clipping and visibility boundary for CEF.
@@ -55,7 +68,7 @@ impl BrowserParent {
                 0,
                 1,
                 1,
-                parent.hwnd.get() as HWND,
+                parent,
                 null_mut(),
                 null_mut(),
                 null_mut::<c_void>(),

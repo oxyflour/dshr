@@ -45,6 +45,8 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 `M1.3`、`M1.4` 按 S-0001 0.259-draft 将余下的独立插件窗口迁入已有 Kurogane 页面，迁移 Rust 会话桥接和自动化后移除 WebView2。使用锁定版 DSH `0.2.2-rc.5` 和 Release MSI 逐入口验证浏览器、Shell 接续、定时投递、配置恢复和内存。[同窗承载](../spec/0001-runtime-and-compatibility.md#m1-desktop-插件验证)
 
+`M1.2` · `in-progress` · 按 S-0001 0.266-draft 调整主界面、重命名和归档确认，并接通同窗通用、模型、内置插件与 Agent 预设。补齐合并式模型选择、输入区统计详情和上下文占用。依赖 `M1.3` 现有 Desktop profile 和 Kurogane 承载。以 Cargo 默认路径 `target/debug/dshr.exe` 运行 Windows 桌面验收，覆盖空白 profile 首次打开、四个设置分类的浅色和深色样式及原版交互。用真实模型复验首轮提交反馈、流式正文、内部提示隐藏和工作区会话树和连续思考与工具调用的过程组。[D-04](../spec/0001-runtime-and-compatibility.md#d-04-桌面基础界面对齐)
+
 ## M2 原生模块规范与大部分插件迁移
 
 交付原生模块规范 v1、Rust SDK、参考实现以及完成迁移和性能验收的插件清单。后端用 Rust，含界面的模块用 rok-ui。

@@ -14,7 +14,7 @@ agent-phase-timings = ["dshr-agent-core/agent-phase-timings"]
 
 [dependencies]
 gpui = "=0.2.2"
-rok-ui = { version = "=0.9.2", default-features = false, features = ["attachment", "button", "dialog", "dropdown-menu", "select", "textarea"] }
+rok-ui = { version = "=0.9.2", default-features = false, features = ["attachment", "button", "dialog", "dropdown-menu", "popover", "select", "textarea"] }
 
 [target.'cfg(windows)'.dependencies]
 async-channel = "=2.5.0"

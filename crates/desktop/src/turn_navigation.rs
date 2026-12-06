@@ -67,8 +67,10 @@ impl Conversation {
         let active = if self.follow_tail {
             Some(count - 1)
         } else {
-            self.messages
-                .turn_index_at(self.transcript.logical_scroll_top().item_ix)
+            self.messages.turn_index_at(
+                self.messages
+                    .source_index(self.transcript.logical_scroll_top().item_ix),
+            )
         };
         let busy = outline.active_turn();
         if self.turn_navigation.last_active != active {
@@ -166,7 +168,7 @@ impl Conversation {
         };
         self.follow_tail = false;
         self.transcript.scroll_to(ListOffset {
-            item_ix: row,
+            item_ix: self.messages.display_index(row),
             offset_in_item: px(0.),
         });
         cx.notify();

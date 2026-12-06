@@ -16,6 +16,10 @@
 
 优先复用已经约定的配置、profile 装配和插件注册机制。功能或架构获准实施时，新增配置入口仍须单独取得同意。收尾前对照本轮改动与基线，移除未经同意新增的配置入口及现行文档中的用法。
 
+## Windows 桌面开发构建
+
+使用 Cargo 默认目标目录构建并从 `target/debug/dshr.exe` 双击启动。更新该文件时运行 `cargo build --locked -p dshr-desktop --bin dshr`，保留同目录的锁定版 CEF 运行文件。验证通过后用这个路径交付当前开发构建。独立运行目录和 MSI 继续由 Windows 打包流程生成。
+
 ## 文档流转
 
 按 `docs/proposal/ → docs/spec/ → docs/plan/ → docs/progress/` 推进。保留各阶段文件，通过相对链接关联提案编号、规格条目与任务 ID。

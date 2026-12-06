@@ -19,13 +19,14 @@ use dshr_agent_core::{
     run_interactive_job_wake, run_interactive_schedule_wake, run_interactive_turn_with_preset,
 };
 use gpui::{
-    App, Context, Div, Entity, EntityInputHandler, ExternalPaths, FontWeight, KeyBinding,
-    ListAlignment, ListOffset, ListState, PathBuilder, PathPromptOptions, SharedString,
-    StyledImage, Subscription, Window, canvas, div, img, list, point, prelude::*, px,
+    App, Context, Div, Entity, EntityInputHandler, ExternalPaths, FocusHandle, FontWeight,
+    KeyBinding, ListAlignment, ListOffset, ListState, PathPromptOptions, SharedString, StyledImage,
+    Subscription, Window, div, img, list, prelude::*, px,
 };
 use rok_ui::components::input as input_actions;
 use rok_ui::prelude::{
-    ActiveTheme, AppRoot, Attachment, Button, Dialog, Icon, IconName, InputState, Select,
+    ActiveTheme, AppRoot, Attachment, Button, Dialog, DropdownMenu, Icon, IconName, InputState,
+    Menu, MenuItem, Select,
 };
 use serde_json::Value;
 
@@ -33,7 +34,9 @@ use crate::child_turns::{ChildTurns, allowed_tools};
 use crate::compatibility_journal::TurnJournal;
 use crate::compatibility_turns::{ActionReply, ActionResult, TurnAction, WorkspaceActivity};
 use crate::ui_preferences::UiPreferences;
-use crate::workspace_state::{ArchiveFilter, WorkspaceAction, WorkspaceState};
+use crate::workspace_state::{
+    ArchiveFilter, WorkspaceAction, WorkspaceFolders, WorkspaceState, same_workspace,
+};
 
 const SIDEBAR_WIDTH: f32 = 250.;
 const USER_BUBBLE_WIDTH: f32 = 0.78;
@@ -254,6 +257,7 @@ enum TurnUpdate {
     Command(Message),
     StepStarted,
     User(Message),
+    Submitted(Option<Message>),
     Inbox(Value),
     Approval(ApprovalPrompt),
     Finished(io::Result<TurnOutcome>, Option<SessionHistory>, bool),
@@ -415,6 +419,15 @@ impl MessageAttachment {
 }
 
 impl Message {
+    fn visible_user(message: &Value) -> Option<Self> {
+        match message["source"]["kind"].as_str()? {
+            "user" | "retry" | "tool-jobs" | "schedule" | "user-question-reply" => {
+                Self::from_wire(MessageRole::User, message)
+            }
+            _ => None,
+        }
+    }
+
     fn assistant(text: String) -> Self {
         Self {
             role: MessageRole::Assistant,
@@ -517,6 +530,7 @@ pub struct Conversation {
     session: io::Result<String>,
     sessions: Vec<SessionEntry>,
     workspace_state: WorkspaceState,
+    workspace_folders: WorkspaceFolders,
     archive_filter: ArchiveFilter,
     archive_notice: Option<TurnScope>,
     session_search: SessionSearch,
@@ -540,6 +554,7 @@ pub struct Conversation {
     model: Option<SessionModel>,
     model_catalog: Vec<dshr_agent_core::compat_model::DesktopModelGroup>,
     model_catalog_task: Option<gpui::Task<()>>,
+    model_picker: models::ModelPicker,
     agent_preset: Option<(String, String)>,
     agent_preset_locked: bool,
     preset_menu: crate::delegation_preferences::PresetMenu,
@@ -573,12 +588,14 @@ pub struct Conversation {
     turn_journal: Option<TurnJournal>,
     turn_completion: Option<async_channel::Receiver<()>>,
     approval: Option<ApprovalPrompt>,
+    approval_focus: FocusHandle,
     plugins: Option<SessionPlugins>,
     desktop_host: Option<crate::compatibility_host::Host>,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
     embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
     embedded_sidebar_fullscreen: bool,
     embedded_plugin_page: Option<PluginsPage>,
+    settings_focus: FocusHandle,
     child_turns: ChildTurns,
     background_turns: HashMap<TurnScope, BackgroundTurn>,
     background_results: HashMap<TurnScope, (TurnStatus, Option<String>)>,
@@ -621,7 +638,8 @@ impl Conversation {
     }
 
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let mut conversation = Self::with_location(data_home(), env::current_dir(), cx);
+        let mut conversation =
+            Self::with_location(data_home(), navigation::default_workspace(), cx);
         conversation.refresh_sessions(true, cx);
         conversation.refresh_model_catalog(cx);
         if let Ok(home) = &conversation.data_home {
@@ -647,7 +665,7 @@ impl Conversation {
         let composer = cx.new(|cx| {
             InputState::new(cx)
                 .with_multiline(true)
-                .with_placeholder("输入消息")
+                .with_placeholder("发消息或创建任务，/ 调用指令，@ 文件或对话")
         });
         let composer_changed = cx.observe(&composer, |this, _, cx| this.composer_changed(cx));
         let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
@@ -664,6 +682,15 @@ impl Conversation {
             &embedded_sidebar,
             |this, _, navigation: &crate::web_compat::sidebar::ScheduleNavigation, cx| {
                 this.navigate_schedule(navigation, cx);
+            },
+        )
+        .detach();
+        cx.subscribe(
+            &embedded_sidebar,
+            |this, _, _: &crate::web_compat::sidebar::SettingsClosed, cx| {
+                if this.embedded_plugin_page == Some(PluginsPage::Settings) {
+                    this.dismiss_plugin_panel(cx);
+                }
             },
         )
         .detach();
@@ -690,6 +717,7 @@ impl Conversation {
             session: new_id(),
             sessions: Vec::new(),
             workspace_state: WorkspaceState::default(),
+            workspace_folders: WorkspaceFolders::default(),
             archive_filter: ArchiveFilter::default(),
             archive_notice: None,
             session_search: SessionSearch::default(),
@@ -713,6 +741,7 @@ impl Conversation {
             model: None,
             model_catalog: Vec::new(),
             model_catalog_task: None,
+            model_picker: models::ModelPicker::new(cx),
             agent_preset: None,
             agent_preset_locked: false,
             preset_menu: Default::default(),
@@ -746,11 +775,13 @@ impl Conversation {
             turn_journal: None,
             turn_completion: None,
             approval: None,
+            approval_focus: cx.focus_handle(),
             plugins: None,
             embedded_sidebar,
             embedded_sidebar_tab: None,
             embedded_sidebar_fullscreen: false,
             embedded_plugin_page: None,
+            settings_focus: cx.focus_handle(),
             desktop_host: None,
             child_turns: ChildTurns::new(env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from))
                 .with_job_wakes(wakes)
@@ -830,7 +861,11 @@ impl Conversation {
     }
 
     fn new_session(&mut self, cx: &mut Context<Self>) {
-        self.new_session_in(None, cx);
+        if let Ok(workspace) = &self.workspace {
+            self.create_workspace_session(workspace.clone(), cx);
+        } else {
+            self.new_session_in(None, cx);
+        }
     }
 
     fn new_session_in(&mut self, workspace: Option<PathBuf>, cx: &mut Context<Self>) {
@@ -865,10 +900,11 @@ impl Conversation {
                 self.suspend_selected_turn(cx);
                 self.markdown_image_preview = None;
                 self.statistics_panel = None;
+                self.status = None;
                 self.save_composer_text(cx);
                 self.save_pending_question_drafts(cx);
                 if let Some(workspace) = workspace {
-                    self.workspace = Ok(workspace);
+                    self.activate_workspace(workspace);
                 }
                 self.session = Ok(id);
                 self.working_directory = None;
@@ -890,7 +926,6 @@ impl Conversation {
                 self.load_blank_session_presets(cx);
                 self.inherits_default_permission = true;
                 self.load_default_permission();
-                self.status = None;
                 self.restore_composer_text(cx);
             }
             Err(error) => self.status = Some(error.to_string()),
@@ -917,7 +952,7 @@ impl Conversation {
                 match selection {
                     Ok(Ok(Some(paths))) => {
                         if let Some(path) = paths.into_iter().next() {
-                            this.switch_workspace(path, cx);
+                            this.create_workspace_session(path, cx);
                         }
                     }
                     Ok(Err(error)) => this.status = Some(error.to_string()),
@@ -929,14 +964,41 @@ impl Conversation {
         .detach();
     }
 
-    fn workspace_picker(&self, editing: bool, cx: &mut Context<Self>) -> Button {
-        Button::new("choose-workspace")
-            .label("选择工作区")
+    fn workspace_picker(&self, editing: bool, cx: &mut Context<Self>) -> DropdownMenu {
+        let mut menu = Menu::new();
+        for path in self.workspace_paths() {
+            let selected = self
+                .workspace
+                .as_ref()
+                .is_ok_and(|current| same_workspace(current, &path));
+            menu = menu.item(
+                MenuItem::new(path.display().to_string())
+                    .checked(selected)
+                    .on_select(cx.listener(move |this, _, _, cx| {
+                        if !selected {
+                            this.create_workspace_session(path.clone(), cx);
+                        }
+                    })),
+            );
+        }
+        menu = menu.item(
+            MenuItem::new("添加工作区…").on_select(cx.listener(|this, _, _, cx| {
+                this.choose_workspace(cx);
+            })),
+        );
+        let trigger = Button::new("choose-workspace")
+            .label(self.workspace.as_ref().map_or_else(
+                |_| "选择工作区".to_owned(),
+                |workspace| folder_label(workspace),
+            ))
             .icon(IconName::Folder)
+            .tooltip("选择工作区")
             .ghost()
             .small()
-            .disabled(!editing)
-            .on_click(cx.listener(|this, _, _, cx| this.choose_workspace(cx)))
+            .disabled(!editing);
+        DropdownMenu::new("workspace-picker")
+            .trigger(trigger)
+            .menu(menu)
     }
 
     fn send(&mut self, accelerated: bool, cx: &mut Context<Self>) {
@@ -1103,7 +1165,7 @@ impl Conversation {
     }
 
     fn composer_submission_pending(&self) -> bool {
-        (!self.turn_started && self.initial_draft.is_some()) || self.queue.submission_pending()
+        self.initial_draft.is_some() || self.queue.submission_pending()
     }
 
     fn can_continue(&self) -> bool {
@@ -1588,11 +1650,22 @@ impl Conversation {
                                     ))
                                 }
                                 Some("user/message") => {
-                                    admitted |= request_id
-                                        .as_deref()
-                                        .is_none_or(|id| event["data"]["source"]["rpcId"] == id);
-                                    Message::from_wire(MessageRole::User, &event["data"])
-                                        .map(TurnUpdate::User)
+                                    let data = &event["data"];
+                                    let submitted = !admitted
+                                        && matches!(
+                                            data["source"]["kind"].as_str(),
+                                            Some("user" | "retry")
+                                        )
+                                        && request_id
+                                            .as_deref()
+                                            .is_none_or(|id| data["source"]["rpcId"] == id);
+                                    admitted |= submitted;
+                                    let visible = Message::visible_user(data);
+                                    if native && submitted {
+                                        Some(TurnUpdate::Submitted(visible))
+                                    } else {
+                                        visible.map(TurnUpdate::User)
+                                    }
                                 }
                                 Some("agent/inbox/spliced") => {
                                     if let Some(id) = &request_id
@@ -1871,6 +1944,12 @@ impl Conversation {
                 }
             }
             TurnUpdate::User(message) => self.append_message(message),
+            TurnUpdate::Submitted(message) => {
+                self.initial_draft = None;
+                if let Some(message) = message {
+                    self.append_message(message);
+                }
+            }
             TurnUpdate::Inbox(splice) => self.queue.apply(&splice),
             TurnUpdate::Approval(prompt) => {
                 if self
@@ -1949,7 +2028,8 @@ impl Conversation {
         self.update_transcript(change);
     }
 
-    fn update_transcript(&self, change: session_transcript::ReplaceRows) {
+    fn update_transcript(&mut self, change: session_transcript::ReplaceRows) {
+        let change = self.messages.update_layout(change);
         self.transcript.splice(change.range, change.count);
         if self.follow_tail {
             self.scroll_to_latest();
@@ -1973,7 +2053,8 @@ impl Conversation {
 
     fn reset_transcript(&mut self) {
         self.revealed_credentials.clear();
-        self.transcript.reset(self.messages.len());
+        self.messages.reset_layout();
+        self.transcript.reset(self.messages.display_len());
         self.turn_navigation = Default::default();
         self.follow_tail = true;
         self.scroll_to_latest();
@@ -1994,7 +2075,7 @@ impl Conversation {
         {
             let mut anchor = self.transcript.logical_scroll_top();
             anchor.offset_in_item = px(0.);
-            self.transcript.reset(self.messages.len());
+            self.transcript.reset(self.messages.display_len());
             if self.follow_tail {
                 self.scroll_to_latest();
             } else {
@@ -2059,7 +2140,7 @@ impl Conversation {
 
     fn scroll_to_latest(&self) {
         self.transcript.scroll_to(ListOffset {
-            item_ix: self.messages.len(),
+            item_ix: self.messages.display_len(),
             offset_in_item: px(0.),
         });
     }
@@ -2095,6 +2176,7 @@ impl Conversation {
         let prompt = self.approval.as_ref()?;
         let reject_id = prompt.id.clone();
         let allow_id = prompt.id.clone();
+        let keyboard_id = prompt.id.clone();
         let colors = cx.theme().colors.clone();
         Some(
             div()
@@ -2107,22 +2189,58 @@ impl Conversation {
                 .text_sm()
                 .child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("工具请求审批"),
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child("等待审批"),
                 )
-                .child(format!("{} · {}", prompt.tool, prompt.path.display()))
-                .child(prompt.mode)
-                .child(prompt.justification.clone())
-                .when_some(prompt.command.clone(), |panel, command| {
-                    panel.child(
-                        div()
-                            .id("approval-command")
-                            .overflow_y_scroll()
-                            .max_h(px(160.))
-                            .font_family("Consolas")
-                            .child(command),
-                    )
-                })
+                .child(
+                    div()
+                        .id("approval-details")
+                        .track_focus(&self.approval_focus)
+                        .tab_stop(true)
+                        .focus(|style| style.border_color(colors.ring))
+                        .rounded_sm()
+                        .border_1()
+                        .border_color(colors.muted)
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
+                            let modifiers = event.keystroke.modifiers;
+                            if event.is_held
+                                || modifiers.control
+                                || modifiers.shift
+                                || modifiers.alt
+                                || modifiers.platform
+                            {
+                                return;
+                            }
+                            let decision = match event.keystroke.key.as_str() {
+                                "enter" => ApprovalDecision::AllowOnce,
+                                "escape" => ApprovalDecision::Reject,
+                                _ => return,
+                            };
+                            cx.stop_propagation();
+                            this.decide_approval(&keyboard_id, decision, cx);
+                        }))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(format!("工具 {} 请求越权执行", prompt.tool)),
+                        )
+                        .child(format!("{} · {}", prompt.mode, prompt.path.display()))
+                        .child(prompt.justification.clone())
+                        .when_some(prompt.command.clone(), |panel, command| {
+                            panel.child(
+                                div()
+                                    .id("approval-command")
+                                    .overflow_y_scroll()
+                                    .max_h(px(160.))
+                                    .font_family("Consolas")
+                                    .child(command),
+                            )
+                        }),
+                )
                 .child(
                     div()
                         .flex()
@@ -2145,47 +2263,84 @@ impl Conversation {
         )
     }
 
-    fn sidebar(&mut self, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let search = self.session_search_sidebar(window, cx);
-        let searching = search.is_some();
-        let showing_search_results = self.session_search.has_query();
-        let colors = cx.theme().colors.clone();
+    fn workspace_group(
+        &self,
+        path: PathBuf,
+        entries: &[(&PathBuf, &String)],
+        cx: &mut Context<Self>,
+    ) -> Div {
         let navigating = self.can_change_selection();
-        let workspace = self.workspace.as_ref().ok();
-        let mut entries: Vec<_> = self
-            .sessions
-            .iter()
-            .map(|entry| (&entry.workspace, &entry.id))
-            .collect();
-        let visible: HashSet<_> = entries.iter().copied().collect();
-        entries.extend(
-            self.background_turns
-                .keys()
-                .filter_map(|(path, id)| (!visible.contains(&(path, id))).then_some((path, id))),
-        );
-        let mut visited = HashSet::new();
-        let workspaces = entries
-            .iter()
-            .copied()
-            .filter_map(|(path, id)| {
-                (Some(path) != workspace && visited.insert(path)).then(|| {
-                    let path = path.clone();
-                    Button::new(SharedString::from(format!("workspace-{id}")))
-                        .label(folder_label(&path))
-                        .icon(IconName::Folder)
-                        .tooltip(path.display().to_string())
-                        .small()
+        let colors = cx.theme().colors.clone();
+        let selected = self
+            .workspace
+            .as_ref()
+            .is_ok_and(|current| same_workspace(current, &path));
+        let expanded = self.workspace_expanded(&path);
+        let toggle_path = path.clone();
+        let create_path = path.clone();
+        let label = folder_label(&path);
+        let identity = path.display().to_string();
+        let header =
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(
+                    Button::new(SharedString::from(format!("workspace-{identity}")))
+                        .flex_1()
+                        .min_w_0()
+                        .justify_start()
                         .ghost()
+                        .small()
+                        .icon(if expanded {
+                            IconName::ChevronDown
+                        } else {
+                            IconName::ChevronRight
+                        })
+                        .tooltip(identity.clone())
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .min_w_0()
+                                .child(Icon::new(IconName::Folder).size(px(14.)).color(
+                                    if selected {
+                                        colors.primary
+                                    } else {
+                                        colors.muted_foreground
+                                    },
+                                ))
+                                .child(div().min_w_0().truncate().child(label)),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.set_workspace_expanded(&toggle_path, !expanded, cx);
+                        })),
+                )
+                .child(
+                    Button::new(SharedString::from(format!("workspace-new-{identity}")))
+                        .icon_only(IconName::Plus)
+                        .tooltip("在此工作区新建会话")
+                        .ghost()
+                        .small()
                         .disabled(!navigating)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.switch_workspace(path.clone(), cx)
-                        }))
-                })
-            })
-            .collect::<Vec<_>>();
+                            this.create_workspace_session(create_path.clone(), cx);
+                        })),
+                );
+        let group = div().flex().flex_col().gap_1().child(header);
+        if !expanded {
+            return group;
+        }
+        let provisional = selected
+            && self.archive_filter != ArchiveFilter::Only
+            && self
+                .session
+                .as_ref()
+                .is_ok_and(|current| !entries.iter().any(|(_, id)| *id == current));
         let (mut active_entries, archived_entries): (Vec<_>, Vec<_>) = entries
-            .into_iter()
-            .filter(|(path, _)| Some(*path) == workspace)
+            .iter()
+            .copied()
             .filter(|(_, id)| {
                 self.archive_filter
                     .includes(self.workspace_state.flags(id).archived)
@@ -2250,7 +2405,6 @@ impl Conversation {
                 self.workspace_open_row(scope, button, cx)
             })
             .collect::<Vec<_>>();
-        let empty = sessions.is_empty() && archived_entries.is_empty();
         let archived = archived_entries
             .into_iter()
             .map(|(path, id)| {
@@ -2291,6 +2445,67 @@ impl Conversation {
                     .child(restore)
             })
             .collect::<Vec<_>>();
+        group.child(
+            div()
+                .pl_4()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .when(provisional, |rows| {
+                    rows.child(
+                        div()
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .bg(colors.accent)
+                            .text_sm()
+                            .child("新会话"),
+                    )
+                })
+                .children(sessions)
+                .children(archived),
+        )
+    }
+
+    fn sidebar(&mut self, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let search = self.session_search_sidebar(window, cx);
+        let searching = search.is_some();
+        let showing_search_results = self.session_search.has_query();
+        let colors = cx.theme().colors.clone();
+        let navigating = self.can_change_selection();
+        let mut entries: Vec<_> = self
+            .sessions
+            .iter()
+            .map(|entry| (&entry.workspace, &entry.id))
+            .collect();
+        let visible: HashSet<_> = entries.iter().copied().collect();
+        entries.extend(
+            self.background_turns
+                .keys()
+                .filter_map(|(path, id)| (!visible.contains(&(path, id))).then_some((path, id))),
+        );
+        let workspaces = if showing_search_results {
+            Vec::new()
+        } else {
+            self.workspace_paths()
+                .into_iter()
+                .filter_map(|workspace| {
+                    let members = entries
+                        .iter()
+                        .copied()
+                        .filter(|(path, _)| same_workspace(path, &workspace))
+                        .collect::<Vec<_>>();
+                    if self.archive_filter == ArchiveFilter::Only
+                        && !members
+                            .iter()
+                            .any(|(_, id)| self.workspace_state.flags(id).archived)
+                    {
+                        return None;
+                    }
+                    Some(self.workspace_group(workspace, &members, cx))
+                })
+                .collect::<Vec<_>>()
+        };
         div()
             .w(px(SIDEBAR_WIDTH))
             .flex_shrink_0()
@@ -2311,9 +2526,11 @@ impl Conversation {
             )
             .child(
                 Button::new("new-session")
-                    .label("新建会话")
+                    .label("新会话")
                     .icon(IconName::Plus)
+                    .justify_center()
                     .secondary()
+                    .bg(colors.accent)
                     .disabled(!navigating)
                     .on_click(cx.listener(|this, _, _, cx| this.new_session(cx))),
             )
@@ -2323,6 +2540,7 @@ impl Conversation {
                     .icon(IconName::Sparkles)
                     .ghost()
                     .small()
+                    .justify_start()
                     .disabled(!editing)
                     .on_click(
                         cx.listener(|this, _, _, cx| this.open_plugins(PluginsPage::Manager, cx)),
@@ -2334,20 +2552,10 @@ impl Conversation {
                     .icon(IconName::Calendar)
                     .ghost()
                     .small()
+                    .justify_start()
                     .disabled(!navigating)
                     .on_click(
                         cx.listener(|this, _, _, cx| this.open_plugins(PluginsPage::Schedules, cx)),
-                    ),
-            )
-            .child(
-                Button::new("settings")
-                    .label("设置")
-                    .icon(IconName::Settings)
-                    .ghost()
-                    .small()
-                    .disabled(!editing)
-                    .on_click(
-                        cx.listener(|this, _, _, cx| this.open_plugins(PluginsPage::Settings, cx)),
                     ),
             )
             .child(
@@ -2361,40 +2569,37 @@ impl Conversation {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child("工作区"),
                     )
-                    .when(!searching, |header| {
-                        header.child(
-                            Button::new("search-sessions")
-                                .icon(IconName::Search)
-                                .tooltip("搜索会话（Ctrl+K）")
-                                .small()
-                                .ghost()
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.open_session_search(cx)),
-                                ),
-                        )
-                    }),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .when(!searching, |controls| {
+                                controls.child(
+                                    Button::new("search-sessions")
+                                        .icon_only(IconName::Search)
+                                        .tooltip("搜索会话（Ctrl+K）")
+                                        .small()
+                                        .ghost()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.open_session_search(cx)
+                                        })),
+                                )
+                            })
+                            .child(self.archive_filter_control(cx))
+                            .child(
+                                Button::new("add-workspace")
+                                    .icon_only(IconName::Plus)
+                                    .tooltip("添加工作区")
+                                    .small()
+                                    .ghost()
+                                    .disabled(!navigating)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.choose_workspace(cx)),
+                                    ),
+                            ),
+                    ),
             )
-            .child(
-                div().text_sm().text_color(colors.muted_foreground).child(
-                    self.workspace
-                        .as_ref()
-                        .map(|path| folder_label(path))
-                        .unwrap_or_else(|error| error.to_string()),
-                ),
-            )
-            .when(self.agent_preset_locked || self.is_archived(), |sidebar| {
-                sidebar.child(self.workspace_picker(navigating, cx))
-            })
-            .child(
-                Button::new("official-session-import")
-                    .label("导入官方会话")
-                    .icon(IconName::Inbox)
-                    .ghost()
-                    .small()
-                    .disabled(!editing)
-                    .on_click(cx.listener(|this, _, _, cx| this.select_official_data(cx))),
-            )
-            .child(self.archive_filter_control(cx))
             .children(self.archive_feedback(cx))
             .children(search)
             .when(!showing_search_results, |sidebar| {
@@ -2407,21 +2612,53 @@ impl Conversation {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .children(workspaces)
-                        .child(
-                            div()
-                                .mt_3()
-                                .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("会话"),
-                        )
-                        .children(sessions)
-                        .children(archived)
-                        .when(empty, |navigation| {
+                        .when(workspaces.is_empty(), |navigation| {
                             navigation.child(self.empty_session_list(cx))
-                        }),
+                        })
+                        .children(workspaces),
                 )
             })
+            .child(
+                div().mt_auto().child(
+                    DropdownMenu::new("sidebar-more")
+                        .side(rok_ui::prelude::Side::Top)
+                        .trigger(
+                            Button::new("sidebar-more-actions")
+                                .label("更多")
+                                .icon(IconName::Ellipsis)
+                                .ghost()
+                                .small()
+                                .justify_start(),
+                        )
+                        .menu(
+                            Menu::new()
+                                .item(
+                                    MenuItem::new("设置")
+                                        .icon(IconName::Settings)
+                                        .disabled(!navigating)
+                                        .on_select(cx.listener(|this, _, window, cx| {
+                                            this.open_plugins(PluginsPage::Settings, cx);
+                                            if this.embedded_plugin_page
+                                                == Some(PluginsPage::Settings)
+                                            {
+                                                let focus = this.settings_focus.clone();
+                                                window.on_next_frame(move |window, _| {
+                                                    window.focus(&focus)
+                                                });
+                                            }
+                                        })),
+                                )
+                                .item(
+                                    MenuItem::new("导入官方会话")
+                                        .icon(IconName::Inbox)
+                                        .disabled(!editing)
+                                        .on_select(cx.listener(|this, _, _, cx| {
+                                            this.select_official_data(cx);
+                                        })),
+                                ),
+                        ),
+                ),
+            )
     }
 }
 
@@ -2457,6 +2694,9 @@ fn folder_label(path: &Path) -> String {
 
 impl Render for Conversation {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let occluded = self.title_editor.is_some() || self.archive_confirm.is_some();
+        self.embedded_sidebar
+            .update(cx, |view, _| view.set_occluded(occluded));
         if !self.retry_tick_pending && self.messages.retry_countdown_active() {
             self.retry_tick_pending = true;
             let timer = cx.background_executor().timer(Duration::from_millis(250));
@@ -2473,6 +2713,7 @@ impl Render for Conversation {
         let running = self.cancellation.is_some();
         let editing = self.can_navigate();
         let archived = self.is_archived();
+        let blank = !archived && !self.agent_preset_locked && !running && self.messages.len() == 0;
         let composing_enabled = !archived
             && !self.closing
             && !self.choosing_workspace
@@ -2523,32 +2764,13 @@ impl Render for Conversation {
         } else {
             let button = Button::new(primary.button_id());
             let button = if primary == ComposerPrimary::Continue {
-                let color = cx.theme().colors.primary_foreground;
-                button.child(
-                    canvas(
-                        |_, _, _| (),
-                        move |bounds, (), window, _| {
-                            let mut triangle = PathBuilder::fill();
-                            triangle.move_to(point(bounds.left(), bounds.top()));
-                            triangle.line_to(point(bounds.right(), bounds.center().y));
-                            triangle.line_to(point(bounds.left(), bounds.bottom()));
-                            triangle.close();
-                            if let Ok(path) = triangle.build() {
-                                window.paint_path(path, color);
-                            }
-                        },
-                    )
-                    .w(px(9.))
-                    .h(px(11.)),
-                )
+                button.label("继续生成").px_3()
             } else {
-                button.icon_only(IconName::ArrowUp)
+                button.icon_only(IconName::ArrowUp).w(px(34.)).p_0()
             };
             button
                 .tooltip(primary.tooltip())
-                .w(px(34.))
                 .h(px(34.))
-                .p_0()
                 .rounded_full()
                 .disabled(!can_send && primary != ComposerPrimary::Continue)
                 .loading(primary == ComposerPrimary::Sending)
@@ -2581,6 +2803,19 @@ impl Render for Conversation {
         let transcript = list(self.transcript.clone(), move |index, window, cx| {
             let colors = &cx.theme().colors;
             let messages = &entity.read(cx).messages;
+            let index = match messages.display_row(index) {
+                Some(session_transcript::DisplayRow::Content(index)) => *index,
+                Some(session_transcript::DisplayRow::Process(range)) => {
+                    return messages.render_process(
+                        range,
+                        &entity,
+                        image_home.as_deref(),
+                        message_font_size,
+                        cx,
+                    );
+                }
+                None => return div().into_any_element(),
+            };
             let Some(row) = messages.get(index) else {
                 return div().into_any_element();
             };
@@ -2740,6 +2975,24 @@ impl Render for Conversation {
         .max_w(px(780.))
         .mx_auto()
         .pt_4();
+        let pending = self
+            .initial_draft
+            .as_ref()
+            .map(|draft| draft.preview(mask_credentials));
+        let activity = if stopping {
+            Some("正在停止…")
+        } else if pending.is_some() {
+            Some("正在提交…")
+        } else if running
+            && (!self.turn_started || !self.messages.has_current_turn_output())
+            && self.approval.is_none()
+            && self.plan_review.is_none()
+            && self.questions.is_empty()
+        {
+            Some("等待模型回复…")
+        } else {
+            None
+        };
         let transcript = div()
             .relative()
             .min_h_0()
@@ -2752,7 +3005,36 @@ impl Render for Conversation {
                     .flex_1()
                     .flex()
                     .flex_col()
-                    .child(transcript),
+                    .child(transcript)
+                    .children(activity.map(|activity| {
+                        div()
+                            .w_full()
+                            .max_w(px(780.))
+                            .mx_auto()
+                            .px(px(TRANSCRIPT_ROW_PADDING))
+                            .py_2()
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .children(pending.filter(|text| !text.is_empty()).map(|text| {
+                                div().flex().justify_end().child(
+                                    div()
+                                        .max_w(gpui::relative(USER_BUBBLE_WIDTH))
+                                        .rounded_lg()
+                                        .bg(colors.secondary)
+                                        .text_color(colors.secondary_foreground)
+                                        .px(px(USER_BUBBLE_PADDING))
+                                        .py_2()
+                                        .child(text),
+                                )
+                            }))
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(colors.muted_foreground)
+                                    .child(activity),
+                            )
+                    })),
             )
             .children(self.turn_rail(cx))
             .children(self.latest_turn_control(cx));
@@ -2760,12 +3042,98 @@ impl Render for Conversation {
         let slash_menu = self.render_slash_menu(composer_focused, cx);
         let reference_menu = self.render_reference_menu(composer_focused, cx);
         let suggestion_active = slash_menu.is_some() || reference_menu.is_some();
+        let composer_input =
+            div()
+                .key_context(if suggestion_active {
+                    "DshrComposer DshrSlashMenu"
+                } else {
+                    "DshrComposer"
+                })
+                .on_action(cx.listener(|this, _: &PreviousSlashOption, window, cx| {
+                    this.slash_key(session_commands::SlashKey::Previous, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &NextSlashOption, window, cx| {
+                    this.slash_key(session_commands::SlashKey::Next, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &AcceptSlashOption, window, cx| {
+                    this.slash_key(session_commands::SlashKey::Accept, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &DismissSlashOptions, window, cx| {
+                    this.slash_key(session_commands::SlashKey::Dismiss, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &SubmitMessage, window, cx| {
+                    this.submit_key(false, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &AcceleratedSubmit, window, cx| {
+                    this.submit_key(true, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &InsertNewline, window, cx| {
+                    this.composer.update(cx, |input, cx| {
+                        if input.marked_text_range(window, cx).is_none() {
+                            input.replace_text_in_range(None, "\n", window, cx);
+                        }
+                    });
+                }))
+                .on_action(cx.listener(|this, _: &PasteWithAttachments, window, cx| {
+                    this.paste_with_attachments(window, cx);
+                }))
+                .capture_action(
+                    cx.listener(|this, _: &input_actions::MoveLeft, window, cx| {
+                        this.edit_reference(
+                            composer_references::ReferenceEdit::Move { forward: false },
+                            window,
+                            cx,
+                        );
+                    }),
+                )
+                .capture_action(
+                    cx.listener(|this, _: &input_actions::MoveRight, window, cx| {
+                        this.edit_reference(
+                            composer_references::ReferenceEdit::Move { forward: true },
+                            window,
+                            cx,
+                        );
+                    }),
+                )
+                .capture_action(cx.listener(
+                    |this, _: &input_actions::DeleteBackward, window, cx| {
+                        this.edit_reference(
+                            composer_references::ReferenceEdit::Delete { forward: false },
+                            window,
+                            cx,
+                        );
+                    },
+                ))
+                .capture_action(cx.listener(
+                    |this, _: &input_actions::DeleteForward, window, cx| {
+                        this.edit_reference(
+                            composer_references::ReferenceEdit::Delete { forward: true },
+                            window,
+                            cx,
+                        );
+                    },
+                ))
+                .capture_action(cx.listener(|this, _: &input_actions::Copy, window, cx| {
+                    this.edit_reference(
+                        composer_references::ReferenceEdit::Copy { cut: false },
+                        window,
+                        cx,
+                    );
+                }))
+                .capture_action(cx.listener(|this, _: &input_actions::Cut, window, cx| {
+                    this.edit_reference(
+                        composer_references::ReferenceEdit::Copy { cut: true },
+                        window,
+                        cx,
+                    );
+                }))
+                .child(self.composer_field(composing_enabled, cx));
         let composer = div()
             .w_full()
             .max_w(px(780.))
             .mx_auto()
             .px_5()
-            .pb_5()
+            .when(!blank, |composer| composer.pb_5())
             .flex()
             .flex_col()
             .gap_2()
@@ -2802,7 +3170,6 @@ impl Render for Conversation {
                 },
             )
             .children(self.approval_panel(cx))
-            .children(self.archive_confirmation(cx))
             .children(self.goal_dock(cx))
             .children(self.todo_dock(cx))
             .children(self.plan_review_panel(cx))
@@ -2812,89 +3179,6 @@ impl Render for Conversation {
             .children(reference_menu)
             .child(
                 div()
-                    .key_context(if suggestion_active {
-                        "DshrComposer DshrSlashMenu"
-                    } else {
-                        "DshrComposer"
-                    })
-                    .on_action(cx.listener(|this, _: &PreviousSlashOption, window, cx| {
-                        this.slash_key(session_commands::SlashKey::Previous, window, cx)
-                    }))
-                    .on_action(cx.listener(|this, _: &NextSlashOption, window, cx| {
-                        this.slash_key(session_commands::SlashKey::Next, window, cx)
-                    }))
-                    .on_action(cx.listener(|this, _: &AcceptSlashOption, window, cx| {
-                        this.slash_key(session_commands::SlashKey::Accept, window, cx)
-                    }))
-                    .on_action(cx.listener(|this, _: &DismissSlashOptions, window, cx| {
-                        this.slash_key(session_commands::SlashKey::Dismiss, window, cx)
-                    }))
-                    .on_action(cx.listener(|this, _: &SubmitMessage, window, cx| {
-                        this.submit_key(false, window, cx)
-                    }))
-                    .on_action(cx.listener(|this, _: &AcceleratedSubmit, window, cx| {
-                        this.submit_key(true, window, cx)
-                    }))
-                    .on_action(cx.listener(|this, _: &InsertNewline, window, cx| {
-                        this.composer.update(cx, |input, cx| {
-                            if input.marked_text_range(window, cx).is_none() {
-                                input.replace_text_in_range(None, "\n", window, cx);
-                            }
-                        });
-                    }))
-                    .on_action(cx.listener(|this, _: &PasteWithAttachments, window, cx| {
-                        this.paste_with_attachments(window, cx);
-                    }))
-                    .capture_action(
-                        cx.listener(|this, _: &input_actions::MoveLeft, window, cx| {
-                            this.edit_reference(
-                                composer_references::ReferenceEdit::Move { forward: false },
-                                window,
-                                cx,
-                            );
-                        }),
-                    )
-                    .capture_action(cx.listener(
-                        |this, _: &input_actions::MoveRight, window, cx| {
-                            this.edit_reference(
-                                composer_references::ReferenceEdit::Move { forward: true },
-                                window,
-                                cx,
-                            );
-                        },
-                    ))
-                    .capture_action(cx.listener(
-                        |this, _: &input_actions::DeleteBackward, window, cx| {
-                            this.edit_reference(
-                                composer_references::ReferenceEdit::Delete { forward: false },
-                                window,
-                                cx,
-                            );
-                        },
-                    ))
-                    .capture_action(cx.listener(
-                        |this, _: &input_actions::DeleteForward, window, cx| {
-                            this.edit_reference(
-                                composer_references::ReferenceEdit::Delete { forward: true },
-                                window,
-                                cx,
-                            );
-                        },
-                    ))
-                    .capture_action(cx.listener(|this, _: &input_actions::Copy, window, cx| {
-                        this.edit_reference(
-                            composer_references::ReferenceEdit::Copy { cut: false },
-                            window,
-                            cx,
-                        );
-                    }))
-                    .capture_action(cx.listener(|this, _: &input_actions::Cut, window, cx| {
-                        this.edit_reference(
-                            composer_references::ReferenceEdit::Copy { cut: true },
-                            window,
-                            cx,
-                        );
-                    }))
                     .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
                         this.drop_attachments(files.paths(), cx);
                     }))
@@ -2911,7 +3195,7 @@ impl Render for Conversation {
                     .flex_col()
                     .gap_1()
                     .children(self.attachment_rail(cx))
-                    .child(self.composer_field(composing_enabled, cx))
+                    .child(composer_input)
                     .child(
                         div()
                             .flex()
@@ -2946,14 +3230,13 @@ impl Render for Conversation {
                                     .items_center()
                                     .flex_wrap()
                                     .gap_2()
-                                    .child(self.model_select(editing, cx))
-                                    .child(self.reasoning_select(editing, cx))
+                                    .child(self.model_picker_control(editing, cx))
                                     .children(interrupt)
                                     .child(primary_button),
                             ),
                     ),
             )
-            .children(self.statistics_dock(cx));
+            .child(self.statistics_dock(blank, cx));
 
         let image_preview = self
             .markdown_image_preview
@@ -2977,7 +3260,8 @@ impl Render for Conversation {
             });
         AppRoot::new()
             .children(image_preview)
-            .children(self.statistics_dialog(cx))
+            .children(self.rename_dialog(window, cx))
+            .children(self.archive_confirmation(cx))
             .child(
                 div()
                     .key_context("DshrConversation")
@@ -2999,12 +3283,15 @@ impl Render for Conversation {
                         },
                     ))
                     .size_full()
+                    .relative()
                     .flex()
                     .bg(colors.background)
                     .text_color(colors.foreground)
                     .child(self.sidebar(editing, window, cx))
                     .when(
-                        !self.embedded_sidebar_fullscreen && self.embedded_plugin_page.is_none(),
+                        self.embedded_plugin_page == Some(PluginsPage::Settings)
+                            || (!self.embedded_sidebar_fullscreen
+                                && self.embedded_plugin_page.is_none()),
                         |frame| {
                             frame.child(
                                 div()
@@ -3012,29 +3299,29 @@ impl Render for Conversation {
                                     .flex_1()
                                     .flex()
                                     .flex_col()
-                                    .child(
-                                        div()
-                                            .pl_5()
-                                            .pr_3()
-                                            .py_3()
-                                            .gap_3()
-                                            .border_b_1()
-                                            .border_color(colors.border)
-                                            .flex()
-                                            .items_start()
-                                            .justify_between()
-                                            .child(
-                                                div()
-                                                    .min_w_0()
-                                                    .flex()
-                                                    .flex_col()
-                                                    .gap_1()
-                                                    .child(
-                                                        self.session_title_row(title, window, cx),
-                                                    )
-                                                    .children(self.workspace.as_ref().ok().map(
-                                                        |path| {
-                                                            div()
+                                    .when(!blank, |column| {
+                                        column.child(
+                                            div()
+                                                .pl_5()
+                                                .pr_3()
+                                                .py_3()
+                                                .gap_3()
+                                                .border_b_1()
+                                                .border_color(colors.border)
+                                                .flex()
+                                                .items_start()
+                                                .justify_between()
+                                                .child(
+                                                    div()
+                                                        .min_w_0()
+                                                        .flex()
+                                                        .flex_col()
+                                                        .gap_1()
+                                                        .child(self.session_title_row(title, cx))
+                                                        .children(
+                                                            self.workspace.as_ref().ok().map(
+                                                                |path| {
+                                                                    div()
                                                                 .flex()
                                                                 .items_center()
                                                                 .gap_2()
@@ -3050,24 +3337,57 @@ impl Render for Conversation {
                                                                 .children(self.trajectory_button(
                                                                     archived, cx,
                                                                 ))
-                                                        },
-                                                    )),
-                                            )
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap_1()
-                                                    .children(self.session_list_actions(cx))
-                                                    .children(self.workspace_open_control(cx))
-                                                    .children(self.subagent_catalog_button(cx))
-                                                    .children(self.session_more_menu(cx))
-                                                    .children(self.embedded_sidebar_trigger(cx)),
-                                            ),
-                                    )
+                                                                },
+                                                            ),
+                                                        ),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .items_center()
+                                                        .gap_1()
+                                                        .children(self.workspace_open_control(cx))
+                                                        .children(self.subagent_catalog_button(cx))
+                                                        .children(self.session_more_menu(cx))
+                                                        .children(
+                                                            self.embedded_sidebar_trigger(cx),
+                                                        ),
+                                                ),
+                                        )
+                                    })
                                     .children(self.import_panel(cx))
                                     .when(!archived, |column| {
-                                        column.child(transcript).child(composer)
+                                        if blank {
+                                            column.child(
+                                                div()
+                                                    .id("new-conversation")
+                                                    .flex_1()
+                                                    .min_h_0()
+                                                    .overflow_y_scroll()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .child(
+                                                        div()
+                                                            .my_auto()
+                                                            .py_5()
+                                                            .flex()
+                                                            .flex_col()
+                                                            .gap_3()
+                                                            .child(
+                                                                div()
+                                                                    .text_center()
+                                                                    .text_2xl()
+                                                                    .font_weight(
+                                                                        FontWeight::SEMIBOLD,
+                                                                    )
+                                                                    .child("探索未至之境"),
+                                                            )
+                                                            .child(composer),
+                                                    ),
+                                            )
+                                        } else {
+                                            column.child(transcript).child(composer)
+                                        }
                                     })
                                     .when(archived, |column| {
                                         column.child(
@@ -3084,7 +3404,8 @@ impl Render for Conversation {
                             )
                         },
                     )
-                    .children(self.render_embedded_sidebar(cx)),
+                    .children(self.render_embedded_sidebar(cx))
+                    .children(self.settings_overlay(cx)),
             )
     }
 }
@@ -3126,6 +3447,30 @@ impl Conversation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transcript_admits_visible_user_sources_only() {
+        for (source, visible) in [
+            ("user", true),
+            ("user-question-reply", true),
+            ("tool-jobs", true),
+            ("schedule", true),
+            ("skill-catalog", false),
+            ("skill-invocation", false),
+            ("working-directory", false),
+            ("session-reference", false),
+        ] {
+            let message = serde_json::json!({
+                "role": "user", "source": {"kind": source},
+                "content": [{"type": "text", "text": "transcript test"}]
+            });
+            assert_eq!(
+                Message::visible_user(&message).is_some(),
+                visible,
+                "{source}"
+            );
+        }
+    }
 
     #[test]
     fn composer_primary_follows_draft_and_submission_state() {
@@ -3195,7 +3540,7 @@ mod tests {
         gpui::Application::headless().run(move |app| {
             rok_ui::init(app);
             let desktop = app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
-            let result = desktop.update(app, |this, cx| -> io::Result<()> {
+            let pending = desktop.update(app, |this, cx| -> io::Result<_> {
                 this.sessions = store.list()?;
                 this.session = Ok(native.to_owned());
                 let cancellation = Cancellation::default();
@@ -3230,15 +3575,35 @@ mod tests {
                     action: WorkspaceAction::Archive,
                     stop_activity: false,
                 }, reply, cx);
-                assert!(matches!(response.try_recv(), Ok(ActionResult::WorkspaceChanged(flags)) if flags.archived));
-                assert_ne!(this.session.as_deref().unwrap(), remote);
-                assert_eq!(this.archive_notice.as_ref().map(|scope| scope.1.as_str()), Some(remote));
-                assert_eq!(store.committed_log(&workspace, neighbor)?.events(), original_neighbor.events());
-                assert!(!WorkspaceState::load(&home)?.flags(neighbor).archived);
-                Ok(())
+                Ok(response)
             });
-            let _ = done.send(result);
-            app.quit();
+            let response = match pending {
+                Ok(response) => response,
+                Err(error) => {
+                    let _ = done.send(Err(error));
+                    app.quit();
+                    return;
+                }
+            };
+            // The installed Desktop Host can resolve schedule activity asynchronously.
+            let reply = app.background_executor().spawn(async move {
+                response.recv_timeout(Duration::from_secs(15)).map_err(io::Error::other)
+            });
+            app.spawn(async move |cx| {
+                let reply = reply.await;
+                let _ = cx.update(|app| {
+                    let result = desktop.update(app, |this, _| -> io::Result<()> {
+                        assert!(matches!(reply?, ActionResult::WorkspaceChanged(flags) if flags.archived));
+                        assert_ne!(this.session.as_deref().unwrap(), remote);
+                        assert_eq!(this.archive_notice.as_ref().map(|scope| scope.1.as_str()), Some(remote));
+                        assert_eq!(store.committed_log(&workspace, neighbor)?.events(), original_neighbor.events());
+                        assert!(!WorkspaceState::load(&home)?.flags(neighbor).archived);
+                        Ok(())
+                    });
+                    let _ = done.send(result);
+                    app.quit();
+                });
+            }).detach();
         });
         outcome.recv().map_err(io::Error::other)?
     }

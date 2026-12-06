@@ -1,8 +1,8 @@
 use std::{collections::HashSet, io, path::Path, time::Duration};
 
 use dshr_agent_core::SessionFork;
-use gpui::{App, Context, Div, KeyBinding, SharedString, div, prelude::*};
-use rok_ui::prelude::{ActiveTheme, Button, IconName, Select};
+use gpui::{App, Context, Div, KeyBinding, SharedString, div, prelude::*, px};
+use rok_ui::prelude::{ActiveTheme, Button, Dialog, DropdownMenu, IconName, Menu, MenuItem};
 
 use crate::compatibility_host::McpChannel;
 use crate::compatibility_turns::{
@@ -14,10 +14,10 @@ use super::{Conversation, TurnScope};
 
 gpui::actions!(dshr_workspace, [ForkSession, ArchiveSession]);
 
-const ARCHIVE_OPTIONS: [(ArchiveFilter, &str, &str); 3] = [
-    (ArchiveFilter::Hide, "hide", "隐藏已归档"),
-    (ArchiveFilter::Include, "include", "全部对话（显示已归档）"),
-    (ArchiveFilter::Only, "only", "仅显示已归档"),
+const ARCHIVE_OPTIONS: [(ArchiveFilter, &str); 3] = [
+    (ArchiveFilter::Hide, "隐藏已归档"),
+    (ArchiveFilter::Include, "全部对话（显示已归档）"),
+    (ArchiveFilter::Only, "仅显示已归档"),
 ];
 
 pub(super) fn bind_keys(app: &mut App) {
@@ -32,25 +32,27 @@ pub(super) fn bind_keys(app: &mut App) {
 }
 
 impl Conversation {
-    pub(super) fn archive_filter_control(&self, cx: &mut Context<Self>) -> Select {
-        let mut select = Select::new("sidebar-archive-filter")
-            .placeholder("筛选会话")
-            .small()
-            .disabled(self.loading || self.closing);
-        for (filter, id, label) in ARCHIVE_OPTIONS {
-            select = select.option(id, label);
-            if self.archive_filter == filter {
-                select = select.value(Some(id));
-            }
+    pub(super) fn archive_filter_control(&self, cx: &Context<Self>) -> DropdownMenu {
+        let mut menu = Menu::new();
+        for (filter, label) in ARCHIVE_OPTIONS {
+            menu = menu.item(
+                MenuItem::new(label)
+                    .checked(self.archive_filter == filter)
+                    .on_select(cx.listener(move |this, _, _, cx| {
+                        this.set_archive_filter(filter, cx);
+                    })),
+            );
         }
-        select.on_change(cx.listener(|this, value: &SharedString, _, cx| {
-            if let Some((filter, _, _)) = ARCHIVE_OPTIONS
-                .iter()
-                .find(|(_, id, _)| *id == value.as_ref())
-            {
-                this.set_archive_filter(*filter, cx);
-            }
-        }))
+        DropdownMenu::new("sidebar-archive-filter")
+            .trigger(
+                Button::new("sidebar-archive-filter-trigger")
+                    .icon_only(IconName::Filter)
+                    .tooltip("筛选已归档会话")
+                    .ghost()
+                    .small()
+                    .disabled(self.loading || self.closing),
+            )
+            .menu(menu)
     }
 
     fn set_archive_filter(&mut self, filter: ArchiveFilter, cx: &mut Context<Self>) {
@@ -340,7 +342,7 @@ impl Conversation {
                 };
                 self.workspace_state = state;
                 self.publish_workspace_flags(workspace, id, flags);
-                if active {
+                if active && !(action == WorkspaceAction::Archive && stop_activity) {
                     self.archive_confirm = None;
                 }
                 if action == WorkspaceAction::Archive {
@@ -595,144 +597,147 @@ impl Conversation {
         self.begin_archive(stop_activity, None, cx);
     }
 
-    pub(super) fn session_list_actions(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let id = self.session.as_ref().ok()?;
-        let known = self.turn_started || self.sessions.iter().any(|entry| entry.id == *id);
-        if !known {
-            return None;
+    pub(super) fn session_list_actions(&self, mut menu: Menu, cx: &Context<Self>) -> Menu {
+        let Some((workspace, id)) = self.selected_scope() else {
+            return menu;
+        };
+        if !self.turn_started
+            && !self
+                .sessions
+                .iter()
+                .any(|entry| entry.id == id && entry.workspace == workspace)
+        {
+            return menu;
         }
-        let flags = self.workspace_state.flags(id);
+        let flags = self.workspace_state.flags(&id);
         let pin = if flags.pinned {
             WorkspaceAction::Unpin
         } else {
             WorkspaceAction::Pin
         };
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .gap_1()
-                .when(!flags.archived, |row| {
-                    row.child(
-                        Button::new("fork-session")
-                            .label("分叉会话")
-                            .ghost()
-                            .small()
-                            .disabled(
-                                self.loading
-                                    || self.closing
-                                    || self.forking_session
-                                    || !self.agent_preset_locked,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| this.fork_current_session(cx))),
-                    )
-                    .child(
-                        Button::new("pin-session")
-                            .label(if flags.pinned {
-                                "取消置顶"
-                            } else {
-                                "置顶"
-                            })
-                            .ghost()
-                            .small()
-                            .disabled(self.loading || self.closing)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.workspace_action(pin, false, cx);
-                                cx.notify();
-                            })),
-                    )
-                })
-                .child(
-                    Button::new("archive-session")
-                        .label(if flags.archived {
-                            "取消归档"
-                        } else {
-                            "归档"
-                        })
-                        .ghost()
-                        .small()
-                        .disabled(self.loading || self.closing)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if flags.archived {
-                                this.workspace_action(WorkspaceAction::Unarchive, false, cx);
-                            } else {
-                                this.request_archive(false, cx);
-                            }
-                            cx.notify();
-                        })),
-                ),
+        if self.can_rename_title() {
+            menu = menu.item(
+                MenuItem::new("重命名")
+                    .icon(IconName::Pencil)
+                    .on_select(cx.listener(|this, _, _, cx| this.begin_title_edit(cx))),
+            );
+        }
+        if !flags.archived {
+            menu = menu
+                .item(
+                    MenuItem::new("分叉会话")
+                        .disabled(
+                            self.loading
+                                || self.closing
+                                || self.forking_session
+                                || !self.agent_preset_locked,
+                        )
+                        .on_select(cx.listener(|this, _, _, cx| this.fork_current_session(cx))),
+                )
+                .item(
+                    MenuItem::new(if flags.pinned {
+                        "取消置顶"
+                    } else {
+                        "置顶"
+                    })
+                    .disabled(self.loading || self.closing)
+                    .on_select(cx.listener(move |this, _, _, cx| {
+                        this.workspace_action(pin, false, cx);
+                        cx.notify();
+                    })),
+                );
+        }
+        menu.item(
+            MenuItem::new(if flags.archived {
+                "取消归档"
+            } else {
+                "归档"
+            })
+            .disabled(self.loading || self.closing)
+            .on_select(cx.listener(move |this, _, _, cx| {
+                if flags.archived {
+                    this.workspace_action(WorkspaceAction::Unarchive, false, cx);
+                } else {
+                    this.request_archive(false, cx);
+                }
+                cx.notify();
+            })),
         )
     }
 
-    pub(super) fn archive_confirmation(&self, cx: &mut Context<Self>) -> Option<Div> {
+    pub(super) fn archive_confirmation(&self, cx: &mut Context<Self>) -> Option<Dialog> {
         self.archive_confirm.as_ref().map(|activity| {
-            div()
-                .flex()
-                .gap_3()
-                .items_center()
-                .p_2()
-                .rounded_md()
-                .bg(cx.theme().colors.secondary)
+            let waiting = self.schedule_stop_pending;
+            let title = self
+                .session
+                .as_ref()
+                .map_or("未命名", |id| self.display_title(id));
+            Dialog::new("archive-session-dialog")
+                .open(true)
+                .title("停止并归档此会话？")
+                .description(format!("归档「{title}」会停止以下活动。"))
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
+                        .id("archive-activities")
+                        .max_h(px(240.))
+                        .overflow_y_scroll()
                         .flex()
                         .flex_col()
-                        .gap_1()
+                        .gap_2()
                         .text_sm()
-                        .child("停止并归档此会话？")
-                        .children(activity.iter().map(|activity| {
-                            match activity {
-                                WorkspaceActivity::Turn => div().text_xs().child("进行中的回合"),
-                                WorkspaceActivity::Subagent { items } => div()
-                                    .text_xs()
-                                    .child(format!("{} 个运行中的子智能体", items.len())),
-                                WorkspaceActivity::Job { items } => {
-                                    div().text_xs().min_w_0().truncate().child(format!(
+                        .children(activity.iter().map(|activity| match activity {
+                            WorkspaceActivity::Turn => div().child("进行中的回合"),
+                            WorkspaceActivity::Subagent { items } => {
+                                div().child(format!("{} 个运行中的子智能体", items.len()))
+                            }
+                            WorkspaceActivity::Job { items } => div().child(format!(
                                         "{} 个后台作业：{}",
                                         items.len(),
                                         items
                                             .iter()
-                                            .take(5)
                                             .map(|job| job.label.as_str())
                                             .collect::<Vec<_>>()
                                             .join("、")
-                                    ))
-                                }
-                                WorkspaceActivity::Schedule { items } => {
-                                    div().text_xs().min_w_0().truncate().child(format!(
+                                    )),
+                            WorkspaceActivity::Schedule { items } => div().child(format!(
                                         "{} 个自动化任务：{}",
                                         items.len(),
                                         items
                                             .iter()
-                                            .take(5)
                                             .map(|task| task.label.as_str())
                                             .collect::<Vec<_>>()
                                             .join("、")
-                                    ))
-                                }
-                            }
+                                    )),
                         })),
                 )
-                .child(
+                .children(waiting.then(|| div().text_sm().child("正在停止活动并归档…")))
+                .footer(
                     Button::new("keep-running")
-                        .label("继续运行")
-                        .ghost()
-                        .small()
+                        .label("取消")
+                        .outline()
+                        .disabled(waiting)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.archive_confirm = None;
                             cx.notify();
                         })),
                 )
-                .child(
+                .footer(
                     Button::new("stop-and-archive")
                         .label("停止并归档")
-                        .small()
+                        .outline()
+                        .text_color(cx.theme().colors.destructive)
+                        .disabled(waiting)
+                        .loading(waiting)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.request_archive(true, cx);
                         })),
                 )
+                .on_close(cx.listener(|this, _, _, cx| {
+                    if !this.schedule_stop_pending {
+                        this.archive_confirm = None;
+                        cx.notify();
+                    }
+                }))
         })
     }
 }

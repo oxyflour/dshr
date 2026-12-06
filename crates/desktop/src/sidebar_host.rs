@@ -228,6 +228,7 @@ fn prepare(home: &Path, data_home: &Path) -> io::Result<()> {
          - id: attachment-local\n  config:\n    dshHome: {}\n\
          - id: storage-json\n  config:\n    root: {}\n\
          - id: credentials\n  config:\n    dshHome: {}\n\
+         - id: ui-settings-models\n  config:\n    credentialOnboarding: false\n\
          - id: desktop-product-telemetry\n  disabled: true\n- insert:\n    - id: dshr-sidebar\n      name: {}\n      config:\n        shared: true\n        delegationPath: {}\n",
         quote(&home.join("sessions").to_string_lossy())?,
         quote(&data_home.to_string_lossy())?,

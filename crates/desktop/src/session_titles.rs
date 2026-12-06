@@ -4,7 +4,7 @@ use dshr_agent_core::SessionTitle;
 use gpui::{
     App, Context, Div, Entity, FontWeight, KeyBinding, Subscription, Window, div, prelude::*, px,
 };
-use rok_ui::prelude::{ActiveTheme, Button, IconName, Input, InputEvent, InputState};
+use rok_ui::prelude::{ActiveTheme, Button, Dialog, IconName, Input, InputEvent, InputState};
 
 use super::Conversation;
 
@@ -24,6 +24,7 @@ pub(super) fn bind_keys(app: &mut App) {
 pub(super) struct TitleEditor {
     input: Entity<InputState>,
     request_focus: bool,
+    error: Option<String>,
     _submit: Subscription,
 }
 
@@ -84,7 +85,7 @@ impl Conversation {
         .detach();
     }
 
-    fn can_rename_title(&self) -> bool {
+    pub(super) fn can_rename_title(&self) -> bool {
         self.can_navigate()
             && self.ui_preferences.max_title_bytes.is_some()
             && self.sessions.iter().any(|entry| {
@@ -109,6 +110,13 @@ impl Conversation {
             .to_owned();
         let input = cx.new(|cx| InputState::new(cx).with_placeholder("会话名称"));
         input.update(cx, |input, cx| input.set_text(title, cx));
+        cx.observe(&input, |this, _, cx| {
+            if let Some(editor) = &mut this.title_editor {
+                editor.error = None;
+                cx.notify();
+            }
+        })
+        .detach();
         let submit = cx.subscribe(&input, |this, _, event, cx| {
             if matches!(event, InputEvent::Submitted(_)) {
                 this.save_title(cx);
@@ -117,6 +125,7 @@ impl Conversation {
         self.title_editor = Some(TitleEditor {
             input,
             request_focus: true,
+            error: None,
             _submit: submit,
         });
         cx.notify();
@@ -126,9 +135,10 @@ impl Conversation {
         if !self.can_rename_title() {
             return;
         }
+        let store = self.store();
         let (Some(editor), Ok(store), Ok(home), Ok(workspace), Ok(id)) = (
-            &self.title_editor,
-            self.store(),
+            &mut self.title_editor,
+            store,
             &self.data_home,
             &self.workspace,
             &self.session,
@@ -136,6 +146,10 @@ impl Conversation {
             return;
         };
         let title = editor.input.read(cx).text().to_string();
+        if title.trim().is_empty() {
+            return;
+        }
+        editor.error = None;
         let (home, workspace, id) = (home.clone(), workspace.clone(), id.clone());
         self.loading = true;
         cx.notify();
@@ -159,10 +173,16 @@ impl Conversation {
                         this.title_editor = None;
                         this.status = None;
                     }
-                    Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
-                        this.status = Some("会话名称必须包含可显示字符。".into());
+                    Err(error) => {
+                        if let Some(editor) = &mut this.title_editor {
+                            editor.error = Some(if error.kind() == io::ErrorKind::InvalidInput {
+                                "会话名称必须包含可显示字符。".into()
+                            } else {
+                                error.to_string()
+                            });
+                            editor.request_focus = true;
+                        }
                     }
-                    Err(error) => this.status = Some(error.to_string()),
                 }
                 cx.notify();
             });
@@ -170,90 +190,121 @@ impl Conversation {
         .detach();
     }
 
-    pub(super) fn session_title_row(
+    pub(super) fn rename_dialog(
         &mut self,
-        title: String,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Div {
-        let row = div().flex().items_center().gap_2().min_w_0();
-        if let Some(editor) = &mut self.title_editor {
-            if std::mem::take(&mut editor.request_focus) {
-                let focus = editor.input.read(cx).focus_handle_ref().clone();
-                window.on_next_frame(move |window, _| window.focus(&focus));
-            }
-            let cancel = cx.listener(|this, _, _, cx| {
-                if !this.loading {
-                    this.title_editor = None;
-                    cx.notify();
-                }
+    ) -> Option<Dialog> {
+        let editor = self.title_editor.as_mut()?;
+        let can_submit = !self.loading && !editor.input.read(cx).text().trim().is_empty();
+        if std::mem::take(&mut editor.request_focus) {
+            let focus = editor.input.read(cx).focus_handle_ref().clone();
+            window.on_next_frame(move |window, cx| {
+                window.focus(&focus);
+                window.dispatch_action(Box::new(rok_ui::components::input::SelectAll), cx);
             });
-            return row
-                .key_context("DshrSessionTitle")
-                .on_action(cx.listener(|this, _: &CancelTitleEdit, _, cx| {
-                    if !this.loading {
-                        this.title_editor = None;
-                        cx.notify();
-                    }
-                }))
+        }
+        let cancel = cx.listener(|this, _, window, cx| {
+            this.cancel_title_edit(window, cx);
+        });
+        Some(
+            Dialog::new("rename-session-dialog")
+                .open(true)
+                .title("重命名会话")
                 .child(
                     div()
-                        .w(px(260.))
-                        .min_w(px(112.))
-                        .child(Input::new(&editor.input)),
+                        .key_context("DshrSessionTitle")
+                        .on_action(cx.listener(|this, _: &CancelTitleEdit, window, cx| {
+                            this.cancel_title_edit(window, cx);
+                        }))
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(Input::new(&editor.input).disabled(self.loading))
+                        .children(editor.error.clone().map(|error| {
+                            div()
+                                .text_sm()
+                                .text_color(cx.theme().colors.destructive)
+                                .child(error)
+                        })),
                 )
-                .child(
-                    Button::new("save-session-title")
-                        .label("保存")
-                        .small()
-                        .disabled(self.loading)
-                        .on_click(cx.listener(|this, _, _, cx| this.save_title(cx))),
-                )
-                .child(
+                .footer(
                     Button::new("cancel-session-rename")
                         .label("取消")
-                        .small()
-                        .ghost()
+                        .outline()
                         .disabled(self.loading)
-                        .on_click(cancel),
-                );
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.cancel_title_edit(window, cx);
+                        })),
+                )
+                .footer(
+                    Button::new("save-session-title")
+                        .label("重命名")
+                        .loading(self.loading)
+                        .disabled(!can_submit)
+                        .on_click(cx.listener(|this, _, _, cx| this.save_title(cx))),
+                )
+                .on_close(cancel),
+        )
+    }
+
+    fn cancel_title_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.loading {
+            self.title_editor = None;
+            window.focus(self.composer.read(cx).focus_handle_ref());
+            cx.notify();
         }
-        row.child(
-            div()
-                .text_sm()
-                .font_weight(FontWeight::SEMIBOLD)
-                .truncate()
-                .child(title),
-        )
-        .when(self.can_rename_title(), |row| {
-            row.child(
-                Button::new("rename-session")
-                    .icon(IconName::Pencil)
-                    .tooltip("重命名会话")
-                    .ghost()
-                    .small()
-                    .on_click(cx.listener(|this, _, _, cx| this.begin_title_edit(cx))),
+    }
+
+    pub(super) fn session_title_row(&self, title: String, cx: &Context<Self>) -> Div {
+        let title = div()
+            .id("session-title")
+            .text_sm()
+            .font_weight(FontWeight::SEMIBOLD)
+            .truncate()
+            .child(title)
+            .when(self.can_rename_title(), |title| {
+                title.on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
+                    if event.click_count() == 2 {
+                        this.begin_title_edit(cx);
+                    }
+                }))
+            });
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .min_w_0()
+            .child(title)
+            .when(self.can_rename_title(), |row| {
+                row.child(
+                    Button::new("rename-session")
+                        .icon(IconName::Pencil)
+                        .tooltip("重命名会话")
+                        .ghost()
+                        .small()
+                        .on_click(cx.listener(|this, _, _, cx| this.begin_title_edit(cx))),
+                )
+            })
+            .children(
+                self.agent_preset
+                    .as_ref()
+                    .filter(|_| self.agent_preset_locked)
+                    .map(|(_, label)| {
+                        let colors = &cx.theme().colors;
+                        div()
+                            .flex()
+                            .items_center()
+                            .h(px(22.))
+                            .px_1()
+                            .rounded_sm()
+                            .bg(colors.muted)
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .flex_shrink_0()
+                            .max_w(px(180.))
+                            .child(div().truncate().child(label.clone()))
+                    }),
             )
-        })
-        .children(
-            self.agent_preset
-                .as_ref()
-                .filter(|_| self.agent_preset_locked)
-                .map(|(_, label)| {
-                    let colors = &cx.theme().colors;
-                    div()
-                        .flex()
-                        .items_center()
-                        .h(px(22.))
-                        .px_1()
-                        .rounded_sm()
-                        .bg(colors.muted)
-                        .text_xs()
-                        .text_color(colors.muted_foreground)
-                        .flex_shrink_0()
-                        .max_w(px(180.))
-                        .child(div().truncate().child(label.clone()))
-                }),
-        )
     }
 }

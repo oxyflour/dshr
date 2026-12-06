@@ -283,6 +283,7 @@ impl Conversation {
         let (workspace, session) = scope;
         match view {
             BackgroundView::History(history) => {
+                self.status = None;
                 self.restore(workspace, session, *history, cx);
                 self.activate_worker(worker, true);
             }
@@ -290,17 +291,18 @@ impl Conversation {
                 let view = *view;
                 self.save_pending_question_drafts(cx);
                 self.save_composer_text(cx);
-                self.workspace = Ok(workspace);
+                self.status = view.status;
+                self.activate_workspace(workspace);
                 self.session = Ok(session);
                 self.working_directory = view.working_directory;
                 self.messages = view.messages;
-                self.transcript.reset(self.messages.len());
+                self.transcript.reset(self.messages.display_len());
                 self.follow_tail = view.follow_tail;
                 if self.follow_tail {
                     self.scroll_to_latest();
                 } else {
                     self.transcript.scroll_to(ListOffset {
-                        item_ix: view.scroll.item_ix.min(self.messages.len()),
+                        item_ix: view.scroll.item_ix.min(self.messages.display_len()),
                         offset_in_item: view.scroll.offset_in_item.max(px(0.)),
                     });
                 }
@@ -325,7 +327,6 @@ impl Conversation {
                     .filter(|_| !worker.cancellation.is_cancelled());
                 self.activate_worker(worker, false);
                 self.turn_started = view.turn_started;
-                self.status = view.status;
                 self.restore_composer_text(cx);
                 self.load_sidebar_titles(cx);
             }

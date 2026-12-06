@@ -180,8 +180,33 @@ fn main() {
     run_desktop();
 }
 
+fn desktop_application() -> Application {
+    #[cfg(windows)]
+    let application = {
+        // GPUI 0.2.2 places its DirectComposition target above child HWNDs.
+        // Select its DirectX HWND swap chain so the embedded CEF window is visible.
+        const DISABLE_DIRECT_COMPOSITION: &str = "GPUI_DISABLE_DIRECT_COMPOSITION";
+        let previous = std::env::var_os(DISABLE_DIRECT_COMPOSITION);
+        // SAFETY: Windows supports process environment changes from any thread.
+        unsafe { std::env::set_var(DISABLE_DIRECT_COMPOSITION, "1") };
+        let application = Application::new();
+        // GPUI reads the switch synchronously and stores it in its platform.
+        unsafe {
+            if let Some(previous) = previous {
+                std::env::set_var(DISABLE_DIRECT_COMPOSITION, previous);
+            } else {
+                std::env::remove_var(DISABLE_DIRECT_COMPOSITION);
+            }
+        }
+        application
+    };
+    #[cfg(not(windows))]
+    let application = Application::new();
+    application
+}
+
 fn run_desktop() {
-    Application::new()
+    desktop_application()
         .with_assets(DesktopAssets)
         .run(|app: &mut App| {
             rok_ui::init(app);

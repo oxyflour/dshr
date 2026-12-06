@@ -4,9 +4,10 @@ use std::{
 };
 
 use async_channel::Receiver;
-use gpui::{Bounds, Context, EventEmitter, Pixels, Window, canvas, div, prelude::*};
+use gpui::{App, Bounds, Context, EventEmitter, Pixels, Rgba, Window, canvas, div, prelude::*};
 use kurogane::BrowserBounds;
 use raw_window_handle::HasWindowHandle;
+use rok_ui::prelude::Theme;
 use serde_json::json;
 use url::Url;
 
@@ -44,9 +45,13 @@ pub(crate) enum SidebarChrome {
 enum PageEvent {
     Ready,
     Chrome(SidebarChrome),
+    SettingsReady(u64),
+    SettingsClosed(u64),
     Schedule(ScheduleNavigation),
     Draft(DraftUpdate),
 }
+
+pub(crate) struct SettingsClosed;
 
 #[derive(Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(
@@ -108,7 +113,11 @@ pub(crate) struct SidebarWebView {
     mounting: bool,
     loaded: bool,
     visible: bool,
+    occluded: bool,
     page: Option<PluginsPage>,
+    settings_revision: u64,
+    settings_ready: bool,
+    settings_theme: Option<Theme>,
     closing: bool,
     selection: Option<PendingSelection>,
     resources: Vec<SidebarRequest>,
@@ -118,6 +127,7 @@ pub(crate) struct SidebarWebView {
 impl EventEmitter<SidebarChrome> for SidebarWebView {}
 impl EventEmitter<UiPreferences> for SidebarWebView {}
 impl EventEmitter<ScheduleNavigation> for SidebarWebView {}
+impl EventEmitter<SettingsClosed> for SidebarWebView {}
 
 impl SidebarWebView {
     pub(super) fn probe(url: Url, profile: PathBuf) -> Self {
@@ -135,6 +145,8 @@ impl SidebarWebView {
             self.profile = Some(profile);
             self.data_home = Some(data_home.to_owned());
             self.host = Some(host);
+            cx.observe_global::<Theme>(|this, cx| this.sync_settings_theme(cx))
+                .detach();
             cx.spawn(async move |view, cx| {
                 while let Ok(event) = events.recv().await {
                     if view
@@ -179,9 +191,27 @@ impl SidebarWebView {
             .ensure_host(data_home, cx)
             .err()
             .map(|error| error.to_string());
-        if let Some(browser) = &mut self.browser {
-            browser.set_visible(self.error.is_none());
+        if page == PluginsPage::Settings {
+            self.settings_revision += 1;
+            self.settings_ready = false;
+            let revision = self.settings_revision;
+            let timer = cx.background_executor().timer(Duration::from_secs(30));
+            cx.spawn(async move |view, cx| {
+                timer.await;
+                let _ = view.update(cx, |this, cx| {
+                    if this.is_current_settings(revision)
+                        && !this.settings_ready
+                        && this.error.is_none()
+                    {
+                        this.error = Some("设置加载超时，请关闭后重新打开。".into());
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
         }
+        self.update_browser_visibility();
+        self.sync_settings_theme(cx);
         self.flush();
         cx.notify();
     }
@@ -227,9 +257,7 @@ impl SidebarWebView {
         if let Err(error) = result {
             self.error = Some(error.to_string());
         }
-        if let Some(browser) = &mut self.browser {
-            browser.set_visible(self.error.is_none());
-        }
+        self.update_browser_visibility();
         cx.notify();
     }
 
@@ -255,9 +283,7 @@ impl SidebarWebView {
                     return;
                 }
                 self.error = error;
-                if let Some(browser) = &mut self.browser {
-                    browser.set_visible(self.visible && self.error.is_none());
-                }
+                self.update_browser_visibility();
                 self.flush();
             }
             SidebarHostEvent::Failed(error) => {
@@ -294,6 +320,88 @@ impl SidebarWebView {
         }
     }
 
+    pub(crate) fn set_occluded(&mut self, occluded: bool) {
+        if self.occluded != occluded {
+            self.occluded = occluded;
+            self.update_browser_visibility();
+        }
+    }
+
+    fn update_browser_visibility(&mut self) {
+        let visible = self.visible
+            && !self.occluded
+            && !self.closing
+            && self.error.is_none()
+            && !self.settings_loading();
+        if let Some(browser) = &mut self.browser {
+            browser.set_visible(visible);
+        }
+    }
+
+    fn settings_loading(&self) -> bool {
+        self.page == Some(PluginsPage::Settings) && !self.settings_ready
+    }
+
+    fn is_current_settings(&self, revision: u64) -> bool {
+        self.visible
+            && self.page == Some(PluginsPage::Settings)
+            && self.settings_revision == revision
+    }
+
+    fn sync_settings_theme(&mut self, cx: &App) {
+        let Some(browser) = &self.browser else {
+            return;
+        };
+        if !self.loaded || !self.visible || self.page != Some(PluginsPage::Settings) {
+            return;
+        }
+        let theme = Theme::global(cx);
+        if self.settings_theme.as_ref() == Some(theme) {
+            return;
+        }
+        let colors = &theme.colors;
+        let tokens = json!({
+            "background": Rgba::from(colors.background),
+            "foreground": Rgba::from(colors.foreground),
+            "card": Rgba::from(colors.card),
+            "popover": Rgba::from(colors.popover),
+            "primary": Rgba::from(colors.primary),
+            "primary-foreground": Rgba::from(colors.primary_foreground),
+            "muted": Rgba::from(colors.muted),
+            "muted-foreground": Rgba::from(colors.muted_foreground),
+            "accent": Rgba::from(colors.accent),
+            "accent-foreground": Rgba::from(colors.accent_foreground),
+            "border": Rgba::from(colors.border),
+            "input": Rgba::from(colors.input),
+            "ring": Rgba::from(colors.ring),
+            "destructive": Rgba::from(colors.destructive_text),
+            "radius": format!("{}px", f32::from(theme.radius)),
+            "card-radius": format!("{}px", f32::from(theme.radius_extra_large())),
+            "font-size": format!("{}px", f32::from(theme.font_size)),
+            "scheme": if theme.mode.is_dark() { "dark" } else { "light" },
+        });
+        let stylesheet = json!(include_str!("../compat/settings.css"));
+        browser.browser().execute_javascript(
+            &format!(
+                "{{
+                    const root = document.documentElement;
+                    for (const [name, value] of Object.entries({tokens})) {{
+                        root.style.setProperty('--dshr-settings-' + name, value);
+                    }}
+                    if (!document.getElementById('dshr-settings-style')) {{
+                        const style = document.createElement('style');
+                        style.id = 'dshr-settings-style';
+                        style.textContent = {stylesheet};
+                        document.head.append(style);
+                    }}
+                }}"
+            ),
+            "",
+            0,
+        );
+        self.settings_theme = Some(theme.clone());
+    }
+
     pub(crate) fn detach_session(&mut self) {
         self.hide(false);
         self.selection = None;
@@ -307,7 +415,9 @@ impl SidebarWebView {
         if !self.loaded || !self.visible {
             return;
         }
-        let request = if let Some(page) = self.page.filter(|page| !page.has_session()) {
+        let request = if self.page == Some(PluginsPage::Settings) {
+            json!({ "page": "settings", "settingsRevision": self.settings_revision })
+        } else if let Some(page) = self.page.filter(|page| !page.has_session()) {
             json!({ "page": page.name() })
         } else {
             let Some(selected) = self
@@ -387,10 +497,20 @@ impl SidebarWebView {
                             |app| {
                                 let origin = kurogane::Origin::from_url(url.as_str());
                                 let ready = send.clone();
+                                let settings_ready = send.clone();
+                                let settings_closed = send.clone();
                                 let navigation = send.clone();
                                 let drafts = send.clone();
                                 app.command("dshr.sidebar.ready", move |(): (), _| {
                                     let _ = ready.try_send(PageEvent::Ready);
+                                    Ok(())
+                                })
+                                .command("dshr.sidebar.settings-ready", move |revision: u64, _| {
+                                    let _ = settings_ready.try_send(PageEvent::SettingsReady(revision));
+                                    Ok(())
+                                })
+                                .command("dshr.sidebar.settings-closed", move |revision: u64, _| {
+                                    let _ = settings_closed.try_send(PageEvent::SettingsClosed(revision));
                                     Ok(())
                                 })
                                 .command("dshr.sidebar.chrome", move |mode: String, _| {
@@ -414,6 +534,8 @@ impl SidebarWebView {
                                     Ok(())
                                 })
                                 .permit("dshr.sidebar.ready", [origin.clone()])
+                                .permit("dshr.sidebar.settings-ready", [origin.clone()])
+                                .permit("dshr.sidebar.settings-closed", [origin.clone()])
                                 .permit("dshr.sidebar.schedule", [origin.clone()])
                                 .permit("dshr.sidebar.question-draft", [origin.clone()])
                                 .permit("dshr.sidebar.chrome", [origin])
@@ -432,13 +554,11 @@ impl SidebarWebView {
                                 if let Some(bounds) = this.bounds {
                                     browser.set_bounds(bounds);
                                 }
-                                browser.set_visible(
-                                    this.visible && !this.closing && this.error.is_none(),
-                                );
                                 if this.closing {
                                     browser.close();
                                 }
                                 this.browser = Some(browser);
+                                this.update_browser_visibility();
                             }
                             Err(error) => this.error = Some(error),
                         }
@@ -453,10 +573,24 @@ impl SidebarWebView {
                         .update(&mut app, |this, cx| match event {
                             PageEvent::Ready => {
                                 this.loaded = true;
+                                this.settings_theme = None;
+                                this.sync_settings_theme(cx);
                                 this.flush();
                                 cx.notify();
                             }
                             PageEvent::Chrome(chrome) => cx.emit(chrome),
+                            PageEvent::SettingsReady(revision) => {
+                                if this.is_current_settings(revision) && this.error.is_none() {
+                                    this.settings_ready = true;
+                                    this.update_browser_visibility();
+                                    cx.notify();
+                                }
+                            }
+                            PageEvent::SettingsClosed(revision) => {
+                                if this.is_current_settings(revision) {
+                                    cx.emit(SettingsClosed);
+                                }
+                            }
                             PageEvent::Schedule(request) => {
                                 if this.visible && this.page == Some(PluginsPage::Schedules) {
                                     cx.emit(request);
@@ -531,12 +665,20 @@ impl Render for SidebarWebView {
                 .absolute()
                 .inset_0(),
             )
-            .when(!self.loaded || self.error.is_some(), |surface| {
-                surface.p_3().text_sm().child(
-                    self.error
-                        .clone()
-                        .unwrap_or_else(|| "正在打开官方插件…".into()),
-                )
-            })
+            .when(
+                !self.loaded || self.settings_loading() || self.error.is_some(),
+                |surface| {
+                    surface
+                        .p_3()
+                        .text_sm()
+                        .child(self.error.clone().unwrap_or_else(|| {
+                            if self.page == Some(PluginsPage::Settings) {
+                                "正在打开设置…".into()
+                            } else {
+                                "正在打开官方插件…".into()
+                            }
+                        }))
+                },
+            )
     }
 }

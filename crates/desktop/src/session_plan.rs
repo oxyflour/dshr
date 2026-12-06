@@ -4,7 +4,7 @@ use dshr_agent_core::{
     InteractiveInput, PlanCommand, PlanCommandReceipt, PlanReviewDecision, PlanReviewRequest,
     PlanStatus, SubmittedContent, SubmittedPrompt,
 };
-use gpui::{Context, Div, Entity, div, prelude::*, px};
+use gpui::{Context, Div, Entity, FontWeight, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button, InputState, Textarea};
 
 use crate::{
@@ -269,7 +269,12 @@ impl Conversation {
                 .border_color(colors.border)
                 .bg(colors.card)
                 .p_3()
-                .child(div().text_sm().child("审阅计划"))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("审阅计划"),
+                )
                 .child(
                     div()
                         .id("plan-review-text")
@@ -304,6 +309,7 @@ impl Conversation {
                         .child(
                             Button::new("plan-keep")
                                 .label("继续规划")
+                                .tooltip("留在计划模式，将修改意见交给模型")
                                 .small()
                                 .outline()
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -320,6 +326,7 @@ impl Conversation {
                         .child(
                             Button::new("plan-approve")
                                 .label("批准并执行")
+                                .tooltip("退出计划模式，从下一步开始执行计划")
                                 .small()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.decide_plan(&approve, PlanReviewDecision::Approve);

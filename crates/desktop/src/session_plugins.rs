@@ -220,7 +220,7 @@ impl Conversation {
         self.dismiss_plugin_panel(cx);
     }
 
-    fn dismiss_plugin_panel(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn dismiss_plugin_panel(&mut self, cx: &mut Context<Self>) {
         self.embedded_plugin_page = None;
         if self
             .embedded_sidebar_tab
@@ -295,7 +295,9 @@ impl Conversation {
     }
 
     pub(super) fn render_embedded_sidebar(&self, cx: &Context<Self>) -> Option<Div> {
-        if self.embedded_plugin_page.is_none() && self.embedded_sidebar_tab.is_none() {
+        if self.embedded_plugin_page == Some(PluginsPage::Settings)
+            || (self.embedded_plugin_page.is_none() && self.embedded_sidebar_tab.is_none())
+        {
             return None;
         }
         let full_width = self.embedded_plugin_page.is_some() || self.embedded_sidebar_fullscreen;
@@ -332,6 +334,50 @@ impl Conversation {
                     div()
                         .flex_1()
                         .min_h_0()
+                        .child(self.embedded_sidebar.clone()),
+                ),
+        )
+    }
+
+    pub(super) fn settings_overlay(&self, cx: &Context<Self>) -> Option<impl IntoElement> {
+        if self.embedded_plugin_page != Some(PluginsPage::Settings) {
+            return None;
+        }
+        let colors = &cx.theme().colors;
+        let overlay = div().id("desktop-settings-overlay");
+        Some(
+            rok_ui::components::interaction::trap_focus(overlay, &self.settings_focus)
+                .track_focus(&self.settings_focus)
+                .absolute()
+                .inset_0()
+                .occlude()
+                .flex()
+                .items_center()
+                .justify_center()
+                .p_6()
+                .bg(colors.overlay)
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.dismiss_plugin_panel(cx);
+                        window.focus(this.composer.read(cx).focus_handle_ref());
+                    }
+                }))
+                .on_mouse_down(
+                    gpui::MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.dismiss_plugin_panel(cx);
+                        window.focus(this.composer.read(cx).focus_handle_ref());
+                    }),
+                )
+                .child(
+                    div()
+                        .id("desktop-settings-panel")
+                        .size_full()
+                        .max_w(px(880.))
+                        .max_h(px(720.))
+                        .bg(colors.popover)
+                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .child(self.embedded_sidebar.clone()),
                 ),
         )

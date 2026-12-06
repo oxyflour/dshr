@@ -1,10 +1,29 @@
-use std::{io, path::PathBuf};
+use std::{
+    env, io,
+    path::{Path, PathBuf},
+};
 
-use crate::workspace_state::{ArchiveFilter, WorkspaceState};
+use crate::workspace_state::{ArchiveFilter, WorkspaceFolders, WorkspaceState, same_workspace};
 use dshr_agent_core::SessionHistory;
 use gpui::{Context, SharedString};
 
 use super::{Conversation, session_transcript::TranscriptRows};
+
+pub(super) fn default_workspace() -> io::Result<PathBuf> {
+    let cwd = env::current_dir()?;
+    if let Ok(executable) = env::current_exe()
+        && executable
+            .parent()
+            .is_some_and(|parent| same_workspace(parent, &cwd))
+        && let Some(target) = cwd.parent()
+        && target.ends_with("target")
+        && let Some(root) = target.parent()
+        && root.join("Cargo.toml").is_file()
+    {
+        return Ok(root.to_owned());
+    }
+    Ok(cwd)
+}
 
 impl Conversation {
     pub(super) fn refresh_sessions(&mut self, reopen: bool, cx: &mut Context<Self>) {
@@ -30,6 +49,7 @@ impl Conversation {
                     .flatten(),
                 crate::delegation_preferences::menu(&home).ok(),
                 reopen.then(|| ArchiveFilter::load(&home).unwrap_or_default()),
+                reopen.then(|| WorkspaceFolders::load(&home)),
             ))
         });
         if reopen {
@@ -50,6 +70,7 @@ impl Conversation {
                         ui_preferences,
                         preset_menu,
                         archive_filter,
+                        folders,
                     )) => {
                         this.sessions = sessions;
                         if let Some(preset_menu) = preset_menu {
@@ -76,15 +97,31 @@ impl Conversation {
                         if this.permission.is_none() {
                             this.load_default_permission();
                         }
-                        if reopen
-                            && let Some(entry) = this.sessions.iter().find(|entry| {
-                                entry.workspace.is_dir()
+                        if let Some(folders) = folders {
+                            match folders {
+                                Ok(folders) => this.workspace_folders = folders,
+                                Err(error) => {
+                                    this.status = Some(format!("无法读取工作区列表：{error}"))
+                                }
+                            }
+                            let selected = this
+                                .workspace_folders
+                                .selected
+                                .as_ref()
+                                .filter(|path| path.is_dir());
+                            let fallback = this.workspace.as_ref().ok();
+                            let workspace = selected.or(fallback);
+                            if let Some(entry) = this.sessions.iter().find(|entry| {
+                                workspace.is_some_and(|path| same_workspace(path, &entry.workspace))
                                     && !this.workspace_state.flags(&entry.id).archived
-                            })
-                        {
-                            this.open_session(entry.workspace.clone(), entry.id.clone(), cx);
-                        } else if reopen {
-                            this.load_blank_session_presets(cx);
+                            }) {
+                                this.open_session(entry.workspace.clone(), entry.id.clone(), cx);
+                            } else {
+                                if let Some(selected) = selected {
+                                    this.workspace = Ok(selected.clone());
+                                }
+                                this.load_blank_session_presets(cx);
+                            }
                         }
                     }
                     Err(error) => this.status = Some(error.to_string()),
@@ -95,28 +132,90 @@ impl Conversation {
         .detach();
     }
 
-    pub(super) fn switch_workspace(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if !self.can_change_selection()
-            || self
-                .workspace
-                .as_ref()
-                .is_ok_and(|current| *current == path)
+    pub(super) fn activate_workspace(&mut self, workspace: PathBuf) {
+        if !self
+            .workspace_folders
+            .selected
+            .as_ref()
+            .is_some_and(|selected| same_workspace(selected, &workspace))
         {
+            let previous = self.workspace.as_ref().ok().map(PathBuf::as_path);
+            let saved = self
+                .data_home
+                .as_ref()
+                .map_err(super::copy_io_error)
+                .and_then(|home| WorkspaceFolders::save_selection(home, previous, &workspace));
+            match saved {
+                Ok(folders) => self.workspace_folders = folders,
+                Err(error) => {
+                    if let Some(previous) = previous {
+                        self.workspace_folders.remember(previous);
+                    }
+                    self.workspace_folders.remember(&workspace);
+                    self.status = Some(format!("无法保存工作区列表：{error}"));
+                }
+            }
+        }
+        self.workspace = Ok(workspace);
+    }
+
+    pub(super) fn workspace_paths(&self) -> Vec<PathBuf> {
+        let paths = self
+            .workspace_folders
+            .paths
+            .iter()
+            .chain(self.workspace.as_ref().ok())
+            .chain(self.sessions.iter().map(|entry| &entry.workspace))
+            .chain(self.background_turns.keys().map(|(path, _)| path));
+        let mut folders = WorkspaceFolders::default();
+        for path in paths {
+            folders.remember(path);
+        }
+        folders.paths.sort_by(|left, right| {
+            left.file_name()
+                .cmp(&right.file_name())
+                .then_with(|| left.cmp(right))
+        });
+        folders.paths
+    }
+
+    pub(super) fn workspace_expanded(&self, path: &Path) -> bool {
+        self.workspace_folders.expanded(path).unwrap_or_else(|| {
+            self.workspace
+                .as_ref()
+                .is_ok_and(|current| same_workspace(current, path))
+        })
+    }
+
+    pub(super) fn set_workspace_expanded(
+        &mut self,
+        path: &Path,
+        expanded: bool,
+        cx: &mut Context<Self>,
+    ) {
+        match self
+            .data_home
+            .as_ref()
+            .map_err(super::copy_io_error)
+            .and_then(|home| WorkspaceFolders::save_expansion(home, path, expanded))
+        {
+            Ok(folders) => self.workspace_folders = folders,
+            Err(error) => self.status = Some(format!("无法保存工作区展开状态：{error}")),
+        }
+        cx.notify();
+    }
+
+    pub(super) fn create_workspace_session(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if !self.can_change_selection() {
             return;
         }
-        if let Some(entry) = self.sessions.iter().find(|entry| {
-            entry.workspace == path && !self.workspace_state.flags(&entry.id).archived
-        }) {
-            self.open_session(path, entry.id.clone(), cx);
-        } else if let Some((_, id)) = self
-            .background_turns
-            .keys()
-            .find(|(workspace, id)| *workspace == path && !self.workspace_state.flags(id).archived)
-        {
-            self.open_session(path, id.clone(), cx);
-        } else {
-            self.new_session_in(Some(path), cx);
+        if !path.is_dir() {
+            self.status = Some(format!("工作区不可用：{}", path.display()));
+            cx.notify();
+            return;
         }
+        self.new_session_in(Some(path.clone()), cx);
+        self.set_workspace_expanded(&path, true, cx);
     }
 
     pub(super) fn open_session(&mut self, workspace: PathBuf, id: String, cx: &mut Context<Self>) {
@@ -177,8 +276,8 @@ impl Conversation {
                             .background_results
                             .remove(&(workspace.clone(), id.clone()))
                             .and_then(|(_, status)| status);
-                        this.restore(workspace, id, history, cx);
                         this.status = status;
+                        this.restore(workspace, id, history, cx);
                         this.restore_embedded_sidebar(cx);
                     }
                     Err(error) => this.status = Some(error.to_string()),
@@ -214,12 +313,11 @@ impl Conversation {
         self.queue.replace(history.queued_turns);
         self.model = history.model;
         self.save_composer_text(cx);
-        self.workspace = Ok(workspace);
+        self.activate_workspace(workspace);
         self.session = Ok(id);
         self.working_directory = history.working_directory;
         self.restore_continued_questions(history.continued_questions, cx);
         self.load_sidebar_titles(cx);
-        self.status = None;
         self.restore_composer_text(cx);
         self.load_blank_session_presets(cx);
     }

@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-06",
+  "task": "M1.2",
+  "requirement": "D-04",
+  "platform": "Windows x64, 175% display scale",
+  "upstream": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "tagCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktopBuildCommit": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+    "desktopPackage": "@deepseek-ai/dsh-desktop@0.2.2-rc.5",
+    "bundledCliPackage": "@deepseek-ai/dsh@0.2.2-rc.5"
+  },
+  "debugExecutableSha256": "26E398A3198463B2AD8851D2B2194054539A189BD7AD05BCC92C66A2313F44ED",
+  "windowChecks": [
+    "On a fresh draft the greeting and composer shared the conversation area's center. With existing history the reply text ran from the left margin and the composer sat below the conversation.",
+    "The conversation overflow exposed rename, fork, pin and archive, together with the pre-existing export and plugin actions.",
+    "Both the pencil and overflow lifted a centered rename dialog. Enter saved a synthetic title in the header and list. Reopening focused and selected the existing title. Escape returned focus to the composer.",
+    "A delayed scripted model turn opened a centered archive confirmation with a running turn listed. Cancel preserved the turn. The composer stop icon ended it.",
+    "The lower-left menu opened the original settings dialog in the native main window. General and Models were reachable. Changing Appearance to Light wrote the profile and changed the native UI immediately.",
+    "With the right sidebar open, opening and closing settings retained the session title, local page URL and the right sidebar Start view."
+  ],
+  "tests": {
+    "desktop": "cargo test --locked --offline -p dshr-desktop --target-dir target/m1-core-check",
+    "passed": { "desktopUnit": 53, "headlessIntegration": 1 },
+    "targetedPassed": [
+      "compatibility_host::tests::installed_appearance_settings_update_native_preferences_and_reopen",
+      "compatibility_host::tests::installed_model_settings_supply_and_remove_the_native_api_key",
+      "conversation::tests::archived_current_session_leaves_the_main_view_after_commit",
+      "compatibility_host::tests::installed_plan_command_reviews_and_updates_the_next_model_step",
+      "compatibility_host::tests::installed_session_approval_reconnects_and_accepts_one_live_decision"
+    ],
+    "limits": [
+      "The live archive fixture had an active turn and did not seed a job or scheduled task.",
+      "The ignored plan-review and queue-navigation fixture waits for manual window input. That end-to-end sequence did not complete in this run."
+    ]
+  }
+}

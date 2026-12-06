@@ -38,6 +38,29 @@ pub(super) struct NativeDraft {
     attachments: Vec<DraftAttachment>,
 }
 
+impl NativeDraft {
+    pub(super) fn preview(&self, mask_credentials: bool) -> String {
+        let text = self.text.serialized();
+        let text = if mask_credentials {
+            super::credential_display::mask_text(&text)
+        } else {
+            text
+        };
+        let mut preview = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if let Some((end, _)) = preview.char_indices().nth(180) {
+            preview.truncate(end);
+            preview.push('…');
+        }
+        if !self.attachments.is_empty() {
+            if !preview.is_empty() {
+                preview.push_str(" · ");
+            }
+            preview.push_str(&format!("{} 个附件", self.attachments.len()));
+        }
+        preview
+    }
+}
+
 struct DraftAttachment {
     id: usize,
     name: String,

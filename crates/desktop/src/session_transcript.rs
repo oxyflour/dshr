@@ -49,6 +49,8 @@ pub(super) fn capture(event: &Value) -> Option<Value> {
 #[derive(Default)]
 pub(super) struct TranscriptRows {
     rows: Vec<Row>,
+    display: Vec<DisplayRow>,
+    open_processes: HashSet<usize>,
     pub(super) stats: dshr_agent_core::SessionStats,
     pub(super) outline: dshr_agent_core::TurnOutline,
     turn_anchors: Vec<usize>,
@@ -65,6 +67,27 @@ pub(super) struct TranscriptRows {
     pending_reply: Option<PendingReply>,
     feedback: HashMap<String, FeedbackRating>,
     feedback_through: Option<u64>,
+}
+
+pub(super) enum DisplayRow {
+    Content(usize),
+    Process(Range<usize>),
+}
+
+impl DisplayRow {
+    fn start(&self) -> usize {
+        match self {
+            Self::Content(index) => *index,
+            Self::Process(range) => range.start,
+        }
+    }
+
+    fn end(&self) -> usize {
+        match self {
+            Self::Content(index) => index + 1,
+            Self::Process(range) => range.end,
+        }
+    }
 }
 
 pub(super) enum Row {
@@ -84,6 +107,86 @@ pub(super) enum Row {
         seq: u64,
         turn: u64,
     },
+}
+
+impl TranscriptRows {
+    pub(super) fn display_len(&self) -> usize {
+        self.display.len()
+    }
+
+    pub(super) fn display_row(&self, index: usize) -> Option<&DisplayRow> {
+        self.display.get(index)
+    }
+
+    pub(super) fn display_index(&self, row: usize) -> usize {
+        self.display.partition_point(|item| item.end() <= row)
+    }
+
+    pub(super) fn source_index(&self, item: usize) -> usize {
+        self.display
+            .get(item)
+            .map_or(self.rows.len(), DisplayRow::start)
+    }
+
+    pub(super) fn reset_layout(&mut self) {
+        self.display.clear();
+        self.project_from(0);
+    }
+
+    fn project_from(&mut self, start: usize) {
+        for (index, row) in self.rows.iter().enumerate().skip(start) {
+            if row.is_process_activity() {
+                if let Some(DisplayRow::Process(group)) = self.display.last_mut() {
+                    group.end = index + 1;
+                } else {
+                    self.display.push(DisplayRow::Process(index..index + 1));
+                }
+            } else {
+                self.display.push(DisplayRow::Content(index));
+            }
+        }
+    }
+
+    pub(super) fn update_layout(&mut self, changed: ReplaceRows) -> ReplaceRows {
+        let index = self.display_index(changed.range.start);
+        let previous_len = self.display.last().map_or(0, DisplayRow::end);
+        if previous_len == self.rows.len()
+            && changed.range.len() == 1
+            && changed.count == 1
+            && let (Some(item), Some(row)) =
+                (self.display.get(index), self.rows.get(changed.range.start))
+            && matches!(item, DisplayRow::Process(_)) == row.is_process_activity()
+        {
+            return ReplaceRows::one(index);
+        }
+
+        // The predecessor can join the replaced span when an intervening live row disappears.
+        let first = index.saturating_sub(1);
+        let from = self.display.get(first).map_or(0, DisplayRow::start);
+        let old_end = self.display.len();
+        self.display.truncate(first);
+        self.project_from(from);
+        self.open_processes.retain(|start| {
+            self.display
+                .get(self.display.partition_point(|item| item.end() <= *start))
+                .is_some_and(
+                    |item| matches!(item, DisplayRow::Process(group) if group.start == *start),
+                )
+        });
+        ReplaceRows {
+            range: first..old_end,
+            count: self.display.len() - first,
+        }
+    }
+
+    pub(super) fn has_current_turn_output(&self) -> bool {
+        let start = self.turn_anchors.last().copied().unwrap_or(0);
+        self.rows[start..].iter().any(|row| match row {
+            Row::Message(message) => message.role == MessageRole::Assistant,
+            Row::Reasoning { .. } | Row::Tool(_) | Row::Retry(_) | Row::TurnFailure(_) => true,
+            _ => false,
+        })
+    }
 }
 
 struct PendingReply {
@@ -1254,13 +1357,8 @@ impl TranscriptRows {
                         super::file_references::session_reference_labels(event),
                     );
                 }
-                Some("user/message")
-                    if matches!(
-                        event["data"]["source"]["kind"].as_str(),
-                        Some("user" | "retry" | "tool-jobs" | "schedule")
-                    ) =>
-                {
-                    if let Some(message) = Message::from_wire(MessageRole::User, &event["data"]) {
+                Some("user/message") => {
+                    if let Some(message) = Message::visible_user(&event["data"]) {
                         transcript.push(message);
                     }
                 }
@@ -1672,6 +1770,10 @@ impl ToolSubcalls {
 }
 
 impl Row {
+    fn is_process_activity(&self) -> bool {
+        matches!(self, Self::Reasoning { .. } | Self::Tool(_))
+    }
+
     pub(super) fn render_activity(
         &self,
         index: usize,
@@ -1872,6 +1974,100 @@ impl Row {
             }
         };
         Some(activity.render(index, None, entity, cx).into_any_element())
+    }
+}
+
+impl TranscriptRows {
+    pub(super) fn render_process(
+        &self,
+        range: &Range<usize>,
+        entity: &Entity<Conversation>,
+        image_home: Option<&Path>,
+        font_size: f32,
+        cx: &App,
+    ) -> AnyElement {
+        let start = range.start;
+        let open = self.open_processes.contains(&start);
+        let members = &self.rows[range.clone()];
+        let mut thinking = false;
+        let mut reasoning = false;
+        let mut tool_count = 0;
+        let mut running_tool = None;
+        for row in members {
+            match row {
+                Row::Reasoning { running, .. } => {
+                    reasoning = true;
+                    thinking |= *running;
+                }
+                Row::Tool(tool) => {
+                    tool_count += 1;
+                    if matches!(
+                        tool.state,
+                        ToolState::Preparing | ToolState::Waiting | ToolState::Running
+                    ) {
+                        running_tool = Some(tool.name.as_str());
+                    }
+                }
+                _ => (),
+            }
+        }
+        let label = if let Some(tool) = running_tool {
+            format!("正在调用 {tool}")
+        } else if thinking {
+            "思考中".to_owned()
+        } else if tool_count == 0 {
+            "思考过程".to_owned()
+        } else if reasoning {
+            format!("思考过程 · {tool_count} 次工具调用")
+        } else {
+            format!("{tool_count} 次工具调用")
+        };
+        let view = entity.clone();
+        let colors = &cx.theme().colors;
+        div()
+            .w_full()
+            .px_5()
+            .py_1()
+            .flex()
+            .flex_col()
+            .child(
+                Button::new(("process-group", start))
+                    .w_full()
+                    .justify_start()
+                    .ghost()
+                    .small()
+                    .icon(if open { IconName::ChevronDown } else { IconName::ChevronRight })
+                    .label(label)
+                    .on_click(move |_, _, cx| {
+                        view.update(cx, |conversation, cx| {
+                            let messages = &mut conversation.messages;
+                            let position = messages.display_index(start);
+                            if !matches!(messages.display_row(position), Some(DisplayRow::Process(group)) if group.start == start) {
+                                return;
+                            }
+                            if !messages.open_processes.remove(&start) {
+                                messages.open_processes.insert(start);
+                            }
+                            conversation.transcript.splice(position..position + 1, 1);
+                            cx.notify();
+                        });
+                    }),
+            )
+            .when(open, |group| {
+                group.child(
+                    div()
+                        .id(("process-members", start))
+                        .ml_2()
+                        .border_l_1()
+                        .border_color(colors.border)
+                        .max_h(px(320.))
+                        .overflow_y_scroll()
+                        .children(members.iter().enumerate().filter_map(|(offset, row)| {
+                            row.render_activity(start + offset, entity, image_home, font_size, cx)
+                        })),
+                )
+            })
+            .into_any_element()
     }
 }
 
@@ -2402,6 +2598,49 @@ mod tests {
             .collect()
     }
     use super::*;
+
+    #[test]
+    fn display_groups_adjacent_reasoning_and_tools_across_steps() {
+        let mut rows = TranscriptRows::default();
+        let reasoning = || Row::Reasoning {
+            text: "reasoning".into(),
+            markdown: Markdown::default(),
+            running: true,
+            open: false,
+        };
+        for row in [
+            Row::TurnAnchor,
+            reasoning(),
+            Row::Tool(ToolRow::new("first".into(), "read".into(), "{}".into())),
+            reasoning(),
+            Row::Tool(ToolRow::new("second".into(), "read".into(), "{}".into())),
+            Row::Message(Message::assistant("reply".into())),
+            reasoning(),
+            Row::TurnAnchor,
+            reasoning(),
+        ] {
+            let change = rows.push_row(row);
+            rows.update_layout(change);
+        }
+        let check = |rows: &TranscriptRows| {
+            assert_eq!(rows.display_len(), 6);
+            assert!(
+                matches!(rows.display_row(1), Some(DisplayRow::Process(group)) if *group == (1..5))
+            );
+            assert!(matches!(rows.display_row(2), Some(DisplayRow::Content(5))));
+            assert!(
+                matches!(rows.display_row(3), Some(DisplayRow::Process(group)) if *group == (6..7))
+            );
+            assert!(
+                matches!(rows.display_row(5), Some(DisplayRow::Process(group)) if *group == (8..9))
+            );
+            assert_eq!(rows.display_index(4), 1);
+            assert_eq!(rows.source_index(4), 7);
+        };
+        check(&rows);
+        rows.reset_layout();
+        check(&rows);
+    }
 
     #[test]
     fn final_reply_actions_copy_only_text_and_target_the_committed_end() {
