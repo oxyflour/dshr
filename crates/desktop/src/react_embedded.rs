@@ -16,6 +16,8 @@ use crate::compatibility_host::desktop_installation;
 
 #[path = "react_archive.rs"]
 mod archive;
+#[path = "react_input_services.rs"]
+mod input_services;
 
 const SCRIPT: &str = include_str!("../compat/react-embedded.bundle.js");
 type Launch = Box<dyn FnOnce(Runtime, Rc<Cell<Instant>>) + Send>;
@@ -28,7 +30,7 @@ fn launch(task: Launch) -> io::Result<()> {
     if slot.as_ref().is_none_or(Sender::is_closed) {
         let (tx, rx) = async_channel::unbounded::<Launch>();
         let executor = tokio::runtime::Builder::new_current_thread()
-            .enable_time()
+            .enable_all()
             .build()?;
         thread::Builder::new()
             .name("dshr-js-ui".into())
@@ -84,6 +86,13 @@ fn setup(
     let globals = ctx.globals();
     let archive = RefCell::new(archive);
     globals.set("dshrMode", mode)?;
+    let started = Instant::now();
+    globals.set(
+        "dshrNow",
+        Function::new(ctx.clone(), move || {
+            started.elapsed().as_secs_f64() * 1000.0
+        })?,
+    )?;
 
     globals.set(
         "dshrRead",
@@ -146,8 +155,14 @@ async fn serve<T: DeserializeOwned>(
         Tick,
         Close,
     }
+    let mut services = input_services::Services::default();
     let mut wake = Wake::Tick;
     loop {
+        if mode == "input"
+            && let Wake::Command(message) = &mut wake
+        {
+            services.prepare(message);
+        }
         arm();
         let wait = context.with(|ctx| -> io::Result<i32> {
             let globals = ctx.globals();
@@ -177,12 +192,25 @@ async fn serve<T: DeserializeOwned>(
             if frame.len() > 1024 * 1024 {
                 return Err(io::Error::other("React Client 响应过大"));
             }
-            let value = serde_json::from_str(&frame)?;
+            let value = if mode == "input" {
+                let Some(message) = services.dispatch(serde_json::from_str(&frame)?)? else {
+                    continue;
+                };
+                serde_json::from_value(message)?
+            } else {
+                serde_json::from_str(&frame)?
+            };
             if output.send(Ok(value)).await.is_err() {
                 return Ok(());
             }
         }
-        let receive = async { input.recv().await.map(Wake::Command).unwrap_or(Wake::Close) };
+        let receive = async {
+            tokio::select! {
+                biased;
+                frame = input.recv() => frame.map(Wake::Command).unwrap_or(Wake::Close),
+                reply = services.reply(), if mode == "input" => Wake::Command(reply),
+            }
+        };
         wake = if wait < 0 {
             receive.await
         } else if wait == 0 {
@@ -216,6 +244,50 @@ mod tests {
                     thread::sleep(Duration::from_millis(5))
                 }
                 _ => panic!("no {kind} from embedded Client"),
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the locked Desktop archive"]
+    fn embedded_ui_input_opens_permission_menu_before_host() {
+        let (tx, frames) = ReactClient::Input.open::<Value>().unwrap();
+        let model = dshr_agent_core::SessionModel::native_default();
+        let show = |serial, session| {
+            json!({"kind":"show","serial":serial,"session":session,
+            "catalog":crate::compatibility_host::native_model_catalog(&model),
+            "commands":true,"skills":true,"references":true,"models":true,"permissions":true,
+            "agentPreset":true,"height":320,"controls":{"model":model,"permission":"workspace-write",
+            "locked":false,"blank":true,"agentPresetEditable":true,"teamEnabled":false}})
+        };
+        let started = Instant::now();
+        tx.send_blocking(show(1, "old")).unwrap();
+        tx.send_blocking(show(2, "new")).unwrap();
+        tx.send_blocking(json!({"kind":"connection","serial":1,"url":"http://127.0.0.1:1/"}))
+            .unwrap();
+        tx.send_blocking(
+            json!({"kind":"track","serial":2,"revision":1,"draft":"","caret":0,"children":[]}),
+        )
+        .unwrap();
+        let trigger = loop {
+            let frame = next(&frames, "frame");
+            if frame["serial"] == 2
+                && frame["revision"] == 1
+                && frame["model"].to_string().contains("Flash")
+            {
+                if let Some(id) = button(&frame["permission"], "工作区内修改") {
+                    break id;
+                }
+            }
+        };
+        eprintln!("input ready without Host after {:?}", started.elapsed());
+        tx.send_blocking(json!({"kind":"seat","serial":2,"id":trigger,"event":"click"}))
+            .unwrap();
+        loop {
+            let frame = next(&frames, "frame");
+            assert_eq!(frame["serial"], 2);
+            if frame["permission"].to_string().contains("仅可查看") {
+                break;
             }
         }
     }

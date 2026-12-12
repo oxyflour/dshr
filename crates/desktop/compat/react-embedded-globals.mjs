@@ -1,4 +1,4 @@
-// Minimal APIs used by the locked approval and question Clients. Timers run
+// Minimal APIs used by the locked embedded Clients. Timers run
 // on the owning JS thread. An idle runtime does not poll.
 const timers = new Map();
 let nextTimer = 0;
@@ -67,6 +67,7 @@ class AbortController {
 const clear = id => timers.delete(id);
 Object.assign(globalThis, {
   EventTarget, AbortSignal, AbortController,
+  performance: { now: () => dshrNow() },
   queueMicrotask: callback => Promise.resolve().then(callback),
   setTimeout: (fn, ms, ...args) => schedule(fn, ms, false, args),
   setInterval: (fn, ms, ...args) => schedule(fn, ms, true, args),

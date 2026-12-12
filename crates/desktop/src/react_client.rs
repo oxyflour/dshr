@@ -35,7 +35,7 @@ impl ReactClient {
         let mode = match self {
             Self::Approval => return embedded::open("approval"),
             Self::Composer => return embedded::open("composer"),
-            Self::Input => "input",
+            Self::Input => return embedded::open("input"),
             Self::Questions => return embedded::open("questions"),
             Self::Tools => "tools",
             Self::Trajectory => "trajectory",

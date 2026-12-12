@@ -425,6 +425,10 @@ export function createInputClient(host, connect) {
       });
       return;
     }
+    if (message.kind === 'modelsConnected') {
+      view.publish?.('llm/models-updated');
+      return;
+    }
     if (message.kind === 'catalogChanged') {
       view.publish?.('settings/document-updated');
       view.publish?.('settings/document-updated', 'agent-preset-registry');

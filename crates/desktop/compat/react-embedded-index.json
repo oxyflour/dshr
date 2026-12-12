@@ -531,6 +531,46 @@
       "size": 704147,
       "sha256": "2c3c39fddb37df9ee1168c279259aebb7cf484651a7e978ce9baaaf24d142a60"
     },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-model-selection/lib/client.js": {
+      "offset": 34096805,
+      "size": 61983,
+      "sha256": "48ccaabb92a3b40ac88ad42b2e1695057381ee53047da7d7b9bd04045040a96e"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-permission-presets/lib/client.js": {
+      "offset": 34419537,
+      "size": 40899,
+      "sha256": "715f1458576d4ec5de2fd8c83528588fa7eff84bb63e452441f904bf29f1c349"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js": {
+      "offset": 33592507,
+      "size": 44769,
+      "sha256": "72a40f4943f62446a77573290080210ff5e35a04a96fc6620edb91513a6e6a43"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js": {
+      "offset": 30652796,
+      "size": 53397,
+      "sha256": "549a82084b7a36213b79be253f9f673d613a81040aa63fe4183ef38e6c5cd758"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-reference/lib/client.js": {
+      "offset": 35860437,
+      "size": 14768,
+      "sha256": "99bf7db5babf6a7ca517de59f13338afa2e4fac91be84d6f396e9a1f1317fee2"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-skill/lib/client.js": {
+      "offset": 59256455,
+      "size": 19203,
+      "sha256": "e461664e1f46a71e6188e482fdc13723a1efe078bea6f69be7914e8cde11fe8d"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-agent-team/lib/client.js": {
+      "offset": 28381850,
+      "size": 45490,
+      "sha256": "e66d9609b6dd3f98a8b0d7c06b379b5b69885e4d96c8ff4020d909e465af9edb"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-agent-preset/lib/client.js": {
+      "offset": 28030171,
+      "size": 147647,
+      "sha256": "67ca64d9107f665e73d3c9c3b81909abf9fc2262b496e716e4c5f699a3e5a8fd"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js": {
       "offset": 123768750,
       "size": 1093870,

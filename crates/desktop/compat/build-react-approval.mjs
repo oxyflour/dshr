@@ -50,7 +50,9 @@ function embeddedIndex() {
     for (const name of ['package.json', 'dsh/desktop-runtime.json', 'dsh/node_modules/@deepseek-ai/dsh/package.json',
       'dsh/node_modules/zod/index.cjs']) add(name);
     for (const name of ['theme/src/styles/base.css', 'theme/src/styles/design-platform.css',
-      ...['approval', 'user-questions', 'plan', 'attachment', 'goal', 'conversation'].map(key => key + '/lib/client.js')]) {
+      ...['approval', 'user-questions', 'plan', 'attachment', 'goal', 'conversation',
+        'model-selection', 'permission-presets', 'input-trigger', 'commands', 'reference', 'skill',
+        'agent-team', 'agent-preset'].map(key => key + '/lib/client.js')]) {
       add('dsh/node_modules/@deepseek-ai/dsh-client-ui-' + name);
     }
     add('dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js');

@@ -6,8 +6,17 @@ use std::{
     sync::OnceLock,
 };
 
+use ring::digest::{SHA256, digest};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
+
+fn sha256(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut hex = String::with_capacity(64);
+    for byte in digest(&SHA256, bytes).as_ref() {
+        write!(hex, "{byte:02x}").unwrap();
+    }
+    hex
+}
 
 #[derive(Deserialize)]
 struct Index {
@@ -62,9 +71,7 @@ impl Archive<'_> {
         self.file.seek(SeekFrom::Start(entry.offset))?;
         let mut bytes = vec![0; entry.size];
         self.file.read_exact(&mut bytes)?;
-        if (!digest.is_empty() && digest != entry.sha256)
-            || format!("{:x}", Sha256::digest(&bytes)) != entry.sha256
-        {
+        if (!digest.is_empty() && digest != entry.sha256) || sha256(&bytes) != entry.sha256 {
             return Err(io::Error::other(format!("Desktop 资源校验失败 {path}")));
         }
         Ok(bytes)
@@ -89,7 +96,7 @@ mod tests {
                 Entry {
                     offset: 0,
                     size: 1,
-                    sha256: format!("{:x}", Sha256::digest(b"x")),
+                    sha256: sha256(b"x"),
                 },
             )]),
         };

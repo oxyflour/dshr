@@ -60,6 +60,7 @@ pub(super) struct UiPreferences {
     pub(super) command_menu: bool,
     pub(super) skill_client: bool,
     pub(super) model_client: bool,
+    pub(super) team_client: bool,
     pub(super) permission_client: bool,
     pub(super) agent_preset_client: bool,
     pub(super) references: ReferencePreferences,
@@ -86,6 +87,7 @@ impl Default for UiPreferences {
             command_menu: true,
             skill_client: true,
             model_client: true,
+            team_client: true,
             permission_client: true,
             agent_preset_client: true,
             references: ReferencePreferences::default(),
@@ -122,6 +124,7 @@ impl UiPreferences {
         );
         const AGENT_PRESET_UI: (&str, &str) =
             ("ui-agent-preset", "@deepseek-ai/dsh-client-ui-agent-preset");
+        const TEAM_UI: (&str, &str) = ("ui-agent-team", "@deepseek-ai/dsh-client-ui-agent-team");
         const REFERENCE: (&str, &str) = ("ui-reference", "@deepseek-ai/dsh-client-ui-reference");
         const FILE_REFERENCE: (&str, &str) = (
             "file-reference-local",
@@ -147,6 +150,7 @@ impl UiPreferences {
                 COMMANDS,
                 SKILL,
                 MODEL_UI,
+                TEAM_UI,
                 PERMISSION_UI,
                 AGENT_PRESET_UI,
                 REFERENCE,
@@ -217,6 +221,7 @@ impl UiPreferences {
             message_quotes: active_entry(MESSAGE_QUOTES).is_some(),
             command_menu: active_entry(INPUT_TRIGGER).is_some() && active_entry(COMMANDS).is_some(),
             skill_client: active_entry(INPUT_TRIGGER).is_some() && active_entry(SKILL).is_some(),
+            team_client: active_entry(TEAM_UI).is_some(),
             model_client: active_entry(MODEL_UI).is_some(),
             permission_client: active_entry(PERMISSION_UI).is_some()
                 && active_entry(PERMISSION).is_some(),

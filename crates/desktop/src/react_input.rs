@@ -30,6 +30,7 @@ struct Selection {
     commands: bool,
     skills: bool,
     references: ReferencePreferences,
+    team_client: bool,
     models: bool,
     permissions: bool,
     agent_preset: bool,
@@ -46,8 +47,6 @@ struct Draft {
 
 pub(super) struct ReactInput {
     sender: Option<Sender<Value>>,
-    starting: bool,
-    host_url: Option<String>,
     selection: Option<Selection>,
     serial: u64,
     revision: u64,
@@ -170,8 +169,6 @@ impl ReactInput {
     pub(super) fn new(cx: &mut Context<Conversation>) -> Self {
         Self {
             sender: None,
-            starting: false,
-            host_url: None,
             selection: None,
             serial: 0,
             revision: 0,
@@ -206,7 +203,6 @@ impl ReactInput {
     fn hide(&mut self) {
         self.send(json!({ "kind": "hide" }));
         self.selection = None;
-        self.host_url = None;
         self.serial += 1;
         self.draft = None;
         self.ready = false;
@@ -222,11 +218,14 @@ impl ReactInput {
         self.projection = None;
     }
 
-    fn show(&self, height: f32) {
-        if let (Some(selection), Some(url)) = (&self.selection, &self.host_url) {
+    fn show(&self, height: f32, preferred: &SessionModel) {
+        if let Some(selection) = &self.selection {
             self.send(json!({
                 "kind": "show", "serial": self.serial, "session": selection.scope.1,
-                "url": url, "dark": selection.dark, "height": height, "commands": selection.commands,
+                "dark": selection.dark,
+                "teamClient": selection.team_client,
+                "catalog": crate::compatibility_host::native_model_catalog(preferred),
+                "height": height, "commands": selection.commands,
                 "skills": selection.skills,
                 "references": selection.references.ui,
                 "files": selection.references.files, "sessions": selection.references.sessions,
@@ -240,7 +239,7 @@ impl ReactInput {
 
     fn track(&self) {
         let Some(draft) = &self.draft else { return };
-        if self.host_url.is_some() {
+        if self.selection.is_some() {
             self.send(json!({
                 "kind": "track", "serial": self.serial, "revision": self.revision,
                 "draft": draft.text, "caret": draft.caret, "frozen": draft.frozen, "children": draft.children,
@@ -301,38 +300,20 @@ impl Conversation {
 
     fn start_react_input(&mut self, cx: &mut Context<Self>) {
         let client = &mut self.react_input;
-        if client.sender.is_some() || client.starting {
+        if client.sender.is_some() {
             return;
         }
-        client.starting = true;
-        let worker = cx
-            .background_executor()
-            .spawn(async { ReactClient::Input.open() });
-        cx.spawn(async move |view, cx| {
-            let (sender, frames) = match worker.await {
-                Ok(worker) => worker,
-                Err(error) => {
-                    let _ = view.update(cx, |this, cx| {
-                        this.react_input.starting = false;
-                        this.react_input.error = Some(error.to_string());
-                        this.react_input.enter = None;
-                        cx.notify();
-                    });
-                    return;
-                }
-            };
-            if view
-                .update(cx, |this, cx| {
-                    let client = &mut this.react_input;
-                    client.starting = false;
-                    client.sender = Some(sender);
-                    client.show(400.);
-                    cx.notify();
-                })
-                .is_err()
-            {
+        // Opening only enqueues work. Archive access and JS setup run on the UI runtime thread.
+        let (sender, frames) = match ReactClient::Input.open() {
+            Ok(channels) => channels,
+            Err(error) => {
+                client.error = Some(error.to_string());
+                client.enter = None;
                 return;
             }
+        };
+        client.sender = Some(sender);
+        cx.spawn(async move |view, cx| {
             while let Ok(frame) = frames.recv().await {
                 match frame {
                     Ok(frame) => {
@@ -368,12 +349,13 @@ impl Conversation {
     }
 
     fn connect_react_input(&mut self, height: f32, cx: &mut Context<Self>) {
+        self.start_react_input(cx);
+        self.react_input.show(height, &self.default_model);
         let serial = self.react_input.serial;
         let Some((mut ready, cancel)) = self.selected_session_host(cx) else {
-            self.react_input.error = Some("无法连接当前会话的 DSH Host。".into());
+            self.react_input.send(json!({"kind":"connection","serial":serial,"url":null}));
             return;
         };
-        self.start_react_input(cx);
         let timeout = cx.background_executor().timer(Duration::from_secs(25));
         cx.spawn(async move |view, cx| {
             let url = futures_lite::future::race(
@@ -390,19 +372,11 @@ impl Conversation {
                 },
             )
             .await;
-            if cancel.is_cancelled() {
-                return;
-            }
+            let url = url.filter(|_| !cancel.is_cancelled());
             let _ = view.update(cx, |this, cx| {
                 let client = &mut this.react_input;
                 if client.serial == serial {
-                    client.host_url = url;
-                    if client.host_url.is_some() {
-                        client.show(height);
-                    } else {
-                        client.error = Some("等待 DSH 会话 Host 超时。".into());
-                        client.enter = None;
-                    }
+                    client.send(json!({"kind":"connection","serial":serial,"url":url}));
                     cx.notify();
                 }
             });
@@ -487,6 +461,7 @@ impl Conversation {
             commands,
             skills,
             references,
+            team_client: self.ui_preferences.team_client,
             models,
             permissions,
             agent_preset,
@@ -518,7 +493,7 @@ impl Conversation {
         let client = &mut self.react_input;
         if client.projection.as_ref() != Some(&projection) {
             client.projection = Some(projection);
-            if !changed && client.host_url.is_some() {
+            if !changed {
                 client.send(json!({"kind": "controls", "serial": client.serial, "controls": client.projection}));
             }
         }
@@ -1012,10 +987,39 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                 }
             };
             for (serial, dark) in [(1, false), (2, true)] {
-                send(json!({"kind":"show","serial":serial,"session":"selected","url":url,"height":320,
+                send(json!({"kind":"show","serial":serial,"session":"selected","height":320,
+                    "catalog":crate::compatibility_host::native_model_catalog(&SessionModel::native_default()),
                     "dark":dark,"commands":true,"references":true,"files":true,"sessions":false,
                     "models":true,"permissions":true,"controls":{"model":dshr_agent_core::SessionModel::native_default(),
                         "permission":"workspace-write","locked":false,"blank":false,"teamEnabled":false,"modelUsed":true}}))?;
+                last_frame = format!("pre-connection controls, dark={dark}");
+                let local = loop {
+                    let frame = next(serial, 0).await?;
+                    if !frame["model"].is_null() && !frame["permission"].is_null() { break frame; }
+                };
+                // Queue a real menu selection before compatibility services arrive.
+                if dark {
+                    let trigger = sample("permission", dark, &local["permission"], true)?;
+                    let id = trigger.rows[0];
+                    send(json!({"kind":"seat","serial":serial,"id":id,"event":"click"}))?;
+                    loop {
+                        let frame = next(serial, 0).await?;
+                        let Some(tree) = portal(&frame["permission"]) else { continue };
+                        let menu: Node = serde_json::from_value(tree.clone())?;
+                        let option = menu.find(|node| node.dom_role.as_deref() == Some("menuitemradio")
+                            && node.find(|child| child.text.as_deref() == Some("仅可查看")).is_some()).unwrap();
+                        send(json!({"kind":"seat","serial":serial,"id":option.id,"event":"click"}))?;
+                        break;
+                    }
+                }
+                send(json!({"kind":"connection","serial":serial,"url":url}))?;
+                if dark {
+                    last_frame = "permission commit after connection".into();
+                    loop {
+                        let frame = next(serial, 0).await?;
+                        if portal(&frame["permission"]).is_none() && frame["permission"].to_string().contains("仅可查看") { break; }
+                    }
+                }
                 for (revision, draft, name) in [(1, "/", "slash"), (2, "@", "reference")] {
                     send(json!({"kind":"track","serial":serial,"revision":revision,"draft":draft,"caret":1,"children":[]}))?;
                     last_frame = format!("{name}, dark={dark}");
@@ -1214,7 +1218,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                     fixture.conversation.update(cx, |this, cx| {
                         this.react_input.selection = Some(Selection {
                             scope: this.selected_scope().unwrap(), directory: None, preset: None, commands: true, skills: false,
-                            references: this.ui_preferences.references, models: true, permissions: true, agent_preset: false,
+                            references: this.ui_preferences.references, team_client: true, models: true, permissions: true, agent_preset: false,
                             dark: selector.dark,
                         });
                         this.react_input.serial = selector.serial;

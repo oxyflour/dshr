@@ -29,7 +29,7 @@ test('D-07 desktop process launch sites can only shrink', async () => {
     }
     assert.doesNotMatch(source, /dsh-desktop-host/, path);
     if (path === 'react_client.rs') {
-      for (const mode of ['Approval', 'Questions', 'Composer']) {
+      for (const mode of ['Approval', 'Questions', 'Composer', 'Input']) {
         assert(source.includes(`Self::${mode} => return embedded::open("${mode.toLowerCase()}")`), mode);
       }
     }
@@ -47,7 +47,7 @@ test('D-07 desktop process launch sites can only shrink', async () => {
 });
 
 test('D-07 shared React runtime has no process transport or Host discovery', async () => {
-  for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-embedded.mjs', 'react-embedded-globals.mjs', 'react-embedded-assets.mjs']) {
+  for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-embedded.mjs', 'react-embedded-globals.mjs', 'react-embedded-assets.mjs', 'react-embedded-input.mjs']) {
     const source = await readFile(new URL(name, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /\bprocess\s*\.|\bfetch\s*\(|dsh-desktop-host|node:(child_process|readline)/, name);
   }

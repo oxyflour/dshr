@@ -853,7 +853,7 @@ pub(super) fn prepare_bridge(bridge: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn native_model_catalog(preferred: &SessionModel) -> Value {
+pub(super) fn native_model_catalog(preferred: &SessionModel) -> Value {
     let efforts = [
         (ReasoningEffort::Off, "Off"),
         (ReasoningEffort::Low, "Low"),
@@ -2426,11 +2426,17 @@ mod tests {
         fs::write(workspace.join("alpha.txt"), "fixture")?;
         fs::write(workspace.join("beta.txt"), "fixture")?;
         let store = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?;
-        store.save_draft(&workspace, "selected")?;
+        store.set_permission(&workspace, "selected", "workspace-write")?;
         let host = FixtureHost::start(&home, Some(ActiveSession { store, workspace: workspace.clone(), id: "selected".into() }))?;
-        let result = crate::conversation::assert_native_input_menu_geometry(host.url.as_str(), &workspace);
+        crate::conversation::assert_native_input_menu_geometry(host.url.as_str(), &workspace)?;
+        let HostEvent::Permission(current) = wait_for_update(&host.updates)? else {
+            return Err(io::Error::other("expected queued permission selection"));
+        };
+        assert_eq!(current.current_value, "read-only");
         host.close()?;
-        result
+        let reopened = InteractiveSessions::open(&home.join("sessions"))?;
+        assert_eq!(reopened.history(&workspace, "selected")?.permission.current_value, "read-only");
+        Ok(())
     }
 
     #[test]

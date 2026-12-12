@@ -1549,6 +1549,7 @@ dependencies = [
  "regex",
  "reqwest",
  "resvg",
+ "ring",
  "rok-ui",
  "roxmltree",
  "rquickjs",
