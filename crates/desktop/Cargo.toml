@@ -23,7 +23,6 @@ dshr-agent-core = { path = "../agent-core" }
 dshr-plugin-host = { path = "../plugin-host" }
 dshr-session-log = { path = "../session-log" }
 futures-lite = "=2.6.1"
-futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
 getrandom = "=0.3.4"
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 jiff = "=1.0.3"
@@ -42,7 +41,6 @@ serde_json = "1.0"
 sha2 = "0.10"
 tempfile = "=3.27.0"
 tokio = { version = "1", features = ["rt", "time"] }
-tokio-tungstenite = { version = "=0.28.0", default-features = false, features = ["handshake"] }
 unicode-segmentation = "=1.13.3"
 unicode-linebreak = "=0.1.5"
 url = "=2.5.9"

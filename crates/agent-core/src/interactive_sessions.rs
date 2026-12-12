@@ -821,6 +821,38 @@ impl InteractiveSessions {
         }
     }
 
+    /// Read only the requested public values at one committed cut. An unchanged
+    /// cut needs neither event replay nor another copy of the values.
+    pub fn client_projections(
+        &self,
+        workspace: &Path,
+        id: &str,
+        keys: &[String],
+        after: Option<i64>,
+        activation: &crate::GoalActivation,
+    ) -> io::Result<Value> {
+        let log = self.committed_log(workspace, id)?;
+        let events = log.events();
+        let seq = events.last().and_then(|event| event["seq"].as_i64()).unwrap_or(-1);
+        if after == Some(seq) {
+            return Ok(Value::Null);
+        }
+        let projections = SessionProjections::restore(events);
+        let mut snapshot = projections.snapshot(log.header(), events)?;
+        let values = snapshot["values"].as_object_mut().expect("projection values");
+        values.retain(|key, _| keys.contains(key));
+        if keys.iter().any(|key| key == "plan") {
+            let (active, entered) = projections.plan_mode_status();
+            values.insert("plan".into(), json!({ "active": active, "entered": entered }));
+        }
+        if keys.iter().any(|key| key == "goal") {
+            let goal = crate::goals::interactive::view(events, activation)?;
+            values.insert("goal".into(), json!({ "goal": goal }));
+        }
+        snapshot["sessionId"] = json!(id);
+        Ok(snapshot)
+    }
+
     pub fn committed_log(
         &self,
         workspace: &Path,

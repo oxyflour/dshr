@@ -1,64 +1,36 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nodes, startHostedWorker } from './react-test-worker.mjs';
-import { followSessionProjections } from './react-session-projections.mjs';
+import { createSessionProjectionReader } from './react-session-projections.mjs';
 
 const businessDeclaration = { kind: 'keyed', scope: 'session' };
 
-test('Cordis projection subscription replays changes newer than its baseline and closes with the session', { timeout: 5000 }, async t => {
-  const opened = Promise.withResolvers();
+test('projection reads isolate owner and subscription lifetime, reject stale cuts and release on last unsubscribe', { timeout: 5000 }, async () => {
+  const replies = [
+    ['owner', 3, null, false], ['foreign', 7, 'foreign', true],
+    ['owner', 2, 'stale', true], ['owner', 5, 'new', true],
+  ];
+  const goals = [], plans = [];
   const updated = Promise.withResolvers();
-  const views = [];
-  let socket;
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket');
-  class ProjectionSocket extends EventTarget {
-    constructor() {
-      super();
-      socket = this;
-      queueMicrotask(() => this.dispatchEvent(new Event('open')));
-    }
-    send(data) {
-      const { endpoint, payload } = JSON.parse(data);
-      assert.equal(endpoint, 'session/control');
-      assert.deepEqual(payload.args, {});
-      opened.resolve();
-    }
-    deliver(streamId, value) {
-      this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'item', streamId, value }) }));
-    }
-    close() {
-      this.closed = true;
-      this.dispatchEvent(new Event('close'));
-    }
-  }
-  Object.defineProperty(globalThis, 'WebSocket', { configurable: true, writable: true, value: ProjectionSocket });
-  t.after(() => Object.defineProperty(globalThis, 'WebSocket', original));
-  const lifetime = new AbortController();
-  const follow = followSessionProjections({ origin: 'http://127.0.0.1', cookie: 'fixture' }, 'owner', lifetime.signal, values => {
-    views.push({ ...values });
-    if (views.length === 3) updated.resolve();
+  let last;
+  const reader = createSessionProjectionReader('owner', async (keys, after, signal) => {
+    assert.deepEqual(keys, ['goal', 'plan']);
+    const [sessionId, asOfSeq, goal, active] = replies.shift();
+    last = signal;
+    return { sessionId, asOfSeq, values: { goal, plan: { active } } };
   });
-  await opened.promise;
-  socket.deliver('gpui-projections', { type: 'baseline', value: { projections: {
-    owner: { asOfSeq: 3, values: { goal: null, plan: { active: false } } },
-    foreign: { asOfSeq: 7, values: { goal: 'foreign' } },
-  } } });
-  const change = (sessionId, seq, val) => ({ type: 'projection', sessionId, seq, changes: [{ key: 'goal', val }] });
-  socket.deliver('foreign', change('owner', 8, 'other stream'));
-  socket.deliver('gpui-projections', change('foreign', 7, 'other session'));
-  socket.deliver('gpui-projections', change('owner', 2, 'stale'));
-  socket.deliver('gpui-projections', change('owner', 5, { goal: { objective: 'new' } }));
-  socket.deliver('gpui-projections', { type: 'projection', sessionId: 'owner', seq: 4,
-    changes: [{ key: 'plan', val: { active: true } }] });
+  const release = reader.subscribe('goal', value => goals.push(value));
+  const stop = reader.subscribe('plan', value => {
+    plans.push(value?.active);
+    if (value?.active) updated.resolve();
+  });
   await updated.promise;
-  lifetime.abort();
-  await assert.rejects(follow, { name: 'AbortError' });
-  assert.equal(socket.closed, true);
-  assert.deepEqual(views, [
-    { goal: null, plan: { active: false } },
-    { goal: { goal: { objective: 'new' } }, plan: { active: false } },
-    { goal: { goal: { objective: 'new' } }, plan: { active: true } },
-  ]);
+  release();
+  assert.equal(last.aborted, false);
+  stop();
+  assert.equal(last.aborted, true);
+  assert.deepEqual(goals, [undefined, null, 'new']);
+  assert.deepEqual(plans, [undefined, false, true]);
 });
 
 test('locked Cordis Client Runner seats, updates and retracts a React business view', { timeout: 15000 }, async t => {

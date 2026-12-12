@@ -74,7 +74,7 @@ enum Frame {
     OpenChangesReview { serial: u64, card: String, seq: u64, turn: u64, index: usize },
     ScheduleCatalogRequest { serial: u64, request: u64 },
     CordisInventoryRequest { serial: u64, request: u64 },
-    CordisProjectionConnection { serial: u64, request: u64 },
+    CordisProjections { serial: u64, request: u64, keys: Vec<String>, after: Option<i64> },
     CordisThemeSettings { serial: u64, request: u64, edits: Vec<Value> },
     CordisClientLoaded { serial: u64, request: u64, result: Value },
     CordisClientInvoke { serial: u64, request: u64, #[serde(flatten)] action: CordisInvoke },
@@ -1257,7 +1257,7 @@ impl Conversation {
             | Frame::OpenChangesReview { serial, .. }
             | Frame::ScheduleCatalogRequest { serial, .. }
             | Frame::CordisInventoryRequest { serial, .. }
-            | Frame::CordisProjectionConnection { serial, .. }
+            | Frame::CordisProjections { serial, .. }
             | Frame::CordisThemeSettings { serial, .. }
             | Frame::CordisClientLoaded { serial, .. }
             | Frame::CordisClientInvoke { serial, .. }
@@ -1620,8 +1620,11 @@ impl Conversation {
                 let work = self.request_cordis_inventory(scope.1, cx);
                 self.reply_to_cordis_client(serial, request, work, cx);
             }
-            Frame::CordisProjectionConnection { request, .. } => {
-                let work = self.request_cordis_projection_connection(cx);
+            Frame::CordisProjections { request, keys, after, .. } => {
+                let activation = self.active_input.as_ref().map(|input| input.goal_activation()).unwrap_or_default();
+                let work = self.store().ok().map(|store| cx.background_executor().spawn(async move {
+                    store.client_projections(&scope.0, &scope.1, &keys, after, &activation).ok()
+                }));
                 self.reply_to_cordis_client(serial, request, work, cx);
             }
             Frame::CordisThemeSettings { request, edits, .. } => {

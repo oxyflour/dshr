@@ -1,6 +1,4 @@
 use super::js_error;
-use async_channel::{Receiver, Sender};
-use futures_util::{SinkExt, StreamExt};
 use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
 use serde_json::{Value, json};
 use std::{
@@ -10,12 +8,6 @@ use std::{
     rc::Rc,
     time::{Duration, Instant},
 };
-use tokio::{net::TcpStream, task::JoinHandle};
-use tokio_tungstenite::{
-    client_async,
-    tungstenite::{Message, client::IntoClientRequest},
-};
-
 type Command = (u32, String, String);
 const MAX_FRAME: usize = 512 * 1024;
 
@@ -24,28 +16,13 @@ const MAX_FRAME: usize = 512 * 1024;
 pub(super) struct Bridge {
     queue: Rc<RefCell<VecDeque<Command>>>,
     guests: HashMap<u32, Context>,
-    streams: HashMap<u32, JoinHandle<()>>,
-    events: Sender<(u32, String)>,
-    pub(super) incoming: Receiver<(u32, String)>,
-}
-
-impl Drop for Bridge {
-    fn drop(&mut self) {
-        for stream in self.streams.values() {
-            stream.abort();
-        }
-    }
 }
 
 impl Bridge {
     pub(super) fn new() -> Self {
-        let (events, incoming) = async_channel::bounded(16);
         Self {
             queue: Default::default(),
             guests: Default::default(),
-            streams: Default::default(),
-            events,
-            incoming,
         }
     }
 
@@ -55,13 +32,6 @@ impl Bridge {
             "dshrGuest",
             Function::new(ctx.clone(), move |id: u32, kind: String, data: String| {
                 queue.borrow_mut().push_back((id, kind, data));
-            })?,
-        )?;
-        let queue = self.queue.clone();
-        ctx.globals().set(
-            "dshrStream",
-            Function::new(ctx.clone(), move |id: u32, data: String| {
-                queue.borrow_mut().push_back((id, "stream".into(), data));
             })?,
         )
     }
@@ -76,22 +46,6 @@ impl Bridge {
         deadline: &Cell<Instant>,
         (id, kind, data): Command,
     ) -> Option<(u32, String)> {
-        if kind == "stream" {
-            if let Some(task) = self.streams.remove(&id) {
-                task.abort();
-            }
-            if !data.is_empty() {
-                let events = self.events.clone();
-                self.streams.insert(
-                    id,
-                    tokio::task::spawn_local(async move {
-                        let _ = subscribe(id, &data, &events).await;
-                        let _ = events.send((id, String::new())).await;
-                    }),
-                );
-            }
-            return None;
-        }
         if kind == "close" {
             self.guests.remove(&id);
             return None;
@@ -153,48 +107,4 @@ impl Bridge {
             }
         }
     }
-}
-
-// Only the fixed read-only projection stream of the selected loopback Host is exposed.
-async fn subscribe(
-    id: u32,
-    data: &str,
-    events: &Sender<(u32, String)>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let connection: Value = serde_json::from_str(data)?;
-    let origin =
-        crate::web_compat::host_url(connection["origin"].as_str().ok_or("missing origin")?)
-            .ok_or("invalid origin")?;
-    let port = origin.port().ok_or("missing port")?;
-    let mut request = format!("ws://127.0.0.1:{port}/api/remote.mux").into_client_request()?;
-    request
-        .headers_mut()
-        .insert("origin", origin.origin().ascii_serialization().parse()?);
-    request.headers_mut().insert(
-        "cookie",
-        connection["cookie"]
-            .as_str()
-            .ok_or("missing cookie")?
-            .parse()?,
-    );
-    let (mut socket, _) = client_async(
-        request,
-        TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port)).await?,
-    )
-    .await?;
-    let open = json!({
-        "type":"open", "streamId":"gpui-projections",
-        "endpoint":"session/control", "payload":{"args":{}}
-    });
-    socket.send(Message::text(open.to_string())).await?;
-    while let Some(item) = socket.next().await {
-        match item? {
-            Message::Text(text) => {
-                events.send((id, text.to_string())).await?;
-            }
-            Message::Close(_) => break,
-            _ => {}
-        }
-    }
-    Ok(())
 }

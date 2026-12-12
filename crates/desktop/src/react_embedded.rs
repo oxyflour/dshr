@@ -173,7 +173,6 @@ async fn serve<T: DeserializeOwned>(
     enum Wake {
         Command(Value),
         Guest(u32, String),
-        Stream(u32, String),
         Tick,
         Close,
     }
@@ -208,9 +207,6 @@ async fn serve<T: DeserializeOwned>(
                         .call((value.to_string(),)),
                     Wake::Guest(id, data) => globals
                         .get::<_, Function>("dshrGuestReply")?
-                        .call((*id, data.as_str())),
-                    Wake::Stream(id, data) => globals
-                        .get::<_, Function>("dshrStreamReply")?
                         .call((*id, data.as_str())),
                     Wake::Tick => globals.get::<_, Function>("dshrTick")?.call(()),
                     Wake::Close => globals.get::<_, Function>("dshrClose")?.call(()),
@@ -260,7 +256,6 @@ async fn serve<T: DeserializeOwned>(
             tokio::select! {
                 biased;
                 frame = input.recv() => frame.map(Wake::Command).unwrap_or(Wake::Close),
-                Ok((id,data))=bridge.incoming.recv(), if mode=="tools" => Wake::Stream(id,data),
                 reply = services.reply(), if mode == "input" => Wake::Command(reply),
             }
         };

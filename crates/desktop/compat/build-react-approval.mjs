@@ -159,7 +159,7 @@ export async function bundleHostedClient(entry, outfile) {
       setup(builder) {
         if (!embedded) return;
         builder.onResolve({ filter: /^node:timers\/promises$/ }, () => ({ path: resolve(source, 'react-embedded-globals.mjs') }));
-        builder.onResolve({ filter: /^\.\/react-(cordis-compartment|projection-stream)\.mjs$/ }, () => ({
+        builder.onResolve({ filter: /^\.\/react-cordis-compartment\.mjs$/ }, () => ({
           path: resolve(source, 'react-embedded-cordis.mjs'),
         }));
         builder.onResolve({ filter: /^(node:vm|node:crypto|\.\/react-(assets|desktop-dependency)\.mjs)$/ }, () => ({

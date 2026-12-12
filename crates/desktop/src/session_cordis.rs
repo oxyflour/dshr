@@ -14,12 +14,6 @@ pub(crate) async fn hosted_cordis_inventory(url: &Url, session: &str) -> io::Res
     inventory_for_session(result, session)
 }
 
-async fn hosted_projection_connection(url: &Url) -> io::Result<Value> {
-    let (_, cookie) = authenticated_host(url).await?;
-    Ok(json!({"ok":true,"value":{"origin":url.origin().ascii_serialization(),
-        "cookie":cookie.to_str().map_err(io::Error::other)?}}))
-}
-
 async fn call_cordis(
     client: &Client, url: &Url, cookie: &header::HeaderValue, action: &str, args: Value,
 ) -> io::Result<Value> {
@@ -439,11 +433,12 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
     }
 
     async fn next_projection_card(
+        store: &InteractiveSessions, workspace: &std::path::Path,
         url: &Url, worker: &async_channel::Sender<Value>, frames: &async_channel::Receiver<io::Result<Value>>,
         label: &str,
     ) -> io::Result<()> {
         let mut visible = Vec::new();
-        let mut saw_connection = false;
+        let mut saw_request = false;
         let waiting = tokio::time::timeout(Duration::from_secs(10), async {
             loop {
                 let frame = frames.recv().await.map_err(io::Error::other)??;
@@ -460,9 +455,11 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
                         continue;
                     }
                     Some("cordisInventoryRequest") => hosted_cordis_inventory(url, "selected").await?,
-                    Some("cordisProjectionConnection") => {
-                        saw_connection = true;
-                        hosted_projection_connection(url).await?
+                    Some("cordisProjections") => {
+                        saw_request = true;
+                        store.client_projections(workspace, "selected",
+                            &serde_json::from_value::<Vec<String>>(frame["keys"].clone())?,
+                            frame["after"].as_i64(), &Default::default())?
                     }
                     _ => continue,
                 };
@@ -470,7 +467,7 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
                 worker.try_send(super::react_host::request_reply(1, request, result)).map_err(io::Error::other)?;
             }
         }).await;
-        waiting.map_err(|_| io::Error::other(format!("Waiting for {label}, last card {visible:?}, connection requested: {saw_connection}")))?
+        waiting.map_err(|_| io::Error::other(format!("Waiting for {label}, last card {visible:?}, projection requested: {saw_request}")))?
     }
 
     let root = tempfile::tempdir()?;
@@ -484,6 +481,10 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
         store.save_draft(&workspace, session)?;
     }
     store.rename(&workspace, "selected", "Projection seed", 160)?;
+    let keys = ["title".to_owned(), "events".to_owned(), "cookie".to_owned()];
+    let snapshot = store.client_projections(&workspace, "selected", &keys, None, &Default::default())?;
+    assert_eq!(snapshot["values"], json!({"title":"Projection seed"}));
+    assert!(store.client_projections(&workspace, "selected", &keys, snapshot["asOfSeq"].as_i64(), &Default::default())?.is_null());
     let fixture = home.join("cordis-fixture.mjs");
     fs::write(&fixture, r#"
 export const inject = ['dynamicCordisRunner'];
@@ -603,7 +604,7 @@ export async function apply(ctx) {
         assert_eq!(stale["ok"], false, "foreign owner must fail: {stale}");
         let unbound = hosted_cordis_panel(&url, run(0, CordisRunMode::Run)).await?;
         assert_eq!(unbound["error"]["code"], "session/not-found", "unbound Host action: {unbound}");
-        let (selected_host, selected_url, _scratch) = attach(Some("selected"))?;
+        let (_selected_host, selected_url, _scratch) = attach(Some("selected"))?;
         assert_eq!(url, selected_url, "binding the Rust session should reuse the desktop Host");
         for (index, mode) in [(0, CordisRunMode::Run), (1, CordisRunMode::Update)] {
             let result = hosted_cordis_panel(&url, run(index, mode)).await?;
@@ -629,11 +630,9 @@ export async function apply(ctx) {
             "subCalls":[],"isError":false,"call":{"name":"cordis_run","argsRaw":args},"content":[],
             "meta":{"pluginId":plugin_id,"packageId":client_package,"pluginRunId":run_id},
         }}})).map_err(io::Error::other)?;
-        next_projection_card(&url, &worker, &frames, "Projection seed / plan:false / todos:null").await?;
+        next_projection_card(&store, &workspace, &url, &worker, &frames, "Projection seed / plan:false / todos:null").await?;
         store.rename(&workspace, "selected", "Projection updated", 160)?;
-        let log = store.committed_log(&workspace, "selected")?;
-        selected_host.journal().committed(log.events().last().expect("committed projection update"));
-        next_projection_card(&url, &worker, &frames, "Projection updated / plan:false / todos:null").await?;
+        next_projection_card(&store, &workspace, &url, &worker, &frames, "Projection updated / plan:false / todos:null").await?;
         drop(worker);
         drop(frames);
         let call = |run: &str| CordisInvoke { plugin_id: plugin_id.clone(), plugin_run_id: run.into(),
@@ -696,12 +695,6 @@ impl Conversation {
         -> Option<Task<Option<Value>>>
     {
         self.request_cordis(cx, false, |url| async move { hosted_cordis_theme(&url, edits).await })
-    }
-
-    pub(super) fn request_cordis_projection_connection(&mut self, cx: &mut Context<Self>)
-        -> Option<Task<Option<Value>>>
-    {
-        self.request_cordis(cx, true, |url| async move { hosted_projection_connection(&url).await })
     }
 
     fn cordis_inventory_known_empty(&self) -> bool {

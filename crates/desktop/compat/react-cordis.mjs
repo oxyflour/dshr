@@ -91,10 +91,8 @@ export function registerCordisCards(host, locale, archive) {
     const activeRuns = createSnapshotStore(new Map());
     const loaded = createSnapshotStore(noClientPackages);
     const runtimes = new Map();
-    const projections = createSessionProjectionReader(view.session, async signal => {
-      const result = await host.request(view, 'cordisProjectionConnection', {}, { signal });
-      return result?.ok ? result.value : undefined;
-    });
+    const projections = createSessionProjectionReader(view.session, (keys, after, signal) =>
+      host.request(view, 'cordisProjections', { keys, after }, { signal }));
     const resumed = new Set();
     let inventoryRead = 0;
     let successfulInventoryRead = 0;

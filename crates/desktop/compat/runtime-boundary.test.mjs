@@ -218,3 +218,14 @@ test('D-07 the desktop loader cannot boot an application or choose provider pack
     assert.doesNotMatch(name, /\/dsh-(?:agent|agent-loop|session|session-persistence-.*|session-controller|desktop-host|webserver|web-startup)$/);
   }
 });
+
+test('embedded projection reads have no Host connection or network capability', async () => {
+  for (const file of ['../src/react_embedded_cordis.rs', 'react-embedded-cordis.mjs', 'react-session-projections.mjs']) {
+    const source = await readFile(new URL(file, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /dshrStream|TcpStream|WebSocket|tungstenite|cookie|session\/control/i, file);
+  }
+  for (const file of ['../src/session_cordis.rs', '../src/react_tool_cards.rs', 'react-cordis.mjs']) {
+    const source = await readFile(new URL(file, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /projection_?connection/i, file);
+  }
+});
