@@ -146,6 +146,7 @@ impl DesktopCompatModels {
             .filter(|config| !has_expression(config))
             .map(credential_config);
         let worker = CompatModelWorker::open_desktop(
+            crate::plugin_runtime(),
             executable,
             home,
             None,
@@ -320,6 +321,7 @@ impl<'a> CompatRoute<'a> {
         let worker = runtime.block_on(async {
             if desktop {
                 CompatModelWorker::open_desktop(
+                    crate::plugin_runtime(),
                     engine,
                     home.ok_or_else(|| invalid("desktop model home is required"))?,
                     key.as_deref(),

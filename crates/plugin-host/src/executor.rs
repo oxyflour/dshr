@@ -207,27 +207,19 @@ enum RequestEncoding<'a> {
 impl Executor {
     pub(crate) async fn open_model_source(
         source: &str,
-        runtime: &Path,
-        desktop: bool,
+        installation: &Path,
         home: Option<&Path>,
         credential: Option<&std::ffi::OsStr>,
         args: Value,
     ) -> io::Result<Self> {
-        let (mut command, installation) = if desktop {
-            (
-                desktop_node_command(runtime, source),
-                desktop_installation(runtime)?,
-            )
-        } else {
-            (node_command(source), runtime.to_owned())
-        };
+        let mut command = node_command(source);
         if let Some(key) = credential {
             command.env("DSHR_MODEL_CREDENTIAL", key);
         }
         let environment: Vec<_> = home.into_iter().map(|path| ("DSH_HOME", path)).collect();
         Self::open_with_hello(
             command,
-            &installation,
+            installation,
             Duration::from_secs(10),
             args,
             &environment,

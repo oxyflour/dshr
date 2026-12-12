@@ -8187,6 +8187,77 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
     );
 
+    #[test]
+    #[ignore = "requires locked Desktop and a local HTTP fixture"]
+    fn installed_shared_model_scopes_without_host() -> io::Result<()> {
+        use dshr_plugin_host::{CompatModelWorker, DesktopRegistrations};
+        let dir = tempfile::tempdir()?;
+        let profile = dir.path().join("official-desktop");
+        fs::create_dir_all(profile.join("profiles/desktop"))?;
+        let exe = desktop_installation()?;
+        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let peer = TcpListener::bind(("127.0.0.1", 0))?;
+        let config = |address| json!({
+            "desktop":true, "provider":"desktop-fixture", "model":"fixture-model",
+            "credentials":{}, "account":null, "baseUrl":null,
+            "profile":{"api":"openai-completions","displayName":"Desktop fixture",
+                "baseURL":format!("http://{address}/pi/v1"),"apiKeyEnv":"DSHR_DESKTOP_MANAGED_KEY",
+                "models":[{"id":"fixture-model","name":"Fixture","contextWindow":4096,"maxTokens":64}]}
+        });
+        let request = json!({"tools":[],"messages":[{"role":"user","content":[{"type":"text","text":"Fixture"}]}]});
+        tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+            let runtime = dshr_agent_core::plugin_runtime();
+            let profile_owner = DesktopRegistrations::open(runtime.clone(), &exe, dir.path()).await?;
+            let open = |key: &'static str, address| CompatModelWorker::open_desktop(
+                runtime.clone(), &exe, &profile, Some(std::ffi::OsStr::new(key)), config(address));
+            let (first, second) = tokio::try_join!(
+                open("synthetic-first", listener.local_addr()?),
+                open("synthetic-second", peer.local_addr()?),
+            )?;
+            assert_eq!(first.metadata().await?["contextWindow"], 4096);
+            assert_eq!(second.catalog().await?[0]["id"], "desktop-fixture");
+            let accept = |listener: TcpListener, auth: &'static str| tokio::task::spawn_blocking(move || {
+                authenticated_fixture_request(&listener, "/pi/v1/chat/completions", "authorization", auth)
+            });
+            let mut ignore = |_: &str, _: Value| Ok(Value::Null);
+            let mut stalled = {
+                let pending = accept(listener, "Bearer synthetic-first");
+                tokio::select! {
+                    socket = pending => socket.unwrap()?.0,
+                    result = first.stream(request.clone(), &mut ignore) => {
+                        return Err(io::Error::other(format!("first stream finished early: {result:?}")));
+                    }
+                }
+            };
+            // Cancellation must release the first adapter even with its peer
+            // socket held open. A late request must not reach the other route.
+            tokio::time::timeout(Duration::from_secs(5), first.close()).await?;
+            assert!(first.metadata().await.is_err());
+            match stalled.read(&mut [0; 1]) {
+                Ok(0) => {}
+                Err(e) if e.kind() == io::ErrorKind::ConnectionReset => {}
+                other => panic!("cancelled provider socket still active: {other:?}"),
+            }
+            let pending = accept(peer, "Bearer synthetic-second");
+            let mut text = String::new();
+            let mut receive = |op: &str, value: Value| {
+                assert_eq!(op, "model/delta");
+                if let Some(delta) = value["text"].as_str() { text.push_str(delta); }
+                Ok(Value::Null)
+            };
+            let response = async {
+                let (socket, _) = pending.await.unwrap()?;
+                write_managed_fixture(socket, PI_MODEL_REPLY)
+            };
+            let (answer, ()) = tokio::try_join!(second.stream(request, &mut receive), response)?;
+            assert_eq!(answer["finish"], "stop");
+            assert_eq!(text, "Pi fixture reply.");
+            second.close().await;
+            assert!(profile_owner.inventory().await?["plugins"].is_array());
+            Ok(())
+        })
+    }
+
     const PI_MODEL_REPLY: &str = concat!(
         "data: {\"id\":\"fixture\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-model\",",
         "\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Pi fixture reply.\"},\"finish_reason\":null}]}\n\n",

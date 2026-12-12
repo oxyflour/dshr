@@ -3,7 +3,7 @@ use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::executor::{Callback, Executor};
 
@@ -12,6 +12,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("call-frame.mjs"),
     "\n",
+    include_str!("model-session.mjs"),
+    "\n",
     include_str!("model.mjs"),
     "\n",
     include_str!("executor-protocol.mjs"),
@@ -19,7 +21,28 @@ const SOURCE: &str = concat!(
     include_str!("executor-mux.mjs")
 );
 
-pub struct CompatModelWorker(Executor);
+pub struct CompatModelWorker(Backend);
+
+enum Backend {
+    Cli(Executor),
+    Desktop(ModelLease),
+}
+
+struct ModelLease {
+    host: std::sync::Arc<crate::desktop_shared::DesktopShared>,
+    token: u64,
+    closed: std::sync::atomic::AtomicBool,
+}
+
+impl Drop for ModelLease {
+    fn drop(&mut self) {
+        if !self.closed.load(std::sync::atomic::Ordering::Acquire) {
+            self.host
+                .clone()
+                .dispose("model/close", json!({"token":self.token}));
+        }
+    }
+}
 
 impl CompatModelWorker {
     pub async fn open(
@@ -28,28 +51,51 @@ impl CompatModelWorker {
         credential: Option<&OsStr>,
         config: Value,
     ) -> io::Result<Self> {
-        Executor::open_model_source(SOURCE, installation, false, home, credential, config)
-            .await
-            .map(Self)
+        let cli =
+            Executor::open_model_source(SOURCE, installation, home, credential, config).await?;
+        Ok(Self(Backend::Cli(cli)))
     }
 
     pub async fn open_desktop(
+        owner: crate::PluginRuntime,
         executable: &Path,
         home: &Path,
         credential: Option<&OsStr>,
         config: Value,
     ) -> io::Result<Self> {
-        Executor::open_model_source(SOURCE, executable, true, Some(home), credential, config)
-            .await
-            .map(Self)
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let key = credential
+            .map(|value| value.to_str().ok_or(io::ErrorKind::InvalidInput))
+            .transpose()?;
+        let lease = ModelLease {
+            host: owner.acquire(executable, home).await?,
+            token: NEXT.fetch_add(1, Ordering::Relaxed),
+            closed: Default::default(),
+        };
+        // Only the selected adapter receives the inherited value. Never change
+        // the shared process environment or include the key in an error.
+        let mut args = json!({"token":lease.token, "credential":key});
+        args["input"] = config;
+        if lease.host.request("model/open", args).await? != true {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(Self(Backend::Desktop(lease)))
+    }
+
+    async fn read(&self, op: &'static str) -> io::Result<Value> {
+        match &self.0 {
+            Backend::Cli(worker) => worker.request(op, Value::Null).await,
+            Backend::Desktop(lease) => lease.host.request(op, json!({"token":lease.token})).await,
+        }
     }
 
     pub async fn metadata(&self) -> io::Result<Value> {
-        self.0.request("model/info", Value::Null).await
+        self.read("model/info").await
     }
 
     pub async fn catalog(&self) -> io::Result<Value> {
-        self.0.request("model/catalog", Value::Null).await
+        self.read("model/catalog").await
     }
 
     pub async fn stream(&self, request: Value, callback: &mut Callback<'_>) -> io::Result<Value> {
@@ -65,18 +111,45 @@ impl CompatModelWorker {
                 "invalid model delta batch",
             )),
         };
-        self.0
-            .request_payload_with_timeout(
-                "model/stream",
-                request,
-                Some(&mut receive),
-                Duration::from_secs(300),
-            )
-            .await
+        let timeout = Duration::from_secs(300);
+        match &self.0 {
+            Backend::Cli(worker) => {
+                worker
+                    .request_payload_with_timeout(
+                        "model/stream",
+                        request,
+                        Some(&mut receive),
+                        timeout,
+                    )
+                    .await
+            }
+            Backend::Desktop(lease) => {
+                let mut args = json!({"token":lease.token});
+                args["input"] = request;
+                lease
+                    .host
+                    .request_with_callback("model/stream", args, timeout, &mut receive)
+                    .await
+            }
+        }
     }
 
     pub async fn close(&self) {
-        self.0.stop().await;
+        match &self.0 {
+            Backend::Cli(worker) => worker.stop().await,
+            Backend::Desktop(lease) => {
+                if lease
+                    .host
+                    .request("model/close", json!({"token":lease.token}))
+                    .await
+                    .is_ok()
+                {
+                    lease
+                        .closed
+                        .store(true, std::sync::atomic::Ordering::Release);
+                }
+            }
+        }
     }
 }
 
@@ -150,18 +223,11 @@ mod tests {
             .build()
             .unwrap();
         runtime.block_on(async {
-            let worker = CompatModelWorker(
-                Executor::open_model_source(
-                    STREAM_TEST,
-                    Path::new("."),
-                    false,
-                    None,
-                    None,
-                    Value::Null,
-                )
-                .await
-                .unwrap(),
-            );
+            let worker = CompatModelWorker(Backend::Cli(
+                Executor::open_model_source(STREAM_TEST, Path::new("."), None, None, Value::Null)
+                    .await
+                    .unwrap(),
+            ));
             for fail in [false, true] {
                 let mut indexes = Vec::new();
                 let mut kinds = Vec::new();

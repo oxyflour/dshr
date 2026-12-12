@@ -347,6 +347,23 @@ test('D-07 desktop adapters reuse the shared Cordis transport', async () => {
   }
 });
 
+test('D-07 desktop model discovery and streaming cannot spawn another executor', async () => {
+  const src = new URL('../../plugin-host/src/', import.meta.url);
+  const read = name => readFile(new URL(name, src), 'utf8');
+  const rust = await read('model.rs');
+  const desktop = rust.slice(rust.indexOf('pub async fn open_desktop('), rust.indexOf('async fn read('));
+  assert.match(desktop, /owner\.acquire\(executable, home\)/);
+  assert.doesNotMatch(desktop, /Executor::|SharedTransport::|Command::|\.spawn\(|\.env\(/);
+  const launcher = await read('executor.rs');
+  assert.doesNotMatch(launcher.slice(launcher.indexOf('async fn open_model_source'),
+    launcher.indexOf('async fn open_source(')), /desktop_node_command|desktop_installation/);
+  for (const file of ['desktop_shared.rs', 'model.rs']) {
+    assert.match(await read(file), /include_str!\("model-session\.mjs"\)/);
+  }
+  const scope = await read('model-session.mjs');
+  assert.doesNotMatch(scope, /serveExecutor|process\.env\.DSHR_MODEL_CREDENTIAL|node:child_process/);
+});
+
 test('D-07 scoped backend tools share the Cordis transport and CLI implementations', async () => {
   const src = new URL('../../plugin-host/src/', import.meta.url);
   const read = name => readFile(new URL(name, src), 'utf8');

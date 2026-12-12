@@ -10,6 +10,48 @@ async function replyInChunks(value, callHost, signal) {
   return true;
 }
 
+// Each model gets independent adapters, credential selection and cancellation.
+// Closing one lease must drain its stream without stalling unrelated requests.
+const modelScopes = new Map();
+async function closeModel(token) {
+  const scope = modelScopes.get(token);
+  if (!scope) return;
+  modelScopes.delete(token);
+  scope.lifetime.abort();
+  await scope.tail;
+  await scope.session.close();
+}
+
+async function modelRequest(operation, { token, input, credential }, signal, callHost) {
+  if (operation === 'model/close') return closeModel(token);
+  if (operation === 'model/open') {
+    if (modelScopes.has(token) || input.desktop !== true) throw Error('Invalid model lease');
+    const session = createModelSession(credential ?? undefined);
+    const ready = session.handle('hello', input, callHost, signal);
+    const scope = { session, lifetime: new AbortController(), tail: ready.catch(() => {}) };
+    modelScopes.set(token, scope);
+    try {
+      await ready;
+      signal.throwIfAborted();
+      return true;
+    } catch (error) {
+      await closeModel(token);
+      throw error;
+    }
+  }
+  const scope = modelScopes.get(token);
+  if (!scope || !['model/catalog', 'model/info', 'model/stream'].includes(operation)) {
+    throw Error('Unavailable model lease');
+  }
+  const request = AbortSignal.any([scope.lifetime.signal, signal]);
+  const task = scope.tail.then(async () => {
+    request.throwIfAborted();
+    return scope.session.handle(operation, input, callHost, request);
+  });
+  scope.tail = task.catch(() => {});
+  return task;
+}
+
 const toolScopes = new Map();
 async function closeToolScope(token) {
   const owner = toolScopes.get(token);
@@ -42,6 +84,7 @@ function scopedRequest({ token, method, input, next }, signal, callHost) {
 
 await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'hello') return { dsh, cordis };
+  if (operation.startsWith('model/')) return modelRequest(operation, args, signal, callHost);
   if (operation === 'scope/open') {
     if (toolScopes.has(args.token)) throw Error('Duplicate tool owner');
     const tools = createScopedTools(name => import(locked(name)), dsh, () => callFrame().ctx);
@@ -103,6 +146,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'session/export') return exportSession(args, callHost, signal);
   throw Error('Unknown desktop Cordis operation');
 }, async () => {
+  await Promise.allSettled([...modelScopes.keys()].map(closeModel));
   await Promise.allSettled([...toolScopes.keys()].map(closeToolScope));
   for (const search of searches.values()) search.dispose();
   searches.clear();
