@@ -183,6 +183,33 @@ enum Frame {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScheduledSession {
+    generation: u64,
+    id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScheduleDraft {
+    generation: u64,
+    prompt: String,
+}
+
+impl ScheduledSession {
+    fn valid(&self) -> bool {
+        !self.id.is_empty() && self.id.len() <= 256 && !self.id.chars().any(char::is_control)
+    }
+}
+
+impl ScheduleDraft {
+    fn valid(&self) -> bool {
+        self.prompt.len() <= 2048 && !self.prompt.trim().is_empty()
+            && !self.prompt.chars().any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "operation", rename_all = "camelCase")]
 enum SidebarAction {
     OpenSession { id: String },
@@ -200,8 +227,8 @@ enum SidebarAction {
     JobCommand { session: String, request: u64, command: DesktopJobCommand },
     ReadScheduleCatalog { request: u64 },
     PanelRequest { request: u64, generation: u64, service: String, method: String, input: Value },
-    OpenScheduledSession { generation: u64, id: String },
-    StartScheduleConversation { generation: u64, prompt: String },
+    OpenScheduledSession(ScheduledSession),
+    StartScheduleConversation(ScheduleDraft),
     ClosePanel { generation: u64, id: String },
     DeleteScheduleTask { request: u64, session: String, task: String },
     OpenScheduleTask { session: String, task: String },
@@ -487,6 +514,38 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::super::react_canvas::CanvasRasterizer;
+
+    #[test]
+    fn schedule_navigation_admits_a_session_identity_without_location_arguments() {
+        let valid = |value| matches!(serde_json::from_value::<SidebarAction>(value),
+            Ok(SidebarAction::OpenScheduledSession(target)) if target.valid());
+        let open = json!({"operation":"openScheduledSession","generation":1,"id":"session-known"});
+        assert!(valid(open.clone()));
+        let mut extra = open.clone();
+        extra["cwd"] = json!("somewhere");
+        assert!(!valid(extra));
+        for id in ["", "invalid\0"] {
+            let mut bad = open.clone();
+            bad["id"] = json!(id);
+            assert!(!valid(bad));
+        }
+    }
+
+    #[test]
+    fn schedule_creation_can_only_request_draft_text() {
+        let valid = |value| matches!(serde_json::from_value::<SidebarAction>(value),
+            Ok(SidebarAction::StartScheduleConversation(draft)) if draft.valid());
+        let start = json!({"operation":"startScheduleConversation","generation":2,"prompt":"创建一个任务"});
+        assert!(valid(start.clone()));
+        let mut extra = start.clone();
+        extra["submit"] = json!(true);
+        assert!(!valid(extra));
+        for text in [" ", "invalid\0"] {
+            let mut bad = start.clone();
+            bad["prompt"] = json!(text);
+            assert!(!valid(bad));
+        }
+    }
 
     #[test]
     #[ignore = "runs the Windows GPUI application loop without opening a window"]
@@ -1570,12 +1629,12 @@ impl Conversation {
                     });
                 }).detach();
             }
-            SidebarAction::OpenScheduledSession { id, generation }
-                if self.schedule_panel_open() && generation == self.panel_generation =>
-                self.open_scheduled_session("desktop", id, cx),
-            SidebarAction::StartScheduleConversation { prompt, generation }
-                if self.schedule_panel_open() && generation == self.panel_generation => {
-                self.start_schedule_conversation("desktop", prompt, cx);
+            SidebarAction::OpenScheduledSession(target)
+                if self.schedule_panel_open() && target.generation == self.panel_generation && target.valid() =>
+                self.open_scheduled_session("desktop", target.id, cx),
+            SidebarAction::StartScheduleConversation(draft)
+                if self.schedule_panel_open() && draft.generation == self.panel_generation && draft.valid() => {
+                self.start_schedule_conversation("desktop", draft.prompt, cx);
                 if self.schedule_panel_open() { self.dismiss_plugin_panel(cx); }
             }
             SidebarAction::ClosePanel { id, generation }
@@ -1590,7 +1649,7 @@ impl Conversation {
             }
             SidebarAction::OpenScheduleTask { session, task } => {
                 if let Some(scope) = self.hosted_schedule_task_scope(&session, &task) {
-                    self.open_workspace_sidebar(&scope, SidebarItem::ScheduleTask { task_id: task }, PluginsPage::Session, cx);
+                    self.open_schedule_task(scope, task, cx);
                 }
             }
             SidebarAction::ExpandSidebar { session } => {

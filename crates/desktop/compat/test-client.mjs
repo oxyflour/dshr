@@ -800,6 +800,9 @@ switch (fixture.phase) {
       return result.value?.values;
     }
     if (fixture.endpoint === 'sidebar') {
+      assert.ok(!(await index()).includes('@deepseek-ai/dsh-client-ui-schedule'));
+      const legacy = await rpcResponse('schedule/catalog', {});
+      assert.equal(legacy.status, 404, (await legacy.text()).slice(0, 240));
       const sessions = await call('session/list', { _request: {} });
       const selected = sessions.value.items.find(row => row.sessionId === fixture.sessionId);
       assert.ok(selected?.cwd);

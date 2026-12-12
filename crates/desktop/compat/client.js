@@ -24,7 +24,7 @@ function mountSharedClientRoutes(ctx) {
         const { page, sessionId, items, settingsRevision } = detail;
         const route = page === 'session' || page === 'sidebar'
           ? (sessionId ? 'session' : undefined)
-          : ['settings', 'schedules'].includes(page) ? page : undefined;
+          : page === 'settings' ? page : undefined;
         if (mounted && (mounted.route !== route || mounted.id !== sessionId
           || mounted.settingsRevision !== settingsRevision)) {
           await mounted.fiber.dispose();
@@ -56,7 +56,7 @@ function mountSharedClientRoutes(ctx) {
 }
 
 function mountPage(ctx, sessionId, page, shared, settingsRevision) {
-  if (page === 'schedules') {
+  if (!shared && page === 'schedules') {
     ctx.inject(['layout', 'slots', 'remote'], scope => scope.effect(() => {
       const root = document.getElementById('root');
       let opened = false;
@@ -70,13 +70,8 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
       const observer = root && new MutationObserver(reveal);
       observer?.observe(root, { attributes: true, attributeFilter: ['inert'] });
       const navigate = request => {
-        if (shared) {
-          if (document.documentElement.dataset.dshrSurface !== 'schedules') return false;
-          window.kurogane?.invoke('dshr.sidebar.schedule', request).catch(console.error);
-        } else {
-          if (typeof window.ipc?.postMessage !== 'function') return false;
-          window.ipc.postMessage(JSON.stringify(request));
-        }
+        if (typeof window.ipc?.postMessage !== 'function') return false;
+        window.ipc.postMessage(JSON.stringify(request));
         return true;
       };
       const open = scope.uiWorkspace.openSession;
@@ -399,7 +394,7 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
           }).catch(error => console.error('DSHR feedback action:', error));
           continue;
         }
-        if (typeof request.scheduleTaskId === 'string' && request.scheduleTaskId.length > 0) {
+        if (!shared && typeof request.scheduleTaskId === 'string' && request.scheduleTaskId.length > 0) {
           if (!sidebarRightTabs.get('scheduleTask')) { queue.push(request); continue; }
           sidebarRight.openTab('scheduleTask', { params: { sessionId, id: request.scheduleTaskId } });
           continue;

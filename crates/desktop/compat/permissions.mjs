@@ -11,7 +11,6 @@ import { mountJournal } from './journal.mjs';
 import { mountJobs } from './jobs.mjs';
 import { hasMcpServers, mountMcp } from './mcp.mjs';
 import { mountReferences } from './references.mjs';
-import { mountSchedule, mountScheduleCatalog, mountScheduleValidation, observeScheduledWork } from './schedule.mjs';
 import { mountSessionExport } from './session-export.mjs';
 import { mountTerminal } from './terminal.mjs';
 import { mountWorkspace } from './workspace.mjs';
@@ -55,7 +54,7 @@ function compactPolicy(ctx, global, scoped, key) {
     imageOffload: active('image-offload', '@deepseek-ai/dsh-compaction-image-offload') !== undefined };
 }
 
-export function apply(ctx, config, history) {
+export function apply(ctx, config, history, comparison) {
   const pending = new Map();
   const projections = new Map();
   const projectionListeners = new Set();
@@ -74,24 +73,8 @@ export function apply(ctx, config, history) {
     };
   }, 'DSHR permission bridge IPC');
 
+  comparison?.(mutate, pluginLifetime.signal);
   if (config.selectedWindow === true && !config.sessionOnly) {
-    const scheduleRequest = (targetSessionId, request) => mutate('dshr:turn', {
-      operation: 'schedule', targetSessionId, request,
-    }, pluginLifetime.signal, null);
-    ctx.inject(['sessions', 'sessionController'], scope => {
-      scope.effect(() => mountSchedule(scope, scheduleRequest, pluginLifetime.signal), 'DSHR scheduled reminder delivery');
-    });
-    if (config.page === 'schedules') {
-      ctx.inject(['remoteAccess', 'workspaceController'], scope => {
-        scope.effect(() => mountScheduleCatalog(scope, scheduleRequest), 'DSHR Schedule target catalog');
-      });
-    }
-    ctx.inject(['schedule', 'sessionPersistence', 'remoteAccess'], scope => {
-      scope.effect(() => mountScheduleValidation(scope, scheduleRequest), 'DSHR Schedule target validation');
-    });
-    ctx.inject(['schedule'], scope => {
-      scope.effect(() => observeScheduledWork(scope, pluginLifetime.signal), 'DSHR active scheduled work');
-    });
     ctx.inject(['tools', 'sessions'], scope => {
       scope.effect(() => mountMcp(scope, pluginLifetime.signal, sessionId), 'DSHR private MCP dispatch');
     });

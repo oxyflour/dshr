@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
     fs,
     io::{self, BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
@@ -169,12 +169,11 @@ struct Lane {
 impl SidebarHost {
     #[cfg(test)]
     pub(crate) fn comparison(home: &Path) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
-        SidebarHost::start(home, None)
+        SidebarHost::start(home)
     }
 
     pub(crate) fn start(
         data_home: &Path,
-        previous_scheduler: Option<Receiver<()>>,
     ) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
         let scratch = data_home.join("compat-runtime");
         fs::create_dir_all(&scratch)?;
@@ -197,10 +196,6 @@ impl SidebarHost {
         thread::Builder::new()
             .name("dshr-sidebar-host".into())
             .spawn(move || {
-                // Never open the same task table with two independent timers.
-                if let Some(done) = previous_scheduler {
-                    let _ = done.recv_blocking();
-                }
                 if !stop.is_cancelled() && let Err(error) = run(&files, &data_home, pending, &send, &stop)
                     && !stop.is_cancelled()
                 {
@@ -242,8 +237,11 @@ fn prepare(home: &Path, data_home: &Path) -> io::Result<()> {
         .map_err(|()| io::Error::other("无法定位侧栏 Host 模块"))?;
     let quote = |string: &str| serde_json::to_string(string).map_err(io::Error::from);
     let desktop_home = data_home.join("official-desktop");
+    // The original schedule package and its Client are mounted by Core and GPUI.
+    // Never open their task table from the residual web profile.
     let patch = format!(
-        "- id: session-persistence-jsonl\n  disabled: false\n  config:\n    root: {}\n\
+        "- id: schedule\n  disabled: true\n- id: ui-schedule\n  disabled: true\n\
+         - id: session-persistence-jsonl\n  disabled: false\n  config:\n    root: {}\n\
          - id: attachment-local\n  config:\n    dshHome: {}\n\
          - id: storage-json\n  config:\n    root: {}\n\
          - id: credentials\n  config:\n    dshHome: {}\n\
@@ -338,8 +336,6 @@ fn run(
         // Only an acknowledgement for this attachment can release a pending selection.
         let mut active_lane: Option<String> = None;
         let mut global = None;
-        let mut schedule_active = None;
-        let mut starting_schedules = VecDeque::new();
         while !shutdown.is_cancelled() {
             match frames.recv_timeout(Duration::from_millis(30)) {
                 Ok(frame) => {
@@ -404,8 +400,9 @@ fn run(
                                 .as_object_mut()
                                 .and_then(|frame| frame.remove("dshrScope"));
                             let kind = frame["type"].as_str();
-                            if kind == Some("scheduleActive") {
-                                schedule_active = frame["active"].as_bool();
+                            // A legacy lane cannot submit, observe or own scheduled work.
+                            if matches!(kind, Some("schedule" | "scheduleActive" | "scheduleChanged")) {
+                                return Err(io::Error::other("旧侧栏尝试接管自动化任务"));
                             }
                             let session = frame["sessionId"].as_str();
                             let lane = scope
@@ -414,10 +411,7 @@ fn run(
                                 .and_then(|scope| lanes.get(scope))
                                 .or_else(|| {
                                     if scope.is_none()
-                                        && !matches!(
-                                            kind,
-                                            Some("schedule" | "scheduleActive" | "scheduleChanged" | "mcpResult")
-                                        )
+                                        && kind != Some("mcpResult")
                                     {
                                         session.and_then(|id| {
                                             lanes.values().find(|lane| {
@@ -437,12 +431,7 @@ fn run(
                                         None
                                     }
                                 });
-                            if kind == Some("schedule") && lane.is_none_or(|lane| !lane.ready) {
-                                if starting_schedules.len() >= 128 {
-                                    return Err(io::Error::other("官方自动化启动时排队的请求过多"));
-                                }
-                                starting_schedules.push_back(frame);
-                            } else if let Some(lane) = lane {
+                            if let Some(lane) = lane {
                                 let _ = lane
                                     .send
                                     .send(serde_json::from_value(frame).map_err(io::Error::from));
@@ -540,14 +529,6 @@ fn run(
                     let _ = lane.send.send(Ok(HostFrame::Ready {
                         url: url.to_string(),
                     }));
-                    if let Some(active) = schedule_active {
-                        let _ = lane.send.send(Ok(HostFrame::ScheduleActive { active }));
-                    }
-                    for frame in starting_schedules.drain(..) {
-                        let _ = lane
-                            .send
-                            .send(serde_json::from_value(frame).map_err(io::Error::from));
-                    }
                 }
                 let selected = active_lane.as_ref()
                     .and_then(|id| lanes.get(id))

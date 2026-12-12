@@ -92,7 +92,8 @@ test('D-07 opening a browser page or selecting a session cannot launch a supervi
   if (sessions.includes('SidebarHost::start')) {
     assert.ok(start >= 0 && end > start);
     assert.doesNotMatch(sessions.slice(0, start) + sessions.slice(end), /SidebarHost::start/);
-    assert.match(sessions.slice(start, end), /SidebarHost::start\(&home, previous\)/);
+    assert.match(sessions.slice(start, end), /SidebarHost::start\(&home\)/);
+    assert.doesNotMatch(sessions.slice(start, end), /self\.scheduler|previous_scheduler/);
   }
 });
 
@@ -349,7 +350,11 @@ test('D-07 schedule recovery cannot start or restart Desktop Host for a custom p
   const plugins = await read('../src/session_plugins.rs');
   const recovery = plugins.slice(plugins.indexOf('fn schedule_archive_host('), plugins.indexOf('fn ensure_desktop_host('));
   assert.match(recovery, /Scheduler::start/);
-  assert.doesNotMatch(recovery, /turn_tool_host|ensure_desktop_host|stock_turn::/);
+  assert.doesNotMatch(recovery, /turn_tool_host|desktop_host|stock_turn::/);
+  const opening = plugins.slice(plugins.indexOf('fn ensure_desktop_host('), plugins.indexOf('fn ensure_session_host('));
+  assert.doesNotMatch(opening, /scheduler|schedule_service|accept_schedule_request/);
+  assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /dshr\.sidebar\.schedule/);
+  assert.doesNotMatch(await read('../src/sidebar_host.rs'), /previous_scheduler|starting_schedules/);
   assert.doesNotMatch(await read('../src/session_schedule.rs'), /desktop_host_connection|ensure_desktop_host/);
   for (const path of ['desktop-profile.mjs', 'desktop-schedule.mjs', 'desktop-services.json']) {
     assert.doesNotMatch(await read('../../plugin-host/src/' + path), /preset-standard|['"]standard['"]/);

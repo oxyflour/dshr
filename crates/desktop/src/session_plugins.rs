@@ -3,12 +3,12 @@ use std::sync::Arc;
 use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button};
 use tempfile::TempDir;
-use url::Url;
 
 use crate::compatibility_host::{ActiveSession, Host, HostEvent, PluginsPage};
 use crate::compatibility_turns::{ActionResult, ApprovalNotice, TurnAction};
 use crate::file_preview::{FilePreview, SidebarItem, SidebarRequest};
-use crate::web_compat::{SidebarChrome, SidebarTab, sidebar::ScheduleNavigation};
+use crate::web_compat::{SidebarChrome, SidebarTab};
+use crate::schedule_worker::ScheduleEvent;
 use crate::workspace_state::WorkspaceAction;
 
 use super::{ApprovalPrompt, Conversation, TurnScope, copy_io_error};
@@ -18,12 +18,6 @@ pub(super) struct SessionPlugins {
     session_scope: Option<TurnScope>,
     host: Host,
     files: Option<Arc<TempDir>>,
-}
-
-#[derive(Clone)]
-pub(super) struct ReadyPluginHost {
-    pub(super) url: Url,
-    _files: Arc<TempDir>,
 }
 
 #[derive(Clone)]
@@ -104,6 +98,12 @@ impl Conversation {
         self.request_sidebar_settings_focus()
     }
 
+    pub(super) fn open_schedule_task(&mut self, scope: TurnScope, task: String, cx: &mut Context<Self>) {
+        if self.is_turn_scope(&scope) && self.can_open_session_plugins() {
+            self.open_main_panel(PluginsPage::Schedules, Some((scope, task)), cx);
+        }
+    }
+
     pub(super) fn open_workspace_sidebar(
         &mut self,
         scope: &TurnScope,
@@ -114,18 +114,12 @@ impl Conversation {
         if !self.is_turn_scope(scope) || !self.can_open_session_plugins() {
             return;
         }
-        if let SidebarItem::ScheduleTask { task_id } = &item
-            && self.desktop_host.is_none()
-        {
-            self.open_main_panel(PluginsPage::Schedules, Some((scope.clone(), task_id.clone())), cx);
-            return;
-        }
         let opened = match item {
             SidebarItem::File(_) => self.open_embedded_sidebar(SidebarTab::Files, cx),
             SidebarItem::Subagent { open_in_conversation: true, .. } => {
                 self.show_session_panel(Some(PluginsPage::Session), SidebarTab::Current, cx)
             }
-            SidebarItem::Review { .. } | SidebarItem::Subagent { .. } | SidebarItem::ScheduleTask { .. } => {
+            SidebarItem::Review { .. } | SidebarItem::Subagent { .. } => {
                 self.open_embedded_sidebar(SidebarTab::Current, cx)
             }
         };
@@ -164,9 +158,7 @@ impl Conversation {
         if !self.can_change_selection() {
             return;
         }
-        // While an existing sidebar still owns the table, its page must stay
-        // with that writer. A cold page never hands the scheduler to CEF.
-        if page == PluginsPage::Schedules && self.desktop_host.is_none() {
+        if page == PluginsPage::Schedules {
             self.open_main_panel(page, None, cx);
             return;
         }
@@ -179,6 +171,7 @@ impl Conversation {
     }
 
     pub(super) fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
+        self.embedded_sidebar.update(cx, |view, _| view.hide(false));
         self.panel_generation += 1;
         self.schedule_task = task;
         self.embedded_plugin_page = Some(page);
@@ -190,7 +183,7 @@ impl Conversation {
     }
 
     pub(super) fn schedule_panel_open(&self) -> bool {
-        self.embedded_plugin_page == Some(PluginsPage::Schedules) && self.desktop_host.is_none()
+        self.embedded_plugin_page == Some(PluginsPage::Schedules)
     }
 
     pub(super) fn current_schedule_task(&self) -> Option<&str> {
@@ -394,7 +387,7 @@ impl Conversation {
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<crate::compatibility_host::McpChannel> {
-        if self.scheduler.is_some() || self.desktop_host.is_some()
+        if self.scheduler.is_some()
             || self
                 .data_home
                 .as_ref()
@@ -410,11 +403,6 @@ impl Conversation {
             return None;
         }
         let home = self.data_home.as_ref().ok()?;
-        // During sidebar migration an already attached host owns the storage
-        // writer. A profile change must never start (or restart) that host.
-        if let Some(host) = &self.desktop_host {
-            return (!host.cancellation().is_cancelled()).then(|| host.mcp_channel().with_schedule());
-        }
         if let Some(service) = &self.scheduler {
             if !service.finished.is_closed() {
                 return Some(service.channel.clone());
@@ -433,14 +421,14 @@ impl Conversation {
         cx.spawn(async move |view, cx| {
             while let Ok(event) = updates.recv().await {
                 if view.update(cx, |this, cx| match event {
-                    HostEvent::Schedule { session_id, request, reply } => {
+                    ScheduleEvent::Request { session_id, request, reply } => {
                         this.accept_schedule_request(session_id, request, reply, cx);
                     }
-                    HostEvent::ScheduleChanged => {
+                    ScheduleEvent::Changed => {
                         this.schedule_revision += 1;
                         cx.notify();
                     }
-                    HostEvent::Closed(Err(error)) => {
+                    ScheduleEvent::Closed(Err(error)) => {
                         this.status = Some(error.to_string());
                         cx.notify();
                     }
@@ -469,11 +457,9 @@ impl Conversation {
             let shared = match self.embedded_sidebar.read(cx).connection() {
                 Some(shared) => shared,
                 None => {
-                    let previous = self.scheduler.as_ref().map(|service| service.finished.clone());
-                    let binding = crate::sidebar_host::SidebarHost::start(&home, previous)?;
+                    let binding = crate::sidebar_host::SidebarHost::start(&home)?;
                     let shared = binding.0.shared.clone();
                     self.embedded_sidebar.update(cx, |view, cx| view.bind(binding, home.clone(), cx));
-                    self.scheduler.take();
                     shared
                 }
             };
@@ -488,7 +474,6 @@ impl Conversation {
             }
         };
         let changes = host.preset_catalog_changes();
-        self.desktop_host_ready.send_replace(None);
         self.desktop_host = Some(host);
         cx.spawn(async move |view, cx| {
             while changes.recv().await.is_ok() {
@@ -507,31 +492,7 @@ impl Conversation {
         cx.spawn(async move |view, cx| {
             while let Ok(event) = updates.recv().await {
                 let continued = view.update(cx, |this, cx| match event {
-                    HostEvent::Ready { url, files } => {
-                        this.desktop_host_ready.send_replace(Some(ReadyPluginHost { url, _files: files }));
-                        true
-                    }
-                    HostEvent::Schedule {
-                        session_id,
-                        request,
-                        reply,
-                    } => {
-                        this.accept_schedule_request(session_id, request, reply, cx);
-                        true
-                    }
-                    HostEvent::ScheduleActive(active) => {
-                        if active {
-                            cx.notify();
-                        }
-                        true
-                    }
-                    HostEvent::ScheduleChanged => {
-                        this.schedule_revision += 1;
-                        cx.notify();
-                        true
-                    }
                     HostEvent::Closed(result) => {
-                        this.desktop_host_ready.send_replace(None);
                         if let Err(error) = result {
                             this.status = Some(error.to_string());
                             cx.notify();
@@ -629,17 +590,6 @@ impl Conversation {
 
     pub(super) fn is_schedule_window(&self, scope: &str) -> bool {
         scope == "desktop" && self.embedded_plugin_page == Some(PluginsPage::Schedules)
-    }
-
-    pub(super) fn navigate_schedule(&mut self, nav: &ScheduleNavigation, cx: &mut Context<Self>) {
-        match nav {
-            ScheduleNavigation::OpenScheduledSession { session_id } => {
-                self.open_scheduled_session("desktop", session_id.clone(), cx);
-            }
-            ScheduleNavigation::StartScheduleConversation { prompt } => {
-                self.start_schedule_conversation("desktop", prompt.clone(), cx);
-            }
-        }
     }
 
     pub(super) fn close_session_plugins(&mut self, cx: &mut Context<Self>) {
@@ -903,6 +853,7 @@ impl Conversation {
                 cx.notify();
                 return false;
             }
+            #[cfg(test)]
             HostEvent::Schedule { .. } | HostEvent::ScheduleActive(_) | HostEvent::ScheduleChanged => (),
         }
         cx.notify();

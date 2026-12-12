@@ -69,60 +69,9 @@ pub(super) fn run_probe() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sidebar::ScheduleNavigation;
-
-    fn schedule_navigation_command(body: &str) -> Option<ScheduleNavigation> {
-        let command: ScheduleNavigation = serde_json::from_str(body).ok()?;
-        command.valid().then_some(command)
-    }
 
     fn allow_navigation(origin: &url::Origin, raw: &str) -> bool {
         host_url(raw).is_some_and(|url| url.origin() == *origin)
-    }
-
-    #[test]
-    fn schedule_navigation_admits_a_session_identity_without_location_arguments() {
-        assert_eq!(
-            schedule_navigation_command(
-                r#"{"kind":"open-scheduled-session","sessionId":"session-known"}"#
-            ),
-            Some(ScheduleNavigation::OpenScheduledSession {
-                session_id: "session-known".into(),
-            }),
-        );
-        assert!(
-            schedule_navigation_command(
-                r#"{"kind":"open-scheduled-session","sessionId":"known","cwd":"somewhere"}"#
-            )
-            .is_none()
-        );
-        assert!(
-            schedule_navigation_command(r#"{"kind":"open-scheduled-session","sessionId":""}"#)
-                .is_none()
-        );
-        assert!(
-            schedule_navigation_command(r#"{"kind":"question-draft","sessionId":"known"}"#)
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn schedule_creation_can_only_request_draft_text() {
-        assert_eq!(
-            schedule_navigation_command(
-                r#"{"kind":"start-schedule-conversation","prompt":"请根据需求创建一个自动化任务。"}"#,
-            ),
-            Some(ScheduleNavigation::StartScheduleConversation {
-                prompt: "请根据需求创建一个自动化任务。".into(),
-            }),
-        );
-        for body in [
-            r#"{"kind":"start-schedule-conversation","prompt":"text","submit":true}"#,
-            r#"{"kind":"start-schedule-conversation","prompt":" "}"#,
-            r#"{"kind":"start-schedule-conversation","prompt":"text\u0000"}"#,
-        ] {
-            assert_eq!(schedule_navigation_command(body), None);
-        }
     }
 
     #[test]

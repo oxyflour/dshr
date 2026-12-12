@@ -46,42 +46,10 @@ enum PageEvent {
     Chrome(SidebarChrome),
     SettingsReady(u64),
     SettingsClosed(u64),
-    Schedule(ScheduleNavigation),
     Draft(DraftUpdate),
 }
 
 pub(crate) struct SettingsClosed;
-
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "kebab-case",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-pub(crate) enum ScheduleNavigation {
-    OpenScheduledSession { session_id: String },
-    StartScheduleConversation { prompt: String },
-}
-
-impl ScheduleNavigation {
-    pub(super) fn valid(&self) -> bool {
-        match self {
-            Self::OpenScheduledSession { session_id } => {
-                !session_id.is_empty()
-                    && session_id.len() <= 256
-                    && !session_id.chars().any(char::is_control)
-            }
-            Self::StartScheduleConversation { prompt } => {
-                prompt.len() <= 2048
-                    && !prompt.trim().is_empty()
-                    && !prompt
-                        .chars()
-                        .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
-            }
-        }
-    }
-}
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -124,7 +92,6 @@ pub(crate) struct SidebarWebView {
 
 impl EventEmitter<SidebarChrome> for SidebarWebView {}
 impl EventEmitter<UiPreferences> for SidebarWebView {}
-impl EventEmitter<ScheduleNavigation> for SidebarWebView {}
 impl EventEmitter<SettingsClosed> for SidebarWebView {}
 
 impl SidebarWebView {
@@ -154,6 +121,11 @@ impl SidebarWebView {
             }
         })
         .detach();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn connected(&self) -> bool {
+        self.url.is_some() && self.error.is_none()
     }
 
     pub(crate) fn connection(&self) -> Option<crate::sidebar_host::SharedHost> {
@@ -422,7 +394,6 @@ impl SidebarWebView {
                                 let ready = send.clone();
                                 let settings_ready = send.clone();
                                 let settings_closed = send.clone();
-                                let navigation = send.clone();
                                 let drafts = send.clone();
                                 app.command("dshr.sidebar.ready", move |(): (), _| {
                                     let _ = ready.try_send(PageEvent::Ready);
@@ -448,10 +419,6 @@ impl SidebarWebView {
                                     }
                                     Ok(())
                                 })
-                                .command("dshr.sidebar.schedule", move |request: ScheduleNavigation, _| {
-                                    if request.valid() { let _ = navigation.try_send(PageEvent::Schedule(request)); }
-                                    Ok(())
-                                })
                                 .command("dshr.sidebar.question-draft", move |update: DraftUpdate, _| {
                                     if update.body.len() <= 1024 * 1024 { let _ = drafts.try_send(PageEvent::Draft(update)); }
                                     Ok(())
@@ -459,7 +426,6 @@ impl SidebarWebView {
                                 .permit("dshr.sidebar.ready", [origin.clone()])
                                 .permit("dshr.sidebar.settings-ready", [origin.clone()])
                                 .permit("dshr.sidebar.settings-closed", [origin.clone()])
-                                .permit("dshr.sidebar.schedule", [origin.clone()])
                                 .permit("dshr.sidebar.question-draft", [origin.clone()])
                                 .permit("dshr.sidebar.chrome", [origin])
                             },
@@ -510,11 +476,6 @@ impl SidebarWebView {
                             PageEvent::SettingsClosed(revision) => {
                                 if this.is_current_settings(revision) {
                                     cx.emit(SettingsClosed);
-                                }
-                            }
-                            PageEvent::Schedule(request) => {
-                                if this.visible && this.page == Some(PluginsPage::Schedules) {
-                                    cx.emit(request);
                                 }
                             }
                             PageEvent::Draft(update) => {

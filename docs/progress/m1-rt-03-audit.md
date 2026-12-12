@@ -212,3 +212,12 @@ Windows Job 独立测 installed_mcp_image_projection_without_host，测试程序
 [M1-RT-03 回归](m1.md#m1-rt-03-移除历史读取镜像)。Windows Job 单跑 installed_sidebar_keeps_descendants_out_of_writable_sessions，测试程序 38348、conhost 42140、host.mjs 42336、官方 Host 37336、两个先后运行的 test-client.mjs 33632 和 40532 均退出。选中会话仍写入临时 dsh/sessions，原版终端和文件服务仍可恢复 Agent。旧 Host 仍在，不能作为 D-07 零进程证据。
 
 剩余约四组。全局页面及包管理，文件、终端和会话页面，调度及 MCP 服务所有权，移除选中会话副本和监督器启动及恢复路径。RT-04 另计。
+
+### 2026-12-13 调度所有权
+
+[M1-RT-03 回归](m1.md#m1-rt-03-移除定时任务的-host-转交)。Windows Job 分开运行两个隐藏窗口测试，两次均正常退出。
+
+- installed_schedule_manager_without_host 从菜单分发函数进入，测试程序 26168、conhost 20816、原包执行器 dshr-node-executor.mjs 35636。未观察到监督器、官方 Host、独立 React Worker。
+- installed_schedule_manager_retains_owner_across_sidebar_start 先取得任务服务通道，在同一帧打开和关闭设置以触发旧后端，未挂载 CEF。等待后端就绪后通过 GPUI 点击任务并暂停，核对落盘、通道身份及关闭侧栏后通道仍有效。测试程序 42428、conhost 40192、原包执行器 42320、host.mjs 39248、官方 Host 34364。没有第二个原包执行器。此项不能作为全局零 Host 证据。
+
+旧侧栏临时 profile 排除 schedule 和 ui-schedule，未修改用户 profile。独立对照仍保留旧任务网页和投递。此项未覆盖旧设置页面实际渲染、用户在旧插件管理页面热更调度包和第三方替换服务。剩余约四组，包含全局设置及包管理、会话及文件和终端、MCP 的已连接路径、移除选中会话副本及监督和恢复路径。RT-04 另计。

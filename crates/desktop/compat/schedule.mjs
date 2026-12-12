@@ -1,5 +1,31 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-export { mountSchedule } from '../../plugin-host/src/desktop-delivery.mjs';
+import { mountSchedule } from '../../plugin-host/src/desktop-delivery.mjs';
+
+// Entry point for the independent upstream comparison only.
+import { apply as mountBridge } from './permissions.mjs';
+export { inject } from './permissions.mjs';
+
+export function apply(ctx, config) {
+  return mountBridge(ctx, config, undefined, (mutate, signal) => {
+    const scheduleRequest = (targetSessionId, request) => mutate('dshr:turn', {
+      operation: 'schedule', targetSessionId, request,
+    }, signal, null);
+    ctx.inject(['sessions', 'sessionController'], scope => {
+      scope.effect(() => mountSchedule(scope, scheduleRequest, signal), 'DSHR scheduled reminder delivery');
+    });
+    if (config.page === 'schedules') {
+      ctx.inject(['remoteAccess', 'workspaceController'], scope => {
+        scope.effect(() => mountScheduleCatalog(scope, scheduleRequest), 'DSHR Schedule target catalog');
+      });
+    }
+    ctx.inject(['schedule', 'sessionPersistence', 'remoteAccess'], scope => {
+      scope.effect(() => mountScheduleValidation(scope, scheduleRequest), 'DSHR Schedule target validation');
+    });
+    ctx.inject(['schedule'], scope => {
+      scope.effect(() => observeScheduledWork(scope, signal), 'DSHR active scheduled work');
+    });
+  });
+}
 
 export function mountScheduleCatalog(ctx, request) {
   const { sessionController, workspaceController, remoteAccess } = ctx;

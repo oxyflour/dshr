@@ -1652,7 +1652,7 @@ impl Conversation {
                     && card == schedule_created_key(*turn)
                     && events.iter().any(|event| created_schedule_id(event).as_deref() == Some(&task))
                 {
-                    self.open_workspace_sidebar(&scope, SidebarItem::ScheduleTask { task_id: task }, PluginsPage::Session, cx);
+                    self.open_schedule_task(scope, task, cx);
                 }
             }
             Frame::WorkflowMember { card, child, .. } => {

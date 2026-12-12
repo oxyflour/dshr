@@ -1,14 +1,11 @@
-use std::{
-    io,
-    path::PathBuf,
-    time::Duration,
-};
+use std::path::PathBuf;
+#[cfg(test)]
+use std::{io, time::Duration};
 
 use dshr_agent_core::{SubmittedContent, SubmittedPrompt};
 use gpui::{ClipboardItem, Context};
-use reqwest::{Client, header};
 #[cfg(test)]
-use reqwest::Response;
+use reqwest::{Client, Response, header};
 #[cfg(test)]
 use std::{io::Write, path::Path};
 #[path = "export_core.rs"]
@@ -17,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 #[cfg(test)]
 use serde_json::json;
+#[cfg(test)]
 use url::Url;
 
 use super::{Conversation, Message, PluginsPage, TurnScope, WorkspaceAction, composer_attachments::NativeDraft};
@@ -331,6 +329,7 @@ pub(crate) async fn export(
     }
 }
 
+#[cfg(test)]
 pub(super) async fn authenticated_host(url: &Url) -> io::Result<(Client, header::HeaderValue)> {
     let client = Client::builder()
         .no_proxy()
@@ -425,6 +424,7 @@ async fn save_archive(mut response: Response, path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 fn http_error(error: reqwest::Error) -> io::Error {
     io::Error::other(error.without_url())
 }

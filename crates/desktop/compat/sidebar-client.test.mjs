@@ -12,6 +12,7 @@ test('shared embedded pages never expose the stock navigation or reserve its col
   const root = await mkdtemp(join(tmpdir(), 'dshr-shell-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const client = await readFile(new URL('./sidebar-client.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(client, /task-manager-page|dshr\.sidebar\.schedule/);
   await withHeadlessBrowser(process.env.DSHR_TEST_CHROME, root, async ({ evaluate, command }) => {
     // Locked AppFrame sibling order. Only the host style and route effect are under test.
     await evaluate(`
@@ -29,21 +30,20 @@ test('shared embedded pages never expose the stock navigation or reserve its col
       await command('Emulation.setDeviceMetricsOverride', { width, height: 640, deviceScaleFactor: 1, mobile: false });
       const screenshot = async () => createHash('sha256')
         .update((await command('Page.captureScreenshot', { format: 'png' })).data, 'base64').digest('hex');
-      // Compare the entire solid-color task fixture against an unobstructed viewport.
+      // Compare the entire solid-color plugin fixture against an unobstructed viewport.
       await evaluate(`document.body.insertAdjacentHTML('beforeend',
         '<div id="reference" style="position:fixed;inset:0;z-index:999;background:teal"></div>')`);
       const expected = await screenshot();
       await evaluate("document.getElementById('reference').remove()");
-      for (const page of ['manager', 'schedules', 'settings', 'sidebar', 'workspace-files', 'session', 'schedules']) {
+      for (const page of ['manager', 'settings', 'sidebar', 'workspace-files', 'session', 'manager']) {
         const state = await evaluate(`(() => {
           const page = '${page}';
           const panel = document.querySelector('[data-global-panel]');
           document.querySelector('#left').style.position = innerWidth < 600 ? 'absolute' : 'static';
           dispatchEvent(new CustomEvent('dshr:sidebar-select', { detail: { page } }));
-          const stale = page === 'schedules' && getComputedStyle(panel).visibility === 'visible';
-          panel.innerHTML = page === 'manager' ? '<div data-plugin-panel></div>'
-            : page === 'schedules' ? '<div data-testid="task-manager-page" style="flex:1"></div>' : '';
-          const target = page === 'manager' || page === 'schedules' ? panel.firstChild
+          const stale = page === 'manager' && getComputedStyle(panel).visibility === 'visible';
+          panel.innerHTML = page === 'manager' ? '<div data-plugin-panel style="background:teal"></div>' : '';
+          const target = page === 'manager' ? panel.firstChild
             : document.querySelector('[data-sidebar-right-panel]');
           const rect = target.getBoundingClientRect();
           const leaked = [...document.querySelectorAll('#left, [data-sidebar-workspace-header], [data-sidebar-mask], [data-side], [data-shell-leading]')]
@@ -53,7 +53,7 @@ test('shared embedded pages never expose the stock navigation or reserve its col
         })()`);
         assert.equal(state.leaked, false, page);
         assert.equal(state.stale, false, page);
-        if (page === 'schedules') assert.equal(await screenshot(), expected, 'task viewport at ' + width);
+        if (page === 'manager') assert.equal(await screenshot(), expected, 'plugin viewport at ' + width);
         if (page === 'session') assert.equal(state.column, '1 / 3');
         else if (page !== 'settings') assert.equal(state.full, true, page);
       }

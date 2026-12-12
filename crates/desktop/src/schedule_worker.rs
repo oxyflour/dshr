@@ -1,8 +1,20 @@
-use crate::compatibility_host::{HostEvent, McpChannel, McpCommand, desktop_installation};
+use crate::compatibility_host::{McpChannel, McpCommand, desktop_installation};
 use dshr_agent_core::Cancellation;
 use dshr_plugin_host::DesktopSchedule;
 use serde_json::{Value, json};
 use std::{collections::VecDeque, io, path::Path, sync::mpsc, time::Duration};
+
+pub(super) enum ScheduleEvent {
+    Request {
+        session_id: String,
+        request: crate::compatibility_turns::ScheduleRequest,
+        reply: crate::compatibility_turns::ActionReply,
+    },
+    Changed,
+    #[cfg(test)]
+    Idle,
+    Closed(io::Result<()>),
+}
 
 pub(super) struct Scheduler {
     pub channel: McpChannel,
@@ -16,7 +28,7 @@ impl Drop for Scheduler {
 }
 
 impl Scheduler {
-    pub fn start(home: &Path) -> io::Result<(Self, async_channel::Receiver<HostEvent>)> {
+    pub fn start(home: &Path) -> io::Result<(Self, async_channel::Receiver<ScheduleEvent>)> {
         let (commands, pending) = async_channel::unbounded();
         let (events, updates) = async_channel::unbounded();
         let (complete, finished) = async_channel::bounded(1);
@@ -32,7 +44,7 @@ impl Scheduler {
                     .and_then(|runtime| runtime.block_on(run(&home, pending, &events, &stop)));
                 if !stop.is_cancelled() {
                     stop.cancel();
-                    let _ = events.try_send(HostEvent::Closed(result));
+                    let _ = events.try_send(ScheduleEvent::Closed(result));
                 }
                 drop(complete);
             })?;
@@ -53,7 +65,7 @@ impl Scheduler {
 async fn run(
     home: &Path,
     commands: async_channel::Receiver<McpCommand>,
-    events: &async_channel::Sender<HostEvent>,
+    events: &async_channel::Sender<ScheduleEvent>,
     stop: &Cancellation,
 ) -> io::Result<()> {
     let executable = desktop_installation()?;
@@ -71,12 +83,12 @@ async fn run(
             match op {
                 "changed" => {
                     changed.notify_one();
-                    send(HostEvent::ScheduleChanged)?;
+                    send(ScheduleEvent::Changed)?;
                     Ok(Value::Null)
                 }
                 "schedule" => {
                     let (reply, result) = mpsc::channel();
-                    send(HostEvent::Schedule {
+                    send(ScheduleEvent::Request {
                         session_id: serde_json::from_value(args["sessionId"].take())?,
                         request: serde_json::from_value(args["request"].take())?,
                         reply,
@@ -104,7 +116,8 @@ async fn run(
         }
         // Preserve the channel while Node is gone. A request arriving during
         // disposal waits for EOF and never opens a second JSON writer.
-        let _ = events.try_send(HostEvent::ScheduleActive(false));
+        #[cfg(test)]
+        let _ = events.try_send(ScheduleEvent::Idle);
         tokio::select! {
             _ = stop.cancelled() => return Ok(()),
             request = commands.recv() => match request {
@@ -250,7 +263,7 @@ mod tests {
                 true
             );
             let start = std::time::Instant::now();
-            while !matches!(updates.try_recv(), Ok(HostEvent::ScheduleActive(false))) {
+            while !matches!(updates.try_recv(), Ok(ScheduleEvent::Idle)) {
                 assert!(
                     start.elapsed() < Duration::from_secs(8),
                     "idle scheduler not released"
@@ -265,7 +278,7 @@ mod tests {
         drop(service);
         let _ = finished.recv_blocking();
         while let Ok(event) = updates.try_recv() {
-            if let HostEvent::Closed(result) = event {
+            if let ScheduleEvent::Closed(result) = event {
                 result?;
             }
         }
@@ -322,7 +335,7 @@ mod tests {
                 panic!("no delivery: {}", fs::read_to_string(&file)?);
             }
             match updates.try_recv() {
-                Ok(HostEvent::Schedule {
+                Ok(ScheduleEvent::Request {
                     session_id,
                     request,
                     reply,
@@ -373,7 +386,7 @@ mod tests {
                     };
                     reply.send(receipt).ok().unwrap();
                 }
-                Ok(HostEvent::Closed(result)) => {
+                Ok(ScheduleEvent::Closed(result)) => {
                     result?;
                     panic!("early shutdown");
                 }
@@ -398,7 +411,7 @@ mod tests {
         assert_ne!(saved["value"][0]["status"], "active");
         assert!(!matches!(
             updates.try_recv(),
-            Ok(HostEvent::Schedule { .. })
+            Ok(ScheduleEvent::Request { .. })
         ));
         let finished = service.finished.clone();
         drop(service);

@@ -6,17 +6,22 @@ use std::{
 
 use dshr_agent_core::{InteractiveSessions, ScheduleAdmission, ScheduledReminder};
 use gpui::{Context, Task};
+#[cfg(test)]
 use reqwest::{Client, header};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+#[cfg(test)]
 use url::Url;
 
 use crate::compatibility_turns::{
     ActionReply, ActionResult, ScheduleCatalog, ScheduleRequest, ScheduleSessionCreation,
 };
 
-use super::{Conversation, SessionWake, TurnScope, session_export::authenticated_host};
+use super::{Conversation, SessionWake, TurnScope};
+#[cfg(test)]
+use super::session_export::authenticated_host;
 
+#[cfg(test)]
 pub(crate) async fn hosted_schedule_rpc(url: &Url, deletion: Option<(&str, &str)>) -> io::Result<Value> {
     let (client, cookie) = authenticated_host(url).await?;
     if let Some((session, task)) = deletion {
@@ -29,6 +34,7 @@ pub(crate) async fn hosted_schedule_rpc(url: &Url, deletion: Option<(&str, &str)
     call_schedule(&client, url, &cookie, "catalog", json!({})).await
 }
 
+#[cfg(test)]
 async fn call_schedule(client: &Client, url: &Url, cookie: &header::HeaderValue, action: &str, args: Value) -> io::Result<Value> {
     let method = format!("schedule/{action}");
     let address = url.join(&format!("/api/{method}")).map_err(io::Error::other)?;
@@ -55,32 +61,15 @@ impl Conversation {
         deletion: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) -> Option<Task<Option<Value>>> {
-        if deletion.is_none() && self.scheduler.is_none() && self.desktop_host.is_none()
+        if deletion.is_none() && self.scheduler.is_none()
             && let Ok(home) = &self.data_home
             && saved_schedule(home).is_ok_and(|tasks| tasks.is_empty())
         {
             return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
         }
         let channel = self.schedule_service(cx)?;
-        if self.desktop_host.is_none() {
-            return Some(cx.background_executor().spawn(async move {
-                crate::schedule_worker::tasks(&channel, deletion).ok()
-            }));
-        }
-        let host_cancel = self.desktop_host.as_ref()?.cancellation();
-        let mut ready = self.desktop_host_ready.subscribe();
         Some(cx.background_executor().spawn(async move {
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-            runtime.block_on(async move {
-                tokio::select! {
-                    () = host_cancel.cancelled() => None,
-                    result = tokio::time::timeout(std::time::Duration::from_secs(20), async {
-                        let url = ready.wait_for(Option::is_some).await.ok()?.as_ref()?.url.clone();
-                        let deletion = deletion.as_ref().map(|(session, task)| (session.as_str(), task.as_str()));
-                        hosted_schedule_rpc(&url, deletion).await.ok()
-                    }) => result.ok().flatten(),
-                }
-            })
+            crate::schedule_worker::tasks(&channel, deletion).ok()
         }))
     }
 

@@ -31,10 +31,6 @@ pub(super) enum SidebarItem {
         turn: u64,
         index: usize,
     },
-    ScheduleTask {
-        #[serde(rename = "scheduleTaskId")]
-        task_id: String,
-    },
     Subagent {
         #[serde(rename = "childSessionId")]
         child_session_id: String,

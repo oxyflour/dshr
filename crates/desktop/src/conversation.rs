@@ -736,7 +736,6 @@ pub struct Conversation {
     scheduler: Option<crate::schedule_worker::Scheduler>,
     profile_services: profile_services::Services,
     desktop_host: Option<crate::compatibility_host::Host>,
-    desktop_host_ready: tokio::sync::watch::Sender<Option<session_plugins::ReadyPluginHost>>,
     schedule_revision: u64,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
     embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
@@ -836,13 +835,6 @@ impl Conversation {
                 this.apply_ui_preferences(*preferences, cx);
             },
         );
-        cx.subscribe(
-            &embedded_sidebar,
-            |this, _, navigation: &crate::web_compat::sidebar::ScheduleNavigation, cx| {
-                this.navigate_schedule(navigation, cx);
-            },
-        )
-        .detach();
         cx.subscribe(
             &embedded_sidebar,
             |this, _, _: &crate::web_compat::sidebar::SettingsClosed, cx| {
@@ -945,7 +937,6 @@ impl Conversation {
             scheduler: None,
             profile_services: Default::default(),
             desktop_host: None,
-            desktop_host_ready: tokio::sync::watch::channel(None).0,
             schedule_revision: 0,
             child_turns: ChildTurns::new(env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from))
                 .with_job_wakes(wakes)

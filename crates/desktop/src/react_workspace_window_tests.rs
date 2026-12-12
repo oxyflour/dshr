@@ -797,16 +797,22 @@ async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
 #[test]
 #[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
 fn installed_schedule_manager_without_host() -> io::Result<()> {
-    exercise_main_panel(false)
+    exercise_main_panel(false, false)
 }
 
 #[test]
 #[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
 fn installed_plugin_manager_main_slot_without_host() -> io::Result<()> {
-    exercise_main_panel(true)
+    exercise_main_panel(true, false)
 }
 
-fn exercise_main_panel(manager: bool) -> io::Result<()> {
+#[test]
+#[ignore = "uses the locked residual sidebar and a hidden Windows GPUI window"]
+fn installed_schedule_manager_retains_owner_across_sidebar_start() -> io::Result<()> {
+    exercise_main_panel(false, true)
+}
+
+fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
     use super::PluginsPage;
     const PAGE: &str = "workspace.main";
     let root = tempfile::tempdir()?;
@@ -902,7 +908,26 @@ fn exercise_main_panel(manager: bool) -> io::Result<()> {
                     }).await?;
                     return Ok(());
                 }
-                window.update(cx, |this, _, cx| this.open_plugins(PluginsPage::Schedules, cx)).unwrap();
+                let original = window.update(cx, |this, _, cx| {
+                    let original = this.schedule_service(cx).expect("Core scheduler");
+                    if sidebar {
+                        // Open and dismiss before layout. This starts the real backend without mounting CEF.
+                        this.open_plugins(PluginsPage::Settings, cx);
+                        assert!(this.desktop_host.is_some());
+                        this.dismiss_plugin_panel(cx);
+                    }
+                    this.open_plugins(PluginsPage::Schedules, cx);
+                    original
+                }).unwrap();
+                if sidebar {
+                    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(25);
+                    while !window.update(cx, |this, _, cx| this.embedded_sidebar.read(cx).connected()).unwrap() {
+                        if std::time::Instant::now() >= deadline {
+                            return Err(io::Error::other("sidebar not ready"));
+                        }
+                        cx.background_executor().timer(std::time::Duration::from_millis(30)).await;
+                    }
+                }
                 let button = |this: &Conversation, label: &str| seat(this, PAGE)?.find(|node|
                     node.handles("click") && (node.label.as_deref() == Some(label)
                         || node.find(|part| part.text.as_deref() == Some(label)).is_some())).map(|node| node.id);
@@ -923,9 +948,20 @@ fn exercise_main_panel(manager: bool) -> io::Result<()> {
                         .is_some_and(|value| value["tables"]["tasks"]["schedule-owner"]["status"] == "paused")
                 }).await?;
                 window.update(cx, |this, _, cx| {
-                    assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                    assert_eq!(this.desktop_host.is_some(), sidebar);
+                    assert!(this.plugins.is_none());
+                    assert!(!original.is_closed());
+                    assert!(original.commands.same_channel(&this.schedule_service(cx).unwrap().commands));
                     this.dismiss_plugin_panel(cx);
                 }).unwrap();
+                if sidebar {
+                    let stopped = window.update(cx, |this, _, cx| {
+                        this.desktop_host.take();
+                        this.embedded_sidebar.update(cx, |view, cx| view.shutdown(cx)).unwrap()
+                    }).unwrap();
+                    let _ = stopped.recv().await;
+                    assert!(!original.is_closed());
+                }
                 wait_for_main_window(window, cx, "editor cleanup", |this, _| {
                     seat(this, PAGE).is_none() && this.react_workspace.panel_inputs.is_empty()
                 }).await?;

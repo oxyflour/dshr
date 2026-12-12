@@ -23,6 +23,7 @@ use dshr_agent_core::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tempfile::TempDir;
+#[cfg(test)]
 use url::Url;
 
 use crate::child_turns::ChildTurns;
@@ -85,6 +86,7 @@ struct PendingMcpResponse {
 }
 
 impl McpChannel {
+    #[cfg(test)]
     pub(super) fn with_schedule(mut self) -> Self {
         self.schedule = true;
         self
@@ -197,6 +199,7 @@ impl PluginsPage {
 
 pub(super) enum HostEvent {
     Ready {
+        #[cfg(test)]
         url: Url,
         files: Arc<TempDir>,
     },
@@ -216,8 +219,11 @@ pub(super) enum HostEvent {
     },
     ForkCreated,
     OpenFork(String),
+    #[cfg(test)]
     ScheduleActive(bool),
+    #[cfg(test)]
     ScheduleChanged,
+    #[cfg(test)]
     Schedule {
         session_id: String,
         request: crate::compatibility_turns::ScheduleRequest,
@@ -244,10 +250,13 @@ pub(super) enum HostFrame {
         query: String,
         limit: usize,
     },
+    #[cfg(test)]
     ScheduleActive {
         active: bool,
     },
+    #[cfg(test)]
     ScheduleChanged,
+    #[cfg(test)]
     Schedule {
         id: String,
         session_id: String,
@@ -764,7 +773,7 @@ fn prepare(
 ) -> io::Result<(PathBuf, Option<CompatibilitySnapshot>)> {
     let snapshot = prepare_snapshot(scratch, session)?;
     let bridge = host_home.join("bridge");
-    let module = Url::from_file_path(bridge.join("permissions.mjs"))
+    let module = Url::from_file_path(bridge.join("schedule.mjs"))
         .map_err(|()| io::Error::other("无法定位会话插件桥接模块"))?;
     let module = serde_json::to_string(module.as_str())?;
     // The installation-owned patch loads after the editable Desktop profile patch.
@@ -794,6 +803,17 @@ fn prepare(
     );
     fs::write(host_home.join("cordis.patch.yml"), overlay)?;
     prepare_bridge(&bridge)?;
+    fs::write(
+        bridge.join("desktop-delivery.mjs"),
+        include_str!("../../plugin-host/src/desktop-delivery.mjs"),
+    )?;
+    fs::write(
+        bridge.join("schedule.mjs"),
+        include_str!("../compat/schedule.mjs").replace(
+            "../../plugin-host/src/desktop-delivery.mjs",
+            "./desktop-delivery.mjs",
+        ),
+    )?;
     fs::write(
         bridge.join("client.js"),
         concat!(
@@ -878,17 +898,6 @@ pub(super) fn prepare_bridge(bridge: &Path) -> io::Result<()> {
         include_str!("../compat/session-export.mjs"),
     )?;
     fs::write(bridge.join("jobs.mjs"), include_str!("../compat/jobs.mjs"))?;
-    fs::write(
-        bridge.join("desktop-delivery.mjs"),
-        include_str!("../../plugin-host/src/desktop-delivery.mjs"),
-    )?;
-    fs::write(
-        bridge.join("schedule.mjs"),
-        include_str!("../compat/schedule.mjs").replace(
-            "../../plugin-host/src/desktop-delivery.mjs",
-            "./desktop-delivery.mjs",
-        ),
-    )?;
     fs::write(
         bridge.join("desktop-mcp-dispatch.mjs"),
         include_str!("../../plugin-host/src/desktop-mcp-dispatch.mjs"),
@@ -1013,6 +1022,7 @@ fn serve(
     let started = Instant::now();
     let mut ui_preferences = UiPreferences::load(home).unwrap_or_default();
     let mut ready = false;
+    #[cfg(test)]
     let mut schedule_status_before_ready = None;
     let mut actions = PendingActions::default();
     let mut job_commands = PendingActions::default();
@@ -1406,18 +1416,20 @@ fn serve(
                 }
             }
             HostFrame::Ready { url } if !ready => {
-                let url = host_url(&url)
+                let _url = host_url(&url)
                     .ok_or_else(|| io::Error::other("官方插件 Host 返回了无效地址"))?;
                 ready = true;
                 if updates
                     .send_blocking(HostEvent::Ready {
-                        url,
+                        #[cfg(test)]
+                        url: _url,
                         files: files.clone(),
                     })
                     .is_err()
                 {
                     break;
                 }
+                #[cfg(test)]
                 if let Some(active) = schedule_status_before_ready.take()
                     && updates
                         .send_blocking(HostEvent::ScheduleActive(active))
@@ -1754,6 +1766,7 @@ fn serve(
                     stdin,
                 )?;
             }
+            #[cfg(test)]
             HostFrame::ScheduleActive { active } => {
                 if !ready {
                     schedule_status_before_ready = Some(active);
@@ -1764,11 +1777,13 @@ fn serve(
                     break;
                 }
             }
+            #[cfg(test)]
             HostFrame::ScheduleChanged => {
                 if ready && updates.send_blocking(HostEvent::ScheduleChanged).is_err() {
                     break;
                 }
             }
+            #[cfg(test)]
             HostFrame::Schedule {
                 id,
                 session_id,
@@ -4206,17 +4221,10 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             let (host, updates) = Host::attach(
                 sidebar.shared.clone(), home.to_owned(), None, ChildTurns::default(),
             )?;
-            // The session list requests scheduled targets from the global lane.
-            // No scheduled targets should supplement this fixture's own list.
             let responder = thread::spawn(move || {
                 while let Ok(event) = updates.recv_blocking() {
-                    if let HostEvent::Schedule { request, reply, .. } = event {
-                        use crate::compatibility_turns::{ScheduleRequest, ScheduleCatalog};
-                        assert!(matches!(request, ScheduleRequest::Catalog));
-                        let _ = reply.send(ActionResult::ScheduleCatalog(ScheduleCatalog {
-                            items: vec![], archived_session_ids: vec![],
-                        }));
-                    }
+                    assert!(!matches!(event, HostEvent::Schedule { .. }
+                        | HostEvent::ScheduleChanged | HostEvent::ScheduleActive(_)));
                 }
             });
             Some((host, responder))
@@ -4291,6 +4299,10 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             } else if let Some((sidebar, _, _)) = &sidebar {
                 assert!(!fixture.files.path().join("host-sessions").exists());
                 assert!(!fixture.files.path().join("subagent-catalogs.json").exists());
+                let bridge = sidebar.shared.scratch().join("dsh/bridge");
+                assert!(bridge.join("permissions.mjs").is_file());
+                assert!(!bridge.join("schedule.mjs").exists());
+                assert!(!bridge.join("desktop-delivery.mjs").exists());
                 let writable = SessionPersistence::new(
                     &sidebar.shared.scratch().join("dsh/sessions"),
                     Encoding::Zstandard,
@@ -4303,7 +4315,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         }
         if let Some((host, responder)) = global {
             drop(host);
-            responder.join().expect("global schedule catalog");
+            responder.join().expect("no legacy scheduler callbacks");
         }
         if let Some((sidebar, _, _)) = sidebar {
             sidebar.stop();

@@ -10,7 +10,7 @@ export async function apply(ctx, config) {
       table.push({ kind: 'global', name: '__DSHR_SHARED_DESKTOP__', value: true });
     });
     await ctx.plugin(compatibility, {
-      selectedWindow: true, shared: true, page: 'schedules', delegationPath: config.delegationPath,
+      selectedWindow: true, shared: true, delegationPath: config.delegationPath,
     });
   }
   // The original Agents supply terminal and filesystem context. The sidebar
