@@ -19,13 +19,6 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     return versions.get(tool);
   }
 
-  // Only the legacy upstream bridge supplies its own session binding.
-  // Core-backed tools receive a read-only projection for this call.
-  const acquireSession = modules.acquireSession ?? ((id, workspace, delegation) => ({
-    live: Object.freeze({ id, header: Object.freeze({ id, cwd: workspace, ...delegation }) }),
-    release() {},
-  }));
-
   async function handle(request, signal) {
     const { operation, preset, session, workspace } = request;
     if (operation === 'schedule-archive-activity' && typeof session === 'string') {
@@ -89,34 +82,31 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     if (!tool || generation(tool) !== request.generation) return null;
     const delegation = typeof request.parentSession === 'string'
       ? { origin: 'subagent', parentSession: request.parentSession, delegationDepth: request.delegationDepth } : undefined;
-    const acquired = acquireSession(session, workspace, delegation);
-    if (!acquired) return null;
-    agent.session = acquired.live;
-    try {
-      if (typeof rootCallId === 'string') {
-        const { ToolExecutionPipeline } = await import(modules.pipeline);
-        const pipeline = new ToolExecutionPipeline(ctx, {
-          get: (requested, scope) => requested === name && tools.executable(name, scope) === tool ? tool : undefined,
-        });
-        // The isolated run_code worker owns the enclosing dispatch and the Rust checkpoint.
-        const prepared = await pipeline.prepare({
-          agent, signal, name, callId, rootCallId, arguments: JSON.parse(args), parent: Symbol(rootCallId),
-        });
-        const outcome = prepared.kind === 'dispatch' ? await pipeline.dispatch(prepared.exec) : prepared;
-        const result = await pipeline.complete(prepared.exec, outcome);
-        if (result.additionalContexts?.length || result.concludesTurn) return null;
-        return { content: result.content, isError: result.isError, error: result.error, value: result.value };
-      }
-      const result = await tools.execute({
-        agent, signal, calls: [{ type: 'tool-call', id: callId, name, arguments: args }],
-      });
-      const [settled] = result.results;
-      if (result.results.length !== 1 || settled.callId !== callId || result.additionalContexts.length || result.concluded) return null;
-      return { content: settled.result.content, isError: settled.result.isError,
-        error: settled.result.error, meta: settled.result.meta };
-    } finally {
-      acquired.release();
-    }
+    // Core admits the workspace and lineage. Never hand a tool a live DSH session.
+    const { provider, model } = options;
+    const route = typeof provider === 'string' && typeof model === 'string'
+      ? Object.freeze({ config: Object.freeze({ provider, model }) }) : undefined;
+    agent.session = Object.freeze({
+      requestHeader: () => route,
+      id: session,
+      header: Object.freeze({ id: session, cwd: workspace, ...delegation }),
+    });
+    // Rust owns the top-level tool call and its durable checkpoint. Only the
+    // enclosed dispatch belongs to DSH, including validation and approval.
+    const { ToolExecutionPipeline } = await import(modules.pipeline);
+    const pipeline = new ToolExecutionPipeline(ctx, {
+      get: (requested, scope) => requested === name && tools.executable(name, scope) === tool ? tool : undefined,
+    });
+    const nested = typeof rootCallId === 'string';
+    const root = nested ? rootCallId : callId;
+    const prepared = await pipeline.prepare({
+      agent, signal, name, callId, rootCallId: root, arguments: JSON.parse(args), parent: Symbol(root),
+    });
+    const outcome = prepared.kind === 'dispatch' ? await pipeline.dispatch(prepared.exec) : prepared;
+    const result = await pipeline.complete(prepared.exec, outcome);
+    if (result.additionalContexts?.length || result.concludesTurn) return null;
+    return { content: result.content, isError: result.isError, error: result.error,
+      ...nested ? { value: result.value } : { meta: result.meta } };
   }
 
   return handle;

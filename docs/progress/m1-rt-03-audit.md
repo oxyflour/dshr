@@ -188,3 +188,11 @@ plugin-host 源码已无直接构造 JS Context 的调用。profile-boot.mjs 仍
 [M1-RT-03 验证](m1.md#m1-rt-03-侧栏启动权限收缩)。测试程序 24580、conhost 35252、四个依次启动并退出的 dshr-node-executor.mjs（42076、42320、14484、30440）。未观察到独立 React Worker、监督器或官方 Host。范围限直接打开的面板、清单、定时和主题测试。普通菜单和会话侧栏仍通过 ensure_desktop_host 启动旧服务。旧 host.mjs 显式 fork 官方程序，和仅解析 dsh-web-app 模板、CLI profile-boot 的整套启动分属不同路径。
 
 剩余全局页面和包管理、会话侧栏、回合及调度所有权、删除旧进程和镜像与恢复入口共约四至五组，RT-04 另计。
+
+### 2026-12-13 工具调用的只读会话投影
+
+[M1-RT-03 回归](m1.md#m1-rt-03-工具调用的只读会话投影)。直接替换会话对象时原版 session-checkpoint-policy 对顶层调用再次 flush，标准 MCP、委派和定时拒绝测试失败。改用 Core 已提交的外层调用后通过。图片回归另发现 MCP Client 读取 requestHeader().config，补入 Core 实际模型路由后通过。对照覆盖标准、PTC、认证 HTTP、子会话权限、图片落盘和重开。尚未验证所有第三方工具钩子对 parent 字段的解释。
+
+Windows Job 独立测 installed_mcp_image_projection_without_host，测试程序 7144，原包执行器 42292，两个先后退出的 node.exe 42668、41468 均为 test-mcp-server.mjs，另有三个 conhost。另测 installed_scoped_schedule 两项，测试程序 7864、conhost 3808，八个执行器依次启动退出，包含空闲后重开、三组投递和重启。均未观察到监督器、官方 Host 或独立 React Worker。
+
+尚有约四至五组工作。全局页面和包管理、会话及文件侧栏、已连接时 MCP 和调度所有权、完整会话快照和旧监督器及恢复入口仍需收敛。另需核查其他执行器的会话和 Agent 生命周期。RT-04 另计。

@@ -337,3 +337,71 @@ fn bind(
         },
     )))
 }
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires locked Windows Desktop and node"]
+fn installed_mcp_image_projection_without_host() -> io::Result<()> {
+    use std::fs;
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let profile = home.join("official-desktop/profiles/desktop");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("compat/test-mcp-server.mjs");
+    fs::create_dir_all(&profile)?;
+    fs::write(
+        profile.join("cordis.patch.yml"),
+        serde_json::to_vec(&json!([{"id":"mcp-manager","config":{"servers":{
+            "fixture":{"transport":"stdio","command":"node","args":[script],"enabled":true}
+        }}}]))?,
+    )?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let worker = runtime.block_on(dshr_plugin_host::DesktopMcp::open(
+        dshr_agent_core::plugin_runtime(),
+        &desktop_installation()?,
+        home,
+        "root",
+    ))?;
+    let request = |args| runtime.block_on(worker.request(args, Duration::from_secs(15)));
+    let catalog = request(json!({"operation":"catalog","session":"root","preset":"standard"}))?;
+    let name = "mcp__fixture__image";
+    let generation = catalog["definitions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["name"] == name)
+        .expect("MCP image registration")["generation"]
+        .clone();
+    let image = |model| {
+        request(json!({
+            "operation":"execute","session":"root","rootSession":"root","workspace":home,
+            "preset":"standard","callId":model,"name":name,"generation":generation,"arguments":"{}",
+            "modelSelection":{"provider":"deepseek-official","model":model}
+        }))
+    };
+    let denied = image("deepseek-v4-pro")?;
+    assert!(
+        denied["content"]
+            .to_string()
+            .contains("does not declare image input"),
+        "{}",
+        denied["content"][1]["text"]
+    );
+    let admitted = image("deepseek-flash")?;
+    assert_eq!(
+        admitted["content"][1]["type"], "image",
+        "{}",
+        admitted["content"][1]["text"]
+    );
+    assert!(
+        admitted["content"][1]["attachment"]["attachmentId"]
+            .as_str()
+            .unwrap()
+            .starts_with("sha256:")
+    );
+    runtime.block_on(worker.close());
+    assert!(!home.join("sessions").exists());
+    assert!(!home.join("compat-runtime").exists());
+    Ok(())
+}

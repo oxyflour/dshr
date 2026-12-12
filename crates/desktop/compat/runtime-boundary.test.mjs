@@ -69,6 +69,69 @@ test('D-07 opening a browser page or selecting a session cannot launch a supervi
   }
 });
 
+test('D-07 concurrent tool calls only see their own frozen Core projection', async () => {
+  const source = '../../plugin-host/src/desktop-mcp-dispatch.mjs';
+  for (const file of ['mcp.mjs', source]) {
+    assert.doesNotMatch(await readFile(new URL(file, import.meta.url), 'utf8'),
+      /sessions\.(?:enter|prepare|create)|ownedSessions|acquireSession|\.live\b/, file);
+  }
+  const { createMcpDispatch } = await import(source);
+  const name = 'mcp__fixture__read';
+  const tool = { output: { schema: {} } };
+  const projections = new Map();
+  const dispatch = createMcpDispatch({
+    get: () => undefined,
+    tools: {
+      definitions: () => [{ name }],
+      schemas: () => [{ name }],
+      executable: () => tool,
+      capture(exec) { projections.set(exec.callId, exec.agent.session); },
+    },
+  }, 'root', {
+    scope: 'data:text/javascript,export default null', unscoped: true,
+    pipeline: 'data:text/javascript,' + encodeURIComponent(`
+      export class ToolExecutionPipeline {
+        constructor(ctx) { this.ctx = ctx; }
+        async prepare(exec) {
+          if (!exec.parent || exec.rootCallId !== (exec.callId === 'inner' ? 'code' : exec.callId)) {
+            throw Error('missing outer call');
+          }
+          return { kind: 'dispatch', exec };
+        }
+        async dispatch(exec) { this.ctx.tools.capture(exec); }
+        async complete() { return { content: [], value: 'ptc-only', meta: { label: 'standard' } }; }
+      }`),
+  });
+  const signal = new AbortController().signal;
+  const catalog = await dispatch({ operation: 'catalog', session: 'root' }, signal);
+  const request = { operation: 'execute', name, rootSession: 'root', session: 'child',
+    workspace: 'workspace', arguments: '{}', generation: catalog.definitions[0].generation };
+  assert.equal(await dispatch({ ...request, rootSession: 'other' }, signal), null);
+  assert.equal(await dispatch({ ...request, generation: -1 }, signal), null);
+  assert.equal(projections.size, 0);
+  const delegated = { ...request, parentSession: 'root', delegationDepth: 1,
+    modelSelection: { provider: 'fixture', model: 'vision' } };
+  const normal = await Promise.all(['a', 'b'].map(callId => dispatch({ ...delegated, callId }, signal)));
+  for (const result of normal) {
+    assert.equal(Object.hasOwn(result, 'value'), false);
+    assert.deepEqual(result.meta, { label: 'standard' });
+  }
+  const nested = await dispatch({ ...delegated, callId: 'inner', rootCallId: 'code' }, signal);
+  assert.equal(nested.value, 'ptc-only');
+  assert.equal(Object.hasOwn(nested, 'meta'), false);
+  assert.equal(projections.size, 3);
+  assert.notEqual(projections.get('a'), projections.get('b'));
+  for (const session of projections.values()) {
+    assert.ok(Object.isFrozen(session) && Object.isFrozen(session.header));
+    const { requestHeader, ...identity } = session;
+    const route = requestHeader();
+    assert.ok(Object.isFrozen(route) && Object.isFrozen(route.config));
+    assert.deepEqual(route.config, { provider: 'fixture', model: 'vision' });
+    assert.deepEqual(identity, { id: 'child', header: { id: 'child', cwd: 'workspace',
+      origin: 'subagent', parentSession: 'root', delegationDepth: 1 } });
+  }
+});
+
 test('D-07 shared React runtime has no process transport or Host discovery', async () => {
   for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-embedded.mjs', 'react-embedded-globals.mjs', 'react-embedded-assets.mjs', 'react-embedded-input.mjs', 'react-embedded-cordis.mjs', 'react-embedded-web.mjs', 'react-embedded-intl.mjs']) {
     const source = await readFile(new URL(name, import.meta.url), 'utf8');
