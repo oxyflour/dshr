@@ -7,6 +7,7 @@ export function createSkillHandlers(context, load, measureStartup, packagedPrese
   ]);
   let active;
   let mounted = false;
+  let aclSkill = true;
   let response;
   let offset = 0;
   const session = {
@@ -56,6 +57,7 @@ export function createSkillHandlers(context, load, measureStartup, packagedPrese
   });
 
   async function install(args) {
+    aclSkill = args.aclSkill !== false;
     let importsMs = 0;
     const started = measureStartup && performance.now();
     const measureImport = async operation => {
@@ -141,7 +143,7 @@ export function createSkillHandlers(context, load, measureStartup, packagedPrese
       if (operation === 'skills/list') {
         // The pinned Windows desktop's local sandbox contributes a built-in
         // skill even though this request does not mount the shell service.
-        if (process.platform === 'win32') {
+        if (process.platform === 'win32' && aclSkill) {
           const { registerAclDiagnosisSkill } = await load('dsh-sandbox-windows-acl');
           registerAclDiagnosisSkill(context);
         }

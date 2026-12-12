@@ -28,40 +28,6 @@ pub(super) fn commands(preset: Option<&str>, locked: bool) -> io::Result<Value> 
     Ok(Value::Array(commands))
 }
 
-pub(super) fn input_skills(
-    home: &Path,
-    preset: Option<&str>,
-    locked: bool,
-) -> io::Result<dshr_agent_core::DesktopSkills> {
-    if let Some(skills) = crate::delegation_preferences::stock_turn(home, preset, locked)?.skills {
-        return Ok(skills);
-    }
-    // Minimal and unscoped sessions see the global Office and Windows providers.
-    // This descriptor is for discovery only. It grants no model tool or filesystem roots.
-    Ok(dshr_agent_core::DesktopSkills {
-        executable: desktop_installation()?,
-        home: home.join("official-desktop"),
-        config: json!({"office":{"pythonEnvironment":"workspace-dependencies"}}),
-    })
-}
-
-pub(super) async fn list_skills(
-    skills: dshr_agent_core::DesktopSkills,
-    workspace: &Path,
-    current: Option<&Path>,
-    session: &str,
-) -> io::Result<Value> {
-    let root = workspace.canonicalize()?;
-    let cwd = current
-        .filter(|path| {
-            path.is_absolute()
-                && path.is_dir()
-                && path.canonicalize().is_ok_and(|dir| dir.starts_with(&root))
-        })
-        .unwrap_or(workspace);
-    skills.list_for_input(session, cwd).await
-}
-
 fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,

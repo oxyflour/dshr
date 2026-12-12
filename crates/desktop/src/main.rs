@@ -12,6 +12,7 @@ mod compatibility_turns;
 mod conversation;
 #[cfg(windows)]
 mod delegation_preferences;
+mod input_catalog;
 #[cfg(windows)]
 mod file_preview;
 #[cfg(windows)]

@@ -1,4 +1,6 @@
-use std::{cell::{Cell, RefCell}, collections::HashMap, ops::Range, path::{Path, PathBuf}, rc::Rc, sync::Arc, time::Duration};
+use std::{cell::{Cell, RefCell}, collections::HashMap, ops::Range, path::{Path, PathBuf}, rc::Rc, sync::Arc};
+#[cfg(test)]
+use std::time::Duration;
 
 use async_channel::Sender;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -26,7 +28,6 @@ use super::{
     },
     react_presented_files::{PresentedRequest, application_icon},
     session_cordis::{CordisClientPort, CordisInvoke, CordisPanelCommand, cordis_unavailable},
-    session_export::authenticated_host,
     session_plugins::SessionResourceTarget,
     session_transcript::{PresentedFile, Row, ToolRow, WorkflowRun, reasoning_text},
 };
@@ -2159,56 +2160,22 @@ impl Conversation {
         }))
     }
 
-    fn run_selected_host_request<T, F>(
-        &mut self, cancel: Cancellation, action: impl FnOnce(url::Url) -> F + Send + 'static,
-        cx: &mut Context<Self>,
-    ) -> Option<Task<Option<T>>>
-    where
-        T: Send + 'static,
-        F: std::future::Future<Output = Option<T>> + Send + 'static,
-    {
-        let (mut ready, host_cancellation) = self.selected_session_host(cx)?;
-        Some(cx.background_executor().spawn(async move {
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-            runtime.block_on(async move {
-                tokio::select! {
-                    biased;
-                    () = cancel.cancelled() => None,
-                    () = host_cancellation.cancelled() => None,
-                    result = async {
-                        let url = ready.wait_for(Option::is_some).await.ok()?.as_ref()?.url.clone();
-                        action(url).await
-                    } => result,
-                }
-            })
-        }))
-    }
-
     fn request_skill_catalog(&mut self, session: String, serial: u64, request: u64, cx: &mut Context<Self>) {
         let worker = self.react_tool_cards.worker.clone();
         let work = self.ui_preferences.skill_client.then(|| {
             let (workspace,id) = self.selected_scope()?;
             if id != session || self.closing {return None;}
-            if let Ok(home)=self.data_home.as_ref() && crate::stock_turn::eligible(home,self.command_preset()) {
-                let skills=crate::stock_turn::input_skills(home,self.command_preset(),self.agent_preset_locked).ok()?;
-                let current=self.working_directory.clone();
-                return Some(cx.background_executor().spawn(async move {
-                    let runtime=tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-                    let rows=runtime.block_on(crate::stock_turn::list_skills(skills,&workspace,current.as_deref(),&session)).ok()?;
-                    Some(json!({"ok":true,"value":{"skills":rows}}))
-                }));
-            }
-            self.run_selected_host_request(Cancellation::default(), |host| async move {
-                const METHOD: &str = "skills/list";
-                let (client, cookie) = authenticated_host(&host).await.ok()?;
-                let response: Value = client.post(host.join("/api/skills/list").ok()?)
-                    .header(reqwest::header::ORIGIN, host.origin().ascii_serialization())
-                    .header(reqwest::header::COOKIE, cookie)
-                    .json(&json!({"type":"client-request", "method":METHOD, "rpcId":"gpui-skill-catalog",
-                        "payload":{"args":{"request":{"sessionId":session}}}}))
-                    .timeout(Duration::from_secs(20)).send().await.ok()?.error_for_status().ok()?.json().await.ok()?;
-                response.get("result").cloned()
-            }, cx)
+            let home = self.data_home.as_ref().ok()?.clone();
+            let preset = self.command_preset().map(str::to_owned);
+            let current = self.working_directory.clone();
+            let locked = self.agent_preset_locked;
+            Some(cx.background_executor().spawn(async move {
+                let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+                let rows = runtime.block_on(crate::input_catalog::skills(
+                    &home, preset.as_deref(), locked, &workspace, current.as_deref(), &session,
+                )).ok()?;
+                Some(json!({"ok":true,"value":{"skills":rows}}))
+            }))
         }).flatten();
         cx.background_executor().spawn(async move {
             let result = match work {

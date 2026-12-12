@@ -65,3 +65,11 @@ installed_native_file_registration_changes 单独运行 1 项通过。Windows Jo
 - 中间构建曾将普通发送的两个 Node 增至三个。临时调用追踪定位到 Web 和 Team、Shell、技能三组。改为 Shell 和技能共用运行时，删除追踪。最终 installed_core_controls_restore_without_host 使用本地脚本回合，Job 依次创建测试程序 33220、conhost 41300、Node 36600 和 27372，四者均退出。未计入真实联网模型。
 - 持久终端后连续跑空闲唤醒两次出现 Aborted，单跑唤醒正常。Job 观察到持久终端测试结束后仍有 Node 存活超过 60 秒，已核对并清理本次测试残留。桌面共享进程现于 IPC 输入关闭、请求和 Cordis 清理完成后显式退出。重跑 installed_minimal_preset_persists_powershell_between_turns，Job 在约 15.17 秒归零，共享进程 40816 在约 15.01 秒退出。此对照包含官方测试进程、Git、终端和 ACL 工具，不代表普通启动。
 - Web 的请求审计仍改写全局 fetch，Team 与 PTC 仍使用上游 agents 和 sessions。它们的共享执行器尚待接入 Core 服务。旧 Host 删除仍依赖动态目录、输入、侧栏、全局页面、第三方装配和恢复。约余 8 至 9 个工作单元，RT-04 另计。
+
+### 2026-12-12 按预设查询目录
+
+工具卡移除 run_selected_host_request、selected_session_host 和技能 HTTP 请求。输入框和工具卡共用 input_catalog，按请求向共享运行时查询官方装配结果。使用原包的预设结构校验，按显式预设、空白默认预设、已锁定且无预设三种状态读取注册项。Rust 只接受已知配置和两个锁定包的字面表达式，不求值用户代码。返回前重新读取配置，有变化就丢弃结果。未新增用户可配置字段。
+
+installed_live_preset_catalog 通过官方 insert 补丁新增 custom 并切为默认，验证无预设、指定预设、禁用、缺失和标准预设间的隔离。未创建会话目录或 desktop-subagents.json。连续测试持有共享引用，Windows Job 仅记录测试程序 23236、conhost 38848、Node 41112，均已退出。四个内置预设另行使用独立官方进程对照。
+
+当前查询只覆盖 Core 选定的内置来源。非空根入口、第三方来源和自定义注入尚未接通。自定义命令列表仍可触发输入框连接，不能据单独技能查询推断整个斜杠菜单都已脱离旧 Host。侧栏及 Cordis 等旧入口仍在，剩余约 8 个工作单元，RT-04 另计。

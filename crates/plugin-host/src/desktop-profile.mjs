@@ -53,12 +53,55 @@ function containsExpression(value) {
 
 // Read only the registrations requested by Core. This operation never mounts
 // a plugin, even when a patch substitutes a package or adds a new entry.
-async function inspectProfile(grants) {
+async function inspectEntries() {
   const location = await profileLocation('desktop');
   if (existsSync(location.root) && location.boot.loadOverlayPatches('dsh', location.root).length) {
     throw Error('Cannot resolve root overrides for native services');
   }
-  const { entries } = desktopComposition(location);
+  return desktopComposition(location).entries;
+}
+
+// Metadata only. Keep executable expressions inert and expose only the package
+// identities selected by Core. Scoped registrations override global defaults.
+async function projectProfile({ preset, locked: pinned, packages }) {
+  const entries = await inspectEntries();
+  const registry = entries.find(row => row.id === 'agent-preset-registry' &&
+    row.name === '@deepseek-ai/dsh-agent-preset-registry' && !row.disabled);
+  const selected = preset ?? (pinned ? undefined : registry?.config?.default);
+  const rows = new Map();
+  function collect(entries, inherited = false) {
+    for (const row of entries) {
+      if (row.disabled === true) continue;
+      const restricted = inherited || row.disabled != null && row.disabled !== false ||
+        row.inject != null || row.intercept != null || row.isolate != null;
+      if (row.group === true) {
+        collect(row.config, restricted);
+        continue;
+      }
+      if (!packages.includes(row.name)) continue;
+      if (restricted || rows.has(row.name)) throw Error('Ambiguous profile service: ' + row.name);
+      rows.set(row.name, row.config ?? {});
+    }
+  }
+  collect(entries);
+  if (selected != null) {
+    const matches = entries.filter(row => row.name === '@deepseek-ai/dsh-agent-preset' &&
+      !row.disabled && row.config?.id === selected);
+    if (!registry || matches.length !== 1) throw Error('Unavailable preset: ' + selected);
+    const plugins = matches[0].config.plugins;
+    const { entryListProblem } = await import(locked('dsh-agent-preset-registry'));
+    const problem = entryListProblem(plugins);
+    if (problem) throw Error(problem);
+    const global = new Map(rows);
+    rows.clear();
+    collect(plugins);
+    for (const [name, config] of global) if (!rows.has(name)) rows.set(name, config);
+  }
+  return Object.fromEntries(rows);
+}
+
+async function inspectProfile(grants) {
+  const entries = await inspectEntries();
   for (const { id } of grants) {
     const matches = entries.filter(entry => entry.id === id);
     if (matches.length !== 1 || ['inject', 'intercept', 'isolate'].some(key => matches[0][key] != null)) {

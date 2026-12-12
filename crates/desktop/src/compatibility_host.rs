@@ -6059,9 +6059,8 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             )?;
             let original: Value = serde_json::from_slice(&response)?;
             assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
-            let skills = crate::stock_turn::input_skills(&home, Some(id), true)?;
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-            assert_eq!(original["skills"], runtime.block_on(skills.list_for_input(id, &workspace))?);
+            assert_eq!(original["skills"], runtime.block_on(crate::input_catalog::skills(&home, Some(id), true, &workspace, None, id))?);
             fixture.close()?;
         }
         for id in ["minimal", "cordis"] {
@@ -6072,9 +6071,8 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             let original: Value = serde_json::from_slice(&fixture.exercise_output("input-catalog", Some(id), None)?)?;
             fixture.close()?;
             assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
-            let skills = crate::stock_turn::input_skills(&home, Some(id), true)?;
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-            assert_eq!(original["skills"], runtime.block_on(skills.list_for_input(id, &workspace))?, "{id}");
+            assert_eq!(original["skills"], runtime.block_on(crate::input_catalog::skills(&home, Some(id), true, &workspace, None, id))?, "{id}");
         }
         Ok(())
     }

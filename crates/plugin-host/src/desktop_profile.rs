@@ -73,6 +73,30 @@ impl DesktopRegistrations {
             .map(Self)
     }
 
+    /// Project inert configuration for a Core-selected set of packages.
+    /// Callers must validate literals before passing them to a service.
+    pub async fn project(
+        &self,
+        preset: Option<&str>,
+        locked: bool,
+        packages: &[&'static str],
+    ) -> io::Result<Value> {
+        let configs = self
+            .0
+            .request(
+                "profile/project",
+                json!({"preset":preset,"locked":locked,"packages":packages}),
+            )
+            .await?;
+        if !configs.as_object().is_some_and(|rows| {
+            rows.iter()
+                .all(|(name, config)| packages.contains(&name.as_str()) && config.is_object())
+        }) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(configs)
+    }
+
     pub async fn require(
         &self,
         services: &[(&'static str, &'static str)],

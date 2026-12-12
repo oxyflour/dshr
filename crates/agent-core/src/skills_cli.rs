@@ -105,6 +105,7 @@ impl SkillSettings {
         )?;
         settings.native_description_limit = None;
         settings.worker["filesystemEnabled"] = json!(filesystem_enabled);
+        settings.worker["aclSkill"] = json!(config["aclSkill"] != false);
         settings.worker["packagedPreset"] = json!(config["packagedPreset"] == true);
         for provider in ["office", "badge"] {
             if let Some(provider_config) = literal(provider)? {

@@ -76,6 +76,9 @@ test('feedback and export use Core logs without bootstrapping a session Host', a
 test('D-07 file and review cards cannot acquire a session host', async () => {
   const src = new URL('../src/', import.meta.url);
   const cards = await readFile(new URL('react_tool_cards.rs', src), 'utf8');
+  assert.doesNotMatch(cards, /selected_session_host|run_selected_host_request|authenticated_host/);
+  assert.match(cards, /input_catalog::skills\(/);
+  assert.match(await readFile(new URL('react_input_services.rs', src), 'utf8'), /input_catalog::skills\(/);
   for (const name of ['request_presented_file', 'run_file_request']) {
     const start = cards.indexOf('    fn ' + name + '(');
     assert.ok(start >= 0);

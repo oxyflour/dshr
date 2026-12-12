@@ -64,14 +64,14 @@ impl ReferenceScope {
 
     async fn catalog(self, method: &str, session: &str) -> io::Result<Option<Value>> {
         let preset = self.preset.as_deref();
-        if !crate::stock_turn::eligible(&self.home, preset) {
-            return Ok(None);
-        }
         let value = if method == "commands/list" {
+            if !crate::stock_turn::eligible(&self.home, preset) {
+                return Ok(None);
+            }
             crate::stock_turn::commands(preset, self.locked)?
         } else {
-            let skills = crate::stock_turn::input_skills(&self.home, preset, self.locked)?;
-            json!({"skills":crate::stock_turn::list_skills(skills,&self.workspace,self.current.as_deref(),session).await?})
+            json!({"skills":crate::input_catalog::skills(&self.home, preset, self.locked,
+                &self.workspace,self.current.as_deref(),session).await?})
         };
         Ok(Some(json!({"ok":true,"value":value})))
     }
@@ -295,14 +295,15 @@ impl Services {
         let handle = self.jobs.spawn_local(async move {
             let result = if !permitted {
                 None
-            } else if connection.is_none() && matches!(method.as_str(), "skills/list" | "commands/list") {
+            } else if method == "skills/list" || (connection.is_none() && method == "commands/list") {
                 match references {
                     Some(scope) => match scope.catalog(&method, &session).await {
                         Ok(Some(result)) => Some(result),
                         Ok(None) => return json!({"kind":"catalogFallback","id":id,"serial":serial}),
                         Err(error) => Some(json!({"ok":false,"error":{"code":"gateway/service-unavailable","message":error.to_string()}})),
                     },
-                    None => return json!({"kind":"catalogFallback","id":id,"serial":serial}),
+                    None if method == "commands/list" => return json!({"kind":"catalogFallback","id":id,"serial":serial}),
+                    None => None,
                 }
             } else if matches!(method.as_str(),"fileReferences/list"|"sessionReferenceResolver/candidates") {
                 match references {
