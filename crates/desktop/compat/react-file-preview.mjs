@@ -146,6 +146,50 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     });
   }
 
+  // Keep page bytes on the native side. Only the visible raster's handle crosses
+  // the shared Client boundary, under the same lifetime as a text preview.
+  function Pages({ owner, resource }) {
+    const current = resource();
+    const [index, select] = React.useState(0);
+    const [zoom, scale] = React.useState(1);
+    const [attempt, retry] = React.useState(0);
+    const [state, update] = React.useState();
+    React.useEffect(() => {
+      let active = true;
+      update(undefined);
+      if (current.status !== 'live') return;
+      void request(owner, { page: index }).then(result => {
+        if (active && !owner.controller.signal.aborted) update(result);
+      });
+      return () => { active = false; };
+    }, [owner, current, index, attempt]);
+    const page = state?.ok ? state.value : undefined;
+    const button = (label, title, action, disabled = false) => jsx(primitives.Button, {
+      'aria-label': title, disabled, onClick: action, children: label,
+    }, title);
+    const failed = current.status !== 'live' || state?.ok === false;
+    return jsx('div', { style: { fullWidth: true, minWidth: 0, heightFraction: 1, flexDirection: 'column' },
+      children: [jsx('div', { style: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
+        fullWidth: true, flexNone: true, gap: 6, padding: [6] }, children: [
+        button('‹', '上一页', () => select(index - 1), !page || index === 0),
+        jsx('span', { children: page ? `${index + 1} / ${page.pages}` : '…' }, 'count'),
+        button('›', '下一页', () => select(index + 1), !page || index + 1 >= page.pages),
+        button('−', '缩小', () => scale(zoom - 0.25), zoom <= 0.5),
+        button(`${Math.round(zoom * 100)}%`, '适合窗口', () => scale(1)),
+        button('+', '放大', () => scale(zoom + 0.25), zoom >= 4),
+      ] }, 'controls'),
+      page && !failed ? jsx('div', { 'data-textpreview-body': true,
+        style: { fullWidth: true, minWidth: 0, flexGrow: true, minHeight: 0, scroll: true }, children:
+          jsx('img', { src: page.source, alt: owner.title, 'data-dshr-image-width': page.width,
+            'data-dshr-image-height': page.height, style: { objectFit: 'contain', flexNone: true,
+              widthFraction: zoom, heightFraction: zoom } }) }, page.source)
+        : jsx('div', { style: { alignItems: 'center', padding: [20], gap: 8 }, children: failed
+          ? [jsx('span', { children: state?.error?.message || '无法显示文档，请检查文件是否可读。' }, 'error'),
+             button('重新加载', '重新加载', () => { select(0); retry(n => n + 1); })]
+          : '正在渲染页面…' }, 'status'),
+    ] });
+  }
+
   function Preview({ view, owner }) {
     const id = String(owner.id);
     const resource = () => React.useSyncExternalStore(owner.resource.subscribe, owner.resource.getSnapshot);
@@ -201,6 +245,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
         jsx(primitives.Button, { onClick: close, 'aria-label': docked ? '关闭文件' : '关闭浮窗',
           icon: jsx(primitives.IconCloseOutlineRegular, {}) }, 'close'),
       ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, minHeight: 0, clip: true }, children:
+        /\.pdf$/i.test(owner.title) ? jsx(Pages, { owner, resource }) :
         jsx(entry.component, { ...face, ...owner.store, useTabInfo, useResource: resource,
           useDocumentPreviews: select => select(definitions), renderSlot, renderFactorySlot: noop,
           useContextMenu, sessionId: view.session, t: locale.bind(entry.descriptor.locale) }) }, 'body'),

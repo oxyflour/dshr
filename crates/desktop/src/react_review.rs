@@ -323,9 +323,7 @@ impl Conversation {
 #[test]
 #[ignore = "uses a locked Desktop installation and hidden GPUI window"]
 fn installed_changes_review_without_host() -> std::io::Result<()> {
-    use crate::conversation::{code_highlights::CodeHighlights, react_host::hidden_window_size};
     use dshr_agent_core::{InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn_with_preset};
-    use gpui::{Bounds, WindowOptions, point, size};
     use std::{fs, io};
     let root = tempfile::tempdir()?;
     let home = root.path().join("desktop");
@@ -382,12 +380,46 @@ fn installed_changes_review_without_host() -> std::io::Result<()> {
         .expect("committed workspace review")["seq"]
         .as_u64()
         .unwrap();
-    let key = workspace_review_key(seq);
+    exercise_documents(home, workspace, store, id, Some(seq))
+}
+
+#[test]
+#[ignore = "uses the locked document Client and a hidden GPUI window"]
+fn installed_document_pages_without_host() -> std::io::Result<()> {
+    use dshr_session_log::{Encoding, V4SessionWriter};
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&workspace)?;
+    let store = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?;
+    let id = "document-fixture";
+    let header = json!({"type":"session","version":4,"id":id,"cwd":workspace,
+        "createdAt":1,"isSeeded":false,"delegationDepth":0});
+    drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &header, &[
+        json!({"seq":0,"time":1,"type":"turn/start","data":{"turn":1}}),
+        json!({"seq":1,"time":2,"type":"step/start","data":{"turn":1,"step":1}}),
+        json!({"seq":2,"time":3,"type":"assistant/message","surfaceOp":"append","data":{"turn":1,"step":1,"stream":[],
+            "message":{"role":"assistant","id":"reply","source":{"kind":"model","provider":"scripted","model":"fixture"},
+            "content":[{"type":"text","text":"[Report](./nested/report.PDF)"}]}}}),
+        json!({"seq":3,"time":4,"type":"step/end","data":{"turn":1,"step":1}}),
+        json!({"seq":4,"time":5,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+    ])?);
+    exercise_documents(home, workspace, store, id, None)
+}
+
+#[cfg(test)]
+fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core::InteractiveSessions,
+    id: &'static str, review: Option<u64>) -> std::io::Result<()> {
+    use crate::conversation::{code_highlights::CodeHighlights, react_host::hidden_window_size};
+    use gpui::{Bounds, WindowOptions, point, size};
+    use std::{fs, io};
+    let key = workspace_review_key(review.unwrap_or_default());
     fs::create_dir_all(workspace.join("nested"))?;
     fs::write(
         workspace.join("nested").join("笔记 #5.txt"),
         "first line\nsecond line\n",
     )?;
+    fs::write(workspace.join("nested").join("report.PDF"), document_pages::fixture())?;
     let history = store.history(&workspace, id)?;
     let sessions = store.list()?;
     let (send, result) = std::sync::mpsc::channel();
@@ -428,7 +460,10 @@ fn installed_changes_review_without_host() -> std::io::Result<()> {
                     };
                     let opener =
                         |this: &Conversation| button(&this.react_tool_cards.cards.get(&key)?.tree, "result.txt");
-                    for _ in 0..2 {
+                    wait_for_main_window(window, cx, "document Client ready", |this, _| {
+                        this.react_tool_cards.worker.is_some()
+                    }).await?;
+                    for _ in 0..if review.is_some() { 2 } else { 0 } {
                         wait_for_main_window(window, cx, "committed changed file", |this, _| opener(this).is_some())
                             .await?;
                         window
@@ -519,6 +554,28 @@ fn installed_changes_review_without_host() -> std::io::Result<()> {
                         })
                     })
                     .await?;
+                    window.update(cx, |this, _, cx| {
+                        let scope = this.selected_scope().unwrap();
+                        this.open_workspace_sidebar(&scope, FilePreview::new("report.PDF".into(), None).unwrap(), cx);
+                    }).unwrap();
+                    let rendered = |this: &Conversation, page: &str| {
+                        let file = this.react_tool_cards.dock.file.as_ref()?;
+                        let tree = &file.card.as_ref()?.tree;
+                        tree.find(|n| n.text.as_deref() == Some(page))?;
+                        let image = tree.find(|node| node.image.is_some())?.image.as_ref()?;
+                        file.images.iter().find(|raster| raster.source == image.source).map(|raster| raster.display.size(0))
+                    };
+                    wait_for_main_window(window, cx, "first PDF page", |this, _| {
+                        rendered(this, "1 / 2").is_some_and(|size| size.width.0 < size.height.0)
+                    }).await?;
+                    window.update(cx, |this, _, _| {
+                        let active = this.react_tool_cards.dock.file.as_ref().unwrap();
+                        let next = button(&active.card.as_ref().unwrap().tree, "下一页").unwrap();
+                        this.react_tool_cards.card_event(next, "click", json!({}));
+                    }).unwrap();
+                    wait_for_main_window(window, cx, "second PDF page", |this, _| {
+                        rendered(this, "2 / 2").is_some_and(|size| size.width.0 > size.height.0)
+                    }).await?;
                     window
                         .update(cx, |this, _, cx| {
                             assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());

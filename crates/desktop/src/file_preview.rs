@@ -42,10 +42,14 @@ static FRAGMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^L([0-9]+)(?:-L([0-9]+))?$\z").expect("file line fragment"));
 
 impl FilePreview {
+    pub(super) fn is_pdf(&self) -> bool {
+        self.path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("pdf"))
+    }
+
     pub(super) fn uses_browser_preview(&self) -> bool {
         self.path.rsplit(['/', '\\']).next().and_then(|name| name.rsplit_once('.'))
             .is_some_and(|(_, suffix)| matches!(suffix.to_ascii_lowercase().as_str(),
-                "pdf" | "doc" | "docx" | "ppt" | "pptx" | "xls" | "xlsx"))
+                "doc" | "docx" | "ppt" | "pptx" | "xls" | "xlsx"))
     }
 
     pub(super) fn session_resource(address: &str, session_id: &str) -> Option<Self> {

@@ -45,6 +45,10 @@ unicode-segmentation = "=1.13.3"
 unicode-linebreak = "=0.1.5"
 url = "=2.5.9"
 windows = { version = "=0.61.3", features = [
+    "Data_Pdf",
+    "Graphics_Imaging",
+    "Storage_Streams",
+    "Win32_System_WinRT",
     "Win32_Foundation",
     "Win32_System_Com",
     "Win32_System_Ole",

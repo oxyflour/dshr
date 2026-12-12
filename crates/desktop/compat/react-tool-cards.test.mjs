@@ -1915,6 +1915,37 @@ test('stock sent message cards display files and images and route copy, branch a
   await close();
 });
 
+test('PDF pages use scoped native rasters, zoom and retire on tab replacement', { timeout: 12000 }, async t => {
+  const { event, has, next, nodes, send, close } = startTranscriptWorker(t);
+  send({ kind: 'show', session: 'owner', workspace: 'C:/fixture' });
+  const show = preview => send({ kind: 'showFilePreview', preview, docked: true, file: { path: 'Paper.PDF' },
+    absolute: 'C:/fixture/Paper.PDF', address: 'dsh-resource://file/session/owner/Paper.PDF' });
+  const pending = (preview, page) => next(row => row.kind === 'filePreviewRequest' && row.preview === preview && row.page === page);
+  const result = ({ request, page }, source) => send({ kind: 'filePreviewResult', request, docked: true,
+    result: { ok: true, value: { source, page, pages: 2, width: 1200, height: 1800 } } });
+  const find = (row, label) => nodes(row).find(node => node.label === label);
+  show(81);
+  result(await pending(81, 0), 'dshr-preview-image:81:1');
+  const first = await next(row => row.key === 'docked-file-preview:81' && has(row, '1 / 2'));
+  assert(find(first, '上一页').disabled);
+  event(find(first, '放大'), 'click');
+  const large = await next(row => row.key === first.key && has(row, '125%'));
+  assert.equal(nodes(large).find(n => n.image)?.style.widthFraction, 1.25);
+  event(find(large, '下一页'), 'click');
+  const old = await pending(81, 1);
+  show(82);
+  const active = await pending(82, 0);
+  result(old, 'retired');
+  result(active, 'dshr-preview-image:82:3');
+  const current = await next(row => row.key === 'docked-file-preview:82' && has(row, '1 / 2'));
+  assert.equal(nodes(current).find(n => n.image)?.image.source, 'dshr-preview-image:82:3');
+  event(find(current, '下一页'), 'click');
+  result(await pending(82, 1), 'dshr-preview-image:82:4');
+  const second = await next(row => row.key === current.key && has(row, '2 / 2'));
+  assert(find(second, '下一页').disabled);
+  await close();
+});
+
 test('docked and floating document replies stay with their own tab and session', { timeout: 12000 }, async t => {
   const { next, nodes, send, close, event, has } = startTranscriptWorker(t);
   send({ kind: 'show', session: 'owner', workspace: 'C:/fixture' });

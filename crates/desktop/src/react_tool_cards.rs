@@ -38,6 +38,8 @@ use crate::{
     ui_preferences::TranscriptView,
 };
 
+#[path = "document_pages.rs"]
+mod document_pages;
 #[path = "react_review.rs"]
 mod review;
 
@@ -111,7 +113,7 @@ enum Frame {
     },
     FileMenuNotice { serial: u64, menu: u64, text: String },
     FileMenuDismissed { serial: u64, menu: u64 },
-    FilePreviewRequest { serial: u64, preview: u64, request: u64, offset: Option<u64>, #[serde(default)] image: bool },
+    FilePreviewRequest { serial: u64, preview: u64, request: u64, offset: Option<u64>, page: Option<u32>, #[serde(default)] image: bool },
     FilePreviewClose { serial: u64, preview: u64 },
     StartImageDrag { serial: u64, ticket: u64, source: String },
     QuoteInsert { serial: u64, selection: u64 },
@@ -1545,14 +1547,15 @@ impl Conversation {
             Frame::FileMenuRequest { menu, request, action, .. } => {
                 self.request_file_menu_action(scope, serial, menu, request, action, cx);
             }
-            Frame::FilePreviewRequest { preview, request, offset, image, .. } => {
-                let action = match (offset, image) {
-                    (Some(offset), false) if (1..1 << 53).contains(&offset) => Some(FileRequest::ReadPage { offset }),
-                    (None, false) => Some(FileRequest::Stat),
-                    (None, true) => Some(FileRequest::ReadPreviewImage),
+            Frame::FilePreviewRequest { preview, request, offset, image, page, .. } => {
+                let action = match (offset, image, page) {
+                    (Some(offset), false, None) if (1..1 << 53).contains(&offset) => Some(FileRequest::ReadPage { offset }),
+                    (None, false, None) => Some(FileRequest::Stat),
+                    (None, true, None) => Some(FileRequest::ReadPreviewImage),
+                    (None, false, Some(_)) => Some(FileRequest::Read),
                     _ => None,
                 };
-                self.request_preview_file(&scope, serial, preview, request, action, cx);
+                self.request_preview_file(&scope, serial, preview, request, action, page, cx);
             }
             Frame::FilePreviewClose { preview, .. } => {
                 if self.react_tool_cards.file_preview.as_ref().is_some_and(|active| active.id == preview) {
@@ -2298,7 +2301,7 @@ impl Conversation {
     }
 
     fn request_preview_file(
-        &mut self, scope: &TurnScope, serial: u64, preview: u64, request: u64, action: Option<FileRequest>, cx: &mut Context<Self>,
+        &mut self, scope: &TurnScope, serial: u64, preview: u64, request: u64, action: Option<FileRequest>, page: Option<u32>, cx: &mut Context<Self>,
     ) {
         let docked = self.react_tool_cards.dock.file.as_ref().is_some_and(|file| file.id == preview);
         let send = move |client: &ReactToolCards, result: Value| {
@@ -2308,13 +2311,20 @@ impl Conversation {
         let Some(target) = client.previews().find(|target| target.id == preview) else { return; };
         let (file, absolute, cancel) = (target.file.clone(), target.absolute.clone(), target.cancel.clone());
         let Some(action) = action else { send(client, Value::Null); return; };
-        let task = self.run_file_request(scope.1.clone(), file, Some(absolute), cancel, action, cx);
+        if page.is_some() && !file.is_pdf() { send(client, Value::Null); return; }
+        let task = self.run_file_request(scope.1.clone(), file, Some(absolute), cancel.clone(), action, cx);
         let Some(task) = task else {
             send(&self.react_tool_cards, Value::Null);
             return;
         };
         cx.spawn(async move |owner, cx| {
-            let result = task.await;
+            let result = match (task.await, page) {
+                (Some(FileReply::Bytes(bytes)), Some(index)) => cx.background_executor().spawn(async move {
+                    document_pages::render(&bytes, index, &cancel).ok()
+                }).await.or_else(|| Some(FileReply::Result(json!({"ok":false,"error":{
+                    "message":"无法渲染此页，请检查文档是否损坏或需要密码。"}})))),
+                (other, _) => other,
+            };
             let _ = owner.update(cx, |this, _| {
                 let client = &mut this.react_tool_cards;
                 if client.serial == serial && let Some(active) = client.preview_mut(preview) {

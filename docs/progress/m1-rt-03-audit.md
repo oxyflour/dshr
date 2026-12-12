@@ -353,3 +353,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 子会话直接订阅 Rust 回合
 
 [M1-RT-03 回归](m1.md#m1-rt-03-子会话直接订阅 Rust 回合)。Windows Job 跟踪只读与增量切换测试程序 20684 和 conhost 32112。加入脚本模型续聊、排队和中断后，测试程序 43128、conhost 31972，子回合按需拉起 DeepSeek Harness.exe 43392 执行 dshr-node-executor.mjs，全部退出。两次未见官方 Host、监督进程或独立 React Worker。验证拒绝其他根的子节点、错误父关系与根自身。面板的复杂工具卡、附件交互和原版多窗格布局仍需验证。右栏通用入口、会话插件页与 PDF/Office 预览仍可进入 show_session_panel，包括恢复路径。
+
+### 2026-12-13 PDF 预览脱离旧宿主
+
+[M1-RT-03 回归](m1.md#m1-rt-03-PDF 预览脱离旧宿主)。Windows Job 单独跟踪已存会话的文本与双页 PDF 打开、翻页、管理页覆盖及切换会话。仅测试程序 2616 和 conhost 41592，均退出。另测含写文件回合的审阅流程，测试程序 44476、两个 Node 执行器 41160 和 42148、dsh-subprocess-local runner 35588、Git、PowerShell、csc、cvtres 与控制台进程退出。两次未见官方 Host、监督进程或独立 React Worker。PDF 为单页位图显示，不含文本层、密码输入或批注。Office、通用右栏、会话插件页和相关恢复仍依赖旧 Host。
