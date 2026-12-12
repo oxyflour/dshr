@@ -53,6 +53,15 @@ function embeddedIndex(bundle) {
       'chat/lib/assets/running-whale@2x-06738fa29b2f.png', 'brand-official/lib/assets/breach-atlas-43c5305a3d4d.webp']) {
       add('dsh/node_modules/@deepseek-ai/dsh-client-ui-' + name);
     }
+    // Inert profile declarations for native menus. Never import the application.
+    for (const bundle of ['base', 'web-app']) {
+      const root = 'dsh/node_modules/@deepseek-ai/dsh-' + bundle;
+      add(root + '/package.json');
+      add(root + '/cordis.patch.yml');
+    }
+    for (const name of ['standard', 'ptc', 'minimal', 'cordis']) {
+      add('dsh/node_modules/@deepseek-ai/dsh-web-app/presets/' + name + '.patch.yml');
+    }
     add('dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js');
     const scope = 'dsh/node_modules/@deepseek-ai';
     // Include only Client entries explicitly pinned by a digest in the embedded build.

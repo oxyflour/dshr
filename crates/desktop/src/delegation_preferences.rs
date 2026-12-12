@@ -10,8 +10,10 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+#[cfg(test)]
 pub(super) const FILE: &str = "desktop-subagents.json";
 
+#[cfg(test)]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
@@ -103,16 +105,20 @@ struct Snapshot {
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PresetTools {
+    #[cfg(test)]
     name: Option<String>,
     tools: InteractiveSubagentTools,
     #[serde(default, rename = "goalTools")]
     goal_tools: BTreeSet<String>,
+    #[cfg(test)]
     #[serde(default, rename = "goalCommand")]
     goal_command: bool,
     #[serde(default)]
     team: Option<Value>,
+    #[cfg(test)]
     #[serde(default, rename = "compactPolicy")]
     compact_policy: Option<Value>,
+    #[cfg(test)]
     #[serde(default, rename = "planSection")]
     plan_section: Option<String>,
     #[serde(default, rename = "todoParallel")]
@@ -158,6 +164,8 @@ pub(super) struct PresetMenu {
     pub session_feedback: Option<bool>,
     pub feedback_command: Option<bool>,
     pub workspace_open: Option<bool>,
+    pub base_plan: bool,
+    pub plans: BTreeSet<String>,
     base_team: Option<bool>,
     preset_teams: HashMap<String, bool>,
 }
@@ -212,7 +220,7 @@ fn builtin_menu(home: &Path) -> io::Result<PresetMenu> {
         ..Default::default()
     };
     if let Some(registry) = active(REGISTRY) {
-        let preferred = registry["config"]["default"].as_str().unwrap_or("standard");
+        let preferred = preferred_preset(&registry["config"])?;
         let mut rows = Vec::new();
         for (index, id) in ["standard", "ptc", "minimal", "cordis"].into_iter().enumerate() {
             let Some(row) = active_builtin_override(&entries, (&format!("preset-{id}"), PRESET)) else {continue;};
@@ -230,12 +238,22 @@ fn builtin_menu(home: &Path) -> io::Result<PresetMenu> {
     Ok(menu)
 }
 
-pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
-    // Use the same source as command admission. In particular, minimal has
-    // no /plan command and a missing command does not imply a pending catalog.
-    let Some(snapshot) = command_snapshot(home, None)? else {
-        return builtin_menu(home);
-    };
+fn preferred_preset(config: &Value) -> io::Result<&str> {
+    let default = config.get("default").unwrap_or(&Value::Null);
+    let selected = config.get("selectedDefault").filter(|id| !id.is_null()).unwrap_or(default);
+    match selected {
+        Value::Null => Ok("standard"),
+        Value::String(id) if !id.is_empty() => Ok(id),
+        _ => Err(io::ErrorKind::InvalidData.into()),
+    }
+}
+
+mod menu;
+pub(super) use menu::menu;
+
+#[cfg(test)]
+pub(super) fn comparison_menu(home: &Path) -> io::Result<PresetMenu> {
+    let snapshot = load_snapshot(home)?.ok_or(io::ErrorKind::NotFound)?;
     #[cfg(test)]
     let ready = snapshot.preset_order.is_some()
         && snapshot.goal_command.is_some()
@@ -272,6 +290,8 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
         session_feedback: snapshot.session_feedback,
         feedback_command: snapshot.feedback_command,
         workspace_open: snapshot.workspace_open,
+        base_plan: snapshot.plan_section.is_some(),
+        plans: snapshot.presets.iter().filter(|(_, row)| row.plan_section.is_some()).map(|(id, _)| id.clone()).collect(),
     })
 }
 
@@ -323,6 +343,7 @@ pub(super) fn mcp_available(home: &Path) -> io::Result<bool> {
     Ok(load_snapshot(home)?.is_some_and(|snapshot| snapshot.mcp_available == Some(true)))
 }
 
+#[cfg(test)]
 fn command_snapshot(home: &Path, recorded: Option<&str>) -> io::Result<Option<Snapshot>> {
     if let Some(snapshot) = load_snapshot(home)? {
         return Ok(Some(snapshot));
@@ -331,17 +352,6 @@ fn command_snapshot(home: &Path, recorded: Option<&str>) -> io::Result<Option<Sn
         return Ok(Some(serde_json::from_str(crate::stock_turn::CATALOG)?));
     }
     Ok(None)
-}
-
-pub(super) fn stock_command_flags(recorded: Option<&str>, locked: bool) -> io::Result<(bool, bool, bool)> {
-    let snapshot: Snapshot = serde_json::from_str(crate::stock_turn::CATALOG)?;
-    match snapshot.selected(recorded, locked) {
-        None => Ok((snapshot.goal_command == Some(true), snapshot.plan_section.is_some(), snapshot.compact_policy.is_some())),
-        Some(id) => {
-            let row = snapshot.presets.get(id).ok_or(io::ErrorKind::InvalidInput)?;
-            Ok((row.goal_command, row.plan_section.is_some(), row.compact_policy.is_some()))
-        }
-    }
 }
 
 #[cfg(test)]
@@ -362,6 +372,7 @@ pub(super) fn goal_command_available(
     }))
 }
 
+#[cfg(test)]
 pub(super) fn compact_policy(
     home: &Path,
     recorded: Option<&str>,
@@ -379,6 +390,7 @@ pub(super) fn compact_policy(
     })
 }
 
+#[cfg(test)]
 pub(super) fn plan_section(
     home: &Path,
     recorded: Option<&str>,
@@ -392,6 +404,7 @@ pub(super) fn plan_section(
         .map(str::to_owned))
 }
 
+#[cfg(test)]
 impl Snapshot {
     fn scoped_plan_section(&self, recorded: Option<&str>, locked: bool) -> Option<&str> {
         match self.selected(recorded, locked) {
@@ -579,12 +592,7 @@ pub(super) fn load(
     Ok((tools, snapshot.allowed_models))
 }
 
-pub(super) fn preset_name(home: Option<&Path>, id: &str) -> String {
-    home.and_then(|home| load_snapshot(home).ok().flatten()?.presets.remove(id)?.name)
-        .unwrap_or_else(|| preset_label(id))
-}
-
-fn preset_label(id: &str) -> String {
+pub(super) fn preset_label(id: &str) -> String {
     match id {
         "standard" => "标准模式",
         "ptc" => "PTC 模式",
@@ -595,6 +603,7 @@ fn preset_label(id: &str) -> String {
     .into()
 }
 
+#[cfg(test)]
 fn load_snapshot(home: &Path) -> io::Result<Option<Snapshot>> {
     let Some(data) = read_optional(&home.join(FILE))? else {
         return Ok(None);

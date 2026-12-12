@@ -248,16 +248,11 @@ fn prepare(home: &Path, data_home: &Path) -> io::Result<()> {
          - id: storage-json\n  config:\n    root: {}\n\
          - id: credentials\n  config:\n    dshHome: {}\n\
          - id: ui-settings-models\n  config:\n    credentialOnboarding: false\n\
-         - id: desktop-product-telemetry\n  disabled: true\n- insert:\n    - id: dshr-sidebar\n      name: {}\n      config:\n        delegationPath: {}\n",
+         - id: desktop-product-telemetry\n  disabled: true\n- insert:\n    - id: dshr-sidebar\n      name: {}\n",
         quote(&data_home.to_string_lossy())?,
         quote(&desktop_home.join("storages").to_string_lossy())?,
         quote(&desktop_home.to_string_lossy())?,
         quote(module.as_str())?,
-        quote(
-            &data_home
-                .join(crate::delegation_preferences::FILE)
-                .to_string_lossy()
-        )?,
     );
     fs::write(home.join("cordis.patch.yml"), patch)?;
     fs::write(

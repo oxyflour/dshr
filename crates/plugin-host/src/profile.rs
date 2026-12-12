@@ -55,6 +55,18 @@ pub struct Bundle {
 }
 
 impl ProfilePlan {
+    /// Compose the pinned distribution's patch files in manifest order.
+    /// Expressions remain inert, as for file-backed profile inspection.
+    pub fn bundle_entries<'a>(
+        patches: impl IntoIterator<Item = (&'a Path, &'a str)>,
+    ) -> io::Result<Vec<Value>> {
+        let mut tree = EntryTree::default();
+        for (path, text) in patches {
+            tree.apply(path, yaml::parse(path, text)?)?;
+        }
+        Ok(tree.finish().0)
+    }
+
     pub fn desktop_builtins(home: &Path, entries: Vec<Value>) -> io::Result<Self> {
         Ok(Self {
             profile: "desktop".into(),

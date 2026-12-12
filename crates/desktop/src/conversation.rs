@@ -1423,7 +1423,10 @@ impl Conversation {
                 raw_input,
                 has_attachments,
             } => {
-                self.submit_compact_command(raw_input, has_attachments, Some(reply), None, None, cx);
+                self.with_commands(cx, move |this, result, cx| match result {
+                    Ok(catalog) => this.submit_compact_command(raw_input, has_attachments, Some(reply), None, &catalog, cx),
+                    Err(_) => { let _ = reply.send(ActionResult::Unavailable); }
+                });
                 return;
             }
             TurnAction::Workspace {
@@ -2283,9 +2286,10 @@ impl Conversation {
     }
 
     fn restore_agent_preset(&mut self, id: Option<String>) {
-        let home = self.data_home.as_ref().ok().map(PathBuf::as_path);
         self.agent_preset = id.map(|id| {
-            let name = crate::delegation_preferences::preset_name(home, &id);
+            let name = self.preset_menu.options.iter().find(|(key, _)| key == &id)
+                .map(|(_, label)| label.clone())
+                .unwrap_or_else(|| crate::delegation_preferences::preset_label(&id));
             (id, name)
         });
     }

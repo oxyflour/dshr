@@ -78,8 +78,9 @@ async function presetDefinitions(entries) {
   if (registry.length !== 1 || registry[0].id !== 'agent-preset-registry' || !plain(registry[0])) {
     throw Error('Ambiguous preset registry');
   }
-  const preferred = registry[0].config?.default;
-  if (typeof preferred !== 'string') throw Error('Invalid default preset');
+  const config = registry[0].config;
+  const preferred = config?.selectedDefault ?? config?.default;
+  if (typeof config?.default !== 'string' || typeof preferred !== 'string') throw Error('Invalid default preset');
   const [{ default: Preset }, { entryListProblem }] = await Promise.all([
     import(locked('dsh-agent-preset')), import(locked('dsh-agent-preset-registry')),
   ]);

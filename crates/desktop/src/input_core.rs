@@ -322,7 +322,7 @@ impl Conversation {
                 Some(&catalog),
                 cx,
             ),
-            "compact" => self.submit_compact_command(input, has_attachments, Some(reply), None, Some(&catalog), cx),
+            "compact" => self.submit_compact_command(input, has_attachments, Some(reply), None, &catalog, cx),
             _ => return respond(self, Err(invalid())),
         }
         cx.spawn(async move |view, cx| {

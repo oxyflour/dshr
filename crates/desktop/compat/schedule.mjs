@@ -1,12 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { mountSchedule } from '../../plugin-host/src/desktop-delivery.mjs';
 
 // Entry point for the independent upstream comparison only.
+import { mountDelegation } from './comparison-catalog.mjs';
 import { apply as mountBridge } from './permissions.mjs';
 export { inject } from './permissions.mjs';
 
 export function apply(ctx, config) {
+  if (config.subagentCatalogsPath && config.sessionId) {
+    config = { ...config, subagentCatalogs: JSON.parse(readFileSync(config.subagentCatalogsPath, 'utf8')) };
+  }
   return mountBridge(ctx, config, undefined, (mutate, signal) => {
+    if (config.delegationPath) {
+      ctx.inject(['tools', 'profileContext'], scope => mountDelegation(scope, config.delegationPath));
+    }
     const scheduleRequest = (targetSessionId, request) => mutate('dshr:turn', {
       operation: 'schedule', targetSessionId, request,
     }, signal, null);

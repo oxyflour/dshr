@@ -606,6 +606,46 @@
       "size": 189208,
       "sha256": "6ab7c778b7085b0248525bd5640933eee2891c836ba33129a1bd6bbae80eaf63"
     },
+    "dsh/node_modules/@deepseek-ai/dsh-base/package.json": {
+      "offset": 26541255,
+      "size": 6401,
+      "sha256": "45efcc83b2a6ae6fcfe5cc7cebae4011f52d8e1e37fbff372cd91e07f4b8fe01"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-base/cordis.patch.yml": {
+      "offset": 26519542,
+      "size": 21702,
+      "sha256": "1a7a094e659c2d775709d0ebcee4d78f8e06fb351096af50bbeef59b5b763aa2"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-app/package.json": {
+      "offset": 122964826,
+      "size": 11119,
+      "sha256": "4576ba517d6005b07127bbaa1ece50f9bcec4cc0ad0bea936a86d0a635d54f2c"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-app/cordis.patch.yml": {
+      "offset": 122924582,
+      "size": 24174,
+      "sha256": "58dffac57b73cd06b84fb81e6adcfcf3ba7175952e607c0753b5535712388afe"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml": {
+      "offset": 122994248,
+      "size": 7286,
+      "sha256": "e40bb192ed3b835312c2acd2ccd64d3bc4b85f80a7bc95b132cb18fbee190b5d"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/ptc.patch.yml": {
+      "offset": 122987149,
+      "size": 7099,
+      "sha256": "838665e063dc8bcab4caf24e41ec848373c434df4262feb981306944e1cec7fd"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml": {
+      "offset": 122983425,
+      "size": 3724,
+      "sha256": "a2a9ba1c9c392a45466708f18bc0aefbf300577f9b544dc06049f73a8a5b3267"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/cordis.patch.yml": {
+      "offset": 122975945,
+      "size": 7480,
+      "sha256": "6be896c3d4885f395bf1856753f454cf725709ffdddcc57f1e6b8d8c07181f34"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js": {
       "offset": 123768750,
       "size": 1093870,

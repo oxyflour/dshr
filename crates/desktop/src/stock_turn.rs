@@ -14,18 +14,30 @@ use std::{
 pub(super) const CATALOG: &str = include_str!("../compat/stock-turn.json");
 const SCHEDULE: &str = include_str!("../compat/stock-schedule.json");
 
+#[cfg(test)]
 pub(super) fn commands(preset: Option<&str>, locked: bool) -> io::Result<Value> {
-    let (goal, plan, compact) = crate::delegation_preferences::stock_command_flags(preset, locked)?;
+    Ok(command_catalog(preset, locked)?.list)
+}
+
+pub(super) fn command_catalog(preset: Option<&str>, locked: bool) -> io::Result<crate::input_catalog::Commands> {
+    static CACHED: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let catalog = CACHED.get_or_init(|| serde_json::from_str(CATALOG).expect("locked command metadata"));
+    let selected = preset.or(catalog["defaultPreset"].as_str().filter(|_| !locked));
+    let row = match selected {
+        Some(id) => catalog["presets"].get(id).ok_or(io::ErrorKind::InvalidInput)?,
+        None => catalog,
+    };
+    let compact = row.get("compactPolicy").filter(|p| p.is_object()).cloned();
     let mut commands: Vec<Value> =
         serde_json::from_str(include_str!("../compat/stock-commands.json"))?;
-    commands.retain(|row| match row["name"].as_str() {
-        Some("goal") => goal,
-        Some("plan") => plan,
-        Some("compact") => compact,
+    commands.retain(|command| match command["name"].as_str() {
+        Some("goal") => row["goalCommand"] == true,
+        Some("plan") => row["planSection"].is_string(),
+        Some("compact") => compact.is_some(),
         Some("permission" | "export" | "feedback") => true,
         _ => false,
     });
-    Ok(Value::Array(commands))
+    Ok(crate::input_catalog::Commands { list: Value::Array(commands), compact })
 }
 
 fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
@@ -72,19 +84,15 @@ fn resolve(home: &Path) -> io::Result<Option<()>> {
     {
         return Ok(None);
     }
-    let mut stock: Value = serde_json::from_str(CATALOG)?;
+    let stock: Value = serde_json::from_str(CATALOG)?;
     let patch = profile.join("cordis.patch.yml");
     match fs::read(&patch) {
         Ok(bytes) => {
             let digest = format!("{:x}", Sha256::digest(&bytes));
-            if stock["profile"][1] != digest {
-                let Some(enabled) =
-                    dshr_plugin_host::profile::desktop_mcp_only_patch(&patch, &bytes)?
-                else {
-                    return Ok(None);
-                };
-                stock["profile"][1] = json!(digest);
-                stock["mcpAvailable"] = json!(enabled);
+            if stock["profile"][1] != digest
+                && dshr_plugin_host::profile::desktop_mcp_only_patch(&patch, &bytes)?.is_none()
+            {
+                return Ok(None);
             }
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
@@ -103,14 +111,6 @@ fn resolve(home: &Path) -> io::Result<Option<()>> {
             _ => {
                 return Ok(None);
             }
-        }
-    }
-    // A previously resolved custom catalog must never inherit stock grants.
-    match fs::read(home.join(crate::delegation_preferences::FILE)) {
-        Ok(bytes) if serde_json::from_slice::<Value>(&bytes)? == stock => {}
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-        _ => {
-            return Ok(None);
         }
     }
     let exe = desktop_installation()?;

@@ -440,6 +440,11 @@ mod tests {
         let dir = home.join("official-desktop/profiles/desktop");
         fs::create_dir_all(&dir)?;
         let patch = dir.join("cordis.patch.yml");
+        fs::write(&patch, "- id: agent-preset-registry\n  config: {default: standard, selectedDefault: minimal}\n")?;
+        assert_eq!(read(None, false)?.selected.as_deref(), Some("minimal"));
+        assert_eq!(read(Some("standard"), false)?.selected.as_deref(), Some("standard"));
+        assert!(read(None, true)?.selected.is_none());
+        assert_eq!(menu(home)?.default_preset.as_deref(), Some("minimal"));
         let custom = r#"
 - id: agent-preset-registry
   config: { default: custom }

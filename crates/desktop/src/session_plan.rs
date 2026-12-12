@@ -6,10 +6,7 @@ use dshr_agent_core::{
 };
 use gpui::Context;
 
-use crate::{
-    compatibility_turns::{ActionReply, ActionResult},
-    delegation_preferences,
-};
+use crate::compatibility_turns::{ActionReply, ActionResult};
 
 use super::{Conversation, Message, composer_attachments::NativeDraft};
 
@@ -20,14 +17,11 @@ pub(super) struct PlanReview {
 
 impl Conversation {
     pub(super) fn plan_available(&self) -> bool {
-        self.data_home.as_ref().is_ok_and(|home| {
-            delegation_preferences::plan_section(
-                home,
-                self.command_preset(),
-                self.agent_preset_locked,
-            )
-            .is_ok_and(|section| section.is_some())
-        })
+        let menu = &self.preset_menu;
+        match self.command_preset().or(menu.default_preset.as_deref().filter(|_| !self.agent_preset_locked)) {
+            Some(id) => menu.plans.contains(id),
+            None => menu.base_plan,
+        }
     }
 
     pub(super) fn send_plan_command(
@@ -61,6 +55,17 @@ impl Conversation {
         catalog: Option<&crate::input_catalog::Commands>,
         cx: &mut Context<Self>,
     ) {
+        let Some(catalog) = catalog else {
+            self.with_commands(cx, move |this, result, cx| match result {
+                Ok(catalog) => this.submit_plan_command(command, draft, reply, Some(&catalog), cx),
+                Err(_) => {
+                    if let Some(reply) = reply {
+                        let _ = reply.send(ActionResult::Unavailable);
+                    }
+                }
+            });
+            return;
+        };
         let scope = self.selected_scope();
         let finish = move |this: &mut Self,
                            result: io::Result<PlanCommandReceipt>,
@@ -100,7 +105,7 @@ impl Conversation {
             }
             cx.notify();
         };
-        if !catalog.map_or_else(|| self.plan_available(), |c| c.has("plan")) || self.is_archived() || self.closing {
+        if !catalog.has("plan") || self.is_archived() || self.closing {
             finish(self, Err(io::Error::other("当前会话未启用计划模式。")), cx);
             return;
         }

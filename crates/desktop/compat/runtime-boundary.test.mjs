@@ -386,6 +386,24 @@ test('D-07 Core owns the runtime and command discovery has no Host connection', 
   assert.doesNotMatch(await read('react-embedded-input.mjs'), /catalogFallback|remoteCatalog|kind: 'connect'/);
 });
 
+test('D-07 toolbar declarations and command admission never consume a Host catalog', async () => {
+  const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+  for (const file of ['sidebar-host.mjs', 'permissions.mjs', '../src/sidebar_host.rs',
+    '../src/stock_turn.rs', '../src/session_plan.rs', '../src/session_commands.rs',
+    '../src/delegation_preferences/menu.rs']) {
+    const source = (await read(file)).split('#[test]')[0];
+    assert.doesNotMatch(source, /delegationPath|comparison-catalog|mountDelegation|desktop-subagents|delegation_preferences::FILE|load_snapshot/, file);
+  }
+  assert.doesNotMatch(await read('permissions.mjs'), /node:fs|compositionInventory|subagentCatalogsPath/);
+  assert.doesNotMatch(await read('journal.mjs'), /agentPresets|defaultPreset/);
+  const host = await read('../src/compatibility_host.rs');
+  const product = host.split('pub(super) fn prepare_bridge(')[1].split('\n}')[0];
+  assert.doesNotMatch(product, /comparison-catalog|schedule\.mjs/);
+  const prefs = await read('../src/delegation_preferences.rs');
+  assert.match(prefs, /#\[cfg\(test\)\]\s+fn load_snapshot\(/);
+  assert.match(prefs, /#\[cfg\(test\)\]\s+pub\(super\) const FILE:/);
+});
+
 test('D-07 turn admission does not start Host or consume its persisted grants', async () => {
   const read = path => readFile(new URL('../src/' + path, import.meta.url), 'utf8');
   const main = await read('conversation.rs');

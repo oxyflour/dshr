@@ -780,6 +780,7 @@ fn prepare(
     );
     fs::write(host_home.join("cordis.patch.yml"), overlay)?;
     prepare_bridge(&bridge)?;
+    fs::write(bridge.join("comparison-catalog.mjs"), include_str!("../compat/comparison-catalog.mjs"))?;
     fs::write(
         bridge.join("desktop-delivery.mjs"),
         include_str!("../../plugin-host/src/desktop-delivery.mjs"),
@@ -2740,7 +2741,9 @@ mod tests {
         let normal = tempfile::tempdir()?;
         assert!(crate::stock_turn::eligible(normal.path(), Some("standard")));
         let stock_menu = crate::delegation_preferences::menu(normal.path())?;
-        let original_menu = crate::delegation_preferences::menu(root.path())?;
+        let original_menu = crate::delegation_preferences::comparison_menu(root.path())?;
+        assert_eq!(stock_menu.plans, original_menu.plans);
+        assert_eq!(stock_menu.base_plan, original_menu.base_plan);
         assert!(stock_menu.ready);
         assert_eq!(stock_menu.options, original_menu.options);
         assert_eq!(stock_menu.default_preset, original_menu.default_preset);
@@ -4284,6 +4287,8 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 let bridge = sidebar.shared.scratch().join("dsh/bridge");
                 assert!(bridge.join("permissions.mjs").is_file());
                 assert!(!bridge.join("schedule.mjs").exists());
+                assert!(!bridge.join("comparison-catalog.mjs").exists());
+                assert!(!home.join(crate::delegation_preferences::FILE).exists());
                 assert!(!bridge.join("desktop-delivery.mjs").exists());
                 fixture.exercise_with_endpoint("sidebar-terminal", Some("selected"), nested.to_str())?;
                 assert!(!sidebar.shared.scratch().join("dsh/sessions").exists());

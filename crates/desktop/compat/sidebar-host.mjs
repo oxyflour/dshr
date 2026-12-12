@@ -1,6 +1,6 @@
 import { projectedSessions } from './session-export.mjs';
 
-export async function apply(ctx, config) {
+export async function apply(ctx) {
   const projection = projectedSessions();
   ctx.provide('sessionPersistence', projection.service);
   const compatibility = await import('./permissions.mjs');
@@ -8,7 +8,7 @@ export async function apply(ctx, config) {
     table.push({ kind: 'global', name: '__DSHR_SHARED_DESKTOP__', value: true });
   });
   await ctx.plugin(compatibility, {
-    selectedWindow: true, shared: true, delegationPath: config.delegationPath,
+    selectedWindow: true, shared: true,
   });
   ctx.on('agent/pre-step', async () => ({ kind: 'reject' }));
   let query;

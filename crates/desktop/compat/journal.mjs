@@ -68,8 +68,7 @@ export function mountJournal(ctx, sessionId, lifetime, catalogs, history) {
   const readEvent = query.readEvent;
   let fork;
   const add = (id, initial) => {
-    const journal = sessionJournal(ctx, id, lifetime, catalogs, initial, controls,
-      id === sessionId ? () => ctx.get('agentPresets')?.defaultId : undefined);
+    const journal = sessionJournal(ctx, id, lifetime, catalogs, initial, controls);
     journals.set(id, journal);
     return journal;
   };
@@ -177,7 +176,7 @@ export function mountJournal(ctx, sessionId, lifetime, catalogs, history) {
 }
 
 // Only the independent upstream fixture reads its initial history from persistence.
-function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls, defaultPreset) {
+function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls) {
   const waiting = new Set();
   const projections = new Set();
   const queued = [];
@@ -283,16 +282,6 @@ function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls, d
     return { ...snapshot, values: { ...snapshot.values, subagentCatalog: [...existing, ...missing] } };
   }
 
-  function presentSnapshot(snapshot) {
-    snapshot = withStoredCatalog(snapshot);
-    const values = snapshot?.values;
-    if (values?.sessionListMetadata?.blank === true && values.agentPreset == null) {
-      const agentPreset = defaultPreset?.();
-      if (agentPreset !== undefined) return { ...snapshot, values: { ...values, agentPreset } };
-    }
-    return snapshot;
-  }
-
   async function observe(options) {
     await seed;
     verify(options.signal);
@@ -319,7 +308,7 @@ function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls, d
   }
   function project() {
     const restored = ctx.sessionProjections.restore({}, events, 0, header, inheritedEventCount);
-    return { ...restored, snapshot: presentSnapshot(restored.snapshot) };
+    return { ...restored, snapshot: withStoredCatalog(restored.snapshot) };
   }
 
   function watchedProjections() {
@@ -336,7 +325,7 @@ function sessionJournal(ctx, sessionId, lifetime, catalogs, initial, controls, d
         const restored = ctx.sessionProjections.restore(
           previous.checkpoint, [event], event.seq, header, inheritedEventCount,
         );
-        state = { ...restored, snapshot: presentSnapshot(restored.snapshot) };
+        state = { ...restored, snapshot: withStoredCatalog(restored.snapshot) };
       } catch {
         // A hot-loaded projection unit may not have a row in the previous checkpoint.
         state = project();

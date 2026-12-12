@@ -9,7 +9,6 @@ use serde_json::json;
 use crate::{
     compatibility_host,
     compatibility_turns::{ActionReply, ActionResult},
-    delegation_preferences,
 };
 
 use super::{
@@ -49,7 +48,7 @@ impl Conversation {
     ) {
         let draft = self.take_native_draft(line.into(), cx);
         self.composer.update(cx, |input, cx| input.set_text("", cx));
-        self.submit_compact_command(raw_input.into(), has_attachments, None, Some(draft), Some(catalog), cx);
+        self.submit_compact_command(raw_input.into(), has_attachments, None, Some(draft), catalog, cx);
     }
 
     pub(super) fn submit_compact_command(
@@ -58,7 +57,7 @@ impl Conversation {
         has_attachments: bool,
         reply: Option<ActionReply>,
         draft: Option<NativeDraft>,
-        catalog: Option<&crate::input_catalog::Commands>,
+        catalog: &crate::input_catalog::Commands,
         cx: &mut Context<Self>,
     ) {
         let scope = self.selected_scope();
@@ -102,15 +101,9 @@ impl Conversation {
             );
             return;
         };
-        let policy = match catalog {
-            Some(catalog) => Ok(catalog.compact.clone()),
-            None => delegation_preferences::compact_policy(home, self.command_preset(), self.agent_preset_locked),
-        }
-        .and_then(|policy| {
-            CompactionConfig::from_desktop_rows(
-                &policy.ok_or_else(|| std::io::Error::other("当前模式未启用 /compact。"))?,
-            )
-        });
+        let policy = catalog.compact.as_ref()
+            .ok_or_else(|| std::io::Error::other("当前模式未启用 /compact。"))
+            .and_then(CompactionConfig::from_desktop_rows);
         let config = match policy {
             Ok(value) => value,
             Err(error) => {

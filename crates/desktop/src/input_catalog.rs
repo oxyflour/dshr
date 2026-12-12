@@ -33,10 +33,7 @@ impl Commands {
         if !crate::stock_turn::eligible(home, preset) {
             return Ok(None);
         }
-        Ok(Some(Self {
-            list: crate::stock_turn::commands(preset, locked)?,
-            compact: crate::delegation_preferences::compact_policy(home, preset, locked)?,
-        }))
+        crate::stock_turn::command_catalog(preset, locked).map(Some)
     }
 
     pub(crate) async fn project(
