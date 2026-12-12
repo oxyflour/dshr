@@ -735,7 +735,6 @@ pub struct Conversation {
     plugins: Option<SessionPlugins>,
     scheduler: Option<crate::schedule_worker::Scheduler>,
     profile_services: profile_services::Services,
-    desktop_host: Option<crate::compatibility_host::Host>,
     schedule_revision: u64,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
     embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
@@ -940,7 +939,6 @@ impl Conversation {
             settings_focus: cx.focus_handle(),
             scheduler: None,
             profile_services: Default::default(),
-            desktop_host: None,
             schedule_revision: 0,
             child_turns: ChildTurns::new(env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from))
                 .with_job_wakes(wakes)

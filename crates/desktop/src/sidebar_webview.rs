@@ -86,7 +86,6 @@ pub(crate) struct SidebarWebView {
     settings_ready: bool,
     closing: bool,
     selection: Option<PendingSelection>,
-    had_session: bool,
     resources: Vec<SidebarRequest>,
     error: Option<String>,
 }
@@ -129,8 +128,9 @@ impl SidebarWebView {
         self.url.is_some() && self.error.is_none()
     }
 
-    pub(crate) fn global_only(&self) -> bool {
-        self.host.is_some() && !self.had_session
+    #[cfg(test)]
+    pub(crate) fn activated(&self) -> bool {
+        self.selection.as_ref().is_some_and(|selection| selection.activated)
     }
 
     pub(crate) fn connection(&self) -> Option<crate::sidebar_host::SharedHost> {
@@ -193,7 +193,6 @@ impl SidebarWebView {
                 .as_ref()
                 .ok_or_else(|| std::io::Error::other("会话侧栏未连接"))?
                 .select(request_id.clone(), session)?;
-            self.had_session = true;
             self.selection = Some(PendingSelection {
                 request_id,
                 session_id,

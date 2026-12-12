@@ -220,8 +220,8 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                         .timer(std::time::Duration::from_millis(700))
                         .await;
                     window
-                        .update(cx, |this, _, _| {
-                            if this.desktop_host.is_some() || this.plugins.is_some() {
+                        .update(cx, |this, _, cx| {
+                            if this.embedded_sidebar.read(cx).connection().is_some() || this.plugins.is_some() {
                                 return Err(io::Error::other("Host requested during restore"));
                             }
                             assert!(this.react_input.error.is_none());

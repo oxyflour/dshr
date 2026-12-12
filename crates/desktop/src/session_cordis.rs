@@ -451,11 +451,7 @@ fn exercise_runner(upstream: bool) -> io::Result<()> {
 
     use dshr_agent_core::InteractiveSessions;
 
-    use crate::{
-        child_turns::ChildTurns,
-        compatibility_host::{ActiveSession, Host, HostEvent},
-        sidebar_host::SidebarHost,
-    };
+    use crate::compatibility_host::{Host, HostEvent, write_snapshot};
     use super::react_host::ReactClient;
 
     async fn load_fixture(url: &Runner, session: &str, command: CordisPanelCommand)
@@ -638,24 +634,28 @@ export async function apply(ctx) {
     fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
         {"insert":[{"id":"cordis-fixture", "name":fixture.as_str()}]},
     ]))?)?;
-    let sidebar = if upstream { Some(SidebarHost::comparison(home)?.0) } else { None };
-    let attach = |id: Option<&str>| -> io::Result<_> {
-        let (host, updates) = Host::attach(sidebar.as_ref().unwrap().shared.clone(), home.to_owned(), id.map(|id| ActiveSession {
-            store: store.clone(), workspace: workspace.clone(), id: id.into(),
-        }), ChildTurns::default())?;
+    let comparison = if upstream {
+        let (host, updates) = Host::upstream_runner(home.to_owned())?;
         match updates.recv_blocking().map_err(io::Error::other)? {
-            HostEvent::Ready { url, files } => Ok((host, url, files)),
-            HostEvent::Closed(Err(error)) => Err(error),
-            _ => Err(io::Error::other("shared Host did not become ready")),
+            HostEvent::Ready { url, files } => Some((host, url, files)),
+            HostEvent::Closed(Err(error)) => return Err(error),
+            _ => return Err(io::Error::other("upstream runner did not become ready")),
         }
+    } else {
+        None
     };
-    let initial_host = upstream.then(|| attach(None)).transpose()?;
+    let attach = |id: &str| -> io::Result<Option<Url>> {
+        let Some((_, address, files)) = &comparison else { return Ok(None) };
+        let log = store.committed_log(&workspace, id)?;
+        write_snapshot(&log, &files.path().join("host-sessions"))?;
+        Ok(Some(address.clone()))
+    };
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     runtime.block_on(async {
         use crate::ui_preferences::{Appearance, UiPreferences};
 
         let services = super::profile_services::Services::default();
-        let url = match &initial_host {
+        let url = match &comparison {
             Some((_, address, _)) => Runner::Upstream(address.clone()),
             None => Runner::Local(services.acquire(home, &crate::compatibility_host::desktop_installation()?).await?, None),
         };
@@ -701,12 +701,8 @@ export async function apply(ctx) {
         assert_eq!(stale["ok"], false, "foreign owner must fail: {stale}");
         let unbound = hosted_cordis_panel(&url, run(0, CordisRunMode::Run)).await?;
         assert_eq!(unbound["error"]["code"], "session/not-found", "unbound Host action: {unbound}");
-        let selected = upstream.then(|| attach(Some("selected"))).transpose()?;
-        let url = match &selected {
-            Some((_, address, _)) => {
-                assert_eq!(address, &initial_host.as_ref().unwrap().1);
-                Runner::Upstream(address.clone())
-            }
+        let url = match attach("selected")? {
+            Some(address) => Runner::Upstream(address),
             None => Runner::Local(services.acquire(home, &crate::compatibility_host::desktop_installation()?).await?, Some("selected".into())),
         };
         for (index, mode) in [(0, CordisRunMode::Run), (1, CordisRunMode::Update)] {
@@ -744,8 +740,7 @@ export async function apply(ctx) {
         assert_eq!(hosted_cordis_invoke(&url, "neighbor", call(run_id)).await?["ok"], false);
         assert_eq!(hosted_cordis_invoke(&url, "selected", call("stale")).await?["ok"], false);
 
-        let neighbor_host = upstream.then(|| attach(Some("neighbor"))).transpose()?;
-        if let Some((_, address, _)) = &neighbor_host { assert_eq!(address, &initial_host.as_ref().unwrap().1); }
+        let neighbor_host = attach("neighbor")?;
         let stopped = hosted_cordis_panel(&url, CordisPanelCommand::Stop {
             agent_id: "selected".into(), plugin_id: plugin_id.clone(),
         }).await?;
@@ -767,8 +762,8 @@ export async function apply(ctx) {
         assert!(final_inventory["value"][0]["activeRun"].is_null());
         assert_eq!(hosted_cordis_panel(&url, decline()).await?["ok"], false);
         let request_id = review["latestRun"]["approvalRequestId"].as_str().expect("pending approval ID");
-        let url = match &neighbor_host {
-            Some((_, address, _)) => Runner::Upstream(address.clone()),
+        let url = match neighbor_host {
+            Some(address) => Runner::Upstream(address),
             None => Runner::Local(services.acquire(home, &crate::compatibility_host::desktop_installation()?).await?, Some("neighbor".into())),
         };
         let (approved, _, _) = load_fixture(&url, "neighbor", CordisPanelCommand::Approve {
@@ -800,10 +795,10 @@ export async function apply(ctx) {
         }
         Ok::<_, io::Error>(())
     })?;
-    drop(initial_host);
-    if let Some(sidebar) = sidebar {
-        sidebar.stop();
-        let _ = sidebar.finished.recv_blocking();
+    if let Some((host, _, _)) = comparison {
+        let done = host.completion();
+        drop(host);
+        let _ = done.recv_blocking();
     }
     Ok(())
 }

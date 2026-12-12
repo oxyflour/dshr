@@ -18,7 +18,7 @@ use url::Url;
 
 use crate::{
     compatibility_host::{
-        HostFrame, desktop_installation, desktop_node, prepare_bridge, stop_child,
+        HostFrame, McpChannel, McpCommand, PendingMcp, desktop_installation, desktop_node, prepare_bridge, stop_child,
     },
     ui_preferences::UiPreferences,
     web_compat::host_url,
@@ -68,6 +68,8 @@ enum Frame {
 
 pub(crate) struct SidebarHost {
     pub(super) shared: SharedHost,
+    pub(super) mcp: McpChannel,
+    pub(super) preset_changes: Receiver<()>,
     shutdown: Cancellation,
     pub(crate) finished: Receiver<()>,
 }
@@ -76,7 +78,7 @@ enum Command {
     Select(String, SidebarSelection),
     Attach(
         String,
-        Option<Value>,
+        Value,
         Vec<Arc<dshr_session_log::SessionLog>>,
         mpsc::Sender<io::Result<HostFrame>>,
         Cancellation,
@@ -88,12 +90,14 @@ enum Command {
 #[derive(Clone)]
 pub(super) struct SharedHost {
     requests: mpsc::Sender<Command>,
-    scratch: Arc<TempDir>,
+    // Keep CEF data alive until the browser closes, even on a premature exit.
+    _scratch: Arc<TempDir>,
 }
 
 impl SharedHost {
+    #[cfg(test)]
     pub(super) fn scratch(&self) -> &Path {
-        self.scratch.path()
+        self._scratch.path()
     }
 
     fn send(&self, command: Command) -> io::Result<()> {
@@ -105,7 +109,7 @@ impl SharedHost {
     pub(super) fn attach(
         &self,
         scope: String,
-        config: Option<Value>,
+        config: Value,
         history: Vec<Arc<dshr_session_log::SessionLog>>,
         cancellation: Cancellation,
     ) -> io::Result<(mpsc::Receiver<io::Result<HostFrame>>, SharedWriter)> {
@@ -159,7 +163,7 @@ impl Drop for SharedWriter {
 struct Lane {
     send: mpsc::Sender<io::Result<HostFrame>>,
     cancellation: Cancellation,
-    session: Option<String>,
+    session: String,
     ready: bool,
     config: Option<Value>,
     history: Vec<Arc<dshr_session_log::SessionLog>>,
@@ -189,26 +193,31 @@ impl SidebarHost {
         let (complete, finished) = async_channel::bounded(1);
         let shutdown = Cancellation::default();
         let stop = shutdown.clone();
+        let (commands, mcp) = async_channel::unbounded();
+        let (changed, preset_changes) = async_channel::bounded(1);
         let shared = SharedHost {
             requests,
-            scratch: files.clone(),
+            _scratch: files.clone(),
         };
         thread::Builder::new()
             .name("dshr-sidebar-host".into())
             .spawn(move || {
                 let result = owners.enter_sidebar(&stop).and_then(|_exclusive| {
-                    run(&files, &data_home, pending, &send, &stop)
+                    run(&files, &data_home, pending, &send, &stop, mcp, changed)
                 });
                 if let Err(error) = result
                     && !stop.is_cancelled()
                 {
                     let _ = send.try_send(SidebarHostEvent::Failed(error.to_string()));
                 }
+                stop.cancel();
                 drop(complete);
             })?;
         Ok((
             Self {
                 shared,
+                mcp: McpChannel { commands, shutdown: shutdown.clone(), schedule: false },
+                preset_changes,
                 shutdown,
                 finished,
             },
@@ -284,6 +293,8 @@ fn run(
     requests: mpsc::Receiver<Command>,
     events: &Sender<SidebarHostEvent>,
     shutdown: &Cancellation,
+    mcp: Receiver<McpCommand>,
+    changed: Sender<()>,
 ) -> io::Result<()> {
     let home = files.path().join("dsh");
     prepare(&home, data_home)?;
@@ -331,7 +342,7 @@ fn run(
         // A session id can be selected again before its previous lane finishes closing.
         // Only an acknowledgement for this attachment can release a pending selection.
         let mut active_lane: Option<String> = None;
-        let mut global = None;
+        let mut requests_in_flight = PendingMcp::default();
         while !shutdown.is_cancelled() {
             match frames.recv_timeout(Duration::from_millis(30)) {
                 Ok(frame) => {
@@ -370,7 +381,7 @@ fn run(
                                 if let Some(error) = error {
                                     if let Some((request, selection)) = pending.take_if(
                                         |(_, selection): &mut (String, SidebarSelection)| {
-                                            lane.session.as_ref() == Some(&selection.id)
+                                            lane.session == selection.id
                                         },
                                     ) {
                                         let _ = events.try_send(SidebarHostEvent::Activated {
@@ -400,29 +411,32 @@ fn run(
                             if matches!(kind, Some("schedule" | "scheduleActive" | "scheduleChanged")) {
                                 return Err(io::Error::other("旧侧栏尝试接管自动化任务"));
                             }
+                            if scope.is_none() && matches!(kind, Some("mcpResult" | "presetCatalogChanged")) {
+                                match serde_json::from_value(frame)? {
+                                    HostFrame::McpResult { id, part, more } if announced => {
+                                        requests_in_flight.receive(id, part, more);
+                                    }
+                                    HostFrame::PresetCatalogChanged => {
+                                        let _ = changed.try_send(());
+                                    }
+                                    _ => {}
+                                }
+                                continue;
+                            }
                             let session = frame["sessionId"].as_str();
                             let lane = scope
                                 .as_ref()
                                 .and_then(Value::as_str)
                                 .and_then(|scope| lanes.get(scope))
                                 .or_else(|| {
-                                    if scope.is_none()
-                                        && kind != Some("mcpResult")
-                                    {
+                                    if scope.is_none() {
                                         session.and_then(|id| {
                                             lanes.values().find(|lane| {
-                                                lane.session.as_deref() == Some(id)
+                                                lane.session == id
                                                     && lane.ready
                                                     && !lane.cancellation.is_cancelled()
                                             })
                                         })
-                                    } else {
-                                        None
-                                    }
-                                })
-                                .or_else(|| {
-                                    if scope.is_none() {
-                                        global.as_ref().and_then(|id| lanes.get(id))
                                     } else {
                                         None
                                     }
@@ -447,21 +461,15 @@ fn run(
                         if cancellation.is_cancelled() {
                             continue;
                         }
-                        let session = config
-                            .as_ref()
-                            .and_then(|config| config["sessionId"].as_str())
-                            .map(str::to_owned);
-                        if config.is_some() {
-                            active_lane = Some(id.clone());
-                        } else {
-                            global = Some(id.clone());
-                        }
+                        let session = config["sessionId"].as_str()
+                            .ok_or_else(|| io::Error::other("missing sidebar session"))?.to_owned();
+                        active_lane = Some(id.clone());
                         let lane = Lane {
                             send,
                             cancellation,
                             session,
                             ready: false,
-                            config,
+                            config: Some(config),
                             history,
                         };
                         lanes.insert(id, lane);
@@ -470,7 +478,7 @@ fn run(
                         if active_lane.as_ref() == Some(&id) {
                             active_lane = None;
                         }
-                        if lanes.remove(&id).is_some_and(|lane| lane.session.is_some()) {
+                        if lanes.remove(&id).is_some() {
                             send_frame(&mut input, &json!({"type":"dshr:compat-detach", "id":id}))?;
                         }
                     }
@@ -516,20 +524,11 @@ fn run(
                         &json!({"type":"dshr:compat-attach", "id":id, "config":config}),
                     )?;
                 }
-                if let Some(lane) = global
-                    .as_ref()
-                    .and_then(|id| lanes.get_mut(id))
-                    .filter(|lane| !lane.ready)
-                {
-                    lane.ready = true;
-                    let _ = lane.send.send(Ok(HostFrame::Ready {
-                        url: url.to_string(),
-                    }));
-                }
+                requests_in_flight.poll(&mcp, &mut input)?;
                 let selected = active_lane.as_ref()
                     .and_then(|id| lanes.get(id))
                     .filter(|lane| lane.ready && !lane.cancellation.is_cancelled())
-                    .and_then(|lane| lane.session.as_ref());
+                    .map(|lane| &lane.session);
                 if !pending.as_ref().is_some_and(|(_, selection)| selected == Some(&selection.id)) {
                     continue;
                 }

@@ -297,3 +297,9 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 [M1-RT-03 回归](m1.md#m1-rt-03-移除旧 Host 模式目录写入)。Windows Job 单跑 installed_preset_declarations_ignore_legacy_grants，仅测试进程 41884 和 conhost 9788。在旧目录文件损坏时核对模式、顺序、命令和自定义默认值，确认旧文件原样保留。单跑 installed_turn_bindings_without_host，测试进程 41000、conhost 43364 和共享执行器 26104。两次官方 Host、监督器和独立 React Worker 均为零。
 
 侧栏专项仍有测试进程 8520、conhost 40028、监督器 30328、官方 Host 3000、四次 test-client.mjs 以及两次真实终端请求各触发的 OpenConsole 和 cmd。全部退出。连续两次切换会话未生成授权快照或磁盘会话镜像。开发构建搜索仍可见 dsh-desktop-host，未见 desktop-subagents.json、comparison-catalog.mjs 或 mountDelegation。此处只验证锁定清单和本地补丁，未验证任意扩展包提供的模式。仍有四组工作，包括设置及管理页、会话与文件及终端、活动页面 MCP 管理权、移除监督进程和内存历史转发与恢复路径。RT-04 另计。
+
+### 2026-12-13 删除无会话的兼容挂载
+
+[M1-RT-03 回归](m1.md#m1-rt-03-删除无会话的兼容挂载)。Windows Job 单跑 installed_session_close_releases_host_before_next_turn。测试进程 39348，首次侧栏监督进程 40216 与官方 Host 36156，退出后重开为 17944 与 41576。两次均请求实际 MCP 目录，折叠保留连接，切到新会话后均退出。后续回合调用 fixture 得到 42。全程另记录四次 dshr-node-executor.mjs、六次测试 MCP 服务、一次 subprocess-local runner、两次 git 及 conhost。进程均已退出，独立 React Worker 零个。此用例为无头 GPUI，未测产品窗口冷启动。
+
+普通设置按钮和会话侧栏仍启动旧链路，仍需完成设置与管理页、会话及文件和终端、活动页面 MCP 所有权、删除旧监督与 Host 及历史帧和恢复路径四组工作。RT-04 另计。

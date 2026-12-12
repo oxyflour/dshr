@@ -149,8 +149,8 @@ fn installed_main_window_applies_cordis_theme_and_keeps_the_running_card() -> io
         app.spawn(async move |cx| {
             let checked = async {
                 resize()?;
-                window.update(cx, |this, _, _| {
-                    assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                window.update(cx, |this, _, cx| {
+                    assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
                 }).unwrap();
                 assert_no_cef();
                 let height = Cell::new(0.);
@@ -331,8 +331,8 @@ fn installed_main_window_applies_cordis_theme_and_keeps_the_running_card() -> io
                 }).await?;
                 window.update(cx, |_, _, cx| note_state.update(cx, |input, cx| input.set_text("late input in A", cx))).unwrap();
                 assert!(window.update(cx, |this, _, _| !shown(this, "Submitted late input in A")).unwrap());
-                window.update(cx, |this, _, _| {
-                    assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                window.update(cx, |this, _, cx| {
+                    assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
                 }).unwrap();
                 assert_no_cef();
                 eprintln!("GPUI assistant paragraph: {before_height:.1}px at 14px, {:.1}px at 22px", read_height());

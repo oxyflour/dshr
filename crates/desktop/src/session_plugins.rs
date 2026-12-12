@@ -1,8 +1,5 @@
-use std::sync::Arc;
-
 use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button};
-use tempfile::TempDir;
 
 use crate::compatibility_host::{ActiveSession, Host, HostEvent, PluginsPage};
 use crate::compatibility_turns::{ActionResult, ApprovalNotice, TurnAction};
@@ -15,9 +12,8 @@ use super::{ApprovalPrompt, Conversation, TurnScope, copy_io_error};
 
 pub(super) struct SessionPlugins {
     scope: String,
-    session_scope: Option<TurnScope>,
+    session_scope: TurnScope,
     host: Host,
-    files: Option<Arc<TempDir>>,
 }
 
 #[derive(Clone)]
@@ -262,19 +258,15 @@ impl Conversation {
     // A settings page must not pin an invisible Host for later
     // turns. Session windows may own terminals even while their tab is hidden.
     pub(super) fn release_idle_sidebar(&mut self, cx: &mut Context<Self>) {
-        if self.closing || self.desktop_host.is_none() || self.plugins.is_some()
+        if self.closing || self.embedded_sidebar.read(cx).connection().is_none() || self.plugins.is_some()
             || self.embedded_sidebar_tab.is_some()
             || self.embedded_plugin_page.is_some_and(|page| !matches!(page, PluginsPage::Schedules | PluginsPage::Manager))
-            || !self.embedded_sidebar.read(cx).global_only()
             || self.turn_completion.is_some() || !self.background_turns.is_empty()
         {
             return;
         }
         self.child_turns.mcp.publish(None);
         self.closing_hosts.retain(|host| !host.is_closed());
-        if let Some(host) = self.desktop_host.take() {
-            self.closing_hosts.push(host.completion());
-        }
         // Replace the entity and all subscriptions together. Late page events
         // from the closing CEF instance cannot reach a newly opened page.
         let old = self.embedded_sidebar.clone();
@@ -492,27 +484,15 @@ impl Conversation {
         if self.closing {
             return false;
         }
-        if self
-            .desktop_host
-            .as_ref()
-            .is_some_and(|host| !host.cancellation().is_cancelled())
-        {
+        if self.embedded_sidebar.read(cx).connection().is_some() {
             return true;
         }
         let opened = (|| {
             let home = self.data_home.as_ref().map_err(copy_io_error)?.clone();
-            let shared = match self.embedded_sidebar.read(cx).connection() {
-                Some(shared) => shared,
-                None => {
-                    let binding = crate::sidebar_host::SidebarHost::start(&home, self.child_turns.mcp.clone())?;
-                    let shared = binding.0.shared.clone();
-                    self.embedded_sidebar.update(cx, |view, cx| view.bind(binding, home.clone(), cx));
-                    shared
-                }
-            };
-            Host::attach(shared, home, None, self.child_turns.clone())
+            let binding = crate::sidebar_host::SidebarHost::start(&home, self.child_turns.mcp.clone())?;
+            Ok::<_, std::io::Error>((home, binding))
         })();
-        let (host, updates) = match opened {
+        let (home, binding) = match opened {
             Ok(opened) => opened,
             Err(error) => {
                 self.status = Some(error.to_string());
@@ -520,9 +500,9 @@ impl Conversation {
                 return false;
             }
         };
-        let changes = host.preset_catalog_changes();
-        self.child_turns.mcp.publish(Some(host.mcp_channel()));
-        self.desktop_host = Some(host);
+        let changes = binding.0.preset_changes.clone();
+        self.child_turns.mcp.publish(Some(binding.0.mcp.clone()));
+        self.embedded_sidebar.update(cx, |view, cx| view.bind(binding, home, cx));
         cx.spawn(async move |view, cx| {
             while changes.recv().await.is_ok() {
                 if view
@@ -532,24 +512,6 @@ impl Conversation {
                     })
                     .is_err()
                 {
-                    break;
-                }
-            }
-        })
-        .detach();
-        cx.spawn(async move |view, cx| {
-            while let Ok(event) = updates.recv().await {
-                let continued = view.update(cx, |this, cx| match event {
-                    HostEvent::Closed(result) => {
-                        if let Err(error) = result {
-                            this.status = Some(error.to_string());
-                            cx.notify();
-                        }
-                        false
-                    }
-                    _ => true,
-                });
-                if !continued.unwrap_or(false) {
                     break;
                 }
             }
@@ -584,13 +546,12 @@ impl Conversation {
                 id: id.clone(),
             };
             let (host, updates) =
-                Host::attach(shared, home, Some(active), self.child_turns.clone())?;
+                Host::attach(shared, home, active, self.child_turns.clone())?;
             Ok::<_, std::io::Error>((
                 SessionPlugins {
                     scope: dshr_agent_core::new_id()?,
-                    session_scope: Some((workspace, id)),
+                    session_scope: (workspace, id),
                     host,
-                    files: None,
                 },
                 updates,
             ))
@@ -650,10 +611,7 @@ impl Conversation {
 
     fn current_session_plugins(&self) -> Option<&SessionPlugins> {
         self.plugins.as_ref().filter(|plugins| {
-            plugins
-                .session_scope
-                .as_ref()
-                .is_some_and(|scope| self.is_turn_scope(scope))
+            self.is_turn_scope(&plugins.session_scope)
         })
     }
 
@@ -673,10 +631,8 @@ impl Conversation {
         flags: crate::workspace_state::SessionFlags,
     ) {
         if let Some(plugins) = &self.plugins
-            && plugins
-                .session_scope
-                .as_ref()
-                .is_some_and(|scope| scope.0 == workspace && scope.1 == id)
+            && plugins.session_scope.0 == workspace
+            && plugins.session_scope.1 == id
         {
             plugins.host.workspace_flags(flags);
         }
@@ -760,10 +716,7 @@ impl Conversation {
         let Some(plugins) = self.plugins.take() else {
             return false;
         };
-        if plugins
-            .session_scope
-            .as_ref()
-            .is_some_and(|scope| self.is_turn_scope(scope))
+        if self.is_turn_scope(&plugins.session_scope)
             && let Some(journal) = &self.turn_journal
         {
             journal.bind(None);
@@ -794,9 +747,6 @@ impl Conversation {
             self.closing_hosts.push(service.finished.clone());
         }
         self.child_turns.mcp.publish(None);
-        if let Some(host) = self.desktop_host.take() {
-            self.closing_hosts.push(host.completion());
-        }
         if let Some(load) = self.preset_catalog_load.take() {
             self.closing_hosts.push(load.finished.clone());
         }
@@ -848,15 +798,11 @@ impl Conversation {
         else {
             return false;
         };
-        if let Some(session) = &plugins.session_scope
-            && !self.is_turn_scope(session)
-        {
-            let session = session.clone();
-            return self.handle_detached_plugin_event(session, event, cx);
+        if !self.is_turn_scope(&plugins.session_scope) {
+            return self.handle_detached_plugin_event(plugins.session_scope.clone(), event, cx);
         }
-        let plugins = self.plugins.as_mut().expect("active plugin scope");
         match event {
-            HostEvent::Ready { files, .. } => plugins.files = Some(files),
+            HostEvent::Ready { .. } => {}
             HostEvent::Permission(permission) => {
                 self.permission = Some(permission);
                 self.inherits_default_permission = false;
@@ -890,11 +836,7 @@ impl Conversation {
                 self.apply_model_choice(selected, preference_error);
             }
             HostEvent::TurnAction { action, reply } => {
-                if plugins.session_scope.is_some() {
-                    self.accept_remote_action(action, reply, cx);
-                } else {
-                    let _ = reply.send(ActionResult::Unavailable);
-                }
+                self.accept_remote_action(action, reply, cx);
             }
             HostEvent::Closed(result) => {
                 self.close_plugins(cx);

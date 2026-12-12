@@ -5,7 +5,9 @@ use std::{fs::{File, OpenOptions, TryLockError}, io::{BufRead, BufReader, Read},
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
-use std::sync::{Arc, mpsc};
+#[cfg(test)]
+use std::sync::Arc;
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 use std::{collections::HashMap, env};
@@ -22,6 +24,7 @@ use dshr_agent_core::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
+#[cfg(test)]
 use tempfile::TempDir;
 #[cfg(test)]
 use url::Url;
@@ -49,7 +52,7 @@ pub(super) struct Host {
     finished: Receiver<()>,
     journal: JournalSender,
     activity: mpsc::Sender<TurnActivity>,
-    preset_catalog: Receiver<()>,
+    #[cfg(test)]
     mcp: McpChannel,
 }
 
@@ -59,7 +62,7 @@ struct HostEvents {
     journal: JournalReceiver,
     activity: mpsc::Receiver<TurnActivity>,
     children: ChildTurns,
-    preset_catalog: Sender<()>,
+    #[cfg(test)]
     mcp: async_channel::Receiver<McpCommand>,
 }
 
@@ -82,6 +85,57 @@ pub(super) enum McpCommand {
 struct PendingMcpResponse {
     reply: mpsc::Sender<io::Result<Option<Value>>>,
     text: String,
+}
+
+#[derive(Default)]
+pub(super) struct PendingMcp(HashMap<String, PendingMcpResponse>);
+
+impl PendingMcp {
+    pub(super) fn poll(&mut self, commands: &Receiver<McpCommand>, stdin: &mut dyn Write) -> io::Result<()> {
+        while let Ok(command) = commands.try_recv() {
+            match command {
+                McpCommand::Request { id, request, reply } => {
+                    write_frame(
+                        stdin,
+                        &json!({"type": "dshr:mcp-request", "id": id, "request": request}),
+                    )?;
+                    self.0.insert(
+                        id,
+                        PendingMcpResponse {
+                            reply,
+                            text: String::new(),
+                        },
+                    );
+                }
+                McpCommand::Cancel(id) => {
+                    if self.0.remove(&id).is_some() {
+                        write_frame(stdin, &json!({"type": "dshr:mcp-cancel", "id": id}))?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn receive(&mut self, id: String, part: String, more: bool) {
+        if let Some(response) = self.0.get_mut(&id) {
+            let oversized =
+                response.text.len().saturating_add(part.len()) > MCP_RESPONSE_LIMIT;
+            if !oversized {
+                response.text.push_str(&part);
+            }
+            if !more || oversized {
+                let response = self.0.remove(&id).expect("pending MCP response");
+                let result = if oversized {
+                    Err(io::Error::other("官方 MCP 响应超出兼容 Host 的大小限制"))
+                } else {
+                    serde_json::from_str::<Option<Value>>(&response.text)
+                        .map_err(io::Error::from)
+                };
+                let _ = response.reply.send(result);
+            }
+        }
+    }
 }
 
 impl McpChannel {
@@ -200,6 +254,7 @@ pub(super) enum HostEvent {
     Ready {
         #[cfg(test)]
         url: Url,
+        #[cfg(test)]
         files: Arc<TempDir>,
     },
     Permission(SessionPermission),
@@ -453,47 +508,54 @@ impl Host {
     ) -> io::Result<(Self, Receiver<HostEvent>)> {
         let owners = children.mcp.clone();
         let (host, updates) = Self::spawn(children, move |shutdown, events| {
-            run(&home, session.as_ref(), page, shutdown, events)
+            run(&home, session.as_ref(), Some(page), shutdown, events)
         })?;
         owners.publish(Some(host.mcp_channel()));
         Ok((host, updates))
     }
 
+    #[cfg(test)]
+    pub(super) fn upstream_runner(home: PathBuf) -> io::Result<(Self, Receiver<HostEvent>)> {
+        Self::spawn(ChildTurns::default(), move |shutdown, events| {
+            run(&home, None, None, shutdown, events)
+        })
+    }
+
     pub(super) fn attach(
         shared: SharedHost,
         home: PathBuf,
-        session: Option<ActiveSession>,
+        active: ActiveSession,
         children: ChildTurns,
     ) -> io::Result<(Self, Receiver<HostEvent>)> {
         let scope = dshr_agent_core::new_id()?;
         Self::spawn(children, move |shutdown, events| {
+            #[cfg(test)]
             let files = Arc::new(
                 tempfile::Builder::new()
                     .prefix("session-")
                     .tempdir_in(shared.scratch())?,
             );
-            let mut snapshot = session.as_ref().map(selected_snapshot).transpose()?;
+            let mut snapshot = selected_snapshot(&active)?;
             shutdown.check()?;
-            let config = session.as_ref().map(|active| json!({
+            let config = json!({
                 "workspace": active.workspace,
                 "sessionId": active.id,
-                "subagentCatalogs": snapshot.as_ref().map(|view| &view.subagent_catalogs),
+                "subagentCatalogs": &snapshot.subagent_catalogs,
                 "workspaceFlags": WorkspaceState::load(&home).map(|state| state.flags(&active.id)).unwrap_or_default(),
                 "workspaceChangesRoot": home.join("workspace-changes"),
                 "modelCatalog": native_model_catalog(&model_preferences::load(&home).unwrap_or_else(|_| SessionModel::native_default())),
-            }));
-            let history = snapshot
-                .as_mut()
-                .map(|view| std::mem::take(&mut view.logs))
-                .unwrap_or_default();
+            });
+            let history = std::mem::take(&mut snapshot.logs);
             let (frames, mut writer) = shared.attach(scope, config, history, shutdown.clone())?;
             serve(
                 frames,
                 &mut writer,
-                (files, snapshot),
+                Some(snapshot),
+                #[cfg(test)]
+                files,
                 #[cfg(test)]
                 false,
-                session.as_ref(),
+                Some(&active),
                 &home,
                 shutdown,
                 events,
@@ -511,8 +573,9 @@ impl Host {
         let (finish, finished) = async_channel::bounded(1);
         let (journal, journal_events) = compatibility_journal::channel();
         let (activity, activity_events) = mpsc::channel();
-        let (preset_catalog_events, preset_catalog) = async_channel::bounded(1);
+        #[cfg(test)]
         let (mcp, mcp_commands) = async_channel::unbounded();
+        #[cfg(test)]
         let mcp = McpChannel {
             commands: mcp,
             shutdown: cancellation.clone(),
@@ -529,7 +592,7 @@ impl Host {
                     journal: journal_events,
                     activity: activity_events,
                     children,
-                    preset_catalog: preset_catalog_events,
+                    #[cfg(test)]
                     mcp: mcp_commands,
                 };
                 let result = start(&shutdown, &events);
@@ -539,13 +602,13 @@ impl Host {
             })?;
         Ok((
             Self {
+                #[cfg(test)]
                 mcp,
                 shutdown: cancellation,
                 session_detached,
                 finished,
                 journal,
                 activity,
-                preset_catalog,
             },
             inbox,
         ))
@@ -555,6 +618,7 @@ impl Host {
         self.shutdown.clone()
     }
 
+    #[cfg(test)]
     pub(super) fn mcp_channel(&self) -> McpChannel {
         self.mcp.clone()
     }
@@ -569,10 +633,6 @@ impl Host {
 
     pub(super) fn journal(&self) -> JournalSender {
         self.journal.clone()
-    }
-
-    pub(super) fn preset_catalog_changes(&self) -> Receiver<()> {
-        self.preset_catalog.clone()
     }
 
     pub(super) fn turn_activity(&self, running: bool, failed: bool) {
@@ -634,7 +694,7 @@ pub(super) fn desktop_node(executable: PathBuf) -> Command {
 fn run(
     home: &Path,
     session: Option<&ActiveSession>,
-    page: PluginsPage,
+    page: Option<PluginsPage>,
     shutdown: &Cancellation,
     events: &HostEvents,
 ) -> io::Result<()> {
@@ -649,7 +709,17 @@ fn run(
             .prefix("desktop-")
             .tempdir_in(scratch)?,
     );
-    let (supervisor, snapshot) = prepare(files.path(), &host_home, session)?;
+    let (supervisor, snapshot) = if page.is_some() {
+        prepare(files.path(), &host_home, session)?
+    } else {
+        // The upstream runner resumes agents. Give only this isolated comparison
+        // its own writable JSONL store, with no desktop bridge or Core projection.
+        let supervisor = files.path().join("host.mjs");
+        fs::write(&supervisor, include_str!("../compat/host.mjs"))?;
+        fs::write(host_home.join("cordis.patch.yml"),
+            "- id: session-persistence-jsonl\n  config:\n    root: !!js process.env.DSHR_COMPAT_SESSIONS\n")?;
+        (supervisor, prepare_snapshot(files.path(), None)?)
+    };
     let preferred =
         model_preferences::load(home).unwrap_or_else(|_| SessionModel::native_default());
     shutdown.check()?;
@@ -684,7 +754,7 @@ fn run(
                     .unwrap_or_default(),
             )?,
         )
-        .env("DSHR_COMPAT_PAGE", page.name())
+        .env("DSHR_COMPAT_PAGE", page.map_or("", PluginsPage::name))
         .env(
             "DSHR_COMPAT_MODEL_CATALOG",
             native_model_catalog(&preferred).to_string(),
@@ -721,7 +791,8 @@ fn run(
             let result = serve(
                 frames,
                 &mut stdin,
-                (files.clone(), snapshot),
+                snapshot,
+                files.clone(),
                 true,
                 session,
                 home,
@@ -820,7 +891,7 @@ fn selected_snapshot(session: &ActiveSession) -> io::Result<CompatibilitySnapsho
 }
 
 #[cfg(test)]
-fn write_snapshot(log: &dshr_session_log::SessionLog, store: &Path) -> io::Result<()> {
+pub(super) fn write_snapshot(log: &dshr_session_log::SessionLog, store: &Path) -> io::Result<()> {
     use dshr_session_log::{Encoding, artifact_path};
     let artifact = artifact_path(store, log.header(), Encoding::Zstandard)?;
     fs::create_dir_all(artifact.parent().ok_or(io::ErrorKind::InvalidData)?)?;
@@ -984,7 +1055,8 @@ pub(super) fn desktop_installation() -> io::Result<PathBuf> {
 fn serve(
     frames: mpsc::Receiver<io::Result<HostFrame>>,
     stdin: &mut dyn Write,
-    snapshot: (Arc<TempDir>, Option<CompatibilitySnapshot>),
+    snapshot: Option<CompatibilitySnapshot>,
+    #[cfg(test)] files: Arc<TempDir>,
     #[cfg(test)] comparison: bool,
     session: Option<&ActiveSession>,
     home: &Path,
@@ -992,7 +1064,6 @@ fn serve(
     events: &HostEvents,
 ) -> io::Result<()> {
     let updates = &events.updates;
-    let (files, snapshot) = snapshot;
     let (mut next, mut subagents) = snapshot
         .map(|snapshot| (snapshot.event_count, snapshot.subagents))
         .unwrap_or_default();
@@ -1009,7 +1080,8 @@ fn serve(
     let mut forks = HashMap::new();
     let mut assistant = AssistantCursor::default();
     let mut child_feeds: HashMap<String, (TurnJournal, AssistantCursor)> = HashMap::new();
-    let mut mcp_requests = HashMap::new();
+    #[cfg(test)]
+    let mut mcp_requests = PendingMcp::default();
     let (reference_catalog_loaded, reference_catalog_results) =
         mpsc::channel::<io::Result<Vec<SessionReferenceEntry>>>();
     let mut reference_catalog: Option<(Instant, Vec<SessionReferenceEntry>)> = None;
@@ -1027,29 +1099,9 @@ fn serve(
                 write_reply(stdin, "dshr:reference-candidates-result", &id, reply)?;
             }
         }
+        #[cfg(test)]
         if ready {
-            while let Ok(command) = events.mcp.try_recv() {
-                match command {
-                    McpCommand::Request { id, request, reply } => {
-                        write_frame(
-                            stdin,
-                            &json!({"type": "dshr:mcp-request", "id": id, "request": request}),
-                        )?;
-                        mcp_requests.insert(
-                            id,
-                            PendingMcpResponse {
-                                reply,
-                                text: String::new(),
-                            },
-                        );
-                    }
-                    McpCommand::Cancel(id) => {
-                        if mcp_requests.remove(&id).is_some() {
-                            write_frame(stdin, &json!({"type": "dshr:mcp-cancel", "id": id}))?;
-                        }
-                    }
-                }
-            }
+            mcp_requests.poll(&events.mcp, stdin)?;
         }
         if ready && let Some(active) = session {
             let running_children = events.children.journals(active);
@@ -1168,24 +1220,9 @@ fn serve(
         }
         let attached_session = session.filter(|_| !events.session_detached.is_cancelled());
         match frame {
+            #[cfg(test)]
             HostFrame::McpResult { id, part, more } if ready => {
-                if let Some(response) = mcp_requests.get_mut(&id) {
-                    let oversized =
-                        response.text.len().saturating_add(part.len()) > MCP_RESPONSE_LIMIT;
-                    if !oversized {
-                        response.text.push_str(&part);
-                    }
-                    if !more || oversized {
-                        let response = mcp_requests.remove(&id).expect("pending MCP response");
-                        let result = if oversized {
-                            Err(io::Error::other("官方 MCP 响应超出兼容 Host 的大小限制"))
-                        } else {
-                            serde_json::from_str::<Option<Value>>(&response.text)
-                                .map_err(io::Error::from)
-                        };
-                        let _ = response.reply.send(result);
-                    }
-                }
+                mcp_requests.receive(id, part, more);
             }
             HostFrame::ReferenceCandidates {
                 id,
@@ -1401,6 +1438,7 @@ fn serve(
                     .send_blocking(HostEvent::Ready {
                         #[cfg(test)]
                         url: _url,
+                        #[cfg(test)]
                         files: files.clone(),
                     })
                     .is_err()
@@ -1501,9 +1539,7 @@ fn serve(
                     break;
                 }
             }
-            HostFrame::PresetCatalogChanged => {
-                let _ = events.preset_catalog.try_send(());
-            }
+            HostFrame::PresetCatalogChanged => {}
             HostFrame::AgentPreset {
                 id,
                 session_id,
@@ -4202,20 +4238,6 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         let store = InteractiveSessions::open(&data)?;
         let before = store.committed_log(&workspace, "one-shot")?;
         let sidebar = sidebar.then(|| crate::sidebar_host::SidebarHost::comparison(home)).transpose()?;
-        let global = if let Some((sidebar, _, _)) = &sidebar {
-            let (host, updates) = Host::attach(
-                sidebar.shared.clone(), home.to_owned(), None, ChildTurns::default(),
-            )?;
-            let responder = thread::spawn(move || {
-                while let Ok(event) = updates.recv_blocking() {
-                    assert!(!matches!(event, HostEvent::Schedule { .. }
-                        | HostEvent::ScheduleChanged | HostEvent::ScheduleActive(_)));
-                }
-            });
-            Some((host, responder))
-        } else {
-            None
-        };
         for _ in 0..2 {
             let active = ActiveSession {
                 store: store.clone(),
@@ -4232,7 +4254,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                     attach_blank_workspace: false,
                 })?;
                 let (host, updates) = Host::attach(
-                    sidebar.shared.clone(), home.to_owned(), Some(active), ChildTurns::default(),
+                    sidebar.shared.clone(), home.to_owned(), active, ChildTurns::default(),
                 )?;
                 let deadline = Instant::now() + Duration::from_secs(30);
                 loop {
@@ -4294,10 +4316,6 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 assert!(!sidebar.shared.scratch().join("dsh/sessions").exists());
             }
             fixture.close()?;
-        }
-        if let Some((host, responder)) = global {
-            drop(host);
-            responder.join().expect("no legacy scheduler callbacks");
         }
         if let Some((sidebar, _, _)) = sidebar {
             sidebar.stop();

@@ -821,6 +821,16 @@ fn installed_schedule_manager_retains_owner_across_sidebar_start() -> io::Result
 #[test]
 #[ignore = "requires the locked desktop and a local stdio MCP fixture"]
 fn installed_global_close_releases_mcp_before_next_turn() -> io::Result<()> {
+    verify_sidebar_release(false)
+}
+
+#[test]
+#[ignore = "requires the locked desktop and a local stdio MCP fixture"]
+fn installed_session_close_releases_host_before_next_turn() -> io::Result<()> {
+    verify_sidebar_release(true)
+}
+
+fn verify_sidebar_release(session: bool) -> io::Result<()> {
     use super::PluginsPage;
     let root = tempfile::tempdir()?;
     let home = root.path().join("desktop");
@@ -844,31 +854,65 @@ fn installed_global_close_releases_mcp_before_next_turn() -> io::Result<()> {
                 let update = |cx: &mut AsyncApp, op: fn(&mut Conversation, &mut gpui::Context<Conversation>)| {
                     cx.update(|app| desktop.update(app, op)).unwrap()
                 };
-                update(cx, |this, cx| this.open_plugins(PluginsPage::Settings, cx));
-                for pass in 0..2 {
-                    while !cx.update(|app| desktop.read(app).embedded_sidebar.read(app).connected()).unwrap() {
+                for _ in 0..2 {
+                    if session {
+                        update(cx, |this, cx| {
+                            this.open_plugins(PluginsPage::Session, cx);
+                            assert!(this.plugins.is_some(), "{:?}", this.status);
+                        });
+                    } else {
+                        update(cx, |this, cx| this.open_plugins(PluginsPage::Settings, cx));
+                    }
+                    while !cx.update(|app| {
+                        let sidebar = desktop.read(app).embedded_sidebar.read(app);
+                        sidebar.connected() && (!session || sidebar.activated())
+                    }).unwrap() {
                         if std::time::Instant::now() >= deadline {
-                            return Err(io::Error::other("global page did not connect"));
+                            return Err(io::Error::other("sidebar did not become ready"));
                         }
                         cx.background_executor().timer(std::time::Duration::from_millis(25)).await;
                     }
-                    update(cx, |this, cx| {
-                        assert!(this.desktop_host.is_some());
-                        this.open_plugins(PluginsPage::Manager, cx);
-                        assert!(this.manager_panel_open());
-                        assert!(this.desktop_host.is_none());
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
-                    });
-                    if pass == 0 {
+                    let owners = cx.update(|app| desktop.read(app).child_turns.mcp.clone()).unwrap();
+                    let (profile_home, directory) = (home.clone(), workspace.clone());
+                    cx.background_executor().spawn(async move {
+                        let cancel = Cancellation::with_timeout(std::time::Duration::from_secs(25))?;
+                        let preset = Some("standard");
+                        loop {
+                            cancel.check()?;
+                            let catalog = crate::delegation_preferences::TurnCatalog::read(&profile_home, preset, true, &cancel)?;
+                            if crate::mcp::turn(&profile_home, catalog.services, &owners, None,
+                                preset, &directory, "while-open", &cancel)?.is_some()
+                            {
+                                break;
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(50));
+                        }
+                        Ok::<_, io::Error>(())
+                    }).await?;
+                    if session {
                         update(cx, |this, cx| {
-                            this.open_plugins(PluginsPage::Settings, cx);
+                            this.dismiss_plugin_panel(cx);
+                            assert!(this.plugins.is_some());
+                            assert!(this.embedded_sidebar.read(cx).connection().is_some());
+                            this.new_session(cx);
+                            assert!(this.plugins.is_none());
+                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        });
+                    } else {
+                        update(cx, |this, cx| {
+                            assert!(this.embedded_sidebar.read(cx).connection().is_some());
+                            this.open_plugins(PluginsPage::Manager, cx);
+                            assert!(this.manager_panel_open());
+                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
                         });
                     }
                 }
-                update(cx, |this, cx| {
-                    this.open_plugins(PluginsPage::Manager, cx);
-                    assert!(!this.manager_panel_open());
-                });
+                if !session {
+                    update(cx, |this, cx| {
+                        this.open_plugins(PluginsPage::Manager, cx);
+                        assert!(!this.manager_panel_open());
+                    });
+                }
                 let (children, closing) = cx.update(|app| {
                     let view = desktop.read(app);
                     (view.child_turns.clone(), view.closing_hosts.clone())
@@ -914,7 +958,7 @@ fn installed_global_close_releases_mcp_before_next_turn() -> io::Result<()> {
                     Ok::<_, io::Error>(())
                 }).await?;
                 update(cx, |this, cx| {
-                    assert!(this.desktop_host.is_none());
+                    assert!(this.plugins.is_none());
                     assert!(this.embedded_sidebar.read(cx).connection().is_none());
                 });
                 Ok::<_, io::Error>(())
@@ -1012,7 +1056,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             this.react_workspace.event(id, "click", json!({}));
                         }).unwrap();
                         wait_for_main_window(window, cx, "settings released", |this, _| {
-                            this.desktop_host.is_none() && this.plugins.is_none()
+                            this.plugins.is_none() && this.settings_generation().is_none()
                                 && this.react_workspace.settings.is_none() && seat(this, SEAT).is_none()
                         }).await?;
                     }
@@ -1048,8 +1092,8 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     wait_for_main_window(window, cx, "back to bundle list", |this, _| {
                         this.react_workspace.panel_documents.is_empty() && toggle(this, false).is_some()
                     }).await?;
-                    window.update(cx, |this, _, _| {
-                        assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                    window.update(cx, |this, _, cx| {
+                        assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
                         let button = toggle(this, false).unwrap();
                         this.react_workspace.event(button, "click", json!({}));
                     }).unwrap();
@@ -1115,7 +1159,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         registry.close()?;
                     }
                     window.update(cx, |this, _, cx| {
-                        assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                        assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
                         assert!(this.embedded_sidebar.read(cx).connection().is_none());
                         this.react_workspace.event(menu(this).unwrap(), "click", json!({}));
                     }).unwrap();
@@ -1131,7 +1175,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         // Hold a turn open while the global surface is dismissed before CEF layout.
                         this.turn_completion = Some(active);
                         this.open_plugins(PluginsPage::Settings, cx);
-                        assert!(this.desktop_host.is_some());
+                        assert!(this.embedded_sidebar.read(cx).connection().is_some());
                         this.open_plugins(PluginsPage::Manager, cx);
                         assert!(this.manager_panel_open());
                     }
@@ -1167,7 +1211,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         .is_some_and(|value| value["tables"]["tasks"]["schedule-owner"]["status"] == "paused")
                 }).await?;
                 window.update(cx, |this, _, cx| {
-                    assert_eq!(this.desktop_host.is_some(), sidebar);
+                    assert_eq!(this.embedded_sidebar.read(cx).connection().is_some(), sidebar);
                     assert!(this.plugins.is_none());
                     assert!(!original.is_closed());
                     assert!(original.commands.same_channel(&this.schedule_service(cx).unwrap().commands));
@@ -1178,7 +1222,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     let stopped = window.update(cx, |this, _, cx| {
                         this.turn_completion = None;
                         this.release_idle_sidebar(cx);
-                        assert!(this.desktop_host.is_none());
+                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
                         this.closing_hosts.clone()
                     }).unwrap();
                     for done in stopped {

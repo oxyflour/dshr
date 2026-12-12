@@ -93,7 +93,9 @@ test('D-07 opening a browser page or selecting a session cannot launch a supervi
     assert.ok(start >= 0 && end > start);
     assert.doesNotMatch(sessions.slice(0, start) + sessions.slice(end), /SidebarHost::start/);
     assert.match(sessions.slice(start, end), /SidebarHost::start\(&home, self\.child_turns\.mcp\.clone\(\)\)/);
-    assert.doesNotMatch(sessions.slice(start, end), /self\.scheduler|previous_scheduler/);
+    assert.doesNotMatch(sessions.slice(start, end), /self\.scheduler|previous_scheduler|Host::attach/);
+    assert.doesNotMatch(view, /had_session|global_only/);
+    assert.doesNotMatch(await read('sidebar_host'), /let mut global\b/);
   }
 });
 
