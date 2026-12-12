@@ -7,7 +7,7 @@ function profileDisabled(row, conditions) {
 }
 
 // Only expose entries, without discovery, loading, mutation or HMR.
-async function readProfileMetadata({ grant, conditions, service, queries, activation }) {
+async function readProfileMetadata({ grant, conditions, service, queries, activation, bundle }) {
   const location = await profileLocation('desktop');
   const { boot, dir } = location;
   const { entries, profileContext } = inspectComposition(location);
@@ -22,10 +22,19 @@ async function readProfileMetadata({ grant, conditions, service, queries, activa
   });
   let scratch;
   try {
-    if (activation || !existsSync(join(dir, 'package.json'))) {
+    if (activation || bundle || !existsSync(join(dir, 'package.json'))) {
       scratch = mkdtempSync(join(tmpdir(), 'dshr-inventory-'));
       boot.initProfile(scratch, profileContext.startedBundles);
       profileContext.dir = scratch;
+      if (bundle) {
+        const fs = require('node:fs');
+        const manifest = join(scratch, 'package.json');
+        if (existsSync(join(dir, 'package.json'))) fs.copyFileSync(join(dir, 'package.json'), manifest);
+        profileContext.patchPath = join(scratch, boot.PROFILE_PATCH_FILENAME);
+        if (existsSync(join(dir, boot.PROFILE_PATCH_FILENAME))) {
+          fs.copyFileSync(join(dir, boot.PROFILE_PATCH_FILENAME), profileContext.patchPath);
+        }
+      }
       if (activation) {
         // Only the private copy receives a write. The package owns YAML
         // formatting and default elision. Core validates and publishes it.
@@ -55,7 +64,12 @@ async function readProfileMetadata({ grant, conditions, service, queries, activa
         }
         return { result, patch: readExtension(profileContext.patchPath, 'utf8') };
       }
-      const results = Object.create(null);
+      if (bundle) {
+        const result = await callRemote(owner, { service, method: 'setBundleEnabled', params: [bundle.name, bundle.enabled] });
+        const manifest = JSON.parse(readExtension(join(scratch, 'package.json'), 'utf8'));
+        return { result, selection: manifest.dsh.profile.bundles };
+      }
+      const results = { selection: profileContext.startedBundles };
       for (const [key, method] of Object.entries(queries)) {
         const result = await callRemote(owner, { service, method, params: [] });
         if (!result.ok) throw Error(result.error.message);

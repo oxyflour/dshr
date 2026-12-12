@@ -1414,3 +1414,35 @@ test('locked main slot searches, opens the schedule editor, and scopes task tab 
   reply(edit, { ok: false });
   await close();
 });
+
+test('main slot binds plugin edits to the open inventory and retires stale replies', { timeout: 12000 }, async t => {
+  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const snapshot = manager => workspaceSnapshot({ manager });
+  const panel = frame => find(frame, node => node.seat === 'workspace.main');
+  const toggle = frame => nodes(panel(frame)).find(node => node.label === '启用 测试包');
+  const inventory = frame => frame.operation === 'panelRequest' && frame.method === 'inventory';
+  const name = '@deepseek-ai/dsh-experimental-auto-review';
+  const result = enabled => ({ ok: true, value: { capabilities: { managementAvailable: true }, plugins: [],
+    bundles: [{ name, enabled, official: true, availability: 'installation', optional: true,
+      version: '0.2.2-rc.5', rows: [], meta: { title: { zh: '测试包' } } }] } });
+  send({ kind: 'show', snapshot: snapshot(41) });
+  const first = await next(inventory);
+  assert.equal(first.generation, 41);
+  assert.equal(first.service, 'pluginManager');
+  reply(first, result(false));
+  event(toggle(await next(toggle)), 'click');
+  const edit = await next(frame => frame.operation === 'panelRequest');
+  assert.equal(edit.generation, 41);
+  assert.equal(edit.method, 'setBundleEnabled');
+  assert.deepEqual(edit.input, { name, enabled: true });
+  send({ kind: 'update', snapshot: snapshot(null) });
+  await next(frame => frame.kind === 'frame' && !panel(frame));
+  send({ kind: 'update', snapshot: snapshot(42) });
+  const reopened = await next(inventory);
+  assert.equal(reopened.generation, 42);
+  reply(edit, { ok: true, value: { application: 'restart-required', changed: true } });
+  reply(reopened, result(false));
+  const frame = await next(frame => toggle(frame) || inventory(frame));
+  assert.equal(toggle(frame)?.selected, false);
+  await close();
+});

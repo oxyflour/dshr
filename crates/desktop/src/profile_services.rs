@@ -83,6 +83,14 @@ async fn installed_profile_inventory_without_host() -> io::Result<()> {
     let exe = crate::compatibility_host::desktop_installation()?;
     let load = || dshr_agent_core::DesktopProfileSnapshot::load(root.path(), &exe);
     let initial = load().await?;
+    for bundle in [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "file:unknown",
+    ] {
+        assert!(initial.set_bundle_enabled(bundle, false).await.is_err());
+    }
+    assert!(!profile.join("package.json").exists());
     let target = "include:command-feedback";
     let enabled = |snapshot: &dshr_agent_core::DesktopProfileSnapshot| {
         snapshot.inventory()["plugins"]
@@ -122,11 +130,77 @@ async fn installed_profile_inventory_without_host() -> io::Result<()> {
     let saved = fs::read_to_string(&patch)?;
     assert!(saved.contains("# preserve this") && saved.contains("config: {}"));
     assert!(!enabled(&load().await?));
+    let manifest = profile.join("package.json");
+    let mut document = json!({"name":"local", "private":true, "dependencies":{}, "custom":{"key":1},
+        "dsh":{"profile":{"bundles":["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]}}});
+    fs::write(&manifest, serde_json::to_vec(&document)?)?;
+    let bundle = "@deepseek-ai/dsh-experimental-auto-review";
+    let snapshot = load().await?;
+    assert_eq!(
+        snapshot.set_bundle_enabled(bundle, true).await?["value"]["changed"],
+        true
+    );
+    assert!(snapshot.set_bundle_enabled(bundle, false).await.is_err());
+    document["dsh"]["profile"]["bundles"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(bundle));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(&manifest)?)?,
+        document
+    );
+    assert_eq!(fs::read_to_string(&patch)?, saved);
     fs::write(&patch, "- id: tool-goal\n  disabled: !!js 1 === 1\n")?;
     assert!(registrations.inventory().await.is_err());
     fs::write(&patch, "- id: plugin-manager\n  disabled: true\n")?;
     assert!(registrations.inventory().await.is_err());
     Ok(())
+}
+
+// One snapshot per mounted panel. Keep the execution lease across refreshes,
+// and never reconstruct a write grant from a Client-provided package name.
+#[derive(Clone, Default)]
+pub(super) struct Manager(Arc<tokio::sync::Mutex<Option<dshr_agent_core::DesktopProfileSnapshot>>>);
+
+#[derive(serde::Deserialize)]
+#[serde(
+    tag = "method",
+    content = "input",
+    rename_all = "camelCase",
+    deny_unknown_fields
+)]
+enum Command {
+    Inventory {},
+    SetPluginEnabled { id: String, enabled: bool },
+    SetBundleEnabled { name: String, enabled: bool },
+}
+
+impl Manager {
+    pub(super) async fn request(
+        &self,
+        home: &Path,
+        method: String,
+        input: Value,
+    ) -> io::Result<Value> {
+        let command: Command = serde_json::from_value(json!({"method": method, "input": input}))?;
+        let mut current = self.0.lock().await;
+        if matches!(command, Command::Inventory {}) {
+            let executable = crate::compatibility_host::desktop_installation()?;
+            let loaded = dshr_agent_core::DesktopProfileSnapshot::load(home, &executable).await?;
+            let mut inventory = loaded.inventory().clone();
+            inventory["capabilities"] = json!({"managementAvailable":true});
+            *current = Some(loaded);
+            return Ok(json!({"ok":true,"value":inventory}));
+        }
+        let snapshot = current.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+        match command {
+            Command::SetPluginEnabled { id, enabled } => snapshot.set_enabled(&id, enabled).await,
+            Command::SetBundleEnabled { name, enabled } => {
+                snapshot.set_bundle_enabled(&name, enabled).await
+            }
+            Command::Inventory {} => unreachable!(),
+        }
+    }
 }
 
 #[derive(Default, Clone)]

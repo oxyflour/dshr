@@ -56,10 +56,10 @@ impl DesktopRegistrations {
             .map(Self)
     }
 
-    async fn metadata(&self, activation: Value) -> io::Result<Value> {
+    async fn metadata(&self, activation: Value, bundle: Value) -> io::Result<Value> {
         let grant = Registration::pinned("plugin-manager", "@deepseek-ai/dsh-plugin-manager", true);
         self.0.request("profile/metadata", json!({
-            "activation": activation,
+            "activation": activation, "bundle": bundle,
             "grant": grant,
             "service": "pluginManager",
             "queries": {"plugins":"listPlugins", "bundles":"listBundles"},
@@ -82,12 +82,16 @@ impl DesktopRegistrations {
         enabled: bool,
         source: &str,
     ) -> io::Result<Value> {
-        self.metadata(json!({"id":id, "name":name, "enabled":enabled, "source":source})).await
+        self.metadata(json!({"id":id, "name":name, "enabled":enabled, "source":source}), Value::Null).await
+    }
+
+    pub async fn prepare_bundle(&self, name: &str, enabled: bool) -> io::Result<Value> {
+        self.metadata(Value::Null, json!({"name":name, "enabled":enabled})).await
     }
 
     /// Neither the client nor a profile patch can select another RPC method.
     pub async fn inventory(&self) -> io::Result<Value> {
-        let result = self.metadata(Value::Null).await?;
+        let result = self.metadata(Value::Null, Value::Null).await?;
         if !result["plugins"].as_array().is_some_and(|rows| rows.iter().all(|row| {
             row["entryId"].is_string() && row["moduleName"].is_string() && row["enabled"].is_boolean()
         })) || !result["bundles"].as_array().is_some_and(|rows| rows.iter().all(|row| {

@@ -117,7 +117,7 @@ impl Conversation {
         if let SidebarItem::ScheduleTask { task_id } = &item
             && self.desktop_host.is_none()
         {
-            self.open_schedule_panel(Some((scope.clone(), task_id.clone())), cx);
+            self.open_main_panel(PluginsPage::Schedules, Some((scope.clone(), task_id.clone())), cx);
             return;
         }
         let opened = match item {
@@ -167,7 +167,7 @@ impl Conversation {
         // While an existing sidebar still owns the table, its page must stay
         // with that writer. A cold page never hands the scheduler to CEF.
         if page == PluginsPage::Schedules && self.desktop_host.is_none() {
-            self.open_schedule_panel(None, cx);
+            self.open_main_panel(page, None, cx);
             return;
         }
         if self.ensure_desktop_host(cx)
@@ -180,11 +180,15 @@ impl Conversation {
         }
     }
 
-    fn open_schedule_panel(&mut self, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
+    pub(super) fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
         self.panel_generation += 1;
         self.schedule_task = task;
-        self.embedded_plugin_page = Some(PluginsPage::Schedules);
+        self.embedded_plugin_page = Some(page);
         cx.notify();
+    }
+
+    pub(super) fn manager_panel_open(&self) -> bool {
+        self.embedded_plugin_page == Some(PluginsPage::Manager) && self.desktop_host.is_none()
     }
 
     pub(super) fn schedule_panel_open(&self) -> bool {
@@ -304,6 +308,7 @@ impl Conversation {
         {
             return None;
         }
+        let main = self.schedule_panel_open() || self.manager_panel_open();
         let full_width = self.current_schedule_task().is_none() &&
             (self.embedded_plugin_page.is_some() || self.embedded_sidebar_fullscreen);
         let colors = &cx.theme().colors;
@@ -342,8 +347,8 @@ impl Conversation {
                         .flex_1()
                         .min_h_0()
                         .flex().flex_col()
-                        .when(self.schedule_panel_open(), |panel| panel.children(self.react_main_panel(cx)))
-                        .when(!self.schedule_panel_open(), |panel| panel.child(self.embedded_sidebar.clone())),
+                        .when(main, |panel| panel.children(self.react_main_panel(cx)))
+                        .when(!main, |panel| panel.child(self.embedded_sidebar.clone())),
                 ),
         )
     }

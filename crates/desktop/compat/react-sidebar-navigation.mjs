@@ -1,5 +1,6 @@
 import { platform } from './react-assets.mjs';
-import { bindClientHooks } from './react-state.mjs';
+import { createClientContext } from './react-client-context.mjs';
+import { bindClientHooks, createSnapshotStore } from './react-state.mjs';
 import { createSlotRenderer, projectRegions } from './react-slots.mjs';
 import * as React from 'react';
 import { createSlots } from './react-host.mjs';
@@ -23,7 +24,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     locale: { ...locale, subscribe },
     slots: slots.scope(),
     shortcuts: { catalog },
-    configForms: { describe: () => ({ getSnapshot: () => [], subscribe }) },
+    configForms: { describe: () => createSnapshotStore({}) },
     get(name) { return this[name]; },
     effect: run => run(),
     layout: {
@@ -160,9 +161,61 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     return slots.entriesOfSlot(name).map(entry => jsx(PanelActions, { entry, owner }, entry.descriptor.id));
   };
   const t = locale.bind(sidebar.descriptor.locale);
+  function Main({ generation }) {
+    const instance = React.useMemo(() => {
+      const slots = createSlots(['main']);
+      const panelInfo = createSnapshotStore({ activePanelId: 'plugins' });
+      const current = () => host.current?.state.getSnapshot().manager === generation;
+      const request = async (service, method, input = {}) => {
+        const denied = { ok: false, error: { code: 'unavailable' } };
+        if (!current()) return denied;
+        const result = await host.requestAction(host.current, 'panelRequest', { generation, service, method, input });
+        return current() && result ? result : denied;
+      };
+      // The original controller reads capability and both lists in sequence.
+      // All three must refer to one Core snapshot.
+      let snapshot;
+      const read = async key => {
+        const response = await snapshot;
+        return response?.ok ? { ok: true, value: response.value[key] } : { ok: false };
+      };
+      const remote = {
+        pluginInventory: { list() {
+          snapshot = request('pluginManager', 'inventory');
+          return read('capabilities');
+        } },
+        pluginManager: {
+          listBundles: () => read('bundles'),
+          listPlugins: () => read('plugins'),
+          // The original controller refreshes its inventory after each change.
+          setBundleEnabled: (name, enabled) => request('pluginManager', 'setBundleEnabled', { name, enabled }),
+          setPluginEnabled: (id, enabled) => request('pluginManager', 'setPluginEnabled', { id, enabled }),
+        },
+      };
+      const language = createSnapshotStore({ active: 'zh', revision: 0 });
+      const context = createClientContext({
+        slots, locale: { ...locale, ...language }, remote, configForms: ctx.configForms,
+        layout: { ...ctx.layout, panelInfo }, remoteAccess: ctx.remoteAccess,
+      });
+      context.reflect = { provide: context.provide };
+      remote.$on = context.on;
+      context.plugin(clients.get('plugin-manager'));
+      const entry = slots.get('main', 'plugins');
+      const { hooks, ...actions } = entry.descriptor.inject();
+      const store = entry.descriptor.store.create();
+      return { ...entry, dispose: context.dispose, props: { ...actions, ...bindClientHooks(hooks),
+        // GPUI lays out the header directly. No cloned DOM measurement tree.
+        createHeaderRef: () => null,
+        ...createSlotRenderer(jsx, slots, { locale }), t: locale.bind(entry.descriptor.locale),
+        useStore: store.useStore, actions: store.actions } };
+    }, [generation]);
+    React.useEffect(() => instance.dispose, [instance]);
+    return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { fullWidth: true, flexGrow: true, minHeight: 0 },
+      children: jsx(instance.component, instance.props) });
+  }
   return function renderNavigation(snapshot) {
     const navigation = snapshot.sidebarNavigation;
-    return navigation && jsx(canNavigate.Provider, { value: { ...navigation, selected: snapshot.selected }, children: jsx(sidebar.component, {
+    const sidebarView = navigation && jsx(canNavigate.Provider, { value: { ...navigation, selected: snapshot.selected }, children: jsx(sidebar.component, {
       ...actions, t, collapsed: navigation.collapsed === true, drawer: false, width: navigation.width,
       useRemoteAccess: () => !navigation.collapsed || navigation.start,
       usePanels: select => select(hooks.panels.getSnapshot()),
@@ -171,5 +224,8 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       usePanelInfo: select => select({ activePanelId: navigation.active }),
       renderSlot, renderFactorySlot,
     }) });
+    return snapshot.manager ? jsx(React.Fragment, { children: [
+      sidebarView, jsx(Main, { generation: snapshot.manager }, snapshot.manager),
+    ] }) : sidebarView;
   };
 }

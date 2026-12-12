@@ -4,11 +4,13 @@ export function createSlots(allowed) {
   const entries = [];
   const factories = [];
   const listeners = new Set();
+  const versions = new Map();
   const list = name => entries.filter(entry => entry.descriptor.name === name);
   const get = (name, id) => entries.findLast(({ descriptor }) => descriptor.name === name
     && (id === undefined || descriptor.id === id || descriptor.key === id));
   const factory = name => factories.findLast(({ descriptor }) => descriptor.name === name);
   function notify(name) {
+    versions.set(name, (versions.get(name) ?? 0) + 1);
     for (const listener of [...listeners]) if (listeners.has(listener) && listener.name === name) listener.run();
   }
   function register(target, descriptor, component) {
@@ -36,7 +38,7 @@ export function createSlots(allowed) {
       return effect(() => register(target, descriptor, component));
     }
     return {
-      spec, entries: list, entriesOfSlot: list, get, factory,
+      spec, getVersion: name => versions.get(name) ?? 0, entries: list, entriesOfSlot: list, get, factory,
       subscribe(name, run) {
         if (typeof run !== 'function') throw new TypeError('Expected a Slot listener');
         const listener = { name, run };

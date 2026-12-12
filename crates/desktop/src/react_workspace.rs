@@ -256,6 +256,7 @@ pub(super) struct ReactWorkspace {
     subagent_projections: Option<(TurnScope, Value)>,
     subagent_request: Option<(TurnScope, RequestReceipt, Cancellation)>,
     job_streams: HashMap<String, TurnScope>,
+    manager: Option<super::profile_services::Manager>,
     schedule_read: Option<RequestReceipt>,
     schedule_records: Vec<Value>,
     restore_dialog_focus: bool,
@@ -348,6 +349,7 @@ impl ReactWorkspace {
             subagent_projections: None,
             subagent_request: None,
             job_streams: HashMap::new(),
+            manager: None,
             schedule_read: None,
             schedule_records: Vec::new(),
             restore_dialog_focus: false,
@@ -975,6 +977,7 @@ impl Conversation {
             ArchiveFilter::Only => "only",
         };
         json!({"canNavigate":self.can_change_selection(), "selected":selected.as_ref().map(|scope| &scope.1),
+            "manager":self.manager_panel_open().then_some(self.panel_generation),
             "schedule":{
                 "revision":self.schedule_revision,
                 "main":self.schedule_panel_open().then_some(self.panel_generation),
@@ -1067,6 +1070,9 @@ impl Conversation {
         }
         let snapshot = self.workspace_sidebar_snapshot();
         let client = &mut self.react_workspace;
+        if reloading || snapshot["manager"] != client.snapshot["manager"] {
+            client.manager = None;
+        }
         if let Some(drag) = client.drag.take_if(|_| !cx.has_active_drag()) {
             client.row_drag_event(drag.source, "dragEnd", px(0.), &[]);
         }
@@ -1498,6 +1504,32 @@ impl Conversation {
                 self.open_catalog_child(&session, parent, child, &mode, aside, cx);
             }
             SidebarAction::JobCommand { session, request, command } => self.run_hosted_job_command(&session, request, command, cx),
+            SidebarAction::PanelRequest { request, generation, service, method, input }
+                if service == "pluginManager" => {
+                let Ok(home) = self.data_home.as_ref().cloned() else {
+                    self.react_workspace.reply(request, json!({"ok":false}));
+                    return;
+                };
+                if !self.manager_panel_open() || generation != self.panel_generation {
+                    self.react_workspace.reply(request, json!({"ok":false}));
+                    return;
+                }
+                let client = &mut self.react_workspace;
+                let receipt = client.receipt(request);
+                let manager = client.manager.get_or_insert_default().clone();
+                let work = cx.background_executor().spawn(async move {
+                    tokio::runtime::Builder::new_current_thread().enable_all().build()
+                        .and_then(|runtime| runtime.block_on(manager.request(&home, method, input)))
+                        .unwrap_or_else(|error| json!({"ok":false,"error":{"code":"unavailable","message":error.to_string()}}))
+                });
+                cx.spawn(async move |owner, cx| {
+                    let result = work.await;
+                    let _ = owner.update(cx, |this, _| {
+                        let current = this.manager_panel_open() && generation == this.panel_generation;
+                        this.finish_workspace_request(receipt, |_| Some(if current { result } else { json!({"ok":false}) }));
+                    });
+                }).detach();
+            }
             SidebarAction::PanelRequest { request, generation, service, method, input } => {
                 let allowed = self.schedule_panel_open() && generation == self.panel_generation && service == "schedule"
                     && (self.schedule_task.is_none() || self.current_schedule_task().is_some_and(|task| {

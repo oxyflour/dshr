@@ -797,6 +797,16 @@ async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
 #[test]
 #[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
 fn installed_schedule_manager_without_host() -> io::Result<()> {
+    exercise_main_panel(false)
+}
+
+#[test]
+#[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
+fn installed_plugin_manager_main_slot_without_host() -> io::Result<()> {
+    exercise_main_panel(true)
+}
+
+fn exercise_main_panel(manager: bool) -> io::Result<()> {
     use super::PluginsPage;
     const PAGE: &str = "workspace.main";
     let root = tempfile::tempdir()?;
@@ -808,6 +818,7 @@ fn installed_schedule_manager_without_host() -> io::Result<()> {
     let store = InteractiveSessions::open(&home.join("sessions"))?;
     store.save_draft(&workspace, FIRST)?;
     store.rename(&workspace, FIRST, FIRST_TITLE, 180)?;
+    let manifest = home.join("official-desktop/profiles/desktop/package.json");
     let path = storage.join("schedule.json");
     let task = json!({
         "record":{"id":"schedule-owner","kind":"after","title":"Read the report","prompt":"Read the fixture report","afterSeconds":60,
@@ -815,8 +826,10 @@ fn installed_schedule_manager_without_host() -> io::Result<()> {
         "involvedSessionIds":[FIRST],"status":"active","target":{"kind":"session","sessionId":FIRST},
         "createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z",
     });
-    fs::write(&path, serde_json::to_vec(&json!({"unit":{"name":"schedule","version":2},"global":null,
-        "tables":{"tasks":{"schedule-owner":task}}}))?)?;
+    if !manager {
+        fs::write(&path, serde_json::to_vec(&json!({"unit":{"name":"schedule","version":2},"global":null,
+            "tables":{"tasks":{"schedule-owner":task}}}))?)?;
+    }
     let sessions = store.list()?;
     let (done, outcome) = std::sync::mpsc::channel();
     gpui::Application::new().with_assets(rok_ui::prelude::Assets).run(move |app| {
@@ -837,6 +850,42 @@ fn installed_schedule_manager_without_host() -> io::Result<()> {
         app.spawn(async move |cx| {
             let checked = async {
                 resize()?;
+                if manager {
+                    window.update(cx, |this, _, cx| this.open_main_panel(PluginsPage::Manager, None, cx)).unwrap();
+                    let toggle = |this: &Conversation, enabled: bool| seat(this, PAGE)?.find(|node|
+                        node.handles("click") && !node.disabled && node.selected == enabled
+                            && node.label.as_deref() == Some("启用 自动授权审查")).map(|node| node.id);
+                    wait_for_main_window(window, cx, "original plugin manager", |this, _| {
+                        toggle(this, false).is_some()
+                    }).await?;
+                    window.update(cx, |this, _, _| {
+                        assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                        let button = toggle(this, false).unwrap();
+                        this.react_workspace.event(button, "click", json!({}));
+                    }).unwrap();
+                    wait_for_main_window(window, cx, "bundle enabled", |this, _| {
+                        toggle(this, true).is_some()
+                    }).await?;
+                    let selected = || fs::read(&manifest).ok().and_then(|data| serde_json::from_slice::<Value>(&data).ok())
+                        .is_some_and(|value| value["dsh"]["profile"]["bundles"].as_array().unwrap()
+                            .iter().any(|b| b == "@deepseek-ai/dsh-experimental-auto-review"));
+                    assert!(selected());
+                    window.update(cx, |this, _, _| {
+                        let button = toggle(this, true).unwrap();
+                        this.react_workspace.event(button, "click", json!({}));
+                    }).unwrap();
+                    wait_for_main_window(window, cx, "bundle disabled", |this, _| {
+                        !selected() && toggle(this, false).is_some()
+                    }).await?;
+                    window.update(cx, |this, _, cx| {
+                        assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                        this.dismiss_plugin_panel(cx);
+                    }).unwrap();
+                    wait_for_main_window(window, cx, "manager released", |this, _| {
+                        seat(this, PAGE).is_none() && this.react_workspace.manager.is_none()
+                    }).await?;
+                    return Ok(());
+                }
                 window.update(cx, |this, _, cx| this.open_plugins(PluginsPage::Schedules, cx)).unwrap();
                 let button = |this: &Conversation, label: &str| seat(this, PAGE)?.find(|node|
                     node.handles("click") && (node.label.as_deref() == Some(label)

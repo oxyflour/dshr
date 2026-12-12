@@ -582,6 +582,11 @@ export function createReactHost(archivePath, output) {
     + ';({ FISH_LOGO_VIEWBOX: Ca, FISH_LOGO_PATH: fb })');
   const primitives = {
     ...controls,
+    PluginArtworkDefault: controls.IconPluginPinwheelOutlineRegular,
+    PluginArtworkSubagent: controls.IconAgentPresetOutlineRegular,
+    PluginArtworkLoop: controls.IconRefreshOutlineRegular,
+    PluginArtworkTerminal: controls.IconCodeOutlineRegular,
+    PluginArtworkSearch: controls.IconSearchOutlineRegular,
     ...fish,
     ...ranking,
     ShortcutKeys,
