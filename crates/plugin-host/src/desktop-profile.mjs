@@ -35,10 +35,12 @@ function desktopComposition(location) {
   return composeProfile(location, args, { ...defaultProfile, name: args.name, dir, patchPath, patches });
 }
 
-async function prepareLoader({ boot }, { profile, profileContext }) {
+async function prepareLoader({ boot }, { profileContext }) {
   const { default: Loader } = await import(locked('cordis-plugin-loader', '1.1.0'));
   const environment = await import(locked('dsh-launch-environment'));
-  const resolution = await boot.createRuntimeResolution({ installAnchor, profile });
+  // This graph contains only the locked installation's packages. A local
+  // profile contributes configuration, never an alternative module path.
+  const resolution = await boot.createRuntimeResolution({ installAnchor });
   root.baseUrl = new URL('./', pathToFileURL(installAnchor)).href;
   root.provide('profileContext', profileContext);
   root.provide(environment.DSH_LAUNCH_ENVIRONMENT_KEY, environment.createLaunchEnvironmentSnapshot([]));
@@ -115,17 +117,31 @@ async function inspectProfile(grants) {
 
 function selectEntries(entries, grants) {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
+  if (byId.size !== entries.length) throw Error('Duplicate Desktop registration');
   const selected = [];
-  for (const { id, name, required, overrides, preset } of grants) {
+  const enabled = new Set();
+  for (const { id, name, required, overrides, preset, provides, extends: target } of grants) {
+    if (target && !enabled.has(target)) {
+      if (required) throw Error('Missing extension target: ' + target);
+      continue;
+    }
     const parent = preset && byId.get(preset);
+    if (parent && (parent.inject != null || parent.intercept != null || parent.isolate != null)) {
+      throw Error('Unsupported preset bindings: ' + preset);
+    }
+    const local = parent?.config?.plugins?.filter(plugin => plugin.id === id);
+    if (local?.length > 1) throw Error('Duplicate preset registration: ' + id);
     const entry = !preset ? byId.get(id)
-      : parent?.name === '@deepseek-ai/dsh-agent-preset' && !parent.disabled
-        && parent.config?.plugins?.find(plugin => plugin.id === id);
+      : parent?.name === '@deepseek-ai/dsh-agent-preset' && !parent.disabled && local?.[0];
     if (!entry || entry.disabled === true || entry.group === true || entry.name !== name) {
       if (required) throw Error('Required profile registration unavailable: ' + id);
       continue;
     }
     if (entry.disabled != null && entry.disabled !== false) throw Error('Invalid activation rule: ' + id);
+    if (entry.intercept != null || entry.isolate != null ||
+        (entry.inject != null && (!Array.isArray(entry.inject) || !entry.inject.every(key => typeof key === 'string')))) {
+      throw Error('Unsupported service bindings: ' + id);
+    }
     if (entry.config != null && (Array.isArray(entry.config) || typeof entry.config !== 'object')) {
       throw Error('Invalid profile configuration: ' + id);
     }
@@ -133,7 +149,8 @@ function selectEntries(entries, grants) {
     if (containsExpression(config)) {
       throw Error('Unsupported profile expression: ' + id);
     }
-    selected.push({ id, name, config });
+    selected.push({ id, name, config, ...(entry.inject && { inject: entry.inject }) });
+    if (provides) enabled.add(provides);
   }
   return selected;
 }
@@ -148,11 +165,37 @@ async function unloadEntries(ids) {
   if (ids.length) await root.loader.await();
 }
 
-async function acquireProfile({ token, grants, services }, signal, provide) {
+// Verify the complete lease before mutating Loader. Never satisfy a missing
+// dependency from another caller's registrations, even on a warm runtime.
+async function verifyBindings(selected, grants, imports, services) {
+  const available = new Set(imports);
+  const bindings = new Map(grants.map(row => [row.id, row]));
+  for (const entry of selected) {
+    const module = await import(locked(entry.name.slice('@deepseek-ai/'.length)));
+    const inject = (module.default ?? module).inject ?? [];
+    if (!Array.isArray(inject)) throw Error('Unsupported injection declaration: ' + entry.id);
+    for (const key of [...inject, ...(entry.inject ?? [])]) {
+      if (!available.has(key)) throw Error('Unbound service for ' + entry.id + ': ' + key);
+    }
+    const key = bindings.get(entry.id).provides;
+    if (!key) continue;
+    if (available.has(key)) throw Error('Duplicate service owner: ' + key);
+    available.add(key);
+  }
+  for (const key of services) {
+    if (!available.has(key) || imports.includes(key)) throw Error('Missing service binding: ' + key);
+  }
+  return available;
+}
+
+async function acquireProfile({ token, grants, services, imports }, signal, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
+  if (!!provide !== !!imports.length) throw Error('Missing Core service channel');
   const location = await profileLocation('desktop');
   const composition = desktopComposition(location);
   const selected = selectEntries(composition.entries, grants);
+  const available = await verifyBindings(selected, grants, imports, services);
+  signal.throwIfAborted();
   await (loaderReady ??= prepareLoader(location, composition));
   const ids = [];
   let bridge;
@@ -160,6 +203,9 @@ async function acquireProfile({ token, grants, services }, signal, provide) {
     if (provide) {
       if ([...profileUsers.values()].some(owner => owner.bridge)) throw Error('Core subscription already active');
       bridge = await root.plugin({ name: 'core-services', apply: provide });
+      for (const key of imports) {
+        if (!root.get(key)) throw Error('Missing Core service: ' + key);
+      }
     }
     for (const entry of selected) {
       signal.throwIfAborted();
@@ -168,7 +214,6 @@ async function acquireProfile({ token, grants, services }, signal, provide) {
         if (!isDeepStrictEqual(existing.entry, entry)) throw Error('Profile registration changed: ' + entry.id);
         existing.users++;
       } else {
-        locked(entry.name.slice('@deepseek-ai/'.length));
         await root.loader.create(structuredClone(entry));
         activeEntries.set(entry.id, { users: 1, entry });
       }
@@ -176,7 +221,12 @@ async function acquireProfile({ token, grants, services }, signal, provide) {
     }
     await root.loader.await();
     signal.throwIfAborted();
-    for (const name of services) {
+    const active = new Set([...root.loader.entries()]
+      .filter(entry => entry.fiber?.uid != null).map(entry => entry.options.id));
+    for (const id of ids) {
+      if (!active.has(id)) throw Error('Inactive Cordis registration: ' + id);
+    }
+    for (const name of available) {
       if (!root.get(name)) throw Error('Required Cordis service unavailable: ' + name);
     }
     profileUsers.set(token, { ids, grants, selected, location, services, bridge, pending: new Set() });

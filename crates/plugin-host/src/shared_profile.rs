@@ -11,6 +11,8 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 const SOURCE: &str = concat!(
     include_str!("profile-runtime.mjs"),
     "\n",
+    include_str!("profile-boot.mjs"),
+    "\n",
     include_str!("shared-driver.mjs"),
     "\n",
     include_str!("shared-profile.mjs"),

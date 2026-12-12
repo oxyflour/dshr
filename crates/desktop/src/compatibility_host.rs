@@ -4171,7 +4171,19 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         let home = root.path();
         let workspace = home.join("workspace");
         let data = home.join("sessions");
-        let projection = home.join(crate::delegation_preferences::FILE);
+        // Keep the official test overlay in its own installation home. All
+        // services participating in a Core turn must use one profile path.
+        let upstream = tempfile::tempdir()?;
+        let projection = upstream.path().join(crate::delegation_preferences::FILE);
+        let profile = home.join("official-desktop/profiles/desktop");
+        let sync_profile = || -> io::Result<()> {
+            fs::create_dir_all(&profile)?;
+            for file in ["cordis.yml", "cordis.patch.yml", "package.json"] {
+                fs::copy(upstream.path().join("official-desktop/profiles/desktop").join(file), profile.join(file))?;
+            }
+            fs::copy(&projection, home.join(crate::delegation_preferences::FILE))?;
+            Ok(())
+        };
         let id = "mcp-fixture";
         fs::create_dir(&workspace)?;
         let store = InteractiveSessions::open(&data)?;
@@ -4252,7 +4264,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             );
             Ok(())
         };
-        let settings = FixtureHost::start_page(home, None, PluginsPage::Settings)?;
+        let settings = FixtureHost::start_page(upstream.path(), None, PluginsPage::Settings)?;
         configure(&settings, true)?;
         let channel = settings.host.mcp_channel();
         let catalog = loop {
@@ -4296,29 +4308,22 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 .to_string()
                 .contains("Use the fixture tool for addition.")
         );
+        sync_profile()?;
         run(Some(channel), true, None)?;
         settings.close()?;
         run(None, true, None)?;
-        // Copy only the product profile. FixtureHost writes a separate test-only global overlay.
-        let local = tempfile::tempdir()?;
-        let profile = local.path().join("official-desktop/profiles/desktop");
-        fs::create_dir_all(&profile)?;
-        for file in ["cordis.yml", "cordis.patch.yml", "package.json"] {
-            fs::copy(home.join("official-desktop/profiles/desktop").join(file), profile.join(file))?;
-        }
-        fs::copy(&projection, local.path().join(crate::delegation_preferences::FILE))?;
-        let resolved = crate::stock_turn::profile(local.path(), Some("standard")).expect("manager-only profile");
+        let resolved = crate::stock_turn::profile(home, Some("standard")).expect("manager-only profile");
         assert!(resolved.mcp_patch.is_some());
         let (send, requests) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
-        let manager = crate::mcp::stock(local.path(), resolved, source, Some("standard"), &workspace, id, &cancel)?;
+        let manager = crate::mcp::stock(home, resolved, source, Some("standard"), &workspace, id, &cancel)?;
         assert!(manager.is_some());
         assert!(requests.is_empty());
         run(None, true, manager.clone())?;
         fs::write(profile.join("cordis.patch.yml"), "- id: mcp-manager\n  disabled: true\n")?;
         run(None, true, manager)?;
         assert!(requests.is_empty());
-        let settings = FixtureHost::start_page(home, None, PluginsPage::Settings)?;
+        let settings = FixtureHost::start_page(upstream.path(), None, PluginsPage::Settings)?;
         let channel = settings.host.mcp_channel();
         let before = channel.request(
             json!({"operation": "catalog", "preset": "standard", "session": id, "workspace": workspace}),
@@ -4341,6 +4346,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             stale.is_err(),
             "a disabled registration admitted a stale call"
         );
+        sync_profile()?;
         run(Some(channel), false, None)?;
         settings.close()?;
         run(None, false, None)?;

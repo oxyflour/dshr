@@ -18,29 +18,13 @@ pub(crate) struct Registration {
     id: &'static str,
     name: &'static str,
     required: bool,
-    overrides: Value,
-    preset: Option<&'static str>,
+    pub(super) overrides: Value,
+    pub(super) provides: Option<&'static str>,
+    pub(super) extends: Option<&'static str>,
+    pub(super) preset: Option<&'static str>,
 }
 
 impl Registration {
-    pub(crate) fn tool_services() -> Vec<Self> {
-        let plugin = Self::pinned;
-        vec![
-            plugin("system-prompt", "@deepseek-ai/dsh-system-prompt", true),
-            plugin("tools", "@deepseek-ai/dsh-tools", true),
-            plugin(
-                "tool-executor-native",
-                "@deepseek-ai/dsh-tool-executor-native",
-                true,
-            ),
-            plugin(
-                "timeout-policy",
-                "@deepseek-ai/dsh-tool-call-timeout-policy",
-                false,
-            ),
-        ]
-    }
-
     pub(crate) fn pinned(id: &'static str, name: &'static str, required: bool) -> Self {
         Self {
             id,
@@ -48,17 +32,9 @@ impl Registration {
             required,
             overrides: Value::Null,
             preset: None,
+            provides: None,
+            extends: None,
         }
-    }
-
-    pub(crate) fn in_preset(mut self, id: &'static str) -> Self {
-        self.preset = Some(id);
-        self
-    }
-
-    pub(crate) fn with_config(mut self, overrides: Value) -> Self {
-        self.overrides = overrides;
-        self
     }
 }
 
@@ -67,8 +43,13 @@ impl Registration {
 pub struct DesktopRegistrations(Arc<DesktopShared>);
 
 impl DesktopRegistrations {
-    pub async fn open(owner: crate::PluginRuntime, executable: &Path, home: &Path) -> io::Result<Self> {
-        owner.acquire(executable, &home.join("official-desktop"))
+    pub async fn open(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+    ) -> io::Result<Self> {
+        owner
+            .acquire(executable, &home.join("official-desktop"))
             .await
             .map(Self)
     }
@@ -81,7 +62,8 @@ impl DesktopRegistrations {
         locked: bool,
         packages: &[&'static str],
     ) -> io::Result<Value> {
-        self.project_scoped(preset, locked, packages, &[], &[]).await
+        self.project_scoped(preset, locked, packages, &[], &[])
+            .await
     }
 
     pub async fn project_scoped(
@@ -139,51 +121,56 @@ impl DesktopRegistrations {
 pub(crate) struct DesktopProfile {
     host: Arc<DesktopShared>,
     token: String,
+    plan: Value,
 }
 
 impl DesktopProfile {
-    pub(crate) async fn reserve(owner: crate::PluginRuntime, executable: &Path, home: &Path) -> io::Result<Self> {
+    pub(crate) async fn reserve(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+        services: &[&'static str],
+    ) -> io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
+        let plan = owner.graph.resolve(home, services)?;
+        let token = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
+        let plan =
+            json!({"token":token,"grants":plan.grants,"services":services,"imports":plan.imports});
         Ok(Self {
-            host: owner.acquire(executable, &home.join("official-desktop")).await?,
-            token: NEXT.fetch_add(1, Ordering::Relaxed).to_string(),
+            host: owner
+                .acquire(executable, &home.join("official-desktop"))
+                .await?,
+            token,
+            plan,
         })
     }
 
     pub(crate) async fn subscribe(
         &self,
-        grants: &[Registration],
-        services: &[&str],
         callback: &mut crate::shared_transport::Callback<'_>,
     ) -> io::Result<Value> {
-        self.host
-            .subscribe(
-                json!({"token":self.token, "grants":grants, "services":services}),
-                callback,
-            )
-            .await
+        self.host.subscribe(self.plan.clone(), callback).await
     }
 
     pub(crate) async fn acquire(
         owner: crate::PluginRuntime,
         executable: &Path,
         home: &Path,
-        grants: &[Registration],
-        services: &[&str],
+        services: &[&'static str],
     ) -> io::Result<Self> {
-        let profile = Self::reserve(owner, executable, home).await?;
+        let profile = Self::reserve(owner, executable, home, services).await?;
+        if profile.plan["imports"]
+            .as_array()
+            .is_none_or(|rows| !rows.is_empty())
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         profile
             .host
-            .request(
-                "profile/acquire",
-                json!({
-                    "token":profile.token, "grants":grants, "services":services
-                }),
-            )
+            .request("profile/acquire", profile.plan.clone())
             .await?;
         Ok(profile)
     }
-
     pub(crate) async fn request(
         &self,
         operation: &'static str,

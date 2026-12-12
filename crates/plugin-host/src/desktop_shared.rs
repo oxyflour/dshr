@@ -48,8 +48,11 @@ static IO: LazyLock<io::Result<Runtime>> = LazyLock::new(|| {
         .build()
 });
 /// Injected by the Core service registry. Clones refer to the same child.
-#[derive(Clone, Default)]
-pub struct PluginRuntime(Arc<Mutex<Option<Slot>>>);
+#[derive(Clone)]
+pub struct PluginRuntime {
+    slot: Arc<Mutex<Option<Slot>>>,
+    pub(crate) graph: Arc<crate::desktop_graph::Graph>,
+}
 
 struct Slot {
     current: Weak<DesktopShared>,
@@ -65,8 +68,15 @@ pub(crate) struct DesktopShared {
 }
 
 impl PluginRuntime {
+    pub fn new(native: &[&'static str]) -> io::Result<Self> {
+        Ok(Self {
+            slot: Arc::new(Mutex::new(None)),
+            graph: Arc::new(crate::desktop_graph::Graph::bundled(native)?),
+        })
+    }
+
     pub(crate) async fn acquire(&self, executable: &Path, profile: &Path) -> io::Result<Arc<DesktopShared>> {
-        let mut slot = self.0.lock().await;
+        let mut slot = self.slot.lock().await;
         if let Some(previous) = slot.as_mut() {
             if let Some(host) = previous.current.upgrade() {
                 if host.executable != executable || host.profile != profile {
@@ -168,7 +178,9 @@ mod tests {
     #[test]
     #[ignore = "requires pinned Windows Desktop"]
     fn installed_shared_desktop_services() -> io::Result<()> {
-        let core = PluginRuntime::default();
+        let core = PluginRuntime::new(&[
+            "agents", "sessions", "sessionController", "sessionPersistence", "sessionTitle", "agentPresets",
+        ])?;
         let exe = PathBuf::from(std::env::var_os("DSHR_LOCKED_DESKTOP_TEST").unwrap());
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let home = std::env::temp_dir().join(format!(
@@ -199,22 +211,23 @@ mod tests {
             assert!(core.acquire(&exe, &root).await.is_err());
             // A tool scope shares the process with the file service. Load
             // overlapping graphs, then check the actual DI service lifetime.
-            use crate::desktop_profile::{DesktopProfile, Registration};
-            let grants = [
-                Registration::pinned("system-prompt", "@deepseek-ai/dsh-system-prompt", true),
-                Registration::pinned("tools", "@deepseek-ai/dsh-tools", true),
-                Registration::pinned("tool-executor-native", "@deepseek-ai/dsh-tool-executor-native", true),
-            ];
-            assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &grants[1..], &["tools"]).await.is_err());
-            let owner = DesktopProfile::acquire(core.clone(), &exe, &home, &grants, &["tools"]).await?;
-            let peer = DesktopProfile::acquire(core.clone(), &exe, &home, &grants, &["tools"]).await?;
+            use crate::desktop_profile::DesktopProfile;
+            let missing = json!({"token":"missing","services":["tools"],"imports":[],
+                "grants":[{"id":"tools","name":"@deepseek-ai/dsh-tools","provides":"tools","required":true}]});
+            assert!(a.request("profile/acquire", missing.clone()).await.is_err());
+            let owner = DesktopProfile::acquire(core.clone(), &exe, &home, &["tools"]).await?;
+            let peer = DesktopProfile::acquire(core.clone(), &exe, &home, &["tools"]).await?;
             owner.close().await?;
-            DesktopProfile::acquire(core.clone(), &exe, &home, &[], &["tools"]).await?.close().await?;
+            let activated = a.request("profile/active", Value::Null).await?;
+            assert_eq!(activated, json!(["system-prompt","tools","tool-executor-native","timeout-policy"]));
+            // Another owner's live dependency must not make an incomplete plan valid.
+            assert!(a.request("profile/acquire", missing).await.is_err());
+            assert!(a.request("profile/acquire", json!({"token":"empty","grants":[],"services":["tools"],"imports":[]})).await.is_err());
             for forbidden in ["agents", "sessions", "sessionController", "sessionPersistence"] {
-                assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[], &[forbidden]).await.is_err());
+                assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[forbidden]).await.is_err());
             }
             peer.close().await?;
-            assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[], &["tools"]).await.is_err());
+            assert_eq!(a.request("profile/active", Value::Null).await?, json!([]));
             assert!(!profile.exists());
             // A revoked registration cannot be revived by restoring the file.
             // Fresh callers can load it after the old owner has released it.
@@ -269,9 +282,14 @@ mod tests {
             std::fs::write(&patch, "- id: mcp-manager\n  disabled: true\n")?;
             assert!(tools.request(request(), deadline).await.is_err());
             assert!(crate::DesktopMcp::open(core.clone(), &exe, &home, "two").await.is_err());
-            std::fs::remove_file(patch)?;
+            std::fs::remove_file(&patch)?;
             assert!(tools.request(request(), deadline).await.is_err());
             tools.close().await;
+            // A patch cannot borrow sessions from an overlapping service graph.
+            std::fs::write(&patch, "- id: tools\n  inject: [sessions]\n")?;
+            assert!(crate::DesktopMcp::open(core.clone(), &exe, &home, "two").await.is_err());
+            assert_eq!(a.request("profile/active", Value::Null).await?, json!([]));
+            std::fs::remove_file(&patch)?;
             let fresh = crate::DesktopMcp::open(core.clone(), &exe, &home, "one").await?;
             assert_eq!(fresh.request(request(), deadline).await?, catalog);
             let timer = crate::DesktopSchedule::open(core.clone(), &exe, &home).await?;
@@ -298,9 +316,10 @@ mod tests {
             timer.close().await?;
             assert_eq!(fresh.request(request(), deadline).await?, catalog);
             for service in ["schedule", "agents", "sessions", "sessionController", "sessionPersistence"] {
-                assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[], &[service]).await.is_err());
+                assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[service]).await.is_err());
             }
             fresh.close().await;
+            assert_eq!(a.request("profile/active", Value::Null).await?, json!([]));
             let other = DesktopFileSearch::open(
                 core.clone(),
                 &exe,
@@ -353,7 +372,7 @@ mod tests {
             );
             drop(other);
             drop(a);
-            let mut slot = core.0.lock().await;
+            let mut slot = core.slot.lock().await;
             tokio::time::timeout(Duration::from_secs(8), &mut slot.as_mut().unwrap().stopped)
                 .await
                 .unwrap()

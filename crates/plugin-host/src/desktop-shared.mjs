@@ -51,6 +51,8 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'scope/request') return scopedRequest(args, signal, callHost);
   if (operation === 'scope/close') return closeToolScope(args.token);
   if (operation === 'profile/inspect') return inspectProfile(args.grants);
+  if (operation === 'profile/active') return changeGraph(() =>
+    [...root.loader.entries()].filter(row => row.fiber?.uid != null).map(row => row.options.id));
   if (operation === 'profile/project') return projectProfile(args);
   if (operation === 'profile/acquire') return changeGraph(() => acquireProfile(args, signal));
   if (operation === 'profile/release') return changeGraph(() => releaseProfile(args.token));

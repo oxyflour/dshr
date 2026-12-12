@@ -83,3 +83,13 @@ CLI 和 Desktop 进程内的 Rust Cordis 根改由 agent-core/src/runtime.rs 创
 - installed_core_controls_restore_without_host 脚本回合记录测试程序 28336、conhost 12588、Node 15260 和 36384，均退出。回合组装在模型请求前调用 WebBridge::open。桌面同时启用搜索和 HTTP 抓取，WebSettings::desktop 未选定仅 HTTP 的原生路径，读取工具定义和提示词会连接原执行器。该记录不能证明发起了网页请求。Web 和 Team 共用原执行器，Shell 和技能使用根服务注入的执行层。尚未消除两条执行路径。
 
 后续按服务所有权处理动态回合、JS 注册与卸载、会话侧栏、全局页面、第三方授权与恢复，最后删除监督、镜像和回退。估计还需约 7 至 8 个工作单元，RT-04 另计。
+
+### 2026-12-12 服务依赖与装配
+
+撤回 Web 和 Team 的临时分支。旧执行器依旧存在。桌面共享执行层只携带 profile 解析与官方 Loader，完整 bootProfile 和 cmdline 从其源代码包移出，保留在 Headless 和 CLI 管理命令。Core 声明其持有的服务名，Rust 根据随构建锁定的实现清单计算依赖和扩展，按调用方分配服务。原包实际 inject 和 profile 附加依赖需在该次装配内满足。暖进程里的其他服务不能补齐缺失声明。JS 在加载后检查 Loader 的实际激活状态，最后一个引用关闭时按逆序卸载。
+
+- installed_shared_desktop_services 独立运行通过。仅请求 tools 时实际激活 system-prompt、tools、tool-executor-native 和 timeout-policy。遗漏依赖、空授权、越权注入 sessions 均拒绝。两个所有者依次关闭后 Loader 清单为空。MCP 与调度同时运行后也能全部卸载。Windows 文件关联枚举不可用，验证错误隔离。
+- Windows Job 另行运行上述测试，记录测试程序 34696、conhost 41408、Node 42672。Windows 关联程序查询阶段还记录 PowerShell 5476、conhost 42288、csc 40008 和 cvtres 32344。全部退出。独立 GPUI 脚本回合 installed_core_controls_restore_without_host 记录测试程序 35992、conhost 35272 和 Node 17412、31652，全部退出。
+- installed_mcp_manager_tools_run_in_the_native_standard_turn 复现同一回合混用两份配置。将独立上游对照目录和产品目录分开，产品内全部服务使用同一路径，重跑通过，保留实际工具结果、失效调用和禁用后工具缺失断言。运行中切换 profile 的拒绝规则不变。
+
+当前清单覆盖工具、MCP、调度及其依赖。未接入的回合执行器、第三方装配、自定义回合目录和旧侧栏仍有独立入口。ensure_desktop_host 可经 sidebar_host.rs 启动 compat/host.mjs 和官方后端。需接通统一服务投影、动态目录和回执，迁移侧栏及全局页面，验证恢复与权限，再删除主机和镜像链。剩余约 7 个工作单元，RT-04 另计。

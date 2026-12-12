@@ -12,8 +12,21 @@ impl Service for Compatibility {
 // or grant access to any session. Only a live client lease starts the adapter.
 static ROOT: LazyLock<Context> = LazyLock::new(|| {
     let root = Context::new();
+    // These services may cross the JS boundary only as Core-owned imports.
+    let runtime = PluginRuntime::new(&[
+        "agents",
+        "sessions",
+        "sessionController",
+        "sessionPersistence",
+        "sessionTitle",
+        "agentPresets",
+        "approval",
+        "permission",
+        "agentLoop",
+    ])
+    .expect("bundled services must not override the Core");
     let _publication = root
-        .provide(Arc::new(Compatibility(PluginRuntime::default())))
+        .provide(Arc::new(Compatibility(runtime)))
         .expect("fresh Core root must accept its plugin runtime");
     root
 });

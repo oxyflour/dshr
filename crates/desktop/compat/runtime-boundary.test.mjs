@@ -173,3 +173,21 @@ test('D-07 Core owns the runtime and command discovery has no Host connection', 
   assert.doesNotMatch(await read('../src/react_input_services.rs'), /authenticated_host|reqwest|catalogFallback|\/api\//);
   assert.doesNotMatch(await read('react-embedded-input.mjs'), /catalogFallback|remoteCatalog|kind: 'connect'/);
 });
+
+test('D-07 the desktop loader cannot boot an application or choose provider packages', async () => {
+  const read = name => readFile(new URL('../../plugin-host/src/' + name, import.meta.url), 'utf8');
+  const source = (await read('desktop_shared.rs')).split('const SOURCE:')[1].split(');')[0];
+  const files = [...source.matchAll(/include_str!\("([^"]+)"\)/g)].map(match => match[1]);
+  assert.ok(files.includes('profile-runtime.mjs'));
+  assert.ok(!files.includes('profile-boot.mjs'));
+  for (const path of files) {
+    assert.doesNotMatch(await read(path), /boot\.boot\(|mountRootInclude|bootProfile\(|dsh-desktop-host|dsh-cmdline/, path);
+  }
+  for (const path of ['desktop_mcp.rs', 'desktop_schedule.rs']) {
+    assert.doesNotMatch(await read(path), /Registration::|@deepseek-ai\/|\.loader\./, path);
+  }
+  const manifest = JSON.parse(await read('desktop-services.json'));
+  for (const { name } of manifest) {
+    assert.doesNotMatch(name, /\/dsh-(?:agent|agent-loop|session|session-persistence-.*|session-controller|desktop-host|webserver|web-startup)$/);
+  }
+});

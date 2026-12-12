@@ -1,30 +1,22 @@
-use crate::desktop_profile::{DesktopProfile, Registration};
+use crate::desktop_profile::DesktopProfile;
 use serde_json::{Value, json};
 use std::{io, path::Path, time::Duration};
 use tokio::sync::watch;
 
 pub struct DesktopSchedule {
     profile: DesktopProfile,
-    grants: Vec<Registration>,
     ready: watch::Sender<bool>,
 }
 
 impl DesktopSchedule {
-    pub async fn open(owner: crate::PluginRuntime, executable: &Path, home: &Path) -> io::Result<Self> {
-        let plugin = Registration::pinned;
-        let mut grants = Registration::tool_services();
-        grants.extend([
-            plugin("storage", "@deepseek-ai/dsh-storage", true),
-            plugin("storage-json", "@deepseek-ai/dsh-storage-json", true)
-                .with_config(json!({"root":home.join("official-desktop/storages")})),
-            plugin("storage-domain", "@deepseek-ai/dsh-storage-domain", true),
-            plugin("schedule", "@deepseek-ai/dsh-schedule", true),
-            plugin("tool-schedule", "@deepseek-ai/dsh-tool-schedule", true)
-                .in_preset("preset-standard"),
-        ]);
+    pub async fn open(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+    ) -> io::Result<Self> {
         Ok(Self {
-            profile: DesktopProfile::reserve(owner, executable, home).await?,
-            grants,
+            profile: DesktopProfile::reserve(owner, executable, home, &["schedule", "tools"])
+                .await?,
             ready: watch::channel(false).0,
         })
     }
@@ -34,7 +26,7 @@ impl DesktopSchedule {
         callback: &mut impl FnMut(&str, Value) -> io::Result<Value>,
     ) -> io::Result<Value> {
         self.profile
-            .subscribe(&self.grants, &["schedule", "tools"], &mut |op, args| {
+            .subscribe(&mut |op, args| {
                 if op == "profile/ready" {
                     self.ready.send_replace(true);
                     return Ok(Value::Null);
