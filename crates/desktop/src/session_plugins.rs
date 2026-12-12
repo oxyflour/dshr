@@ -240,11 +240,6 @@ impl Conversation {
         let selection = crate::sidebar_host::SidebarSelection {
             id,
             attach_blank_workspace: page == Some(PluginsPage::Session) && !self.turn_started,
-            directory: self
-                .working_directory
-                .clone()
-                .filter(|path| path.is_dir())
-                .unwrap_or_else(|| workspace.clone()),
             workspace,
         };
         self.embedded_sidebar

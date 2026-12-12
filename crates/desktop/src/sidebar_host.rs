@@ -27,7 +27,6 @@ use crate::{
 pub(crate) struct SidebarSelection {
     pub(crate) id: String,
     pub(crate) workspace: PathBuf,
-    pub(crate) directory: PathBuf,
     pub(crate) attach_blank_workspace: bool,
 }
 
@@ -236,7 +235,6 @@ impl Drop for SidebarHost {
 fn prepare(home: &Path, data_home: &Path) -> io::Result<()> {
     let bridge = home.join("bridge");
     prepare_bridge(&bridge)?;
-    fs::create_dir_all(home.join("sessions"))?;
     let module = Url::from_file_path(bridge.join("host.mjs"))
         .map_err(|()| io::Error::other("无法定位侧栏 Host 模块"))?;
     let quote = |string: &str| serde_json::to_string(string).map_err(io::Error::from);
@@ -245,13 +243,12 @@ fn prepare(home: &Path, data_home: &Path) -> io::Result<()> {
     // Never open their task table from the residual web profile.
     let patch = format!(
         "- id: schedule\n  disabled: true\n- id: ui-schedule\n  disabled: true\n\
-         - id: session-persistence-jsonl\n  disabled: false\n  config:\n    root: {}\n\
+         - id: session-persistence-jsonl\n  disabled: true\n\
          - id: attachment-local\n  config:\n    dshHome: {}\n\
          - id: storage-json\n  config:\n    root: {}\n\
          - id: credentials\n  config:\n    dshHome: {}\n\
          - id: ui-settings-models\n  config:\n    credentialOnboarding: false\n\
-         - id: desktop-product-telemetry\n  disabled: true\n- insert:\n    - id: dshr-sidebar\n      name: {}\n      config:\n        shared: true\n        delegationPath: {}\n",
-        quote(&home.join("sessions").to_string_lossy())?,
+         - id: desktop-product-telemetry\n  disabled: true\n- insert:\n    - id: dshr-sidebar\n      name: {}\n      config:\n        delegationPath: {}\n",
         quote(&data_home.to_string_lossy())?,
         quote(&desktop_home.join("storages").to_string_lossy())?,
         quote(&desktop_home.to_string_lossy())?,
@@ -546,7 +543,7 @@ fn run(
                         &mut input,
                         &json!({
                             "type": "dshr:sidebar-activate", "id": id, "sessionId": session.id,
-                            "workspace": session.workspace, "workingDirectory": session.directory,
+                            "workspace": session.workspace,
                             "attachBlankWorkspace": session.attach_blank_workspace,
                         }),
                     )?;

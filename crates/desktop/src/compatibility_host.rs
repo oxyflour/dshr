@@ -474,29 +474,6 @@ impl Host {
             );
             let mut snapshot = session.as_ref().map(selected_snapshot).transpose()?;
             shutdown.check()?;
-            if let Some(snapshot) = &snapshot {
-                // Only the selected terminal/files owner still requires legacy persistence.
-                // Descendant histories are available exclusively through the journal.
-                let path = &snapshot.selected_artifact;
-                let directory = path.parent().ok_or(io::ErrorKind::InvalidData)?;
-                let name = path.file_name().ok_or(io::ErrorKind::InvalidData)?;
-                let target = dshr_agent_core::win_file::relative::Parent::open(
-                    &shared.scratch().canonicalize()?,
-                    &Path::new("dsh/sessions").join(directory),
-                    true,
-                )?;
-                if target.version(name)?.is_none() {
-                    let mut stage = target.stage()?;
-                    {
-                        let mut output = io::BufWriter::new(&mut stage.file);
-                        snapshot.logs[0]
-                            .write(&mut output, dshr_session_log::Encoding::Zstandard)?;
-                        output.flush()?;
-                    }
-                    shutdown.check()?;
-                    stage.publish(name, false)?;
-                }
-            }
             let config = session.as_ref().map(|active| json!({
                 "workspace": active.workspace,
                 "sessionId": active.id,
@@ -4128,7 +4105,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
 
     #[test]
     #[ignore = "uses the locked Windows sidebar and loopback test client"]
-    fn installed_sidebar_keeps_descendants_out_of_writable_sessions() -> io::Result<()> {
+    fn installed_sidebar_keeps_all_history_out_of_writable_sessions() -> io::Result<()> {
         check_selected_tree(true)
     }
 
@@ -4140,6 +4117,8 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         let data = home.join("sessions");
         fs::create_dir(&workspace)?;
         fs::create_dir(&outside)?;
+        let nested = workspace.join("nested");
+        fs::create_dir(&nested)?;
         let header = |id: &str, workspace: &Path| {
             json!({"type":"session", "version":4, "id":id, "cwd":workspace,
                 "createdAt":1, "isSeeded":false, "delegationDepth":0})
@@ -4167,6 +4146,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             &[
                 json!({"seq":0,"time":1,"type":"subagent/catalog","data":{"version":3,"childId":"named","childCreatedAt":1,
                 "mode":"continuable","label":"Named catalog label","name":"named-worker"}}),
+                json!({"seq":1,"time":2,"type":"working-directory/change","data":{"cwd":nested}}),
             ],
         )?);
         drop(V4SessionWriter::create(
@@ -4246,7 +4226,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 let request = dshr_agent_core::new_id()?;
                 sidebar.select(request.clone(), SidebarSelection {
                     id: "selected".into(), workspace: workspace.clone(),
-                    directory: workspace.clone(), attach_blank_workspace: false,
+                    attach_blank_workspace: false,
                 })?;
                 let (host, updates) = Host::attach(
                     sidebar.shared.clone(), home.to_owned(), Some(active), ChildTurns::default(),
@@ -4305,13 +4285,8 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 assert!(bridge.join("permissions.mjs").is_file());
                 assert!(!bridge.join("schedule.mjs").exists());
                 assert!(!bridge.join("desktop-delivery.mjs").exists());
-                let writable = SessionPersistence::new(
-                    &sidebar.shared.scratch().join("dsh/sessions"),
-                    Encoding::Zstandard,
-                )?;
-                let entries = writable.list()?;
-                assert_eq!(entries.len(), 1);
-                assert_eq!(entries[0].header["id"], "selected");
+                fixture.exercise_with_endpoint("sidebar-terminal", Some("selected"), nested.to_str())?;
+                assert!(!sidebar.shared.scratch().join("dsh/sessions").exists());
             }
             fixture.close()?;
         }

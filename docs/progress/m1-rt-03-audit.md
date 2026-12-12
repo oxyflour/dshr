@@ -285,3 +285,9 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 [M1-RT-03 回归](m1.md#m1-rt-03-设置弹窗与表单)。Windows Job 单跑 installed_settings_window_without_host，测试进程 37416、conhost 43492，打开和重开设置先后记录执行器 41816、42016，均加载 dshr-node-executor.mjs，全部退出。官方 Host、监督器、独立 React Worker 均为零。
 
 仅覆盖直达面板的 React 事件与持久化。普通设置按钮和会话侧栏仍会经 ensure_desktop_host 启动旧链路。剩余四组包括设置与管理页功能补齐、文件和会话及终端、活动页面 MCP 所有权、镜像与监督及恢复入口删除。RT-04 另计。
+
+### 2026-12-13 删除侧栏磁盘会话镜像
+
+[M1-RT-03 回归](m1.md#m1-rt-03-删除侧栏磁盘会话镜像)。Windows Job 单跑 installed_sidebar_keeps_all_history_out_of_writable_sessions。连续两次挂载同一父会话，核对列表仅有当前会话、子树和跨工作区隔离、文件列表及嵌套目录中的 ConPTY 创建、输入输出、关闭和终端控制器重载。两次均无 dsh/sessions 目录。测试进程 43256、conhost 41232，打开侧栏仍启动监督进程 43764 和官方 Host 42212。另有四个 test-client.mjs 测试调用，手动终端两次分别启动 OpenConsole 与 cmd。全部退出，无独立 React Worker。
+
+产品仍向旧 Host 发送内存历史帧，独立对照保留临时磁盘镜像。剩余四组为设置与管理页、会话和文件及终端脱离旧 Host、活动页面 MCP 所有权、拆除进程与内存历史转发及恢复路径。RT-04 另计。

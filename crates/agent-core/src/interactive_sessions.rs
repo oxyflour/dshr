@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use dshr_session_log::{Encoding, SessionLog, SessionPersistence, SessionSnapshot, artifact_path};
+use dshr_session_log::{Encoding, SessionLog, SessionPersistence, SessionSnapshot};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -45,7 +45,6 @@ pub enum SessionFork {
 
 pub struct CompatibilitySnapshot {
     pub logs: Vec<std::sync::Arc<SessionLog>>,
-    pub selected_artifact: PathBuf,
     pub event_count: usize,
     pub subagent_catalogs: HashMap<String, Vec<Value>>,
     pub subagents: HashMap<String, CompatibilityChildCursor>,
@@ -722,7 +721,6 @@ impl InteractiveSessions {
         id: &str,
     ) -> io::Result<CompatibilitySnapshot> {
         let log = self.location(workspace, id)?.read()?;
-        let selected_artifact = artifact_path(Path::new(""), log.header(), Encoding::Zstandard)?;
         let mut logs = vec![log.clone()];
         let mut subagent_catalogs: HashMap<String, Vec<Value>> = HashMap::new();
         let mut subagents = HashMap::new();
@@ -751,7 +749,6 @@ impl InteractiveSessions {
         }
         Ok(CompatibilitySnapshot {
             logs,
-            selected_artifact,
             event_count: log.events().len(),
             subagent_catalogs,
             subagents,

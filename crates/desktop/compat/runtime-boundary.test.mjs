@@ -99,7 +99,7 @@ test('D-07 opening a browser page or selecting a session cannot launch a supervi
 
 test('D-07 the sidebar cannot copy a session tree or create replacement sessions', async () => {
   const sidebar = await readFile(new URL('sidebar-host.mjs', import.meta.url), 'utf8');
-  assert.doesNotMatch(sidebar, /node:fs|seedSessions|copyFile|controller\.create\(|process\.env\.DSH_HOME/);
+  assert.doesNotMatch(sidebar, /node:fs|seedSessions|copyFile|resolveAgent|controller\.create\(|process\.env\.DSH_HOME/);
 });
 
 test('D-07 attachment and ordinary history selection never resume an Agent', async () => {
@@ -109,6 +109,7 @@ test('D-07 attachment and ordinary history selection never resume an Agent', asy
   const workspace = 'C:/test';
   let reads = 0, released = 0, resumes = 0, changed;
   const context = {
+    provide(name, value) { assert.equal(name, 'sessionPersistence'); this[name] = value; },
     on() {}, plugin() { return { dispose() {} }; },
     inject(_, mount) { mount(this); },
     effect(mount) { cleanup.push(mount()); },
@@ -138,10 +139,65 @@ test('D-07 attachment and ordinary history selection never resume an Agent', asy
     assert.deepEqual([reads, released, resumes], [1, 1, 0]);
     receive({ ...choose, workingDirectory: workspace + '/sub' });
     await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual([reads, released, resumes, changed], [2, 2, 1, workspace + '/sub']);
+    assert.deepEqual([reads, released, resumes, changed], [2, 2, 0, undefined]);
   } finally {
     for (const dispose of cleanup.reverse()) dispose?.();
   }
+});
+
+test('D-07 the sidebar only reads the current Core selection and revokes stale handles', async () => {
+  const { projectedSessions } = await import('./session-export.mjs');
+  const { bind, service } = projectedSessions();
+  const signal = new AbortController().signal;
+  let released = 0;
+  const journal = { forId: id => ({ observe: async () => ({
+    header: { id }, cursor: 1, inheritedEventCount: 0, events: [{ seq: 0 }, { seq: 1 }],
+    [Symbol.dispose]() { released++; },
+  }) }) };
+  assert.deepEqual(await service.list(), []);
+  const first = bind('selected', journal, signal);
+  assert.equal(await service.stat('other'), undefined);
+  await assert.rejects(service.open('other', 'read'));
+  await assert.rejects(service.open('selected', 'write'));
+  await assert.rejects(service.create({ id: 'other' }));
+  const [row] = await service.list();
+  assert.equal(row.header.id, 'selected');
+  const handle = await service.open('selected', 'read');
+  assert.deepEqual((await handle.read(1)).events, [{ seq: 1 }]);
+  const second = bind('selected', journal, signal);
+  first();
+  assert.notEqual((await service.stat('selected')).revision, row.revision);
+  await assert.rejects(handle.read());
+  await handle.close();
+  await handle.close();
+  assert.equal(released, 3);
+  second();
+  assert.deepEqual(await service.list(), []);
+  const rust = await readFile(new URL('../src/compatibility_host.rs', import.meta.url), 'utf8');
+  const product = rust.split(/^#\[cfg\(test\)\]\s*mod tests\b/m)[0];
+  assert.doesNotMatch(product, /selected_artifact|dsh\/sessions/);
+  const launcher = await readFile(new URL('../src/sidebar_host.rs', import.meta.url), 'utf8');
+  assert.doesNotMatch(launcher, /home\.join\("sessions"\)|workingDirectory|session-persistence-jsonl\\n  disabled: false/);
+});
+
+test('D-07 export pins child logs for the calling request only', async () => {
+  const { projectedSessions } = await import('./session-export.mjs');
+  const { requestView, service } = projectedSessions();
+  const child = { header: { id: 'child' }, events: [{ seq: 0 }], cursor: 0 };
+  await Promise.all([
+    requestView.run(new Map([['child', child]]), async () => {
+      const handle = await service.open('child', 'read');
+      assert.deepEqual((await handle.read()).events, child.events);
+      assert.equal((await service.list()).length, 1);
+      await handle.close();
+      await assert.rejects(handle.read());
+      await assert.rejects(service.open('child', 'write'));
+    }),
+    (async () => {
+      assert.deepEqual(await service.list(), []);
+      await assert.rejects(service.open('child', 'read'));
+    })(),
+  ]);
 });
 
 test('D-07 concurrent tool calls only see their own frozen Core projection', async () => {

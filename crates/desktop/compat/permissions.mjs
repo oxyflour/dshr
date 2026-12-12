@@ -54,7 +54,7 @@ function compactPolicy(ctx, global, scoped, key) {
     imageOffload: active('image-offload', '@deepseek-ai/dsh-compaction-image-offload') !== undefined };
 }
 
-export function apply(ctx, config, history, comparison) {
+export function apply(ctx, config, history, comparison, projection) {
   const pending = new Map();
   const projections = new Map();
   const projectionListeners = new Set();
@@ -250,9 +250,11 @@ export function apply(ctx, config, history, comparison) {
           : new Map(Object.entries(config.subagentCatalogs ?? {}));
         const mounted = mountJournal(scope, sessionId, pluginLifetime.signal, catalogs, history);
         journal = mounted;
+        const detach = projection?.bind(sessionId, mounted, pluginLifetime.signal);
         const disposeExport = mountSessionExport(scope, sessionId, mounted,
-          (id, signal) => mutate('dshr:export-sync', { sessionId: id }, signal), pluginLifetime.signal);
+          (id, signal) => mutate('dshr:export-sync', { sessionId: id }, signal), pluginLifetime.signal, projection);
         return () => {
+          detach?.();
           journal = undefined;
           disposeExport();
           mounted.dispose();
@@ -267,7 +269,7 @@ export function apply(ctx, config, history, comparison) {
         return next();
       });
     });
-    if (!config.sessionOnly) ctx.inject(['typertGateway', 'terminalController', 'subprocess', 'sandboxPolicy', 'fs'], (scope) => {
+    ctx.inject(['typertGateway', 'terminalController', 'subprocess', 'sandboxPolicy', 'fs'], (scope) => {
       scope.effect(() => mountTerminal(scope, sessionId, () => {
         if (journal === undefined) throw new Error('当前会话的历史尚未载入。');
         return journal.workingDirectories();

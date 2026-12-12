@@ -21,7 +21,7 @@ async function bootPage() {
   const page = await fetch(redirect, { headers: { cookie }, signal });
   assert.equal(page.status, 200);
   const html = await page.text();
-  if (fixture.phase === 'subagent-tree' && fixture.endpoint === 'sidebar') {
+  if ((fixture.phase === 'subagent-tree' && fixture.endpoint === 'sidebar') || fixture.phase === 'sidebar-terminal') {
     assert.ok(html.includes('"__DSHR_SHARED_DESKTOP__"] = true'));
     assert.ok(!html.includes('"__DSHR_SELECTED_SESSION__"]'));
     assert.ok(desktopBootEntries(html).some(({ id }) => id === 'dshr-sidebar'));
@@ -33,7 +33,7 @@ async function bootPage() {
 
 async function bootEntries() {
   const entries = desktopBootEntries(await bootPage());
-  const bridge = fixture.phase === 'subagent-tree' && fixture.endpoint === 'sidebar' ? 'dshr-sidebar' : 'dshr-desktop-compat';
+  const bridge = (fixture.phase === 'subagent-tree' && fixture.endpoint === 'sidebar') || fixture.phase === 'sidebar-terminal' ? 'dshr-sidebar' : 'dshr-desktop-compat';
   assert.ok(entries.some(({ id }) => id === bridge));
   return entries;
 }
@@ -807,7 +807,8 @@ switch (fixture.phase) {
       const selected = sessions.value.items.find(row => row.sessionId === fixture.sessionId);
       assert.ok(selected?.cwd);
       const environment = await call('terminal/environment', { agentId: fixture.sessionId });
-      assert.equal(environment.value?.cwd, selected.cwd, JSON.stringify(environment));
+      assert.equal(environment.value?.cwd, join(selected.cwd, 'nested'), JSON.stringify(environment));
+      assert.deepEqual(sessions.value.items.map(row => row.sessionId), [fixture.sessionId]);
       const listing = await call('workspaceFiles/list', { workspaceFileScopeId: fixture.sessionId, path: '.' });
       assert.equal(listing.ok, true, JSON.stringify(listing.error));
     }
@@ -1368,9 +1369,10 @@ switch (fixture.phase) {
     });
     break;
   }
+  case 'sidebar-terminal':
   case 'session-terminal': {
     const html = await bootPage();
-    assert.match(html, /"__DSHR_COMPAT_PAGE__"\] = "terminal"/);
+    if (fixture.phase === 'session-terminal') assert.match(html, /"__DSHR_COMPAT_PAGE__"\] = "terminal"/);
     const entries = desktopBootEntries(html).map(({ id }) => id);
     assert.ok(entries.includes('@deepseek-ai/dsh-api-terminal-controller'));
     assert.ok(entries.includes('@deepseek-ai/dsh-client-ui-sidebar-terminal'));
