@@ -14,7 +14,7 @@ pub(super) struct CopiedMessage {
 }
 
 impl Message {
-    fn copy_text(&self) -> Option<&str> {
+    pub(super) fn copy_text(&self) -> Option<&str> {
         match self.role {
             MessageRole::User if !self.text.is_empty() => Some(&self.text),
             MessageRole::Assistant => Some(

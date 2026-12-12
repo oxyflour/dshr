@@ -7,11 +7,11 @@ use std::{
 use dshr_agent_core::{SubmittedContent, SubmittedPrompt};
 use gpui::{ClipboardItem, Context};
 use reqwest::{Client, Response, header};
-use rok_ui::prelude::{Button, DropdownMenu, IconName, Menu, MenuItem};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use url::Url;
 
-use super::{Conversation, Message, PluginsPage, TurnScope, composer_attachments::NativeDraft};
+use super::{Conversation, Message, PluginsPage, TurnScope, WorkspaceAction, composer_attachments::NativeDraft};
 
 pub(crate) enum ExportRequest {
     Copy,
@@ -28,6 +28,35 @@ pub(crate) enum ExportResult {
     Command(Value),
 }
 
+#[derive(Serialize)]
+pub(super) struct SessionHeaderMenu {
+    session: String,
+    archived: bool,
+    pinned: bool,
+    rename: bool,
+    fork: Option<bool>,
+    pin: Option<bool>,
+    archive: Option<bool>,
+    plugins: bool,
+    export: Option<bool>,
+    feedback: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum SessionHeaderAction {
+    Rename,
+    Fork,
+    Pin,
+    Unpin,
+    Archive,
+    Unarchive,
+    Plugins,
+    CopyMarkdown,
+    DownloadLog,
+    Feedback,
+}
+
 impl Conversation {
     pub(super) fn can_export_session(&self) -> bool {
         self.preset_menu.session_export != Some(false)
@@ -41,53 +70,64 @@ impl Conversation {
             })
     }
 
-    pub(super) fn session_more_menu(&self, cx: &Context<Self>) -> Option<DropdownMenu> {
+    pub(super) fn session_header_menu_snapshot(&self) -> Option<SessionHeaderMenu> {
         let scope = self.selected_scope()?;
-        let mut menu = self.session_list_actions(Menu::new(), cx).item(
-            MenuItem::new("会话插件")
-                .icon(IconName::Sparkles)
-                .disabled(!self.can_open_session_plugins())
-                .on_select(
-                    cx.listener(|this, _, _, cx| this.open_plugins(PluginsPage::Session, cx)),
-                ),
-        );
-        if self.can_export_session() {
-            let copy_scope = scope.clone();
-            let busy = self.session_exporting;
-            menu = menu
-                .item(
-                    MenuItem::new("复制会话为 Markdown")
-                        .icon(IconName::Copy)
-                        .disabled(busy)
-                        .on_select(cx.listener(move |this, _, _, cx| {
-                            this.start_session_export(
-                                copy_scope.clone(),
-                                ExportRequest::Copy,
-                                None,
-                                cx,
-                            )
-                        })),
-                )
-                .item(
-                    MenuItem::new("下载会话日志")
-                        .icon(IconName::Download)
-                        .disabled(busy)
-                        .on_select(cx.listener(move |this, _, _, cx| {
-                            this.choose_session_export_path(scope.clone(), cx)
-                        })),
-                );
+        if self.is_blank_conversation() {
+            return None;
         }
-        Some(
-            DropdownMenu::new("session-export-menu")
-                .trigger(
-                    Button::new("session-export-actions")
-                        .icon_only(IconName::Ellipsis)
-                        .tooltip("更多操作")
-                        .ghost()
-                        .small(),
-                )
-                .menu(menu),
-        )
+        let saved = self.turn_started || self.sessions.iter().any(|entry| entry.id == scope.1 && entry.workspace == scope.0);
+        let flags = self.workspace_state.flags(&scope.1);
+        let editable = saved && !flags.archived;
+        let ready = !self.loading && !self.closing;
+        Some(SessionHeaderMenu {
+            session: scope.1,
+            archived: flags.archived,
+            pinned: flags.pinned,
+            rename: saved && self.can_rename_title(),
+            fork: editable.then_some(ready && !self.forking_session && self.agent_preset_locked),
+            pin: editable.then_some(ready),
+            archive: saved.then_some(ready),
+            plugins: self.can_open_session_plugins(),
+            export: self.can_export_session().then_some(!self.session_exporting),
+            feedback: self.can_open_feedback(),
+        })
+    }
+
+    pub(super) fn run_session_header_action(
+        &mut self,
+        session: &str,
+        action: SessionHeaderAction,
+        cx: &mut Context<Self>,
+    ) {
+        use SessionHeaderAction::*;
+        let Some(menu) = self.session_header_menu_snapshot().filter(|menu| menu.session == session) else {
+            return;
+        };
+        let Some(scope) = self.selected_scope() else { return };
+        match action {
+            Rename if menu.rename => self.begin_title_edit(cx),
+            Fork if menu.fork == Some(true) => self.fork_current_session(cx),
+            Pin if menu.pin == Some(true) && !menu.pinned => {
+                self.workspace_action(WorkspaceAction::Pin, false, cx);
+            }
+            Unpin if menu.pin == Some(true) && menu.pinned => {
+                self.workspace_action(WorkspaceAction::Unpin, false, cx);
+            }
+            Archive if menu.archive == Some(true) && !menu.archived => self.request_archive(false, cx),
+            Unarchive if menu.archive == Some(true) && menu.archived => {
+                self.workspace_action(WorkspaceAction::Unarchive, false, cx);
+            }
+            Plugins if menu.plugins => self.open_plugins(PluginsPage::Session, cx),
+            CopyMarkdown if menu.export == Some(true) => self.start_session_export(scope, ExportRequest::Copy, None, cx),
+            DownloadLog if menu.export == Some(true) => self.choose_session_export_path(scope, cx),
+            Feedback if menu.feedback => {
+                if !self.open_hosted_feedback(None, cx) {
+                    self.status = Some("无法打开原版反馈表单。".into());
+                }
+            }
+            _ => return,
+        }
+        cx.notify();
     }
 
     pub(super) fn send_export_command(
@@ -219,9 +259,7 @@ impl Conversation {
                         }
                         Ok(ExportResult::Saved) => this.status = Some("已保存会话日志。".into()),
                         Ok(ExportResult::Command(value)) => {
-                            if let Some(text) = value["text"].as_str() {
-                                this.append_message(Message::command("export", text.into()));
-                            }
+                            this.append_message(Message::command("export", value));
                             if success {
                                 this.choose_session_export_path(scope, cx);
                             }

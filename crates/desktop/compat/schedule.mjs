@@ -208,7 +208,10 @@ export function observeScheduledWork(ctx, signal) {
       process.send({ type: 'dshr:schedule-active', active }, () => {});
     }).catch(() => {});
   };
-  const dispose = ctx.on('schedule/changed', refresh);
+  const dispose = ctx.on('schedule/changed', () => {
+    if (!signal.aborted && process.connected) process.send({ type: 'dshr:schedule-changed' }, () => {});
+    refresh();
+  });
   refresh();
   return () => {
     revision++;

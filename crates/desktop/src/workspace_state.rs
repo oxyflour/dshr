@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fs::{self, OpenOptions, TryLockError},
     io::{self, Write},
     path::{Path, PathBuf},
@@ -17,6 +18,7 @@ pub(super) struct WorkspaceFolders {
     pub(super) selected: Option<PathBuf>,
     pub(super) paths: Vec<PathBuf>,
     expansion: Vec<(PathBuf, bool)>,
+    manual_order: bool,
 }
 
 impl WorkspaceFolders {
@@ -67,6 +69,28 @@ impl WorkspaceFolders {
         Self::update(home, |folders| folders.set_expanded(path, expanded))
     }
 
+    pub(super) fn order_paths(&self, paths: &mut [PathBuf]) {
+        if !self.manual_order {
+            paths.sort_by(alphabetical_paths);
+        }
+    }
+
+    pub(super) fn insert_before(
+        home: &Path, visible: &[PathBuf], source: &Path, before: Option<&Path>,
+    ) -> io::Result<Self> {
+        Self::update(home, |folders| {
+            for path in visible { folders.remember(path); }
+            if !folders.manual_order { folders.paths.sort_by(alphabetical_paths); }
+            let Some(from) = folders.paths.iter().position(|path| same_workspace(path, source)) else { return; };
+            if before.is_some_and(|path| same_workspace(path, source)) { return; }
+            let source = folders.paths.remove(from);
+            let to = before.and_then(|anchor| folders.paths.iter().position(|path| same_workspace(path, anchor)))
+                .unwrap_or(folders.paths.len());
+            folders.paths.insert(to, source);
+            folders.manual_order = true;
+        })
+    }
+
     fn update(home: &Path, update: impl FnOnce(&mut Self)) -> io::Result<Self> {
         fs::create_dir_all(home)?;
         let lock = OpenOptions::new()
@@ -92,6 +116,10 @@ impl WorkspaceFolders {
             .map_err(|error| error.error)?;
         Ok(folders)
     }
+}
+
+fn alphabetical_paths(left: &PathBuf, right: &PathBuf) -> std::cmp::Ordering {
+    left.file_name().cmp(&right.file_name()).then_with(|| left.cmp(right))
 }
 
 pub(super) fn same_workspace(left: &Path, right: &Path) -> bool {
@@ -120,8 +148,35 @@ pub(super) enum ArchiveFilter {
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
-struct SidebarPreferences {
-    archive_filter: ArchiveFilter,
+pub(super) struct SidebarPreferences {
+    pub(super) archive_filter: ArchiveFilter,
+    #[serde(flatten)]
+    pub(super) view: WorkspaceView,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct WorkspaceView {
+    pub(super) group_by: WorkspaceGrouping,
+    pub(super) order_by: WorkspaceOrder,
+    pub(super) session_order_by_account: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum WorkspaceGrouping {
+    #[default]
+    Workspace,
+    WorkspaceTree,
+    Flat,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum WorkspaceOrder {
+    #[default]
+    Updated,
+    Manual,
 }
 
 impl ArchiveFilter {
@@ -133,23 +188,41 @@ impl ArchiveFilter {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn load(home: &Path) -> io::Result<Self> {
+        Ok(SidebarPreferences::load(home)?.archive_filter)
+    }
+
+    pub(super) fn save(self, home: &Path) -> io::Result<()> {
+        SidebarPreferences::update(home, |prefs| prefs.archive_filter = self)
+    }
+}
+
+impl SidebarPreferences {
     pub(super) fn load(home: &Path) -> io::Result<Self> {
         match fs::read(home.join(SIDEBAR_FILE)) {
-            Ok(bytes) => Ok(serde_json::from_slice::<SidebarPreferences>(&bytes)?.archive_filter),
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
             Err(error) => Err(error),
         }
     }
 
-    pub(super) fn save(self, home: &Path) -> io::Result<()> {
+    pub(super) fn save_view(home: &Path, view: WorkspaceView) -> io::Result<()> {
+        Self::update(home, |prefs| prefs.view = view)
+    }
+
+    fn update(home: &Path, change: impl FnOnce(&mut Self)) -> io::Result<()> {
         fs::create_dir_all(home)?;
+        let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false)
+            .open(home.join("sidebar-preferences.lock"))?;
+        lock.try_lock().map_err(|error| match error {
+            TryLockError::WouldBlock => io::Error::new(io::ErrorKind::WouldBlock, "侧栏视图正在更新。"),
+            TryLockError::Error(error) => error,
+        })?;
+        let mut prefs = Self::load(home)?;
+        change(&mut prefs);
         let mut staged = NamedTempFile::new_in(home)?;
-        serde_json::to_writer(
-            &mut staged,
-            &SidebarPreferences {
-                archive_filter: self,
-            },
-        )?;
+        serde_json::to_writer(&mut staged, &prefs)?;
         writeln!(staged)?;
         staged.as_file().sync_all()?;
         staged
@@ -269,6 +342,40 @@ impl WorkspaceState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workspace_drag_order_survives_reopen_and_later_selection() -> io::Result<()> {
+        let home = tempfile::tempdir()?;
+        let a = home.path().join("Alpha");
+        let b = home.path().join("Beta");
+        let c = home.path().join("Gamma");
+        let visible = [a.clone(), b.clone(), c.clone()];
+        WorkspaceFolders::save_selection(home.path(), Some(&a), &b)?;
+        WorkspaceFolders::save_expansion(home.path(), &a, false)?;
+        WorkspaceFolders::insert_before(home.path(), &visible, &c, Some(&a))?;
+        WorkspaceFolders::save_selection(home.path(), Some(&b), &a)?;
+        let folders = WorkspaceFolders::load(home.path())?;
+        assert_eq!(folders.paths, [c, a.clone(), b]);
+        assert_eq!(folders.selected.as_deref(), Some(a.as_path()));
+        assert_eq!(folders.expanded(&a), Some(false));
+        Ok(())
+    }
+
+    #[test]
+    fn sidebar_filter_and_manual_view_preserve_each_others_preferences() -> io::Result<()> {
+        let home = tempfile::tempdir()?;
+        fs::write(home.path().join(SIDEBAR_FILE), br#"{"archiveFilter":"only"}"#)?;
+        assert_eq!(SidebarPreferences::load(home.path())?.view, WorkspaceView::default());
+        let view = WorkspaceView { group_by: WorkspaceGrouping::WorkspaceTree, order_by: WorkspaceOrder::Manual,
+            session_order_by_account: BTreeMap::from([("C:/work".into(), vec!["second".into(), "first".into()])]) };
+        SidebarPreferences::save_view(home.path(), view.clone())?;
+        assert_eq!(ArchiveFilter::load(home.path())?, ArchiveFilter::Only);
+        ArchiveFilter::Include.save(home.path())?;
+        let reopened = SidebarPreferences::load(home.path())?;
+        assert_eq!(reopened.archive_filter, ArchiveFilter::Include);
+        assert_eq!(reopened.view, view);
+        Ok(())
+    }
 
     #[test]
     fn selecting_folders_persists_empty_workspaces_and_active_selection() -> io::Result<()> {

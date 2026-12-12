@@ -1,37 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { dirname, join } from 'node:path';
-import { createInterface } from 'node:readline';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-const executable = process.env.DSHR_DESKTOP_DSH || join(
-  process.env.LOCALAPPDATA ?? '', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe',
-);
-const archive = join(dirname(executable), 'resources', 'app.asar');
-const bundle = fileURLToPath(new URL('react-approval.bundle.cjs', import.meta.url));
+import { nodes as flatten, startHostedWorker } from './react-test-worker.mjs';
 
 test('original approval Client ignores stale scopes and composition keys', { timeout: 10000 }, async t => {
-  const child = spawn(executable, [bundle, archive], {
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-    windowsHide: true,
-    stdio: ['pipe', 'pipe', 'inherit'],
-  });
-  const death = once(child, 'exit');
-  t.after(() => { if (child.exitCode === null) child.kill(); });
-  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  const send = value => child.stdin.write(JSON.stringify(value) + '\n');
-  const next = async predicate => {
-    for (;;) {
-      const { done, value } = await lines.next();
-      assert(!done, 'The renderer exited before the expected message');
-      const result = JSON.parse(value);
-      assert.notEqual(result.kind, 'error', result.text);
-      if (predicate(result)) return result;
-    }
-  };
-  const flatten = node => [node, ...node.children.flatMap(flatten)];
+  const { send, next, close } = startHostedWorker(t, 'approval');
   const show = async (serial, session) => {
     send({ kind: 'show', serial, session, tool: 'write', reason: session, dark: true });
     const frame = await next(message => message.serial === serial && message.tree);
@@ -62,7 +35,5 @@ test('original approval Client ignores stale scopes and composition keys', { tim
   key(resumed, 'Enter');
   assert.deepEqual(await next(message => message.kind === 'decision'),
     { kind: 'decision', serial: 3, decision: 'allowed-once' });
-  child.stdin.end();
-  const [code] = await death;
-  assert.equal(code, 0);
+  await close();
 });

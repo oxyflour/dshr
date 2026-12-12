@@ -1,10 +1,13 @@
-use gpui::{Context, ParentElement};
-use rok_ui::prelude::{Button, IconName};
-use serde_json::Value;
+use std::{collections::HashSet, io};
+
+use gpui::Context;
+use reqwest::header;
+use serde_json::{Value, json};
+use url::Url;
 
 use super::{
     Conversation, TurnScope,
-    background_turns::{TurnStatus, sidebar_status_dot},
+    session_export::authenticated_host,
 };
 use crate::{compatibility_host::PluginsPage, file_preview::SidebarItem};
 
@@ -12,6 +15,8 @@ use crate::{compatibility_host::PluginsPage, file_preview::SidebarItem};
 pub(super) struct SubagentEntry {
     pub(super) id: String,
     name: Option<String>,
+    label: Option<String>,
+    created_at: u64,
     pub(super) sidebar_mode: Option<&'static str>,
 }
 
@@ -34,8 +39,15 @@ impl SubagentEntry {
                 .filter(|id| !id.trim().is_empty())?
                 .into(),
             name: name.map(str::to_owned),
+            label: data["label"].as_str().map(str::to_owned),
+            created_at: data["childCreatedAt"].as_u64().unwrap_or_default(),
             sidebar_mode: mode,
         })
+    }
+
+    pub(super) fn catalog_row(&self) -> Value {
+        json!({"id":self.id, "name":self.name, "label":self.label,
+            "createdAt":self.created_at, "mode":self.sidebar_mode.unwrap_or("external")})
     }
 }
 
@@ -118,54 +130,6 @@ pub(super) fn tool_label(name: &str) -> Option<&'static str> {
 }
 
 impl Conversation {
-    pub(super) fn subagent_catalog_button(&self, cx: &Context<Self>) -> Option<Button> {
-        let children = self.messages.subagents();
-        let count = children.len();
-        if count == 0 && !self.messages.has_team_board() {
-            return None;
-        }
-        let scope = self.selected_scope()?;
-        let running = self.child_turns.running_count(
-            &scope.0,
-            &scope.1,
-            children
-                .iter()
-                .filter(|child| child.sidebar_mode.is_some())
-                .map(|child| child.id.as_str()),
-        );
-        let label = if count == 0 {
-            "任务板".to_owned()
-        } else {
-            format!("{count} 个子智能体")
-        };
-        let mut button = Button::new("session-subagent-catalog")
-            .icon(IconName::User)
-            .label(label)
-            .disabled(!self.can_open_session_plugins())
-            .small()
-            .ghost()
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.open_workspace_sidebar(
-                    &scope,
-                    SidebarItem::SubagentCatalog { open: true },
-                    PluginsPage::Session,
-                    cx,
-                );
-            }));
-        if running > 0 {
-            button = button
-                .child(sidebar_status_dot(Some(TurnStatus::Running), cx))
-                .tooltip(format!("{running} 个子智能体，正在运行"));
-        } else {
-            button = button.tooltip(if count == 0 {
-                "共享任务"
-            } else {
-                "子智能体会话"
-            });
-        }
-        Some(button)
-    }
-
     pub(super) fn open_subagent_sidebar(
         &mut self,
         scope: &TurnScope,
@@ -185,12 +149,53 @@ impl Conversation {
             scope,
             SidebarItem::Subagent {
                 child_session_id: id.into(),
+                parent_session_id: None,
+                open_in_conversation: false,
                 mode,
             },
             PluginsPage::Session,
             cx,
         );
     }
+}
+
+pub(crate) async fn read_subagent_projections(url: &Url, root: &str) -> io::Result<Value> {
+    let (client, cookie) = authenticated_host(url).await?;
+    let address = url.join("/api/session/projections").map_err(io::Error::other)?;
+    let mut pending = vec![root.to_owned()];
+    let mut visited = HashSet::new();
+    let mut projections = serde_json::Map::new();
+    while let Some(session_id) = pending.pop() {
+        if !visited.insert(session_id.clone()) {
+            continue;
+        }
+        let response: Value = client.post(address.clone())
+            .header(header::ORIGIN, url.origin().ascii_serialization())
+            .header(header::COOKIE, &cookie)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(json!({"type":"client-request", "method":"session/projections", "rpcId":"gpui-subagents",
+                "payload":{"args":{"request":{"sessionId":session_id}}}}).to_string())
+            .send().await.map_err(io::Error::other)?
+            .error_for_status().map_err(io::Error::other)?
+            .json().await.map_err(io::Error::other)?;
+        let result = &response["result"];
+        if result["ok"] != true {
+            if session_id == root {
+                return Err(io::Error::other("无法读取子智能体目录。"));
+            }
+            continue;
+        }
+        let snapshot = &result["value"];
+        if !snapshot.is_object() {
+            continue;
+        }
+        if let Some(children) = snapshot["values"]["subagentCatalog"].as_array() {
+            pending.extend(children.iter().filter(|child| child["mode"] != "external")
+                .filter_map(|child| child["id"].as_str().map(str::to_owned)));
+        }
+        projections.insert(session_id, snapshot.clone());
+    }
+    Ok(Value::Object(projections))
 }
 
 #[cfg(test)]

@@ -1,16 +1,15 @@
 use std::io;
 
 use dshr_agent_core::{
-    GoalAction, GoalActionResult, GoalCommand, GoalCommandReceipt, GoalCommandResult, GoalRef,
-    GoalSettings, InteractiveInput, SubmittedContent, SubmittedPrompt,
+    GoalAction, GoalActionResult, GoalCommand, GoalCommandReceipt, GoalCommandResult, GoalSettings,
+    InteractiveInput, SubmittedContent, SubmittedPrompt,
 };
-use gpui::{Context, Div, div, prelude::*};
-use rok_ui::prelude::{ActiveTheme, Button};
+use gpui::Context;
 use serde_json::Value;
 
 use crate::compatibility_turns::{ActionReply, ActionResult};
 
-use super::{Conversation, Message, PluginsPage, composer_attachments::NativeDraft};
+use super::{Conversation, Message, TurnUpdate, composer_attachments::NativeDraft};
 
 impl Conversation {
     pub(super) fn send_goal_command(
@@ -134,7 +133,7 @@ impl Conversation {
             if !receipt.starts_work {
                 activation.clear();
             }
-            let goal = store.goal(&workspace, &session, &activation)?;
+            let goal = store.goal(&workspace, &session, &activation);
             Ok::<_, io::Error>((receipt, goal))
         });
         self.loading = true;
@@ -144,8 +143,14 @@ impl Conversation {
             let _ = view.update(cx, |this, cx| {
                 this.loading = false;
                 let result = result.map(|(receipt, goal)| {
-                    this.goal = goal;
-                    this.append_message(Message::goal_command(receipt.result.clone()));
+                    match goal {
+                        Ok(goal) => this.goal = goal,
+                        Err(error) => this.status = Some(error.to_string()),
+                    }
+                    this.apply(TurnUpdate::Activity(receipt.run.clone()), cx);
+                    if let Some(result) = Message::command_event(&receipt.done, "goal") {
+                        this.apply(TurnUpdate::Command(result), cx);
+                    }
                     if let Some(journal) = this.current_session_journal() {
                         journal.refresh();
                     }
@@ -336,70 +341,100 @@ impl Conversation {
         });
         self.publish_goal_activation(activation);
     }
+}
 
-    pub(super) fn goal_dock(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let goal = self.goal.as_ref()?;
-        let label = match (goal["phase"].as_str(), goal["activation"].as_str()) {
-            (Some("active"), Some("armed")) => "进行中的目标",
-            (Some("active"), _) => "待继续的目标",
-            (Some("paused"), _) => "已暂停的目标",
-            (Some("blocked"), _) => "受阻的目标",
-            _ => return None,
+#[cfg(test)]
+#[test]
+#[ignore = "runs the Windows GPUI application loop without opening a window"]
+fn native_goal_command_input_follows_its_durable_run_and_result() -> io::Result<()> {
+    use std::{sync::mpsc, time::Duration};
+
+    use super::{TurnWorker, session_transcript::{Row, TranscriptRows}};
+    use crate::compatibility_journal::TurnJournal;
+    use dshr_agent_core::{Cancellation, InteractiveSessions};
+    use gpui::AppContext;
+
+    fn assert_command(rows: &TranscriptRows, index: usize, run: &Value, done: &Value) {
+        let Some(Row::GoalCommandInput { seq, event }) = rows.get(index) else {
+            panic!("missing goal input before its result");
         };
-        let target = GoalRef {
-            id: goal["id"].as_str()?.to_owned(),
-            revision: goal["revision"].as_u64()?,
+        assert_eq!(Some(*seq), run["seq"].as_u64());
+        assert_eq!(event, run);
+        let Some(Row::Message(result)) = rows.get(index + 1) else {
+            panic!("missing goal result");
         };
-        let pause = goal["activation"] == "armed" && goal["phase"] == "active";
-        let action = if pause {
-            GoalAction::Pause { target }
-        } else {
-            GoalAction::Resume { target }
-        };
-        let can_mutate = !self.loading && !self.closing && !self.is_archived();
-        let colors = &cx.theme().colors;
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .border_1()
-                .border_color(colors.border)
-                .text_sm()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(format!("{label} · {}", goal["objective"].as_str()?)),
-                )
-                .child(
-                    Button::new("goal-controls")
-                        .label("目标详情")
-                        .small()
-                        .ghost()
-                        .disabled(!self.can_open_session_plugins())
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.open_plugins(PluginsPage::Session, cx)
-                        })),
-                )
-                .child(
-                    Button::new("goal-toggle")
-                        .label(if pause {
-                            "暂停目标"
-                        } else {
-                            "恢复目标"
-                        })
-                        .small()
-                        .ghost()
-                        .disabled(!can_mutate)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.submit_goal_action(action.clone(), None, cx)
-                        })),
-                ),
-        )
+        let command = result.command.as_ref().unwrap();
+        assert_eq!(command.seq, done["seq"].as_u64());
+        assert_eq!(command.result["kind"], done["data"]["kind"]);
+        assert_eq!(command.result["commandId"], run["data"]["commandId"]);
     }
+
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&workspace)?;
+    let store = InteractiveSessions::open(&home.join("sessions"))?;
+    let owner = "native-goal-input";
+    let neighbor = "neighbor";
+    for id in [owner, neighbor] {
+        store.set_permission(&workspace, id, "read-only")?;
+    }
+    let settings = GoalSettings::desktop_profile(&home.join("official-desktop"))?
+        .expect("the Desktop goal plugin is enabled");
+    let (complete, outcome) = mpsc::channel();
+    gpui::Application::headless().run(move |app| {
+        rok_ui::init(app);
+        let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
+        let (reply, response) = mpsc::channel();
+        desktop.update(app, |this, cx| {
+            this.session = Ok(owner.into());
+            this.submit_goal_command(GoalCommand {
+                raw_input: "".into(), attachments: Vec::new(), attachment_error: None,
+            }, Some(reply), None, cx);
+        });
+        let receipt = app.background_executor().spawn(async move {
+            response.recv_timeout(Duration::from_secs(12)).map_err(io::Error::other)
+        });
+        app.spawn(async move |cx| {
+            let receipt = receipt.await;
+            let _ = cx.update(|app| {
+                let result = desktop.update(app, |this, cx| -> io::Result<()> {
+                    let ActionResult::GoalCommand(first) = receipt? else { panic!("expected goal receipt"); };
+                    assert_eq!(this.messages.len(), 2);
+                    assert_command(&this.messages, 0, &first.run, &first.done);
+                    assert!(!this.is_blank_conversation());
+
+                    let (_finish, completion) = async_channel::bounded(1);
+                    let input = InteractiveInput::default();
+                    this.activate_worker(TurnWorker {
+                        cancellation: Cancellation::default(), input: input.clone(),
+                        journal: TurnJournal::new(None), completion,
+                    }, true);
+                    let scope = this.selected_scope().unwrap();
+                    this.suspend_selected_turn(cx);
+                    this.restore(workspace.clone(), neighbor.into(), store.history(&workspace, neighbor)?, cx);
+                    let second = store.execute_goal_command(&workspace, owner, GoalCommand {
+                        raw_input: " edit".into(), attachments: Vec::new(), attachment_error: None,
+                    }, &input.goal_activation(), settings)?;
+                    assert!(matches!(second.result, GoalCommandResult::Error(_)));
+                    this.receive_turn_update(&scope, TurnUpdate::Activity(second.run.clone()), cx);
+                    this.receive_turn_update(&scope, TurnUpdate::Command(
+                        Message::command_event(&second.done, "goal").unwrap(),
+                    ), cx);
+                    assert_eq!(this.messages.len(), 0);
+                    this.open_session(workspace.clone(), owner.into(), cx);
+                    assert_eq!(this.messages.len(), 4);
+                    assert_command(&this.messages, 2, &second.run, &second.done);
+                    let restored = TranscriptRows::restore(&store.history(&workspace, owner)?);
+                    assert_eq!(restored.len(), 4);
+                    assert_command(&restored, 0, &first.run, &first.done);
+                    assert_command(&restored, 2, &second.run, &second.done);
+                    Ok(())
+                });
+                let _ = complete.send(result);
+                app.quit();
+            });
+        }).detach();
+    });
+    outcome.recv().map_err(io::Error::other)?
 }

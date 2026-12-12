@@ -1,0 +1,97 @@
+import { bindClientHooks } from './react-state.mjs';
+import { createSlotRenderer } from './react-slots.mjs';
+import * as React from 'react';
+import { createSlots } from './react-host.mjs';
+import { registerConversationClient } from './react-work-docks.mjs';
+import { registerTranscriptSkill, skillClientDigest } from './react-skill.mjs';
+
+const textFactory = 'conversation.user.text';
+const textNodes = textFactory + '.node';
+const noop = () => {};
+const useContextMenu = () => ({ getTriggerProps: () => ({}) });
+const references = 1;
+const secretMask = 2;
+const quotes = 4;
+const skills = 8;
+const commands = 16;
+
+export function createUserTextClient(host, archive, goal) {
+  const { jsx } = host;
+  const packages = host.load({
+    reference: '99bf7db5babf6a7ca517de59f13338afa2e4fac91be84d6f396e9a1f1317fee2',
+    'secret-mask': 'b627c419231775f6a1b2aae88c7ca2dc7e1379a710ef2dcfd2852a43659307ae',
+    skill: skillClientDigest,
+    quotes: {
+      name: '@deepseek-ai/dsh-message-quotes',
+      digest: '7f2221a6f9a675ac043fe45f73e9696759fd38e830317bce6d566d0a8935e643',
+    },
+  });
+  const registries = new Map();
+
+  function registry(flags, view) {
+    const cache = flags & skills ? (view.userTextRegistries ??= new Map()) : registries;
+    if (cache.has(flags)) return cache.get(flags);
+    const slots = createSlots([textNodes]);
+    const { ctx, locale } = registerConversationClient(host, slots, archive);
+    ctx.sessions.list = { getSnapshot() {
+      const view = host.current;
+      return { byId: view ? { [view.session]: { cwd: view.workspace } } : {} };
+    } };
+    ctx.sidebarRight = { openResource(address) {
+      const view = host.current;
+      if (view) host.emit(view, 'resource', { address });
+    } };
+    ctx.inputTriggers = { registerSource: noop };
+    if (flags & references) packages.get('reference').apply(ctx);
+    if (flags & secretMask) packages.get('secret-mask').apply(ctx);
+    if (flags & quotes) packages.get('quotes').apply(ctx);
+    if (flags & skills) registerTranscriptSkill(host, view, ctx, packages.get('skill'));
+    if (flags & commands) goal.apply(ctx);
+    const entry = slots.factory(textFactory);
+    const props = entry.descriptor.inject();
+    const result = { slots, locale, props, component: entry.component };
+    cache.set(flags, result);
+    return result;
+  }
+
+  return function UserText({ view, text, facts, interactive, ellipsis, seat }) {
+    const flags = (view.referenceUi ? references : 0) | (view.maskCredentials ? secretMask : 0)
+      | (view.messageQuotes ? quotes : 0) | (view.skillUi && facts?.skillNames?.length ? skills : 0)
+      | (facts?.commands?.length ? commands : 0);
+    const { slots, locale, props, component } = registry(flags, view);
+    const { useUserTextRevision } = bindClientHooks(props.hooks);
+    const { renderSlot } = createSlotRenderer(jsx, slots, {
+      locale, enabled: (_, key) => view.referenceUi || key !== 'session',
+      bind: ({ descriptor }) => ({ ...descriptor.inject?.(view.session), sessionId: view.session, useContextMenu }),
+    });
+    const createUserTextEvaluator = () => {
+      const evaluate = props.createUserTextEvaluator();
+      const evaluateSecrets = view.maskCredentials
+        ? registry(secretMask).props.createUserTextEvaluator() : undefined;
+      return input => {
+        try {
+          const nodes = evaluate(input);
+          // A quote or reference can cover text the original scanner would
+          // otherwise mask. Check those ranges before projecting labels or titles.
+          if (evaluateSecrets && nodes.some(node => node.id !== 'text' && node.id !== 'secret')) {
+            const masked = evaluateSecrets({ ...input, facts: {} });
+            if (masked.some(node => node.id === 'secret' && !nodes.some(candidate =>
+              candidate.id === 'secret' && candidate.start === node.start && candidate.end === node.end))) {
+              return masked;
+            }
+          }
+          return nodes;
+        } catch {
+          return [{ id: 'text', start: 0, end: input.text.length,
+            data: { display: '消息正文暂时无法显示' } }];
+        }
+      };
+    };
+    return jsx('div', { 'data-dshr-seat': seat, 'data-dshr-inline-flow': !ellipsis,
+      children: jsx(component, {
+        ...props, useUserTextRevision, renderSlot, createUserTextEvaluator, interactive,
+        text, facts, ellipsis,
+      }),
+    });
+  };
+}

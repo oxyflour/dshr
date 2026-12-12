@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-async function withOriginalBrowser(chrome, url, fixtureRoot, run, windowSize) {
+export async function withHeadlessBrowser(chrome, fixtureRoot, run, windowSize) {
   const profile = await mkdtemp(join(fixtureRoot, 'file-preview-browser-'));
   const child = spawn(chrome, ['--headless', '--disable-background-networking', '--no-first-run',
     '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
@@ -57,9 +57,19 @@ async function withOriginalBrowser(chrome, url, fixtureRoot, run, windowSize) {
     }
     async function evaluate(expression) {
       const result = await command('Runtime.evaluate', { expression, returnByValue: true });
-      assert.ok(!result.exceptionDetails, result.exceptionDetails?.text);
+      assert.ok(!result.exceptionDetails, result.exceptionDetails?.exception?.description ?? result.exceptionDetails?.text);
       return result.result.value;
     }
+    return await run({ evaluate, eventually, command, profile });
+  } finally {
+    socket?.close();
+    if (child.exitCode === null) child.kill();
+    await closed;
+  }
+}
+
+async function withOriginalBrowser(chrome, url, fixtureRoot, run, windowSize) {
+  return withHeadlessBrowser(chrome, fixtureRoot, async ({ evaluate, eventually, command, profile }) => {
     const enqueue = entry => `
       (globalThis.__DSHR_FILE_PREVIEWS__ ??= []).push(${JSON.stringify(entry)});
       window.dispatchEvent(new Event('dshr:open-file-preview'));
@@ -69,11 +79,7 @@ async function withOriginalBrowser(chrome, url, fixtureRoot, run, windowSize) {
     await eventually(() => evaluate(`location.origin === ${JSON.stringify(url.origin)}
       && document.readyState === 'complete' && Boolean(globalThis.__ModuleLoader__)`), 'the original preview page did not finish loading');
     return await run({ evaluate, eventually, enqueue, command, profile });
-  } finally {
-    socket?.close();
-    if (child.exitCode === null) child.kill();
-    await closed;
-  }
+  }, windowSize);
 }
 
 export async function verifySessionExport(chrome, url, fixtureRoot) {
@@ -270,6 +276,10 @@ export async function verifyWorkspaceReview(chrome, url, fixtureRoot, request) {
       && document.querySelector('[data-review-view]')?.textContent.includes('captured source')`), 'the original review did not switch to the ignored file');
     await evaluate(`document.querySelector('[data-review-tool="open-file"]').click()`);
     await eventually(() => evaluate(`document.querySelector('[data-textpreview-line="1"]')?.textContent.trim() === 'captured source'`), 'the original review did not open the selected file');
+    await evaluate(enqueue({ ...request, index: 1 }));
+    await eventually(() => evaluate(`document.querySelector('[data-review-file]')?.getAttribute('data-review-file') === 'external.txt'
+      && document.querySelector('[data-review-view]')?.textContent.includes('external source')`),
+    'the review entry did not apply the supplied file index');
   });
 }
 
@@ -285,6 +295,23 @@ async function dismissPreviewNotice(evaluate, eventually) {
     }
     return !!document.querySelector('[data-conversation-session]') && !document.getElementById('root')?.inert;
   })()`), 'the original preview notice did not release the conversation');
+}
+
+export async function verifyScheduleTaskDetail(chrome, url, fixtureRoot, sessionId) {
+  await withOriginalBrowser(chrome, url, fixtureRoot, async ({ evaluate, eventually, enqueue }) => {
+    await dismissPreviewNotice(evaluate, eventually);
+    await evaluate(enqueue({ sessionId, scheduleTaskId: 'schedule-owned' }));
+    let state;
+    await eventually(async () => {
+      state = await evaluate(`({
+        prompt: Array.from(document.querySelectorAll('aside textarea'), field => field.value)
+          .includes('Local fixture schedule prompt'),
+        text: document.body.innerText.slice(-500),
+        queued: globalThis.__DSHR_FILE_PREVIEWS__?.length,
+      })`);
+      return state.prompt;
+    }, () => `the native request did not open the original schedule detail: ${JSON.stringify(state)}`);
+  }, '1600,1000');
 }
 
 export async function verifyTurnNavigation(chrome, url, fixtureRoot, firstTurn, lastTurn, setDeveloperTools) {
@@ -560,12 +587,9 @@ export async function verifySubagentSidebar(chrome, url, fixtureRoot, sessionId)
       return true;
     })()`), 'the original catalog did not expose the nested branch');
     await expandBranch();
-    await eventually(() => evaluate(`(() => {
-      const button = (${nestedRow})?.querySelector('button[class*="sidebarButton"]');
-      if (!button) return false;
-      button.click();
-      return true;
-    })()`), 'the nested catalog row did not offer the sidebar action');
+    await eventually(() => evaluate(`Boolean((${nestedRow})?.querySelector('button[class*="sidebarButton"]'))`),
+      'the nested catalog row did not offer the sidebar action');
+    await evaluate(enqueue({ sessionId, parentSessionId: 'named', childSessionId: 'nested', mode: 'one-shot' }));
     await eventually(async () => (await panels()).some(panel => panel.text.includes('Nested child transcript.') && panel.readOnly),
       'the original sidebar did not open the nested child with its direct parent');
     assert.equal(await rootVisible(), true);
@@ -574,12 +598,8 @@ export async function verifySubagentSidebar(chrome, url, fixtureRoot, sessionId)
     await assertActivity(completed, 'the catalog did not clear the live indicator when the child finished');
 
     await expandBranch();
-    await eventually(() => evaluate(`(() => {
-      const node = (${nestedRow});
-      if (!node) return false;
-      node.click();
-      return true;
-    })()`), 'the original catalog did not offer main-view navigation to the nested child');
+    await eventually(() => evaluate(`Boolean(${nestedRow})`), 'the original catalog did not expose the nested child');
+    await evaluate(enqueue({ sessionId, parentSessionId: 'named', childSessionId: 'nested', mode: 'one-shot', openInConversation: true }));
     await eventually(() => mainShows('Nested child transcript.'), 'the nested child did not open in the original main view');
     await openCatalog();
     await eventually(rootVisible, 'the native request did not return to its selected parent conversation');

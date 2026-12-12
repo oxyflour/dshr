@@ -141,11 +141,12 @@ pub use interactive_questions::{
     QuestionAnswer, QuestionClaim, QuestionDecision, QuestionOption, QuestionRequest,
     QuestionResponder, UserQuestion, question_result_is_pending,
 };
+pub use inbox::JobNoticeEvidence;
 pub use interactive_sessions::{
     CompatibilityChildCursor, CompatibilitySnapshot, InteractivePermissionPreset,
     InteractiveSessions, ModelSelectionOutcome, PermissionCommandOutcome, SessionEntry,
     SessionFork, SessionHistory, SessionModel, SessionPermission, SessionReferenceEntry,
-    SessionTitle, SessionToolSubcall,
+    SessionTitle, SessionToolSubcall, SkillInputBatch,
 };
 pub use message_feedback::{DesktopFeedbackWrite, MessageFeedbackResult};
 pub use model::{

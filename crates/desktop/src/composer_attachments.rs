@@ -9,12 +9,10 @@ use std::{
 use dshr_agent_core::{Cancellation, SubmittedContent, SubmittedPrompt, new_id};
 use dshr_plugin_host::UpstreamAttachments;
 use gpui::{
-    ClipboardEntry, Context, Div, EntityInputHandler, Image, ImageFormat, PathPromptOptions,
-    Window, div, prelude::*,
+    ClipboardEntry, Context, EntityInputHandler, Image, ImageFormat, PathPromptOptions, Window,
 };
-use rok_ui::prelude::{Attachment, AttachmentState};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Conversation, composer_references::ComposerText, copy_io_error};
 
@@ -38,26 +36,61 @@ pub(super) struct NativeDraft {
     attachments: Vec<DraftAttachment>,
 }
 
+pub(super) struct InitialSubmission {
+    pub(super) draft: NativeDraft,
+    pub(super) echo: Option<Value>,
+}
+
+impl InitialSubmission {
+    pub(super) fn new(draft: NativeDraft, request_id: String) -> Self {
+        let echo = draft.submission_echo(&request_id, "transcript");
+        Self { draft, echo }
+    }
+
+    pub(super) fn image_name(&self, id: &str) -> Option<&str> {
+        self.draft.image_name(id)
+    }
+}
+
 impl NativeDraft {
-    pub(super) fn preview(&self, mask_credentials: bool) -> String {
+    pub(super) fn submission_echo(&self, request_id: &str, placement: &str) -> Option<Value> {
         let text = self.text.serialized();
-        let text = if mask_credentials {
-            super::credential_display::mask_text(&text)
-        } else {
-            text
-        };
-        let mut preview = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        if let Some((end, _)) = preview.char_indices().nth(180) {
-            preview.truncate(end);
-            preview.push('…');
-        }
-        if !self.attachments.is_empty() {
-            if !preview.is_empty() {
-                preview.push_str(" · ");
+        let attachments: Vec<_> = self.attachments.iter().filter_map(|row| {
+            let DraftState::Ready(staged) = &row.state else { return None; };
+            match &staged.content {
+                SubmittedContent::Image { attachment } => {
+                    let id = attachment["attachmentId"].as_str()?;
+                    let mut image = json!({"name":row.name, "previewUrl":format!("dshr-tool-image:{id}")});
+                    for key in ["width", "height"] {
+                        if let Some(value) = attachment[key].as_u64() {
+                            image[key] = value.into();
+                        }
+                    }
+                    Some(json!({"type":"image", "value":image}))
+                }
+                SubmittedContent::File { attachment } => Some(json!({"type":"file",
+                    "value":{"name":row.name, "bytes":attachment["bytes"]}})),
+                SubmittedContent::Text { .. } => None,
             }
-            preview.push_str(&format!("{} 个附件", self.attachments.len()));
-        }
-        preview
+        }).collect();
+        (!text.trim().is_empty() || !attachments.is_empty()).then(|| {
+            let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+                .ok().and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok());
+            json!({"requestId":request_id, "placement":placement, "text":text,
+                "time":time, "attachments":attachments})
+        })
+    }
+
+    pub(super) fn image_name(&self, id: &str) -> Option<&str> {
+        self.attachments.iter().find_map(|row| {
+            let DraftState::Ready(staged) = &row.state else { return None; };
+            match &staged.content {
+                SubmittedContent::Image { attachment } if attachment["attachmentId"] == id => {
+                    Some(row.name.as_str())
+                }
+                _ => None,
+            }
+        })
     }
 }
 
@@ -212,7 +245,7 @@ impl Source {
 }
 
 impl Conversation {
-    fn composer_scope(&self) -> Option<Scope> {
+    pub(super) fn composer_scope(&self) -> Option<Scope> {
         Some((
             self.workspace.as_ref().ok()?.clone(),
             self.session.as_ref().ok()?.clone(),
@@ -363,8 +396,12 @@ impl Conversation {
         self.attachments.clear_empty(scope);
     }
 
-    fn accepts_attachments(&self) -> bool {
-        !self.closing && !self.loading && !self.choosing_workspace && !self.attachments.choosing
+    pub(super) fn accepts_attachments(&self) -> bool {
+        !self.is_archived()
+            && !self.closing
+            && !self.loading
+            && !self.choosing_workspace
+            && !self.attachments.choosing
     }
 
     pub(super) fn choose_attachments(&mut self, cx: &mut Context<Self>) {
@@ -453,7 +490,7 @@ impl Conversation {
         }
     }
 
-    fn retry_attachment(&mut self, scope: Scope, id: usize, cx: &mut Context<Self>) {
+    pub(super) fn retry_attachment(&mut self, scope: Scope, id: usize, cx: &mut Context<Self>) {
         let Some(row) = self
             .attachments
             .drafts
@@ -469,7 +506,7 @@ impl Conversation {
         self.run_uploads(scope, vec![job], cx);
     }
 
-    fn remove_attachment(&mut self, scope: &Scope, id: usize, cx: &mut Context<Self>) {
+    pub(super) fn remove_attachment(&mut self, scope: &Scope, id: usize, cx: &mut Context<Self>) {
         if let Some(draft) = self.attachments.drafts.get_mut(scope)
             && let Some(index) = draft.attachments.iter().position(|row| row.id == id)
         {
@@ -530,69 +567,56 @@ impl Conversation {
         };
     }
 
-    pub(super) fn attachment_rail(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let scope = self.composer_scope()?;
-        let rows = self.attachments.rows(&scope);
-        if rows.is_empty() {
-            return None;
-        }
-        Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap_2()
-                .p_1()
-                .children(rows.iter().map(|row| {
-                    let weak = cx.weak_entity();
-                    let id = row.id;
-                    let remove_scope = scope.clone();
-                    let attachment =
-                        Attachment::new(id, row.name.clone()).on_remove(move |_, _, cx| {
-                            let _ = weak.update(cx, |this, cx| {
-                                this.remove_attachment(&remove_scope, id, cx)
-                            });
-                        });
-                    match &row.state {
-                        DraftState::Uploading { .. } => attachment
-                            .meta("正在上传")
-                            .state(AttachmentState::Uploading(None)),
-                        DraftState::Failed { message, .. } => {
-                            let weak = cx.weak_entity();
-                            let retry_scope = scope.clone();
-                            attachment
-                                .state(AttachmentState::Failed(message.clone().into()))
-                                .on_retry(move |_, _, cx| {
-                                    let _ = weak.update(cx, |this, cx| {
-                                        this.retry_attachment(retry_scope.clone(), id, cx)
-                                    });
-                                })
-                        }
-                        DraftState::Ready(staged) => {
-                            self.render_ready_attachment(attachment, &staged.content)
-                        }
+    pub(super) fn hosted_attachments(&self) -> (Vec<Value>, serde_json::Map<String, Value>) {
+        let mut uploads = serde_json::Map::new();
+        let attachments = self
+            .draft_rows()
+            .iter()
+            .map(|row| {
+                let (kind, bytes, upload) = match &row.state {
+                    DraftState::Uploading { .. } => ("file", 0, json!({"status":"uploading"})),
+                    DraftState::Failed { message, .. } => {
+                        ("file", 0, json!({"status":"error", "reason":message}))
                     }
-                })),
-        )
+                    DraftState::Ready(staged) => match &staged.content {
+                        SubmittedContent::Image { attachment } => (
+                            "image",
+                            attachment["bytes"].as_u64().unwrap_or_default(),
+                            json!({"status":"ready"}),
+                        ),
+                        SubmittedContent::File { attachment } => (
+                            "file",
+                            attachment["bytes"].as_u64().unwrap_or_default(),
+                            json!({"status":"ready"}),
+                        ),
+                        SubmittedContent::Text { .. } => ("file", 0, json!({"status":"ready"})),
+                    },
+                };
+                let id = row.id.to_string();
+                uploads.insert(id.clone(), upload);
+                json!({"id":id, "kind":kind, "file":{"name":row.name, "size":bytes},
+                "previewUrl": (kind == "image").then(|| format!("dshr-attachment:{id}"))})
+            })
+            .collect();
+        (attachments, uploads)
     }
 
-    fn render_ready_attachment(&self, view: Attachment, content: &SubmittedContent) -> Attachment {
-        match content {
-            SubmittedContent::Image { attachment } => {
-                let Some(path) =
-                    self.data_home.as_ref().ok().and_then(|home| {
-                        thumbnail_path(home, attachment["attachmentId"].as_str()?)
-                    })
-                else {
-                    return view;
-                };
-                view.image(path)
-            }
-            SubmittedContent::File { attachment } => view.meta(file_metadata(
-                attachment["name"].as_str().unwrap_or("文件"),
-                attachment["bytes"].as_u64().unwrap_or_default(),
-            )),
-            SubmittedContent::Text { .. } => view,
-        }
+    pub(super) fn hosted_attachment_image(&self, source: &str) -> Option<PathBuf> {
+        let id = source
+            .strip_prefix("dshr-attachment:")?
+            .parse::<usize>()
+            .ok()?;
+        let row = self.draft_rows().iter().find(|row| row.id == id)?;
+        let DraftState::Ready(staged) = &row.state else {
+            return None;
+        };
+        let SubmittedContent::Image { attachment } = &staged.content else {
+            return None;
+        };
+        thumbnail_path(
+            self.data_home.as_ref().ok()?,
+            attachment["attachmentId"].as_str()?,
+        )
     }
 }
 
@@ -620,7 +644,7 @@ pub(super) fn file_metadata(name: &str, bytes: u64) -> String {
     }
 }
 
-fn thumbnail_path(home: &Path, attachment_id: &str) -> Option<PathBuf> {
+pub(super) fn thumbnail_path(home: &Path, attachment_id: &str) -> Option<PathBuf> {
     let digest = attachment_id.strip_prefix("sha256:")?;
     if digest.len() != 64
         || !digest
@@ -806,6 +830,24 @@ mod tests {
                 .unwrap()
                 .is_file()
         );
+        let mut draft_text = ComposerText::default();
+        draft_text.reconcile("Picker order");
+        let pending = InitialSubmission::new(NativeDraft {
+            text: draft_text,
+            attachments: [("workspace-notes.txt", &parts[0]), ("workspace-image.gif", &parts[1])]
+                .into_iter().enumerate().map(|(id, (name, content))| DraftAttachment {
+                    id,
+                    name: name.to_owned(),
+                    state: DraftState::Ready(StagedAttachment { content: content.clone(), image_budget: None }),
+                }).collect(),
+        }, "native-picker".into());
+        let echo = pending.echo.as_ref().unwrap();
+        assert_eq!(echo["attachments"][0]["value"]["name"], "workspace-notes.txt");
+        assert_eq!(echo["attachments"][0]["value"]["bytes"], 21);
+        let image_id = image["attachmentId"].as_str().unwrap();
+        assert_eq!(echo["attachments"][1]["value"]["previewUrl"], format!("dshr-tool-image:{image_id}"));
+        assert_eq!(pending.image_name(image_id), Some("workspace-image.gif"));
+        assert!(pending.image_name("sha256:unowned").is_none());
         let durable_content = serde_json::to_value(&parts)?;
         let script = root.path().join("model.json");
         fs::write(&script, r#"[{"text":["Native picker accepted."]}]"#)?;

@@ -215,6 +215,7 @@ pub(super) enum HostEvent {
     ForkCreated,
     OpenFork(String),
     ScheduleActive(bool),
+    ScheduleChanged,
     Schedule {
         session_id: String,
         request: crate::compatibility_turns::ScheduleRequest,
@@ -244,6 +245,7 @@ pub(super) enum HostFrame {
     ScheduleActive {
         active: bool,
     },
+    ScheduleChanged,
     Schedule {
         id: String,
         session_id: String,
@@ -1323,7 +1325,9 @@ fn serve(
                     job_commands.track(&id, |reply| {
                         events
                             .children
-                            .submit_job_command(active, command, reply)
+                            .submit_job_command(&active.workspace, &active.id, command, move |result| {
+                                let _ = reply.send(result);
+                            })
                             .is_ok()
                     })
                 } else {
@@ -1688,6 +1692,11 @@ fn serve(
                     .send_blocking(HostEvent::ScheduleActive(active))
                     .is_err()
                 {
+                    break;
+                }
+            }
+            HostFrame::ScheduleChanged => {
+                if ready && updates.send_blocking(HostEvent::ScheduleChanged).is_err() {
                     break;
                 }
             }
@@ -2395,14 +2404,33 @@ mod tests {
             let completion = host.completion();
             drop(host);
             assert!(completion.recv_blocking().is_err());
-            let HostEvent::Closed(result) = updates.recv_blocking().map_err(io::Error::other)?
-            else {
-                return Err(io::Error::other("expected the official Host to close"));
-            };
-            result?;
+            loop {
+                match updates.recv_blocking().map_err(io::Error::other)? {
+                    HostEvent::ScheduleActive(_) | HostEvent::ScheduleChanged => (),
+                    HostEvent::Closed(result) => break result?,
+                    _ => return Err(io::Error::other("expected the official Host to close")),
+                }
+            }
             assert!(!host_scope.exists());
             Ok(())
         }
+    }
+
+    #[test]
+    #[ignore = "uses a hidden Windows GPUI window and the locked official Host"]
+    fn installed_input_menu_geometry_uses_the_native_renderer_without_focus() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let home = root.path().join("desktop");
+        let workspace = root.path().join("workspace");
+        fs::create_dir_all(&workspace)?;
+        fs::write(workspace.join("alpha.txt"), "fixture")?;
+        fs::write(workspace.join("beta.txt"), "fixture")?;
+        let store = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?;
+        store.save_draft(&workspace, "selected")?;
+        let host = FixtureHost::start(&home, Some(ActiveSession { store, workspace: workspace.clone(), id: "selected".into() }))?;
+        let result = crate::conversation::assert_native_input_menu_geometry(host.url.as_str(), &workspace);
+        host.close()?;
+        result
     }
 
     #[test]
@@ -2497,6 +2525,84 @@ mod tests {
             );
         }
         fixture.close()
+    }
+
+    #[test]
+    #[ignore = "uses the locked Cordis Host and needs loopback access"]
+    fn installed_cordis_inventory_uses_the_original_read_only_endpoint() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let fixture = FixtureHost::start(root.path(), None)?;
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        let value = runtime.block_on(crate::conversation::hosted_cordis_inventory(&fixture.url, "fixture"))?;
+        assert_eq!(value["ok"], true, "original Cordis inventory: {value}");
+        assert_eq!(value["value"], json!([]));
+        fixture.close()
+    }
+
+    #[test]
+    #[ignore = "uses the locked original Schedule Host"]
+    fn installed_schedule_catalog_deletes_only_the_involved_session_task() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let storage = root.path().join("official-desktop/storages");
+        fs::create_dir_all(&storage)?;
+        let task = |id, session| json!({
+            "record":{"id":id, "kind":"after", "title":"Schedule test", "prompt":"Local fixture schedule prompt", "afterSeconds":15,
+                "scheduledAt":"2099-01-01T00:00:00.000Z"},
+            "involvedSessionIds":[session], "status":"active", "target":{"kind":"session","sessionId":session},
+            "createdAt":"2026-01-01T00:00:00.000Z", "updatedAt":"2026-01-01T00:00:00.000Z",
+        });
+        let store = json!({"unit":{"name":"schedule","version":2}, "global":null, "tables":{"tasks":{
+            "schedule-owned":task("schedule-owned", "own"), "schedule-foreign":task("schedule-foreign", "foreign"),
+        }}});
+        fs::write(storage.join("schedule.json"), serde_json::to_vec(&store)?)?;
+        if env::var_os("DSHR_TEST_CHROME").is_some() {
+            prepare_session_browser(root.path())?;
+            let workspace = root.path().join("workspace");
+            fs::create_dir(&workspace)?;
+            let data = root.path().join("sessions");
+            drop(V4SessionWriter::create(
+                &data,
+                Encoding::Zstandard,
+                &json!({"type":"session", "version":4, "id":"own", "cwd":workspace, "createdAt":1,
+                    "isSeeded":false, "delegationDepth":0}),
+                &[
+                    json!({"seq":0, "time":1, "type":"turn/start", "data":{"turn":1}}),
+                    json!({"seq":1, "time":2, "type":"turn/end", "data":{"turn":1, "reason":{"kind":"completed"}}}),
+                ],
+            )?);
+            let sessions = InteractiveSessions::open(&data)?;
+            sessions.set_permission(&workspace, "own", "read-only")?;
+            let detail = FixtureHost::start_page(
+                root.path(),
+                Some(ActiveSession {
+                    store: sessions,
+                    workspace,
+                    id: "own".into(),
+                }),
+                PluginsPage::Session,
+            )?;
+            detail.exercise_with_endpoint("schedule-task-detail", Some("own"), root.path().to_str())?;
+            detail.close()?;
+        }
+        let host = FixtureHost::start_page(root.path(), None, PluginsPage::Schedules)?;
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        let call = |deletion| runtime.block_on(crate::conversation::hosted_schedule_rpc(&host.url, deletion));
+        let catalog = call(None)?;
+        assert_eq!(catalog["ok"], true, "{catalog}");
+        assert_eq!(catalog["value"].as_array().unwrap().len(), 2);
+        assert_eq!(call(Some(("own", "schedule-foreign")))?["ok"], false);
+        let deleted = call(Some(("own", "schedule-owned")))?;
+        assert_eq!(deleted["ok"], true, "{deleted}");
+        assert_eq!(deleted["value"]["deleted"], true);
+        let remaining = call(None)?;
+        assert_eq!(remaining["value"].as_array().unwrap().len(), 1);
+        assert_eq!(remaining["value"][0]["id"], "schedule-foreign");
+        let mut event = wait_for_update(&host.updates)?;
+        if matches!(event, HostEvent::ScheduleActive(true)) {
+            event = wait_for_update(&host.updates)?;
+        }
+        assert!(matches!(event, HostEvent::ScheduleChanged));
+        host.close()
     }
 
     #[test]
@@ -2679,6 +2785,9 @@ mod tests {
         let coordinates =
             json!({"workspace":workspace,"seq":delivery["seq"],"path":path}).to_string();
         fixture.exercise_with_endpoint("present-deliverables", Some(id), Some(&coordinates))?;
+        crate::conversation::assert_file_menu_transfer(
+            &fixture.url, id, path, b"first report line\nsecond report line\n", home,
+        )?;
         fixture.close()
     }
 
@@ -2961,6 +3070,7 @@ mod tests {
         fixture.close()?;
         let reopened = FixtureHost::start(&home, Some(selected()))?;
         reopened.exercise_with_endpoint("workspace-review", Some(id), Some(&coordinates(true)))?;
+        crate::conversation::assert_workspace_review_host(&reopened.url, id, review["seq"].as_u64().unwrap())?;
         reopened.close()
     }
 
@@ -3920,6 +4030,12 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 }),
             )?;
             fixture.exercise("subagent-tree", Some("selected"))?;
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+            let projections = runtime.block_on(crate::conversation::read_subagent_projections(&fixture.url, "selected"))?;
+            assert_eq!(projections["one-shot"]["values"]["subagentCatalog"][0]["id"], "nested");
+            assert!(projections.get("nested").is_some());
+            assert!(projections.get("sibling").is_none());
+            assert!(projections.get("outside").is_none());
             let mirror = SessionPersistence::new(
                 &fixture.files.path().join("host-sessions"),
                 Encoding::Zstandard,
@@ -5744,6 +5860,12 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                     .to_string()
                     .contains("Use the fixture guide")
             );
+            let submitted = events.iter().find(|event| {
+                event["type"] == "user/message" && event["data"]["source"]["kind"] == "user"
+            }).expect("submitted prompt");
+            let history = store.history(&workspace, id)?;
+            assert_eq!(history.skill_names_by_message.len(), 1);
+            assert_eq!(history.skill_names_by_message[&submitted["seq"].as_u64().unwrap()], ["desk-guide"]);
             let result: Vec<_> = events
                 .iter()
                 .filter(|event| event["type"] == "tool/result")
@@ -7541,10 +7663,11 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             )
         };
         let mut committed = Vec::new();
-        for (prompt, retry_count, cancel_wait) in [
-            ("Recover after two failures.", 2, false),
-            ("Cancel during the retry delay.", 1, true),
-            ("Retain the terminal error after retry.", 1, false),
+        for (prompt, retry_count, cancel_wait, terminal_status) in [
+            ("Recover after two failures.", 2, false, None),
+            ("Cancel during the retry delay.", 1, true, None),
+            ("Retain the terminal error after retry.", 1, false, Some("400 Bad Request")),
+            ("Retain the provider quota error.", 0, false, Some("402 Payment Required")),
         ] {
             let cancel = Cancellation::with_timeout(Duration::from_secs(18))?;
             let outcome = thread::scope(|scope| -> io::Result<_> {
@@ -7563,11 +7686,13 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                         return Ok(());
                     }
                     let (socket, body) = managed_model_request(&listener)?;
-                    assert_eq!(Some(body), original);
-                    if retry_count == 2 {
-                        write_managed_fixture(socket, MANAGED_MODEL_REPLY)
+                    if let Some(original) = original {
+                        assert_eq!(body, original);
+                    }
+                    if let Some(status) = terminal_status {
+                        send_error(socket, status)
                     } else {
-                        send_error(socket, "400 Bad Request")
+                        write_managed_fixture(socket, MANAGED_MODEL_REPLY)
                     }
                 });
                 let outcome = run_interactive_turn(
@@ -7604,10 +7729,11 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             })?;
             if cancel_wait {
                 assert_eq!(outcome?, TurnOutcome::Aborted);
-            } else if retry_count == 2 {
-                assert_eq!(outcome?, TurnOutcome::Completed);
+            } else if let Some(status) = terminal_status {
+                let code = status.split_once(' ').unwrap().0;
+                assert!(outcome.unwrap_err().to_string().contains(&format!("HTTP {code}")));
             } else {
-                assert!(outcome.unwrap_err().to_string().contains("HTTP 400"));
+                assert_eq!(outcome?, TurnOutcome::Completed);
             }
         }
         let reopened = InteractiveSessions::open(&data)?.history(&workspace, session)?;
@@ -8972,7 +9098,71 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 .join("manual-switch-must-not-write.txt")
                 .exists()
         );
-        eprintln!("manual-session logs verified; close the isolated desktop");
+        let failure_prompt = "Check recovery after switching sessions.";
+        eprintln!("manual-session stop verified; send {failure_prompt} in the first session");
+        let send_failure = |mut socket: TcpStream, body: Value| -> io::Result<()> {
+            let messages = body["messages"].to_string();
+            assert!(messages.contains(failure_prompt));
+            assert!(!messages.contains("Start the second manual session."));
+            let error = r#"{"error":{"message":"isolated continuation fixture failure"}}"#;
+            write!(
+                socket,
+                "HTTP/1.1 503 Service Unavailable\r\nContent-Length: {}\r\nContent-Type: application/json\r\nRetry-After: 1\r\nConnection: close\r\n\r\n{error}",
+                error.len()
+            )
+        };
+        let (socket, body) = request()?;
+        send_failure(socket, body)?;
+        let deadline = Instant::now() + Duration::from_secs(100);
+        while store.history(&first_workspace, first)?.retryable_failure.is_none() {
+            if Instant::now() >= deadline || desktop.0.try_wait()?.is_some() {
+                return Err(io::Error::other("the first turn did not reach a retryable failure"));
+            }
+            match authenticated_fixture_request_with_timeout(
+                &listener,
+                "/desktop-settings/v1/messages",
+                "x-api-key",
+                "synthetic-desktop-settings-fixture",
+                Duration::from_millis(250),
+            ) {
+                Ok((socket, body)) => send_failure(socket, body)?,
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+                Err(error) => return Err(error),
+            }
+        }
+        eprintln!("retryable failure committed; switch to the second session and back, then continue generation in the first session");
+        let (socket, body) = request()?;
+        let messages = body["messages"].to_string();
+        assert_eq!(messages.matches(failure_prompt).count(), 1);
+        assert!(!messages.contains("Start the second manual session."));
+        write_managed_fixture(
+            socket,
+            &MANAGED_MODEL_REPLY.replace(
+                "Managed connection confirmed.",
+                "The original session continued after failure.",
+            ),
+        )?;
+        let deadline = Instant::now() + Duration::from_secs(12);
+        loop {
+            let first_log = store.committed_log(&first_workspace, first)?;
+            if first_log.events().last().is_some_and(|event| {
+                event["type"] == "turn/end" && event["data"]["reason"]["kind"] == "completed"
+            }) {
+                assert!(first_log.events().iter().any(|event| {
+                    event["type"] == "user/message" && event["data"]["source"]["kind"] == "retry"
+                }));
+                assert_eq!(
+                    store.committed_log(&second_workspace, second)?.events(),
+                    second_log.events()
+                );
+                break;
+            }
+            if Instant::now() >= deadline {
+                return Err(io::Error::other("the continued first turn did not complete"));
+            }
+            thread::sleep(Duration::from_millis(40));
+        }
+        eprintln!("manual-session stop and continuation verified; close the isolated desktop");
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
             if let Some(exit) = desktop.0.try_wait()? {
@@ -9419,9 +9609,20 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             .filter(|event| {
                 event["type"] == "user/message" && event["data"]["source"]["kind"] == "tool-jobs"
             })
-            .count();
-        assert_eq!(notices, 3);
+            .map(|event| event["seq"].as_u64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(notices.len(), 3);
         let history = store.history(&workspace, owner)?;
+        assert_eq!(history.job_notices.len(), notices.len());
+        for (seq, expected_target) in notices.iter().zip(["nextTurn", "nextStep", "nextTurn"]) {
+            let evidence = serde_json::to_value(&history.job_notices[seq])?;
+            assert_eq!(evidence[expected_target]["contains"], true);
+        }
+        let quiet_history = store.history(&workspace, quiet)?;
+        assert_eq!(quiet_history.job_notices.len(), 1);
+        let quiet_evidence = serde_json::to_value(quiet_history.job_notices.values().next().unwrap())?;
+        assert_eq!(quiet_evidence["nextStep"]["contains"], true);
+        assert_eq!(quiet_evidence["nextTurn"]["contains"], false);
         assert!(history.surface.iter().any(|event| {
             event["data"]["message"]["content"]
                 .to_string()
@@ -11974,7 +12175,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
     fn installed_message_feedback_uses_the_rust_session_and_reopens() -> io::Result<()> {
         let root = private_ptc_fixture()?;
         let home = root.path().join("desktop");
-        prepare_feedback_browser(&home)?;
+        prepare_session_browser(&home)?;
         let workspace = root.path().join("workspace");
         let data = home.join("sessions");
         let script = root.path().join("message-feedback.json");
@@ -12205,13 +12406,13 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         Ok(())
     }
 
-    fn prepare_feedback_browser(home: &Path) -> io::Result<()> {
+    fn prepare_session_browser(home: &Path) -> io::Result<()> {
         if env::var_os("DSHR_TEST_CHROME").is_some() {
             let settings = FixtureHost::start_page(home, None, PluginsPage::Settings)?;
             settings.exercise_with_endpoint(
                 "provider-configure",
                 None,
-                Some("http://127.0.0.1:1/feedback-test"),
+                Some("http://127.0.0.1:1/session-browser-test"),
             )?;
             settings.close()?;
         }
@@ -12225,7 +12426,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
 
         let root = private_ptc_fixture()?;
         let home = root.path().join("desktop");
-        prepare_feedback_browser(&home)?;
+        prepare_session_browser(&home)?;
         let workspace = root.path().join("workspace");
         fs::create_dir(&workspace)?;
         let store = InteractiveSessions::open(&home.join("sessions"))?;
@@ -13834,14 +14035,25 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let endpoint = format!("http://{}/desktop-settings", listener.local_addr()?);
         let settings = FixtureHost::start(&home, None)?;
         settings.exercise_with_endpoint("provider-configure", None, Some(&endpoint))?;
+        const WAIT_SECONDS: u64 = 65;
+        let timed = settings.exercise_output(
+            "timed-question-preset-patch",
+            None,
+            Some(&WAIT_SECONDS.to_string()),
+        )?;
         settings.close()?;
+        let profile = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
+        fs::OpenOptions::new()
+            .append(true)
+            .open(profile)?
+            .write_all(&timed)?;
         crate::delegation_preferences::prepare_catalog(&home, &Cancellation::default())?;
         let catalog = home.join(crate::delegation_preferences::FILE);
-        let mut snapshot: Value = serde_json::from_slice(&fs::read(&catalog)?)?;
-        const WAIT_SECONDS: u64 = 65;
-        snapshot["presets"]["standard"]["questions"] =
-            json!({"mode":"timed","timeout":WAIT_SECONDS});
-        fs::write(catalog, serde_json::to_vec(&snapshot)?)?;
+        let snapshot: Value = serde_json::from_slice(&fs::read(&catalog)?)?;
+        assert_eq!(
+            snapshot["presets"]["standard"]["questions"],
+            json!({"mode":"timed","timeout":WAIT_SECONDS})
+        );
         let store = InteractiveSessions::open(&home.join("sessions"))?;
         let owner = "question-owner";
         let neighbor = "question-neighbor";
@@ -14050,17 +14262,11 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             assert_eq!(system.contains("You are in plan mode"), planning);
             Ok((socket, body))
         };
-        let feedback = "切回后的修改意见";
         let original = "排队原稿";
         let edited = "切回后编辑的队列消息";
-        let first = "plan-nav-original";
-        let revised = "plan-nav-revised";
-        let reply_with_plan = |socket, call, plan| {
-            write_managed_fixture(
-                socket,
-                &managed_tool_calls(&[(call, "exit_plan_mode", json!({ "plan": plan }))]),
-            )
-        };
+        let plan = "plan-nav-original";
+        let question = "plan-nav-question";
+        let answer = "切回原会话后的答复";
         let (socket, body) = request(true)?;
         assert!(body["tools"].to_string().contains("exit_plan_mode"));
         assert!(
@@ -14068,47 +14274,59 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 .to_string()
                 .contains("Prepare the navigation review.")
         );
-        reply_with_plan(
+        write_managed_fixture(
             socket,
-            first,
-            "# Navigation review\nRetain the original feedback.",
+            &managed_tool_calls(&[(
+                plan,
+                "exit_plan_mode",
+                json!({"plan": "# Navigation review\nRetain the original plan."}),
+            )]),
         )?;
         eprintln!(
-            "enter feedback {feedback} and queue {original}; verify the pending row action icons are disabled; switch away and back, then continue planning"
-        );
-
-        let (socket, body) = request(true)?;
-        assert!(
-            fixture_tool_result(&body, first)
-                .to_string()
-                .contains(feedback)
-        );
-        assert!(!body["messages"].to_string().contains(edited));
-        let queued = store.history(&workspace, owner)?.queued_turns;
-        assert_eq!(queued.len(), 1);
-        assert_eq!(queued[0]["content"][0]["text"], original);
-        reply_with_plan(
-            socket,
-            revised,
-            "# Revised navigation review\nRetain the accepted feedback.",
-        )?;
-        eprintln!(
-            "same-call feedback verified; edit the now-committed row to {edited}, switch away and back, then save; verify the editor stays open until approving the revised synthetic plan"
+            "queue {original}; verify the pending row is disabled; switch to the neighbor and back, then approve the original plan"
         );
 
         let (socket, body) = request(false)?;
         assert!(
-            fixture_tool_result(&body, revised)
+            fixture_tool_result(&body, plan)
                 .to_string()
                 .contains("Plan approved")
         );
+        assert!(!body["messages"].to_string().contains(original));
+        let queued = store.history(&workspace, owner)?.queued_turns;
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0]["content"][0]["text"], original);
+        let queue_id = queued[0]["id"].clone();
+        assert!(queue_id.is_string());
+        write_managed_fixture(
+            socket,
+            &managed_tool_calls(&[(
+                question,
+                "ask_user_question",
+                json!({"questions": [{"id": "note", "question": "Verify the owning session."}]}),
+            )]),
+        )?;
+        eprintln!(
+            "original approval verified; draft {answer}, switch to the neighbor and back, verify the restored draft, save the committed row as {edited}, switch again before the edit is acknowledged, then submit the restored answer"
+        );
+
+        let (socket, body) = request(false)?;
+        assert!(
+            fixture_tool_result(&body, question)
+                .to_string()
+                .contains(answer)
+        );
         let messages = body["messages"].to_string();
         assert!(!messages.contains(original) && !messages.contains(edited));
+        let queued = store.history(&workspace, owner)?.queued_turns;
+        assert_eq!(queued.len(), 1);
+        assert_eq!(queued[0]["id"], queue_id);
+        assert_eq!(queued[0]["content"][0]["text"], edited);
         write_managed_fixture(
             socket,
             &MANAGED_MODEL_REPLY.replace(
                 "Managed connection confirmed.",
-                "The navigation review was approved.",
+                "The navigation question was answered.",
             ),
         )?;
 
@@ -15376,9 +15594,22 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         })?;
         let history = store.history(&workspace, id)?;
         assert_eq!(history.command_results.len(), 4);
+        let result = history.command_results.last().unwrap();
+        assert_eq!(result["data"]["name"], "compact");
+        let events = store.compaction_command_events(&workspace, id, &result["data"])?;
+        assert_eq!(events.as_slice(), result["compactionEvents"].as_array().unwrap());
+        let [summary, checkpoint] = events.as_slice() else {
+            panic!("expected the command's summary and checkpoint: {events:?}");
+        };
+        assert_eq!(summary["type"], "compaction/summary");
+        assert_eq!(summary["seq"], result["data"]["sourceEventSeq"]);
         assert_eq!(
-            history.command_results.last().unwrap()["data"]["name"],
-            "compact"
+            summary["data"]["summary"][0]["text"],
+            "Managed connection confirmed."
+        );
+        assert_eq!(
+            checkpoint["data"]["source"]["sourceCommandId"],
+            result["data"]["commandId"]
         );
         assert!(
             history
@@ -15504,7 +15735,13 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             "goal.png"
         );
         assert_eq!(messages[2]["data"]["source"]["kind"], "goal");
-        assert_eq!(store.history(&workspace, id)?.command_results.len(), 11);
+        let history = store.history(&workspace, id)?;
+        assert_eq!(history.goal_command_runs.len(), 11);
+        assert_eq!(history.command_results.len(), 11);
+        for (run, done) in history.goal_command_runs.iter().zip(&history.command_results) {
+            assert_eq!(run["data"]["commandId"], done["data"]["commandId"]);
+            assert!(run["seq"].as_u64().unwrap() < done["seq"].as_u64().unwrap());
+        }
         assert_eq!(
             store
                 .goal(&workspace, id, &GoalActivation::default())?

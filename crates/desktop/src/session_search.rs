@@ -29,7 +29,7 @@ gpui::actions!(dshr_session_search, [SearchSessions, CloseSessionSearch]);
 
 pub(super) fn bind_keys(app: &mut App) {
     app.bind_keys([
-        KeyBinding::new("secondary-k", SearchSessions, Some("DshrConversation")),
+        KeyBinding::new("secondary-k", SearchSessions, Some("DshrConversation && !HostedShortcuts")),
         KeyBinding::new(
             "escape",
             CloseSessionSearch,
@@ -268,7 +268,38 @@ fn query_messages(
 }
 
 impl Conversation {
+    pub(super) fn workspace_content_search(
+        &self,
+        query: &str,
+        cancel: Cancellation,
+        cx: &Context<Self>,
+    ) -> gpui::Task<io::Result<serde_json::Value>> {
+        let query = sanitize_query(query).trim().to_owned();
+        let home = self
+            .data_home
+            .as_ref()
+            .map_err(super::copy_io_error)
+            .cloned();
+        let allowed = self.sessions.iter().map(|entry| entry.id.clone()).collect();
+        let worker = self.session_search.worker.clone();
+        cx.background_executor().spawn(async move {
+            let mut slot = worker.lock().await;
+            let page = content_search(&mut slot, &home?, &query, &allowed, &cancel)?;
+            let items: Vec<_> = page
+                .matches
+                .into_iter()
+                .map(|(id, text)| json!({"sessionId":id, "snippet":text}))
+                .collect();
+            Ok(json!({"items":items, "hasMore":page.has_more}))
+        })
+    }
+
     pub(super) fn open_session_search(&mut self, cx: &mut Context<Self>) {
+        self.reveal_left_sidebar(cx);
+        if self.react_workspace.request_search() {
+            self.close_session_search(cx);
+            return;
+        }
         if let Some(panel) = &mut self.session_search.open {
             panel.focus = true;
             cx.notify();

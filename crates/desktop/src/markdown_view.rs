@@ -9,17 +9,21 @@ use std::{
 
 use dshr_plugin_host::{CodeDiffKind, CodeDiffRow, code_diff_lines};
 use gpui::{
-    AnyElement, App, ClipboardItem, Div, FontStyle, FontWeight, HighlightStyle, InteractiveText,
-    IntoElement, StrikethroughStyle, StyledText, TextAlign, UnderlineStyle, div, prelude::*, px,
+    AnyElement, App, ClickEvent, ClipboardItem, Div, Entity, FontStyle, FontWeight, HighlightStyle,
+    IntoElement, MouseButton, StrikethroughStyle, StyledText, TextAlign, UnderlineStyle, div,
+    prelude::*, px,
 };
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag};
 use rok_ui::prelude::{ActiveTheme, Button, ThemeColors};
+use serde::{Deserialize, Serialize};
 
 use crate::file_preview::FilePreview;
 
 use super::{
+    Conversation,
     code_highlights::{self, CodeContent, CodeHighlights},
     markdown_images::MarkdownImage,
+    message_quotes::SelectionSurface,
     session_plugins::SessionResourceTarget,
 };
 
@@ -29,6 +33,23 @@ pub(super) struct Markdown {
     code_wrap: RefCell<Vec<Arc<AtomicBool>>>,
     image_epoch: OnceCell<u64>,
 }
+
+#[derive(Serialize)]
+pub(super) struct Fence {
+    lang: String,
+    code: String,
+    meta: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub(super) enum FenceBodyKind {
+    Code { diff: bool, wrapped: bool },
+    Math,
+}
+
+pub(super) type FenceBody<'a> = dyn Fn(FenceBodyKind) -> AnyElement + 'a;
+pub(super) type FenceRenderer<'a> = dyn Fn(usize, &FenceBody<'_>) -> Option<AnyElement> + 'a;
 
 impl Markdown {
     pub(super) fn clear(&mut self) {
@@ -42,7 +63,7 @@ impl Markdown {
         font_size: f32,
         cx: &App,
     ) -> AnyElement {
-        self.render_with_files(source, index, font_size, None, false, cx)
+        self.render_with_files(source, index, font_size, None, false, None, cx)
     }
 
     pub(super) fn render_with_files(
@@ -52,32 +73,55 @@ impl Markdown {
         font_size: f32,
         files: Option<SessionResourceTarget>,
         streaming: bool,
+        select: Option<&Entity<Conversation>>,
+        cx: &App,
+    ) -> AnyElement {
+        self.render_with_fences(source, index, font_size, files, streaming, select, None, cx)
+    }
+
+    pub(super) fn render_with_fences(
+        &self,
+        source: &str,
+        index: usize,
+        font_size: f32,
+        files: Option<SessionResourceTarget>,
+        streaming: bool,
+        select: Option<&Entity<Conversation>>,
+        fences: Option<&FenceRenderer<'_>>,
         cx: &App,
     ) -> AnyElement {
         static NEXT_IMAGE_EPOCH: AtomicU64 = AtomicU64::new(1);
         let nodes = self.nodes(source);
+        let image_epoch = *self.image_epoch.get_or_init(|| NEXT_IMAGE_EPOCH.fetch_add(1, Ordering::Relaxed));
+        let selection = select.filter(|_| !streaming).and_then(|owner| SelectionSurface::new(owner, image_epoch, cx));
         let mut renderer = Renderer {
             colors: &cx.theme().colors,
             code_highlights: cx.try_global::<CodeHighlights>(),
             dark: cx.theme().mode.is_dark(),
             code_wrap: &self.code_wrap,
             next_code: 0,
+            next_fence: 0,
+            fences,
             font_size,
             next_id: 0,
             files,
             streaming,
-            image_epoch: *self
-                .image_epoch
-                .get_or_init(|| NEXT_IMAGE_EPOCH.fetch_add(1, Ordering::Relaxed)),
+            image_epoch,
+            selection: selection.clone(),
+            cx,
         };
-        div()
+        let markdown = div()
             .id(("markdown", index))
             .w_full()
             .min_w_0()
             .text_size(px(font_size))
             .line_height(px(font_size * (22. / 14.)))
-            .child(renderer.blocks(nodes))
-            .into_any_element()
+            .child(renderer.blocks(nodes));
+        if let Some(selection) = selection {
+            selection.attach(markdown).into_any_element()
+        } else {
+            markdown.into_any_element()
+        }
     }
 
     fn nodes(&self, source: &str) -> &[Node] {
@@ -88,6 +132,40 @@ impl Markdown {
 enum Node {
     Group(Tag<'static>, Vec<Node>),
     Leaf(Event<'static>),
+}
+
+fn fence_info(info: &str) -> (&str, Option<&str>) {
+    let (lang, meta) = info.split_once(char::is_whitespace).unwrap_or((info, ""));
+    let meta = meta.trim();
+    (lang, (!meta.is_empty()).then_some(meta))
+}
+
+pub(super) fn fenced_code(source: &str) -> Vec<Fence> {
+    fn collect(nodes: &[Node], fences: &mut Vec<Fence>) {
+        for node in nodes {
+            match node {
+                Node::Group(Tag::CodeBlock(CodeBlockKind::Fenced(info)), children) => {
+                    let (lang, meta) = fence_info(info);
+                    let mut code = code_text(children);
+                    if code.ends_with('\n') {
+                        code.pop();
+                    }
+                    fences.push(Fence { lang: lang.to_lowercase(), code, meta: meta.map(str::to_owned) });
+                }
+                Node::Group(Tag::BlockQuote(_) | Tag::List(_) | Tag::Item, children) => {
+                    collect(children, fences);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    if !source.contains("```") && !source.contains("~~~") {
+        return Vec::new();
+    }
+    let mut fences = Vec::new();
+    collect(&parse(source), &mut fences);
+    fences
 }
 
 fn parse(source: &str) -> Vec<Node> {
@@ -126,11 +204,15 @@ struct Renderer<'a> {
     dark: bool,
     code_wrap: &'a RefCell<Vec<Arc<AtomicBool>>>,
     next_code: usize,
+    next_fence: usize,
+    fences: Option<&'a FenceRenderer<'a>>,
     font_size: f32,
     next_id: usize,
     files: Option<SessionResourceTarget>,
     streaming: bool,
     image_epoch: u64,
+    selection: Option<SelectionSurface>,
+    cx: &'a App,
 }
 
 impl Renderer<'_> {
@@ -204,10 +286,13 @@ impl Renderer<'_> {
                 .text_color(self.colors.muted_foreground)
                 .child(self.blocks(children)),
             Tag::List(start) => self.list(*start, children),
-            Tag::CodeBlock(CodeBlockKind::Fenced(info))
-                if !self.streaming && info.split_whitespace().next() == Some("math") =>
-            {
-                if let Some(formula) = self.display_formula(&code_text(children)) {
+            Tag::CodeBlock(CodeBlockKind::Fenced(info)) => {
+                if let Some(fence) = self.render_fence(info, children) {
+                    return Some(fence);
+                }
+                if !self.streaming && fence_info(info).0 == "math"
+                    && let Some(formula) = self.display_formula(&code_text(children))
+                {
                     return Some(formula);
                 }
                 self.code(&CodeBlockKind::Fenced(info.clone()), children)
@@ -220,13 +305,18 @@ impl Renderer<'_> {
     }
 
     fn display_formula(&mut self, tex: &str) -> Option<AnyElement> {
+        let id = self.id("display-math");
+        self.formula(tex, id)
+    }
+
+    fn formula(&self, tex: &str, id: (&'static str, usize)) -> Option<AnyElement> {
         let cached = self.code_highlights?.math(tex, true)?;
         let CodeContent::Math(formula, _) = cached.as_ref() else {
             return None;
         };
         Some(
             div()
-                .id(self.id("display-math"))
+                .id(id)
                 .w_full()
                 .min_w_0()
                 .overflow_x_scroll()
@@ -238,6 +328,24 @@ impl Renderer<'_> {
                 ))))
                 .into_any_element(),
         )
+    }
+
+    fn render_fence(&mut self, info: &str, nodes: &[Node]) -> Option<AnyElement> {
+        let fences = self.fences?;
+        let index = self.next_fence;
+        self.next_fence += 1;
+        let lang = fence_info(info).0;
+        let source = code_text(nodes);
+        let body = |kind| match kind {
+            FenceBodyKind::Code { diff, wrapped } => self.code_body(
+                source.strip_suffix('\n').unwrap_or(&source),
+                if diff { "diff" } else { lang },
+                wrapped,
+            ),
+            FenceBodyKind::Math => self.formula(&source, ("hosted-fence-math", index))
+                .unwrap_or_else(|| self.code_body(&source, "", true)),
+        };
+        fences(index, &body)
     }
 
     fn list(&mut self, start: Option<u64>, items: &[Node]) -> Div {
@@ -276,9 +384,6 @@ impl Renderer<'_> {
             CodeBlockKind::Fenced(info) => info.split_whitespace().next().unwrap_or_default(),
             CodeBlockKind::Indented => "",
         };
-        let content = self
-            .code_highlights
-            .and_then(|cache| cache.request(&source, language));
         let wrap = {
             let mut blocks = self.code_wrap.borrow_mut();
             if self.next_code == blocks.len() {
@@ -289,22 +394,7 @@ impl Renderer<'_> {
             state
         };
         let wrapped = wrap.load(Ordering::Relaxed);
-        let body = match content.as_deref() {
-            Some(CodeContent::Diff(rows)) => {
-                self.diff_code(&source, rows, wrapped).into_any_element()
-            }
-            content => {
-                let highlights = match content {
-                    Some(CodeContent::Syntax(spans)) => code_highlights::styles(spans, self.dark),
-                    _ => Vec::new(),
-                };
-                div()
-                    .px_3()
-                    .when(!wrapped, |code| code.whitespace_nowrap())
-                    .child(StyledText::new(source).with_highlights(highlights))
-                    .into_any_element()
-            }
-        };
+        let body = self.code_body(&source, language, wrapped);
         div()
             .flex()
             .flex_col()
@@ -376,6 +466,21 @@ impl Renderer<'_> {
             )
     }
 
+    fn code_body(&self, source: &str, language: &str, wrapped: bool) -> AnyElement {
+        let content = self.code_highlights.and_then(|cache| cache.request(source, language));
+        if let Some(CodeContent::Diff(rows)) = content.as_deref() {
+            return self.diff_code(source, rows, wrapped).into_any_element();
+        }
+        let highlights = match content.as_deref() {
+            Some(CodeContent::Syntax(spans)) => code_highlights::styles(spans, self.dark),
+            _ => Vec::new(),
+        };
+        div().px_3()
+            .when(!wrapped, |code| code.whitespace_nowrap())
+            .child(self.styled(source.to_owned(), highlights))
+            .into_any_element()
+    }
+
     fn diff_code(&self, source: &str, rows: &[CodeDiffRow], wrapped: bool) -> Div {
         use gpui::rgb;
 
@@ -434,7 +539,7 @@ impl Renderer<'_> {
                             .min_w_0()
                             .when(!wrapped, |body| body.whitespace_nowrap())
                             .child(
-                                StyledText::new(row.body(line).to_owned()).with_highlights(
+                                self.styled(row.body(line).to_owned(),
                                     code_highlights::styles(&row.spans, self.dark),
                                 ),
                             ),
@@ -644,17 +749,51 @@ impl Renderer<'_> {
         styles: Vec<(Range<usize>, HighlightStyle)>,
         links: Vec<(Range<usize>, LinkDestination)>,
     ) -> AnyElement {
-        let text = StyledText::new(text).with_highlights(styles);
+        let text = self.styled(text, styles);
+        let layout = text.layout().clone();
         if links.is_empty() {
             return text.into_any_element();
         }
-        let (ranges, destinations): (Vec<_>, Vec<_>) = links.into_iter().unzip();
+        let file_links = links.iter().filter_map(|(range, destination)| match destination {
+            LinkDestination::File(file) => Some((range.clone(), file.clone())),
+            LinkDestination::External(_) => None,
+        }).collect::<Vec<_>>();
         let files = self.files.clone();
-        InteractiveText::new(self.id("markdown-links"), text)
-            .on_click(ranges, move |index, _, cx| {
-                destinations[index].open(files.as_ref(), cx)
-            })
-            .into_any_element()
+        let selection = self.selection.clone();
+        let click_layout = layout.clone();
+        let interactive = div().id(self.id("markdown-links")).min_w_0().cursor_pointer()
+            .on_click(move |event, _, cx| {
+                if event.standard_click()
+                    && let ClickEvent::Mouse(event) = event
+                    && !selection.as_ref().is_some_and(|selection| selection.suppress_link(cx))
+                    && let (Ok(down), Ok(up)) = (click_layout.index_for_position(event.down.position),
+                        click_layout.index_for_position(event.up.position))
+                    && let Some((_, destination)) = links.iter().find(|(range, _)| range.contains(&down) && range.contains(&up))
+                {
+                    destination.open(files.as_ref(), cx);
+                }
+            }).child(text);
+        match self.files.clone() {
+            Some(files) if !file_links.is_empty() => interactive
+                .on_mouse_down(MouseButton::Right, move |event, _, cx| {
+                    if let Ok(index) = layout.index_for_position(event.position)
+                        && let Some((_, file)) = file_links.iter().find(|(range, _)| range.contains(&index))
+                    {
+                        files.file_menu(file.clone(), event.position, cx);
+                        cx.stop_propagation();
+                    }
+                })
+                .into_any_element(),
+            _ => interactive.into_any_element(),
+        }
+    }
+
+    fn styled(&self, text: String, highlights: Vec<(Range<usize>, HighlightStyle)>) -> StyledText {
+        if let Some(selection) = &self.selection {
+            selection.styled(text, highlights, 1, self.cx)
+        } else {
+            StyledText::new(text).with_highlights(highlights)
+        }
     }
 }
 

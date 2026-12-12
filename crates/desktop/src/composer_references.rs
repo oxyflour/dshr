@@ -1,18 +1,25 @@
-use std::ops::Range;
+use std::{
+    ops::Range,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, EntityInputHandler, Pixels, TransformationMatrix, Window,
-    canvas, div, fill, point, prelude::*, px, size,
+    AnyElement, App, AvailableSpace, Bounds, ClipboardItem, ContentMask, Context,
+    EntityInputHandler, Pixels, TextRun, Window, canvas, div, point, prelude::*, px, size,
 };
-use rok_ui::prelude::{ActiveTheme, IconName, Textarea};
+use rok_ui::prelude::{ActiveTheme, Icon, IconName, Textarea};
+use serde_json::{Value, json};
 
 use crate::file_preview::FilePreview;
 
 use super::{Conversation, session_plugins::SessionResourceTarget};
 
-// These characters reserve the icon's space in Rok UI's text layout. They never
-// enter a copied or sent reference.
-const ICON_SPACE: &str = "\u{a0}\u{a0}\u{a0}\u{a0}";
+// The native text layout needs a nonbreaking advance for the React decorator.
+// The range is atomic and serializes as the original reference.
+const CHIP_SPACE: char = '\u{a0}';
+const CHIP_START: char = '\u{2060}';
+const FONT_SIZE: Pixels = px(14.);
+static NEXT_CHIP: AtomicUsize = AtomicUsize::new(1);
 const PADDING_X: Pixels = px(12.);
 const PADDING_Y: Pixels = px(8.);
 
@@ -24,6 +31,14 @@ pub(super) enum ReferenceKind {
 }
 
 impl ReferenceKind {
+    fn appearance(&self) -> &'static str {
+        match self {
+            Self::File(_) => "file",
+            Self::Folder => "folder",
+            Self::Session => "session",
+        }
+    }
+
     fn icon(&self) -> IconName {
         match self {
             Self::File(_) => IconName::File,
@@ -41,33 +56,59 @@ pub(super) struct DraftReference {
 }
 
 impl DraftReference {
-    fn display(&self) -> String {
-        let mut text = ICON_SPACE.to_owned();
-        let label: String = self
-            .label
+    fn spaces(label: &str, window: &Window) -> usize {
+        let label = label
             .chars()
-            .take(52)
+            .take(96)
             .map(|ch| {
                 if ch.is_whitespace() || ch.is_control() {
-                    '\u{a0}'
+                    ' '
                 } else {
                     ch
                 }
             })
-            .collect();
-        text.push_str(&label);
-        if self.label.chars().count() > 52 {
-            text.push('…');
+            .collect::<String>();
+        let style = window.text_style();
+        let measure = |text: String| {
+            let run = TextRun {
+                len: text.len(),
+                font: style.font(),
+                color: style.color,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window
+                .text_system()
+                .shape_line(text.into(), FONT_SIZE, &[run], None)
+                .width
+        };
+        let width = (measure(label) + px(28.)).min(px(240.));
+        let space = measure(CHIP_SPACE.to_string()).max(px(1.));
+        (f32::from(width) / f32::from(space)).ceil() as usize
+    }
+}
+
+#[derive(Clone)]
+enum Decoration {
+    Reference(DraftReference),
+    Quote { text: String, markdown: String },
+}
+
+impl Decoration {
+    fn clipboard_text(&self) -> &str {
+        match self {
+            Self::Reference(reference) => &reference.mention,
+            Self::Quote { markdown, .. } => markdown,
         }
-        text.push('\u{a0}');
-        text
     }
 }
 
 #[derive(Clone)]
 struct Chip {
+    id: usize,
     range: Range<usize>,
-    reference: DraftReference,
+    decoration: Decoration,
 }
 
 #[derive(Clone, Default)]
@@ -86,11 +127,48 @@ impl ComposerText {
     }
 
     pub(super) fn has_references(&self) -> bool {
-        !self.chips.is_empty()
+        self.chips.iter().any(|chip| matches!(chip.decoration, Decoration::Reference(_)))
     }
 
     pub(super) fn serialized(&self) -> String {
+        let mut text = String::new();
+        let mut cursor = 0;
+        let mut quoted = false;
+        for chip in self.chips.iter().filter(|chip| matches!(chip.decoration, Decoration::Quote { .. })) {
+            let between = self.serialize_range(cursor..chip.range.start);
+            let between = between.trim();
+            if !between.is_empty() {
+                if quoted { text.push_str("\n\n"); }
+                text.push_str(between);
+            }
+            if !text.is_empty() { text.push_str("\n\n"); }
+            text.push_str(chip.decoration.clipboard_text());
+            cursor = chip.range.end;
+            quoted = true;
+        }
+        if quoted {
+            let trailing = self.serialize_range(cursor..self.text.len());
+            let trailing = trailing.trim();
+            if !trailing.is_empty() {
+                text.push_str("\n\n");
+                text.push_str(trailing);
+            }
+            return text;
+        }
         self.serialize_range(0..self.text.len())
+    }
+
+    pub(super) fn hosted_decorations(&self) -> Vec<Value> {
+        self.chips
+            .iter()
+            .map(|chip| match &chip.decoration {
+                Decoration::Reference(reference) => json!({
+                    "id": chip.id, "label": reference.label,
+                    "mention": reference.mention, "appearance": reference.kind.appearance(),
+                }),
+                Decoration::Quote { text, markdown } => json!({"id":chip.id, "quote":text, "markdown":markdown}),
+            })
+            .collect()
     }
 
     fn serialize_range(&self, range: Range<usize>) -> String {
@@ -99,7 +177,7 @@ impl ComposerText {
         for chip in &self.chips {
             if chip.range.start >= range.start && chip.range.end <= range.end {
                 text.push_str(&self.text[offset..chip.range.start]);
-                text.push_str(&chip.reference.mention);
+                text.push_str(chip.decoration.clipboard_text());
                 offset = chip.range.end;
             }
         }
@@ -155,8 +233,20 @@ impl ComposerText {
         range: Range<usize>,
         reference: DraftReference,
         separator: bool,
+        spaces: usize,
     ) -> String {
-        let mut display = reference.display();
+        self.insert_decoration(range, Decoration::Reference(reference), separator, spaces)
+    }
+
+    fn insert_decoration(
+        &mut self,
+        range: Range<usize>,
+        decoration: Decoration,
+        separator: bool,
+        spaces: usize,
+    ) -> String {
+        let mut display = String::from(CHIP_START);
+        display.extend(std::iter::repeat_n(CHIP_SPACE, spaces));
         let end = range.start + display.len();
         if !separator {
             display.push(' ');
@@ -168,8 +258,9 @@ impl ComposerText {
         self.chips.insert(
             index,
             Chip {
+                id: NEXT_CHIP.fetch_add(1, Ordering::Relaxed),
                 range: range.start..end,
-                reference,
+                decoration,
             },
         );
         display
@@ -216,7 +307,7 @@ impl ComposerText {
                 .map_or(range.end, |chip| chip.range.end)
     }
 
-    fn byte_range(&self, range: Range<usize>) -> Option<Range<usize>> {
+    pub(super) fn byte_range(&self, range: Range<usize>) -> Option<Range<usize>> {
         Some(byte_offset(&self.text, range.start)?..byte_offset(&self.text, range.end)?)
     }
 
@@ -260,10 +351,65 @@ impl Conversation {
     ) {
         self.composer_text = self.composer_draft(cx);
         if let Some(bytes) = self.composer_text.byte_range(range.clone()) {
-            let display = self.composer_text.insert(bytes, reference, separator);
+            let spaces = DraftReference::spaces(&reference.label, window);
+            let display = self
+                .composer_text
+                .insert(bytes, reference, separator, spaces);
             self.composer.update(cx, |input, cx| {
                 input.replace_text_in_range(Some(range), &display, window, cx);
             });
+        }
+    }
+
+    pub(super) fn insert_draft_quote(
+        &mut self,
+        text: String,
+        markdown: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.ui_preferences.message_quotes || !self.composer_enabled() || self.composer_submission_pending() {
+            return;
+        }
+        let Some(selection) = self.composer.update(cx, |input, cx| {
+            input.marked_text_range(window, cx).is_none().then(|| {
+                input.selected_text_range(false, window, cx).map(|selection| selection.range.end)
+            })
+        }) else { return; };
+        self.composer_text = self.composer_draft(cx);
+        let cursor = selection.unwrap_or_else(|| self.composer_text.text().encode_utf16().count());
+        let Some(range) = self.composer_text.byte_range(cursor..cursor) else { return; };
+        let end = self.composer_text.containing(range.start).map_or(range.start, |chip| chip.range.end);
+        let range = self.composer_text.utf16_range(end..end);
+        let label = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let spaces = DraftReference::spaces(&label, window);
+        let display = self.composer_text.insert_decoration(end..end, Decoration::Quote { text, markdown }, false, spaces);
+        self.composer.update(cx, |input, cx| {
+            input.replace_text_in_range(Some(range), &display, window, cx);
+            window.focus(input.focus_handle_ref());
+        });
+    }
+
+    pub(super) fn remove_draft_quote(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.composer_enabled() || self.composer_submission_pending() {
+            return;
+        }
+        let mut draft = self.composer_draft(cx);
+        let Some(chip) = draft.chips.iter().find(|chip| chip.id == id && matches!(chip.decoration, Decoration::Quote { .. })) else {
+            return;
+        };
+        let mut span = chip.range.clone();
+        if draft.text[span.end..].starts_with(' ') { span.end += 1; }
+        let range = draft.utf16_range(span.clone());
+        let removed = self.composer.update(cx, |input, cx| {
+            if input.marked_text_range(window, cx).is_some() { return false; }
+            input.replace_text_in_range(Some(range), "", window, cx);
+            window.focus(input.focus_handle_ref());
+            true
+        });
+        if removed {
+            draft.replace(span, "");
+            self.composer_text = draft;
         }
     }
 
@@ -404,7 +550,7 @@ impl Conversation {
 
     pub(super) fn composer_field(&self, enabled: bool, cx: &Context<Self>) -> impl IntoElement {
         let text = self.composer.clone();
-        let draft = self.composer_text.clone();
+        let draft = self.composer_draft(cx);
         let view = cx.entity();
         let colors = &cx.theme().colors;
         let ink = if enabled {
@@ -425,23 +571,50 @@ impl Conversation {
                     .py(PADDING_Y),
             )
             .when(!draft.chips.is_empty(), |field| {
+                let elements = draft
+                    .chips
+                    .iter()
+                    .map(|chip| {
+                        self.react_draft_reference(chip.id, cx).unwrap_or_else(|| match &chip.decoration {
+                          Decoration::Reference(reference) => {
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(3.))
+                                .px(px(4.))
+                                .text_size(FONT_SIZE)
+                                .text_color(ink)
+                                .child(
+                                    Icon::new(reference.kind.icon())
+                                        .size(px(14.))
+                                        .color(ink),
+                                )
+                                .child(reference.label.clone())
+                                .into_any_element()
+                          }
+                          Decoration::Quote { text, .. } => {
+                            div().px(px(4.)).text_color(ink).child(text.split_whitespace().collect::<Vec<_>>().join(" "))
+                                .into_any_element()
+                          }
+                        })
+                    })
+                    .collect::<Vec<_>>();
                 field.child(
                     canvas(
-                        |_, _, _| (),
-                        move |bounds, (), window, cx| {
+                        move |bounds, window, cx| {
                             if text.read(cx).text().as_ref() != draft.text() {
-                                return;
+                                return Vec::new();
                             }
                             let origin = bounds.origin + point(PADDING_X, PADDING_Y);
                             let layout = Bounds::new(
                                 origin,
                                 bounds.size - size(PADDING_X * 2., PADDING_Y * 2.),
                             );
-                            let badges = text.update(cx, |input, cx| {
+                            let positions = text.update(cx, |input, cx| {
                                 draft
                                     .chips
                                     .iter()
-                                    .filter_map(|chip| {
+                                    .map(|chip| {
                                         let range = draft.utf16_range(chip.range.clone());
                                         let start = input.bounds_for_range(
                                             range.start..range.start,
@@ -455,35 +628,62 @@ impl Conversation {
                                             window,
                                             cx,
                                         )?;
-                                        Some((chip.reference.kind.icon(), start, end))
+                                        let right = if start.origin.y == end.origin.y {
+                                            end.origin.x
+                                        } else {
+                                            layout.right()
+                                        };
+                                        (right > start.origin.x).then(|| {
+                                            Bounds::from_corners(
+                                                start.origin,
+                                                point(right, start.bottom()),
+                                            )
+                                        })
                                     })
                                     .collect::<Vec<_>>()
                             });
-                            for (icon, start, end) in badges {
-                                if start.origin.y == end.origin.y && end.origin.x > start.origin.x {
-                                    let mut badge = fill(
-                                        Bounds::from_corners(
-                                            start.origin + point(px(0.), px(1.)),
-                                            point(end.origin.x, start.bottom() - px(1.)),
-                                        ),
-                                        ink.opacity(0.12),
-                                    );
-                                    badge.corner_radii = px(3.).into();
-                                    window.paint_quad(badge);
-                                }
-                                let icon_bounds = Bounds::new(
-                                    start.origin
-                                        + point(px(2.), (start.size.height - px(12.)) / 2.),
-                                    size(px(12.), px(12.)),
-                                );
-                                let _ = window.paint_svg(
-                                    icon_bounds,
-                                    icon.asset_path().into(),
-                                    TransformationMatrix::unit(),
-                                    ink,
-                                    cx,
-                                );
-                            }
+                            window.with_content_mask(
+                                Some(ContentMask { bounds: layout }),
+                                |window| {
+                                    positions
+                                        .into_iter()
+                                        .zip(elements)
+                                        .filter_map(|(position, element)| {
+                                            let position = position?;
+                                            let mut element = div()
+                                                .flex()
+                                                .items_center()
+                                                .overflow_hidden()
+                                                .w(position.size.width)
+                                                .h(position.size.height)
+                                                .text_size(FONT_SIZE)
+                                                .child(element)
+                                                .into_any_element();
+                                            element.prepaint_as_root(
+                                                position.origin,
+                                                position.size.map(AvailableSpace::Definite),
+                                                window,
+                                                cx,
+                                            );
+                                            Some(element)
+                                        })
+                                        .collect::<Vec<AnyElement>>()
+                                },
+                            )
+                        },
+                        |bounds, elements, window, cx| {
+                            let layout = Bounds::new(
+                                bounds.origin + point(PADDING_X, PADDING_Y),
+                                bounds.size - size(PADDING_X * 2., PADDING_Y * 2.),
+                            );
+                            window.with_content_mask(
+                                Some(ContentMask { bounds: layout }),
+                                |window| {
+                                    for mut element in elements {
+                                        element.paint(window, cx);
+                                    }
+                                },
+                            );
                         },
                     )
                     .absolute()
@@ -522,7 +722,7 @@ impl Conversation {
                 else {
                     return;
                 };
-                if let ReferenceKind::File(path) = &chip.reference.kind
+                if let Decoration::Reference(DraftReference { kind: ReferenceKind::File(path), .. }) = &chip.decoration
                     && let Some(file) = FilePreview::new(path.clone(), None)
                     && let Some(target) = SessionResourceTarget::new(&view, cx)
                 {
@@ -576,16 +776,18 @@ mod tests {
             first,
             reference("会话 1", "@[会话 1](dsh-session:Im9uZSI)"),
             true,
+            12,
         );
         let next = draft.text.len();
         draft.insert(
             next..next,
             reference("会话 1", "@[会话 1](dsh-session:InR3byI)"),
             true,
+            12,
         );
         let first = draft.chips[0].range.clone();
         assert_eq!(
-            draft.expand(first.start + ICON_SPACE.len()..first.end - 2),
+            draft.expand(first.start + CHIP_START.len_utf8()..first.end - 2),
             first
         );
         assert_eq!(
@@ -604,6 +806,7 @@ mod tests {
             4..6,
             reference("Earlier log", "@[Earlier log](dsh-session:Ingi)"),
             false,
+            13,
         );
         let mut other = ComposerText::default();
         other.reconcile("@docs");
@@ -615,6 +818,7 @@ mod tests {
                 kind: ReferenceKind::File("docs folder/my note.md".into()),
             },
             false,
+            13,
         );
         draft.append(other);
         let edited = format!("😀 {}", draft.text());
@@ -625,7 +829,7 @@ mod tests {
         );
         assert_eq!(
             &draft.text()[draft.chips[1].range.clone()],
-            "\u{a0}\u{a0}\u{a0}\u{a0}my\u{a0}note.md\u{a0}"
+            format!("{CHIP_START}{}", CHIP_SPACE.to_string().repeat(13))
         );
     }
 
@@ -680,12 +884,7 @@ mod tests {
         this.submit_key(false, window, cx);
         this.submit_key(true, window, cx);
         assert!(!this.turn_started);
-        assert!(!this.reference_key(
-            super::super::session_commands::SlashKey::Accept,
-            true,
-            window,
-            cx
-        ));
+        this.react_input_key("tab", window, cx);
         assert_eq!(
             this.composer_draft(cx).serialized(),
             format!("🙂 @ni{mention} ")
@@ -706,7 +905,23 @@ mod tests {
         let composed = this.composer_draft(cx);
         assert_eq!(composed.serialized(), format!("🙂 你好{mention} "));
         let chip = &composed.chips[0].range;
-        let interior = chip.start + ICON_SPACE.len()..chip.end - '\u{a0}'.len_utf8();
+        let interior = chip.start + CHIP_START.len_utf8()..chip.end - CHIP_SPACE.len_utf8();
         assert_eq!(composed.serialize_range(composed.expand(interior)), mention);
+    }
+
+    #[test]
+    fn quotes_serialize_with_standalone_markdown_boundaries() {
+        let mut draft = ComposerText::default();
+        draft.reconcile("前文 后文");
+        let cursor = "前文 ".len();
+        draft.insert_decoration(cursor..cursor, Decoration::Quote {
+            text: "有空行\n\n🐈".into(), markdown: "> 有空行\n> \n> 🐈".into(),
+        }, false, 12);
+        assert!(!draft.has_references());
+        assert_eq!(draft.serialized(), "前文\n\n> 有空行\n> \n> 🐈\n\n后文");
+        let chip = draft.chips[0].range.clone();
+        assert_eq!(draft.serialize_range(chip.clone()), "> 有空行\n> \n> 🐈");
+        draft.replace(chip, "");
+        assert!(draft.hosted_decorations().is_empty());
     }
 }

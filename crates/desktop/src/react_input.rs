@@ -1,0 +1,1225 @@
+use std::{ops::Range, path::PathBuf, rc::Rc, time::Duration};
+
+use async_channel::Sender;
+use dshr_agent_core::SessionModel;
+use gpui::{
+    AnyElement, Context, Div, EntityInputHandler, ScrollHandle, Window, div, prelude::*, px,
+};
+use rok_ui::prelude::ActiveTheme;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use super::{
+    Conversation, TurnScope,
+    composer_references::{DraftReference, ReferenceKind},
+    react_host::{Event, Node, Presentation, Scroll, Surface, anchored_portal, start_worker},
+};
+use crate::ui_preferences::ReferencePreferences;
+
+#[path = "react_controls.rs"]
+mod react_controls;
+
+pub(super) use react_controls::InputControlSeat;
+use react_controls::{ControlTrees, Controls};
+
+#[derive(PartialEq)]
+struct Selection {
+    scope: TurnScope,
+    directory: Option<PathBuf>,
+    preset: Option<String>,
+    commands: bool,
+    skills: bool,
+    references: ReferencePreferences,
+    models: bool,
+    permissions: bool,
+    agent_preset: bool,
+    dark: bool,
+}
+
+#[derive(PartialEq)]
+struct Draft {
+    text: String,
+    caret: usize,
+    frozen: bool,
+    children: Vec<String>,
+}
+
+pub(super) struct ReactInput {
+    sender: Option<Sender<Value>>,
+    starting: bool,
+    host_url: Option<String>,
+    selection: Option<Selection>,
+    serial: u64,
+    revision: u64,
+    draft: Option<Draft>,
+    ready: bool,
+    open: bool,
+    error: Option<String>,
+    tree: Option<Node>,
+    scrollbar: ScrollHandle,
+    highlight: Option<(u32, usize)>,
+    request: u64,
+    enter: Option<Enter>,
+    accepted_edit: Option<u64>,
+    toggle_commands: bool,
+    controls: Controls,
+    projection: Option<ControlProjection>,
+}
+
+#[derive(PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ControlProjection {
+    model: SessionModel,
+    permission: Option<String>,
+    locked: bool,
+    blank: bool,
+    agent_preset: Option<String>,
+    agent_preset_locked: bool,
+    agent_preset_editable: bool,
+    coding_tools: bool,
+    team_enabled: Option<bool>,
+    model_used: bool,
+}
+
+struct Enter {
+    request: u64,
+    revision: u64,
+    accelerated: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum Frame {
+    Frame {
+        revision: u64,
+        open: bool,
+        tree: Option<Node>,
+        #[serde(flatten)]
+        controls: ControlTrees,
+        #[serde(default)]
+        popup: bool,
+    },
+    Key {
+        revision: u64,
+        request: u64,
+        result: String,
+    },
+    Edit {
+        revision: u64,
+        start: usize,
+        end: usize,
+        event: String,
+        text: Option<String>,
+        reference: Option<Reference>,
+    },
+    File {
+        revision: u64,
+    },
+    Run {
+        revision: u64,
+        request: u64,
+        line: String,
+    },
+    Error {
+        text: String,
+    },
+    Notice {
+        text: String,
+    },
+    Focus {
+        id: u32,
+    },
+    FocusComposer,
+    Scroll {
+        id: u32,
+    },
+}
+
+#[derive(Deserialize)]
+struct Envelope {
+    serial: u64,
+    #[serde(flatten)]
+    frame: Frame,
+}
+
+#[derive(Deserialize)]
+struct Reference {
+    appearance: String,
+    label: String,
+    #[serde(rename = "ref")]
+    mention: String,
+}
+
+impl Reference {
+    fn into_draft(self) -> Option<DraftReference> {
+        let kind = match self.appearance.as_str() {
+            "file" => ReferenceKind::File(self.mention.strip_prefix('@')?.trim_matches('"').into()),
+            "folder" => ReferenceKind::Folder,
+            "session" => ReferenceKind::Session,
+            _ => return None,
+        };
+        Some(DraftReference {
+            label: self.label,
+            mention: self.mention,
+            kind,
+        })
+    }
+}
+
+impl ReactInput {
+    pub(super) fn new(cx: &mut Context<Conversation>) -> Self {
+        Self {
+            sender: None,
+            starting: false,
+            host_url: None,
+            selection: None,
+            serial: 0,
+            revision: 0,
+            draft: None,
+            ready: false,
+            open: false,
+            error: None,
+            tree: None,
+            scrollbar: ScrollHandle::new(),
+            highlight: None,
+            request: 0,
+            enter: None,
+            accepted_edit: None,
+            toggle_commands: false,
+            controls: Controls::new(cx),
+            projection: None,
+        }
+    }
+
+    fn is_current(&self, this: &Conversation) -> bool {
+        self.selection
+            .as_ref()
+            .is_some_and(|selection| this.is_turn_scope(&selection.scope))
+    }
+
+    fn send(&self, message: Value) {
+        if let Some(sender) = &self.sender {
+            let _ = sender.try_send(message);
+        }
+    }
+
+    fn hide(&mut self) {
+        self.send(json!({ "kind": "hide" }));
+        self.selection = None;
+        self.host_url = None;
+        self.serial += 1;
+        self.draft = None;
+        self.ready = false;
+        self.open = false;
+        self.tree = None;
+        self.error = None;
+        self.enter = None;
+        self.accepted_edit = None;
+        self.toggle_commands = false;
+        self.highlight = None;
+        self.scrollbar = ScrollHandle::new();
+        self.controls.clear();
+        self.projection = None;
+    }
+
+    fn show(&self, height: f32) {
+        if let (Some(selection), Some(url)) = (&self.selection, &self.host_url) {
+            self.send(json!({
+                "kind": "show", "serial": self.serial, "session": selection.scope.1,
+                "url": url, "dark": selection.dark, "height": height, "commands": selection.commands,
+                "skills": selection.skills,
+                "references": selection.references.ui,
+                "files": selection.references.files, "sessions": selection.references.sessions,
+                "models": selection.models, "permissions": selection.permissions,
+                "agentPreset": selection.agent_preset,
+                "controls": self.projection,
+            }));
+            self.track();
+        }
+    }
+
+    fn track(&self) {
+        let Some(draft) = &self.draft else { return };
+        if self.host_url.is_some() {
+            self.send(json!({
+                "kind": "track", "serial": self.serial, "revision": self.revision,
+                "draft": draft.text, "caret": draft.caret, "frozen": draft.frozen, "children": draft.children,
+            }));
+        }
+    }
+
+    fn key(&self, key: &str, request: u64) {
+        self.send(json!({
+            "kind": "key", "serial": self.serial, "revision": self.revision, "key": key, "request": request,
+        }));
+    }
+}
+
+impl Conversation {
+    pub(super) fn place_composer_overlay(
+        &self,
+        overlay: Div,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let anchor = self.react_composer.input_anchor.clone();
+        let width = anchor.get()?.size.width;
+        let serial = self.react_input.serial;
+        let surface = div()
+            .w(width)
+            .bg(cx.theme().colors.popover)
+            .rounded(px(10.))
+            .child(overlay);
+        anchored_portal(
+            &cx.entity(),
+            anchor,
+            surface.into_any_element(),
+            move |this| {
+                let client = &this.react_input;
+                if client.serial == serial {
+                    client.send(json!({"kind":"outside", "serial":serial}));
+                }
+            },
+        )
+    }
+
+    pub(super) fn request_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+        if self.ui_preferences.command_menu && self.react_input.error.is_none() {
+            self.react_input.toggle_commands = true;
+        } else {
+            self.choose_attachments(cx);
+        }
+    }
+
+    pub(super) fn refresh_react_input(&mut self) {
+        self.react_input.hide();
+    }
+
+    pub(super) fn refresh_input_catalogs(&self) {
+        let client = &self.react_input;
+        client.send(json!({"kind": "catalogChanged", "serial": client.serial}));
+    }
+
+    fn start_react_input(&mut self, cx: &mut Context<Self>) {
+        let client = &mut self.react_input;
+        if client.sender.is_some() || client.starting {
+            return;
+        }
+        client.starting = true;
+        let worker = cx
+            .background_executor()
+            .spawn(async { start_worker("input") });
+        cx.spawn(async move |view, cx| {
+            let (sender, frames) = match worker.await {
+                Ok(worker) => worker,
+                Err(error) => {
+                    let _ = view.update(cx, |this, cx| {
+                        this.react_input.starting = false;
+                        this.react_input.error = Some(error.to_string());
+                        this.react_input.enter = None;
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            if view
+                .update(cx, |this, cx| {
+                    let client = &mut this.react_input;
+                    client.starting = false;
+                    client.sender = Some(sender);
+                    client.show(400.);
+                    cx.notify();
+                })
+                .is_err()
+            {
+                return;
+            }
+            while let Ok(frame) = frames.recv().await {
+                match frame {
+                    Ok(frame) => {
+                        if view
+                            .update(cx, |this, cx| this.react_input_frame(frame, cx))
+                            .is_err()
+                        {
+                            return;
+                        }
+                    }
+                    Err(error) => {
+                        let _ = view.update(cx, |this, _| {
+                            this.react_input.error = Some(error.to_string());
+                        });
+                        break;
+                    }
+                }
+            }
+            let _ = view.update(cx, |this, cx| {
+                let client = &mut this.react_input;
+                client.sender = None;
+                client.open = false;
+                client.tree = None;
+                client.controls.clear();
+                client.enter = None;
+                if client.selection.is_some() && client.error.is_none() {
+                    client.error = Some("原版输入 Client 已退出。".into());
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn connect_react_input(&mut self, height: f32, cx: &mut Context<Self>) {
+        let serial = self.react_input.serial;
+        let Some((mut ready, cancel)) = self.selected_session_host(cx) else {
+            self.react_input.error = Some("无法连接当前会话的 DSH Host。".into());
+            return;
+        };
+        self.start_react_input(cx);
+        let timeout = cx.background_executor().timer(Duration::from_secs(25));
+        cx.spawn(async move |view, cx| {
+            let url = futures_lite::future::race(
+                async {
+                    ready
+                        .wait_for(Option::is_some)
+                        .await
+                        .ok()
+                        .and_then(|ready| ready.as_ref().map(|host| host.url.to_string()))
+                },
+                async {
+                    timeout.await;
+                    None
+                },
+            )
+            .await;
+            if cancel.is_cancelled() {
+                return;
+            }
+            let _ = view.update(cx, |this, cx| {
+                let client = &mut this.react_input;
+                if client.serial == serial {
+                    client.host_url = url;
+                    if client.host_url.is_some() {
+                        client.show(height);
+                    } else {
+                        client.error = Some("等待 DSH 会话 Host 超时。".into());
+                        client.enter = None;
+                    }
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn react_input_panel(
+        &mut self,
+        enabled: bool,
+        editing: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let input = self.composer.read(cx);
+        let text = input.text().to_string();
+        let references = self.ui_preferences.references;
+        let commands = self.ui_preferences.command_menu;
+        let skills = self.ui_preferences.skill_client;
+        let archived = self.is_archived();
+        let models = !archived && self.ui_preferences.model_client;
+        let permissions = !archived && self.ui_preferences.permission_client;
+        let agent_preset =
+            self.ui_preferences.agent_preset_client && (!archived || self.agent_preset_locked);
+        let toggle_commands = self.react_input.toggle_commands && commands;
+        let relevant = ((commands || skills) && text.contains('/'))
+            || (references.ui && text.contains('@'))
+            || self.react_input.open
+            || toggle_commands;
+        if !relevant && !models && !permissions && !agent_preset && self.react_input.error.is_some()
+        {
+            self.refresh_react_input();
+        }
+        let focused = input.focus_handle_ref().is_focused(window);
+        let can_track =
+            enabled && relevant && (focused || toggle_commands) && !self.attachments.choosing;
+        let scope = self.selected_scope().filter(|scope| {
+            agent_preset
+                || (!archived
+                    && (models
+                        || permissions
+                        || can_track
+                        || self
+                            .react_input
+                            .selection
+                            .as_ref()
+                            .is_some_and(|selection| &selection.scope == scope)))
+        });
+        let Some(scope) = scope else {
+            if self.react_input.selection.is_some() {
+                self.refresh_react_input();
+            }
+            return None;
+        };
+        let (caret, frozen) = self.composer.update(cx, |input, cx| {
+            let selection = input.selected_text_range(false, window, cx);
+            let frozen = !can_track
+                || input.marked_text_range(window, cx).is_some()
+                || selection
+                    .as_ref()
+                    .is_none_or(|selection| !selection.range.is_empty());
+            (
+                selection.map_or(0, |selection| selection.range.start),
+                frozen,
+            )
+        });
+        let draft = Draft {
+            text,
+            caret,
+            frozen,
+            children: self
+                .messages
+                .subagents()
+                .iter()
+                .map(|child| child.id.clone())
+                .collect(),
+        };
+        let selection = Selection {
+            scope,
+            directory: self.working_directory.clone(),
+            preset: self.command_preset().map(str::to_owned),
+            commands,
+            skills,
+            references,
+            models,
+            permissions,
+            agent_preset,
+            dark: cx.theme().mode.is_dark(),
+        };
+        let changed = self.react_input.selection.as_ref() != Some(&selection);
+        let height = (f32::from(window.viewport_size().height) / 2. - 45.).clamp(125., 400.);
+        if changed {
+            self.refresh_react_input();
+            self.react_input.selection = Some(selection);
+            self.react_input.toggle_commands = toggle_commands;
+        }
+        let projection = ControlProjection {
+            model: self.current_model().clone(),
+            permission: self
+                .permission
+                .as_ref()
+                .map(|state| state.current_value.clone()),
+            locked: !editing,
+            blank: !self.turn_started,
+            agent_preset: self.command_preset().map(str::to_owned),
+            agent_preset_locked: self.agent_preset_locked,
+            agent_preset_editable: !archived && !self.agent_preset_locked && editing,
+            coding_tools: self.preset_menu.coding_tools,
+            team_enabled: self.preset_menu.team_default(self.command_preset(), self.agent_preset_locked)
+                .map(|default| self.messages.team_enabled(default)),
+            model_used: !self.messages.outline.entries().is_empty(),
+        };
+        let client = &mut self.react_input;
+        if client.projection.as_ref() != Some(&projection) {
+            client.projection = Some(projection);
+            if !changed && client.host_url.is_some() {
+                client.send(json!({"kind": "controls", "serial": client.serial, "controls": client.projection}));
+            }
+        }
+        if client.draft.as_ref() != Some(&draft) {
+            client.revision += 1;
+            client.draft = Some(draft);
+            client.enter = None;
+            client.track();
+        }
+        if toggle_commands
+            && client.ready
+            && !frozen
+            && client.sender.as_ref().is_some_and(|sender| {
+                sender
+                    .try_send(json!({"kind":"toggleCommands", "serial":client.serial,
+                "revision":client.revision}))
+                    .is_ok()
+            })
+        {
+            client.toggle_commands = false;
+        }
+        if changed {
+            self.connect_react_input(height, cx);
+        }
+        let client = &self.react_input;
+        if frozen && !client.controls.command_popup && client.error.is_none() {
+            return None;
+        }
+        if let Some(tree) = &client.tree {
+            let tree = if client.controls.command_popup {
+                self.render_input_control(tree, true, cx)
+            } else {
+                self.render_react_input(tree, cx)
+            };
+            return Some(div().w_full().child(tree));
+        }
+        client.error.as_ref().map(|error| {
+            div()
+                .text_sm()
+                .child(format!("无法加载原版输入菜单：{error}"))
+        })
+    }
+
+    pub(super) fn react_input_menu_open(&self) -> bool {
+        self.react_input.open
+    }
+
+    pub(super) fn react_input_key(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.react_input.open
+            && self.composer.update(cx, |input, cx| {
+                input.marked_text_range(window, cx).is_none()
+            })
+        {
+            self.react_input.key(key, 0);
+            cx.stop_propagation();
+        }
+    }
+
+    pub(super) fn react_input_enter(&mut self, accelerated: bool) -> bool {
+        let client = &mut self.react_input;
+        let starting = !client.ready
+            && client.error.is_none()
+            && client
+                .draft
+                .as_ref()
+                .is_some_and(|draft| draft.text.trim_start().starts_with('/'));
+        if !client.open && !starting {
+            return false;
+        }
+        if client.enter.is_none() {
+            client.request += 1;
+            client.enter = Some(Enter {
+                request: client.request,
+                revision: client.revision,
+                accelerated,
+            });
+            if client.ready {
+                client.key("enter", client.request);
+            }
+        }
+        true
+    }
+
+    fn react_input_frame(&mut self, envelope: Envelope, cx: &mut Context<Self>) {
+        let client = &mut self.react_input;
+        if client.serial != envelope.serial || client.selection.is_none() {
+            return;
+        }
+        match envelope.frame {
+            Frame::Frame {
+                revision,
+                open,
+                tree,
+                controls,
+                popup,
+            } if revision == client.revision => {
+                if !client.ready {
+                    client.ready = true;
+                    if let Some(enter) = &client.enter {
+                        client.key("enter", enter.request);
+                    }
+                }
+                client.open = open;
+                let highlight = tree.as_ref().and_then(selected_row);
+                if highlight != client.highlight {
+                    if let Some((_, index)) = highlight {
+                        client.scrollbar.scroll_to_item(index);
+                    }
+                    client.highlight = highlight;
+                }
+                client.controls.apply(controls, popup, tree.as_ref(), cx);
+                client.tree = tree;
+                cx.notify();
+                self.apply_input_control_focus(cx);
+            }
+            Frame::Key {
+                revision,
+                request,
+                result,
+            } => {
+                if client
+                    .enter
+                    .as_ref()
+                    .is_some_and(|enter| enter.revision == revision && enter.request == request)
+                {
+                    let enter = client.enter.take().expect("matched input request");
+                    if result == "pass" && self.react_input_draft_current(revision, cx) {
+                        self.send(enter.accelerated, cx);
+                    }
+                }
+            }
+            Frame::Edit {
+                revision,
+                start,
+                end,
+                event,
+                text,
+                reference,
+            } => {
+                let Some(window) = self.main_window else {
+                    return;
+                };
+                let view = cx.weak_entity();
+                let serial = envelope.serial;
+                cx.defer(move |app| {
+                    let _ = window.update(app, |_, window, app| {
+                        let _ = view.update(app, |this, cx| {
+                            if this.react_input.serial == serial
+                                && this.react_input_draft_current(revision, cx)
+                            {
+                                this.apply_react_edit(
+                                    revision,
+                                    start..end,
+                                    &event,
+                                    text,
+                                    reference,
+                                    window,
+                                    cx,
+                                );
+                            }
+                        });
+                    });
+                });
+            }
+            Frame::File { revision } => {
+                self.after_react_edit(envelope.serial, revision, None, cx);
+            }
+            Frame::Run {
+                revision,
+                request,
+                line,
+            } => {
+                self.after_react_edit(envelope.serial, revision, Some((request, line)), cx);
+            }
+            Frame::Error { text } => {
+                client.enter = None;
+                client.error = Some(text);
+                cx.notify();
+            }
+            Frame::Notice { text } => {
+                self.status = Some(text);
+                cx.notify();
+            }
+            Frame::Focus { id } => {
+                client.controls.request_focus(id);
+                self.apply_input_control_focus(cx);
+                cx.notify();
+            }
+            Frame::FocusComposer => {
+                self.focus_input(self.composer.read(cx).focus_handle_ref().clone(), cx);
+            }
+            Frame::Scroll { id } => {
+                client.controls.request_scroll(id, client.tree.as_ref());
+                cx.notify();
+            }
+            _ => {}
+        }
+    }
+
+    fn apply_input_control_focus(&mut self, cx: &mut Context<Self>) {
+        let Some(focus) = self.react_input.controls.take_focus(cx) else { return; };
+        if self.react_input.controls.dialog_id().is_some() {
+            self.react_input.controls.dialog_focus.set(focus);
+        } else {
+            self.focus_input(focus, cx);
+        }
+    }
+
+    fn focus_input(&self, focus: gpui::FocusHandle, cx: &mut Context<Self>) {
+        let Some(window) = self.main_window else {
+            return;
+        };
+        let view = cx.weak_entity();
+        let serial = self.react_input.serial;
+        cx.defer(move |app| {
+            let _ = window.update(app, |_, window, app| {
+                let _ = view.update(app, |this, _| {
+                    if this.react_input.serial == serial && this.react_input.is_current(this) {
+                        window.focus(&focus);
+                    }
+                });
+            });
+        });
+    }
+
+    fn react_input_draft_current(&self, revision: u64, cx: &Context<Self>) -> bool {
+        let client = &self.react_input;
+        client.revision == revision
+            && client
+                .selection
+                .as_ref()
+                .is_some_and(|selection| self.is_turn_scope(&selection.scope))
+            && client.draft.as_ref().is_some_and(|draft| {
+                !draft.frozen && self.composer.read(cx).text().as_ref() == draft.text
+            })
+    }
+
+    fn apply_react_edit(
+        &mut self,
+        revision: u64,
+        range: Range<usize>,
+        event: &str,
+        text: Option<String>,
+        reference: Option<Reference>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let input = self.composer.read(cx);
+        if !input.focus_handle_ref().is_focused(window) {
+            return;
+        }
+        let valid = self.composer.update(cx, |input, cx| {
+            input.marked_text_range(window, cx).is_none()
+                && input
+                    .selected_text_range(false, window, cx)
+                    .is_some_and(|selection| {
+                        selection.range.is_empty()
+                            && self
+                                .react_input
+                                .draft
+                                .as_ref()
+                                .is_some_and(|draft| selection.range.start == draft.caret)
+                    })
+        });
+        let draft = self.composer_draft(cx);
+        if !valid || range.start > range.end || draft.intersects(range.clone()) {
+            return;
+        }
+        let Some(bytes) = draft.byte_range(range.clone()) else {
+            return;
+        };
+        match event {
+            "slash/input-insert-reference" => {
+                let Some(reference) = reference.and_then(Reference::into_draft) else {
+                    return;
+                };
+                let separator = draft.text()[bytes.end..]
+                    .chars()
+                    .next()
+                    .is_some_and(char::is_whitespace);
+                self.insert_draft_reference(range, reference, separator, window, cx);
+            }
+            "slash/input-insert-text"
+            | "slash/input-begin-command"
+            | "slash/input-consume-token" => {
+                self.composer.update(cx, |input, cx| {
+                    input.replace_text_in_range(
+                        Some(range),
+                        text.as_deref().unwrap_or_default(),
+                        window,
+                        cx,
+                    );
+                });
+            }
+            _ => return,
+        }
+        self.react_input.accepted_edit = Some(revision);
+        cx.notify();
+    }
+
+    fn after_react_edit(
+        &mut self,
+        serial: u64,
+        revision: u64,
+        command: Option<(u64, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        let view = cx.weak_entity();
+        cx.defer(move |app| {
+            let _ = view.update(app, |this, cx| {
+                let scope = this.selected_scope();
+                let client = &mut this.react_input;
+                if client.serial != serial
+                    || client.selection.as_ref().map(|selection| &selection.scope) != scope.as_ref()
+                {
+                    return;
+                }
+                let accepted = client.accepted_edit.take() == Some(revision);
+                if let Some((request, line)) = command {
+                    client.send(json!({ "kind": "run", "serial": serial, "request": request, "allowed": accepted }));
+                    if accepted && line == "/export" {
+                        this.send_export_command("/export", "", None, cx);
+                    }
+                } else if accepted {
+                    this.choose_attachments(cx);
+                }
+            });
+        });
+    }
+
+    fn render_react_input(&self, node: &Node, cx: &Context<Self>) -> AnyElement {
+        let client = &self.react_input;
+        let serial = client.serial;
+        let revision = client.revision;
+        Surface {
+            namespace: "react-input",
+            show_portals: true,
+            inline_text: false,
+            markdown: None,
+            present: &|node| Presentation {
+                scroll: node.style.scroll.then_some(Scroll {
+                    handle: Some(&client.scrollbar),
+                    max_height: None,
+                    shrink: true,
+                }),
+                ..Presentation::default()
+            },
+            on_event: Rc::new(move |this, id, event, _, _| match event {
+                Event::MouseDown(_) => this.react_input_pointer(serial, revision, id, "mouseDown"),
+                Event::MouseMove => this.react_input_pointer(serial, revision, id, "mouseMove"),
+                _ => {}
+            }),
+        }
+        .render(node, cx)
+    }
+
+    fn react_input_pointer(&self, serial: u64, revision: u64, id: u32, event: &str) {
+        let client = &self.react_input;
+        if serial == client.serial && revision == client.revision && client.open {
+            client.send(json!({
+                "kind": "pointer", "serial": serial, "revision": revision, "id": id, "event": event,
+            }));
+        }
+    }
+}
+
+fn selected_row(node: &Node) -> Option<(u32, usize)> {
+    if node.style.scroll {
+        return node
+            .children
+            .iter()
+            .enumerate()
+            .find(|(_, child)| child.selected)
+            .map(|(index, child)| (child.id, index));
+    }
+    node.children.iter().find_map(selected_row)
+}
+
+#[cfg(test)]
+pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path::Path) -> std::io::Result<()> {
+    use std::{cell::Cell, collections::HashMap, io, time::Duration};
+
+    use gpui::{App, AppContext, Entity, Render, WindowOptions, prelude::*, px};
+
+    use super::react_host::{Geometry, hidden_window_size, start_worker};
+
+    struct Sample {
+        name: &'static str,
+        dark: bool,
+        root: Node,
+        rows: Vec<u32>,
+        icon: Option<(u32, u32)>,
+    }
+
+    struct SelectorSample {
+        seat: InputControlSeat,
+        dark: bool,
+        serial: u64,
+        trigger: u32,
+        popup: u32,
+        style: Value,
+        opened: ControlTrees,
+        closed: ControlTrees,
+    }
+
+    struct Fixture {
+        conversation: Entity<Conversation>,
+        sample: Option<Sample>,
+        selector: Option<(InputControlSeat, bool)>,
+        markers: HashMap<u32, Geometry>,
+        measurements: async_channel::Sender<Value>,
+    }
+
+    impl Render for Fixture {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            if let Some((seat, at_edge)) = self.selector {
+                let viewport = window.viewport_size();
+                let left = match (at_edge, seat) {
+                    (true, InputControlSeat::Model) => px(16.),
+                    (true, _) => viewport.width - px(168.),
+                    (false, _) => viewport.width * 0.5,
+                };
+                let control = self.conversation.update(cx, |this, cx| this.input_control_seat(seat, cx));
+                return div().size_full().relative().child(
+                    div().absolute().bottom(px(28.)).left(left).flex().children(control),
+                );
+            }
+            let Some(sample) = self.sample.as_ref() else { return div(); };
+            let surface = Surface {
+                namespace: "hosted-input-layout",
+                show_portals: true,
+                inline_text: false,
+                markdown: None,
+                present: &|node| Presentation {
+                    scroll: node.style.scroll.then_some(Scroll { handle: None, max_height: Some(320.), shrink: false }),
+                    geometry: self.markers.get(&node.id).map(|marker| (marker, self.measurements.clone(), 1)),
+                    ..Presentation::default()
+                },
+                on_event: Rc::new(|_, _, _, _, _| {}),
+            };
+            div().w(px(420.)).flex().flex_col().items_start().p_4()
+                .child(surface.render_on(&sample.root, &self.conversation, cx))
+        }
+    }
+
+    fn sample(name: &'static str, dark: bool, tree: &Value, click: bool) -> io::Result<Sample> {
+        let root: Node = serde_json::from_value(tree.clone())?;
+        let mut rows = Vec::new();
+        let mut icon = None;
+        root.visit(&mut |node| {
+            let is_row = if click { node.handles("click") } else {
+                node.handles("mouseDown") && !node.children.iter().any(|child| child.find(|node| node.handles("mouseDown")).is_some())
+            };
+            let Some(label) = node.find(|child| child.text.as_deref().is_some_and(|text| !text.trim().is_empty()))
+                .filter(|_| is_row) else { return; };
+            rows.push(node.id);
+            if icon.is_none() && let Some(svg) = node.find(Node::has_svg) {
+                icon = Some((svg.id, label.id));
+            }
+        });
+        Ok(Sample { name, dark, root, rows, icon })
+    }
+
+    fn portal(tree: &Value) -> Option<&Value> {
+        if tree["portal"] == true { return Some(tree); }
+        tree["children"].as_array()?.iter().find_map(portal)
+    }
+
+    let (worker, frames) = start_worker::<Value>("input")?;
+    let send = |message| worker.try_send(message).map_err(io::Error::other);
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let mut last_frame = String::new();
+    let (samples, selectors) = runtime.block_on(async {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let mut samples = Vec::new();
+            let mut selectors = Vec::new();
+            let next = |serial, revision| {
+                let frames = &frames;
+                async move {
+                    loop {
+                        let frame = frames.recv().await.map_err(io::Error::other)??;
+                        if frame["kind"] == "error" { return Err(io::Error::other(frame.to_string())); }
+                        if frame["serial"] == serial && frame["revision"] == revision { return Ok(frame); }
+                    }
+                }
+            };
+            for (serial, dark) in [(1, false), (2, true)] {
+                send(json!({"kind":"show","serial":serial,"session":"selected","url":url,"height":320,
+                    "dark":dark,"commands":true,"references":true,"files":true,"sessions":false,
+                    "models":true,"permissions":true,"controls":{"model":dshr_agent_core::SessionModel::native_default(),
+                        "permission":"workspace-write","locked":false,"blank":false}}))?;
+                for (revision, draft, name) in [(1, "/", "slash"), (2, "@", "reference")] {
+                    send(json!({"kind":"track","serial":serial,"revision":revision,"draft":draft,"caret":1,"children":[]}))?;
+                    last_frame = format!("{name}, dark={dark}");
+                    loop {
+                        let frame = next(serial, revision).await?;
+                        if frame["open"] != true || frame["tree"].is_null() { continue; }
+                        let menu = sample(name, dark, &frame["tree"], false)?;
+                        if menu.rows.len() >= 2 && (draft == "/" || menu.icon.is_some()) {
+                            samples.push(menu);
+                            break;
+                        }
+                    }
+                }
+                send(json!({"kind":"track","serial":serial,"revision":3,"draft":"","caret":0,"children":[]}))?;
+                last_frame = format!("controls, dark={dark}");
+                let mut frame = loop {
+                    let frame = next(serial, 3).await?;
+                    if ["model", "permission"].iter().all(|seat| !frame[*seat].is_null()) { break frame; }
+                };
+                for (seat, name) in [("model", "model menu"), ("permission", "permission menu")] {
+                    let trigger = sample(seat, dark, &frame[seat], true)?;
+                    let id = *trigger.rows.first().ok_or_else(|| io::Error::other(format!("missing {seat} trigger")))?;
+                    samples.push(trigger);
+                    send(json!({"kind":"seat","serial":serial,"id":id,"event":"click"}))?;
+                    last_frame = format!("{name}, dark={dark}");
+                    let (opened, popup) = loop {
+                        let open = next(serial, 3).await?;
+                        if let Some(tree) = portal(&open[seat]) {
+                            let tree = tree.clone();
+                            break (open, tree);
+                        }
+                    };
+                    let menu = sample(name, dark, &popup, true)?;
+                    if menu.icon.is_none() {
+                        let mut text = Vec::new();
+                        menu.root.visit(&mut |node| text.extend(node.text.as_deref()));
+                        return Err(io::Error::other(format!("{name}, dark={dark}: no SVG in its options {text:?}")));
+                    }
+                    let popup_id = menu.root.id;
+                    samples.push(menu);
+                    send(json!({"kind":"seat","serial":serial,"id":popup["id"],"event":"key","key":"Escape"}))?;
+                    last_frame = format!("Esc in {name}, dark={dark}");
+                    frame = loop {
+                        let closed = next(serial, 3).await?;
+                        if portal(&closed[seat]).is_none() { break closed; }
+                    };
+                    selectors.push(SelectorSample {
+                        seat: if seat == "model" { InputControlSeat::Model } else { InputControlSeat::Permission },
+                        dark, serial, trigger: id, popup: popup_id, style: popup["style"].clone(),
+                        opened: serde_json::from_value(opened)?, closed: serde_json::from_value(frame.clone())?,
+                    });
+                }
+            }
+            Ok::<_, io::Error>((samples, selectors))
+        }).await
+    }).map_err(|_| io::Error::other(format!("Timed out collecting real input menus. Last frame {last_frame}")))??;
+    drop(worker);
+    runtime.block_on(async {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while let Ok(frame) = frames.recv().await { frame?; }
+            Ok::<_, io::Error>(())
+        }).await.map_err(io::Error::other)?
+    })?;
+
+    let profile = tempfile::tempdir()?;
+    let directory = workspace.to_owned();
+    let complete = Rc::new(Cell::new(false));
+    let marked_complete = complete.clone();
+    gpui::Application::new().with_assets(rok_ui::prelude::Assets).run(move |app: &mut App| {
+        rok_ui::init(app);
+        let (measurements, received) = async_channel::unbounded();
+        let bounds = gpui::Bounds::new(gpui::point(px(24.), px(24.)), gpui::size(px(960.), px(640.)));
+        let window = app.open_window(WindowOptions {
+            window_bounds: Some(gpui::WindowBounds::Windowed(bounds)), show: false, focus: false, ..Default::default()
+        }, |_, app| {
+            let conversation = app.new(|cx| Conversation::with_location(Ok(profile.path().to_owned()), Ok(directory), cx));
+            app.new(|_| Fixture { conversation, sample: None, selector: None, markers: HashMap::new(), measurements })
+        }).expect("hidden GPUI window");
+        let owner: gpui::AnyWindowHandle = window.into();
+        let resize = owner.update(app, |_, window, _| hidden_window_size(window, bounds.size)).unwrap();
+        let verify = move |app: &mut App| {
+            for sample in samples {
+                let name = sample.name;
+                let dark = sample.dark;
+                let rows = sample.rows.clone();
+                let icon = sample.icon;
+                if app.theme().mode.is_dark() != dark { rok_ui::prelude::Theme::toggle_mode(app); }
+                window.update(app, |fixture, _, cx| {
+                    fixture.markers.clear();
+                    for id in rows.iter().copied().chain(icon.into_iter().flat_map(|(svg, label)| [svg, label])) {
+                        fixture.markers.insert(id, Geometry::default());
+                    }
+                    fixture.sample = Some(sample);
+                    cx.notify();
+                }).unwrap();
+                owner.update(app, |_, window, app| {
+                    assert!(!window.is_window_active(), "the layout-test window gained focus");
+                    window.draw(app).clear();
+                }).unwrap();
+                let mut bounds = HashMap::new();
+                while let Ok(message) = received.try_recv() {
+                    bounds.insert(message["id"].as_u64().unwrap() as u32, message);
+                }
+                let metrics = |id| bounds.get(&id).unwrap_or_else(|| panic!("{name}: missing GPUI geometry for node {id}"));
+                let number = |node: &Value, key| node[key].as_f64().unwrap();
+                let height = |id| number(metrics(id), "viewportHeight");
+                assert!(!rows.is_empty(), "{name}, dark={dark}: missing menu rows");
+                if matches!(name, "model" | "permission") {
+                    assert!((height(rows[0]) - 28.).abs() <= 1., "{name} trigger height: {bounds:?}");
+                } else if name.ends_with(" menu") {
+                    assert!(rows.iter().all(|id| height(*id) >= 32.), "{name} has a cramped option: {bounds:?}");
+                } else {
+                    assert!(rows.windows(2).all(|pair| {
+                        let bottom = number(metrics(pair[0]), "y") + height(pair[0]);
+                        number(metrics(pair[1]), "y") >= bottom - 1.
+                    }),
+                        "{name} row order: {bounds:?}");
+                    assert!(rows.iter().all(|id| (height(*id) - height(rows[0])).abs() <= 1.),
+                        "{name} row height: {bounds:?}");
+                }
+                if name != "slash" {
+                    let (svg, label) = icon.unwrap_or_else(|| panic!("{name}: missing native icon"));
+                    let center = |id| number(metrics(id), "y") + height(id) / 2.;
+                    assert!(height(svg) >= 12. && number(metrics(svg), "viewport") >= 12., "{name} icon size: {bounds:?}");
+                    assert!((center(svg) - center(label)).abs() <= 2., "{name} icon alignment: {bounds:?}");
+                }
+            }
+            for selector in selectors {
+                let model = matches!(selector.seat, InputControlSeat::Model);
+                let name = if model { "model" } else { "permission" };
+                if app.theme().mode.is_dark() != selector.dark { rok_ui::prelude::Theme::toggle_mode(app); }
+                let (events, received_events) = async_channel::unbounded();
+                window.update(app, |fixture, _, cx| {
+                    let measurements = fixture.measurements.clone();
+                    fixture.conversation.update(cx, |this, cx| {
+                        this.react_input.selection = Some(Selection {
+                            scope: this.selected_scope().unwrap(), directory: None, preset: None, commands: true, skills: false,
+                            references: this.ui_preferences.references, models: true, permissions: true, agent_preset: false,
+                            dark: selector.dark,
+                        });
+                        this.react_input.serial = selector.serial;
+                        this.react_input.sender = Some(events);
+                        this.react_input.controls.geometry_probe = Some((selector.popup, Geometry::default(), measurements));
+                        this.react_input.controls.apply(selector.opened, false, None, cx);
+                    });
+                }).unwrap();
+                for at_edge in [false, true] {
+                    window.update(app, |fixture, _, cx| {
+                        fixture.selector = Some((selector.seat, at_edge));
+                        cx.notify();
+                    }).unwrap();
+                    while received.try_recv().is_ok() {}
+                    for _ in 0..2 {
+                        owner.update(app, |_, window, app| {
+                            assert!(!window.is_window_active());
+                            window.refresh();
+                            window.draw(app).clear();
+                        }).unwrap();
+                    }
+                    let mut popup = None;
+                    while let Ok(message) = received.try_recv() { popup = Some(message); }
+                    let popup = popup.unwrap_or_else(|| panic!("{name}, dark={}: missing anchored geometry", selector.dark));
+                    let value = |key| px(popup[key].as_f64().unwrap() as f32);
+                    let (anchor, viewport) = window.update(app, |fixture, window, cx| {
+                        let anchor = fixture.conversation.read(cx).react_input.controls.anchors[selector.seat as usize].get().unwrap();
+                        (anchor, window.viewport_size())
+                    }).unwrap();
+                    let left = value("x");
+                    let right = left + value("viewport");
+                    let bottom = value("y") + value("viewportHeight");
+                    assert!(value("viewportHeight") >= px(32.) && left >= px(11.) && right <= viewport.width - px(11.),
+                        "{name} popup escapes viewport: {popup}, anchor {anchor:?}, viewport {viewport:?}, edge {at_edge}, style {}", selector.style);
+                    assert!(bottom <= anchor.top() - px(3.), "{name} popup overlaps its trigger: {popup}");
+                    if !at_edge {
+                        let delta = if model { right - anchor.right() } else { left - anchor.left() };
+                        assert!(f32::from(delta).abs() <= 2., "{name} popup lost its alignment: {popup}, anchor {anchor:?}");
+                    }
+                }
+                window.update(app, |fixture, window, cx| {
+                    fixture.conversation.update(cx, |this, cx| {
+                        this.react_input.controls.request_focus(selector.popup);
+                        let focus = this.react_input.controls.take_focus(cx).expect("menu retains keyboard focus on its trigger");
+                        window.focus(&focus);
+                        let event = gpui::KeyDownEvent { keystroke: gpui::Keystroke::parse("escape").unwrap(), is_held: false };
+                        this.input_control_keyboard(&event, window, cx);
+                        let key = loop {
+                            let event = received_events.try_recv().expect("native Escape forwarded");
+                            if event["event"] == "key" { break event; }
+                        };
+                        assert_eq!(key, json!({"kind":"seat","serial":selector.serial,"id":selector.popup,"event":"key",
+                            "key":"Escape","shift":false,"composing":false}));
+                        this.react_input.controls.apply(selector.closed, false, None, cx);
+                        this.react_input.controls.request_focus(selector.trigger);
+                        assert!(this.react_input.controls.take_focus(cx).unwrap().is_focused(window));
+                    });
+                }).unwrap();
+            }
+            marked_complete.set(true);
+            app.quit();
+        };
+        app.spawn(async move |cx| {
+            resize().expect("size the hidden test window");
+            cx.update(verify).unwrap();
+        }).detach();
+    });
+    assert!(complete.get(), "hidden GPUI layout did not complete");
+    Ok(())
+}

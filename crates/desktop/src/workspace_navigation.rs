@@ -1,8 +1,8 @@
 use std::{collections::HashSet, io, path::Path, time::Duration};
 
 use dshr_agent_core::SessionFork;
-use gpui::{App, Context, Div, KeyBinding, SharedString, div, prelude::*, px};
-use rok_ui::prelude::{ActiveTheme, Button, Dialog, DropdownMenu, IconName, Menu, MenuItem};
+use gpui::{App, Context, Div, KeyBinding, SharedString, div, prelude::*};
+use rok_ui::prelude::{ActiveTheme, Button, DropdownMenu, IconName, Menu, MenuItem};
 
 use crate::compatibility_host::McpChannel;
 use crate::compatibility_turns::{
@@ -14,6 +14,36 @@ use super::{Conversation, TurnScope};
 
 gpui::actions!(dshr_workspace, [ForkSession, ArchiveSession]);
 
+pub(super) struct ArchiveConfirmation {
+    pub(super) scope: TurnScope,
+    pub(super) ticket: u64,
+    pub(super) activity: Vec<WorkspaceActivity>,
+}
+
+pub(super) struct ArchiveNotice {
+    pub(super) scope: TurnScope,
+    pub(super) seq: u64,
+    pub(super) stopped: bool,
+    pub(super) warning: Option<String>,
+}
+
+pub(super) enum ArchiveReply {
+    Compatibility(ActionReply),
+    Workspace(Box<dyn FnOnce(ActionResult)>),
+}
+
+impl ArchiveReply {
+    fn send(self, result: ActionResult) -> bool {
+        match self {
+            Self::Compatibility(reply) => reply.send(result).is_ok(),
+            Self::Workspace(reply) => {
+                reply(result);
+                false
+            }
+        }
+    }
+}
+
 const ARCHIVE_OPTIONS: [(ArchiveFilter, &str); 3] = [
     (ArchiveFilter::Hide, "隐藏已归档"),
     (ArchiveFilter::Include, "全部对话（显示已归档）"),
@@ -22,11 +52,11 @@ const ARCHIVE_OPTIONS: [(ArchiveFilter, &str); 3] = [
 
 pub(super) fn bind_keys(app: &mut App) {
     app.bind_keys([
-        KeyBinding::new("secondary-alt-f", ForkSession, Some("DshrConversation")),
+        KeyBinding::new("secondary-alt-f", ForkSession, Some("DshrConversation && !HostedShortcuts")),
         KeyBinding::new(
             "secondary-shift-a",
             ArchiveSession,
-            Some("DshrConversation"),
+            Some("DshrConversation && !HostedShortcuts"),
         ),
     ]);
 }
@@ -55,7 +85,7 @@ impl Conversation {
             .menu(menu)
     }
 
-    fn set_archive_filter(&mut self, filter: ArchiveFilter, cx: &mut Context<Self>) {
+    pub(super) fn set_archive_filter(&mut self, filter: ArchiveFilter, cx: &mut Context<Self>) {
         if filter == self.archive_filter {
             return;
         }
@@ -120,74 +150,6 @@ impl Conversation {
                     cx,
                 );
             }))
-    }
-
-    pub(super) fn archive_feedback(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let scope = self.archive_notice.as_ref()?.clone();
-        self.workspace_state.flags(&scope.1).archived.then(|| {
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .rounded_md()
-                .p_2()
-                .bg(cx.theme().colors.card)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .text_xs()
-                        .child("会话已归档")
-                        .child(
-                            Button::new("dismiss-archive-feedback")
-                                .icon(IconName::Close)
-                                .tooltip("关闭通知")
-                                .ghost()
-                                .small()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.archive_notice = None;
-                                    cx.notify();
-                                })),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .child(
-                            Button::new("undo-archive")
-                                .label("撤销")
-                                .ghost()
-                                .small()
-                                .disabled(
-                                    !self.can_change_selection()
-                                        || self.archive_pending.contains(&scope),
-                                )
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.update_workspace_session(
-                                        &scope.0,
-                                        &scope.1,
-                                        WorkspaceAction::Unarchive,
-                                        false,
-                                        cx,
-                                    );
-                                })),
-                        )
-                        .child(
-                            Button::new("show-archived-from-feedback")
-                                .label("筛选已归档会话")
-                                .ghost()
-                                .small()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.archive_notice = None;
-                                    this.set_archive_filter(ArchiveFilter::Include, cx);
-                                    cx.notify();
-                                })),
-                        ),
-                )
-        })
     }
 
     pub(super) fn fork_current_session(&mut self, cx: &mut Context<Self>) {
@@ -356,14 +318,15 @@ impl Conversation {
                 self.status = None;
                 if archive_changed {
                     if flags.archived {
-                        self.archive_notice = Some((workspace.to_owned(), id.to_owned()));
+                        self.archive_notice = Some(ArchiveNotice { scope: scope.clone(),
+                            seq: self.next_workspace_ticket(), stopped: stop_activity, warning: None });
                         if stop_activity {
                             self.stop_archive_jobs(scope, completion, cx);
                         }
                     } else if self
                         .archive_notice
                         .as_ref()
-                        .is_some_and(|(path, archived)| path == workspace && archived == id)
+                        .is_some_and(|notice| notice.scope == scope)
                     {
                         self.archive_notice = None;
                     }
@@ -399,7 +362,7 @@ impl Conversation {
     pub(super) fn begin_archive(
         &mut self,
         stop_activity: bool,
-        reply: Option<ActionReply>,
+        reply: Option<ArchiveReply>,
         cx: &mut Context<Self>,
     ) {
         let Some(scope) = self.selected_scope() else {
@@ -471,7 +434,7 @@ impl Conversation {
         stop_activity: bool,
         activity: io::Result<Vec<WorkspaceActivity>>,
         host: Option<McpChannel>,
-        reply: Option<ActionReply>,
+        reply: Option<ArchiveReply>,
         cx: &mut Context<Self>,
     ) {
         let result = if !self.is_turn_scope(&scope) || !self.can_change_selection() {
@@ -516,10 +479,9 @@ impl Conversation {
                 let _ = view.update(cx, |this, cx| {
                     this.schedule_stop_pending = false;
                     this.report_archive_outcome(result, reply, cx);
-                    if stopped.is_ok() {
-                    } else if let Err(error) = stopped {
+                    if let Err(error) = stopped {
                         eprintln!("dshr: stop archived session schedules: {error}");
-                        this.status = Some(format!("会话已归档，停止自动化任务时出错：{error}"));
+                        this.record_archive_warning(&scope, format!("会话已归档，停止自动化任务时出错：{error}"));
                         cx.notify();
                     }
                 });
@@ -534,15 +496,21 @@ impl Conversation {
     fn report_archive_outcome(
         &mut self,
         result: ActionResult,
-        reply: Option<ActionReply>,
+        reply: Option<ArchiveReply>,
         cx: &mut Context<Self>,
     ) {
         let leave = matches!(&result, ActionResult::WorkspaceChanged(flags) if flags.archived);
         let mut keep_window = false;
         if let Some(reply) = reply {
-            keep_window = reply.send(result).is_ok();
-        } else if let ActionResult::WorkspaceActive(activity) = result {
-            self.archive_confirm = Some(activity);
+            keep_window = reply.send(result);
+        } else if let ActionResult::WorkspaceActive(activity) = result
+            && let Some(scope) = self.selected_scope()
+        {
+            if self.can_host_workspace_dialog() {
+                self.archive_confirm = Some(ArchiveConfirmation { scope, ticket: self.next_workspace_ticket(), activity });
+            } else {
+                self.status = Some("会话仍有活动，无法打开原包归档确认。".into());
+            }
         }
         if leave {
             self.leave_archived_session(keep_window, cx);
@@ -572,9 +540,7 @@ impl Conversation {
                 this.archive_pending.remove(&scope);
                 if let Err(error) = result {
                     eprintln!("dshr: stop archived session jobs: {error}");
-                    if this.archive_notice.as_ref() == Some(&scope) {
-                        this.status = Some(format!("会话已归档，停止后台作业时出错：{error}"));
-                    }
+                    this.record_archive_warning(&scope, format!("会话已归档，停止后台作业时出错：{error}"));
                 }
                 cx.notify();
             });
@@ -582,8 +548,18 @@ impl Conversation {
         .detach();
     }
 
+    fn record_archive_warning(&mut self, scope: &TurnScope, message: String) {
+        if let Some(notice) = self.archive_notice.as_mut().filter(|notice| &notice.scope == scope) {
+            let warning = notice.warning.get_or_insert_with(String::new);
+            if !warning.is_empty() { warning.push('\n'); }
+            warning.push_str(&message);
+        } else {
+            self.status = Some(message);
+        }
+    }
+
     pub(super) fn request_archive(&mut self, stop_activity: bool, cx: &mut Context<Self>) {
-        if self.is_archived()
+        if self.is_archived() || (!stop_activity && self.archive_confirm.is_some())
             || !(self.turn_started
                 || self.sessions.iter().any(|entry| {
                     self.workspace
@@ -597,149 +573,6 @@ impl Conversation {
         self.begin_archive(stop_activity, None, cx);
     }
 
-    pub(super) fn session_list_actions(&self, mut menu: Menu, cx: &Context<Self>) -> Menu {
-        let Some((workspace, id)) = self.selected_scope() else {
-            return menu;
-        };
-        if !self.turn_started
-            && !self
-                .sessions
-                .iter()
-                .any(|entry| entry.id == id && entry.workspace == workspace)
-        {
-            return menu;
-        }
-        let flags = self.workspace_state.flags(&id);
-        let pin = if flags.pinned {
-            WorkspaceAction::Unpin
-        } else {
-            WorkspaceAction::Pin
-        };
-        if self.can_rename_title() {
-            menu = menu.item(
-                MenuItem::new("重命名")
-                    .icon(IconName::Pencil)
-                    .on_select(cx.listener(|this, _, _, cx| this.begin_title_edit(cx))),
-            );
-        }
-        if !flags.archived {
-            menu = menu
-                .item(
-                    MenuItem::new("分叉会话")
-                        .disabled(
-                            self.loading
-                                || self.closing
-                                || self.forking_session
-                                || !self.agent_preset_locked,
-                        )
-                        .on_select(cx.listener(|this, _, _, cx| this.fork_current_session(cx))),
-                )
-                .item(
-                    MenuItem::new(if flags.pinned {
-                        "取消置顶"
-                    } else {
-                        "置顶"
-                    })
-                    .disabled(self.loading || self.closing)
-                    .on_select(cx.listener(move |this, _, _, cx| {
-                        this.workspace_action(pin, false, cx);
-                        cx.notify();
-                    })),
-                );
-        }
-        menu.item(
-            MenuItem::new(if flags.archived {
-                "取消归档"
-            } else {
-                "归档"
-            })
-            .disabled(self.loading || self.closing)
-            .on_select(cx.listener(move |this, _, _, cx| {
-                if flags.archived {
-                    this.workspace_action(WorkspaceAction::Unarchive, false, cx);
-                } else {
-                    this.request_archive(false, cx);
-                }
-                cx.notify();
-            })),
-        )
-    }
-
-    pub(super) fn archive_confirmation(&self, cx: &mut Context<Self>) -> Option<Dialog> {
-        self.archive_confirm.as_ref().map(|activity| {
-            let waiting = self.schedule_stop_pending;
-            let title = self
-                .session
-                .as_ref()
-                .map_or("未命名", |id| self.display_title(id));
-            Dialog::new("archive-session-dialog")
-                .open(true)
-                .title("停止并归档此会话？")
-                .description(format!("归档「{title}」会停止以下活动。"))
-                .child(
-                    div()
-                        .id("archive-activities")
-                        .max_h(px(240.))
-                        .overflow_y_scroll()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .text_sm()
-                        .children(activity.iter().map(|activity| match activity {
-                            WorkspaceActivity::Turn => div().child("进行中的回合"),
-                            WorkspaceActivity::Subagent { items } => {
-                                div().child(format!("{} 个运行中的子智能体", items.len()))
-                            }
-                            WorkspaceActivity::Job { items } => div().child(format!(
-                                        "{} 个后台作业：{}",
-                                        items.len(),
-                                        items
-                                            .iter()
-                                            .map(|job| job.label.as_str())
-                                            .collect::<Vec<_>>()
-                                            .join("、")
-                                    )),
-                            WorkspaceActivity::Schedule { items } => div().child(format!(
-                                        "{} 个自动化任务：{}",
-                                        items.len(),
-                                        items
-                                            .iter()
-                                            .map(|task| task.label.as_str())
-                                            .collect::<Vec<_>>()
-                                            .join("、")
-                                    )),
-                        })),
-                )
-                .children(waiting.then(|| div().text_sm().child("正在停止活动并归档…")))
-                .footer(
-                    Button::new("keep-running")
-                        .label("取消")
-                        .outline()
-                        .disabled(waiting)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.archive_confirm = None;
-                            cx.notify();
-                        })),
-                )
-                .footer(
-                    Button::new("stop-and-archive")
-                        .label("停止并归档")
-                        .outline()
-                        .text_color(cx.theme().colors.destructive)
-                        .disabled(waiting)
-                        .loading(waiting)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.request_archive(true, cx);
-                        })),
-                )
-                .on_close(cx.listener(|this, _, _, cx| {
-                    if !this.schedule_stop_pending {
-                        this.archive_confirm = None;
-                        cx.notify();
-                    }
-                }))
-        })
-    }
 }
 
 fn schedule_archive_request(

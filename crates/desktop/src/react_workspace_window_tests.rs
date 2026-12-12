@@ -1,0 +1,671 @@
+use std::{fs, io, path::Path};
+
+use dshr_agent_core::{Cancellation, InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn};
+use gpui::{
+    AnyWindowHandle, AppContext, AsyncApp, Bounds, KeyUpEvent, Keystroke, Pixels, Point, ScrollHandle, WindowHandle,
+    WindowOptions, point, px, size,
+};
+
+use super::{Conversation, Node, SHORTCUT_REFERENCE_SEAT, start_worker};
+use crate::conversation::{
+    TurnUpdate, code_highlights::CodeHighlights, react_host::hidden_window_size,
+    react_tool_cards::wait_for_main_window,
+};
+use serde_json::{Value, json};
+
+const COUNT: usize = 24;
+const SCHEDULE: &str = "schedule.header";
+const JOBS: &str = "jobs.list";
+const SUBAGENTS: &str = "subagent.catalog";
+const FIRST: &str = "schedule-owner";
+const SECOND: &str = "schedule-neighbor";
+const FIRST_TITLE: &str = "Active workspace session";
+const SECOND_TITLE: &str = "Neighbor workspace session";
+const TRAJECTORY_REPLY: &str = "Committed trajectory response";
+const LONG_TASK: &str = "每日构建验证报告 Daily desktop compatibility and integration review for all scheduled workspace sessions";
+const NEIGHBOR_TASK: &str = "Neighbor task";
+
+fn seat<'a>(this: &'a Conversation, name: &str) -> Option<&'a Node> {
+    this.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some(name))
+}
+
+fn popup<'a>(this: &'a Conversation, name: &str) -> Option<&'a Node> {
+    seat(this, name)?.find(|node| node.portal && node.anchored_menu)
+}
+
+fn popup_scroll(this: &Conversation, name: &str) -> Option<ScrollHandle> {
+    let renderer = &this.react_workspace.menu_scrolls;
+    let mut scroll = None;
+    popup(this, name)?.visit(&mut |node| {
+        if scroll.is_none()
+            && let Some(handle) = renderer.handle(node.id).filter(|handle| handle.max_offset().height > px(0.))
+        {
+            scroll = Some(handle.clone());
+        }
+    });
+    scroll
+}
+
+fn key(handle: AnyWindowHandle, cx: &mut AsyncApp, name: &str) {
+    handle.update(cx, |_, window, app| {
+        window.dispatch_keystroke(Keystroke::parse(name).unwrap(), app);
+    }).expect("dispatch key to hidden window");
+}
+
+fn release(handle: WindowHandle<Conversation>, cx: &mut AsyncApp, name: &str) {
+    handle.update(cx, |this, window, cx| {
+        this.shortcut_key_up(&KeyUpEvent { keystroke: Keystroke::parse(name).unwrap() }, window, cx);
+    }).expect("release key in hidden window");
+}
+
+fn click(handle: AnyWindowHandle, cx: &mut AsyncApp, position: Point<Pixels>) -> io::Result<()> {
+    send_pointer(handle, cx, position, PointerInput::LeftDown)?;
+    send_pointer(handle, cx, position, PointerInput::LeftUp)
+}
+
+enum PointerInput {
+    Move,
+    Wheel,
+    LeftDown,
+    LeftUp,
+}
+
+fn send_pointer(
+    handle: AnyWindowHandle, cx: &mut AsyncApp, position: Point<Pixels>, input: PointerInput,
+) -> io::Result<()> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::{
+        Foundation::{HWND, POINT},
+        UI::WindowsAndMessaging::{PostMessageW, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL},
+    };
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn ClientToScreen(window: HWND, position: *mut POINT) -> i32;
+    }
+
+    handle.update(cx, |_, window, _| {
+        let raw = HasWindowHandle::window_handle(window)
+            .map_err(|error| io::Error::other(format!("{error:?}")))?.as_raw();
+        let RawWindowHandle::Win32(window_handle) = raw else {
+            return Err(io::Error::other("pointer test needs a Win32 window"));
+        };
+        let hwnd = window_handle.hwnd.get() as HWND;
+        let scale = window.scale_factor();
+        let mut screen = POINT {
+            x: (f32::from(position.x) * scale).round() as i32,
+            y: (f32::from(position.y) * scale).round() as i32,
+        };
+        let (message, parameter) = match input {
+            PointerInput::Move => (WM_MOUSEMOVE, 0),
+            PointerInput::LeftDown => (WM_LBUTTONDOWN, 1),
+            PointerInput::LeftUp => (WM_LBUTTONUP, 0),
+            PointerInput::Wheel => {
+                if unsafe { ClientToScreen(hwnd, &mut screen) } == 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                (WM_MOUSEWHEEL, (u32::from((-360i16) as u16) << 16) as usize)
+            }
+        };
+        let location = u32::from(screen.x as u16) | (u32::from(screen.y as u16) << 16);
+        // Send only to the test window. The system pointer and foreground window stay in place.
+        if unsafe { PostMessageW(hwnd, message, parameter, location as isize) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }).map_err(io::Error::other)?
+}
+
+fn reply(this: &Conversation, action: &Value) {
+    if action["session"].as_str().is_some_and(|session| this.session.as_deref().ok() != Some(session)) {
+        return;
+    }
+    let task = |id: String, title: String, owner: &str| json!({
+        "id":id, "title":title, "status":"active", "kind":"after",
+        "afterSeconds":60, "scheduledAt":"2099-01-01T00:00:00.000Z",
+        "target":{"kind":"session","sessionId":owner}, "involvedSessionIds":[owner],
+    });
+    let answer = match action["operation"].as_str() {
+        Some("readScheduleCatalog") => {
+            let mut tasks = vec![task("long-task".into(), LONG_TASK.into(), FIRST),
+                task("neighbor-task".into(), NEIGHBOR_TASK.into(), SECOND)];
+            tasks.extend((2..=COUNT).map(|i| task(format!("task-{i:02}"), format!("Task {i:02}"), FIRST)));
+            json!({"ok":true,"value":tasks})
+        }
+        Some("readSubagentCatalog") => json!(true),
+        Some("jobCommand") if action["command"]["operation"] == "list" => json!({"job":{"frame":{
+            "type":"rows", "jobs":(1..=COUNT).map(|i| json!({
+                "id":format!("job-{i}"), "kind":"shell", "label":format!("Job {i:02}"),
+                "status":"running", "startedAt":1000+i, "output":{"earliest":0,"total":0},
+            })).collect::<Vec<_>>(),
+        }}}),
+        _ => return,
+    };
+    let request = action["request"].as_u64().unwrap();
+    this.react_workspace.reply(request, answer);
+}
+
+fn record_trajectory(home: &Path, workspace: &Path) -> io::Result<()> {
+    let script = home.join("trajectory-fixture.json");
+    fs::write(&script, serde_json::to_vec(&json!([{ "text": [TRAJECTORY_REPLY] }]))?)?;
+    let outcome = run_interactive_turn(
+        InteractiveTurn {
+            data_dir: home.join("sessions"),
+            workspace: workspace.to_owned(),
+            dsh_home: home.to_owned(),
+            session_id: FIRST.into(),
+            prompt: "Committed trajectory prompt".into(),
+            submitted_prompt: None,
+            model: None,
+            default_model: None,
+            default_permission: None,
+            input: None,
+            managed_provider_home: None,
+            desktop_image_runtime: None,
+            scripted_model: Some(script),
+            allowed_tools: Default::default(),
+        },
+        &Cancellation::default(),
+        &mut |_| Ok(()),
+        None,
+    )?;
+    assert_eq!(outcome, TurnOutcome::Completed);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the locked Windows DSH installation and a hidden GPUI window"]
+fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
+    crate::compatibility_host::desktop_installation()?;
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    fs::create_dir_all(&workspace)?;
+    fs::create_dir_all(&home)?;
+    record_trajectory(&home, &workspace)?;
+    let store = InteractiveSessions::open(&home.join("sessions"))?;
+    let shortcut_file = home.join("keybindings.json");
+    let saved = serde_json::to_vec(&json!({"schemaVersion":2, "profiles":{"desktop:windows":{
+        "sidebar.left.toggle":{"code":"KeyJ", "secondCode":"KeyL", "modifiers":["control"]},
+    }}}))?;
+    fs::write(&shortcut_file, &saved)?;
+    let mut titles = Vec::new();
+    for (session, title) in [(FIRST, FIRST_TITLE), (SECOND, SECOND_TITLE)] {
+        store.save_draft(&workspace, session)?;
+        titles.push((session, store.rename(&workspace, session, title, 180)?));
+    }
+    let sessions = store.list()?;
+    let (worker, frames) = start_worker::<Value>("workspace")?;
+    let (done, outcome) = std::sync::mpsc::channel();
+    gpui::Application::new().with_assets(rok_ui::prelude::Assets).run(move |app| {
+        rok_ui::init(app);
+        CodeHighlights::install(app);
+        let bounds = Bounds::new(point(px(24.), px(24.)), size(px(980.), px(640.)));
+        let window = app.open_window(WindowOptions {
+            window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+            show: false, focus: false, ..Default::default()
+        }, |window, app| app.new(|cx| {
+            let mut view = Conversation::with_location(Ok(home), Ok(workspace), cx);
+            view.main_window = Some(window.window_handle());
+            view.session = Ok(FIRST.to_owned());
+            view.agent_preset_locked = true;
+            view.sessions = sessions;
+            for (session, title) in titles {
+                view.record_title(session, Some(title));
+            }
+            view.react_workspace.worker = Some(worker);
+            view.apply(TurnUpdate::Activity(json!({
+                "type":"assistant/message","seq":1,"data":{"turn":1,"step":1,"message":{
+                    "content":[{"type":"text","text":"Header menu fixture"}],
+                }},
+            })), cx);
+            for i in 1..=COUNT {
+                view.apply(TurnUpdate::Activity(json!({
+                    "type":"subagent/catalog","data":{"version":1,"mode":"one-shot",
+                        "childId":format!("child-{i}"),"childCreatedAt":i,"label":format!("Child {i:02}")},
+                })), cx);
+            }
+            view
+        })).expect("open a hidden GPUI main window");
+        let resize = window.update(app, |_, window, _| hidden_window_size(window, bounds.size)).unwrap();
+        app.spawn(async move |cx| {
+            while let Ok(Ok(frame)) = frames.recv().await {
+                let dispatched = window.update(cx, |this, _, cx| {
+                    if frame["serial"] != this.react_workspace.serial { return; }
+                    if frame["kind"] == "action" && frame["operation"] != "openSession" {
+                        reply(this, &frame);
+                    } else {
+                        this.apply_workspace_frame(serde_json::from_value(frame).unwrap(), cx);
+                    }
+                });
+                if dispatched.is_err() { break; }
+            }
+        }).detach();
+
+        app.spawn(async move |cx| {
+            let checked = async {
+                resize()?;
+                exercise_menus(window, cx).await?;
+                exercise_hover(window, cx).await?;
+                exercise_sidebar_button_hover(window, cx).await?;
+                exercise_shortcut_reference(window, cx).await?;
+                exercise_existing_shortcuts(window, cx).await?;
+                exercise_trajectory_exit(window, cx).await?;
+                open_loaded_trajectory(window, cx).await?;
+                exercise_selection_focus(window, cx).await?;
+                wait_for_main_window(window, cx, "the trajectory closing when switching sessions", |this, _| {
+                    this.rendered_trajectory_search().is_none()
+                }).await?;
+                assert_eq!(fs::read(shortcut_file)?, saved);
+                Ok(())
+            }.await;
+            let _ = done.send(checked);
+            cx.update(|app| app.quit()).unwrap();
+        }).detach();
+    });
+    outcome.recv().map_err(io::Error::other)?
+}
+
+async fn open_loaded_trajectory(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let button = window.update(cx, |this, _, _| this.react_trajectory.button_bounds.clone()).unwrap();
+    wait_for_main_window(window, cx, "the trajectory button in the session header", |_, _| button.get().is_some()).await?;
+    click(window.into(), cx, button.get().unwrap().center())?;
+    wait_for_main_window(window, cx, "the original trajectory showing committed records and its search field", |this, _| {
+        this.rendered_trajectory_search().is_some() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
+    }).await
+}
+
+async fn exercise_trajectory_exit(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle: AnyWindowHandle = window.into();
+    open_loaded_trajectory(window, cx).await?;
+    let schedule = window.update(cx, |this, _, _| {
+        let trigger = seat(this, SCHEDULE).unwrap().find(Node::focusable).unwrap();
+        let name = trigger.style.anchor_name.as_ref().unwrap();
+        this.react_workspace.anchors[name].clone()
+    }).unwrap();
+    wait_for_main_window(window, cx, "the schedule button beside the loaded trajectory", |_, _| schedule.get().is_some()).await?;
+    click(handle, cx, schedule.get().unwrap().center())?;
+    wait_for_main_window(window, cx, "mouse opening the schedule menu while the trajectory remains loaded", |this, _| {
+        popup(this, SCHEDULE).is_some() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
+    }).await?;
+    key(handle, cx, "escape");
+    release(window, cx, "escape");
+    wait_for_main_window(window, cx, "Escape closing the schedule menu before the trajectory", |this, _| {
+        popup(this, SCHEDULE).is_none() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
+    }).await?;
+    let composer = window.update(cx, |this, window, cx| {
+        let search = this.rendered_trajectory_search().unwrap().read(cx).focus_handle_ref();
+        window.focus(search);
+        this.composer.read(cx).focus_handle_ref().clone()
+    }).unwrap();
+    key(handle, cx, "escape");
+    release(window, cx, "escape");
+    wait_for_main_window(window, cx, "Escape returning to the composer from trajectory search", |this, window| {
+        this.selected_scope().is_some_and(|scope| !this.trajectory_is_open(&scope))
+            && composer.is_focused(window)
+    }).await?;
+
+    open_loaded_trajectory(window, cx).await?;
+    let button = window.update(cx, |this, _, _| this.react_trajectory.button_bounds.clone()).unwrap();
+    // A conversation can become temporarily unavailable while the trajectory remains open.
+    window.update(cx, |this, _, cx| {
+        this.loading = true;
+        assert!(!this.can_open_session_plugins());
+        cx.notify();
+    }).unwrap();
+    wait_for_main_window(window, cx, "the return button during conversation loading", |_, _| button.get().is_some()).await?;
+    click(handle, cx, button.get().unwrap().center())?;
+    wait_for_main_window(window, cx, "mouse closing the reopened trajectory while loading", |this, _| {
+        this.selected_scope().is_some_and(|scope| !this.trajectory_is_open(&scope))
+    }).await?;
+    window.update(cx, |this, _, cx| {
+        this.loading = false;
+        cx.notify();
+    }).unwrap();
+    Ok(())
+}
+
+fn session_row<'a>(this: &'a Conversation, title: &str) -> Option<&'a Node> {
+    seat(this, "sidebar.workspaces")?.find(|node| {
+        node.dom_role.as_deref() == Some("treeitem")
+            && node.find(|text| text.text.as_deref() == Some(title)).is_some()
+    })
+}
+
+async fn exercise_selection_focus(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle: AnyWindowHandle = window.into();
+    wait_for_main_window(window, cx, "the sidebar accepting session selection", |this, _| {
+        this.react_workspace.snapshot["canNavigate"] == true
+            && hover_anchor(this, SECOND_TITLE).is_some()
+    }).await?;
+    key(handle, cx, "tab");
+    release(window, cx, "tab");
+    let (bounds, hovered) = window.update(cx, |this, window, cx| {
+        let selected = session_row(this, FIRST_TITLE).unwrap();
+        assert!(selected.selected && !selected.shows_keyboard_ring(cx));
+        let neighbor = session_row(this, SECOND_TITLE).unwrap();
+        assert!(!neighbor.selected && neighbor.shows_keyboard_ring(cx));
+        let id = neighbor.id;
+        window.focus(&this.react_workspace.focus[&id]);
+        let hovered = this.react_workspace.hover_probes.entry(id).or_default().clone();
+        cx.notify();
+        (this.react_workspace.rows[&id].clone(), hovered)
+    }).unwrap();
+    send_pointer(handle, cx, bounds.get().unwrap().center(), PointerInput::Move)?;
+    wait_for_main_window(window, cx, "mouse hovering the adjacent session row", |_, _| hovered.get())
+        .await.map_err(|error| io::Error::other(format!("{error}. Row: {:?}", bounds.get())))?;
+    click(handle, cx, bounds.get().unwrap().center())?;
+    wait_for_main_window(window, cx, "selecting the adjacent session by mouse", |this, _| {
+        this.session.as_deref().ok() == Some(SECOND)
+            && session_row(this, this.display_title(SECOND)).is_some_and(|node| node.selected)
+    }).await.map_err(|error| {
+        let detail = window.update(cx, |this, _, _| {
+            let mut rows = Vec::new();
+            if let Some(sidebar) = seat(this, "sidebar.workspaces") {
+                sidebar.visit(&mut |node| {
+                    if node.dom_role.as_deref() == Some("treeitem") {
+                        rows.push((node.label.clone(), node.selected));
+                    }
+                });
+            }
+            format!("session={:?}, loading={}, status={:?}, selected={}, rows={rows:?}",
+                this.session, this.loading, this.status, this.react_workspace.snapshot["selected"])
+        }).unwrap_or_default();
+        io::Error::other(format!("{error}. {detail}"))
+    })?;
+    window.update(cx, |this, _, cx| {
+        let selected = session_row(this, this.display_title(SECOND)).unwrap();
+        assert!(!selected.shows_keyboard_ring(cx));
+        assert!(!session_row(this, FIRST_TITLE).unwrap().shows_keyboard_ring(cx));
+    }).unwrap();
+    Ok(())
+}
+
+async fn exercise_sidebar_button_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle: AnyWindowHandle = window.into();
+    let targets = window.update(cx, |this, _, cx| {
+        let mut buttons = Vec::new();
+        for name in ["sidebar.navigation", "sidebar.workspaces"] {
+            seat(this, name).unwrap().visit(&mut |node| {
+                if node.focusable() && matches!(node.label.as_deref(), Some(
+                    "收起侧边栏" | "新建会话" | "插件" | "自动化任务" | "更多"
+                    | "搜索会话" | "视图选项" | "添加工作区"
+                )) {
+                    buttons.push((node.id, node.label.clone().unwrap()));
+                }
+            });
+        }
+        assert_eq!(buttons.len(), 9);
+        let client = &mut this.react_workspace;
+        client.layout_probes.clear();
+        client.hover_probes.clear();
+        let targets = buttons.into_iter().map(|(id, label)| (
+            label,
+            client.layout_probes.entry(id).or_default().clone(),
+            client.hover_probes.entry(id).or_default().clone(),
+        )).collect::<Vec<_>>();
+        cx.notify();
+        targets
+    }).unwrap();
+    wait_for_main_window(window, cx, "the sidebar toolbar button layout", |_, _| {
+        targets.iter().all(|(_, bounds, _)| bounds.get().is_some())
+    }).await?;
+    let viewport = window.update(cx, |_, window, _| window.viewport_size()).unwrap();
+    for (label, bounds, hovered) in &targets {
+        send_pointer(handle, cx, bounds.get().unwrap().center(), PointerInput::Move)?;
+        wait_for_main_window(window, cx, &format!("{label} gaining native hover"), |_, _| hovered.get()).await?;
+        send_pointer(handle, cx, point(viewport.width - px(20.), viewport.height - px(20.)), PointerInput::Move)?;
+        wait_for_main_window(window, cx, &format!("{label} releasing native hover"), |_, _| !hovered.get()).await?;
+    }
+    window.update(cx, |this, _, _| this.react_workspace.hover_probes.clear()).unwrap();
+    Ok(())
+}
+
+async fn exercise_existing_shortcuts(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle: AnyWindowHandle = window.into();
+    window.update(cx, |this, _, cx| this.reveal_left_sidebar(cx)).unwrap();
+    wait_for_main_window(window, cx, "the settings button in the sidebar footer", |this, _| {
+        seat(this, "sidebar.settings").and_then(|row| row.find(Node::focusable)).is_some()
+    }).await?;
+    let (row, avatar, glyph) = window.update(cx, |this, _, cx| {
+        assert!(seat(this, "sidebar.shortcuts").is_none());
+        let button = seat(this, "sidebar.settings").unwrap().find(Node::focusable).unwrap();
+        let avatar = button.children.first().unwrap();
+        let glyph = avatar.find(Node::has_svg).expect("the default user glyph inside its avatar");
+        let (button, avatar, glyph) = (button.id, avatar.id, glyph.id);
+        let probes = &mut this.react_workspace.layout_probes;
+        probes.clear();
+        let bounds = (probes.entry(button).or_default().clone(),
+            probes.entry(avatar).or_default().clone(), probes.entry(glyph).or_default().clone());
+        cx.notify();
+        bounds
+    }).unwrap();
+    wait_for_main_window(window, cx, "the native settings row, avatar and glyph bounds", |_, _| {
+        row.get().is_some() && avatar.get().is_some() && glyph.get().is_some()
+    }).await?;
+    let (row, avatar, glyph) = (row.get().unwrap(), avatar.get().unwrap(), glyph.get().unwrap());
+    assert_eq!(row.size.height, px(44.));
+    assert_eq!(avatar.size, size(px(24.), px(24.)));
+    assert_eq!(glyph.size, size(px(16.), px(16.)));
+    let (scale, viewport) = window.update(cx, |_, window, _| (window.scale_factor(), window.viewport_size())).unwrap();
+    let near = |value, expected| f32::from(value - expected).abs() <= 1. / scale;
+    assert!(near(row.left(), px(10.)) && near(row.bottom(), viewport.height - px(10.)), "{row:?}");
+    assert!(near(avatar.left(), px(16.)) && near(avatar.center().y, row.center().y), "{avatar:?} in {row:?}");
+    assert!(near(glyph.center().x, avatar.center().x) && near(glyph.center().y, avatar.center().y),
+        "{glyph:?} in {avatar:?}");
+    window.update(cx, |this, _, _| this.react_workspace.shortcut_keys.clear()).unwrap();
+    key(handle, cx, "ctrl-b");
+    release(window, cx, "ctrl-b");
+    window.update(cx, |this, _, _| assert!(!this.react_workspace.left_sidebar.collapsed())).unwrap();
+    key(handle, cx, "ctrl-j");
+    key(handle, cx, "ctrl-l");
+    release(window, cx, "ctrl-l");
+    release(window, cx, "ctrl-j");
+    wait_for_main_window(window, cx, "the replacement chord toggling the sidebar", |this, _| {
+        this.react_workspace.left_sidebar.collapsed()
+    }).await?;
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_KEYDOWN, WM_KEYUP};
+    let hwnd = window.update(cx, |this, window, cx| -> io::Result<_> {
+        assert!(this.react_workspace.shortcut_keyboard_attached);
+        let serial = this.react_workspace.serial;
+        this.apply_workspace_frame(serde_json::from_value(json!({"kind":"shortcutBindings", "serial":serial,
+            "bindings":[{"id":"sidebar.left.toggle", "code":"KeyJ", "modifiers":[], "blocked":false}]}))?, cx);
+        let raw = HasWindowHandle::window_handle(window)
+            .map_err(|error| io::Error::other(format!("{error:?}")))?.as_raw();
+        let RawWindowHandle::Win32(raw) = raw else { return Err(io::Error::other("not a Win32 window")); };
+        Ok(raw.hwnd.get())
+    }).unwrap()?;
+    // A layout can report a different logical key for this physical position.
+    let scan = (0x24 << 16) | 1;
+    if unsafe { PostMessageW(hwnd as _, WM_KEYDOWN, b'Y'.into(), scan) } == 0
+        || unsafe { PostMessageW(hwnd as _, WM_KEYUP, b'Y'.into(), scan | (3 << 30)) } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    wait_for_main_window(window, cx, "the physical scan code reaching the hidden main window", |this, _| {
+        !this.react_workspace.left_sidebar.collapsed()
+    }).await?;
+    Ok(())
+}
+
+async fn exercise_shortcut_reference(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle: AnyWindowHandle = window.into();
+    let (composer, search) = window.update(cx, |this, window, cx| {
+        let composer = this.composer.read(cx).focus_handle_ref().clone();
+        let search = this.react_workspace.shortcut_input.state.read(cx).focus_handle_ref().clone();
+        window.focus(&composer);
+        (composer, search)
+    }).unwrap();
+    key(handle, cx, "ctrl-/");
+    wait_for_main_window(window, cx, "Ctrl+/ opening the shortcut reference and focusing its search", |this, window| {
+        search.is_focused(window) && this.react_workspace.portal_dialog(SHORTCUT_REFERENCE_SEAT)
+            .is_some_and(|dialog| dialog.label.as_deref() == Some("快捷键"))
+    }).await.map_err(|error| {
+        let detail = window.update(cx, |this, window, cx| {
+            let client = &this.react_workspace;
+            let dialog = client.portal_dialog(SHORTCUT_REFERENCE_SEAT).and_then(|node| node.label.clone());
+            format!("dialog={dialog:?}, input={:?}, search_focused={}, composer_focused={}, origin_recorded={}, has_focus={}",
+                client.shortcut_input.id, search.is_focused(window), composer.is_focused(window),
+                client.shortcut_origin.is_some(), window.focused(cx).is_some())
+        }).unwrap_or_default();
+        io::Error::other(format!("{error}. {detail}"))
+    })?;
+
+    window.update(cx, |this, _, cx| {
+        this.react_workspace.shortcut_input.state.update(cx, |input, cx| input.set_text("rename", cx));
+    }).unwrap();
+    wait_for_main_window(window, cx, "the original shortcut search filtering the reference", |this, _| {
+        this.react_workspace.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some_and(|dialog| {
+            dialog.find(|node| node.text.as_deref() == Some("重命名会话")).is_some()
+                && dialog.find(|node| node.text.as_deref() == Some("搜索会话")).is_none()
+        })
+    }).await?;
+    key(handle, cx, "escape");
+    wait_for_main_window(window, cx, "Escape closing the shortcut reference and restoring composer focus", |this, window| {
+        composer.is_focused(window) && this.react_workspace.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none()
+    }).await?;
+    Ok(())
+}
+
+async fn exercise_menus(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle: AnyWindowHandle = window.into();
+    wait_for_main_window(window, cx, "all three original menu triggers", |this, _| {
+        [SCHEDULE, JOBS, SUBAGENTS].into_iter().all(|name| {
+            seat(this, name).and_then(|root| root.find(Node::focusable)).is_some()
+        })
+    }).await?;
+
+    for (name, open, max_height) in [(SCHEDULE, "enter", 420.), (JOBS, "down", 480.), (SUBAGENTS, "down", 560.)] {
+        let trigger = window.update(cx, |this, window, _| {
+            let node = seat(this, name).unwrap().find(Node::focusable).unwrap();
+            let focus = this.react_workspace.focus[&node.id].clone();
+            window.focus(&focus);
+            focus
+        }).unwrap();
+        key(handle, cx, open);
+        wait_for_main_window(window, cx, name, |this, _| popup_scroll(this, name).is_some()).await?;
+
+        let scroll = window.update(cx, |this, window, _| {
+            let scroll = popup_scroll(this, name).unwrap();
+            let portal = popup(this, name).unwrap();
+            let anchor = this.react_workspace.anchors[portal.style.position_anchor.as_ref().unwrap()]
+                .get().unwrap();
+            let bounds = this.react_workspace.menu_scrolls.handle(portal.id).unwrap().bounds();
+            let viewport = window.viewport_size();
+            assert!(bounds.left() >= px(0.) && bounds.right() <= viewport.width);
+            assert!(bounds.top() >= anchor.bottom() && bounds.bottom() <= viewport.height,
+                "{name}: {bounds:?}, trigger {anchor:?}, viewport {viewport:?}");
+            assert!(bounds.size.height <= px(max_height + 1.).min(viewport.height - px(139.)));
+            scroll
+        }).unwrap();
+
+        if name == SUBAGENTS {
+            key(handle, cx, "home");
+            wait_for_main_window(window, cx, "Home reaching the first subagent", |this, window| {
+                popup(this, name).is_some_and(|menu| menu.find(|node| node.id != menu.id
+                    && this.react_workspace.focus.get(&node.id).is_some_and(|focus| focus.is_focused(window)))
+                    .is_some())
+            }).await?;
+            key(handle, cx, "end");
+            wait_for_main_window(window, cx, "End moving focus to a visible subagent", |this, window| {
+                popup(this, name).and_then(|menu| menu.find(|node| {
+                    this.react_workspace.focus.get(&node.id).is_some_and(|focus| focus.is_focused(window))
+                })).and_then(|node| this.react_workspace.menu_scrolls.target(node.id))
+                    .is_some_and(|(scroller, row)| scroller.offset().y < px(0.)
+                        && row.get().is_some_and(|bounds| bounds.top() >= scroller.bounds().top() - px(1.)
+                            && bounds.bottom() <= scroller.bounds().bottom() + px(1.)))
+            }).await?;
+            let at_end = scroll.offset().y;
+            key(handle, cx, "home");
+            wait_for_main_window(window, cx, "Home returning the subagent list to the top", |_, _| {
+                scroll.offset().y > at_end
+            }).await?;
+        }
+
+        let previous = scroll.offset().y;
+        send_pointer(handle, cx, scroll.bounds().center(), PointerInput::Wheel)?;
+        wait_for_main_window(window, cx, "wheel scrolling the original menu", |_, _| {
+            scroll.offset().y < previous
+        }).await?;
+        key(handle, cx, "escape");
+        wait_for_main_window(window, cx, "Escape closing the menu and restoring its trigger", |this, window| {
+            popup(this, name).is_none() && trigger.is_focused(window)
+        }).await?;
+    }
+    Ok(())
+}
+
+fn hover_anchor(this: &Conversation, title: &str) -> Option<Bounds<Pixels>> {
+    let workspace = &this.react_workspace;
+    let node = workspace.tree.as_ref()?.find(|node| {
+        node.style.anchor_name.as_deref().is_some_and(|name| name.starts_with("hover-card:"))
+            && node.find(|node| node.text.as_deref() == Some(title)).is_some()
+    })?;
+    workspace.anchors.get(node.style.anchor_name.as_ref()?)?.get()
+}
+
+fn hover_popup<'a>(this: &'a Conversation, title: &str) -> Option<&'a Node> {
+    this.react_workspace.tree.as_ref()?.find(|node| {
+        node.portal && node.style.position_right
+            && node.find(|node| node.text.as_deref() == Some(title)).is_some()
+    })
+}
+
+async fn measure_hover(
+    window: WindowHandle<Conversation>, cx: &mut AsyncApp, title: &str,
+) -> io::Result<(Bounds<Pixels>, Bounds<Pixels>)> {
+    let (popup, text) = window.update(cx, |this, _, cx| {
+        let panel = hover_popup(this, title).expect("task hover visible");
+        let text = panel.find(|node| node.projects_text(title)).expect("rendered task title").id;
+        let popup = panel.id;
+        let probes = &mut this.react_workspace.layout_probes;
+        probes.clear();
+        let popup = probes.entry(popup).or_default().clone();
+        let text = probes.entry(text).or_default().clone();
+        cx.notify();
+        (popup, text)
+    }).unwrap();
+    wait_for_main_window(window, cx, "layout of task hover panel and text", |_, _| {
+        popup.get().is_some_and(|bounds| bounds.size.width > px(0.))
+            && text.get().is_some_and(|bounds| bounds.size.height > px(0.))
+    }).await.map_err(|error| io::Error::other(format!("{error}. Panel {:?}, title {:?}", popup.get(), text.get())))?;
+    Ok((popup.get().unwrap(), text.get().unwrap()))
+}
+
+async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle: AnyWindowHandle = window.into();
+    window.update(cx, |this, _, cx| this.reveal_left_sidebar(cx)).unwrap();
+    wait_for_main_window(window, cx, "the two session-row hover anchors", |this, _| {
+        hover_anchor(this, FIRST_TITLE).is_some() && hover_anchor(this, SECOND_TITLE).is_some()
+    }).await?;
+    let (first_row, second_row, viewport) = window.update(cx, |this, window, _| (
+        hover_anchor(this, FIRST_TITLE).unwrap(),
+        hover_anchor(this, SECOND_TITLE).unwrap(),
+        window.viewport_size(),
+    )).unwrap();
+    send_pointer(handle, cx, first_row.center(), PointerInput::Move)?;
+    wait_for_main_window(window, cx, "only the first session's task hover", |this, _| {
+        hover_popup(this, LONG_TASK).is_some() && hover_popup(this, NEIGHBOR_TASK).is_none()
+    }).await?;
+    let (first_panel, long) = measure_hover(window, cx, LONG_TASK).await?;
+    assert!(first_panel.left() >= first_row.right() && first_panel.right() <= viewport.width);
+    assert!(first_panel.top() >= px(0.) && first_panel.bottom() <= viewport.height);
+
+    send_pointer(handle, cx, second_row.center(), PointerInput::Move)?;
+    wait_for_main_window(window, cx, "only the neighbor session's task hover", |this, _| {
+        hover_popup(this, NEIGHBOR_TASK).is_some() && hover_popup(this, LONG_TASK).is_none()
+    }).await?;
+    let (second_panel, short) = measure_hover(window, cx, NEIGHBOR_TASK).await?;
+    assert!(second_panel.left() >= second_row.right() && second_panel.right() <= viewport.width);
+    assert!(long.size.width >= first_panel.size.width * 0.75 && long.right() <= first_panel.right(),
+        "wrapped title must occupy the task body column: {long:?}, {first_panel:?}");
+    assert!(long.size.height >= short.size.height * 1.65,
+        "long title must wrap inside the panel: long {long:?}, short {short:?}");
+
+    send_pointer(handle, cx, point(viewport.width - px(15.), viewport.height - px(35.)), PointerInput::Move)?;
+    wait_for_main_window(window, cx, "hover panels dismissed on pointer leave", |this, _| {
+        hover_popup(this, NEIGHBOR_TASK).is_none() && hover_popup(this, LONG_TASK).is_none()
+    }).await?;
+    Ok(())
+}

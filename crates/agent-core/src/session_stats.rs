@@ -1,7 +1,7 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{session::surface_operation, token_meter};
 
@@ -82,12 +82,15 @@ pub struct SessionStats {
     last_usage: Option<(Step, SessionTokenTotals)>,
     context: ContextProjection,
     through: Option<u64>,
+    open_turn_usage: Option<(u64, Vec<Value>)>,
+    turn_usage_events: HashMap<u64, Arc<[Value]>>,
 }
 
 pub struct SessionStatsEvent {
     seq: u64,
     kind: Option<StatsEvent>,
     context: Option<ContextEvent>,
+    turn_usage: Option<Value>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -265,12 +268,18 @@ impl SessionStatsEvent {
         let data = &event["data"];
         let event_type = event["type"].as_str()?;
         let step = || Some((data["turn"].as_u64()?, data["step"].as_u64()?));
+        let stream = data["stream"].as_array().map_or(&[][..], Vec::as_slice);
+        let stream_usage = || {
+            stream.iter().rev().find_map(|item| {
+                (item["type"] == "chunk" && item["chunk"]["type"] == "usage")
+                    .then(|| item["chunk"].get("usage"))?
+            })
+        };
+        let usage = data.get("usage").or_else(stream_usage);
         let kind = (|| {
             Some(match event_type {
                 "step/start" => StatsEvent::StepStarted(step()?, event["time"].as_u64()?),
                 "assistant/attempt" | "assistant/message" => {
-                    let stream = data["stream"].as_array().map_or(&[][..], Vec::as_slice);
-                    let explicit = data.get("usage");
                     let assembled = if event_type == "assistant/message" {
                         Some((
                             event["time"].as_u64()?,
@@ -279,12 +288,6 @@ impl SessionStatsEvent {
                     } else {
                         None
                     };
-                    let usage = explicit.or_else(|| {
-                        stream.iter().rev().find_map(|item| {
-                            (item["type"] == "chunk" && item["chunk"]["type"] == "usage")
-                                .then(|| item["chunk"].get("usage"))?
-                        })
-                    });
                     StatsEvent::Assistant {
                         step: step()?,
                         first_token: stream.iter().find_map(first_token_time),
@@ -307,18 +310,77 @@ impl SessionStatsEvent {
             })
         })();
         let context = ContextEvent::capture(event);
-        if kind.is_none() && context.is_none() {
+        let turn_usage = match event_type {
+            "turn/start" | "turn/end" | "step/start" | "step/end" | "llm/retry"
+            | "llm/retry-started" | "assistant/attempt" | "assistant/message" => {
+                let mut sample = json!({"type":event_type, "seq":event["seq"], "data":{
+                    "turn":data["turn"], "step":data["step"],
+                }});
+                if event_type == "assistant/message" {
+                    let source = &data["message"]["source"];
+                    sample["data"]["message"] = json!({"source":{
+                        "provider":source["provider"].as_str().unwrap_or_default(),
+                        "model":source["model"].as_str().unwrap_or_default(),
+                    }});
+                    if let Some(usage) = usage {
+                        sample["data"]["usage"] = usage.clone();
+                    }
+                } else if event_type == "assistant/attempt" {
+                    sample["data"]["stream"] = stream_usage().map_or_else(
+                        || json!([]),
+                        |usage| json!([{"type":"chunk", "chunk":{"type":"usage", "usage":usage}}]),
+                    );
+                } else if event_type == "turn/end" {
+                    sample["data"]["reason"] = json!({"kind":data["reason"]["kind"]});
+                }
+                Some(sample)
+            }
+            _ => None,
+        };
+        if kind.is_none() && context.is_none() && turn_usage.is_none() {
             return None;
         }
         Some(Self {
             seq: event["seq"].as_u64()?,
             kind,
             context,
+            turn_usage,
         })
     }
 }
 
 impl SessionStats {
+    /// The original Client assembles the reply's usage from these committed
+    /// attempt boundaries. Message bodies and stream deltas stay in Rust.
+    pub fn turn_usage_events(&self, turn: u64) -> Option<&[Value]> {
+        self.turn_usage_events.get(&turn).map(AsRef::as_ref)
+    }
+
+    fn record_turn_usage(&mut self, event: Value) {
+        let Some(turn) = event["data"]["turn"].as_u64() else {
+            return;
+        };
+        if event["type"] == "turn/start" {
+            self.open_turn_usage = Some((turn, vec![event]));
+        } else if let Some((active, events)) = &mut self.open_turn_usage
+            && *active == turn
+        {
+            let ended = event["type"] == "turn/end";
+            events.push(event);
+            if ended {
+                let (_, events) = self.open_turn_usage.take().expect("current turn");
+                if events.iter().any(|e| {
+                    e["data"].get("usage").is_some()
+                        || e["data"]["stream"]
+                            .as_array()
+                            .is_some_and(|stream| !stream.is_empty())
+                }) {
+                    self.turn_usage_events.insert(turn, events.into());
+                }
+            }
+        }
+    }
+
     pub fn context_usage(&self) -> Option<SessionContextUsage> {
         self.context.reading()
     }
@@ -352,6 +414,9 @@ impl SessionStats {
         }
         let previous = (self.totals, self.tokens, self.context.reading());
         self.through = Some(event.seq);
+        if let Some(turn_usage) = event.turn_usage {
+            self.record_turn_usage(turn_usage);
+        }
         match event.kind {
             Some(StatsEvent::StepStarted(step, started)) => {
                 self.open_step = Some(OpenStep {
@@ -459,6 +524,46 @@ fn first_token_time(record: &Value) -> Option<u64> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn reply_usage_retains_committed_attempt_boundaries_on_reopen() {
+        let events = [
+            json!({"seq":0,"type":"turn/start","data":{"turn":1}}),
+            json!({"seq":1,"time":5,"type":"step/start","data":{"turn":1,"step":1}}),
+            json!({"seq":2,"type":"assistant/attempt","data":{"turn":1,"step":1,"stream":[
+                {"type":"chunk","chunk":{"type":"text-delta","text":"transient"}},
+                {"type":"chunk","chunk":{"type":"usage","usage":{"inputTokens":6,"outputTokens":1,"totalTokens":7}}}
+            ]}}),
+            json!({"seq":3,"type":"llm/retry","data":{"turn":1,"step":1}}),
+            json!({"seq":4,"type":"llm/retry-started","data":{"turn":1,"step":1}}),
+            json!({"seq":5,"time":9,"type":"assistant/message","data":{"turn":1,"step":1,
+                "usage":{"inputTokens":20,"outputTokens":4,"reasoningTokens":2,"totalTokens":24},
+                "message":{"source":{"provider":"test","model":"route"},"content":[{"type":"text","text":"body"}]}
+            }}),
+            json!({"seq":6,"type":"step/end","data":{"turn":1,"step":1}}),
+            json!({"seq":7,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+            json!({"seq":8,"type":"turn/start","data":{"turn":2}}),
+        ];
+        let mut live = SessionStats::default();
+        for event in &events[..7] {
+            live.apply(SessionStatsEvent::capture(event).unwrap());
+        }
+        assert!(live.turn_usage_events(1).is_none());
+        for event in &events[7..] {
+            live.apply(SessionStatsEvent::capture(event).unwrap());
+        }
+        let samples = live.turn_usage_events(1).unwrap();
+        assert_eq!(samples.len(), 8);
+        assert_eq!(samples[2]["data"]["stream"].as_array().unwrap().len(), 1);
+        assert_eq!(samples[5]["data"]["message"]["source"]["model"], "route");
+        assert!(samples[5]["data"]["message"].get("content").is_none());
+        assert_eq!(samples[7]["data"]["reason"]["kind"], "completed");
+        assert_eq!(
+            SessionStats::restore(&events).turn_usage_events(1),
+            Some(samples)
+        );
+        assert!(live.turn_usage_events(2).is_none());
+    }
 
     #[test]
     fn context_uses_prompt_usage_and_reprices_the_surface_after_compaction() {

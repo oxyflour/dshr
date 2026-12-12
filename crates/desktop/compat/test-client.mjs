@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { desktopBootEntries, desktopPluginGraph } from '../../../tools/dsh/desktop-plugin-graph.mjs';
-import { verifyMessageFeedback, verifyAgentTeamBoard, verifyFilePreview, verifyOfficePreview, verifySessionExport, verifySessionFeedback, verifySessionSkill, verifySubagentSidebar, verifyTurnNavigation, verifyWorkspaceReview } from './file-preview-browser.mjs';
+import { verifyMessageFeedback, verifyAgentTeamBoard, verifyFilePreview, verifyOfficePreview, verifyScheduleTaskDetail, verifySessionExport, verifySessionFeedback, verifySessionSkill, verifySubagentSidebar, verifyTurnNavigation, verifyWorkspaceReview } from './file-preview-browser.mjs';
 
 const fixture = JSON.parse(readFileSync(0, 'utf8'));
 const url = new URL(fixture.url);
@@ -419,6 +419,11 @@ switch (fixture.phase) {
     }
     break;
   }
+  case 'schedule-task-detail': {
+    assert.ok((await index()).includes('@deepseek-ai/dsh-client-ui-schedule'));
+    await verifyScheduleTaskDetail(process.env.DSHR_TEST_CHROME, url, fixture.endpoint, fixture.sessionId);
+    break;
+  }
   case 'subagent-sidebar': {
     assert.ok((await index()).includes('@deepseek-ai/dsh-client-ui-subagent'));
     assert.ok(process.env.DSHR_TEST_CHROME, 'set DSHR_TEST_CHROME to the local Chrome executable');
@@ -477,6 +482,22 @@ switch (fixture.phase) {
     assert.equal(skills.some(skill => skill.name === 'dsh-doc'), sessionId === 'standard');
     assert.ok(!skills.some(skill => skill.name === 'model-facts'));
     assert.equal((await call('skills/list', { request: { sessionId: 'not-this-session' } })).ok, false);
+    const office = skills.find(skill => skill.name === 'office');
+    assert.equal(office.path, undefined);
+    const previews = [
+      [guide, 'Use the fixture guide'],
+      [skills.find(skill => skill.name === 'profile-facts'), 'Profile-local instructions'],
+    ];
+    const bundledDoc = skills.find(skill => skill.name === 'dsh-doc');
+    if (bundledDoc?.path) previews.push([bundledDoc]);
+    for (const [skill, excerpt] of previews) {
+      const stat = await call('workspaceFiles/stat', { workspaceFileScopeId: sessionId, path: skill.path });
+      assert.equal(stat.ok, true, `${skill.name}: ${JSON.stringify(stat.error)}`);
+      assert.ok(stat.value.absolutePath);
+      const page = await call('workspaceFiles/read', { workspaceFileScopeId: sessionId, path: skill.path, range: { offset: 1 } });
+      assert.equal(page.ok, true, `${skill.name}: ${JSON.stringify(page.error)}`);
+      assert.ok(excerpt ? page.value.text.includes(excerpt) : page.value.text.trim());
+    }
     if (sessionId === 'standard' && process.env.DSHR_TEST_CHROME) {
       const { fixtureRoot } = JSON.parse(fixture.endpoint);
       await verifySessionSkill(process.env.DSHR_TEST_CHROME, url, fixtureRoot);
@@ -1092,6 +1113,20 @@ switch (fixture.phase) {
     assert.equal((stock.match(/^[ ]+interrupt: false$/gm) ?? []).length, 1);
     const overridden = stock.replace(/^([ ]+interrupt:) false$/m, '$1 true');
     process.stdout.write('\n- id: preset-ptc\n  config:\n    id: ptc\n    order: 2\n    plugins:\n' +
+      overridden.trimEnd().split('\n').map(line => '      ' + line).join('\n') + '\n');
+    break;
+  }
+  case 'timed-question-preset-patch': {
+    const preset = await call('agentPresets/read', { agentPreset: 'standard' });
+    assert.equal(preset.ok, true, JSON.stringify(preset));
+    const timeout = Number(fixture.endpoint);
+    assert(Number.isSafeInteger(timeout) && timeout > 0);
+    const entry = /^([ ]*)- id: tool-ask-user\r?\n\1  name:[^\r\n]*$/gm;
+    const stock = preset.value.content;
+    assert.equal([...stock.matchAll(entry)].length, 1);
+    const overridden = stock.replace(entry, (match, indent) =>
+      `${match}\n${indent}  config:\n${indent}    mode: timed\n${indent}    timeout: ${timeout}`);
+    process.stdout.write('\n- id: preset-standard\n  config:\n    id: standard\n    order: 1\n    plugins:\n' +
       overridden.trimEnd().split('\n').map(line => '      ' + line).join('\n') + '\n');
     break;
   }
@@ -2342,8 +2377,9 @@ switch (fixture.phase) {
     assert.equal(retry[0].retryId, retry[1].retryId);
     assert.deepEqual(byType('llm/retry-started').map(({ turn, retry }) => [turn, retry]), [[1, 1], [1, 2], [3, 1]]);
     const ending = byType('turn/end');
-    assert.deepEqual(ending.map(({ reason }) => reason.kind), ['completed', 'aborted', 'error']);
+    assert.deepEqual(ending.map(({ reason }) => reason.kind), ['completed', 'aborted', 'error', 'error']);
     assert.equal(ending[2].reason.error.code, 'INVALID_REQUEST');
+    assert.equal(ending[3].reason.error.code, 'QUOTA');
     break;
   }
   case 'session-journal': {

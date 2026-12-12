@@ -161,6 +161,8 @@ async function boot() {
       }
     } else if (message.type === 'dshr:schedule-active') {
       send({ type: 'scheduleActive', active: message.active });
+    } else if (message.type === 'dshr:schedule-changed') {
+      send({ type: 'scheduleChanged' });
     } else if (message.type === 'dshr:mcp-result') {
       send({ type: 'mcpResult', id: message.id, part: message.part, more: message.more });
     } else if (message.type === 'dshr:ui-settings-changed') {

@@ -24,6 +24,38 @@ impl Conversation {
             .gap_2()
             .px_1()
             .when(!blank, |row| row.min_h(px(22.)));
+
+        if let Some(statistics) = self.react_statistics(cx) {
+            readings = readings.child(statistics);
+        } else {
+            readings = readings.child(self.native_statistics(cx));
+        }
+
+        let model = self.current_model();
+        if let Some(context) = self
+            .messages
+            .stats
+            .context_usage_for(&model.provider, &model.model)
+        {
+            let fraction = (context.used as f64 / context.capacity as f64).min(1.) as f32;
+            let percent = format!("{}%", (fraction * 100.).round() as u32);
+            let trigger = stat_button("session-context-usage")
+                .tooltip(format!("上下文占用 {percent}"))
+                .child(context_ring(fraction, cx.theme().colors.muted_foreground))
+                .child(div().child(percent.clone()));
+            readings = readings.child(self.stat_popover(
+                StatisticsPanel::Context,
+                "session-context-usage",
+                trigger,
+                context_details(context, fraction, percent, cx),
+                cx,
+            ));
+        }
+        readings
+    }
+
+    fn native_statistics(&self, cx: &Context<Self>) -> Div {
+        let mut readings = div().flex().flex_wrap().items_center().gap_2();
         let stats = self.messages.stats.totals;
         let usage = self.messages.stats.tokens;
         let compact = self.ui_preferences.compact_performance_usage;
@@ -91,26 +123,6 @@ impl Conversation {
             }
         }
 
-        let model = self.current_model();
-        if let Some(context) = self
-            .messages
-            .stats
-            .context_usage_for(&model.provider, &model.model)
-        {
-            let fraction = (context.used as f64 / context.capacity as f64).min(1.) as f32;
-            let percent = format!("{}%", (fraction * 100.).round() as u32);
-            let trigger = stat_button("session-context-usage")
-                .tooltip(format!("上下文占用 {percent}"))
-                .child(context_ring(fraction, colors.muted_foreground))
-                .child(div().child(percent.clone()));
-            readings = readings.child(self.stat_popover(
-                StatisticsPanel::Context,
-                "session-context-usage",
-                trigger,
-                context_details(context, fraction, percent, cx),
-                cx,
-            ));
-        }
         readings
     }
 

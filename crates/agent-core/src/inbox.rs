@@ -1,6 +1,7 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::invalid;
@@ -9,6 +10,74 @@ use crate::invalid;
 pub(crate) struct Inbox {
     next_step: Vec<Value>,
     next_turn: Vec<Value>,
+}
+
+/// Inbox claims and step position recorded at a job notice's committed message.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobNoticeEvidence {
+    turn_start: Option<u64>,
+    step: Option<u64>,
+    next_turn: ClaimEvidence,
+    next_step: ClaimEvidence,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClaimEvidence {
+    seq: Option<u64>,
+    contains: bool,
+    first_human: Option<String>,
+}
+
+#[derive(Default)]
+struct Claim {
+    seq: Option<u64>,
+    ids: HashSet<String>,
+    first_human: Option<String>,
+}
+
+impl Claim {
+    fn apply(&mut self, event: &Value, removed: &[Value]) {
+        let data = &event["data"];
+        if !removed.is_empty() && data["outcome"] != "canceled" {
+            self.seq = event["seq"].as_u64();
+            self.ids = removed
+                .iter()
+                .filter_map(|message| message["id"].as_str().map(str::to_owned))
+                .collect();
+            self.first_human = removed
+                .iter()
+                .find(|message| message["source"]["kind"] == "user")
+                .and_then(|message| message["id"].as_str().map(str::to_owned));
+        } else {
+            for id in data["inserted"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|message| message["id"].as_str())
+            {
+                self.ids.remove(id);
+            }
+        }
+    }
+
+    fn evidence(&self, message: &Value) -> ClaimEvidence {
+        ClaimEvidence {
+            seq: self.seq,
+            contains: message["id"]
+                .as_str()
+                .is_some_and(|id| self.ids.contains(id)),
+            first_human: self.first_human.clone(),
+        }
+    }
+}
+
+impl JobNoticeEvidence {
+    /// Index job notices by committed message sequence, independently of the caller's active turn.
+    pub fn collect(events: &[Value]) -> io::Result<HashMap<u64, Self>> {
+        Inbox::restore_with_job_notices(events).map(|(_, notices)| notices)
+    }
 }
 
 impl Inbox {
@@ -21,6 +90,63 @@ impl Inbox {
     }
 
     pub(crate) fn apply(&mut self, event: &Value) -> io::Result<()> {
+        self.apply_with_removed(event, |_| {})
+    }
+
+    pub(crate) fn restore_with_job_notices(
+        events: &[Value],
+    ) -> io::Result<(Self, HashMap<u64, JobNoticeEvidence>)> {
+        let mut inbox = Self::default();
+        let mut notices = HashMap::new();
+        let mut next_turn = Claim::default();
+        let mut next_step = Claim::default();
+        let mut turn_start = None;
+        let mut step = None;
+        for event in events {
+            let data = &event["data"];
+            match event["type"].as_str() {
+                Some("turn/start") => {
+                    turn_start = event["seq"].as_u64();
+                    step = None;
+                }
+                Some("turn/end") => {
+                    turn_start = None;
+                    step = None;
+                }
+                Some("step/start") => step = data["step"].as_u64(),
+                Some("step/end") => step = None,
+                Some("agent/inbox/spliced") => {
+                    let claim = if data["target"] == "next-turn" {
+                        &mut next_turn
+                    } else {
+                        &mut next_step
+                    };
+                    inbox.apply_with_removed(event, |removed| claim.apply(event, removed))?;
+                }
+                Some("user/message") if data["source"]["kind"] == "tool-jobs" => {
+                    if let Some(seq) = event["seq"].as_u64() {
+                        notices.insert(
+                            seq,
+                            JobNoticeEvidence {
+                                turn_start,
+                                step,
+                                next_turn: next_turn.evidence(data),
+                                next_step: next_step.evidence(data),
+                            },
+                        );
+                    }
+                }
+                _ => (),
+            }
+        }
+        Ok((inbox, notices))
+    }
+
+    fn apply_with_removed(
+        &mut self,
+        event: &Value,
+        removed_messages: impl FnOnce(&[Value]),
+    ) -> io::Result<()> {
         if event["type"] != "agent/inbox/spliced" {
             return Ok(());
         }
@@ -43,6 +169,7 @@ impl Inbox {
         let inserted = data["inserted"]
             .as_array()
             .ok_or_else(|| invalid("invalid inbox splice messages"))?;
+        removed_messages(&queue[start..end]);
         queue.splice(start..end, inserted.iter().cloned());
         let mut ids = HashSet::new();
         for message in self.next_step.iter().chain(&self.next_turn) {
@@ -93,6 +220,10 @@ impl Inbox {
 
     pub(crate) fn queued_turns(&self) -> &[Value] {
         &self.next_turn
+    }
+
+    pub(crate) fn queued_steps(&self) -> &[Value] {
+        &self.next_step
     }
 
     pub(crate) fn has_job_wake(&self, id: Option<&str>) -> bool {
@@ -165,5 +296,61 @@ impl Inbox {
             "target": "next-step", "start": 0, "removedCount": self.next_step.len(), "inserted": [],
         }});
         Some((splice, self.next_step.as_slice()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn job_notices_keep_their_claims_at_each_message_sequence() -> io::Result<()> {
+        let job = |id: &str| json!({"id":id, "source":{"kind":"tool-jobs"}});
+        let splice = |seq, target: &str, removed, inserted: Value, canceled| {
+            json!({
+                "type":"agent/inbox/spliced", "seq":seq, "data":{
+                    "target":target, "start":0, "removedCount":removed, "inserted":inserted,
+                    "outcome":if canceled { "canceled" } else { "" },
+                }
+            })
+        };
+        let events = [
+            splice(0, "next-turn", 0, json!([job("wake")]), false),
+            json!({"type":"turn/start", "seq":1}),
+            splice(2, "next-turn", 1, json!([]), false),
+            json!({"type":"step/start", "seq":3, "data":{"step":1}}),
+            json!({"type":"user/message", "seq":4, "data":job("wake")}),
+            json!({"type":"step/end", "seq":5}),
+            splice(
+                6,
+                "next-step",
+                0,
+                json!([
+                    job("context"), {"id":"operator", "source":{"kind":"user"}},
+                ]),
+                false,
+            ),
+            splice(7, "next-step", 2, json!([]), false),
+            json!({"type":"step/start", "seq":8, "data":{"step":2}}),
+            json!({"type":"user/message", "seq":9, "data":job("context")}),
+            splice(10, "next-turn", 0, json!([job("wake")]), false),
+            splice(11, "next-turn", 1, json!([]), true),
+            json!({"type":"user/message", "seq":12, "data":job("wake")}),
+        ];
+        let (inbox, evidence) = Inbox::restore_with_job_notices(&events)?;
+        assert!(!inbox.has_step_inputs() && !inbox.has_turn_inputs());
+        assert_eq!(evidence[&4].turn_start, Some(1));
+        assert_eq!(evidence[&4].step, Some(1));
+        assert!(evidence[&4].next_turn.contains);
+        assert_eq!(evidence[&4].next_turn.seq, Some(2));
+        assert_eq!(evidence[&9].step, Some(2));
+        assert!(evidence[&9].next_step.contains);
+        assert_eq!(
+            evidence[&9].next_step.first_human.as_deref(),
+            Some("operator")
+        );
+        assert!(!evidence[&9].next_turn.contains);
+        assert!(!evidence[&12].next_turn.contains);
+        Ok(())
     }
 }

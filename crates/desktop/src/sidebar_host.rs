@@ -394,7 +394,7 @@ fn run(
                                     if scope.is_none()
                                         && !matches!(
                                             kind,
-                                            Some("schedule" | "scheduleActive" | "mcpResult")
+                                            Some("schedule" | "scheduleActive" | "scheduleChanged" | "mcpResult")
                                         )
                                     {
                                         session.and_then(|id| {

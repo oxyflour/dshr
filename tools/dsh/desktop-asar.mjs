@@ -36,7 +36,7 @@ export function inspectDesktopArchive(path, inspect) {
       return Object.keys(directory.files).sort();
     }
 
-    function readText(name) {
+    function readBytes(name) {
       const file = entry(name);
       assert.ok(file, `${name} is missing from app.asar`);
       if (file.unpacked) {
@@ -46,13 +46,14 @@ export function inspectDesktopArchive(path, inspect) {
         assert.equal(bytes.length, file.size, `${name} has an unexpected unpacked size`);
         assert.equal(file.integrity?.algorithm, 'SHA256', `${name} needs a SHA-256 digest`);
         assert.equal(createHash('sha256').update(bytes).digest('hex'), file.integrity.hash);
-        return bytes.toString('utf8');
+        return bytes;
       }
       assert.ok(file.offset !== undefined, `${name} must be an ASAR file`);
-      return read(file.size, contentOffset + Number(file.offset)).toString('utf8');
+      return read(file.size, contentOffset + Number(file.offset));
     }
 
-    return inspect({ entry, list, readText, readJson: (path) => JSON.parse(readText(path)) });
+    const readText = (name) => readBytes(name).toString('utf8');
+    return inspect({ entry, list, readBytes, readText, readJson: (path) => JSON.parse(readText(path)) });
   } finally {
     closeSync(archive);
   }

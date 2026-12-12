@@ -69,17 +69,91 @@ pub struct SessionHistory {
     pub turn_outline: crate::TurnOutline,
     pub surface: Vec<Value>,
     pub shadowed_transcript: Vec<Value>,
+    pub skill_names_by_message: HashMap<u64, Vec<String>>,
     pub tool_calls: Vec<Value>,
     pub tool_subcalls: Vec<SessionToolSubcall>,
     pub subagent_catalog: Vec<Value>,
     pub team_events: Vec<Value>,
+    pub goal_command_runs: Vec<Value>,
     pub command_results: Vec<Value>,
     pub model_activity: Vec<Value>,
+    pub workflow_events: Vec<Value>,
     pub permission: SessionPermission,
     pub inherits_default_permission: bool,
     pub model: Option<SessionModel>,
     pub queued_turns: Vec<Value>,
+    pub queued_steps: Vec<Value>,
     pub retryable_failure: Option<u64>,
+    pub job_notices: HashMap<u64, crate::JobNoticeEvidence>,
+}
+
+/// Associates committed skill injections with the human messages in their input batch.
+#[derive(Default)]
+pub struct SkillInputBatch(Vec<u64>);
+
+impl SkillInputBatch {
+    pub fn observe<'a, 'b>(&'a mut self, event: &'b Value) -> Option<(&'a [u64], &'b str)> {
+        match event["type"].as_str()? {
+            "user/message" if event["surfaceOp"] == "append" => {
+                let source = &event["data"]["source"];
+                match source["kind"].as_str()? {
+                    "user" => self.0.push(event["seq"].as_u64()?),
+                    "skill-invocation" if !self.0.is_empty() => {
+                        let name = source["name"].as_str().filter(|name| !name.is_empty())?;
+                        return Some((&self.0, name));
+                    }
+                    _ => (),
+                }
+            }
+            "turn/start" | "turn/end" | "step/end" | "assistant/message" | "assistant/attempt"
+            | "tool/call" | "tool/result" | "command/run" | "llm/retry" => self.0.clear(),
+            _ => (),
+        }
+        None
+    }
+}
+
+fn skill_names_by_message(events: &[Value]) -> HashMap<u64, Vec<String>> {
+    let mut batch = SkillInputBatch::default();
+    let mut result = HashMap::<u64, Vec<String>>::new();
+    for event in events {
+        if let Some((messages, name)) = batch.observe(event) {
+            for &seq in messages {
+                let names = result.entry(seq).or_default();
+                if !names.iter().any(|recorded| recorded == name) {
+                    names.push(name.to_owned());
+                }
+            }
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+#[test]
+fn skill_names_follow_only_human_inputs_in_their_batch() {
+    let message = |seq, source| json!({"seq":seq, "type":"user/message", "surfaceOp":"append", "data":{"source":source}});
+    let skill = |seq, name| message(seq, json!({"kind":"skill-invocation", "name":name}));
+    let events = [
+        skill(0, "orphan"),
+        message(1, json!({"kind":"user"})),
+        message(2, json!({"kind":"user"})),
+        message(3, json!({"kind":"skill-catalog"})),
+        skill(4, "guide"),
+        skill(5, "guide"),
+        json!({"seq":6, "type":"assistant/message"}),
+        skill(7, "after-answer"),
+        json!({"seq":8, "type":"step/end"}),
+        message(9, json!({"kind":"user"})),
+        skill(10, "other"),
+        json!({"seq":11, "type":"turn/end"}),
+        skill(12, "next-turn"),
+    ];
+    assert_eq!(skill_names_by_message(&events), HashMap::from([
+        (1, vec!["guide".to_owned()]),
+        (2, vec!["guide".to_owned()]),
+        (9, vec!["other".to_owned()]),
+    ]));
 }
 
 pub struct SessionToolSubcall {
@@ -316,6 +390,17 @@ impl InteractiveSessions {
             .collect())
     }
 
+    /// Read the committed checkpoint and summary belonging to a manual compact result.
+    pub fn compaction_command_events(
+        &self,
+        workspace: &Path,
+        id: &str,
+        result: &Value,
+    ) -> io::Result<Vec<Value>> {
+        let log = self.location(workspace, id)?.read()?;
+        Ok(compaction_command_events(log.events(), result))
+    }
+
     /// Observe messages, permissions, preset, and model route at one committed cut.
     pub fn history(&self, workspace: &Path, id: &str) -> io::Result<SessionHistory> {
         let log = self.location(workspace, id)?.read()?;
@@ -326,7 +411,8 @@ impl InteractiveSessions {
         let permission = projections.permissions(events)?;
         let (tool_calls, tool_subcalls) = tool_history(events);
         let surface = visible_surface(events)?;
-        let inbox = crate::inbox::Inbox::restore(events)?;
+        let (inbox, job_notices) = crate::inbox::Inbox::restore_with_job_notices(events)?;
+        let (goal_command_runs, command_results) = command_history(events);
         Ok(SessionHistory {
             working_directory: projections.recorded_directory(events)?.map(Path::to_owned),
             title: SessionTitle::recorded(events),
@@ -348,6 +434,7 @@ impl InteractiveSessions {
             stats: crate::SessionStats::restore(events),
             turn_outline: crate::TurnOutline::restore(events),
             shadowed_transcript: shadowed_transcript(events, &surface),
+            skill_names_by_message: skill_names_by_message(events),
             surface: surface.into_iter().cloned().collect(),
             tool_calls,
             tool_subcalls,
@@ -364,8 +451,12 @@ impl InteractiveSessions {
                 })
                 .cloned()
                 .collect(),
-            command_results: command_results(events),
+            goal_command_runs,
+            command_results,
             model_activity: model_activity(events, id),
+            workflow_events: events.iter().filter(|event| {
+                event["type"].as_str().is_some_and(|kind| kind.starts_with("tool-workflow/"))
+            }).cloned().collect(),
             permission: permission_value(&permission, &config),
             inherits_default_permission: inherits_default_permission(
                 log.header(),
@@ -375,7 +466,9 @@ impl InteractiveSessions {
             ),
             model: SessionModel::recorded(events),
             queued_turns: inbox.queued_turns().to_vec(),
+            queued_steps: inbox.queued_steps().to_vec(),
             retryable_failure: crate::continuation::eligible_failure(log.header(), events, &inbox),
+            job_notices,
         })
     }
 
@@ -1188,8 +1281,9 @@ fn model_activity(events: &[Value], session_id: &str) -> Vec<Value> {
     activity
 }
 
-fn command_results(events: &[Value]) -> Vec<Value> {
+fn command_history(events: &[Value]) -> (Vec<Value>, Vec<Value>) {
     let mut running = HashMap::new();
+    let mut goal_runs = Vec::new();
     let mut results = Vec::new();
     for event in events {
         let data = &event["data"];
@@ -1198,20 +1292,85 @@ fn command_results(events: &[Value]) -> Vec<Value> {
         };
         match event["type"].as_str() {
             Some("command/run")
-                if let Some(name @ ("goal" | "compact" | "plan" | "feedback")) =
+                if let Some(name @ ("goal" | "compact" | "plan" | "feedback" | "export" | "team")) =
                     data["name"].as_str() =>
             {
                 running.insert(id, name);
+                if name == "goal" {
+                    goal_runs.push(event.clone());
+                }
             }
             Some("command/done") if let Some(name) = running.remove(id) => {
                 let mut entry = event.clone();
                 entry["data"]["name"] = json!(name);
+                if name == "compact" {
+                    let events = compaction_command_events(events, data);
+                    if !events.is_empty() {
+                        entry["compactionEvents"] = json!(events);
+                    }
+                }
                 results.push(entry);
             }
             _ => {}
         }
     }
-    results
+    (goal_runs, results)
+}
+
+fn compaction_command_events(events: &[Value], result: &Value) -> Vec<Value> {
+    let Some(command_id) = result["commandId"].as_str() else { return Vec::new(); };
+    let Some(checkpoint) = events.iter().rev().find(|event| {
+        let source = &event["data"]["source"];
+        event["type"] == "user/message"
+            && (event["surfaceOp"]["op"] == "replace" || event["surfaceOp"] == "replace")
+            && source["kind"] == "compact-checkpoint"
+            && source["sourceCommandId"] == command_id
+            && source["compactionId"].is_string()
+    }) else { return Vec::new(); };
+    let compaction = &checkpoint["data"]["source"]["compactionId"];
+    let checkpoint_seq = checkpoint["seq"].as_u64();
+    let cited_seq = result["sourceEventSeq"].as_u64();
+    let summary = events.iter().rev().find(|event| {
+        let seq = event["seq"].as_u64();
+        event["type"] == "compaction/summary"
+            && event["data"]["compactionId"] == *compaction
+            && event["data"]["sourceCommandId"] == command_id
+            && seq < checkpoint_seq
+            && cited_seq.is_none_or(|cited| seq == Some(cited))
+    });
+    summary.into_iter().chain([checkpoint]).cloned().collect()
+}
+
+#[cfg(test)]
+mod command_rendering_tests {
+    use super::*;
+
+    #[test]
+    fn history_projects_own_compaction_and_team_results() {
+        let log = [
+            json!({"seq":0, "type":"command/run", "data":{"commandId":"compact-a", "name":"compact"}}),
+            json!({"seq":1, "type":"compaction/summary", "data":{"compactionId":"a", "sourceCommandId":"compact-other"}}),
+            json!({"seq":2, "type":"compaction/summary", "data":{"compactionId":"a", "sourceCommandId":"compact-a"}}),
+            json!({"seq":3, "type":"user/message", "surfaceOp":{"op":"replace"}, "data":{
+                "source":{"kind":"compact-checkpoint", "compactionId":"a", "sourceCommandId":"compact-a"}}}),
+            json!({"seq":4, "type":"command/done", "data":{
+                "commandId":"compact-a", "kind":"success", "sourceEventSeq":2}}),
+            json!({"seq":5, "type":"command/run", "data":{"commandId":"team-a", "name":"team"}}),
+            json!({"seq":6, "type":"command/done", "data":{"commandId":"team-a", "kind":"error", "text":"Team unavailable"}}),
+            json!({"seq":7, "time":123, "type":"command/run", "data":{"commandId":"goal-a", "name":"goal", "args":" first"}}),
+            json!({"seq":8, "time":124, "type":"command/run", "data":{"commandId":"goal-b", "name":"goal", "args":" second"}}),
+            json!({"seq":9, "time":125, "type":"command/done", "data":{"commandId":"goal-a", "kind":"success", "text":"Goal updated"}}),
+        ];
+        let (goal_runs, results) = command_history(&log);
+        assert_eq!(goal_runs, log[7..9]);
+        assert_eq!(results.len(), 3);
+        assert_eq!(results[0]["compactionEvents"], json!([log[2], log[3]]));
+        assert_eq!(results[1]["data"]["name"], "team");
+        assert_eq!(results[2]["data"]["commandId"], "goal-a");
+        assert_eq!(results[2]["data"]["name"], "goal");
+        let wrong_citation = json!({"commandId":"compact-a", "kind":"success", "sourceEventSeq":1});
+        assert_eq!(compaction_command_events(&log, &wrong_citation), vec![log[3].clone()]);
+    }
 }
 
 pub(crate) fn agent_preset_locked(header: &Value, events: &[Value]) -> bool {

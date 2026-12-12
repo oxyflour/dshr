@@ -1,6 +1,6 @@
 # 运行时与 DSH 兼容规格草案
 
-`S-0001` · `0.268-draft` · `draft`
+`S-0001` · `0.361-draft` · `draft`
 
 适用于 M0 的 Rust Core 与 DSH 后端兼容，以及 M1 的桌面兼容。M2 将另立原生模块规格，沿用本文件中已经验证的能力与回归用例。[框架提案](../proposal/0001-framework-direction.md) · [M0 性能优先提案](../proposal/0004-m0-performance-first.md) · [里程碑计划](../plan/roadmap.md)
 
@@ -59,6 +59,170 @@ D-05 记录曾用有效预设的原包命令目录、权限选项和同会话文
 
 D-06 首项在 GPUI 主窗口承载未修改的 `dsh-client-ui-approval@0.2.2-rc.5`。Windows 隔离 Rust 会话已覆盖允许、拒绝、待定请求 A→B→A、独立文件写入结果、CEF 模块及子进程采样。原生 Ctrl/Cmd 键仲裁、中文输入法和安装版样式逐屏对照继续核验。[同窗审批记录](../progress/m1.md#m12m13--原版审批借现有-gpui-窗口渲染)
 
+D-06.1 · `dsh-client-ui-input-trigger`、`dsh-client-ui-commands`、`dsh-client-ui-reference`（均为 `0.2.2-rc.5`）· `部分可用`。GPUI 主窗口从原版输入 Slot 接收 React 提交，沿用当前会话的原包命令目录和引用接口。Windows 开发构建验证了 `/plan` 筛选、提交和计划状态，以及 `@` 的目录下钻和带空格的文件引用。[输入菜单回归](../progress/m1.md#m12m13--原版命令和引用直渲-gpui) · [后台布局回归](../progress/m1.md#m12--原版输入菜单后台布局回归)
+
+D-06.2 · `dsh-client-ui-model-selection`、`dsh-client-ui-permission-presets`（均为 `0.2.2-rc.5`）· `部分可用`。GPUI 通过原版 Slot 显示模型、推理档位和会话权限。选型由原版目录验证，权限选项按 Rust Host 可提交的预设公开。[选择器回归](../progress/m1.md#m12m13--原版模型和权限选择直渲-gpui) · [图标与行距回归](../progress/m1.md#m12m13--原版选择器图标与行距) · [后台布局回归](../progress/m1.md#m12--原版输入菜单后台布局回归)
+
+D-06.3 · `dsh-client-ui-user-questions`、`dsh-client-ui-plan`（均为 `0.2.2-rc.5`）· `部分可用`。GPUI 通过原版 Slot 承载待处理计划和提问卡片。计划正文使用原版预览 Slot，答复沿用 Rust 会话请求和续答投影。[Windows 接入记录](../progress/m1.md#m12m13--原版计划审阅和提问直渲-gpui)
+
+D-06.4 · 通用 React 宿主沿用锁定版 Client 装配。`dsh-client-ui-goal` 和 `dsh-client-ui-attachment` 的 `0.2.2-rc.5` 原包在 GPUI 主窗口承载目标和附件 Slot。[目标栏与附件栏实测](../progress/m1.md#m12m13--原版目标栏与附件栏)
+
+D-06.5 · `dsh-client-ui-conversation@0.2.2-rc.5` 注册的 `todo` 和 `queue` Dock 直接在 GPUI 主窗口渲染。[任务清单与队列实测](../progress/m1.md#m12m13--原版任务清单与待发送队列) · [跨会话窗口回归](../progress/m1.md#m12--运行中切换的任务队列和工具卡)
+
+D-06.6 · `dsh-client-ui-tool@0.2.2-rc.5` 注册的工具调用与结果卡片在 GPUI 主窗口渲染，按工具选择原包详情视图。`dsh-client-ui-chat@0.2.2-rc.5` 提供增量参数解析。[工具调用卡片实测](../progress/m1.md#m12m13--原版工具调用和结果卡片) · [跨会话窗口回归](../progress/m1.md#m12--运行中切换的任务队列和工具卡)
+
+D-06.7 · `dsh-client-ui-deliverables@0.2.2-rc.5` 的交付卡和 `present` 工具视图，与 `dsh-client-ui-plan@0.2.2-rc.5` 的计划模式按钮在 GPUI 主窗口直渲。[Windows 交付卡和计划按钮](../progress/m1.md#m12m13--原版文件交付卡和计划模式按钮)
+
+D-06.8 · `dsh-client-ui-agent-preset@0.2.2-rc.5` 的新会话模式菜单和会话标题栏标签在 GPUI 主窗口直渲。[Windows 模式切换和恢复](../progress/m1.md#m12m13--原版-agent-模式选择和标题标签)
+
+D-06.9 · `dsh-client-ui-conversation` 的用户消息正文工厂与 `dsh-client-ui-reference`、`dsh-client-ui-secret-mask`、`dsh-message-quotes` 的 `0.2.2-rc.5` 原包在 GPUI 主窗口直渲已发送消息的正文、引用、引文和凭据控件。[用户消息正文验证](../progress/m1.md#m12m13--原版用户消息正文)
+
+D-06.10 · `dsh-client-ui-chat@0.2.2-rc.5` 的回复正文和推理组件在 GPUI 主窗口直渲。[回复正文和推理验证](../progress/m1.md#m12m13--原版回复正文和推理)
+
+D-06.11 · 原版 `dsh-client-ui-chat`、`dsh-client-ui-attachment` 和 `dsh-client-ui-message-feedback` 的 `0.2.2-rc.5` Client 在 GPUI 主窗口渲染已发用户消息、图片和回复操作。[消息行和操作验证](../progress/m1.md#m12m13--原版消息行和操作)
+
+D-06.12 · `dsh-client-ui-chat@0.2.2-rc.5` 在 GPUI 主窗口渲染会话活动、会话 Token 用量和单轮回复用量。[统计与用量验证](../progress/m1.md#m12m13--原版会话统计和回复用量)
+
+D-06.13 · `dsh-client-ui-chat@0.2.2-rc.5` 在 GPUI 消息区渲染整轮工作过程控件，沿用已接入的原包推理和工具卡。[工作过程实测](../progress/m1.md#m12m13--原版整轮工作过程)
+
+D-06.14 · `dsh-client-ui-chat@0.2.2-rc.5` 在 GPUI 消息区渲染原版轮次标记和问答预览。[轮次导航实测](../progress/m1.md#m12m13--原版轮次导航)
+
+D-06.15 · `dsh-client-ui-conversation@0.2.2-rc.5` 在 GPUI 主窗口渲染原版输入栏布局、发送控件及上下文占用。[输入栏与上下文占用实测](../progress/m1.md#m12m13--原版输入栏和上下文占用)
+
+D-06.16 · `dsh-client-ui-conversation@0.2.2-rc.5` 在 GPUI 输入区直渲原版草稿引用标签，沿用原版 `@` 菜单选中的文件、目录和会话引用。[草稿引用标签实测](../progress/m1.md#m12m13--原版草稿引用标签)
+
+D-06.17 · `dsh-client-ui-chat@0.2.2-rc.5` 在 GPUI 消息区直渲原包逐步工作过程和实时状态，使用现有显示模式和整轮折叠设置。[逐步过程实测](../progress/m1.md#m12m13--原版逐步工作过程)
+
+D-06.18 · `dsh-client-ui-workspace@0.2.2-rc.5` 在 GPUI 左栏直渲原包工作区树、会话行、操作菜单和搜索结果。[Windows 左栏验证](../progress/m1.md#m12m13--原版工作区和会话左栏)
+
+D-06.19 · `dsh-client-ui-open-in-app@0.2.2-rc.5` 在 GPUI 会话标题栏直渲原版应用按钮和菜单，并向左栏会话菜单提供原版应用选项。[Windows 应用打开验证](../progress/m1.md#m12m13--原版在应用中打开)
+
+D-06.20 · `dsh-client-ui-deliverables` 和 `dsh-client-ui-open-in-app` 的 `0.2.2-rc.5` 原包在 GPUI 文件交付卡中直渲应用选择和显示文件位置。[Windows 文件操作验证](../progress/m1.md#m12m13--原版交付卡文件操作)
+
+D-06.21 · `dsh-client-ui-file-actions` 与 `dsh-client-ui-open-in-app` 的 `0.2.2-rc.5` 原包在 GPUI 消息区承载文件右键菜单。[接入与验证记录](../progress/m1.md#m12m13--原版消息区文件右键菜单)
+
+D-06.22 · `dsh-client-ui-attachment` 与 `dsh-client-ui-file-actions` 的 `0.2.2-rc.5` 原包在 GPUI 消息区承载图片右键入口和动作。[接入与验证记录](../progress/m1.md#m12m13--原版消息区图片右键菜单)
+
+D-06.23 · `dsh-message-quotes` 和 `dsh-client-ui-conversation` 的 `0.2.2-rc.5` 原包在 GPUI 主窗口承载选区的引用动作和草稿引文节点。[接入与验证记录](../progress/m1.md#m12m13--原版消息选段与草稿引文)
+
+D-06.24 · `dsh-client-ui-open-in-app` 和 `dsh-client-ui-sidebar-documentpreview` 的 `0.2.2-rc.5` 原包在 GPUI 主窗口承载文本、Markdown、代码和图片浮窗。PDF 与 Office 文件使用现有 CEF 侧边栏预览。[文本浮窗验证](../progress/m1.md#m12m13--原版文件浮窗与行号定位) · [图片和文档验证](../progress/m1.md#m12m13--原版图片浮窗与-cef-文档预览)
+
+D-06.25 · `dsh-client-ui-file-drag@0.2.2-rc.5` 原包承接 GPUI 消息图片、同窗大图和工作区图片浮窗的系统文件拖出。[图片拖出验证](../progress/m1.md#m12m13--原版图片拖出)
+
+D-06.26 · `dsh-client-ui-workspace@0.2.2-rc.5` 原包处理 GPUI 左栏的工作区和会话排序。[左栏拖动验证](../progress/m1.md#m12m13--原版左栏拖动排序)
+
+D-06.27 · GPUI 宿主承接原包文件浮窗的移动和缩放。[文件浮窗布局验证](../progress/m1.md#m12m13--原版文件浮窗移动和缩放)
+
+D-06.28 · `dsh-client-ui-message-feedback@0.2.2-rc.5` 的原包回复评价和会话反馈表单在 GPUI 主窗口直渲。[反馈表单验证](../progress/m1.md#m12m13--原版反馈表单直渲)
+
+D-06.29 · `dsh-client-ui-workspace@0.2.2-rc.5` 的会话改名和活动归档确认弹窗在 GPUI 主窗口直渲。[会话弹窗验证](../progress/m1.md#m12m13--原版会话改名和归档确认)
+
+D-06.30 · `dsh-client-ui-workspace@0.2.2-rc.5` 的归档提示和操作在 GPUI 主窗口直渲。[归档提示验证](../progress/m1.md#m12m13--原版归档提示与撤销)
+
+D-06.35 · `dsh-client-ui-conversation@0.2.2-rc.5`、`dsh-client-ui-workspace@0.2.2-rc.5`、`dsh-client-ui-directory-picker-native@0.2.2-rc.5` 在 GPUI 主窗口承载输入区工作区选择。原包 Worker 验证选中项、按键、目录请求和回执。Windows 菜单定位和系统目录对话框仍待实机验收。[输入区工作区选择验证](../progress/m1.md#m12m13--原版输入区工作区选择)
+
+D-06.36 · `dsh-client-ui-sidebar@0.2.2-rc.5`、`dsh-client-ui-plugin-manager@0.2.2-rc.5`、`dsh-client-ui-schedule@0.2.2-rc.5` 在 GPUI 左栏承载新建会话、插件及自动化任务入口。原包 Worker 和 Rust 帧解码回归通过。窗口内的图标对齐和面板操作仍待实机验收。[左栏入口验证](../progress/m1.md#m12m13--原版左栏主入口)
+
+D-06.37 · `dsh-client-ui-conversation@0.2.2-rc.5` 在 GPUI 主窗口承载空白会话欢迎区。锁定包 Worker 和 Rust 帧解码验证原版标题、版本标记与 SVG 图标的渲染树。欢迎区布局仍待实机验收，`dsh-client-ui-brand-official` 的首页 Canvas 背景待接入。[欢迎区验证](../progress/m1.md#m12m13--原版空白会话欢迎区)
+
+D-06.38 · `dsh-client-ui-subagent@0.2.2-rc.5`、`dsh-client-ui-agent-team@0.2.2-rc.5` 在 GPUI 会话标题区承载原版子智能体目录及团队任务。已验证源会话树隔离、运行态和嵌套子会话的主区及侧栏打开。GPUI 前台弹层及端到端点击仍待实机验收。[子智能体目录验证](../progress/m1.md#m12m13--原版子智能体目录)
+
+D-06.39 · `dsh-client-ui-jobs@0.2.2-rc.5`、`dsh-api-job-controller@0.2.2-rc.5` 在 GPUI 会话标题区承载原版后台作业列表。Worker 验证输出续读、收起、两次确认停止和切换隔离，锁定 Windows 作业专项验证真实 PowerShell 的输出和停止。GPUI 前台的弹层及完整键鼠流程仍待验收。[后台作业验证](../progress/m1.md#m12m13--原版后台作业列表)
+
+D-06.40 · `dsh-client-ui-schedule@0.2.2-rc.5` 在 GPUI 主窗口承载标题栏入口、左栏活跃标记和删除反馈。锁定包 Worker 验证菜单锚点、任务数量、切换及删除后的刷新。Windows Host 和无界面 Chrome 专项验证目录通知、删除归属和现有任务详情侧栏跳转。[自动化任务验证](../progress/m1.md#m12m13--原版自动化任务入口)
+
+D-06.38 至 D-06.40 的三个菜单共用 GPUI 弹层、焦点及请求回执管理。锁定包回归覆盖 Escape 焦点恢复、工作区级目录更新、会话切换隔离及活动作业输出续读。[通用宿主复验](../progress/m1.md#m12m13--共用弹层回执与-worker-测试工具)
+
+D-06.41 · `dsh-client-ui-schedule@0.2.2-rc.5` 在 GPUI 主窗口显示回合末尾的原版任务创建卡片及左栏会话悬停任务。已验证实时与历史投影一致、目录更新、悬停会话归属及卡片导航回执。Windows 前台验证长任务名在正文列内折行，并由创建卡片打开关联的任务详情。[自动化任务卡片与悬停验证](../progress/m1.md#m12m13--原包任务卡点击和设置入口焦点复验) · [悬停布局自动化回归](../progress/m1.md#m12--左栏任务悬停窗口回归)
+
+D-06.42 · `dsh-client-ui-conversation@0.2.2-rc.5` 的欢迎区鱼形动效使用锁定原包提供的 SVG 路径关键帧与 CSS 轻摆参数，由 GPUI 绘制。Worker 验证悬停、系统动画偏好与会话切换，Windows 锁定版专项验证静止、上摆和下摆的栅格化差异。[鱼形动效验证](../progress/m1.md#m12m13--原版欢迎区鱼形悬停动效)
+
+D-06.43 · `dsh-client-ui-brand-official@0.2.2-rc.5` 的 `conversation.hero.frame` 在 GPUI 欢迎区挂载原包 Canvas。[像素鲸验证](../progress/m1.md#m12m13--原版欢迎区像素鲸)
+
+D-06.44 · `dsh-client-ui-sidebar-right@0.2.2-rc.5` 的 `conversation.session.header.corner` 在 GPUI 标题栏直渲原包右侧栏入口。[右侧栏入口验证](../progress/m1.md#m12m13--原版标题栏右侧栏入口)
+
+D-06.45 · `dsh-client-ui-context-menu@0.2.2-rc.5` 在 GPUI 会话标题栏直渲更多操作，`dsh-session-log-export@0.2.2-rc.5` 提供导出和反馈菜单贡献。[标题栏更多操作验证](../progress/m1.md#m12m13--原版会话标题栏更多操作)
+
+D-06.46 · `dsh-client-ui-settings-general@0.2.2-rc.5` 的 `sidebar.settings` 在 GPUI 左栏底部承载设置入口。底部使用原版账号栏尺寸与默认用户图标，设置面板关闭后恢复入口焦点。[设置入口焦点复验](../progress/m1.md#m12m13--原包任务卡点击和设置入口焦点复验)
+
+D-06.47 · `dsh-client-ui-workflow-run@0.2.2-rc.5` 的 `conversation.chat.node` 在 GPUI 消息区显示原包工作流运行卡片。Windows 前台验证历史成员状态及展开。[工作流卡片验证](../progress/m1.md#m12m13--原包工作流运行卡片直渲)
+
+D-06.48 · `dsh-client-ui-conversation@0.2.2-rc.5` 的 `conversation.session.header` 在 GPUI 主窗口渲染当前会话标题，与已有会话重命名表单联动。[会话标题验证](../progress/m1.md#m12m13--原包会话标题直渲)
+
+D-06.49 · `dsh-client-ui-plan@0.2.2-rc.5` 的回合末尾卡片及计划文档在 GPUI 消息区直渲。[已提交计划验证](../progress/m1.md#m12m13--原包已提交计划直渲)
+
+D-06.50 · `dsh-client-ui-agent-team@0.2.2-rc.5` 的模型菜单团队开关以及停用确认在 GPUI 主窗口直渲。[团队协作开关验证](../progress/m1.md#m12m13--原包团队协作开关直渲)
+
+D-06.51 · `dsh-client-ui-sidebar@0.2.2-rc.5` 的 Windows 左栏展开、折叠与折叠态新建会话入口在 GPUI 主窗口直渲。[左栏折叠验证](../progress/m1.md#m12m13--原包左栏展开与折叠)
+
+D-06.52 · `dsh-client-ui-chat@0.2.2-rc.5` 的通用命令结果和手动压缩卡片在 GPUI 消息区直渲，`dsh-client-ui-agent-team@0.2.2-rc.5` 提供 `/team` 的专用结果卡。[命令卡片验证](../progress/m1.md#m12m13--原包命令结果与手动压缩)
+
+D-06.53 · `dsh-client-ui-skill@0.2.2-rc.5` 的 `skill` 专用工具卡在 GPUI 消息区直渲。[技能卡片验证](../progress/m1.md#m12m13--原包技能调用卡直渲)
+
+D-06.54 · `dsh-client-ui-skill@0.2.2-rc.5` 的斜杠技能来源及用户消息内技能引用在 GPUI 主窗口直渲。[技能补全与引用验证](../progress/m1.md#m12m13--原包技能补全与消息引用)
+
+D-06.55 · `dsh-client-ui-chat@0.2.2-rc.5` 的全窗额度提醒在 GPUI 主窗口直渲。[额度提醒验证](../progress/m1.md#m12m13--原包全窗额度提醒)
+
+D-06.56 · `dsh-client-ui-sidebar@0.2.2-rc.5` 和 `dsh-client-ui-entry-customization@0.2.2-rc.5` 的左侧栏「更多」在 GPUI 主窗口直渲。任务入口的固定状态沿用原包内存存储。浏览插件交给现有插件管理入口。创建插件使用锁定版原包提供的模板，在当前工作区准备 `cordis` 草稿。当前未发送且预设兼容的空白会话复用已有草稿并追加模板。[侧栏更多验证](../progress/m1.md#m12m13--原包左侧栏更多)
+
+D-06.57 · `dsh-client-ui-chat@0.2.2-rc.5` 的实时运行状态在 GPUI 消息列表尾部直渲。[运行状态验证](../progress/m1.md#m12m13--原包聊天运行状态)
+
+D-06.58 · `dsh-client-ui-chat@0.2.2-rc.5` 的「回到底部」在 GPUI 消息区直渲。[回到底部验证](../progress/m1.md#m12m13--原包回到底部)
+
+D-06.59 · `dsh-client-ui-chat@0.2.2-rc.5` 的新回合待提交回显在 GPUI 消息区直渲。[待提交回显验证](../progress/m1.md#m12m13--原包新回合待提交回显)
+
+D-06.60 · `dsh-client-ui-chat@0.2.2-rc.5` 的插入消息回显在 GPUI 消息区直渲。[插入消息回显验证](../progress/m1.md#m12m13--原包插入消息回显)
+
+D-06.61 · `dsh-client-ui-chat@0.2.2-rc.5` 注册的 Markdown 代码块语言组件在 GPUI 消息区直渲。[代码块验证](../progress/m1.md#m12m13--原包聊天代码块)
+
+D-06.62 · `dsh-client-ui-goal@0.2.2-rc.5` 的 `/goal` 输入回显在 GPUI 消息区直渲。[目标命令回显验证](../progress/m1.md#m12m13--原包目标命令回显)
+
+D-06.63 · `dsh-client-ui-cordis@0.2.2-rc.5` 的定义、运行、停止和移除工具卡在 GPUI 消息区直渲。[Cordis 卡片验证](../progress/m1.md#m12m13--原包-cordis-工具卡)
+
+D-06.64 · 同一原包的 Cordis 管理入口及清单在 GPUI 展开的左侧栏直渲。[Cordis 管理面板验证](../progress/m1.md#m12--原包-cordis-管理面板)
+
+D-06.65 · `dsh-cordis-client-runner@0.2.2-rc.5` 驱动当前会话内的显式 Client 启动，原包 `tool.view.cordis` 在运行卡中直渲支持的业务控件。[Cordis Client 验证](../progress/m1.md#m12--原包-cordis-client-运行卡)
+
+D-06.66 · 同一原包的 Cordis 面板批准及 `tool.view.cordis` 业务控件复用锁定 Host 的模型请求结算和 `host.call`。[Cordis 批准与 Host 调用验证](../progress/m1.md#m12--cordis-批准与-host-调用)
+
+D-06.67 · `cordis-plugin-timer@1.2.0` 和 `dsh-client-ui-theme@0.2.2-rc.5` 向 GPUI 消息区的 Cordis 业务控件提供原包定时器和主题层。[Cordis 定时器与主题验证](../progress/m1.md#m12--cordis-定时器与主题服务)
+
+D-06.68 · `dsh-client-ui-theme@0.2.2-rc.5` 响应同一会话中的 GPUI 浅色、深色切换，保留 Cordis 业务控件及在途 Host 请求。[配色切换验证](../progress/m1.md#m12--cordis-配色切换)
+
+D-06.69 · `dsh-client-ui-cordis@0.2.2-rc.5` 的原版运行卡子插槽向 Cordis Client 提供 `slots.inject`、按会话注入的组件参数及运行中的注册切换。[业务插槽验证](../progress/m1.md#m12--cordis-业务插槽注册)
+
+D-06.70 · 原版 Cordis 运行卡的业务控件通过 `useSessionStatus` 读取当前会话的运行和待处理交互状态。[会话状态验证](../progress/m1.md#m12--cordis-业务控件会话状态)
+
+D-06.71 · 原版 Cordis 运行卡的业务控件通过 `useSession` 读取 GPUI 主会话的会话快照与首轮状态。[会话快照验证](../progress/m1.md#m12--cordis-业务控件会话快照)
+
+D-06.72 · 原版 Cordis 运行卡的业务控件通过 `useProjection` 读取锁定 Host 的当前会话投影。[会话投影验证](../progress/m1.md#m12--cordis-业务控件会话投影)
+
+D-06.73 · 输入栏的原包选择器通过共享锚点定位，在窗口边缘修正位置，并保留选择器的键盘焦点。[定位与焦点验证](../progress/m1.md#m12--原版输入选择器定位与焦点)
+
+D-06.74 · Cordis 业务控件的原版主题服务读写现有 `ui-theme` 设置。GPUI 更新外观和正文尺寸时保留当前业务控件与在途请求。[主题设置验证](../progress/m1.md#m12--cordis-原版主题设置写入) · [主窗口布局与回执验证](../progress/m1.md#m12--cordis-主题设置主窗口验收)
+
+D-06.75 · 标题区的原包目录弹层使用各自的 GPUI 滚动区，原包移动焦点时让目标可见。[目录弹层验证](../progress/m1.md#m12--标题栏目录的焦点与滚动)
+
+D-06.76 · `done`。GPUI 主窗口直渲原包快捷键速查，支持查阅、搜索和应用级快捷键派发。[验收记录](../progress/m1.md#m12--左栏底部与只读快捷键速查)
+
+D-06.77 · `done`。Cordis 运行卡的业务文本框通过 GPUI 原生输入和原包 Client 接收编辑。[窗口验证](../progress/m1.md#m12--cordis-业务文本框窗口验收) · [组合输入](../progress/m1.md#m12--cordis-文本框组合输入)
+
+D-06.78 · `done`。锁定版 `dsh-client-ui-goal` 和 `dsh-client-ui-attachment`（均为 `0.2.2-rc.5`）原包在 ReactDOM 和 GPUI 上使用同一组业务数据。[首批验证](../progress/m1.md#m12--通用宿主与原版自动对照)覆盖浅深色、布局与动作。其他原包仍按各自证据验收。
+
+D-06.79 · 锁定版 `dsh-client-ui-{input-trigger,permission-presets,sidebar,skill,jobs}@0.2.2-rc.5` 新增六个浅深色对照场景。[分区验证](../progress/m1.md#m12--输入菜单左栏消息卡和弹层对照)覆盖选项、入口、详情及焦点恢复。
+
+D-06.80 · 锁定版 `dsh-client-ui-{settings-general,plugin-manager,workspace}@0.2.2-rc.5` 的[设置、插件管理与会话列表对照](../progress/m1.md#m12--设置插件管理与会话列表对照)覆盖分类、工具栏与会话行，完整页面迁移另行验收。
+
+D-06.81 · `done`。锁定版 `dsh-client-ui-{model-selection,approval,user-questions,conversation}@0.2.2-rc.5` 增加五个场景。[P0 收尾验证](../progress/m1.md#m12--p0-通用-css-与多尺寸回归)覆盖 16 个场景、两种尺寸与浅深色。
+
+D-06.82 · `done`。锁定版输入栏、审批、提问、反馈、后台作业共用 Client 上下文。[P1 注册与回归](../progress/m1.md#m12--p1-插件注册与-slot-回归)列出原包与验证命令。
+
+D-06.83 · `done`。`dsh-cordis-client-runner@0.2.2-rc.5` 与桌面原包复用作用域 Slot 和服务依赖判断。[P1 注册与回归](../progress/m1.md#m12--p1-插件注册与-slot-回归)覆盖动态挂载与卸载。专用渲染清理见 D-06.84。
+
+D-06.84 · `done`。锁定版 `dsh-client-ui-{sidebar,workspace,schedule}@0.2.2-rc.5` 共用分区、显隐和文本布局。[P1 收尾验证](../progress/m1.md#m12--p1-通用分区与行显隐)包括原包悬停对照、隐藏窗口任务预览和左栏解码。
+
+D-06.31 · `dsh-client-ui-trajectory@0.2.2-rc.5` 在 GPUI 对话区的直渲试验。M1 允许使用现有 CEF 入口验收轨迹。[轨迹接入记录](../progress/m1.md#m12m13--原版会话轨迹直渲)
+
 M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 Host 行为的 166 个组合入口按源码分为可直接运行 48、共用代理 70、需要专门适配 48。源码分类与实际运行验收分别记录。[逐项源码盘点](../progress/evidence/m1.1/windows-locked-host-source-audit.txt) · [多路复用实测](../progress/evidence/m1.2/windows-ipc-multiplex.json)
 
 | 入口 | M1-v0 传输路径 | 本次兼容复验 |
@@ -71,38 +235,38 @@ M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 
 | Desktop 功能 · 版本 `0.2.2-rc.5` | Host | Client | 证据 |
 | --- | --- | --- | --- |
 | `@deepseek-ai/dsh-plugin-manager`、`@deepseek-ai/dsh-client-ui-plugin-manager` | `经适配运行`。原包使用 DSHR 专用持久 profile。已验证清单、热启停、无效安装规格、从本机 npm registry 安装、更新、失败回退和卸载。重启后核对包清单、模块和 Host 状态。 | `经适配运行`。GPUI「插件」在文件树和终端共用的 Kurogane 浏览器内打开原版管理页。启停和配置使用原包管理机制及同一份持久化 profile。 | [同窗插件管理](../progress/evidence/m1.3/windows-kurogane-shared-profile.json) · [安装与回退](../progress/evidence/m1.1/windows-desktop-plugin-discovery-and-upgrade.json) |
-| `@deepseek-ai/dsh-client-ui-settings-plugins`、`@deepseek-ai/dsh-client-ui-settings-plugin-inventory` | `经适配运行`。沿用原包的内置插件目录和预设范围。 | `经适配运行`。同窗内置插件的搜索、卡片与展开详情跟随原生主题，沿用原版搜索、预设范围切换和展开交互。 | [设置页浅色和深色实测](../progress/m1.md#m12--内置插件与-agent-预设样式) |
+| `@deepseek-ai/dsh-client-ui-settings-plugins`、`@deepseek-ai/dsh-client-ui-settings-plugin-inventory` | `经适配运行`。沿用原包的内置插件目录和预设范围。 | `经适配运行`。同窗内置插件的搜索、卡片与展开详情采用 DSH 主题插件及原版样式，原包负责搜索、预设范围切换和展开交互。 | [设置页原版主题](../progress/m1.md#m12--设置页回退至-dsh-主题) |
 | `@deepseek-ai/dsh-permission-presets`、`@deepseek-ai/dsh-client-ui-permission-presets` | `经适配运行`。只读、工作区内修改由 Rust 写入当前会话。覆盖事件序号、无权限或过期会话拒绝和禁用后不再写入。通用设置保存新会话的默认权限，覆盖重启和重置。完全访问待原生运行能力。 | `经适配运行`。原包输入区显示同一会话权限并收取实时投影，前后端支持热启停及重启恢复。GPUI 对不支持的默认值显示提示并使用只读。 | [权限窗口](../progress/evidence/m1.1/desktop-permission-bridge-window.json) · [热启停实测](../progress/evidence/m1.1/desktop-installed-host-tests.json) · [默认权限](../progress/m1.md#m12m13--默认权限与原生输入键) |
 | `@deepseek-ai/dsh-experimental-plugin-market-bundle` | `部分可用`。随包原版可热启停，索引源保存和重启恢复已验证。原包从本机自定义索引搜索，报告无效格式，提供安装规格与更新状态。 | `部分可用`。启用时原版发现页 Client 进入启动图，禁用后移除。已通过原版请求验证从发现结果到安装与已安装状态。逐项窗口交互及详情内容仍待验收。 | [随包热切换](../progress/evidence/m1.1/desktop-installed-host-tests.json) · [发现和安装](../progress/evidence/m1.1/windows-desktop-plugin-discovery-and-upgrade.json) |
 | `@deepseek-ai/dsh-client-ui-model-selection` | `部分可用`。Rust 接收当前会话的原版选型请求，提交提供方、模型和推理档位的 v4 事件并推送原版投影。两种入口保存同一个桌面默认模型，已记录会话继续使用各自的设置。 | `部分可用`。原版输入区和 `/model` 弹层与主窗口同步。GPUI 保留原生 Flash 和 Pro，并显示原版账号和已配置 pi-ai 模型目录。重启后新会话继承已保存默认。原版模型菜单的团队开关和停用确认作用于同一父会话。 | [原版命令](../progress/evidence/m1.2/windows-official-model-command.json) · [新会话继承](../progress/evidence/m1.2/windows-desktop-default-model.json) · [模型提供方](../progress/evidence/m1.2/windows-desktop-compat-model-providers.json) · [原版团队任务板](../progress/evidence/m1.3/windows-desktop-agent-teams.json) |
 | `@deepseek-ai/dsh-client-ui-settings-models`、`@deepseek-ai/dsh-credentials-local`、`@deepseek-ai/dsh-llm-deepseek-api-key` | `部分可用`。原包写入 DSHR 专用 profile 及凭据文件。Rust 会话请求按已保存凭据、桌面进程环境、桌面 profile 的 `.env`、专用 DSH home 的 `.env` 顺序查找密钥。原包和 Rust 使用随包启动器的 `.env` 解析规则。端点按已保存配置、进程环境、专用 DSH home 的 `.env`、公有端点顺序解析。桌面 profile 按原包规则拒绝从 `.env` 设置端点。 | `部分可用`。GPUI 侧栏「设置」从空会话直接打开通用分类，用户可切到原版模型页。内嵌页面跳过 Web Client 的预览提示和自动凭据引导。原版凭据描述报告已保存、profile 或 DSH home 来源，保持脱敏。模型配置高级项待验收。 | [Windows 设置实测](../progress/evidence/m1.2/windows-model-settings.json) · [环境回退实测](../progress/evidence/m1.2/windows-desktop-model-environment.json) · [首次打开设置](../progress/m1.md#m12--首次打开设置) |
 | `@deepseek-ai/dsh-deepseek-account`、`@deepseek-ai/dsh-llm-deepseek-account`、`@deepseek-ai/dsh-llm-pi-ai` | `部分可用`。Rust 会话透传给锁定版模型适配器，复用 DSHR profile 的设置、凭据以及账号服务的来源限制。Windows 回环覆盖合成账号授权、配置的 OpenAI Completions 路由、移除授权后拒绝请求、同会话切换提供方和持续生成。 | `部分可用`。从原版设置添加 pi-ai 提供方，在原版窗口与 GPUI 均按提供方和模型选择。覆盖未知模型拒绝与账号未登录时隐藏账号模型。真实浏览器登录、其他协议、附件和辅助任务的发布验收继续进行。 | [Windows 提供方和会话实测](../progress/evidence/m1.2/windows-desktop-compat-model-providers.json) |
 | `@deepseek-ai/dsh-mcp-manager`、`@deepseek-ai/dsh-mcp-client`、`@deepseek-ai/dsh-mcp-resources` | `部分可用`。根会话按有效预设读取原包工具目录和服务指令。标准模式及委托子会话直接派发，PTC 在 `run_code` 内提供原包工具和资源绑定。Host 管理连接、重连和禁用，并按原包的模型能力和批次校验存储图片。 | `部分可用`。原版设置写入 DSHR 专用 profile。文本、资源和图片进入同一会话的工具记录。已验证标准与 PTC 子会话续接、Streamable HTTP 的 JSON 与事件流，以及凭据模板和轮换。可见窗口继续验收。 | [原包 MCP 管理](../progress/evidence/m1.3/windows-desktop-mcp-manager.json) · [PTC 与资源](../progress/evidence/m1.3/windows-desktop-mcp-ptc.json) · [工具图片](../progress/evidence/m1.3/windows-desktop-mcp-images.json) · [子会话与 Streamable HTTP](../progress/evidence/m1.3/windows-desktop-mcp-delegated-http.json) · [HTTP 事件流与凭据](../progress/evidence/m1.3/windows-desktop-mcp-http-credentials.json) |
-| `@deepseek-ai/dsh-client-ui-theme`、`@deepseek-ai/dsh-client-ui-settings-general` | `部分可用`。原包保存 `ui-theme` 的外观与会话字号，通知 GPUI 更新并支持重启恢复。 | `部分可用`。通用设置中的浅色、深色、跟随系统与会话字号沿用原版控件。内嵌通用和模型设置的样式随 GPUI 主题切换。原生代码块、终端、自定义字体及其余通用项分别验收。 | [Windows 外观实测](../progress/evidence/m1.2/windows-desktop-appearance.json) · [设置页原生样式实测](../progress/m1.md#m12--通用与模型设置的原生样式) |
-| `@deepseek-ai/dsh-client-ui-conversation` | `部分可用`。原包保存 `ui-conversation.busyEnter` 并通知 GPUI。Rust Core 支持下一回合排队、当前回合下一步插入和停止后保留队列。繁忙时在执行边界提交，队列操作在写入后确认。 | `部分可用`。已核对默认模式按键、排队条及消息顺序。原包设置可反转按键，回归覆盖保存和恢复。Windows 原版输入框及队列已验证发送、排队、停止、编辑、删除和插入下一步。GPUI 将尚未写入的排队消息显示为待发送。已写入的条目可移除或插入下一步，纯文本条目也可编辑。编辑等待写入确认后关闭，失败时提示原因。中文输入法继续验收。 | [Windows 忙碌输入](../progress/evidence/m1.2/windows-desktop-busy-input.json) · [原版输入框与同会话停止](../progress/evidence/m1.2/windows-desktop-compat-turn.json) · [原版队列操作](../progress/evidence/m1.2/windows-desktop-compat-queue.json) · [队列确认与布局](../progress/evidence/m1.2/windows-queue-confirmation.json) |
-| `@deepseek-ai/dsh-client-file-upload`、`@deepseek-ai/dsh-client-ui-attachment`、`@deepseek-ai/dsh-attachment-local` | `部分可用`。原版窗口沿用原包上传路由，GPUI 按需使用锁定版附件执行器。两侧共用图片规范化、普通文件存储与 Rust v4 会话。Flash 图片请求按 R-21 投影，图片需缩放或转码时调用锁定 Desktop 内的原包。 | `部分可用`。两个窗口均提供选择文件和草稿反馈，可发送仅含附件的消息并在同一会话显示缩略图、文件卡片及正文。Windows 已实测原生多选、粘贴图片、草稿切换、失败重试与移除。 | [Windows 图片](../progress/evidence/m1.2/windows-desktop-compat-image.json) · [Windows 普通文件](../progress/evidence/m1.2/windows-desktop-compat-file.json) · [GPUI 原生附件](../progress/evidence/m1.2/windows-native-composer-attachments.json) |
+| `@deepseek-ai/dsh-client-ui-theme`、`@deepseek-ai/dsh-client-ui-settings-general` | `部分可用`。原包管理 `ui-theme` 外观与会话字号，通知 GPUI 更新并支持重启恢复。 | `部分可用`。内嵌设置的浅色、深色、跟随系统及字号由 DSH 主题插件管理，设置壳和各分类加载原版样式。原生代码块、终端、自定义字体及其余通用项分别验收。 | [Windows 外观实测](../progress/evidence/m1.2/windows-desktop-appearance.json) · [设置页原版主题](../progress/m1.md#m12--设置页回退至-dsh-主题) |
+| `@deepseek-ai/dsh-client-ui-conversation` | `部分可用`。原包保存 `ui-conversation.busyEnter` 并通知 GPUI。Rust Core 支持下一回合排队、当前回合下一步插入和停止后保留队列。繁忙时在执行边界提交，队列操作在写入后确认。 | `部分可用`。已核对默认模式按键、排队条及消息顺序。原包设置可反转按键，回归覆盖保存和恢复。Windows 原版输入框及队列已验证发送、排队、停止、编辑、删除和插入下一步。GPUI 直渲原包输入栏、上下文占用、任务清单和队列。Windows 开发版验证了从加号选择文件、提交两行中文及查看上下文详情。尚未写入的排队消息显示为待发送。已写入的条目可移除或插入下一步，纯文本条目也可编辑。编辑等待写入确认后关闭，失败时提示原因。Microsoft 拼音候选和草稿引用装饰继续验收。 | [Windows 忙碌输入](../progress/evidence/m1.2/windows-desktop-busy-input.json) · [原版输入框与同会话停止](../progress/evidence/m1.2/windows-desktop-compat-turn.json) · [原版队列操作](../progress/evidence/m1.2/windows-desktop-compat-queue.json) · [队列确认与布局](../progress/evidence/m1.2/windows-queue-confirmation.json) · [GPUI 原版队列实测](../progress/m1.md#m12m13--原版任务清单与待发送队列) · [GPUI 原包输入栏与上下文占用](../progress/m1.md#m12m13--原版输入栏和上下文占用) |
+| `@deepseek-ai/dsh-client-file-upload`、`@deepseek-ai/dsh-client-ui-attachment`、`@deepseek-ai/dsh-attachment-local` | `部分可用`。原版窗口沿用原包上传路由，GPUI 按需使用锁定版附件执行器。两侧共用图片规范化、普通文件存储与 Rust v4 会话。Flash 图片请求按 R-21 投影，图片需缩放或转码时调用锁定 Desktop 内的原包。 | `部分可用`。两个窗口均提供选择文件和草稿反馈，可发送仅含附件的消息并在同一会话显示缩略图、文件卡片及正文。Windows 已实测原生多选、粘贴图片、草稿切换、失败重试与移除。GPUI 输入区使用原包附件 Slot，已实测同窗 PNG 预览、横向滚动和从 Windows 文件资源管理器拖入普通文件。[目标栏与附件栏实测](../progress/m1.md#m12m13--原版目标栏与附件栏) | [Windows 图片](../progress/evidence/m1.2/windows-desktop-compat-image.json) · [Windows 普通文件](../progress/evidence/m1.2/windows-desktop-compat-file.json) · [GPUI 原生附件](../progress/evidence/m1.2/windows-native-composer-attachments.json) · [Windows 系统拖放复验](../progress/m1.md#windows-系统拖放复验) |
 | `@deepseek-ai/dsh-session-title`、`@deepseek-ai/dsh-session-title-first-prompt-llm`、`@deepseek-ai/dsh-client-ui-workspace` | `部分可用`。Rust 从首条有效人类文本提交临时标题。锁定版默认首条提示词提供方使用应用内已配置的 DeepSeek API 路由，并发生成标题。辅助请求审计先于派发入库，结果可在主回合结束后更新。手动改名使待提交的自动结果失效。显式禁用模型标题提供方时沿用临时标题。 | `部分可用`。GPUI、原版控制订阅和重开快照按同一日志接收标题。 | [重命名证据](../progress/evidence/m1.2/windows-desktop-session-title.json) · [自动标题回退](../progress/evidence/m1.2/windows-desktop-fallback-title.json) · [原包模型标题](../progress/evidence/m1.2/windows-desktop-model-title.json) |
 | `@deepseek-ai/dsh-experimental-session-titles-bundle`、`@deepseek-ai/dsh-session-title-all-prompts-llm` | `部分可用`。启用随包 Bundle 后使用原版全提示词提供方。新有效人类输入启动更新并取消更早的任务。原包用已提交的人类输入和现有模型标题生成结果。Rust 核对消息序号、输入、模型路线和最新标题。禁用后拒绝该提供方的迟到提交。 | `部分可用`。原版管理接口控制同一 profile 的 Bundle 状态。标题沿用 DSHR 侧栏、原版投影和手动改名规则。 | [全提示词标题 Bundle](../progress/evidence/m1.2/windows-desktop-all-prompts-title.json) |
 | `@deepseek-ai/dsh-workspace`、`@deepseek-ai/dsh-api-workspace-controller`、`@deepseek-ai/dsh-client-ui-workspace` | `部分可用`。原版的置顶和归档接口通过 DSHR 桌面更新选定会话的列表状态。原版 Workspace 订阅使用同一初始状态及后续更新。归档取消置顶并保留历史。进行中的回合、子智能体或后台作业需要确认，兼容接口返回各类实际活动。 | `部分可用`。GPUI 提供置顶、归档和取消归档，侧栏按置顶顺序展示会话并提供归档列表。原版窗口沿用原版菜单、归档确认和恢复交互。归档当前会话后 GPUI 回到原工作区的空白输入。保留发起归档的兼容窗口交付回执和撤销，拒绝该窗口的后续会话写入。 | [Windows 会话列表状态](../progress/evidence/m1.2/windows-desktop-workspace-state.json) · [归档会话视图切换](../progress/evidence/m1.2/windows-archive-session-navigation.json) · [归档前的活动与确认](../progress/evidence/m1.2/windows-archive-background-jobs.json) |
-| `@deepseek-ai/dsh-jobs` | `部分可用`。归档活动查询和停止复用本会话的原包作业注册表，覆盖运行中和正在停止的作业。归档先提交再请求停止，保留原包的结算原因和事件。 | 原生归档确认列出作业，兼容窗口接收官方 Workspace 协议的作业活动。 | [Windows 归档后台作业](../progress/evidence/m1.2/windows-archive-background-jobs.json) |
+| `@deepseek-ai/dsh-jobs` | `部分可用`。归档活动查询和停止复用本会话的原包作业注册表，覆盖运行中和正在停止的作业。归档先提交再请求停止，保留原包的结算原因和事件。 | 原生归档确认列出作业，兼容窗口接收官方 Workspace 协议的作业活动。GPUI 消息区通过锁定版聊天 Client 的 `input-message` 投影和 `turn-trigger`、`context` Slot 显示已提交的后台作业通知。 | [Windows 归档后台作业](../progress/evidence/m1.2/windows-archive-background-jobs.json) · [后台作业通知直渲](../progress/m1.md#m12m13--原版后台作业通知) |
 | `@deepseek-ai/dsh-api-session-controller`、`@deepseek-ai/dsh-client-ui-workspace` 的会话分叉 | `经适配运行`。GPUI 与原版 `session/fork` 从 Rust 已提交的源日志在同一工作区创建独立的普通会话。默认复制到最近一个已结束回合的前缀及紧随其后的独立事件。原版可指定精确事件位置，在分支补上相同的工具结果与回合结束记录。 | `部分可用`。GPUI 会话操作区和 Ctrl+Alt+F 入口创建分支。原版菜单使用随包命令，结果进入 GPUI 列表。同一兼容窗口可读分支历史和重命名，激活时切换到分支绑定的窗口。源回合正在运行时，桌面等其结束后再切换。 | [Windows 分叉验证](../progress/evidence/m1.2/windows-desktop-session-fork.json) |
-| `@deepseek-ai/dsh-client-ui-workspace`、`@deepseek-ai/dsh-client-ui-session` 的运行中导航 | `经适配运行`。选中会话变化时，旧回合按原工作区和会话继续执行。事件、审阅交互和输入队列保留在所属会话。结算后再选中会话时读取已提交日志。 | `部分可用`。会话行将左侧状态点、可截断标题和右侧状态文字独立布置。已验证并行切换、后台结算、恢复审批和限时提问续答。切换期间的计划审阅和队列编辑继续验收。 | [Windows 普通回合切换](../progress/evidence/m1.2/windows-live-session-navigation.json) · [会话行和限时提问切换](../progress/evidence/m1.2/windows-timed-question-navigation.json) · [计划审阅及队列源码和回归](../progress/evidence/m1.2/windows-plan-queue-navigation.json) |
-| `@deepseek-ai/dsh-client-ui-workspace`、`@deepseek-ai/dsh-session-query-sqlite` 的会话搜索 | `经适配运行`。锁定版 SQLite 插件以只读接口查询 DSHR 已提交日志中的当前用户和助手消息。运行时从官方 Desktop 装载，清空 PATH 后仍可使用。 | `部分可用`。GPUI 提供侧栏入口与 Ctrl+K，合并标题、工作区、会话 ID 和正文片段。已验证跨工作区、归档过滤和新提交检索。列表与搜索共享三种归档筛选并保存上次选择。搜索行复用会话状态点和选中状态。窗口点击及视觉仍待验收。 | [Windows 侧栏搜索](../progress/evidence/m1.2/windows-sidebar-session-search.json) · [归档筛选与状态](../progress/evidence/m1.2/windows-sidebar-archive-filter.json) |
-| `@deepseek-ai/dsh-llm-retry`、`@deepseek-ai/dsh-client-ui-chat`、`@deepseek-ai/dsh-client-ui-conversation`、`@deepseek-ai/dsh-api-session-controller` 的模型重试与回合失败 | `部分可用`。Rust Core 的原生 Messages 路径提交 `llm/retry`、`llm/retry-started` 和回合结束事件。停止退避等待时取消后续请求，最终失败保留在会话中。手动继续沿用原包的空 `retry` 消息和请求回执。 | `部分可用`。GPUI 按重试链更新同一条记录，提供倒计时、次数及可展开的延迟和原因。最终失败独立显示在所属回合，重开从日志恢复。空闲根会话具备继续资格且输入框为空时，GPUI 与原版输入栏显示「继续生成」。 | [Windows 模型重试与失败](../progress/evidence/m1.2/windows-model-retry-activity.json) · [Windows 双窗口继续生成](../progress/evidence/m1.2/windows-desktop-continue-generation.json) |
-| `@deepseek-ai/dsh-message-feedback`、`@deepseek-ai/dsh-command-feedback`、`@deepseek-ai/dsh-client-ui-message-feedback` | `经适配运行`。原包校验回复、分类、详情及评分版本。Rust 在所选会话提交评分、撤回和会话备注，运行中的根会话沿用其写入检查点。带正文的 `/feedback` 复用原版命令及回执。 | `部分可用`。GPUI 在结束回合的最终回复提供评分入口，空的 `/feedback` 打开同会话原版表单。评分状态由已提交历史恢复。从 0.2.2 MSI 安装的 GPUI 打开原版回复评分表单，提交正向评分、分类和说明。通过原版 Chat 的 /feedback 命令打开并提交会话反馈。两次均显示原包确认，分别向同一个 Rust 会话追加 feedback/message-put 和 feedback/record。 | [Windows 回复反馈](../progress/evidence/m1.3/windows-desktop-message-feedback.json) · [会话级反馈与 GPUI 入口](../progress/evidence/m1.3/windows-desktop-session-feedback.json) |
-| `@deepseek-ai/dsh-host-open-in-app`、`@deepseek-ai/dsh-client-ui-open-in-app` | `经适配运行`。使用原包发现应用、校验目录与分发启动。GPUI 通过现有兼容 Host 的本地鉴权调用，禁用 Host 插件时隐藏入口。 | `部分可用`。GPUI 会话标题栏、Ctrl+Alt+O 和会话行菜单使用所属会话的工作区根目录。显式选择且启动成功后保存在 DSHR 本地，应用不可用时按原包名册顺序回退。文件树目录菜单、应用图标和浏览器内的选择由兼容窗口原包提供。安装后的 GPUI 点击、系统应用实际启动和视觉继续验收。 | [Windows 应用名册与启动校验](../progress/evidence/m1.3/windows-desktop-open-in-app.json) |
-| `@deepseek-ai/dsh-session-stats`、`@deepseek-ai/dsh-token-meter` 的用量投影、`@deepseek-ai/dsh-client-ui-chat` 的统计条 | `经适配运行`。Rust 按提交顺序累计整会话的轮步、模型用时、工具用时、首 token 和输出速度。完成、失败和取消的已结束步骤参与计数，只有已装配消息贡献模型用时。Token 用量按请求尝试累计，每次重试按原版边界区分。兼容窗口保留原包投影。 | `部分可用`。GPUI 输入区提供统计和 Token 用量入口，跟随原版 `performanceUsage` 的详细或精简设置。重开按完整日志恢复，压缩标记不重置统计。安装版窗口交互和视觉继续验收。 | [Windows 会话统计与原包投影](../progress/evidence/m1.3/windows-desktop-session-statistics.json) |
-| `@deepseek-ai/dsh-session-turn-outline`、`@deepseek-ai/dsh-client-ui-chat` 的轮次导航 | `经适配运行`。在同一已提交日志中用 `turn/start` 的序号标记轮次，预览使用首条人类输入和已结束轮次的最终文本回复。上下文压缩保留日志中的原始对话，模型请求仍沿用压缩后的上下文。 | `部分可用`。GPUI 会话区提供可滚动的轮次导航、问答预览、当前轮次与运行提示、跳转及回到底部。预览最大宽度为 300 逻辑像素，随窗口收窄，问题限制一行、回复限制三行。兼容窗口沿用原版目录及旧页的加载。 | [Windows 轮次导航与历史回归](../progress/evidence/m1.3/windows-desktop-turn-navigation.json) · [0.1.76 千轮窗口](../progress/evidence/m1.4/windows-msi-preview-0.1.76.json) |
-| `@deepseek-ai/dsh-goal`、`@deepseek-ai/dsh-goal-round-driver`、`@deepseek-ai/dsh-tool-goal`、`@deepseek-ai/dsh-client-ui-goal`、`@deepseek-ai/dsh-command-goal` | `部分可用`。当前会话的 `goals/*` 操作、`/goal` 与模型工具共用 Rust 写入锁。变更验证目标 ID 和修订号，写入 v4 事件后确认。创建或恢复可启动目标轮次，轮限阻塞，暂停保留用户队列。模型工具与命令按锁定原版的实际注册作用域提供，目标激活只保存在当前进程。 | `部分可用`。GPUI 输入区显示目标并提供暂停或恢复，详情进入同会话的原版卡片。GPUI 和原版输入框支持 `/goal`、创建、编辑、暂停、恢复与清除。命令受理后，运行和结果事件与目标变更、附件入队在一次会话写入中提交。创建或编辑附带的文件和图片按提交顺序进入用户队列，先于下一轮目标执行。0.2.2 安装版从 GPUI「目标详情」进入原版编辑器，保存目标正文后 GPUI 即时更新。Rust 在同一目标 ID 下将修订从 2 增到 3，保持暂停。 | [Windows 目标卡片](../progress/evidence/m1.2/windows-desktop-goal-card.json) · [Windows 目标命令](../progress/evidence/m1.2/windows-desktop-goal-command.json) |
+| `@deepseek-ai/dsh-client-ui-workspace`、`@deepseek-ai/dsh-client-ui-session` 的运行中导航 | `经适配运行`。选中会话变化时，旧回合按原工作区和会话继续执行。事件、审阅交互和输入队列保留在所属会话。结算后再选中会话时读取已提交日志。 | `经适配运行`。Windows 开发版已实测并行切换、后台结算、恢复计划审阅和审批、普通提问与限时续答草稿、队列编辑，以及切回停止和失败后继续生成。会话行将状态点、可截断标题和状态文字独立布置。 | [Windows 直渲会话切换实机](../progress/m1.md#m12--运行中会话切换实机回归) · [Windows 普通回合切换](../progress/evidence/m1.2/windows-live-session-navigation.json) · [会话行和限时提问切换](../progress/evidence/m1.2/windows-timed-question-navigation.json) · [计划审阅及队列源码和回归](../progress/evidence/m1.2/windows-plan-queue-navigation.json) |
+| `@deepseek-ai/dsh-client-ui-workspace`、`@deepseek-ai/dsh-session-query-sqlite` 的会话搜索 | `经适配运行`。锁定版 SQLite 插件以只读接口查询 DSHR 已提交日志中的当前用户和助手消息。运行时从官方 Desktop 装载，清空 PATH 后仍可使用。 | `部分可用`。GPUI 左栏直渲原包搜索框和结果。Ctrl+K 聚焦搜索框，跨工作区的正文片段来自同一份 SQLite 索引，点击结果打开相应会话。左右栏导航沿用已保存的工作区，列表与搜索共享三种归档筛选。Windows 开发版实测正文结果跳转与重启恢复归档筛选。 | [GPUI 原包左栏](../progress/m1.md#m12m13--原版工作区和会话左栏) · [归档筛选与状态](../progress/evidence/m1.2/windows-sidebar-archive-filter.json) |
+| `@deepseek-ai/dsh-llm-retry`、`@deepseek-ai/dsh-client-ui-chat`、`@deepseek-ai/dsh-client-ui-conversation`、`@deepseek-ai/dsh-api-session-controller` 的模型重试与回合失败 | `部分可用`。Rust Core 的原生 Messages 路径提交 `llm/retry`、`llm/retry-started` 和回合结束事件。停止退避等待时取消后续请求，最终失败保留在会话中。手动继续沿用原包的空 `retry` 消息和请求回执。 | `部分可用`。GPUI 直渲锁定版的 `model-retry` 和 `turn-error`。按重试链更新同一卡片，由原包显示倒计时、次数、可展开的延迟与原因。最终失败独立显示在所属回合，重开从日志恢复。空闲根会话具备继续资格且输入框为空时，GPUI 与原版输入栏显示「继续生成」。 | [原包卡片回归](../progress/m1.md#m12m13--原版模型重试与回合失败) · [Windows 模型重试与失败](../progress/evidence/m1.2/windows-model-retry-activity.json) · [Windows 双窗口继续生成](../progress/evidence/m1.2/windows-desktop-continue-generation.json) |
+| `@deepseek-ai/dsh-message-feedback`、`@deepseek-ai/dsh-command-feedback`、`@deepseek-ai/dsh-client-ui-message-feedback` | `经适配运行`。原包校验回复、分类、详情及评分版本。Rust 在所选会话提交评分、撤回和会话备注，运行中的根会话沿用其写入检查点。带正文的 `/feedback` 复用原版命令及回执。 | `部分可用`。GPUI 在结束回合的最终回复提供原包评分入口。空的 `/feedback` 和回复评分都在 GPUI 主窗口直渲原包表单。评分状态从已提交历史恢复。 | [Windows 回复反馈](../progress/evidence/m1.3/windows-desktop-message-feedback.json) · [会话级反馈与 GPUI 入口](../progress/evidence/m1.3/windows-desktop-session-feedback.json) · [原包表单直渲](../progress/m1.md#m12m13--原版反馈表单直渲) |
+| `@deepseek-ai/dsh-host-open-in-app`、`@deepseek-ai/dsh-client-ui-open-in-app` | `经适配运行`。使用原包发现应用、校验目录与分发启动。GPUI 通过现有兼容 Host 的本地鉴权调用，禁用 Host 插件时隐藏入口。 | `部分可用`。GPUI 标题栏和会话行菜单直渲原包按钮、应用名册与图标。标题栏、Ctrl+Alt+O 和会话行菜单使用所属会话的工作区根目录。Windows 开发版实测通过标题栏打开当前工作区、通过左栏打开另一工作区及保存显式选择。文件树目录菜单沿用既有兼容入口，安装版主窗口继续验收。 | [GPUI 在应用中打开](../progress/m1.md#m12m13--原版在应用中打开) · [Windows 应用名册与启动校验](../progress/evidence/m1.3/windows-desktop-open-in-app.json) |
+| `@deepseek-ai/dsh-session-stats`、`@deepseek-ai/dsh-token-meter` 的用量投影、`@deepseek-ai/dsh-client-ui-chat` 的统计条 | `经适配运行`。Rust 按提交顺序累计整会话的轮步、模型用时、工具用时、首 token 和输出速度。完成、失败和取消的已结束步骤参与计数，只有已装配消息贡献模型用时。Token 用量按请求尝试累计，每次重试按原版边界区分。兼容窗口保留原包投影。 | `部分可用`。GPUI 直渲原包会话活动、累计 Token 用量和单轮回复用量，跟随 `performanceUsage` 的详细或精简设置。重开按完整日志恢复，压缩标记不重置统计。原包输入栏已在 Windows 开发版显示容量百分比和分项详情。安装版继续验收。 | [GPUI 原包实测](../progress/m1.md#m12m13--原版会话统计和回复用量) · [Windows 会话统计与原包投影](../progress/evidence/m1.3/windows-desktop-session-statistics.json) · [GPUI 原包输入栏与上下文占用](../progress/m1.md#m12m13--原版输入栏和上下文占用) |
+| `@deepseek-ai/dsh-session-turn-outline`、`@deepseek-ai/dsh-client-ui-chat` 的轮次导航 | `经适配运行`。在同一已提交日志中用 `turn/start` 的序号标记轮次，预览使用首条人类输入和已结束轮次的最终文本回复。上下文压缩保留日志中的原始对话，模型请求仍沿用压缩后的上下文。 | `部分可用`。GPUI 会话区直渲原包轮次标记、问答预览、当前轮次和运行中提示，点击定位到 Rust 消息列表。回到底部沿用宿主操作。预览最大宽度为 300 逻辑像素，随窗口收窄，问题限制一行、回复限制三行。兼容窗口沿用原版目录及旧页的加载。 | [原包轮次导航实测](../progress/m1.md#m12m13--原版轮次导航) · [压缩后历史回归](../progress/evidence/m1.3/windows-desktop-turn-navigation.json) · [0.1.76 千轮窗口](../progress/evidence/m1.4/windows-msi-preview-0.1.76.json) |
+| `@deepseek-ai/dsh-goal`、`@deepseek-ai/dsh-goal-round-driver`、`@deepseek-ai/dsh-tool-goal`、`@deepseek-ai/dsh-client-ui-goal`、`@deepseek-ai/dsh-command-goal` | `部分可用`。当前会话的 `goals/*` 操作、`/goal` 与模型工具共用 Rust 写入锁。变更验证目标 ID 和修订号，写入 v4 事件后确认。创建或恢复可启动目标轮次，轮限阻塞，暂停保留用户队列。模型工具与命令按锁定原版的实际注册作用域提供，目标激活只保存在当前进程。 | `部分可用`。GPUI 输入区直渲原包目标 Slot，窗口内编辑、暂停、恢复和清除当前目标。GPUI 和原版输入框支持 `/goal`、创建、编辑、暂停、恢复与清除。命令受理后，运行和结果事件与目标变更、附件入队在一次会话写入中提交。创建或编辑附带的文件和图片按提交顺序进入用户队列，先于下一轮目标执行。当前 GPUI 开发构建已实测在目标栏内编辑、通过 Enter 保存并显示新正文。[目标栏与附件栏实测](../progress/m1.md#m12m13--原版目标栏与附件栏) | [Windows 目标卡片](../progress/evidence/m1.2/windows-desktop-goal-card.json) · [Windows 目标命令](../progress/evidence/m1.2/windows-desktop-goal-command.json) |
 | `@deepseek-ai/dsh-client-ui-commands`、`@deepseek-ai/dsh-command-compact`、`@deepseek-ai/dsh-compaction-basic` | `部分可用`。兼容 Host 按当前预设的实际注册公开 `/compact`。原版入口与 GPUI 在同一 Rust 会话调用手动压缩，使用该预设的压缩策略和桌面模型配置。无可压缩历史时直接成功，有参数或附件时记录命令错误。普通回合运行时，写入者在执行边界记录忙碌结果。成功压缩通过 `commandId` 和摘要序号关联 v4 检查点，保留最近用户输入。 | `部分可用`。GPUI 提供 `/` 菜单的文件、目标和压缩项，以及 `/目标` 和 `/压缩` 的输入别名。原版窗口沿用随包菜单和命令结果。GPUI 安装版的鼠标、键盘和视觉对照，以及其他菜单贡献继续验收。 | [Windows 手动压缩](../progress/evidence/m1.2/windows-desktop-compact-command.json) |
 | `@deepseek-ai/dsh-plan-mode`、`@deepseek-ai/dsh-client-ui-plan`、`@deepseek-ai/dsh-client-ui-user-questions` 的计划审阅 | `部分可用`。按有效预设注册公开 `/plan`。空闲时提交 `plan/mode`，普通回合中请求的状态在下一步应用。命令可带文字和附件，`/plan off` 拒绝附件。模式指导使用该预设的原版配置。模型首次进入计划后获得 `exit_plan_mode`，在 PTC 预设中由 `run_code` 的原包 SDK 调用。Rust 确认当前会话的子派发已提交，并用同一子调用 ID 收发审批。批准从下一步退出并移除指导，继续计划将反馈交给模型，关闭审阅结束当前回合并保留模式。 | `部分可用`。GPUI 提供 `/计划`、输入区计划状态和操作，以及可滚动的 Markdown 审阅。兼容窗口通过原版 `user-questions/request` 呈现同一个待审计划。原版侧栏预览、热重载和安装版视觉继续验收。 | [Windows 计划审批](../progress/evidence/m1.2/windows-desktop-plan-mode.json) · [PTC 计划审批](../progress/evidence/m1.2/windows-ptc-plan-review.json) · [原生 Markdown](../progress/evidence/m1.2/windows-native-markdown.json) |
-| `@deepseek-ai/dsh-tool-todo` 与会话「任务」 | `部分可用`。根据有效预设读取 `allowParallelInProgress`。标准预设通过 Rust 执行 `todo_write`，PTC 预设用原包 SDK 执行。Rust 核对 PTC 子派发和清单内容后写入同一 v4 会话。清单完整替换，回合结束保留，下一回合开始清空。 | `部分可用`。GPUI 在输入框上方显示可折叠的「任务」及状态计数。原版会话通过 `todos` 投影接收同一份清单和实时变更。安装版窗口交互、定制预设和热启停继续验收。 | [Windows 桌面任务清单](../progress/evidence/m1.2/windows-desktop-todos.json) · [会话投影 SL-32](0002-session-log.md) |
+| `@deepseek-ai/dsh-tool-todo` 与会话「任务」 | `部分可用`。根据有效预设读取 `allowParallelInProgress`。标准预设通过 Rust 执行 `todo_write`，PTC 预设用原包 SDK 执行。Rust 核对 PTC 子派发和清单内容后写入同一 v4 会话。清单完整替换，回合结束保留，下一回合开始清空。 | `部分可用`。GPUI 在输入框上方直接渲染原包的可折叠任务清单。已实测 `todos` 投影更新时，同一面板的任务状态点及计数同步变化。安装版窗口交互、定制预设和热启停继续验收。 | [Windows 桌面任务清单](../progress/evidence/m1.2/windows-desktop-todos.json) · [会话投影 SL-32](0002-session-log.md) · [GPUI 原版任务清单实测](../progress/m1.md#m12m13--原版任务清单与待发送队列) |
 | `@deepseek-ai/dsh-tool-ask-user`、`@deepseek-ai/dsh-user-questions`、`@deepseek-ai/dsh-client-ui-user-questions` 的提问 | `部分可用`。标准和 PTC 使用按有效预设加载的原包定义和执行器。Rust 核对会话、工具调用和问题内容，接收一批选择、自定义文字与跳过项。随包默认阻塞等待。显式定时模式允许客户端通过原版 `userQuestions/attachWait` 接管当前提问的计时，最后一个客户端释放后由 Core 按原截止时间结算。晚到答复以 `user-question-reply` 写入同一会话的收件队列并交给模型。 | `部分可用`。GPUI 在输入区提供单选、多选、自定义文字、倒计时和「慢慢回答」。原生草稿按会话、调用和问题内容保存，超时后可续答。兼容窗口接收原版 `user-questions/request`，通过 `userQuestions/answer` 回传晚到答复。具有调用 ID 的兼容窗口草稿沿用原版格式，在新窗口读取同一会话的未提交答复。安装版 WebView 交互和视觉继续验收。 | [Windows 桌面提问](../progress/evidence/m1.2/windows-desktop-questions.json) · [倒计时和原生草稿](../progress/evidence/m1.2/windows-desktop-question-clock.json) · [兼容窗口草稿](../progress/evidence/m1.2/windows-compat-question-drafts.json) |
 | `@deepseek-ai/dsh-tool-web`、`@deepseek-ai/dsh-web`、`@deepseek-ai/dsh-web-fetch-http`、`@deepseek-ai/dsh-web-search-deepseek`、`@deepseek-ai/dsh-web-deepseek-api` 和 `@deepseek-ai/dsh-client-ui-tool` 的网页工具 | `部分可用`。标准模式直接调用，PTC 通过 `run_code` SDK 调用。按预设和 Web 设置装配原包的 HTTP、Messages Search、Search API 和 Fetch API。Search API 与 Fetch API 分别按各自的端点和凭据设置授权；采用模型的 API Key 时由原包解析模型的服务端点。Messages Search 请求在发送前核对查询并提交同一会话，凭据缺失时按原包就绪规则处理。账号令牌、配置内明文密钥及外部提供方继续验收。 | `部分可用`。Web 提供方原版设置写入后，下一轮按新设置执行。GPUI 用根调用参数和成功结果元数据生成可展开的网页卡。网页读取显示地址、HTTP 状态及截断提示，搜索结果显示摘要、来源、日期及截断提示。旧记录、子调用和失败结果沿用通用详情。安装版窗口的链接与展开操作继续验收。 | [Windows 网页读取](../progress/evidence/m1.2/windows-desktop-web-fetch.json) · [Windows Messages 搜索](../progress/evidence/m1.2/windows-desktop-web-search.json) · [Windows Search API 和 Fetch API](../progress/evidence/m1.2/windows-desktop-web-api.json) · [网页卡回放](../progress/evidence/m1.2/windows-desktop-web-cards.json) |
 | `@deepseek-ai/dsh-api-workspace-files`、`@deepseek-ai/dsh-client-ui-sidebar-files`、`@deepseek-ai/dsh-client-ui-sidebar-documentpreview` | `部分可用`。原包以所选会话的工作区为起点，提供目录、搜索、文本读回和文件变更订阅。已验证另一会话的请求和列出工作区外目录被拒绝。 | `部分可用`。Windows 原型在已保存会话的 GPUI 右侧栏展开原版文件树，与手动终端及插件管理共用一个 Kurogane 浏览器。已验证文件入口热启停和重启恢复。对话的文件链接可打开同一会话的原版预览，并在原资源标签定位文本行。Windows 兼容验证覆盖嵌套文件搜索、文本预览和自动刷新。安装版 WebView2 另通过 Markdown 预览、手动刷新、切换会话关闭旧窗口及重启后恢复。其余文件类型与菜单操作继续验收。 | [同窗文件入口启停](../progress/evidence/m1.3/windows-kurogane-shared-profile.json) · [Windows 原版文件树](../progress/evidence/m1.2/windows-original-workspace-files.json) · [原版文件预览链接](../progress/evidence/m1.2/windows-desktop-file-preview-links.json) · [安装版原包文件插件](../progress/evidence/m1.4/windows-installed-workspace-plugin-0.1.68.json) |
 | `@deepseek-ai/dsh-office-kit` 和原版 Office 文档预览 | `经适配运行`。原包通过当前兼容会话定位文件。Word 和 PowerPoint 用随包 LibreOffice Kit 返回与源文件版本关联的 PDF。Excel 预览读取同一文件服务返回的工作簿。 | `部分可用`。Windows 隔离浏览器验证原版文件树打开 DOCX、会话文件链接打开 PPTX 和 XLSX、PDF 页面和文字显示及工作表切换。WebView2 可见窗口和旧 Office 格式继续验收。 | [原版 Office 预览](../progress/evidence/m1.3/windows-office-document-preview.json) |
 | `@deepseek-ai/dsh-tool-present`、`@deepseek-ai/dsh-client-ui-deliverables` 的文件交付 | `部分可用`。标准和 PTC 模式均读取所选预设的启用状态和文件数上限。Rust 按会话工作目录验证整批工作区文件。PTC 通过原版 `tools.present` 派发子调用，由原包产生 `deliverables/presented` 并经 Rust 核验后提交。 | `部分可用`。回复结束后展示交付卡，重开会话从原事件恢复。GPUI 可经同一会话右侧栏打开原版预览。原版卡片通过所属会话和事件坐标取得当前文件。Windows Explorer 和外部打开操作继续验收。 | [标准模式交付回归](../progress/evidence/m1.2/windows-desktop-present-deliverables.json) · [PTC 交付回归](../progress/evidence/m1.2/windows-desktop-ptc-present.json) |
-| `@deepseek-ai/dsh-workspace-changes`、`@deepseek-ai/dsh-client-ui-deliverables` 的变更审阅 | `部分可用`。根会话通过原包比较回合前后的工作区。标准文件工具和 PTC 文件子调用在修改前补充快照，已验证 Git 忽略文件和无 Git 工作区。带差异的回合提交 `workspace/changes`，通过 DSHR 数据目录的差异存档恢复。 | `部分可用`。GPUI 从所属回合打开原版审阅。已验证逐文件切换、并排与合并视图、换行和原版预览。0.2.2 安装版从 GPUI「审阅工作区变更」打开原版审阅，核对两个文件的实际差异，切换并排和合并视图，打开换行和同栏文件预览。原包「显示文件位置」打开 Windows 资源管理器中的测试目录。外部编辑器启动仍待验证。 | [原版工作区审阅](../progress/evidence/m1.2/windows-desktop-workspace-review.json) · [PTC 工作区审阅](../progress/evidence/m1.2/windows-ptc-workspace-review.json) |
+| `@deepseek-ai/dsh-workspace-changes`、`@deepseek-ai/dsh-client-ui-deliverables` 的变更审阅 | `部分可用`。根会话通过原包比较回合前后的工作区。标准文件工具和 PTC 文件子调用在修改前补充快照，已验证 Git 忽略文件和无 Git 工作区。带差异的回合提交 `workspace/changes`，通过 DSHR 数据目录的差异存档恢复。 | `部分可用`。GPUI 直渲原包改动卡片与悬停差异，从所属回合打开原版审阅中的指定文件。已验证逐文件切换、并排与合并视图、换行和原版预览。0.2.2 安装版从 GPUI「审阅工作区变更」打开原版审阅，核对两个文件的实际差异，切换并排和合并视图，打开换行和同栏文件预览。原包「显示文件位置」打开 Windows 资源管理器中的测试目录。外部编辑器启动仍待验证。 | [原版工作区审阅](../progress/evidence/m1.2/windows-desktop-workspace-review.json) · [PTC 工作区审阅](../progress/evidence/m1.2/windows-ptc-workspace-review.json) · [工作区改动卡片直渲](../progress/m1.md#m12m13--原版工作区改动卡片) |
 | `@deepseek-ai/dsh-tool-pwsh`、`@deepseek-ai/dsh-pwsh-sandbox`、`@deepseek-ai/dsh-jobs-local` 和 `@deepseek-ai/dsh-tool-jobs` | `部分可用`。标准模式按有效预设声明 PowerShell 和作业工具。PTC 通过原包 `run_code` 的 SDK 使用预设授权的 `pwsh`、`job_list`、`job_output` 和 `job_kill`。Rust 核对子调用和根调用的关联，按子调用记录一次性批准和作业注册。桌面按工作区和 Rust 会话保留原包作业注册表，后续回合可列出、读取或停止同一作业。桌面运行期间按预设处理完成通知。空闲且允许唤起的会话从持久化的通知开启新回合。忙碌、静默模式及达到上限时将通知送入下一模型步骤。用户输入实际进入模型步骤后重置连续唤起上限。结束作业宿主时提交原包清理结果。重新打开会话时，已丢失宿主的未结算作业记录为不可用。 | `部分可用`。GPUI 和兼容窗口的审批可查看同一待批准命令。标准和 PTC 的原生终端卡按已提交结果显示工作目录、命令、输出和非零退出码。卡片可展开、复制命令或查看原始调用。持久 shell、拒绝和溢出预览沿用原始详情。后台完成通知显示可展开的状态更新，重开会话时按日志恢复。 | [标准模式 PowerShell](../progress/evidence/m1.2/windows-desktop-powershell.json) · [标准模式跨回合作业](../progress/evidence/m1.2/windows-standard-cross-turn-jobs.json) · [PTC PowerShell](../progress/evidence/m1.2/windows-ptc-powershell.json) · [PTC 跨回合作业](../progress/evidence/m1.2/windows-ptc-cross-turn-jobs.json) · [空闲作业唤起](../progress/evidence/m1.2/windows-job-completion-wakes.json) · [GPUI 终端卡](../progress/evidence/m1.2/windows-native-terminal-cards.json) |
 | `@deepseek-ai/dsh-terminal`、`@deepseek-ai/dsh-terminal-bash` 和 `@deepseek-ai/dsh-tool-pwsh-persistent` 的极简 PowerShell | `部分可用`。极简预设采用原包仅含 `command` 的 `pwsh` 声明。在桌面进程内以工作区和 Rust 会话 ID 为终端所有者，跨回合保留当前目录和环境变量。运行受会话现行沙箱权限约束。变更沙箱模式时，在会话的写入锁内先关闭旧终端，再记录权限变化。取消或超时由原包重置终端，下一次调用使用新的环境。 | `部分可用`。持续 shell 的工具树显示原包输出和重置提示，原始详情可从同一会话日志恢复。 | [极简持久 PowerShell](../progress/evidence/m1.2/windows-minimal-powershell.json) |
 | `@deepseek-ai/dsh-api-job-controller` 和 `@deepseek-ai/dsh-client-ui-jobs` | `部分可用`。原包作业控制器从当前工作区及会话的 PowerShell 作业宿主读取列表、从字节偏移观察输出并执行人工停止。观察保留模型的读取位置。浏览器断开可按原包协议恢复，人工停止沿用原包的结算原因及完成通知。实时请求与模型工具调用同时运行。 | `部分可用`。会话插件窗口加载原版会话头部作业入口。原版 Remote 已验证实时列表、输出观察和人工停止。原版浏览器界面已验证展开输出、两步停止确认和已结束记录。 | [Windows 会话作业面板](../progress/evidence/m1.3/windows-session-job-panel.json) |
@@ -113,7 +277,7 @@ M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 
 `D-01` 的 Windows MSI 以 `dshr.exe --profile desktop` 作为开始菜单目标。升级保留已有安装目录和用户数据并移除旧桌面可执行文件。首次打开插件管理或会话右栏时加载 CEF，收起或切换时复用同一浏览器。CEF 子进程使用同一可执行文件的内部入口。[Windows Release 安装与回归](../progress/evidence/m1.4/windows-unified-launcher.json)
 | `@deepseek-ai/dsh-session-persistence-jsonl`、`@deepseek-ai/dsh-attachment-local` 的官方 Desktop 会话副本 | `部分可用`。锁定原包生成的 v4 压缩日志、子代理关系及两种附件可导入独立的 DSHR 数据目录，续聊用 Rust 写入副本。已核对源文件哈希和源日志事件。 | `部分可用`。GPUI 明确选择一个会话后打开副本，原版窗口沿用同一会话 ID、工作区、历史和附件。已验证原版窗口发起新回合及 GPUI 重启恢复。 | [Windows 会话导入](../progress/evidence/m1.2/windows-official-session-import.json) |
 | `@deepseek-ai/dsh-session-log-export` 的会话导出 | `经适配运行`。原包请求会话日志、子会话树与附件。Rust 将已提交记录同步到当前会话的兼容 Host，导出在一次请求内使用固定读视图。原包生成 Markdown 和流式 ZIP。 | `部分可用`。原版和 GPUI 会话菜单提供复制 Markdown 和下载日志。两侧 `/export` 使用同一插件命令回执，Rust 校验并记入会话。原生传输已验证持有写锁期间读取 Markdown 和拒绝命令。可见窗口、系统剪贴板和保存对话框继续验收。 | [原包会话导出](../progress/evidence/m1.3/windows-session-export.json) · [原生会话导出](../progress/evidence/m1.3/windows-native-session-export.json) |
-| `@deepseek-ai/dsh-skill`、`@deepseek-ai/dsh-skill-filesystem`、`@deepseek-ai/dsh-skill-office`、`@deepseek-ai/dsh-tool-skill`、`@deepseek-ai/dsh-client-ui-skill` | `部分可用`。标准和 PTC 按有效预设挂载工作区和 DSHR 配置目录中的技能及随包提供方。Rust 在模型步骤前保存原包生成的目录和显式技能上下文。PTC 通过已提交子调用读取模型可用技能，返回原包结构化结果。 | `部分可用`。原版同会话技能目录按用户调用权限过滤。原版技能工具卡可以展开正文，消息中的技能引用可以打开工作区预览。GPUI 原生技能补全、随包文档资源和 Office 实际文件工作流继续验收。 | [原包技能目录与调用](../progress/evidence/m1.3/windows-session-skills.json) |
+| `@deepseek-ai/dsh-skill`、`@deepseek-ai/dsh-skill-filesystem`、`@deepseek-ai/dsh-skill-office`、`@deepseek-ai/dsh-tool-skill`、`@deepseek-ai/dsh-client-ui-skill` | `部分可用`。标准和 PTC 按有效预设挂载工作区和 DSHR 配置目录中的技能及随包提供方。Rust 在模型步骤前保存原包生成的目录和显式技能上下文。PTC 通过已提交子调用读取模型可用技能，返回原包结构化结果。 | `部分可用`。GPUI 直渲原包技能工具卡、斜杠技能候选和消息内技能引用。目录按会话和用户调用权限过滤。已确认的引用通过会话授权读取说明并打开原包浮窗。实际窗口交互与 Office 实际文件工作流继续验收。 | [原包技能目录与调用](../progress/evidence/m1.3/windows-session-skills.json) · [技能卡片直渲](../progress/m1.md#m12m13--原包技能调用卡直渲) · [技能补全与引用](../progress/m1.md#m12m13--原包技能补全与消息引用) |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `经适配运行`。锁定版 Desktop 默认配置启用时，标准模式提供原包模型工具，PTC 提供原包程序绑定。原包安装并查询 DSHR 数据目录里的随包 Python、Node.js、pnpm 和库。已用返回的 Python 读写 DOCX、XLSX 和 PPTX。 | 按有效预设向模型提供安装后的路径。 | [随包 Office 运行时](../progress/evidence/m1.3/windows-workspace-dependencies.json) |
 | `@deepseek-ai/dsh-tool-office` | `部分可用`。标准和 PTC 模式接入原包 `office_render`、`office_convert` 和 `office_recalculate`。成功加载技能后的下一步骤更新工具声明。PTC 通过 `run_code` 中的原版 SDK 调用，Rust 核对已提交子调用及其渲染附件。桌面共用原版 Office Kit 输出存储，按委托树根会话持有临时文件。同树后续回合可按已提交结果复用文件。 | 已验证 Word 转 PDF、工作簿重算、图片回到模型、PTC 通过一次性 PowerShell 授权保存成品，以及父子会话复用原版引擎的转换产物。GPUI 工具行显示输入路径与转换格式，路径打开原版输入预览，结果正文显示文本。可见窗口交互继续验收。 | [标准模式 Office 模型工具](../progress/evidence/m1.3/windows-standard-office-tools.json) · [PTC Office 模型工具](../progress/evidence/m1.3/windows-ptc-office-tools.json) · [Office 输出归属与生命周期](../progress/evidence/m1.3/windows-office-output-lifetime.json) · [委托会话输出验证](../progress/evidence/m1.3/windows-delegated-office-outputs.json) |
 | `@deepseek-ai/dsh-subagent`、`@deepseek-ai/dsh-client-ui-subagent` | `部分可用`。兼容 Host 同步当前工作区和会话树的子日志，用原版投影和地址校验。既有可续接子代理由 Rust 持有子日志的写入锁，消息在提交后返回回执。恢复沿父链校验目录、工作区、深度和权限，使用支持的 DeepSeek API Key 路由和已保存的工具限制。 | `部分可用`。原生会话标题栏通往同一父会话的原版递归目录，显示运行与完成状态。原版目录支持在主区或右侧栏打开子会话，原生启动工具卡可直达右侧栏。一次性子代理保留只读记录。锁定安装版接口已覆盖可续接子代理的发送、附件、排队、生成增量、停止及兼容 Host 重开。0.2.2 安装版从 GPUI 的启动工具卡打开已有可续接子会话，原版侧栏能读出旧历史。实际发送约 30 秒后返回 subagent/delivery-unavailable，草稿恢复，目标子会话、同级和根会话均无续接事件。相同测试历史和脚本在独立 Core 诊断中可完成。安装版续接及独立预设、其他模型提供方继续验收。 | [Windows 原版子代理历史](../progress/evidence/m1.2/windows-original-subagent-history.json) · [已提交消息更新](../progress/evidence/m1.2/windows-original-subagent-live.json) · [续接及停止](../progress/evidence/m1.2/windows-original-subagent-control.json) · [原生入口与原版子会话侧栏](../progress/evidence/m1.2/windows-native-subagent-sidebar.json) · [原版递归目录与活动状态](../progress/evidence/m1.2/windows-original-subagent-catalog.json) |
@@ -122,12 +286,12 @@ M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 
 | `@deepseek-ai/dsh-agent-team`、`@deepseek-ai/dsh-tool-agent-team`、`@deepseek-ai/dsh-client-ui-agent-team` | `部分可用`。标准和 PTC 的根会话与活动直接子智能体共用原包任务板。原包按发起调用的真实成员核验权限和修订，Rust 只在所属根会话提交变更。停用后移除工具和指令，保留任务板。 | `部分可用`。兼容窗口的原版模型菜单呈现开关与停用确认，原版目录和任务板显示同一父会话的已提交任务。没有直接子智能体时，原生标题栏提供任务板入口。GPUI 窗口逐屏验收继续进行。 | [根会话和原版界面](../progress/evidence/m1.3/windows-desktop-agent-teams.json) · [成员共享任务板](../progress/evidence/m1.3/windows-desktop-team-members.json) |
 | `@deepseek-ai/dsh-agent-preset`、`@deepseek-ai/dsh-agent-preset-registry`、`@deepseek-ai/dsh-client-ui-agent-preset` | `部分可用`。空白会话可重复选择可用预设，相同选择返回已保存预设并省略新事件。Rust 在持有首轮写入锁时解析已保存预设，尚未选择的新会话继承原版默认并在首个请求前记录。已开始的会话恢复 v4 创建头和最后一次 `agent-preset/selected`。已开始且没有预设记录的存量会话沿用全局工具。原版作用域限制 Rust 已接入的文件、委托与控制工具。 | `部分可用`。GPUI 打开空白会话时自动读取原版名册，在工作区选择旁提供模式控件。开启兼容窗口可在同一个空白会话沿用原版选择器。选择更新双方投影，首轮开始后标题显示只读标签。原版默认设置适用于之后未选模式的会话。同窗设置的预设卡片、默认标记和说明对话框跟随原生主题。完整预设组合和安装版视觉对照继续验收。 | [记录预设](../progress/evidence/m1.2/windows-recorded-agent-preset.json) · [选择、默认与锁定](../progress/evidence/m1.2/windows-new-agent-preset.json) · [预设样式实测](../progress/m1.md#m12--内置插件与-agent-预设样式) |
 | `@deepseek-ai/dsh-api-session-controller`、`@deepseek-ai/dsh-client-ui-chat`、`@deepseek-ai/dsh-client-ui-trajectory` | `部分可用`。被选会话的已提交 v4 日志持续跟随 Rust。原版控制器对同一读取点分页并恢复投影。`session/prompt`、`session/updateQueue` 和 `session/cancel` 使用当前 GPUI 会话的执行器和停止信号。启用 `session/follow` 的 `assistantStream` 后接收实时正文、推理和工具参数片段，重连基线包含仍在生成的前缀。生成流的结算引用已提交的会话事件。 | `部分可用`。原版对话和轨迹页可留在当前会话并接收原生回合，已核对轨迹搜索、发起回合、停止、三种队列操作、生成中重开窗口及停止后保留已生成的文字。工具参数的协议重连已通过。0.2.2 安装版从 GPUI 打开原版轨迹，点击时间线从末尾跳到中段，搜索命中第 2 回合，并返回原生会话的最新回合。失败重试与工具参数的界面交互继续验收。GPUI 标题区的「轨迹」入口通过安装版验证同会话搜索、窗口复用及重启。 | [安装版轨迹入口](../progress/evidence/m1.2/windows-desktop-trajectory-entry.json) · [同会话日志与轨迹](../progress/evidence/m1.2/windows-desktop-live-journal.json) · [原版输入框与同会话停止](../progress/evidence/m1.2/windows-desktop-compat-turn.json) · [原版队列操作](../progress/evidence/m1.2/windows-desktop-compat-queue.json) · [原版实时生成](../progress/evidence/m1.2/windows-desktop-compat-assistant-stream.json) · [实时工具参数](../progress/evidence/m1.2/windows-live-tool-arguments.json) |
-| `@deepseek-ai/dsh-client-ui-chat`、`@deepseek-ai/dsh-client-ui-tool` 的原生对话活动 | `部分可用`。交互回合转发模型的工具名和参数片段。生成中的调用由尝试、块位置和调用 ID 标识。原版兼容窗口通过 `assistantStream` 订阅 `tool-call-delta` 及工具 `block-end`，重连恢复仍在生成的前缀。助手消息提交后替换预览，失败或取消时清除未提交的调用。顶层工具按回合、步骤和调用 ID 配对。嵌套工具通过 `tool/ptc-dispatch-start`、`tool/ptc-dispatch` 与当前步骤的根派发关联。重开历史沿用提交序号和父子 ID 恢复嵌套关系。 | `部分可用`。虚拟对话列表可展开推理、实时工具参数、结果及附件。推理默认折叠，并过滤上游签名前缀。工具状态从生成参数更新至等待派发、运行及结算，预览转为同一调用时保留展开状态。子调用按原日志顺序缩进，每张卡片可独立展开。步骤结束时，未收到结算的子调用显示结果未知。助手正文、展开的推理和计划审阅支持 Markdown 标题、强调、列表、引用、表格和可复制的代码块。代码块默认换行，工具栏可切换横向滚动。代码着色在后台调用锁定版前端的原版语言语法，根据当前浅色或深色主题应用原版配色。未知语言、加载失败或超过 32 KiB 的代码保留纯文本。`diff` 和 `patch` 代码块使用原版文件头和补丁块解析器显示新增、删除、上下文与元数据。按文件路径推断语言，分别着色修改前和修改后的片段。32 KiB 以上至 256 KiB 的补丁仍分行显示，超过 256 KiB 则保留纯文本。复制原始补丁并支持换行切换。`$…$`、`$$…$$` 和 `math` 围栏使用锁定版 KaTeX 输出 MathML，由 GPUI 排版行内公式、分式、根式、脚标、求和上下限及矩阵。流式 `math` 围栏、解析失败或不支持的结构显示原始 TeX。HTTP(S) 链接由用户点击打开，原始 HTML 显示为文本，Markdown 图片沿用原版路径和 HTTP(S) 解析。工作区内的图片通过已验证的文件句柄读取，HTTP(S) 请求不携带会话 Cookie 或引用页。GPUI 支持打开图片预览，加载失败时显示替代文本。本地 Markdown 链接以及成功的 `read`、`write` 和 `edit` 工具路径可打开同一会话的原版文件预览。文件变更卡展示已提交的增删行，支持查看全部差异、复制及打开原始调用详情。随包专用工具卡片的其余交互、图表及安装版显示继续验收。 | [Windows 原生对话活动](../progress/evidence/m1.2/windows-native-transcript-activity.json) · [原生 Markdown](../progress/evidence/m1.2/windows-native-markdown.json) · [原版语法着色](../progress/evidence/m1.2/windows-native-code-highlighting.json) · [原版差异代码块](../progress/evidence/m1.2/windows-native-unified-diff-fences.json) · [原版公式验证](../progress/evidence/m1.2/windows-native-markdown-formulas.json) · [Markdown 图片验证](../progress/evidence/m1.2/windows-native-markdown-images.json) · [实时工具参数](../progress/evidence/m1.2/windows-live-tool-arguments.json) · [嵌套工具树](../progress/evidence/m1.2/windows-nested-tool-tree.json) · [原版文件预览链接](../progress/evidence/m1.2/windows-desktop-file-preview-links.json) · [文件变更卡回归](../progress/evidence/m1.2/windows-desktop-file-change-cards.json) · [真实模型提交和工作区切换](../progress/m1.md#m12--真实模型提交与工作区切换) |
+| `@deepseek-ai/dsh-client-ui-chat`、`@deepseek-ai/dsh-client-ui-tool` 的原生对话活动 | `部分可用`。交互回合转发模型的工具名和参数片段。生成中的调用由尝试、块位置和调用 ID 标识。原版兼容窗口通过 `assistantStream` 订阅 `tool-call-delta` 及工具 `block-end`，重连恢复仍在生成的前缀。助手消息提交后替换预览，失败或取消时清除未提交的调用。顶层工具按回合、步骤和调用 ID 配对。嵌套工具通过 `tool/ptc-dispatch-start`、`tool/ptc-dispatch` 与当前步骤的根派发关联。重开历史沿用提交序号和父子 ID 恢复嵌套关系。 | `部分可用`。虚拟对话列表可展开推理、实时工具参数、结果及附件。推理默认折叠，并过滤上游签名前缀。工具状态从生成参数更新至等待派发、运行及结算，预览转为同一调用时保留展开状态。子调用按原日志顺序缩进，每张卡片可独立展开。步骤结束时，未收到结算的子调用显示结果未知。助手正文、展开的推理和计划审阅支持 Markdown 标题、强调、列表、引用、表格和可复制的代码块。代码块默认换行，工具栏可切换横向滚动。代码着色在后台调用锁定版前端的原版语言语法，根据当前浅色或深色主题应用原版配色。未知语言、加载失败或超过 32 KiB 的代码保留纯文本。`diff` 和 `patch` 代码块使用原版文件头和补丁块解析器显示新增、删除、上下文与元数据。按文件路径推断语言，分别着色修改前和修改后的片段。32 KiB 以上至 256 KiB 的补丁仍分行显示，超过 256 KiB 则保留纯文本。复制原始补丁并支持换行切换。`$…$`、`$$…$$` 和 `math` 围栏使用锁定版 KaTeX 输出 MathML，由 GPUI 排版行内公式、分式、根式、脚标、求和上下限及矩阵。流式 `math` 围栏、解析失败或不支持的结构显示原始 TeX。HTTP(S) 链接由用户点击打开，原始 HTML 显示为文本，Markdown 图片沿用原版路径和 HTTP(S) 解析。工作区内的图片通过已验证的文件句柄读取，HTTP(S) 请求不携带会话 Cookie 或引用页。GPUI 支持打开图片预览，加载失败时显示替代文本。本地 Markdown 链接以及成功的 `read`、`write` 和 `edit` 工具路径可打开同一会话的原版文件预览。文件变更卡展示已提交的增删行，支持查看全部差异、复制及打开原始调用详情。随包专用工具卡片的其余交互、图表及安装版显示继续验收。 GPUI 使用原包逐步工作过程显示实时状态和结束摘要，原有工具卡从同组展开。 | [Windows 原生对话活动](../progress/evidence/m1.2/windows-native-transcript-activity.json) · [原生 Markdown](../progress/evidence/m1.2/windows-native-markdown.json) · [原版语法着色](../progress/evidence/m1.2/windows-native-code-highlighting.json) · [原版差异代码块](../progress/evidence/m1.2/windows-native-unified-diff-fences.json) · [原版公式验证](../progress/evidence/m1.2/windows-native-markdown-formulas.json) · [Markdown 图片验证](../progress/evidence/m1.2/windows-native-markdown-images.json) · [实时工具参数](../progress/evidence/m1.2/windows-live-tool-arguments.json) · [嵌套工具树](../progress/evidence/m1.2/windows-nested-tool-tree.json) · [原版文件预览链接](../progress/evidence/m1.2/windows-desktop-file-preview-links.json) · [文件变更卡回归](../progress/evidence/m1.2/windows-desktop-file-change-cards.json) · [真实模型提交和工作区切换](../progress/m1.md#m12--真实模型提交与工作区切换) · [原包逐步过程实测](../progress/m1.md#m12m13--原版逐步工作过程) |
 | `@deepseek-ai/dsh-tool-executor-ptc`、`@deepseek-ai/dsh-ptc-runtime-node` 的桌面 PTC 预设 | `部分可用`。Rust 按所选预设的有效执行器向模型发布唯一直接工具 `run_code`。借锁定 Desktop 的 Node 运行时加载原包，以会话的只读或工作区写入模式运行逐次程序。程序内的 `read`、`write`、`edit`、`glob`、`grep` 按预设与桌面授权的交集注册，由 Rust 校验权限并在同一会话提交。搜索使用原包的参数和结构化返回契约，Rust 核对固定参数、约束工作区路径并运行随包 ripgrep。完整捕获分块交回原包，供程序消费和会话结果投影。子派发和结果每批提交后立即发布。直接调用子工具按未知工具处理。 | `部分可用`。原生预设识别与回合执行已用官方包实测，嵌套活动沿用同一工具树。已验证程序内计划审批和下一步模式切换。其他 SDK 绑定、持续进程模式和安装版窗口流程继续验收。 | [Windows PTC 预设](../progress/evidence/m1.2/windows-native-ptc-preset.json) · [PTC 搜索](../progress/evidence/m1.2/windows-ptc-search.json) · [PTC 计划审批](../progress/evidence/m1.2/windows-ptc-plan-review.json) |
 | `@deepseek-ai/dsh-user-approval`、`@deepseek-ai/dsh-client-ui-approval`、`@deepseek-ai/dsh-api-gateway` | `部分可用`。Rust 控制会话的审批策略、工具调用和 v4 审计。原版网关向当前会话发送 `approval/request`，接受当前连接对待审批项的一次决定。GPUI 决定或停止后撤回待审批项。 | `部分可用`。原版审批卡与 GPUI 可批准一次或拒绝同一个请求。原版窗口可在运行中打开、关闭和重开。已验证 Windows 文件写入的允许、拒绝和停止。作业唤醒的会话在侧栏显示待审批，切回后两端可查看同一请求。其他需要审批的工具和策略待逐项验收。 | [双窗口工具审批](../progress/evidence/m1.2/windows-desktop-compat-approval.json) · [后台会话审批](../progress/evidence/m1.2/windows-offscreen-job-approval.json) |
 | `@deepseek-ai/dsh-schedule`、`@deepseek-ai/dsh-client-ui-schedule`、`@deepseek-ai/dsh-tool-schedule` | `部分可用`。原包持有任务表、计时、目标 ID 预留及回执。Rust 解析已保存的根会话，按原包预留 ID 创建根会话并持久化消息。运行中的回合在检查点接纳，空闲时启动后续回合。标准和 PTC 调用有效预设里的原包创建、列表、查看、编辑工具。 | `部分可用`。GPUI 侧栏打开原版管理页，原版会话显示创建卡片。规则详情和投递记录可跨工作区打开 GPUI 的同一会话。原版对话式创建填入 GPUI 草稿，归档确认后由原包停止活动任务。原版管理页已验证手动新建、编辑、冲突复核、暂停、恢复及删除。单次计时和带次数上限的每分钟重复计时已验证关闭管理页与桌面重启后的投递。其他重复预设及跨时区边界继续验收。 | [Windows 自动化任务投递](../progress/evidence/m1.3/windows-desktop-schedule-delivery.json) · [管理页与宿主生命周期](../progress/evidence/m1.3/windows-desktop-schedule-lifecycle.json) · [新建目标和重试](../progress/evidence/m1.3/windows-desktop-schedule-session-creation.json) · [原版关联会话导航](../progress/evidence/m1.3/windows-desktop-schedule-navigation.json) · [原包模型工具](../progress/evidence/m1.3/windows-desktop-schedule-model-tools.json) · [对话式创建与归档](../progress/evidence/m1.3/windows-desktop-schedule-draft-and-archive.json) · [编辑及重复投递](../progress/evidence/m1.3/windows-desktop-schedule-recurring-edit.json) |
 | `@deepseek-ai/dsh-client-ui-secret-mask` | `经适配运行`。原包插件管理器保存启停，GPUI 在打开独立 profile 和收到插件变更通知时读取同一条配置。 | `经适配运行`。GPUI 按原版识别已发送用户消息里的结构化凭据，默认遮盖，逐项提供眼睛按钮。原生窗口已验证键盘顺向和反向移动焦点、显示和重新遮盖。兼容窗口使用原版控件。`0.1.71` 安装版通过实时停用、重开恢复、重新启用和原始消息保护验证。 | [Windows 凭据显示对照](../progress/evidence/m1.3/windows-desktop-credential-display.json) · [启停与安装版验证](../progress/evidence/m1.3/windows-desktop-credential-display-lifecycle.json) · [键盘焦点与逐项显示](../progress/evidence/m1.3/windows-desktop-credential-keyboard.json) |
-| `@deepseek-ai/dsh-client-ui-reference`、`@deepseek-ai/dsh-client-ui-input-trigger`、`@deepseek-ai/dsh-file-reference-local`、`@deepseek-ai/dsh-session-reference` | `部分可用`。Rust 和兼容 Host 共用本地会话候选的排序。原包远程接口为绑定会话读取 Rust 会话目录，并在当前工作目录运行原包文件搜索。候选接口保留原版认证和参数校验。模型调用前用原包解析链接、读取 Rust 会话可见快照、裁剪和生成引用上下文。v4 保存可读用户消息及同一步的快照。已验证拒绝错误会话、自引用、来源缺失和数量超限。 | `部分可用`。GPUI 支持文件候选键盘导航、目录展开和面包屑。「子智能体」及「对话」候选接入同一菜单。选中的引用以带图标的整体显示，方向键跨越整个引用，退格或 Delete 可整项删除。切回会话恢复未发送的引用。原版兼容窗口已验证跨工作区会话选择、目录展开、文件选择、发送及原包启停。子智能体的真实窗口选择和原生界面启停继续验收。 | [Windows 文件引用](../progress/evidence/m1.3/windows-desktop-file-references.json) · [Windows 会话引用](../progress/evidence/m1.3/windows-desktop-session-references.json) · [Windows 草稿引用](../progress/evidence/m1.3/windows-desktop-composer-references.json) · [原版输入框引用](../progress/evidence/m1.3/windows-desktop-original-references.json) |
+| `@deepseek-ai/dsh-client-ui-reference`、`@deepseek-ai/dsh-client-ui-input-trigger`、`@deepseek-ai/dsh-file-reference-local`、`@deepseek-ai/dsh-session-reference` | `部分可用`。Rust 和兼容 Host 共用本地会话候选的排序。原包远程接口为绑定会话读取 Rust 会话目录，并在当前工作目录运行原包文件搜索。候选接口保留原版认证和参数校验。模型调用前用原包解析链接、读取 Rust 会话可见快照、裁剪和生成引用上下文。v4 保存可读用户消息及同一步的快照。已验证拒绝错误会话、自引用、来源缺失和数量超限。 | `部分可用`。GPUI 支持文件候选键盘导航、目录展开和面包屑。「子智能体」及「对话」候选接入同一菜单。选中的引用使用原包 React 标签在 GPUI 输入区整体显示，方向键跨越整个引用，退格或 Delete 可整项删除。切回会话恢复未发送的引用。原版兼容窗口已验证跨工作区会话选择、目录展开、文件选择、发送及原包启停。子智能体的真实窗口选择和原生界面启停继续验收。 | [Windows 文件引用](../progress/evidence/m1.3/windows-desktop-file-references.json) · [Windows 会话引用](../progress/evidence/m1.3/windows-desktop-session-references.json) · [Windows 草稿引用](../progress/evidence/m1.3/windows-desktop-composer-references.json) · [原版输入框引用](../progress/evidence/m1.3/windows-desktop-original-references.json) · [GPUI 原包草稿引用实测](../progress/m1.md#m12m13--原版草稿引用标签) |
 | `@deepseek-ai/dsh-message-quotes` | `部分可用`。同会话兼容窗口沿用原包选择动作和草稿控件。Rust 按普通用户文本接纳原包生成的显式 Markdown 引文。 | `部分可用`。原版窗口可拖选、引用、移除和发送。GPUI 在已发送消息及重开历史中显示字面引文，并沿用原包配置的启停状态。 | [Windows 消息文本引用](../progress/evidence/m1.3/windows-desktop-message-quotes.json) |
 | `@deepseek-ai/dsh-client-ui-chat` 的消息操作 | `经适配运行`。按已提交的用户消息和助手文本块提供复制内容。按目标回复所属的 `turn/end` 序号分叉。 | `部分可用`。GPUI 在用户消息和回合最终回复下提供复制，完成后显示勾号。从旧回复创建分支会在同一工作区打开该分支。 | [Windows 消息复制和分支](../progress/evidence/m1.2/windows-desktop-message-actions.json) |
 
@@ -136,6 +300,176 @@ M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 
 优先使用锁定版随包 Client 的原始发布包及 React 组件。宿主在现有 GPUI 主窗口中承载 Slot 子树并回传输入，沿用当前 Desktop profile、会话身份及 Host 接口。内置原生渲染路径的验收要求为 CEF 模块、浏览器和相关子进程数均为零。第三方 Web 界面沿用 D-02 的按需同窗浏览器。
 
 首项端到端验收使用真实 Rust 工具审批请求。原包 Client 在当前会话输入区渲染，并将确认或拒绝回传给同一请求。覆盖键盘、IME、拒绝、取消、切换会话与停用。随后逐项对照命令、引用、模型、权限、计划审阅和提问的原版状态、交互及日志结果。记录样式、焦点和原生输入验证。[P-0007](../proposal/0007-original-react-in-gpui.md)
+
+`D-06.1` 在主窗口的输入区挂载锁定版 `dsh-client-ui-input-trigger`、`dsh-client-ui-commands` 和 `dsh-client-ui-reference` 的原版 `conversation.input.overlay`。客户端按同一 Desktop profile 的启用状态装配，使用当前会话和生效预设的命令列表，以及当前工作目录和可访问会话的引用候选。原版组件负责候选排序、键盘高亮、目录下钻和选中结果。宿主将 UTF-16 草稿范围、光标和修订传入原版控制器，并在写回前校验会话和草稿。附件选择和导出对话框使用桌面已有系统入口。验证覆盖命令提交、文件路径含空格、切换会话后的迟到输入、组合文本、插件启停，以及 CEF 模块和子进程采样。[Windows 接入记录](../progress/m1.md#m12m13--原版命令和引用直渲-gpui)
+
+`D-06.2` 输入栏挂载原版 `conversation.input.model` 和 `conversation.input.permission`。同一 Client 使用当前 Desktop profile 的目录读写模型、推理档位和权限投影，`/model` 与 `/permission` 共用对应目录和会话身份。宿主在 GPUI 中布局弹层、提供搜索输入和焦点，并在会话切换后撤下旧弹层、拒收旧界面动作。Rust 权限 Host 公布 `read-only` 和 `workspace-write` 两种可提交预设。验收覆盖目录、选中投影、会话隔离、运行中的锁定状态和无 CEF 渲染。[Windows 接入记录](../progress/m1.md#m12m13--原版模型和权限选择直渲-gpui)
+
+`D-06.3` 在当前会话的 `conversation.composer` 挂载原版待处理交互，有计划审阅时优先显示该卡片。计划原版 `conversation.plan-review.actions` 可在同窗展开原版全文预览。原包提供同意执行、要求修改、提问导航、多选、跳过及续答。要求修改关闭审阅并留在计划模式，可在输入栏发送意见。GPUI 提供焦点、滚动、原生答复输入和 Markdown 显示。Rust 按会话、请求和渲染序号校验提交，处理计时和续答回执。验收覆盖跨会话的迟到动作、计时到期、续答草稿、中文输入、实际 Rust 日志和 CEF 采样。
+
+`D-06.4` 宿主统一校验与加载原版发布入口、注册 Slot 和词条，将 React 提交转换成 GPUI 节点，集中映射可支持的 CSS、主题令牌、SVG 和原生输入事件。业务适配为 Slot 提供会话投影、动作和回执。主窗口为各 Slot 提供焦点和弹层位置。渲染序号过期时宿主丢弃旧事件，业务提交继续校验会话和请求。附件缩略图与同窗预览由 GPUI 按当前草稿的图片标识读取本地对象。实际横向滚动范围和位置回传给 React。Windows 文件拖放传入会话范围内的临时标识，Rust 以系统交付的原始路径执行附件接纳。目标编辑、暂停、恢复和清除复用 Rust 目标操作及修订号校验。
+
+`D-06.4` 的标题栏弹层适配接收原包的触发器、锚点与尺寸，按槽位和会话生成独立挂载标识，统一投影主题样式和焦点目标。Escape 和 Tab 优先按当前焦点选择弹层，菜单内部动作仍由原包处理。宿主按视图分配请求编号并用同一回执格式结算。会话级请求和作业订阅随选择切换清理，全局自动化任务目录和已经受理的删除在同一视图中继续结算，更换视图后丢弃旧回执。
+
+`D-06.5` 任务清单读取当前会话 `todos` 投影，保持原包折叠和计数行为。队列读取 `inbox` 的用户 `next-turn` 条目及本地提交中的临时条目。待确认条目的操作按钮禁用。只可编辑已入队的纯文本消息，编辑、删除与插入当前回合由 Rust 校验并确认。原包在保存成功时退出编辑，在保存失败时保留文本并报告错误。会话切换使旧 React 渲染序号和旧回执失效。
+
+`D-06.6` GPUI 的虚拟消息列表按需挂载原版 `conversation.chat.node` 的 `tool-call` 条目，使用原版 `tool.call.toolview` 渲染工具详情。Rust 投影提供同次调用的参数、阶段、结果、错误、元数据及子调用树。React 保留已挂载卡片的展开状态，直至离开会话或回收该卡片。宿主提供同窗原始详情、文件预览、复制、滚动和键盘事件。会话切换撤下原树并使旧事件失效。验收覆盖 Windows 上进行中到结果的更新、同次调用的展开保持、结果详情的展开与折叠，以及 CEF 运行时采样。
+
+`D-06.7` 虚拟消息列表按需挂载原版 `conversation.chat.turnTail` 交付卡。Rust 提供当前回合已提交的交付文件、描述及原事件序号和文件位置。卡片按原版规则折叠，点击预览校验文件属于当前卡片并使用现有侧栏入口。计划按钮挂载 `conversation.input.plan`，按当前会话的有效计划状态显示，并将 `/plan off` 及其回执接到 Rust 的计划命令入口。完整的工作区变更审阅和文件预览继续由现有侧栏承载。
+
+`D-06.8` 原包通过 `conversation.hero.agentPreset` 提供新会话选择器，通过 `conversation.session.header.actions` 提供会话锁定后的模式标签。选择器从锁定版 Desktop Host 读取原包目录、默认值和开发工具筛选状态，按当前会话提交选择。Rust 保存预设并以首轮日志锁定，恢复历史时按已记录预设显示标签。会话切换撤下菜单并使旧输入序号失效。验收覆盖可选目录、键盘选择、独立会话、首轮锁定和历史恢复。
+
+`D-06.9` 消息列表的用户正文挂载 `conversation.user.text`，按现有 Desktop profile 注册文件引用、凭据遮盖和引文规则。宿主在 GPUI 中布局普通文字和内联控件，将点击或键盘激活回传原包，并核对文件资源地址的会话身份。启用遮盖时，原包凭据扫描优先于可能覆盖匹配范围的引文或引用标签。React 展开状态绑定到当前会话和消息标识，切换会话、重开或更新相关偏好时按原包规则重新显示。验收覆盖含空格路径、中文和换行、凭据显示与重新遮盖、含凭据的引文及历史恢复。
+
+`D-06.10` GPUI 虚拟列表为回复正文和推理挂载原版 `assistant-step`。展开推理时使用原版 `conversation.chat.reasoning.body` 和内容工厂。Rust 提供逐块内容、流式及停止状态，同一可见块从增量到提交沿用稳定身份。原版控件管理推理摘要和展开。Markdown 原语使用 GPUI 的现有字体、代码块与链接能力，并沿用当前会话的文件预览入口。验收覆盖流式正文、完成后状态、签名隐藏、推理展开、同窗文件链接和历史恢复。
+
+`D-06.11` 已发用户行挂载原版 `conversation.chat.node` 和 `conversation.chat.user.content`。原包根据已保存的附件投影显示普通文件和图片。用户行、模型回复与工具结果中的图片使用原版图片 Slot，本地缩略图和同窗大图由宿主提供。回复末尾挂载原版 `turn-tail` 和评分 Slot，复制通过系统剪贴板，分支和评分沿用已绑定会话的业务入口。Rust 校验操作对应当前消息和可用的分支位置。评分入口使用现有表单及其回执。
+
+`D-06.12` 输入区挂载原版 `conversation.composer.dock` 的活动与用量条目，并沿用当前 Desktop profile 的统计显示模式。Rust 提供当前会话累计投影，并向 `turn-tail` 提供已结束回合的步骤、请求尝试、用量与路由记录。原包决定单轮用量是否可显示及其明细。共享宿主在 GPUI 主窗口定位详情弹层，处理键盘关闭和外部点击。验收覆盖运行中更新、历史恢复、精简模式、详情及会话隔离。上下文占用随原版 `conversation.composer.bar` 另行迁移。
+
+`D-06.13` 消息区以原版 `conversation.chat.node` 的 `turn-process` 显示整轮结束状态和用时。Rust 消息列表按已提交回合绑定成员，原包控件的折叠请求应用到同一轮的全部过程行。进行中展示实时成员。停止、失败和夹有用户输入的过程保持展开。沿用 Desktop profile 中的整轮折叠时间及保留回复设置。验收覆盖跨步推理和工具结果、鼠标与键盘、保留回复及重启。原包聊天视图的逐步骤分组继续接入。
+
+`D-06.14` 原版聊天 Client 的轮次导航从 Rust 已提交的轮次目录读取轮次、事件序号和问答预览。宿主提供可见区域、滚动位置及指针事件。原包决定标记、当前轮、运行中显示和预览内容。Rust 按所选会话和事件序号定位 GPUI 虚拟消息列表。消息区的回到底部沿用现有宿主操作。验收覆盖长会话滚动、预览、定位、尾部跟随和上下文压缩后的历史位置。
+
+`D-06.15` 主窗口挂载原版 `conversation.composer.bar`，将已装配的附件、模型、权限、计划和统计 Slot 放入原版输入栏布局。编辑区的布局和占位词来自原包，GPUI 文本引擎提供草稿、选区、组合输入和候选键盘仲裁。原包发送、停止和继续操作调用当前 Rust 会话。原包加号通过既有指令目录访问系统附件选择。上下文占用读取当前模型的压力和分项投影，详情由通用宿主定位和关闭。草稿引用与引文的原包装饰继续单独接入。
+
+`D-06.16` 原包编辑器从当前会话的结构化引用快照恢复引用节点，其 React 装饰经同一个宿主渲染。GPUI 文本引擎用原子范围为内联节点留位，沿用原有的光标移动、选区、删除和文件预览操作。复制和发送按原始引用序列化。切换草稿后，以引用身份查找当前标签。验收覆盖带空格及 Unicode 的文件名、重复标签、复制、删除、仅引用发送和会话隔离。
+
+`D-06.17` Rust 虚拟列表保留回合、可见回复与用户消息的边界，并把连续的思考、工具调用和重试投影交给原包 `process-groups`。原包组件计算实时状态和结束摘要，并根据现有 `transcriptView` 控制展示。展开后从同一会话和范围内挂载已有推理和工具卡。宿主提供原生滚动、焦点及键鼠事件。整轮折叠沿用 `D-06.13`。验收覆盖工作中状态、由进行中到结算、回复分隔、工具详情、键鼠展开、整轮折叠与重开。
+
+`D-06.18` 左栏挂载原包 `sidebar.workspaces`。Rust 提供已提交会话、草稿占位、所属工作区、状态和置顶归档标记，校验并执行原包提出的导航与写操作。搜索标题与工作区名沿用原包，正文调用现有 SQLite 查询，取消或过期回执按查询身份丢弃。工作区展开和归档筛选使用现有持久化。系统目录选择、重命名和归档确认复用桌面入口。选中项使用选中底色。通用宿主按键盘与鼠标输入区分焦点反馈，键盘焦点描边用于未选中的控件。验收覆盖鼠标切换选中项、跨工作区导航、键盘搜索、正文命中、点开搜索结果、置顶归档及重启恢复。
+
+`D-06.19` 会话标题栏挂载原包目录打开按钮，左栏会话菜单挂载原包注册的 `open-in-app.openWith`。共享宿主支持应用图标和带子项的菜单。Rust 通过已有原包 Host 获取应用名册与图标，只分发已知应用和现有会话工作区的请求，显式选择在启动成功后写回现有偏好。插件停用后隐藏入口。Windows 验收覆盖冷启动、选择恢复、标题栏打开本工作区，以及从左栏打开另一会话的工作区。
+
+`D-06.20` 文件交付卡挂载原包 `deliverables.file.actions`。GPUI 保留交付卡的文件预览入口，把应用名册与启动或定位操作发送到绑定同一会话的原包 Host。Rust 校验交付记录的会话、事件序号与文件索引，并丢弃过期会话的回执。按钮忙碌、失败和重试由原包组件显示。Windows 验收覆盖已保存交付卡、带应用图标的菜单、系统文件定位及原有预览入口。工具与正文链接的文件菜单另行接入。
+
+`D-06.21` 工具卡文件入口、交付文件和正文文件链接共用原包文件菜单。正文链接用 GPUI 文本布局识别点击的字符范围。Rust 将该文件绑定到当前会话，调用原包 Host 核对文件身份与读取权限，系统剪贴板和原生保存对话框承接原包动作。另存为按字节保存原文件，取消保存时不创建副本。Windows 验收覆盖三个入口、复制路径、保存校验及既有侧栏预览。
+
+`D-06.22` 已发用户图片、助手图片、工具结果图片及其同窗大图承载原包图片菜单。Rust 按当前会话和图片所在卡片绑定附件，读取时校验附件摘要。复制时使用 GPUI 的系统图片剪贴板。原包文件菜单的图片复制沿用已鉴权的工作区文件读取。复制将图片解码为 PNG，下载和另存为写入原始字节，取消另存为时不写入文件。图片拖出另行接入。
+
+`D-06.23` GPUI 对用户消息可见文本与已结算的回复 Markdown 进行命中测试，在同一消息文本区域保留跨段选区和高亮。普通换行保留其文本含义，视觉折行不写入引文。原包选择交互在选区旁渲染「引用文本」。Rust 按会话和选区编号接纳操作，在草稿光标处插入原子引文，原包 Lexical 节点提供 React 装饰和移除动作。发送按原版逐行增加 Markdown 引文标记，并以空行分隔相邻普通文本或引文。停用既有插件时停止显示新的选区动作。
+
+`D-06.24` 消息区文件菜单的原包浮窗动作在当前 GPUI 主窗口挂载原包文档预览。Rust 校验动作的会话、文件地址与行号，调用锁定 Host 的 UTF-8 分页接口校验文件位置并读取内容。原包选择预览器，管理页、刷新和错误状态。GPUI 回传滚动范围并把指定行滚入视口。带行号的 Markdown 链接先显示纯文本。长文件跳到目标行附近后按页向后读取。关闭浮窗或切换会话取消该窗口的文件请求。
+
+图片浮窗调用原包 Host 的 `workspaceFiles/readBytes`，使用已验证的文件身份接收完整字节。React 原包负责图片视图、适应宽度、固定比例、平移和右键菜单。宿主提供 GPUI 图片解码、视口与输入事件，按当前会话和浮窗身份分派剪贴板及保存动作。按照用户批准的范围调整，PDF、Word、PowerPoint 和 Excel 格式从消息区原包菜单的侧边栏入口使用现有 Kurogane/CEF。
+
+`D-06.25` GPUI 在图片节点分派指针与拖放事件，由锁定版文件拖放原包准备及启动传输。Rust 将请求与尚有效的左键拖动、会话、已渲染节点和附件摘要或浮窗读取结果绑定。消息图片从附件对象读取原始字节，工作区图片使用浮窗已读取的同一版本。Windows Shell 以 `CF_HDROP` 提供原始文件名和字节，拖放仅允许复制。取消时清除暂存文件，成功后保留短暂读取窗口并自动回收。图像放大至溢出时由原包处理平移手势。Windows 验收包括消息缩图、同窗大图、工作区图片浮窗、资源管理器复制、取消与文件一致性。
+
+`D-06.26` GPUI 传递左栏项目和会话行的原生拖放事件与可见区域几何，原包按目标的上下半区标记插入点。原包按工作区分组、层级或平铺视图判断可排序范围。分组会话仅在本组内排序，置顶和普通会话各在自己的区段内移动，归档会话和空白草稿不能作为拖动源。工作区拖放提交原包的前置工作区请求，会话拖放沿原包的手动顺序计算。原生工作区列表和左栏视图状态以原有 profile 文件持久化，加载旧 profile 使用原有默认值。Escape 取消当前拖放，保存失败恢复已提交的顺序或视图设置。Windows 验收覆盖拖动、折叠行、越组限制和重启恢复。
+
+`D-06.27` 在 GPUI 主窗口内拖动原包文件浮窗的标题区可以移动浮窗，拖动右下角可以调整宽高。宿主将浮窗限制在可用区域内，将正文大小和滚动范围的变化回传原包。浮窗位置和大小随本次打开保留，关闭或切换会话后重新打开时使用默认布局。从显示文档侧栏的前台窗口打开 GPUI 浮窗时，键盘焦点随浮窗转入 GPUI。Windows 验收覆盖标题区移动、右下角缩放、文档操作和关闭。
+
+`D-06.28` 回复评分和不带参数的 `/feedback` 在 GPUI 主窗口挂载原包 `feedback-dialog` Slot。原包管理分类、详情、提交、撤回和版本冲突。宿主承载表单和输入，校验会话身份并调用已鉴权的会话 Host。记录继续保存在当前 Rust 会话，关闭或切换会话时卸载表单和草稿。带正文的 `/feedback` 继续调用原包命令。Windows 验收覆盖中文说明、分类、撤回、重开及 CEF 模块采样。
+
+`D-06.29` 从会话标题栏、左栏或快捷键发起改名时，GPUI 承载原包工作区的改名表单。归档检查发现仍在运行的回合、子智能体、后台作业或自动化任务时，GPUI 承载原包的活动列表和停止确认。宿主将请求绑定至当前会话和弹窗。原包管理输入、确认、取消及失败状态，Rust 沿用现有标题持久化、归档检查和停止活动接口。Windows 验收覆盖中文标题、取消、运行中停止归档、重开及 CEF 模块采样。
+
+`D-06.30` 当归档状态已写入且停止活动的后续操作已结束时，GPUI 将归档结果交给原包 `workspace.row-toast` Slot。原包区分普通归档、停止并归档和后续操作失败，提供撤销、切换筛选和自动消失。宿主用本次提示的序号及会话身份校验操作，通过 Rust 更新归档状态或现有筛选偏好。原包 Toast 的 React 组件同时用于会话反馈提示。
+
+`D-06.31` 试验在 GPUI 对话区挂载原包 `conversation.view` 的 `trajectory` Slot。宿主将已提交的 v4 事件按当前工作区和会话交给原包投影，提供向前分页、输入和滚动几何适配。轨迹打开后，会话标题栏提供「返回对话」。退出动作在会话加载期间也可用，Esc 可从轨迹搜索或内容区返回，并优先交给当前模态和组合输入处理。验收覆盖实际点开、Esc 退出、重新打开及点击返回。M1 的轨迹、PDF 和 Office 预览可使用现有 CEF 路径。
+
+`D-06.32` 消息区挂载锁定版聊天 Client 的 `model-retry` 和 `turn-error` Slot。Rust 依据现有 v4 事件关联每次重试及其结算状态，把当前尝试、延迟和结构化错误交给原包。原包显示倒计时、可展开的重试详情和持续显示的回合错误。宿主保留重试行在当前工作过程内的位置，并为原包折叠控件提供鼠标和键盘事件。验收覆盖等待、开始、取消、连续重试、最终失败、重开及会话隔离。继续生成沿用已绑定会话的输入栏接口。
+
+`D-06.33` 后台作业通知使用锁定版聊天 Client 的 `input-message` 投影及 `turn-trigger`、`context` Slot。宿主提供同一会话的 v4 通知内容、步位置与收件箱领取证据。原包区分唤起回合和普通上下文，管理来源、时间及详情展开。验收覆盖本回合内收到的通知、后台唤起、历史恢复及切换会话后的隔离。
+
+`D-06.34` 消息区使用锁定版 `dsh-client-ui-deliverables` 的 `conversation.chat.turnTail` 显示工作区改动。宿主根据当前会话的 `workspace/changes` 事件接通已有摘要与差异查询，承载原包列表折叠和悬停预览。点击文件时将事件序号、回合和原始文件索引交给现有侧栏审阅入口。验收覆盖单文件、多文件、折叠、悬停延时、选择指定文件和跨会话隔离。
+
+`D-06.35` 输入区使用锁定版 `dsh-client-ui-conversation` 的工作区按钮和 `dsh-client-ui-workspace` 的 `conversation.hero.workspace` 菜单。原版 `dsh-client-ui-directory-picker-native` 通过现有系统目录对话框选择目录。工作区切换使用现有会话导航，在对应会话保留草稿。验收覆盖工作区名称、当前选中项、菜单键盘操作、新增目录、取消和延迟回执的会话隔离。
+
+`D-06.36` GPUI 左栏使用锁定版 `dsh-client-ui-sidebar` 的新会话按钮和面板导航行。插件管理和自动化任务使用各自原包在 `sidebar.panellist` 注册的图标与标签。入口调用已有会话及面板控制，选中态跟随当前面板。验收覆盖键鼠激活、打开及关闭、导航占用期间的禁用态和图标对齐。
+
+`D-06.37` GPUI 空白会话从锁定版 `dsh-client-ui-conversation` 的 `conversation.content` 挂载欢迎区，使用原包的图标、标题和版本标记。进入已开始的会话时隐藏欢迎区。Agent 预设菜单覆盖标题时保留布局高度。验收覆盖空白会话显示、首轮开始后隐藏、重新进入空白会话及预设选择。
+
+`D-06.38` GPUI 会话标题区使用锁定版 `dsh-client-ui-subagent` 的子智能体目录和 `dsh-client-ui-agent-team` 的任务区。目录读取当前根会话的授权投影，沿已验证的父子关系展开。使用已有子会话界面承载主区和侧栏两种打开方式。验收覆盖运行态、嵌套目录、团队任务、键盘展开、打开目标及跨会话隔离。
+
+`D-06.39` GPUI 会话标题区使用锁定版 `dsh-client-ui-jobs` 和 `dsh-api-job-controller` 显示后台作业。列表和输出从当前会话的作业注册表订阅。展开触发输出跟随，收起和切换会话释放订阅。保留原包的两次停止确认、已结束作业折叠和清除显示。验收覆盖运行到结束的状态、输出续读、停止以及跨会话隔离。
+
+`D-06.40` GPUI 标题栏及左栏会话行使用锁定版 `dsh-client-ui-schedule` 的任务入口和活跃标记，共用原包目录状态。详情从当前会话打开现有任务详情。单个活跃任务直接打开详情，多个任务沿用原包菜单及删除。验收覆盖目录更新、单项和多项、会话归属和删除回执。
+
+`D-06.41` GPUI 主窗口挂载锁定版 `dsh-client-ui-schedule` 的 `sidebar.session.row.hover` 与 `conversation.chat.turnTail`。悬停详情和左栏活跃标记使用同一份目录状态，只显示悬停行关联的任务。宿主按悬停卡片宽度排列原包图标、任务名和时间文本，长标题在任务正文列折行。消息卡片由原版定义投影同一回合已提交的 `schedule_create` 调用和结果，在回合结束后显示，历史重开沿用相同路径。原包在成功取得最新目录后更新任务名称或已删除状态。打开详情按当前会话和卡片记录中的任务身份路由到现有侧栏。验收覆盖悬停位置、文本折行、会话归属、历史恢复、失败及无效结果、改名和删除。
+
+`D-06.42` GPUI 空白会话欢迎区保留锁定版 `dsh-client-ui-conversation` 的鱼形图标悬停逻辑。宿主接收原包的 SVG 路径关键帧和样式变换，以原有 1.6 秒周期绘制曲线形变和轻摆。Windows 系统关闭客户区动画时显示静态图标。验收覆盖进入和离开图标、减少动态效果、离开空白会话以及栅格化后的帧差异。
+
+`D-06.43` 空白会话欢迎区用锁定版 `dsh-client-ui-brand-official` 的 `conversation.hero.frame` 显示像素鲸。原包在空白处收到主要鼠标按键点击后读取随包 WebP 图集，并控制播放时长及点阵、文字的交替。GPUI 提供可见尺寸、缩放和系统动画偏好，并在欢迎区内容下方绘制原包 Canvas 指令。控件保留各自的点击和焦点。离开欢迎区时取消待完成的图集请求、卸载原包动画并回收画面。验收覆盖图集校验、两种绘图、减少动态效果、切换会话与前台点击区域。
+
+`D-06.44` GPUI 会话标题栏使用锁定版 `dsh-client-ui-sidebar-right` 注册的 `conversation.session.header.corner`。原包决定侧栏展开时入口的可见性，并提供图标及本地化标签。宿主将原包 SVG 横向翻转，传入当前会话的侧栏状态，校验会话身份后调用现有右侧栏入口。验收覆盖打开、收起后重现、暂不可用和会话切换后的旧事件隔离。
+
+`D-06.45` GPUI 会话标题栏挂载锁定版 `dsh-client-ui-context-menu` 的省略号按钮、弹层和动作注册表。导出及反馈条目沿用锁定版 `dsh-session-log-export` 的菜单贡献。重命名、分叉、置顶、归档及会话插件保留既有入口。Rust 在执行时核对选中会话和动作可用性，继续负责系统剪贴板和另存为。菜单打开时定位到可选项，Escape 和 Tab 可关闭并返回按钮，切换会话清理原菜单。验收覆盖键鼠、禁用项、当前会话导出与跨会话隔离。
+
+`D-06.46` GPUI 左栏底部以原版账号栏的 44 逻辑像素行和 24 逻辑像素圆形头像显示默认用户图标。入口沿用锁定版 `dsh-client-ui-settings-general` 的可用性、本地化辅助标签和设置面板焦点交接。账号菜单、账号通知和「导入官方会话」按钮移出主界面范围。验收覆盖键鼠打开、禁用、重复打开和设置关闭后的返回。
+
+`D-06.47` GPUI 消息区以锁定版 `dsh-client-ui-workflow-run` 的事件定义投影已提交的 `tool-workflow/*` 记录，由原包 `conversation.chat.node` Slot 显示阶段、成员和运行状态。实时更新与历史恢复使用同一事件顺序。发送打开成员的事件前核对当前会话、对应运行及成员身份，复用已有子会话导航。验收覆盖阶段展开、成员完成与取消、一次运行内的多阶段、历史重开及切换隔离。
+
+`D-06.48` GPUI 主窗口的当前会话标题挂载锁定版 `dsh-client-ui-conversation` 原包。宿主传入 Rust 会话标题，并按会话身份挂载和接收事件。标题保持单行裁切，与工作区名称左对齐。重命名沿用双击标题、更多菜单和既有快捷键，三个入口共用原包重命名表单，替代单独的 Rust 铅笔按钮。验收覆盖标题保存后更新、窄宽度、空白会话卸载及切换后的过期事件隔离。
+
+`D-06.49` GPUI 消息区在回合结束后使用锁定版 `dsh-client-ui-plan` 的 `submitted-plan` 定义投影本回合已提交的计划，由原包 `conversation.chat.turnTail` 显示同一回合中的计划。标准工具调用及 PTC 派发沿提交顺序进入投影，PTC 按其根调用归属回合，历史重开使用同一原包定义。点击卡片在消息区展开原包计划文档，宿主负责 Markdown 和滚动定位。验收覆盖多个计划、历史派发记录、预览关闭及会话切换后的旧事件隔离。
+
+`D-06.50` GPUI 模型菜单挂载锁定版 `dsh-client-ui-agent-team` 的开关。仅在当前父会话所选预设支持团队协作时显示，开关状态以持久化记录和预设默认值为准。已有模型回合的会话停用时，由原包弹出确认框。宿主复用现有 `agentTeams/setEnabled` 服务，按会话校验写入条件；失败由原包显示并允许重试。验收覆盖键鼠操作、停用取消与确认、写入失败、会话切换隔离及历史状态恢复。
+
+`D-06.51` GPUI 复用锁定版 `dsh-client-ui-sidebar` 的 Windows 左栏开关及新建会话控件。展开时控件位于左栏，折叠时主窗口内容顶部承载两个原包图标按钮，工作区树与导航移出布局。Ctrl+B 与鼠标、键盘操作原包开关共享当前窗口的布局状态。窗口宽度低于 1024 逻辑像素时默认折叠，手动展开仅影响当前窄窗区间。跨过 768 逻辑像素时重置窄窗覆盖。返回宽窗后恢复本窗口此前的宽窗状态。验收覆盖鼠标、键盘、焦点、快捷键、窗口宽度切换及折叠态新建会话。
+
+`D-06.52` GPUI 消息区把已结算的目标、计划、反馈、导出、手动压缩与团队命令结果交给锁定版 Chat 的命令投影和节点，`/team` 使用注册在 `conversation.chat.commandview` 的原包专用卡。手动压缩只关联同一会话、同一命令的已提交检查点和引用摘要。由原包显示状态、折叠摘要、多行正文和 Markdown。验收覆盖实时结算、历史恢复、错误和空结果、键鼠展开与切换隔离。
+
+`D-06.53` GPUI 工具区从锁定版 `dsh-client-ui-skill` 挂载 `tool.call.toolview` 中的 `skill` 条目。标准工具和 PTC 子调用使用现有工具事件投影，由原包决定准备、运行、成功、失败和中止的显示。通用宿主投影原包的行高、图标状态、焦点及滚动。检查按钮复用同一卡片和调用 ID 的现有详情操作。验收覆盖标准工具、PTC、键鼠展开、失败摘要及跨会话切换。
+
+`D-06.54` GPUI 输入菜单挂载锁定版 `dsh-client-ui-skill` 的 `/` 来源，通过当前会话的 `skills/list` 提供按有效预设过滤的目录。原包确定排序、技能提示和写入草稿的明文。历史和实时消息根据已提交的 `skill-invocation` 将技能名限制在对应输入批次，原包文本规则负责装饰已确认的匹配 token。点击引用时，原包用同一会话的技能目录定位资源，宿主通过会话授权接口读取文件并打开 GPUI 浮动预览。验收覆盖禁用、迟到目录结果、历史归属和切换隔离。
+
+`D-06.55` GPUI 工作区根挂载锁定版 Chat 的 `shell.overlay` 额度提醒。当前或后台受管回合实时提交 `turn/end` 的 `QUOTA` 或 `ACCOUNT_QUOTA` 错误时，主窗口将该事件交给原包的实时订阅，由原包决定显示和自动消失。提醒在会话切换期间保持挂载。历史恢复只更新会话错误卡。GPUI 主窗口使用原包通用提醒，账号充值入口由原版账号宿主承载。验收覆盖真实 HTTP 402、后台回合提交、宿主启动时的待投递、切换会话和历史重开。
+
+`D-06.57` GPUI 虚拟消息列表尾部挂载锁定版 Chat 的 `conversation.chat.flow` 运行状态。状态绑定当前受管回合和已提交的开始时间。切回运行中的会话按原开始时间显示计时。停止至结算之间用原包隐藏状态保留行高。结算和切换后清理旧状态。鲸尾使用原包 APNG 和主题色，系统减少动画时选择原包静态 SVG。验收覆盖首次等待、计时更新、来回切换、停止结算、暗浅主题、减少动画和消息列表滚动。
+
+`D-06.58` GPUI 在读者离开当前会话底部时投影锁定版 ChatView 的「回到底部」按钮。按钮沿用原包图标、本地化标签和浮动外观，位于消息区底部并避让轮次导航。鼠标与键盘触发同一个原生滚动动作，跳到 GPUI 虚拟列表底部，恢复后续消息和运行状态的尾部跟随。到达底部、归档及切换会话时清理旧入口和过期动作。验收覆盖离开底部、滚动回底、鼠标、键盘、运行中新增消息和跨会话隔离。
+
+`D-06.59` GPUI 使用锁定版 ChatFlow 在运行提示前显示启动新回合的待提交消息。原包拥有多行正文、文件卡、图片缩略图及复制动作。宿主提供本轮请求身份、提交时间和受管附件句柄，并按设置遮盖凭据。确认提交后由已提交消息接替回显。拒绝或提交前失败时恢复草稿及附件。挂起会话时保留待确认的本地请求，切回仍未提交的会话可恢复回显。验收覆盖纯文本、文件与图片、附件顺序、确认替换、失败恢复及会话切换。
+
+`D-06.60` GPUI 使用同一锁定版 ChatFlow 在运行提示下方显示插入消息。宿主按消息 ID 用 `next-step` 收件箱里的用户消息接替本地回显，并按设置遮盖正文中的凭据。非用户条目保留在收件箱索引中。Host 改投 `next-turn` 时由待发送队列接替回显。宿主从会话历史恢复收件箱，应用后台回合收到的更新，并在 `next-step` 移除条目时清理回显。验收覆盖运行状态与插入的顺序、收件箱确认、插入改投、正式消息接替及运行中的会话切换。
+
+`D-06.61` GPUI 向锁定版 Chat Client 提供回复与展开后的推理正文中有围栏的 Markdown 代码块。宿主按语言派发至原包注册的 `conversation.chat.markdown.fence`，将输出嵌回对应段落。原包负责 `diff`、`patch` 与 `math` 的视图选择，流式公式先显示源码，回合结算后显示公式。通用宿主提供共享代码控件的按钮、剪贴板接线、换行和横向滚动，GPUI 绘制语法高亮、差异行与公式。验收覆盖嵌套代码块的顺序、缩进保真、独立换行、流式结算和会话切换。
+
+`D-06.62` GPUI 将已提交的 `/goal` `command/run` 交给锁定版 Goal Client 的 `command-input` 条目。原包负责回显正文和实际执行的命令标签，通用用户正文宿主应用凭据遮盖及换行。回显按已提交事件顺序出现在独立的命令结果前面。空闲提交使用本次命令的已提交回执，运行中的回显跟随所属会话的事件流，历史恢复使用相同的原始事件。验收覆盖空参数、多行目标、正文内重复的 `/goal`、成功与失败结果、运行中切换和重开会话。
+
+`D-06.63` GPUI 将 Cordis 工具调用及其已提交结果交给锁定版 Client 的 `tool.call.toolview`。标准调用和 PTC 子调用均保留真实结果序号。宿主通过锁定 Host 的只读清单查询提供所选会话的插件登记和运行状态。原包负责源码页签、结果与状态显示，以及已挂载运行卡之间的先后判断。通用宿主接线键盘操作、查看详情、复制和滚动。Host 已运行且含 Client 半部的包显示原包的「Client 待激活」。验收覆盖准备与结算、源码切换、运行替换、停止与移除刷新、会话隔离和历史序号。
+
+`D-06.64` 展开的 GPUI 左侧栏挂载锁定版 Client 的 `sidebar.footer.action`。管理面板读取同一 Host 的跨会话清单，原包依据当前选中会话分组。通用宿主在入口上方布置弹层，并转接版本选择、滚动、外部点击和 Escape 焦点返回。启动或更新仅含 Host 半部的已定义版本、停止、移除和拒绝待审批请求均发给原 Host。发起操作前核对清单中的归属与版本或审批请求 ID。操作归属于当前 Rust 会话时复用现有会话绑定，使原版网关能解析其 Session 和 Agent。操作其他会话时沿用共享 Host 已绑定的 Agent。[回归记录](../progress/m1.md#m12--原包-cordis-管理面板)
+
+`D-06.65` 用户可在当前所选会话的 Cordis 面板启动含 Client 半部的版本。Rust 启动锁定 Host 上的精确插件版本，核对下发的插件 ID、版本 ID、运行 ID，再交给当前消息区 Worker。Worker 独立 JavaScript 上下文中的锁定版 Client Runner 求值、应用和撤回注册，数据通过 JSON 传递。GPUI 使用通用宿主渲染原版运行卡及其业务插槽，转接支持的样式和输入事件。装载失败、超时或会话切换导致回执失效时向原 Host 结算失败。业务视图只属于精确的活跃运行，撤回和会话切换释放视图。更多注入服务和实际窗口验收仍待完成。[回归记录](../progress/m1.md#m12--原包-cordis-client-运行卡)
+
+`D-06.66` 用户可批准当前会话内的模型请求，选择仅允许该版本，或同时允许该插件后续版本。Rust 从原 Host 清单核对审批请求 ID、归属、版本、运行模式和待审批状态，按原版请求结算确认。消息区在观察到当前会话明确标为已有授权的待装载请求时自动恢复，沿用同一套装载和结算流程。Client 装载及业务视图的 `host.call` 走原版 `dynamicCordisRunner/invoke`。转发前核对当前会话与活跃运行 ID，按 Worker 代次回送结果，切换或撤回后丢弃迟到回执。[回归记录](../progress/m1.md#m12--cordis-批准与-host-调用)
+
+`D-06.67` 动态 Client 可声明注入 `timer` 和 `theme`。通用宿主为每个 Client Fiber 管理原包 `TimerService` 的定时、取消和卸载清理，并将当前 GPUI 配色输入原包 `ThemeRuntime`。主题令牌覆盖与 `theme/change` 由原包计算，CSS 变量通过通用样式转换作用于所属 Cordis 业务视图。业务视图继承所选配色，覆盖层和计时器在撤回后随运行释放。应用级设置写入见 D-06.74。[回归记录](../progress/m1.md#m12--cordis-定时器与主题服务)
+
+`D-06.68` 仅切换深浅配色时，消息区更新当前 Worker 呈现并保留会话代次、Cordis Client 运行、React 控件状态和待处理 Host 请求。通用宿主通过隔离环境中的系统配色事件通知原包 `ThemeRuntime`，触发 `theme/change` 和该运行的主题令牌重算。切换会话仍撤回旧视图并取消所属请求。后台验收核对控件身份、深浅配色、切换中的 Host 回执及会话隔离，实际窗口布局另行验收。[回归记录](../progress/m1.md#m12--cordis-配色切换)
+
+`D-06.69` 通用宿主从原版运行卡读取 `tool.view.cordis` 的声明，并向所属 Client 提供 `slots.inject`。受原版 Guard 约束的注册支持普通回调和生成器，注册和清理归属于当前 Client Fiber。运行卡可以先打开，稍后显示已注册的业务控件。同键的新注册接管呈现，释放后回到先前的有效注册。关闭卡片视图时保留该运行的插槽注册，撤回运行时释放注册和视图。控件接收宿主绑定的 `sessionId` 和运行身份，并可通过声明中的 `inject(sessionId)` 派生属性。[回归记录](../progress/m1.md#m12--cordis-业务插槽注册)
+
+`D-06.70` 通用宿主向当前业务控件提供标准的 `useSessionStatus(select, equal?)`。其快照以所属会话 ID 为键，包含真实回合运行状态和最高优先级待处理交互的 `kind`、`key`、`sessionId`。按原版顺序优先显示计划审阅，其次是可见的提问和审批。各交互由对应的原版卡片接收回应。状态更新沿用消息区代次，保留已装载的 Client、控件与在途请求。会话切换的首帧携带新会话状态，旧代次更新失效。[回归记录](../progress/m1.md#m12--cordis-业务控件会话状态)
+
+`D-06.71` 当前 GPUI 主会话的 Cordis 业务控件可调用 `useSession(select, equal?)`。该快照与 `useSessionStatus` 从同一份更新读取当前回合状态，并提供原生会话的空白状态、提交尝试和首轮等待。主窗口按完整历史打开会话，待提交回显由消息区承载，提交回执与已记账的消息或 Inbox 条目直接交接。会话切换重置旧绑定的提交尝试和首轮等待。[回归记录](../progress/m1.md#m12--cordis-业务控件会话快照)
+
+`D-06.72` 当前 GPUI 主会话的 Cordis 业务插槽提供 `useProjection(key, select?, equal?)`。通用宿主通过锁定版 Host 的 `session/control` 取得快照和增量，按会话 ID 和快照序号接续实时更新。控件仅订阅其读取的键，保留原包的投影值和缺失状态。凭据由会话宿主和外层 Worker 持有，隔离的业务运行只接收对应投影值。会话切换或最后一项订阅释放后关闭流，连接恢复时重读当前快照。[回归记录](../progress/m1.md#m12--cordis-业务控件会话投影)
+
+`D-06.73` 模型、权限、Agent 模式和标签选择器使用通用宿主的锚点定位。弹层在触发器上方打开，模型右对齐，其余左对齐。弹层超出窗口时由 GPUI 将其移入可绘制区域。Esc 交由原版选择器处理，弹层收起后焦点回到原触发器。浅色和深色分别核对锁定版模型与权限选择器的常规位置、窗口边缘和键盘焦点。[回归记录](../progress/m1.md#m12--原版输入选择器定位与焦点)
+
+`D-06.74` Cordis 业务控件可通过原包 `ThemeRuntime` 的 `setTheme`、`setFontSize` 与 `setFontFamily` 修改现有的 `ui-theme` 设置。装载时读取锁定 Host 返回的主题设置。消息区宿主按请求顺序转发该命名空间的字段写入，使用原版修订号与设置校验，并把已接受的快照或拒绝后的当前快照反馈给原包服务。会话切换废弃旧视图的回执和未转发请求。主窗口沿用现有偏好更新路径应用外观与正文字号，消息区内保留布局变化前的业务控件状态和在途请求。[回归记录](../progress/m1.md#m12--cordis-原版主题设置写入)
+
+`D-06.75` 原包自动化任务、后台作业和子智能体目录的锚定弹层各自使用 GPUI 滚动区。原包仍决定键盘焦点移动的目标。通用宿主按实际布局把目标滚入最近的弹层滚动区，收起弹层时释放它的滚动状态。验证覆盖长列表的弹层边界、滚轮、子智能体目录的 Home 和 End，以及三个菜单的 Escape 焦点返回。[回归记录](../progress/m1.md#m12--标题栏目录的焦点与滚动)
+
+`D-06.76` GPUI 主窗口以通用 React 宿主承载锁定版 `dsh-client-ui-shortcuts` 的 `shell.overlay`，用原包命令 `shortcuts.open` 打开和收起。Windows 默认入口是 Ctrl+/。目录支持搜索，显示有效绑定及固定命令。已有 `keybindings.json` 由原包协议只读解析，有效绑定继续派发到现有 GPUI 动作。编辑、录入、重置和侧栏独立启动按钮移出 GPUI 主界面范围。验收覆盖打开与关闭、查找、已有绑定的读取和派发、配置文件内容及焦点归还。[接入记录](../progress/m1.md#m12--原包快捷键参考面板)
+
+`D-06.77` 原包 Cordis 运行卡中的单行和多行业务文本框，通过通用宿主使用 GPUI 输入状态及作用域样式。受控字段根据业务 React 组件本次接受的值回写，非受控字段保留用户输入。按字段和编辑序号核对回执。焦点和编辑状态归属于当前卡片及消息区代次，视图撤回时释放订阅。输入法组合期间由 GPUI 保管标注文本，提交后将确认的编辑发送给原包，并更新暂停期间收到的控件值。组合期间输入法优先处理键盘。验收覆盖键盘输入和提交、连续编辑、业务规范化或拒绝、配色变化、会话切换和原生输入接口的组合文本。[窗口验证](../progress/m1.md#m12--cordis-业务文本框窗口验收) · [组合输入](../progress/m1.md#m12--cordis-文本框组合输入)
+
+`D-06.78` 通用宿主读取未改动的 DSH Client 样式和主题插件变量，复用布局、悬停前景和背景、键盘激活及鼠标按下与释放的规则。外部释放只通知当前手势的拥有者，不得阻断其他控件。以相同原包和业务数据对照原版浏览器与直渲树的布局、主题和操作结果，并在隐藏 GPUI 主窗口验收命中区域与跨控件交互。浏览器仅作测试基准。
+
+`D-06.79` 将 D-06.78 对照扩至 `/`、`@` 候选菜单、权限菜单、左栏会话入口、技能工具卡和后台作业弹层。两侧使用锁定原包和一致业务输入，对照交互前后的状态与动作，隐藏 GPUI 验收控件布局。弹层优先采用原包 CSS 尺寸，保留主窗口可用空间约束。
+
+`D-06.80` 复用 D-06.79 的原包对照，覆盖设置分类、插件管理操作和会话列表。验证锁定版原包的控件布局、状态和动作。使用隔离数据，不修改真实配置、插件或会话。
+
+`D-06.81` P0 收尾。通用宿主解析原包复合选择器、继承和尺寸约束，左栏、工作区与选择器优先复用 CSS。弹层关闭与焦点恢复不跨视图，已消费事件不得重复分派。按 D-06.78 对照模型、审批、提问、任务清单和待发送队列，验证多种窗口尺寸并回归主窗口。
+
+`D-06.82` P1 首批。锁定原包通过公共上下文注册，按视图或会话隔离服务、事件与副作用。仅在所需服务齐备时注入，关闭或注册失败后逆序释放，重复清理不重复调用。以生命周期单测、原包交互与隐藏窗口回归验证。
+
+`D-06.83` P1。静态与动态 Client 共用 Slot 注册、查找、订阅和作用域释放。支持同名入口卸载后恢复前项，服务按声明注入。动态 Cordis 保留隔离域、既有授权和业务 Slot 限制。公共渲染器处理选项、工厂、语言与回退。移除重复样式覆盖，验证动态换版、卸载和原包布局。
+
+`D-06.84` P1 收尾。分区挂载按语义入口投影，行操作的显隐以原包父级悬停、组合类和后代 display 为准，自动化任务采用原包文本流、折行及列布局。以原包对照、行切换和隐藏窗口回归验收。
 
 ### D-05 内置桌面 Client 的原生承载
 
@@ -155,13 +489,13 @@ M1-v0 的 IPC 复验补充如下。锁定包中不声明 `dsh.client` 且具有 
 
 会话输入框下方居中显示会话统计、Token 用量与上下文占用。详细模式从相应指标向上打开详情，精简模式保留输出速度和缓存命中。上下文占用使用已记录的请求容量及最近一次提供方输入用量，以其后的会话内容变化估算下一次请求的占用。等待当前模型的请求容量或缺少用量时隐藏上下文指标。验证目录搜索、会话内切换、统计详情的打开与关闭，以及请求用量、内容追加、压缩和重开后的上下文占用。
 
-主窗口左下角「更多 → 设置」打开带分类导航的居中面板，首批验收通用设置的主题与会话字号，以及模型提供方的现有连接配置。复用 Desktop profile、原包设置服务和凭据存储。验证设置保存、即时更新及重启恢复，并复验设置关闭后回到原会话及右栏。官网跳转与网页账号登录在本条验收范围之外。
+主窗口左下角的设置入口打开带分类导航的原包面板，验收通用设置的主题与会话字号，以及模型提供方的现有连接配置。复用 Desktop profile、原包设置服务和凭据存储。验证设置保存、即时更新及重启恢复，并复验设置关闭后回到原会话及右栏。官网跳转与网页账号登录在本条验收范围之外。
 
 空白 profile 第一次进入设置直接选中通用分类，内嵌 Web Client 跳过预览提示和自动凭据引导。设置内容就绪前，原生面板显示加载状态。启动失败或等待超时显示错误，关闭后可重试。验证使用空白 profile，覆盖首次打开、切到模型、关闭后重开。
 
-同窗设置的外框和分类导航，以及通用、模型两类内容使用原生主题的颜色、字号和控件样式。浅色、深色和跟随系统沿用同一个外观设置，打开面板时切换外观也应即时更新。原版控件继续负责输入校验、提交、弹窗、焦点和关闭。验收对照两种外观的背景、选中项、表单与焦点状态，并复验外观切换和模型表单操作。
+同窗设置的外框、分类导航及所有内容由原包样式决定布局、圆角、配色、字号和控件状态。DSH 主题插件统一管理浅色、深色、跟随系统和已保存的主题偏好，GPUI 读取同一份设置同步会话外观。原版控件负责输入校验、提交、弹窗、焦点和关闭。验收对照两种外观的背景、选中项、表单与焦点状态，并复验外观切换和模型表单操作。
 
-内置插件和 Agent 预设沿用同一套原生主题。插件搜索、列表、展开详情、预设选择、使用说明和配置查看沿用原版控件。验收覆盖浅色和深色的卡片、选中项、搜索与预设对话框，以及相关键盘和关闭操作。
+内置插件和 Agent 预设沿用 DSH 主题插件及原版样式。插件搜索、列表、展开详情、预设选择、使用说明和配置查看沿用原版控件。验收覆盖浅色和深色的卡片、选中项、搜索与预设对话框，以及相关键盘和关闭操作。
 
 接受发送操作后立即显示输入摘要和提交状态。会话记录落盘时转为正式消息，在收到模型输出前显示等待状态，随后逐步展示回复。提交失败且输入未落盘时恢复草稿。实时和重开的会话正文仅展示允许的用户消息来源。系统提示、技能目录和工作目录提示继续进入模型上下文与会话记录。
 
@@ -203,7 +537,7 @@ GPUI 从同一 profile 读取原包的引用启停状态。停用 `file-referenc
 
 原版任务管理页使用原包的手动新建、编辑校验、冲突复核、删除确认及运行记录（`D-02`）。编辑以任务修订时间检查并发更新。保留修改并复核后，原版页以最新任务为基础，继续编辑和保存。暂停和恢复由原包持久化。带次数上限的重复任务每次投递后保存实际回执并推进计划，规则耗尽后显示已结束。验证覆盖无效规则禁用保存、并发更新、恢复启用、关闭管理页及重启后同一任务的两次定时投递，并核对原包记录与 Rust 会话的消息 ID。
 
-已保存会话的 GPUI 标题区提供「轨迹」入口（`D-01`、`D-02`）。入口打开当前会话的原版兼容窗口并选中原包注册的轨迹视图，沿用该原包的搜索、展开和实时日志。兼容窗口已打开时复用该窗口，再次点击会选中该视图。同一入口遵从原版开发者工具开关和轨迹插件注册状态。原包未提供轨迹时，兼容窗口说明原因并保留会话。验证覆盖从对话定位同一会话的轨迹、原版搜索、重新选择、未启用提示及切换会话后的范围约束。
+已保存会话的 GPUI 标题区提供「轨迹」入口（`D-01`、`D-02`）。M1 可使用现有 CEF 路径打开同一会话的原包轨迹，验证搜索、时间线定位以及切换会话的范围约束。`D-06.31` 记录会话正文区域的直渲试验。
 
 兼容窗口同一会话的历史、事件订阅和可见投影须使用实际提交的 v4 事件。重连时快照覆盖当前连续序号，后续事件从快照后的序号连续投递。分页可固定旧读取点，运行中的回合不会被被动读取提前结算。原版对话和轨迹验收同时核对当前工作区、会话、消息和回合统计。
 

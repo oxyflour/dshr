@@ -11,8 +11,8 @@ use dshr_agent_core::win_file::{
 };
 use gpui::{App, Asset, ImageCacheError, Img, ObjectFit, RenderImage, StyledImage, img};
 use image::{
-    AnimationDecoder, Frame, ImageFormat, ImageReader, RgbaImage,
-    codecs::{gif::GifDecoder, webp::WebPDecoder},
+    AnimationDecoder, Frame, ImageDecoder, ImageFormat, ImageReader, RgbaImage,
+    codecs::{gif::GifDecoder, png::PngDecoder, webp::WebPDecoder},
     imageops::{self, FilterType},
 };
 use resvg::{
@@ -113,9 +113,13 @@ fn read_image(source: Source) -> io::Result<RenderImage> {
             .build()?
             .block_on(read_web_image(url))?,
     };
-    match image::guess_format(&bytes) {
-        Ok(format) => raster(&bytes, format),
-        Err(_) => vector(&bytes),
+    decode_image(&bytes)
+}
+
+pub(super) fn decode_image(bytes: &[u8]) -> io::Result<RenderImage> {
+    match image::guess_format(bytes) {
+        Ok(format) => raster(bytes, format),
+        Err(_) => vector(bytes),
     }
 }
 
@@ -185,7 +189,7 @@ async fn read_web_image(url: Url) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn check_dimensions((width, height): (u32, u32)) -> io::Result<()> {
+pub(super) fn check_dimensions((width, height): (u32, u32)) -> io::Result<()> {
     if width == 0 || height == 0 || u64::from(width) * u64::from(height) > MAX_PIXELS {
         return Err(io::Error::other(
             "image dimensions exceed the preview limit",
@@ -215,12 +219,32 @@ fn raster(bytes: &[u8], format: ImageFormat) -> io::Result<RenderImage> {
 }
 
 fn animated(iter: image::Frames<'_>) -> io::Result<RenderImage> {
+    animated_pixels(iter, preview_pixels)
+}
+
+pub(super) fn tinted_apng(bytes: &[u8], color: u32) -> io::Result<RenderImage> {
+    let decoder = PngDecoder::new(Cursor::new(bytes)).map_err(io::Error::other)?;
+    check_dimensions(decoder.dimensions())?;
+    let [r, g, b, opacity] = color.to_be_bytes();
+    animated_pixels(decoder.apng().map_err(io::Error::other)?.into_frames(), |mut pixels| {
+        for pixel in pixels.chunks_exact_mut(4) {
+            let alpha = ((u16::from(pixel[3]) * u16::from(opacity) + 127) / 255) as u8;
+            pixel.copy_from_slice(&[b, g, r, alpha]);
+        }
+        pixels
+    })
+}
+
+fn animated_pixels(
+    iter: image::Frames<'_>,
+    prepare: impl Fn(RgbaImage) -> RgbaImage,
+) -> io::Result<RenderImage> {
     let mut frames = Vec::new();
     let mut pixels = 0;
     for frame in iter.take(120) {
         let frame = frame.map_err(io::Error::other)?;
         let delay = frame.delay();
-        let data = preview_pixels(frame.into_buffer());
+        let data = prepare(frame.into_buffer());
         pixels += u64::from(data.width()) * u64::from(data.height());
         if pixels > MAX_PIXELS {
             break;
@@ -252,6 +276,11 @@ fn preview_pixels(mut rgba: RgbaImage) -> RgbaImage {
 }
 
 fn vector(bytes: &[u8]) -> io::Result<RenderImage> {
+    let rgba = svg_pixels(bytes, Some(MAX_PREVIEW_EDGE))?;
+    Ok(RenderImage::new(vec![Frame::new(preview_pixels(rgba))]))
+}
+
+pub(super) fn svg_pixels(bytes: &[u8], max_edge: Option<u32>) -> io::Result<RgbaImage> {
     static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
         let mut fonts = usvg::fontdb::Database::new();
         fonts.load_system_fonts();
@@ -268,27 +297,26 @@ fn vector(bytes: &[u8]) -> io::Result<RenderImage> {
     let text = std::str::from_utf8(bytes).map_err(io::Error::other)?;
     let tree = usvg::Tree::from_str(text, &options).map_err(io::Error::other)?;
     let size = tree.size();
-    let scale = (MAX_PREVIEW_EDGE as f32 / size.width().max(size.height())).min(1.);
+    let scale = max_edge.map_or(1., |limit| (limit as f32 / size.width().max(size.height())).min(1.));
     let edge = |number: f32| (number * scale).ceil().max(1.) as u32;
-    let mut pixmap = Pixmap::new(edge(size.width()), edge(size.height()))
-        .ok_or_else(|| io::Error::other("invalid SVG size"))?;
+    let dimensions = (edge(size.width()), edge(size.height()));
+    check_dimensions(dimensions)?;
+    let mut pixmap = Pixmap::new(dimensions.0, dimensions.1).ok_or_else(|| io::Error::other("invalid SVG size"))?;
     resvg::render(
         &tree,
         Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
     let (width, height) = (pixmap.width(), pixmap.height());
-    let bgra = pixmap
+    let rgba = pixmap
         .pixels()
         .iter()
         .flat_map(|color| {
             let color = color.demultiply();
-            [color.blue(), color.green(), color.red(), color.alpha()]
+            [color.red(), color.green(), color.blue(), color.alpha()]
         })
         .collect();
-    let frame = RgbaImage::from_raw(width, height, bgra)
-        .ok_or_else(|| io::Error::other("invalid SVG preview"))?;
-    Ok(RenderImage::new(vec![Frame::new(frame)]))
+    RgbaImage::from_raw(width, height, rgba).ok_or_else(|| io::Error::other("invalid SVG image"))
 }
 
 #[cfg(test)]

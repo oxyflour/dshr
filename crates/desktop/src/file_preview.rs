@@ -1,8 +1,11 @@
-use std::{path::Path, sync::LazyLock};
+#[cfg(test)]
+use std::path::Path;
+use std::sync::LazyLock;
 
 use percent_encoding::percent_decode_str;
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -26,47 +29,31 @@ pub(super) enum SidebarItem {
     Review {
         seq: u64,
         turn: u64,
+        index: usize,
+    },
+    ScheduleTask {
+        #[serde(rename = "scheduleTaskId")]
+        task_id: String,
     },
     Subagent {
         #[serde(rename = "childSessionId")]
         child_session_id: String,
+        #[serde(rename = "parentSessionId", skip_serializing_if = "Option::is_none")]
+        parent_session_id: Option<String>,
+        #[serde(rename = "openInConversation")]
+        open_in_conversation: bool,
         mode: &'static str,
-    },
-    SubagentCatalog {
-        #[serde(rename = "openSubagentCatalog")]
-        open: bool,
-    },
-    Feedback {
-        #[serde(rename = "openFeedback")]
-        target: FeedbackTarget,
-    },
-    Trajectory {
-        #[serde(rename = "openTrajectory")]
-        open: bool,
     },
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum FeedbackRating {
     Positive,
     Negative,
 }
 
-#[derive(Clone, Serialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-pub(super) enum FeedbackTarget {
-    Session,
-    Message {
-        message_id: String,
-        rating: FeedbackRating,
-    },
-}
-
+#[cfg(test)]
 pub(super) struct FileToolPreview {
     pub(super) label: String,
     pub(super) file: FilePreview,
@@ -79,6 +66,22 @@ static FRAGMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^L([0-9]+)(?:-L([0-9]+))?$\z").expect("file line fragment"));
 
 impl FilePreview {
+    pub(super) fn uses_browser_preview(&self) -> bool {
+        self.path.rsplit(['/', '\\']).next().and_then(|name| name.rsplit_once('.'))
+            .is_some_and(|(_, suffix)| matches!(suffix.to_ascii_lowercase().as_str(),
+                "pdf" | "doc" | "docx" | "ppt" | "pptx" | "xls" | "xlsx"))
+    }
+
+    pub(super) fn session_resource(address: &str, session_id: &str) -> Option<Self> {
+        let (owner, path) = address
+            .strip_prefix("dsh-resource://file/session/")?
+            .split_once('/')?;
+        if decode_path(owner)? != session_id || path.contains(['?', '#']) {
+            return None;
+        }
+        Self::new(decode_path(path)?, None)
+    }
+
     pub(super) fn markdown(destination: &str) -> Option<Self> {
         let (raw, fragment) = destination
             .split_once('#')
@@ -128,6 +131,7 @@ impl FilePreview {
         })
     }
 
+    #[cfg(test)]
     pub(super) fn tool(
         name: &str,
         arguments: &str,
@@ -162,6 +166,7 @@ impl FilePreview {
     }
 }
 
+#[cfg(test)]
 pub(super) fn office_title(name: &str) -> Option<&'static str> {
     match name {
         "office_render" => Some("渲染文档"),
@@ -171,6 +176,7 @@ pub(super) fn office_title(name: &str) -> Option<&'static str> {
     }
 }
 
+#[cfg(test)]
 pub(super) fn office_summary(
     name: &str,
     arguments: &str,
@@ -194,12 +200,14 @@ pub(super) fn office_summary(
     }
 }
 
+#[cfg(test)]
 fn office_input(arguments: &Value) -> Option<&str> {
     arguments["input"]
         .as_str()
         .filter(|input| !input.is_empty())
 }
 
+#[cfg(test)]
 pub(super) fn tool_path(arguments: &Value) -> Option<&str> {
     ["path", "file_path"]
         .into_iter()
@@ -207,10 +215,12 @@ pub(super) fn tool_path(arguments: &Value) -> Option<&str> {
         .find(|path| !path.is_empty())
 }
 
+#[cfg(test)]
 pub(super) fn recorded_path(meta: &Value) -> Option<&str> {
     meta["path"].as_str().filter(|path| absolute(path))
 }
 
+#[cfg(test)]
 fn absolute(path: &str) -> bool {
     path.starts_with('/')
         || path.starts_with("\\\\")

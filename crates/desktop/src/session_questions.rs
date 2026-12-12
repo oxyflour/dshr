@@ -1,33 +1,79 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
 };
 
 use dshr_agent_core::{
     InteractiveInput, QuestionAnswer, QuestionClaim, QuestionDecision, QuestionRequest,
     QuestionResponder,
 };
-use gpui::{Context, Div, Entity, div, prelude::*, px};
-use rok_ui::prelude::{ActiveTheme, Button, InputState, Textarea};
+use gpui::Context;
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use super::Conversation;
-use crate::compatibility_turns::{ActionReply, ActionResult};
+use crate::{
+    compat_question_drafts::{Draft as AnswerDraft, Progress as QuestionProgress, Wait},
+    compatibility_turns::{ActionReply, ActionResult},
+};
 
 pub(super) struct QuestionPanel {
     pub(super) request: QuestionRequest,
     pub(super) reply: Option<QuestionResponder>,
-    answers: Vec<AnswerDraft>,
-    deadline: Option<Instant>,
-    visible: bool,
+    pub(super) progress: Option<QuestionProgress>,
+    pub(super) visible: bool,
     held: Option<QuestionClaim>,
-    awaiting_checkpoint: bool,
+    pub(super) awaiting_checkpoint: bool,
 }
 
-struct AnswerDraft {
-    choices: Vec<String>,
-    custom: Entity<InputState>,
+impl QuestionProgress {
+    fn restore(request: &QuestionRequest, answers: Vec<QuestionAnswer>) -> Self {
+        let drafts = request
+            .questions
+            .iter()
+            .map(|question| {
+                let answer = answers.iter().find(|answer| answer.id == question.id);
+                AnswerDraft {
+                    selected: answer
+                        .map(|answer| answer.selected.clone())
+                        .unwrap_or_default(),
+                    custom: answer
+                        .and_then(|answer| answer.custom.clone())
+                        .unwrap_or_default(),
+                    skipped: false,
+                }
+            })
+            .collect();
+        Self {
+            index: 0,
+            drafts,
+            wait: None,
+        }
+    }
+
+    fn answers(&self, request: &QuestionRequest) -> Vec<QuestionAnswer> {
+        request
+            .questions
+            .iter()
+            .zip(&self.drafts)
+            .map(|(question, draft)| QuestionAnswer {
+                id: question.id.clone(),
+                selected: draft.selected.clone(),
+                custom: (!draft.custom.is_empty()).then(|| draft.custom.clone()),
+            })
+            .collect()
+    }
+
+    fn validate(&self, request: &QuestionRequest) -> io::Result<()> {
+        if self.index >= request.questions.len() || self.drafts.len() != request.questions.len() {
+            return Err(io::Error::other(
+                "the draft does not match the question batch",
+            ));
+        }
+        request.validate(&QuestionDecision::Submit {
+            answers: self.answers(request),
+        })
+    }
 }
 
 fn draft_path(home: &Path, session: &str, request: &QuestionRequest) -> io::Result<PathBuf> {
@@ -37,61 +83,62 @@ fn draft_path(home: &Path, session: &str, request: &QuestionRequest) -> io::Resu
         .join(format!("{:x}.json", Sha256::digest(key))))
 }
 
-fn read_draft(path: &Path, request: &QuestionRequest) -> io::Result<Vec<QuestionAnswer>> {
-    let decision = QuestionDecision::Submit {
-        answers: serde_json::from_slice(&fs::read(path)?)?,
+fn read_draft(path: &Path, request: &QuestionRequest) -> io::Result<QuestionProgress> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum StoredDraft {
+        Progress(QuestionProgress),
+        Answers(Vec<QuestionAnswer>),
+    }
+    let progress = match serde_json::from_slice(&fs::read(path)?)? {
+        StoredDraft::Progress(progress) => progress,
+        StoredDraft::Answers(answers) => {
+            request.validate(&QuestionDecision::Submit {
+                answers: answers.clone(),
+            })?;
+            QuestionProgress::restore(request, answers)
+        }
     };
-    request.validate(&decision)?;
-    let QuestionDecision::Submit { answers } = decision else {
-        unreachable!()
-    };
-    Ok(answers)
+    progress.validate(request)?;
+    Ok(progress)
 }
 
-fn save_draft(path: &Path, answers: &[QuestionAnswer]) -> io::Result<()> {
-    if answers.iter().all(|answer| {
-        answer.selected.is_empty() && answer.custom.as_ref().is_none_or(String::is_empty)
-    }) {
+fn save_draft(path: &Path, progress: Option<&QuestionProgress>) -> io::Result<()> {
+    let Some(progress) = progress else {
         return match fs::remove_file(path) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             error => error,
         };
-    }
+    };
     let directory = path
         .parent()
         .ok_or_else(|| io::Error::other("missing question draft directory"))?;
     fs::create_dir_all(directory)?;
     let mut staged = tempfile::NamedTempFile::new_in(directory)?;
-    serde_json::to_writer(&mut staged, answers)?;
+    serde_json::to_writer(&mut staged, progress)?;
     staged.as_file().sync_all()?;
     staged.persist(path).map_err(|error| error.error)?;
     Ok(())
 }
 
 impl QuestionPanel {
-    pub(super) fn clock_is_active(&self, id: &str) -> bool {
-        self.request.call_id == id
-            && self
-                .deadline
-                .is_some_and(|deadline| deadline > Instant::now())
-    }
-
-    fn answers(&self, cx: &gpui::App, trim: bool) -> Vec<QuestionAnswer> {
-        self.request
-            .questions
-            .iter()
-            .zip(&self.answers)
-            .map(|(question, draft)| {
-                let custom = draft.custom.read(cx).text();
-                let custom = if trim { custom.trim() } else { custom.as_ref() };
-                QuestionAnswer {
-                    id: question.id.clone(),
-                    selected: draft.choices.clone(),
-                    custom: (!custom.is_empty()).then(|| custom.to_owned()),
-                }
-            })
-            .collect()
+    pub(super) fn set_progress(&mut self, progress: QuestionProgress) {
+        if progress.validate(&self.request).is_err() {
+            return;
+        }
+        // The hosted card owns the foreground editing claim. Only an explicit
+        // choice to keep waiting needs a claim independent of that view.
+        if !matches!(progress.wait, Some(Wait::Waiting)) {
+            self.held = None;
+        } else if self.held.is_none() {
+            self.held = self
+                .reply
+                .as_ref()
+                .and_then(QuestionResponder::claim)
+                .map(|(claim, _)| claim);
+        }
+        self.progress = Some(progress);
     }
 }
 
@@ -134,15 +181,15 @@ impl Conversation {
         .ok()
     }
 
-    fn save_question_draft(&self, panel: &QuestionPanel, cx: &gpui::App) {
+    pub(super) fn save_question_draft(&self, panel: &QuestionPanel) {
         if let Some(path) = self.question_draft_path(&panel.request) {
-            let _ = save_draft(&path, &panel.answers(cx, false));
+            let _ = save_draft(&path, panel.progress.as_ref());
         }
     }
 
-    pub(super) fn save_pending_question_drafts(&self, cx: &gpui::App) {
+    pub(super) fn save_pending_question_drafts(&self, _cx: &gpui::App) {
         for panel in self.questions.iter().filter(|panel| panel.reply.is_none()) {
-            self.save_question_draft(panel, cx);
+            self.save_question_draft(panel);
         }
     }
 
@@ -151,13 +198,13 @@ impl Conversation {
         scope: &super::TurnScope,
         questions: &[QuestionPanel],
         id: &str,
-        cx: &gpui::App,
+        _cx: &gpui::App,
     ) {
         if let Ok(home) = &self.data_home
             && let Some(panel) = questions.iter().find(|panel| panel.request.call_id == id)
             && let Ok(path) = draft_path(home, &scope.1, &panel.request)
         {
-            let _ = save_draft(&path, &panel.answers(cx, false));
+            let _ = save_draft(&path, panel.progress.as_ref());
         }
     }
 
@@ -165,44 +212,18 @@ impl Conversation {
         &self,
         request: QuestionRequest,
         reply: Option<QuestionResponder>,
-        cx: &mut Context<Self>,
+        _cx: &mut Context<Self>,
     ) -> QuestionPanel {
-        let stored = if reply.is_none() {
+        let progress = if reply.is_none() {
             self.question_draft_path(&request)
                 .and_then(|path| read_draft(&path, &request).ok())
-                .unwrap_or_default()
         } else {
-            Vec::new()
+            None
         };
-        let answers = request
-            .questions
-            .iter()
-            .map(|question| {
-                let answer = stored.iter().find(|answer| answer.id == question.id);
-                AnswerDraft {
-                    choices: answer
-                        .map(|answer| answer.selected.clone())
-                        .unwrap_or_default(),
-                    custom: cx.new(|cx| {
-                        let mut input = InputState::new(cx)
-                            .with_multiline(true)
-                            .with_placeholder("输入自定义答案");
-                        if let Some(text) = answer.and_then(|answer| answer.custom.clone()) {
-                            input.set_text(text, cx);
-                        }
-                        input
-                    }),
-                }
-            })
-            .collect();
-        let deadline = request
-            .remaining_ms
-            .map(|ms| Instant::now() + Duration::from_millis(ms));
         QuestionPanel {
             request,
             reply,
-            answers,
-            deadline,
+            progress,
             visible: true,
             held: None,
             awaiting_checkpoint: false,
@@ -351,40 +372,11 @@ impl Conversation {
             return;
         }
         self.publish_question(request.clone(), reply.clone());
-        if request.remaining_ms.is_some()
-            && let Some(scope) = self.selected_scope()
-        {
-            let id = request.call_id.clone();
-            let executor = cx.background_executor().clone();
-            cx.spawn(async move |view, cx| {
-                loop {
-                    executor.timer(Duration::from_secs(1)).await;
-                    let active = view
-                        .update(cx, |this, cx| {
-                            if this.is_turn_scope(&scope) {
-                                cx.notify();
-                                this.questions
-                                    .iter()
-                                    .any(|panel| panel.clock_is_active(&id))
-                            } else {
-                                this.background_turns
-                                    .get(&scope)
-                                    .is_some_and(|turn| turn.question_clock_is_active(&id))
-                            }
-                        })
-                        .unwrap_or(false);
-                    if !active {
-                        break;
-                    }
-                }
-            })
-            .detach();
-        }
         self.questions
             .push(self.question_draft(request, Some(reply), cx));
     }
 
-    pub(super) fn settle_question(&mut self, id: &str, continued: bool, cx: &gpui::App) {
+    pub(super) fn settle_question(&mut self, id: &str, continued: bool, _cx: &gpui::App) {
         if !continued {
             self.close_question(id);
             return;
@@ -395,11 +387,10 @@ impl Conversation {
             .iter()
             .position(|panel| panel.request.call_id == id)
         {
-            self.save_question_draft(&self.questions[index], cx);
+            self.save_question_draft(&self.questions[index]);
             let panel = &mut self.questions[index];
             panel.reply = None;
             panel.held = None;
-            panel.deadline = None;
             panel.awaiting_checkpoint = true;
         }
     }
@@ -443,236 +434,6 @@ impl Conversation {
         }
         true
     }
-
-    pub(super) fn question_panel(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let panel = match self
-            .questions
-            .iter()
-            .rfind(|panel| panel.visible && !panel.awaiting_checkpoint)
-        {
-            Some(panel) => panel,
-            None => {
-                let id = self
-                    .questions
-                    .iter()
-                    .rfind(|panel| !panel.awaiting_checkpoint)?
-                    .request
-                    .call_id
-                    .clone();
-                return Some(
-                    div().child(
-                        Button::new("reopen-question")
-                            .label("继续答复")
-                            .small()
-                            .outline()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(panel) = this
-                                    .questions
-                                    .iter_mut()
-                                    .find(|panel| panel.request.call_id == id)
-                                {
-                                    panel.visible = true;
-                                    cx.notify();
-                                }
-                            })),
-                    ),
-                );
-            }
-        };
-        let continued = panel.reply.is_none();
-        let can_hide = panel.request.keyed;
-        let id = panel.request.call_id.clone();
-        let colors = cx.theme().colors.clone();
-        let rows = panel
-            .request
-            .questions
-            .iter()
-            .zip(&panel.answers)
-            .enumerate();
-        let mut contents = div()
-            .id("question-items")
-            .max_h(px(320.))
-            .overflow_y_scroll()
-            .flex()
-            .flex_col()
-            .gap_3();
-        for (index, (question, draft)) in rows {
-            let mut row = div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .children(question.header.clone().map(|header| {
-                    div()
-                        .text_xs()
-                        .text_color(colors.muted_foreground)
-                        .child(header)
-                }))
-                .child(div().text_sm().child(question.question.clone()));
-            for (position, option) in question.options.iter().flatten().enumerate() {
-                let label = option.label.clone();
-                let selected = draft.choices.contains(&label);
-                let call_id = id.clone();
-                let multi = question.multi_select == Some(true);
-                row = row.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            Button::new(gpui::SharedString::from(format!(
-                                "question-choice-{index}-{position}"
-                            )))
-                            .small()
-                            .outline()
-                            .when(selected, |button| {
-                                button.icon(rok_ui::prelude::IconName::Check)
-                            })
-                            .label(label.clone())
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    if let Some(panel) = this
-                                        .questions
-                                        .iter_mut()
-                                        .find(|panel| panel.request.call_id == call_id)
-                                    {
-                                        let choices = &mut panel.answers[index].choices;
-                                        if choices.contains(&label) {
-                                            choices.retain(|value| value != &label);
-                                        } else {
-                                            if !multi {
-                                                choices.clear();
-                                            }
-                                            choices.push(label.clone());
-                                        }
-                                        cx.notify();
-                                    }
-                                },
-                            )),
-                        )
-                        .children(option.description.clone().map(|description| {
-                            div()
-                                .text_xs()
-                                .text_color(colors.muted_foreground)
-                                .child(description)
-                        })),
-                );
-            }
-            contents = contents.child(row.child(Textarea::new(&draft.custom)));
-        }
-        let dismiss_id = id.clone();
-        let remaining = panel.deadline.map(|deadline| {
-            let ms = deadline
-                .saturating_duration_since(Instant::now())
-                .as_millis();
-            div()
-                .text_xs()
-                .text_color(colors.muted_foreground)
-                .child(if panel.held.is_some() {
-                    "会一直等你回答".into()
-                } else {
-                    format!("还剩 {} 秒", ms.div_ceil(1000))
-                })
-        });
-        let hold_id = id.clone();
-        let hold = (panel.deadline.is_some() && panel.held.is_none()).then(|| {
-            Button::new("hold-question")
-                .label("慢慢回答")
-                .small()
-                .outline()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(panel) = this
-                        .questions
-                        .iter_mut()
-                        .find(|panel| panel.request.call_id == hold_id)
-                        && let Some((claim, _)) =
-                            panel.reply.as_ref().and_then(QuestionResponder::claim)
-                    {
-                        panel.held = Some(claim);
-                        cx.notify();
-                    }
-                }))
-        });
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .rounded_md()
-                .border_1()
-                .border_color(colors.border)
-                .bg(colors.card)
-                .p_3()
-                .children(remaining)
-                .child(contents)
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap_2()
-                        .children(hold)
-                        .child(
-                            Button::new("close-questions")
-                                .label("关闭")
-                                .small()
-                                .ghost()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if can_hide {
-                                        if let Some(panel) = this
-                                            .questions
-                                            .iter()
-                                            .find(|panel| panel.request.call_id == dismiss_id)
-                                            && panel.reply.is_none()
-                                        {
-                                            this.save_question_draft(panel, cx);
-                                        }
-                                        if let Some(panel) = this
-                                            .questions
-                                            .iter_mut()
-                                            .find(|panel| panel.request.call_id == dismiss_id)
-                                        {
-                                            panel.visible = false;
-                                        }
-                                    } else {
-                                        this.decide_question(
-                                            &dismiss_id,
-                                            QuestionDecision::Dismiss,
-                                        );
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Button::new("submit-questions")
-                                .label("提交")
-                                .small()
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let Some(panel) = this
-                                        .questions
-                                        .iter()
-                                        .find(|panel| panel.request.call_id == id)
-                                    else {
-                                        return;
-                                    };
-                                    let answers = panel.answers(cx, true);
-                                    if continued {
-                                        this.answer_continued_question(
-                                            id.clone(),
-                                            answers,
-                                            None,
-                                            cx,
-                                        );
-                                    } else {
-                                        this.decide_question(
-                                            &id,
-                                            QuestionDecision::Submit { answers },
-                                        );
-                                    }
-                                    cx.notify();
-                                })),
-                        ),
-                ),
-        )
-    }
 }
 
 #[cfg(test)]
@@ -693,19 +454,26 @@ mod tests {
             selected: vec!["Option A".into()],
             custom: Some("未发送  ".into()),
         };
-        save_draft(&foreground, &[answer])?;
+        fs::create_dir_all(foreground.parent().unwrap())?;
+        fs::write(&foreground, serde_json::to_vec(&[answer])?)?;
         let mut continued = request.clone();
         continued.remaining_ms = None;
         let reopened = draft_path(home.path(), "session-a", &continued)?;
         assert_eq!(reopened, foreground);
-        let answer = read_draft(&reopened, &continued)?.remove(0);
+        let mut progress = read_draft(&reopened, &continued)?;
+        let answer = progress.answers(&continued).remove(0);
         assert_eq!(answer.selected, ["Option A"]);
         assert_eq!(answer.custom.as_deref(), Some("未发送  "));
+        progress.drafts[0].selected.clear();
+        progress.drafts[0].custom.clear();
+        progress.drafts[0].skipped = true;
+        save_draft(&foreground, Some(&progress))?;
+        assert!(read_draft(&reopened, &continued)?.drafts[0].skipped);
         let other_session = draft_path(home.path(), "session-b", &continued)?;
         assert!(!other_session.exists());
         continued.questions[0].question = "A different question.".into();
         assert!(!draft_path(home.path(), "session-a", &continued)?.exists());
-        save_draft(&reopened, &[])?;
+        save_draft(&reopened, None)?;
         assert!(!reopened.exists());
         Ok(())
     }

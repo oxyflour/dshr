@@ -1,26 +1,20 @@
-use std::{
-    collections::HashMap,
-    fs,
-    io::{self, BufRead, BufReader, Write},
-    process::Stdio,
-    thread,
-};
+use std::{collections::HashMap, rc::Rc};
 
-use async_channel::{Receiver, Sender};
+use async_channel::Sender;
 use dshr_agent_core::ApprovalDecision;
-use gpui::{
-    AnyElement, App, Context, Div, EntityInputHandler, FocusHandle, FontWeight, KeyBinding,
-    KeyDownEvent, MouseButton, Window, div, prelude::*, px, rgba,
-};
+use gpui::{App, Context, Div, FocusHandle, KeyBinding, Window, div, prelude::*};
 use rok_ui::prelude::ActiveTheme;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::compatibility_host::{desktop_installation, desktop_node};
+use super::{
+    Conversation, TurnScope,
+    react_host::{
+        Event, Focus, FocusStyle, Key, Keyboard, Node, Presentation, Scroll, Surface, composing,
+        start_worker,
+    },
+};
 
-use super::{Conversation, TurnScope};
-
-const WORKER: &str = include_str!("../compat/react-approval.bundle.cjs");
 const APPROVAL_KEYS: &str = "DshrReactApproval";
 
 gpui::actions!(
@@ -70,103 +64,6 @@ enum Decision {
     Rejected,
 }
 
-#[derive(Deserialize)]
-struct Node {
-    id: u32,
-    #[serde(default)]
-    style: Style,
-    text: Option<String>,
-    role: Option<Role>,
-    #[serde(default)]
-    disabled: bool,
-    children: Vec<Node>,
-    events: Vec<String>,
-}
-
-#[derive(Clone, Copy, PartialEq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Role {
-    Details,
-    Button,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Style {
-    flex_direction: Option<String>,
-    align_items: Option<String>,
-    justify_content: Option<String>,
-    flex_wrap: Option<String>,
-    #[serde(default)]
-    full_width: bool,
-    #[serde(default)]
-    scroll: bool,
-    #[serde(default)]
-    monospace: bool,
-    padding: Option<Vec<f32>>,
-    gap: Option<f32>,
-    radius: Option<f32>,
-    height: Option<f32>,
-    font_size: Option<f32>,
-    line_height: Option<f32>,
-    font_weight: Option<f32>,
-    color: Option<u32>,
-    background_color: Option<u32>,
-    border_color: Option<u32>,
-    hover_color: Option<u32>,
-    focus_color: Option<u32>,
-}
-
-fn start() -> io::Result<(Sender<Value>, Receiver<io::Result<Frame>>)> {
-    let executable = desktop_installation()?;
-    let archive = executable
-        .parent()
-        .ok_or_else(|| io::Error::other("无效的 DSH 安装目录"))?
-        .join("resources/app.asar");
-    let directory = tempfile::Builder::new()
-        .prefix("dshr-react-approval-")
-        .tempdir()?;
-    let script = directory.path().join("approval.cjs");
-    fs::write(&script, WORKER)?;
-    let mut child = desktop_node(executable)
-        .arg(script)
-        .arg(archive)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()?;
-    let mut stdin = child.stdin.take().expect("piped stdin");
-    let stdout = child.stdout.take().expect("piped stdout");
-    let (commands, input) = async_channel::unbounded::<Value>();
-    let (output, frames) = async_channel::bounded(32);
-    thread::spawn(move || {
-        while let Ok(value) = input.recv_blocking() {
-            if serde_json::to_writer(&mut stdin, &value).is_err() || stdin.write_all(b"\n").is_err()
-            {
-                break;
-            }
-        }
-    });
-    thread::spawn(move || {
-        for line in BufReader::new(stdout).lines() {
-            let frame = line.and_then(|line| {
-                if line.len() > 1024 * 1024 {
-                    return Err(io::Error::other("审批 Client 响应过大"));
-                }
-                serde_json::from_str(&line).map_err(io::Error::other)
-            });
-            let malformed = frame.is_err();
-            if output.send_blocking(frame).is_err() || malformed {
-                break;
-            }
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        drop(directory);
-    });
-    Ok((commands, frames))
-}
-
 impl ReactApproval {
     fn send(&self, message: Value) {
         if let Some(worker) = &self.worker {
@@ -183,7 +80,7 @@ impl ReactApproval {
     }
 
     fn add_focus(&mut self, node: &Node, cx: &App) {
-        if node.role.is_some() && !node.disabled {
+        if node.focusable() {
             self.focus
                 .entry(node.id)
                 .or_insert_with(|| cx.focus_handle());
@@ -243,7 +140,9 @@ impl Conversation {
                 client.send(request);
             } else if !client.starting {
                 client.starting = true;
-                let work = cx.background_executor().spawn(async { start() });
+                let work = cx
+                    .background_executor()
+                    .spawn(async { start_worker("approval") });
                 cx.spawn(async move |view, cx| {
                     let result = work.await;
                     let channel = view.update(cx, |this, cx| {
@@ -344,7 +243,40 @@ impl Conversation {
                 this.move_approval_focus(-1, window, cx);
             }));
         if let Some(tree) = &self.react_approval.tree {
-            panel = panel.child(self.approval_element(tree, self.react_approval.serial, cx));
+            let client = &self.react_approval;
+            let serial = client.serial;
+            panel = panel.child(
+                Surface {
+                    namespace: "react-approval",
+                    show_portals: true,
+                    inline_text: false,
+                    markdown: None,
+                    present: &|node| Presentation {
+                        scroll: node.style.scroll.then_some(Scroll {
+                            handle: None,
+                            max_height: Some(244.),
+                            shrink: false,
+                        }),
+                        focus: client.focus.get(&node.id).map(|handle| Focus {
+                            handle,
+                            index: client.focus_order.iter().position(|id| *id == node.id),
+                            style: FocusStyle::Ring,
+                        }),
+                        keyboard: if node.handles("keyDown") {
+                            Keyboard::Bubble
+                        } else {
+                            Keyboard::None
+                        },
+                        ..Presentation::default()
+                    },
+                    on_event: Rc::new(move |this, id, event, window, cx| match event {
+                        Event::Click => this.react_approval.event(serial, id, "click"),
+                        Event::Key(key) => this.approval_key(serial, id, key, window, cx),
+                        _ => {}
+                    }),
+                }
+                .render(tree, cx),
+            );
         } else {
             let status = self.react_approval.error.as_ref().map_or_else(
                 || "正在加载原版审批…".into(),
@@ -377,138 +309,11 @@ impl Conversation {
         cx.stop_propagation();
     }
 
-    fn approval_element(&self, node: &Node, serial: u64, cx: &Context<Self>) -> AnyElement {
-        let id = node.id;
-        let style = &node.style;
-        let mut element = div()
-            .id(("react-approval", id))
-            .min_w_0()
-            .whitespace_normal();
-        if let Some(direction) = &style.flex_direction {
-            element = if direction == "row" {
-                element.flex().flex_row()
-            } else {
-                element.flex().flex_col()
-            };
-        }
-        if style.align_items.as_deref() == Some("center") {
-            element = element.items_center();
-        }
-        match style.justify_content.as_deref() {
-            Some("flex-end") => element = element.justify_end(),
-            Some("center") => element = element.justify_center(),
-            _ => {}
-        }
-        if style.flex_wrap.as_deref() == Some("wrap") {
-            element = element.flex_wrap();
-        }
-        if style.full_width {
-            element = element.w_full();
-        }
-        if style.scroll {
-            element = element.max_h(px(244.)).overflow_y_scroll();
-        }
-        if style.monospace {
-            element = element.font_family("Consolas");
-        }
-        if let Some(padding) = &style.padding {
-            match padding.as_slice() {
-                [all] => element = element.p(px(*all)),
-                [vertical, horizontal] => element = element.py(px(*vertical)).px(px(*horizontal)),
-                [top, horizontal, bottom] => {
-                    element = element.pt(px(*top)).px(px(*horizontal)).pb(px(*bottom))
-                }
-                [top, right, bottom, left] => {
-                    element = element
-                        .pt(px(*top))
-                        .pr(px(*right))
-                        .pb(px(*bottom))
-                        .pl(px(*left))
-                }
-                _ => {}
-            }
-        }
-        if let Some(gap) = style.gap {
-            element = element.gap(px(gap));
-        }
-        if let Some(radius) = style.radius {
-            element = element.rounded(px(radius));
-        }
-        if let Some(height) = style.height {
-            element = element.h(px(height));
-        }
-        if let Some(size) = style.font_size {
-            element = element.text_size(px(size));
-        }
-        if let Some(line_height) = style.line_height {
-            element = element.line_height(px(line_height));
-        }
-        if style.font_weight.is_some_and(|weight| weight >= 500.) {
-            element = element.font_weight(FontWeight::MEDIUM);
-        }
-        if let Some(color) = style.color {
-            element = element.text_color(rgba(color));
-        }
-        if let Some(background) = style.background_color {
-            element = element.bg(rgba(background));
-        }
-        if let Some(border) = style.border_color {
-            element = element.border_1().border_color(rgba(border));
-        }
-        if node.disabled {
-            element = element.opacity(0.4);
-        } else if let Some(hover) = style.hover_color {
-            element = element.hover(move |style| style.bg(rgba(hover)));
-        }
-        if let Some(focus) = self
-            .react_approval
-            .focus
-            .get(&id)
-            .filter(|_| !node.disabled)
-        {
-            let handle = focus.clone();
-            let index = self
-                .react_approval
-                .focus_order
-                .iter()
-                .position(|key| *key == id)
-                .expect("enabled approval control has a focus index");
-            let ring = style
-                .focus_color
-                .map(|color| rgba(color).into())
-                .unwrap_or(cx.theme().colors.ring);
-            element = element
-                .track_focus(focus)
-                .tab_index(index as isize)
-                .focus(|style| style.border_2().border_color(ring))
-                .on_mouse_down(MouseButton::Left, move |_, window, _| window.focus(&handle));
-        }
-        if node.events.iter().any(|event| event == "click") && !node.disabled {
-            element = element.cursor_pointer().on_click(
-                cx.listener(move |this, _, _, _| this.react_approval.event(serial, id, "click")),
-            );
-        }
-        if node.events.iter().any(|event| event == "keyDown") {
-            element =
-                element.on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                    this.approval_key(serial, id, event, window, cx);
-                }));
-        }
-        element
-            .children(node.text.iter().cloned())
-            .children(
-                node.children
-                    .iter()
-                    .map(|node| self.approval_element(node, serial, cx)),
-            )
-            .into_any_element()
-    }
-
     fn approval_key(
         &mut self,
         serial: u64,
         element: u32,
-        event: &KeyDownEvent,
+        event: Key,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -523,23 +328,18 @@ impl Conversation {
         else {
             return;
         };
-        let modifiers = event.keystroke.modifiers;
-        let key = match event.keystroke.key.as_str() {
-            "enter" => "Enter",
-            "escape" => "Escape",
-            "space" | " " => " ",
-            _ => return,
-        };
-        let composing = self.composer.update(cx, |input, cx| {
-            input.marked_text_range(window, cx).is_some()
-        });
+        if !matches!(event.key, "Enter" | "Escape" | " ") {
+            return;
+        }
+        let modifiers = event.modifiers;
+        let composing = composing(&self.composer, window, cx);
         // Keep this physical key inside the approval UI. The caller's
         // original React handler still decides whether it can answer.
         cx.stop_propagation();
         self.react_approval.send(json!({
             "kind": "event", "serial": serial, "element": element, "event": "keyDown",
-            "focused": focused, "key": key, "control": modifiers.control, "platform": modifiers.platform,
-            "shift": modifiers.shift, "alt": modifiers.alt, "repeat": event.is_held, "composing": composing,
+            "focused": focused, "key": event.key, "control": modifiers.control, "platform": modifiers.platform,
+            "shift": modifiers.shift, "alt": modifiers.alt, "repeat": event.repeat, "composing": composing,
         }));
     }
 }

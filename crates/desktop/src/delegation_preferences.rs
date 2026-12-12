@@ -152,12 +152,26 @@ struct PtcSettings {
 #[derive(Default)]
 pub(super) struct PresetMenu {
     pub default_preset: Option<String>,
+    #[cfg(test)]
     pub options: Vec<(String, String)>,
+    pub coding_tools: bool,
     pub ready: bool,
     pub session_export: Option<bool>,
     pub session_feedback: Option<bool>,
     pub feedback_command: Option<bool>,
     pub workspace_open: Option<bool>,
+    base_team: Option<bool>,
+    preset_teams: HashMap<String, bool>,
+}
+
+impl PresetMenu {
+    pub(super) fn team_default(&self, preset: Option<&str>, locked: bool) -> Option<bool> {
+        let selected = preset.or(self.default_preset.as_deref().filter(|_| !locked));
+        match selected {
+            Some(id) => self.preset_teams.get(id).copied(),
+            None => self.base_team,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -190,6 +204,7 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
         && snapshot.compact_catalog
         && snapshot.plan_catalog
         && snapshot.program_catalog;
+    #[cfg(test)]
     let options = snapshot
         .preset_order
         .into_iter()
@@ -208,7 +223,13 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
         .collect();
     Ok(PresetMenu {
         default_preset: snapshot.default_preset,
+        base_team: snapshot.team.as_ref().and_then(|team| team["defaultEnabled"].as_bool()),
+        preset_teams: snapshot.presets.iter().filter_map(|(id, row)| {
+            Some((id.clone(), row.team.as_ref()?["defaultEnabled"].as_bool()?))
+        }).collect(),
+        #[cfg(test)]
         options,
+        coding_tools: snapshot.coding_tools,
         ready,
         session_export: snapshot.session_export,
         session_feedback: snapshot.session_feedback,
@@ -284,10 +305,6 @@ fn catalog_ready(home: &Path) -> bool {
 
 pub(super) fn mcp_available(home: &Path) -> io::Result<bool> {
     Ok(load_snapshot(home)?.is_some_and(|snapshot| snapshot.mcp_available == Some(true)))
-}
-
-pub(super) fn registered(home: &Path, id: &str) -> io::Result<bool> {
-    Ok(load_snapshot(home)?.is_some_and(|snapshot| snapshot.presets.contains_key(id)))
 }
 
 pub(super) fn goal_command_available(

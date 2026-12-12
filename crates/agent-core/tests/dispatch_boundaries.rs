@@ -435,6 +435,8 @@ fn submitted_prompt_persists_the_official_request_identity_once() -> io::Result<
 
 #[test]
 fn interactive_input_queues_new_turns_and_steers_next_steps() -> io::Result<()> {
+    use dshr_agent_core::{GoalCommand, GoalCommandResult, GoalSettings};
+
     let root = std::env::temp_dir().join(format!("dshr-interactive-{}", new_id()?));
     let workspace = root.join("workspace");
     let data_dir = root.join("sessions");
@@ -464,6 +466,8 @@ fn interactive_input_queues_new_turns_and_steers_next_steps() -> io::Result<()> 
     let cancellation = Cancellation::default();
     let mut confirmations = Vec::new();
     let mut busy_compaction = None;
+    let mut goal_command = None;
+    let mut command_events = Vec::new();
     let outcome = run_interactive_turn(
         request("first", input.clone()),
         &cancellation,
@@ -473,6 +477,9 @@ fn interactive_input_queues_new_turns_and_steers_next_steps() -> io::Result<()> 
             } = event
             {
                 busy_compaction = Some(input.reject_busy_compaction(String::new(), false)?);
+                goal_command = Some(input.execute_goal_command(GoalCommand {
+                    raw_input: " edit".into(), attachments: Vec::new(), attachment_error: None,
+                }, GoalSettings { max_rounds: 1, blocked_after: 1, auto_continue: false })?);
                 let saved = input.submit("original", InputPlacement::Queue)?;
                 confirmations.push(input.update_confirmed(
                     saved,
@@ -492,11 +499,23 @@ fn interactive_input_queues_new_turns_and_steers_next_steps() -> io::Result<()> 
                     Err(tokio::sync::oneshot::error::TryRecvError::Empty)
                 ));
             }
+            if let Notification::Committed { event, .. } = event
+                && matches!(event["type"].as_str(), Some("command/run" | "command/done"))
+            {
+                command_events.push(event.clone());
+            }
             Ok(())
         },
         None,
     )?;
     assert_eq!(outcome, TurnOutcome::Completed);
+    let goal = goal_command.expect("the active turn receives /goal")
+        .blocking_recv().map_err(io::Error::other)??;
+    assert!(matches!(goal.result, GoalCommandResult::Error(_)));
+    let goal_events: Vec<_> = command_events.iter()
+        .filter(|event| event["data"]["commandId"] == goal.command_id)
+        .collect();
+    assert_eq!(goal_events, [&goal.run, &goal.done]);
     let compact = busy_compaction
         .expect("the active turn receives /compact")
         .blocking_recv()

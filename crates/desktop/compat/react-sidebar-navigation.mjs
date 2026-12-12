@@ -1,0 +1,174 @@
+import { bindClientHooks } from './react-state.mjs';
+import { createSlotRenderer, projectRegions } from './react-slots.mjs';
+import * as React from 'react';
+import { createSlots } from './react-host.mjs';
+
+export const sidebarNavigationSeat = 'sidebar.navigation';
+const sidebarCaptionSeat = 'sidebar.caption';
+const panels = 'sidebar.panellist';
+const panelActions = panels + '.actions';
+const moreAnchor = 'sidebar-panel-more';
+const noop = () => {};
+const subscribe = () => noop;
+
+export function registerSidebarNavigation(host, locale, notify, schedulePanel, catalog) {
+  const { jsx, token } = host;
+  const slots = createSlots(['sidebar', panels, panelActions]);
+  const document = Object.create(host.document, { documentElement: { value: {
+    ...host.document.documentElement,
+    hasAttribute: name => name === 'data-windows-titlebar' || host.document.documentElement.hasAttribute(name),
+  } } });
+  const ctx = {
+    locale: { ...locale, subscribe },
+    slots: slots.scope(),
+    shortcuts: { catalog },
+    configForms: { describe: () => ({ getSnapshot: () => [], subscribe }) },
+    get(name) { return this[name]; },
+    effect: run => run(),
+    layout: {
+      selectPanel: id => notify('selectSidebarPanel', { id }),
+      toggleSidebar: () => notify('toggleLeftSidebar'),
+    },
+    uiWorkspace: { startSession: (_workspace, options) => {
+      if (options === undefined) notify('startSidebarSession');
+      else notify('startSidebarDraft', { session: host.current?.state.getSnapshot().selected,
+        preset: options.agentPreset, prompt: options.prompt,
+        append: options.whenDraftExists === 'append' });
+    } },
+    pluginNavigation: { openList: () => notify('selectSidebarPanel', { id: 'plugins' }) },
+    inject(names, apply) {
+      if (names.every(name => this[name] !== undefined)) return apply(this);
+    },
+    remoteAccess: { whenAccess: (action, register) => {
+      if (action === 'pluginManager/listBundles') return Array.from(register());
+    } },
+    remote: { $on: subscribe }, on: subscribe, provide: noop,
+  };
+
+  const canNavigate = React.createContext({ start: false, plugins: false, schedules: false, selected: null });
+  const selectStore = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
+  const captionButton = () => ({
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexNone: true,
+    width: 28, height: 28, fullWidth: false, padding: [0], margin: [0],
+    radius: 6, backgroundColor: undefined, borderColor: undefined,
+    hoverColor: token('--dsw-alias-interactive-bg-hover'),
+    color: token('--dsw-alias-label-secondary'),
+  });
+  function Row({ original, start }) {
+    const access = React.useContext(canNavigate);
+    const selected = original['aria-current'] === 'page';
+    const panel = original['data-dshr-panel'];
+    const more = original['aria-haspopup'] === 'menu';
+    const { hoverColor } = host.styleFor(original.className);
+    return jsx('button', { ...original, 'aria-selected': selected, disabled: !(start || more ? access.start : access[panel]),
+      'data-dshr-selector-attributes': more ? { 'aria-haspopup': 'menu' } : undefined,
+      onKeyDown(event) {
+        if (more && !original['aria-expanded'] && access.start
+          && event.key === 'ArrowDown' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          original.onClick(event);
+        }
+      },
+      style: access.collapsed && start ? captionButton() : { ...original.style, fullWidth: true, flexGrow: false,
+        ...(!start && { padding: [5, 8], gap: 8 }),
+        ...(selected || more && original['aria-expanded'] ? { backgroundColor: hoverColor } : {}) },
+    });
+  }
+
+  function PanelMoreMenu({ className, listClassName, open, onClose, ...props }) {
+    const { start, selected } = React.useContext(canNavigate);
+    const owner = React.useRef(selected);
+    const visible = open && start && owner.current === selected;
+    React.useEffect(() => {
+      if (open && !visible) onClose();
+      if (!open) owner.current = selected;
+    }, [open, visible, selected, onClose]);
+    return jsx(host.primitives.Menu, { ...props, contextual: true, open: visible, onClose,
+      positionAnchor: moreAnchor, menuStyle: { width: 288 } });
+  }
+
+  function SessionAction({ children }) { return children; }
+
+  function Navigation({ children }) {
+    const { collapsed } = React.useContext(canNavigate);
+    const regions = projectRegions(children, (props, type) =>
+      props['data-window-drag'] || type === SessionAction || type === host.primitives.Toast ||
+      (!collapsed && props.hostTag === 'nav'));
+    return jsx('div', { 'data-dshr-seat': collapsed ? sidebarCaptionSeat : sidebarNavigationSeat,
+      style: { flexDirection: collapsed ? 'row' : 'column', alignItems: collapsed ? 'center' : undefined,
+        fullWidth: !collapsed, gap: 8 },
+      children: regions.map((child, index) => React.cloneElement(child, { key: child.key ?? index })),
+    });
+  }
+
+  function SidebarBrand({ original, tag }) {
+    const { start } = React.useContext(canNavigate);
+    return jsx(tag, { ...original, disabled: tag === 'button' && !start,
+      style: { flexGrow: true, alignItems: 'center', height: 28, padding: [0], fontSize: 14, fontWeight: 600,
+        ...(tag === 'button' ? { radius: 6, hoverColor: token('--dsw-alias-interactive-bg-hover') } : {}) },
+      children: 'DSHR',
+    });
+  }
+
+  function render(tag, props, key) {
+    const classes = props.className?.split(/\s+/) ?? [];
+    if (Object.hasOwn(props, 'data-shortcut-modal')) return jsx(Navigation, { children: props.children }, key);
+    if (props['data-sidebar-toggle']) {
+      return jsx('button', { ...props, 'data-dshr-native-slot': 'left-sidebar-toggle' }, key);
+    }
+    if (classes.includes('wtg9ga_brand')) return jsx(SidebarBrand, { original: props, tag }, key);
+    if (classes.includes('wtg9ga_newSession')) return jsx(Row, { original: props, start: true }, key);
+    if (classes.includes('wtg9ga_panelRow')) {
+      const icon = React.Children.toArray(props.children)[0]?.props.children;
+      const id = icon?.props?.id;
+      return jsx(Row, { original: { ...props, 'data-dshr-panel': id } }, key);
+    }
+    return jsx(tag, props, key);
+  }
+
+  const clients = host.load({
+    sidebar: '192051acc3018a89ee3bc1f3817d7f492a89e5a98baa23e86bdd23c3a0fdaa05',
+    'plugin-manager': 'd61e67486dcbdcd5a26096f830a6a76844424cea2ac9b4cdd196ba038946339a',
+    'entry-customization': '0ddf7318f62d126d00f353900fb4d18f981def819848eb85758f383b52e5f194',
+  }, {
+    globals: { document },
+    services: {
+      'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
+    },
+    components: { useModalLayer: noop, isDarwinDesktop: () => process.platform === 'darwin',
+      Menu: PanelMoreMenu, focusWithoutRing: element => element?.focus(),
+    },
+  });
+  clients.get('plugin-manager').apply(ctx);
+  slots.register(schedulePanel.descriptor, schedulePanel.component);
+  clients.get('sidebar').apply(ctx);
+  clients.get('entry-customization').apply(ctx);
+
+  const sidebar = slots.get('sidebar');
+  const { hooks, ...actions } = sidebar.descriptor.inject();
+  const { renderFactorySlot } = createSlotRenderer(jsx, slots);
+  function PanelActions({ entry, owner }) {
+    const props = entry.descriptor.inject();
+    const { plugins } = React.useContext(canNavigate);
+    return jsx(entry.component, { ...props, ...owner, renderFactorySlot, t: locale.bind(entry.descriptor.locale),
+      usePluginNavigation: select => selectStore(props.hooks.pluginNavigation, present => select(present && plugins)) });
+  }
+  const renderSlot = (name, owner, options) => {
+    if (name === 'sidebar.session.action') return jsx(SessionAction, { children: options.children });
+    if (name !== panelActions) return null;
+    return slots.entriesOfSlot(name).map(entry => jsx(PanelActions, { entry, owner }, entry.descriptor.id));
+  };
+  const t = locale.bind(sidebar.descriptor.locale);
+  return function renderNavigation(snapshot) {
+    const navigation = snapshot.sidebarNavigation;
+    return navigation && jsx(canNavigate.Provider, { value: { ...navigation, selected: snapshot.selected }, children: jsx(sidebar.component, {
+      ...actions, t, collapsed: navigation.collapsed === true, drawer: false, width: navigation.width,
+      useRemoteAccess: () => !navigation.collapsed || navigation.start,
+      usePanels: select => select(hooks.panels.getSnapshot()),
+      ...bindClientHooks({ entryPins: hooks.entryPins, shortcuts: hooks.shortcuts }),
+      useEntryActions: select => select(hooks.entryActions.getSnapshot()),
+      usePanelInfo: select => select({ activePanelId: navigation.active }),
+      renderSlot, renderFactorySlot,
+    }) });
+  };
+}

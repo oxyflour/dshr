@@ -1,22 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export function mountJobs(ctx, sessionId, relay, lifetime) {
-  const controller = ctx.jobController;
-  const original = { list: controller.list, follow: controller.follow, kill: controller.kill };
-
+export function jobTransport(sessionId, relay, lifetime) {
   function remoteError(code, message, details) {
     return Object.assign(Error(message), { isDSHRemoteError: true, code, details });
-  }
-
-  function assertSession(request, invocation, operation) {
-    const access = invocation && ctx.remoteAccess.decide({
-      principal: invocation.peer.principal, action: 'job/' + operation, args: { request },
-      resources: [{ kind: 'session', id: sessionId }],
-    });
-    if (request?.sessionId !== sessionId || access?.kind === 'deny') {
-      throw remoteError('gateway/arguments-invalid', '当前窗口的会话已更改。');
-    }
   }
 
   function notFound(jobId) {
@@ -37,9 +24,11 @@ export function mountJobs(ctx, sessionId, relay, lifetime) {
     const stream = randomUUID();
     const list = operation === 'list';
     let opened = false;
+    let attempted = false;
     let emptySent = false;
     try {
       while (!signal.aborted) {
+        attempted = true;
         const result = await send(opened
           ? { operation: 'next', stream }
           : list ? { operation, stream } : { operation, stream, jobId: request.jobId, from: request.from }, signal)
@@ -77,26 +66,42 @@ export function mountJobs(ctx, sessionId, relay, lifetime) {
     } catch (error) {
       if (!signal.aborted) throw error;
     } finally {
-      if (!lifetime.aborted && opened) {
+      if (!lifetime.aborted && attempted) {
         await send({ operation: 'close', stream }, lifetime).catch(() => {});
       }
     }
   }
 
-  controller.list = function (request, signal) {
-    assertSession(request, this.ctx.invocation, 'list');
-    return stream('list', request, signal);
+  return {
+    list: (request, signal) => stream('list', request, signal),
+    follow: (request, signal) => stream('follow', request, signal),
+    async kill(request) {
+      const result = await send({ operation: 'kill', jobId: request.jobId }, lifetime);
+      if (!result || result.error === 'job/not-found') throw notFound(request.jobId);
+      if (result.error) throw remoteError('gateway/service-unavailable', '无法停止后台作业。');
+      return result;
+    },
   };
-  controller.follow = function (request, signal) {
-    assertSession(request, this.ctx.invocation, 'follow');
-    return stream('follow', request, signal);
-  };
-  controller.kill = async function (request) {
-    assertSession(request, this.ctx.invocation, 'kill');
-    const result = await send({ operation: 'kill', jobId: request.jobId }, lifetime);
-    if (!result || result.error === 'job/not-found') throw notFound(request.jobId);
-    if (result.error) throw remoteError('gateway/service-unavailable', '无法停止后台作业。');
-    return result;
-  };
+}
+
+export function mountJobs(ctx, sessionId, relay, lifetime) {
+  const controller = ctx.jobController;
+  const original = { list: controller.list, follow: controller.follow, kill: controller.kill };
+  const transport = jobTransport(sessionId, relay, lifetime);
+  for (const operation of ['list', 'follow', 'kill']) {
+    controller[operation] = function (request, signal) {
+      const invocation = this.ctx.invocation;
+      const access = invocation && ctx.remoteAccess.decide({
+        principal: invocation.peer.principal, action: 'job/' + operation, args: { request },
+        resources: [{ kind: 'session', id: sessionId }],
+      });
+      if (request?.sessionId !== sessionId || access?.kind === 'deny') {
+        const error = Object.assign(Error('当前窗口的会话已更改。'), { isDSHRemoteError: true, code: 'gateway/arguments-invalid' });
+        if (operation === 'kill') return Promise.reject(error);
+        throw error;
+      }
+      return transport[operation](request, signal);
+    };
+  }
   return () => Object.assign(controller, original);
 }

@@ -4,7 +4,7 @@ use gpui::{App, Context, Div, ListOffset, div, prelude::*, px};
 use rok_ui::prelude::ActiveTheme;
 
 use super::{
-    ApprovalPrompt, Conversation, NativeDraft, PlanStatus, SessionHistory, SessionModel,
+    ApprovalPrompt, Conversation, InitialSubmission, PlanStatus, SessionHistory, SessionModel,
     SessionPermission, TurnOutcome, TurnScope, TurnUpdate, TurnWorker, Value, composer_queue,
     composer_todos, session_plan, session_questions, session_transcript,
 };
@@ -92,7 +92,7 @@ struct SuspendedTurn {
     questions: Vec<session_questions::QuestionPanel>,
     todos: composer_todos::ComposerTodos,
     queue: composer_queue::ComposerQueue,
-    initial_draft: Option<NativeDraft>,
+    initial_draft: Option<InitialSubmission>,
     approval: Option<ApprovalPrompt>,
     turn_started: bool,
     status: Option<String>,
@@ -110,12 +110,6 @@ impl BackgroundTurn {
 
     pub(super) fn ready(&self) -> bool {
         !matches!(self.view, BackgroundView::LoadingHistory)
-    }
-
-    pub(super) fn question_clock_is_active(&self, id: &str) -> bool {
-        self.pending.questions.contains(id)
-            && matches!(&self.view, BackgroundView::Suspended(view)
-            if view.questions.iter().any(|panel| panel.clock_is_active(id)))
     }
 
     fn push(&mut self, update: TurnUpdate) {
@@ -344,6 +338,11 @@ impl Conversation {
         update: TurnUpdate,
         cx: &mut Context<Self>,
     ) {
+        if !self.closing && let TurnUpdate::Activity(event) = &update
+            && (self.background_turns.contains_key(scope) || self.is_turn_scope(scope))
+        {
+            self.react_workspace.observe_live_turn(event);
+        }
         if let Some(background) = self.background_turns.get_mut(scope) {
             match update {
                 TurnUpdate::Baseline(history) => {
@@ -373,7 +372,7 @@ impl Conversation {
                             }
                         }
                         if let Some(history) = history {
-                            view.queue.replace(history.queued_turns);
+                            view.queue.restore(history.queued_turns, history.queued_steps);
                             self.record_title(&scope.1, history.title);
                         }
                         let mut drafts: Vec<_> = view
@@ -381,6 +380,7 @@ impl Conversation {
                             .take()
                             .into_iter()
                             .filter(|_| unsubmitted)
+                            .map(|submission| submission.draft)
                             .collect();
                         drafts.extend(view.queue.take_unsubmitted());
                         self.restore_native_drafts_for(scope, drafts, cx);

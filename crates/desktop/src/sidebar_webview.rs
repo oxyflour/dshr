@@ -4,10 +4,9 @@ use std::{
 };
 
 use async_channel::Receiver;
-use gpui::{App, Bounds, Context, EventEmitter, Pixels, Rgba, Window, canvas, div, prelude::*};
+use gpui::{Bounds, Context, EventEmitter, Pixels, Window, canvas, div, prelude::*};
 use kurogane::BrowserBounds;
 use raw_window_handle::HasWindowHandle;
-use rok_ui::prelude::Theme;
 use serde_json::json;
 use url::Url;
 
@@ -117,7 +116,6 @@ pub(crate) struct SidebarWebView {
     page: Option<PluginsPage>,
     settings_revision: u64,
     settings_ready: bool,
-    settings_theme: Option<Theme>,
     closing: bool,
     selection: Option<PendingSelection>,
     resources: Vec<SidebarRequest>,
@@ -145,8 +143,6 @@ impl SidebarWebView {
             self.profile = Some(profile);
             self.data_home = Some(data_home.to_owned());
             self.host = Some(host);
-            cx.observe_global::<Theme>(|this, cx| this.sync_settings_theme(cx))
-                .detach();
             cx.spawn(async move |view, cx| {
                 while let Ok(event) = events.recv().await {
                     if view
@@ -211,7 +207,6 @@ impl SidebarWebView {
             .detach();
         }
         self.update_browser_visibility();
-        self.sync_settings_theme(cx);
         self.flush();
         cx.notify();
     }
@@ -346,60 +341,6 @@ impl SidebarWebView {
         self.visible
             && self.page == Some(PluginsPage::Settings)
             && self.settings_revision == revision
-    }
-
-    fn sync_settings_theme(&mut self, cx: &App) {
-        let Some(browser) = &self.browser else {
-            return;
-        };
-        if !self.loaded || !self.visible || self.page != Some(PluginsPage::Settings) {
-            return;
-        }
-        let theme = Theme::global(cx);
-        if self.settings_theme.as_ref() == Some(theme) {
-            return;
-        }
-        let colors = &theme.colors;
-        let tokens = json!({
-            "background": Rgba::from(colors.background),
-            "foreground": Rgba::from(colors.foreground),
-            "card": Rgba::from(colors.card),
-            "popover": Rgba::from(colors.popover),
-            "primary": Rgba::from(colors.primary),
-            "primary-foreground": Rgba::from(colors.primary_foreground),
-            "muted": Rgba::from(colors.muted),
-            "muted-foreground": Rgba::from(colors.muted_foreground),
-            "accent": Rgba::from(colors.accent),
-            "accent-foreground": Rgba::from(colors.accent_foreground),
-            "border": Rgba::from(colors.border),
-            "input": Rgba::from(colors.input),
-            "ring": Rgba::from(colors.ring),
-            "destructive": Rgba::from(colors.destructive_text),
-            "radius": format!("{}px", f32::from(theme.radius)),
-            "card-radius": format!("{}px", f32::from(theme.radius_extra_large())),
-            "font-size": format!("{}px", f32::from(theme.font_size)),
-            "scheme": if theme.mode.is_dark() { "dark" } else { "light" },
-        });
-        let stylesheet = json!(include_str!("../compat/settings.css"));
-        browser.browser().execute_javascript(
-            &format!(
-                "{{
-                    const root = document.documentElement;
-                    for (const [name, value] of Object.entries({tokens})) {{
-                        root.style.setProperty('--dshr-settings-' + name, value);
-                    }}
-                    if (!document.getElementById('dshr-settings-style')) {{
-                        const style = document.createElement('style');
-                        style.id = 'dshr-settings-style';
-                        style.textContent = {stylesheet};
-                        document.head.append(style);
-                    }}
-                }}"
-            ),
-            "",
-            0,
-        );
-        self.settings_theme = Some(theme.clone());
     }
 
     pub(crate) fn detach_session(&mut self) {
@@ -573,8 +514,6 @@ impl SidebarWebView {
                         .update(&mut app, |this, cx| match event {
                             PageEvent::Ready => {
                                 this.loaded = true;
-                                this.settings_theme = None;
-                                this.sync_settings_theme(cx);
                                 this.flush();
                                 cx.notify();
                             }

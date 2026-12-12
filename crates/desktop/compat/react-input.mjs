@@ -1,0 +1,485 @@
+import { bindClientHooks } from './react-state.mjs';
+import { createClientContext, createClientInstaller, Service } from './react-client-context.mjs';
+import { Console } from 'node:console';
+import * as React from 'react';
+import { flushSync } from '@gpuix/react';
+import { desktopBootEntries } from '../../../tools/dsh/desktop-plugin-graph.mjs';
+import { createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
+import { skillClientDigest } from './react-skill.mjs';
+
+const packages = {
+  'input-trigger': '72a40f4943f62446a77573290080210ff5e35a04a96fc6620edb91513a6e6a43',
+  commands: '549a82084b7a36213b79be253f9f673d613a81040aa63fe4183ef38e6c5cd758',
+  skill: skillClientDigest,
+  reference: '99bf7db5babf6a7ca517de59f13338afa2e4fac91be84d6f396e9a1f1317fee2',
+  'model-selection': '48ccaabb92a3b40ac88ad42b2e1695057381ee53047da7d7b9bd04045040a96e',
+  'permission-presets': '715f1458576d4ec5de2fd8c83528588fa7eff84bb63e452441f904bf29f1c349',
+  'agent-preset': '67ca64d9107f665e73d3c9c3b81909abf9fc2262b496e716e4c5f699a3e5a8fd',
+  'agent-team': 'e66d9609b6dd3f98a8b0d7c06b379b5b69885e4d96c8ff4020d909e465af9edb',
+};
+const inputSeats = {
+  'conversation.input.overlay': 'overlay',
+  'conversation.input.model': 'model',
+  'conversation.input.permission': 'permission',
+  'conversation.hero.agentPreset': 'agentPreset',
+  'conversation.session.header.actions': 'agentLabel',
+};
+const modelOptions = 'conversation.input.model.options';
+const overlay = 'shell.overlay';
+const teamDialogSeat = 'teamDialog';
+const log = new Console(process.stderr);
+
+function inputPopupFlow(node) {
+  if (!node?.children.length) return node;
+  const inFlow = node => {
+    const { position, fill, left, top, right, bottom, viewportMinWidth, ...style } = node.style ?? {};
+    return { ...node, style: { ...style, fullWidth: true } };
+  };
+  if (node.portal) return { ...inFlow(node), children: node.children.map(child =>
+    child.style?.position === 'fixed' ? inFlow(child) : child) };
+  return { ...node, children: node.children.map(inputPopupFlow) };
+}
+
+async function openHost(address, signal) {
+  const url = new URL(address);
+  if (url.protocol !== 'http:' || !['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)) {
+    throw new Error('Expected a loopback Desktop Host');
+  }
+  const start = await fetch(url, { redirect: 'manual', signal });
+  const next = new URL(start.headers.get('location'), url);
+  const cookie = start.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ');
+  if (!start.headers.has('location') || next.origin !== url.origin || !cookie) {
+    throw new Error('Desktop Host authentication failed');
+  }
+  await start.body?.cancel();
+  const page = await fetch(next, { headers: { cookie }, redirect: 'error', signal });
+  if (!page.ok) throw new Error('Desktop Client catalog unavailable');
+  const enabled = new Set(desktopBootEntries(await page.text()).map(({ id }) => id));
+  return {
+    enabled,
+    async call(method, args, cancellation) {
+      const response = await fetch(new URL('/api/' + method, url), {
+        method: 'POST', redirect: 'error',
+        signal: cancellation ? AbortSignal.any([signal, cancellation]) : signal,
+        headers: { cookie, origin: url.origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', method, rpcId: method, payload: { args } }),
+      });
+      if (!response.ok) throw new Error(method + ': HTTP ' + response.status);
+      return (await response.json()).result;
+    },
+  };
+}
+
+export function createInputClient(host) {
+  const { jsx, emit } = host;
+  const clients = host.load(packages, {
+    services: { '@deepseek-ai/cordis': { Service } },
+  });
+  function applyEdit(view, event, payload) {
+    const span = payload.span ?? payload.guard?.span;
+    if (!span || span.draftRev !== view.track?.revision || view.edited === span.draftRev) return false;
+    view.edited = span.draftRev;
+    emit(view, 'edit', {
+      revision: span.draftRev, start: span.start, end: span.end, event,
+      text: payload.text ?? payload.claim?.token,
+      reference: payload.reference,
+    });
+    return true;
+  }
+
+  function mount(view, remoteHost) {
+    if (view !== host.current) return;
+    const id = view.session;
+    const locale = createLocale({ english: true });
+    const slots = createSlots([...Object.keys(inputSeats), modelOptions, overlay]);
+    const byId = Object.create(null);
+    const sessionList = createSnapshotStore({ byId });
+    const retainInfo = createSnapshotStore({ retainedBy: { mainView: 1 } });
+    const developerTools = createSnapshotStore(false);
+    const codingToolsSettings = createSnapshotStore({});
+    const emptySettings = createSnapshotStore({});
+    const empty = { ok: true, value: [] };
+    const modelState = (next = view.controls?.model) => ({
+      next, lastUsed: view.controls?.modelUsed ? view.controls.model : null,
+    });
+    const teamState = () => typeof view.controls?.teamEnabled === 'boolean'
+      ? { enabled: view.controls.teamEnabled } : undefined;
+    const model = createSnapshotStore(modelState());
+    const team = createSnapshotStore(teamState());
+    const permission = createSnapshotStore(view.controls?.permission
+      ? { currentValue: view.controls.permission } : undefined);
+    const projections = { modelSelection: model, permissions: permission, agentTeam: team };
+    let defaultPreset;
+    const reflectAgentPreset = (preset = view.controls?.agentPreset ?? defaultPreset) => {
+      const blank = view.controls?.agentPresetLocked !== true;
+      if (byId[id]?.blank === blank && byId[id]?.projectionValues?.agentPreset === preset) return;
+      byId[id] = { id, blank, retainedBy: retainInfo.getSnapshot().retainedBy,
+        projectionValues: { agentPreset: preset } };
+      sessionList.set({ byId });
+    };
+    view.reflect = () => {
+      const next = modelState();
+      if (JSON.stringify(model.getSnapshot()) !== JSON.stringify(next)) model.set(next);
+      const mode = teamState();
+      if (team.getSnapshot()?.enabled !== mode?.enabled) team.set(mode);
+      const value = view.controls?.permission;
+      if (permission.getSnapshot()?.currentValue !== value) permission.set(value ? { currentValue: value } : undefined);
+      const codingTools = view.controls?.codingTools === true;
+      if (codingTools !== developerTools.getSnapshot()) {
+        codingToolsSettings.set({ value: { enabled: codingTools } });
+        developerTools.set(codingTools);
+      }
+      reflectAgentPreset();
+    };
+    const ctx = createClientContext({
+      bail(subject, event, payload) { return subject === this && applyEdit(view, event, payload); },
+      events: { dispatch: () => [] },
+      locale,
+      slots,
+      connection: { generation: createSnapshotStore({ id: view.serial }) },
+      configForms: {
+        describe: () => createSnapshotStore({ view: undefined }),
+        get: ns => ns === 'ui-settings' ? codingToolsSettings : emptySettings,
+        developerTools: { enabled: developerTools },
+      },
+      uiConversation: { userText: { register() {} } },
+      sidebarRight: {},
+      uiWorkspace: {},
+      conversation: { input: { for: () => ({
+        focus: () => emit(view, 'focusComposer'),
+        notify: (_level, text) => emit(view, 'notice', { text }),
+      }) } },
+    }, view);
+    view.publish = ctx.emit;
+    const session = {
+      sessionId: id, getSnapshot: () => ({ openState: 'open', blank: view.controls?.blank }),
+      projections: { faceOf: name => projections[name] },
+      async command(line) {
+        const preset = /^\/permission (read-only|workspace-write)$/.exec(line)?.[1];
+        if (!preset || view.controls?.locked || view !== host.current) {
+          return { ok: false, error: { code: 'session/permission-unavailable', message: '当前会话不支持此权限。' } };
+        }
+        const result = await call('commands/execute', { agentId: id, line, submittedAttachments: [] });
+        if (result.ok) {
+          permission.set({ currentValue: preset });
+          return { ok: true, value: { ...result.value, matched: true } };
+        }
+        emit(view, 'notice', { text: result.error.message });
+        return result;
+      },
+    };
+    const binding = { sessionId: id, ctx, session };
+    const assertSession = agentId => {
+      if (agentId !== id || view !== host.current) throw new Error('Desktop session changed');
+    };
+    ctx.sessions = {
+      scope: agentId => agentId === id && view === host.current ? ctx : undefined,
+      binding: agentId => agentId === id ? binding : undefined,
+      sessionOf: subject => subject === ctx ? session : undefined,
+      subagentAddress: () => undefined,
+      list: sessionList,
+      retainInfo: () => retainInfo,
+      using: async (agentId, { signal }, callback) => {
+        assertSession(agentId);
+        signal?.throwIfAborted();
+        return callback({ binding });
+      },
+    };
+    const invoke = (method, agentId, args, signal) => {
+      assertSession(agentId);
+      return remoteHost.call(method, { agentId, ...args }, signal);
+    };
+    const call = async (method, args) => {
+      try {
+        if (view !== host.current) throw new Error('Desktop session changed');
+        return await remoteHost.call(method, args);
+      } catch (error) {
+        return { ok: false, error: { code: 'gateway/service-unavailable', message: error.message } };
+      }
+    };
+    ctx.remote = {
+      $on: ctx.on,
+      $host: {},
+      session: {
+        modelCatalog: () => call('session/modelCatalog', {}),
+        async selectModel(request) {
+          assertSession(request.sessionId);
+          if (view.controls?.locked) return { ok: false, error: { code: 'session/writer-held', message: '会话正在运行。' } };
+          const result = await call('session/selectModel', { request });
+          if (result.ok) model.set(modelState(result.value.selected));
+          return result;
+        },
+      },
+      agentTeams: {
+        async setEnabled(agentId, enabled) {
+          assertSession(agentId);
+          if (view.controls?.locked || !team.getSnapshot()) {
+            return { ok: false, error: { message: '当前会话无法更改团队协作。' } };
+          }
+          const result = await call('agentTeams/setEnabled', { agentId, enabled });
+          if (result.ok && view === host.current && team.getSnapshot()) team.set({ enabled });
+          return result;
+        },
+      },
+      permissionPresets: {
+        async catalog() {
+          const result = await call('permissionPresets/catalog', {});
+          // The Rust runner advertises the presets it can commit.
+          if (result.ok) result.value.options = result.value.options.filter(({ value }) => value === 'read-only' || value === 'workspace-write');
+          return result;
+        },
+      },
+      agentPresets: {
+        async list() {
+          const result = await call('agentPresets/list', {});
+          if (result.ok && view === host.current) {
+            const valid = result.value.presets.filter(item => item.broken === undefined);
+            defaultPreset = valid.find(item => item.isDefault)?.id ?? valid[0]?.id;
+            reflectAgentPreset();
+          }
+          return result;
+        },
+        async select(agentId, agentPreset) {
+          if (agentId !== id || view !== host.current || !view.controls?.agentPresetEditable) {
+            return { ok: false, error: { code: 'agent-preset/locked', details: {}, message: '当前会话不可切换模式。' } };
+          }
+          const result = await call('agentPresets/select', { agentId, agentPreset });
+          if (!result.ok) return { ok: false, error: { details: {}, ...result.error } };
+          if (view === host.current) {
+            reflectAgentPreset(result.value);
+            view.publish('agent-preset/selected', agentId);
+          }
+          return result;
+        },
+      },
+      skills: {
+        list(request, signal) {
+          assertSession(request.sessionId);
+          return remoteHost.call('skills/list', { request }, signal);
+        },
+      },
+      commands: {
+        list: agentId => invoke('commands/list', agentId),
+        async execute(agentId, line, submittedAttachments) {
+          assertSession(agentId);
+          const request = ++view.request;
+          const allowed = await new Promise(resolve => {
+            view.commandsPending.set(request, resolve);
+            emit(view, 'run', { revision: view.edited, request, line });
+          });
+          if (!allowed) throw new Error('The command draft changed before selection');
+          // The native export handler owns the Save dialog and records the same Host command.
+          if (line === '/export') return { ok: true, value: { result: { kind: 'success' } } };
+          return invoke('commands/execute', agentId, { line, submittedAttachments });
+        },
+      },
+      fileReferences: {
+        list: (agentId, query, signal) => view.files
+          ? invoke('fileReferences/list', agentId, { query }, signal) : Promise.resolve(empty),
+      },
+      sessionReferenceResolver: {
+        async candidates(agentId, query, signal) {
+          if (!view.sessions) return empty;
+          const result = await invoke('sessionReferenceResolver/candidates', agentId, { query }, signal);
+          for (const item of result.value ?? []) {
+            if (view.children.includes(item.sessionId)) byId[item.sessionId] = { parentId: id, origin: 'subagent' };
+          }
+          return result;
+        },
+      },
+    };
+    const install = createClientInstaller(ctx, clients, remoteHost.enabled);
+    if (install('input-trigger')) {
+      if (install('commands', !!view.commands)) {
+        ctx.get('commandUi').register({
+          name: 'file', label: () => '添加文件', available: () => true,
+          ui: { kind: 'action', run: () => emit(view, 'file', { revision: view.edited }) },
+        });
+      }
+      install('skill', !!view.skills);
+      install('reference', !!view.references);
+    }
+    view.commands = ctx.get('commandUi');
+    ctx.commandUi ??= { decorate() {}, dismiss() {}, register: () => () => {} };
+    install('model-selection', !!view.models);
+    install('permission-presets', !!view.permissions);
+    view.reflect();
+    install('agent-preset', !!view.agentPreset);
+    install('agent-team', !!view.models);
+    view.controller = ctx.get('inputTriggers')?.sessionOf(ctx);
+    view.commandPopup = view.commands?.popupFor(ctx);
+    view.ready = true;
+    const projection = name => React.useSyncExternalStore(projections[name].subscribe, projections[name].getSnapshot);
+    const useStore = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
+    const sessionHooks = bindClientHooks({ sessions: sessionList, sessionRetainInfo: retainInfo, developerTools });
+    const teamToggle = slots.get(modelOptions, 'agent-team');
+    const teamForm = slots.get(overlay, 'agent-team.disable');
+    const teamToggleProps = teamToggle?.descriptor.inject(id);
+    const teamFormProps = teamForm?.descriptor.inject();
+    if (teamFormProps) view.cancelTeamDisable = () => teamFormProps.cancelDisable(id);
+    const renderModelOptions = (name, owner, options) => {
+      if (name !== modelOptions || !teamToggle) return options?.fallback ?? null;
+      return jsx(teamToggle.component, {
+        ...owner, ...teamToggleProps, sessionId: id,
+        t: locale.bind(teamToggle.descriptor.locale), useProjection: projection,
+        useSession: select => select({ subagent: null }),
+        ...sessionHooks,
+      });
+    };
+    const agentSeats = new Map(slots.entries.filter(({ descriptor }) =>
+      descriptor.name === 'conversation.hero.agentPreset' || descriptor.id === 'agent-preset')
+      .map(({ descriptor }) => [descriptor, descriptor.inject(id)]));
+    const render = () => jsx('div', {
+      children: slots.entries.filter(({ descriptor }) => Object.hasOwn(inputSeats, descriptor.name)).map(({ descriptor, component }) => {
+        const seat = inputSeats[descriptor.name];
+        if (agentSeats.has(descriptor)) {
+          const locked = view.controls?.agentPresetLocked === true;
+          if ((seat === 'agentPreset' && locked) || (seat === 'agentLabel' && !locked)) return null;
+          const injected = agentSeats.get(descriptor);
+          const hooks = injected.hooks;
+          const useAgentPresetSeat = hooks.agentPresetSeat && (select => useStore(hooks.agentPresetSeat, state =>
+            select({ ...state, busy: state.busy || !view.controls?.agentPresetEditable })));
+          return jsx('div', { 'data-dshr-seat': seat, children: jsx(component, {
+            ...injected, sessionId: id, t: locale.bind(descriptor.locale),
+            ...bindClientHooks(hooks), ...sessionHooks, useAgentPresetSeat,
+          }) }, seat);
+        }
+        const injected = descriptor.inject(id);
+        return jsx('div', {
+          'data-dshr-seat': seat,
+          children: React.createElement(component, {
+            ...injected, t: locale.bind(descriptor.locale), locked: view.controls?.locked ?? false,
+            renderSlot: renderModelOptions,
+            useProjection: projection,
+            ...bindClientHooks(injected.hooks),
+          }),
+        }, descriptor.id ?? descriptor.name);
+      }).concat(teamForm ? jsx('div', { 'data-dshr-seat': teamDialogSeat, children: jsx(teamForm.component, {
+        ...teamFormProps, t: locale.bind(teamForm.descriptor.locale),
+        ...bindClientHooks(teamFormProps.hooks),
+      }) }, teamDialogSeat) : []),
+    });
+    host.mount(view, render());
+    view.render = () => view.root.render(render());
+    if (view.track) track(view, view.track);
+    view.emitTree();
+  }
+
+  function track(view, message) {
+    view.track = message;
+    view.children = message.children;
+    if (!view.controller) return;
+    flushSync(() => view.controller.track(message.draft, message.caret,
+      { tier: message.frozen ? 'frozen' : 'plain' }, message.revision));
+    view.emitTree();
+  }
+
+  function show(message) {
+    const view = host.open(message, {
+      children: [], tree: null, request: 0, commandsPending: new Map(),
+      emit(tree) { this.tree = tree; this.emitTree(); },
+      emitTree() {
+        const open = this.controller?.menu.getSnapshot().open === true;
+        const seats = { overlay: [], model: [], permission: [], agentPreset: [], agentLabel: [], teamDialog: [] };
+        const visit = node => {
+          if (!node) return;
+          if (node.seat === 'agentPreset' || node.seat === 'agentLabel') seats[node.seat].push(node);
+          else if (Object.hasOwn(seats, node.seat)) seats[node.seat].push(...node.children);
+          else for (const child of node.children) visit(child);
+        };
+        visit(this.tree);
+        const popup = this.commandPopup?.state.getSnapshot().open === true;
+        emit(this, 'frame', {
+          tree: open || popup ? { id: 0, children: seats.overlay, events: [] } : null,
+          model: inputPopupFlow(seats.model[0]) ?? null, permission: inputPopupFlow(seats.permission[0]) ?? null,
+          agentPreset: inputPopupFlow(seats.agentPreset[0]) ?? null, agentLabel: seats.agentLabel[0] ?? null,
+          teamDialog: seats.teamDialog[0] ?? null,
+          open, popup, revision: this.track?.revision ?? 0,
+        });
+      },
+    });
+    view.disposers.push(() => {
+      for (const resolve of view.commandsPending.values()) resolve(false);
+      view.commandsPending.clear();
+    });
+    openHost(view.url, view.abort.signal)
+      .then(remoteHost => mount(view, remoteHost))
+      .catch(error => emit(view, 'error', {
+        text: error.cause?.code ? error.message + ' (' + error.cause.code + ')' : error.message,
+      }));
+  }
+
+  function receive(message) {
+    if (message.kind === 'show') return show(message);
+    if (message.kind === 'hide') return host.close();
+    const view = host.current;
+    if (!view || message.serial !== view.serial) return;
+    if (message.kind === 'run') {
+      const resolve = view.commandsPending.get(message.request);
+      view.commandsPending.delete(message.request);
+      return resolve?.(message.allowed);
+    }
+    if (message.kind === 'track') return track(view, message);
+    if (message.kind === 'controls') {
+      const locked = view.controls?.locked !== message.controls.locked;
+      const agentStatus = view.controls?.agentPresetLocked !== message.controls.agentPresetLocked
+        || view.controls?.agentPresetEditable !== message.controls.agentPresetEditable;
+      view.controls = message.controls;
+      flushSync(() => {
+        view.reflect?.();
+        if (locked || agentStatus) {
+          if (view.controls.locked) {
+            view.cancelTeamDisable?.();
+            host.dispatch(view, { kind: 'outside', serial: view.serial });
+            view.commandPopup?.dismiss();
+          }
+          view.render?.();
+        }
+      });
+      return;
+    }
+    if (message.kind === 'catalogChanged') {
+      view.publish?.('settings/document-updated');
+      view.publish?.('settings/document-updated', 'agent-preset-registry');
+      view.publish?.('permission-presets/catalog-changed');
+      view.publish?.('plugin-manager/changed');
+      return;
+    }
+    if (message.kind === 'outside') return flushSync(() => {
+      host.dispatch(view, { kind: 'outside', serial: view.serial });
+      view.commandPopup?.dismiss({ focusComposer: false });
+    });
+    if (message.kind === 'seat') {
+      if (!view.ready || !view.nodes.has(message.id)) return;
+      return flushSync(() => host.dispatch(view, message));
+    }
+    if (!view.ready || message.revision !== view.track?.revision || view.edited === message.revision) return;
+    if (message.kind === 'toggleCommands') {
+      const { draft, caret, revision } = view.track;
+      flushSync(() => {
+        view.commandPopup?.dismiss({ focusComposer: false });
+        view.controller?.toggleSource('command', {
+          trigger: '/', query: '', quoted: false,
+          position: draft.slice(0, caret).trim() === '' ? 'leading' : 'inline',
+          span: { start: caret, end: caret, draftRev: revision },
+        });
+      });
+      view.emitTree();
+      return;
+    }
+    if (message.kind === 'key') {
+      let result;
+      flushSync(() => {
+        const menu = view.controller?.menu.getSnapshot();
+        result = message.key === 'enter' && menu?.open && menu.groups.some(group => group.status === 'pending')
+          ? 'consumed'
+          : view.controller?.arbitrate(message.key, false) ?? 'pass';
+      });
+      emit(view, 'key', { revision: message.revision, result, request: message.request });
+    } else if (message.kind === 'pointer') {
+      if (!view.nodes.get(message.id)?.events.includes(message.event)) return;
+      flushSync(() => host.dispatch(view, message));
+    }
+  }
+  return { receive };
+}

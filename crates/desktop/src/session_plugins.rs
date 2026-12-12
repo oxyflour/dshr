@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use dshr_agent_core::Cancellation;
-use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px, rgb, svg};
+use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button};
 use tempfile::TempDir;
 use tokio::sync::watch;
@@ -53,6 +53,12 @@ impl SessionResourceTarget {
         });
     }
 
+    pub(super) fn file_menu(&self, file: FilePreview, position: gpui::Point<gpui::Pixels>, cx: &mut App) {
+        let _ = self.view.update(cx, |this, cx| {
+            this.show_transcript_file_menu(&self.scope, file, Some(position), cx)
+        });
+    }
+
     pub(super) fn open_subagent(&self, id: &str, cx: &mut App) {
         let _ = self.view.update(cx, |this, cx| {
             this.open_subagent_sidebar(&self.scope, id, cx)
@@ -77,19 +83,29 @@ impl SessionResourceTarget {
         });
     }
 
-    pub(super) fn review(&self, seq: u64, turn: u64, cx: &mut App) {
-        let _ = self.view.update(cx, |this, cx| {
-            this.open_workspace_sidebar(
-                &self.scope,
-                SidebarItem::Review { seq, turn },
-                PluginsPage::Session,
-                cx,
-            )
-        });
-    }
 }
 
 impl Conversation {
+    pub(super) fn open_hosted_desktop_settings(&mut self, cx: &mut Context<Self>) {
+        if self.embedded_plugin_page == Some(PluginsPage::Settings) {
+            return;
+        }
+        self.open_plugins(PluginsPage::Settings, cx);
+        if self.embedded_plugin_page == Some(PluginsPage::Settings)
+            && let Some(window) = self.main_window
+        {
+            let focus = self.settings_focus.clone();
+            let _ = window.update(cx, |_, window, _| {
+                window.on_next_frame(move |window, _| window.focus(&focus));
+            });
+        }
+    }
+
+    pub(super) fn close_hosted_desktop_settings(&mut self, cx: &mut Context<Self>) -> bool {
+        self.dismiss_plugin_panel(cx);
+        self.request_sidebar_settings_focus()
+    }
+
     pub(super) fn open_workspace_sidebar(
         &mut self,
         scope: &TurnScope,
@@ -102,10 +118,12 @@ impl Conversation {
         }
         let opened = match item {
             SidebarItem::File(_) => self.open_embedded_sidebar(SidebarTab::Files, cx),
-            SidebarItem::Review { .. } | SidebarItem::Subagent { .. } => {
+            SidebarItem::Subagent { open_in_conversation: true, .. } => {
+                self.show_session_panel(Some(PluginsPage::Session), SidebarTab::Current, cx)
+            }
+            SidebarItem::Review { .. } | SidebarItem::Subagent { .. } | SidebarItem::ScheduleTask { .. } => {
                 self.open_embedded_sidebar(SidebarTab::Current, cx)
             }
-            _ => self.show_session_panel(Some(PluginsPage::Session), SidebarTab::Current, cx),
         };
         if opened {
             self.embedded_sidebar.update(cx, |view, cx| {
@@ -234,46 +252,6 @@ impl Conversation {
         cx.notify();
     }
 
-    pub(super) fn embedded_sidebar_trigger(&self, cx: &Context<Self>) -> Option<Button> {
-        let (workspace, id) = self.selected_scope()?;
-        if self.embedded_sidebar_tab.is_some()
-            || self.workspace_state.flags(&id).archived
-            || (!self.turn_started
-                && !self
-                    .sessions
-                    .iter()
-                    .any(|entry| entry.id == id && entry.workspace == workspace))
-        {
-            return None;
-        }
-        let theme = cx.theme();
-        let icon_color = if theme.mode.is_dark() {
-            rgb(0xcfd3d6).into()
-        } else {
-            theme.colors.muted_foreground
-        };
-        Some(
-            Button::new("expand-right-sidebar")
-                .ghost()
-                .small()
-                .w(px(28.))
-                .h(px(28.))
-                .p_0()
-                .rounded(px(8.))
-                .tooltip("打开侧边栏")
-                .disabled(!self.can_open_session_plugins())
-                .child(
-                    svg()
-                        .path("dsh/sidebar-right.svg")
-                        .size(px(15.))
-                        .text_color(icon_color),
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.open_embedded_sidebar(SidebarTab::Current, cx);
-                })),
-        )
-    }
-
     pub(super) fn update_embedded_sidebar_chrome(
         &mut self,
         chrome: SidebarChrome,
@@ -343,7 +321,6 @@ impl Conversation {
         if self.embedded_plugin_page != Some(PluginsPage::Settings) {
             return None;
         }
-        let colors = &cx.theme().colors;
         let overlay = div().id("desktop-settings-overlay");
         Some(
             rok_ui::components::interaction::trap_focus(overlay, &self.settings_focus)
@@ -351,35 +328,23 @@ impl Conversation {
                 .absolute()
                 .inset_0()
                 .occlude()
-                .flex()
-                .items_center()
-                .justify_center()
-                .p_6()
-                .bg(colors.overlay)
                 .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                     if event.keystroke.key == "escape" {
                         cx.stop_propagation();
-                        this.dismiss_plugin_panel(cx);
-                        window.focus(this.composer.read(cx).focus_handle_ref());
+                        if !this.close_hosted_desktop_settings(cx) {
+                            window.focus(this.composer.read(cx).focus_handle_ref());
+                        }
                     }
                 }))
                 .on_mouse_down(
                     gpui::MouseButton::Left,
                     cx.listener(|this, _, window, cx| {
-                        this.dismiss_plugin_panel(cx);
-                        window.focus(this.composer.read(cx).focus_handle_ref());
+                        if !this.close_hosted_desktop_settings(cx) {
+                            window.focus(this.composer.read(cx).focus_handle_ref());
+                        }
                     }),
                 )
-                .child(
-                    div()
-                        .id("desktop-settings-panel")
-                        .size_full()
-                        .max_w(px(880.))
-                        .max_h(px(720.))
-                        .bg(colors.popover)
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(self.embedded_sidebar.clone()),
-                ),
+                .child(self.embedded_sidebar.clone()),
         )
     }
 
@@ -455,6 +420,7 @@ impl Conversation {
             }
         };
         let changes = host.preset_catalog_changes();
+        self.desktop_host_ready.send_replace(None);
         self.desktop_host = Some(host);
         cx.spawn(async move |view, cx| {
             while changes.recv().await.is_ok() {
@@ -473,6 +439,10 @@ impl Conversation {
         cx.spawn(async move |view, cx| {
             while let Ok(event) = updates.recv().await {
                 let continued = view.update(cx, |this, cx| match event {
+                    HostEvent::Ready { url, files } => {
+                        this.desktop_host_ready.send_replace(Some(ReadyPluginHost { url, _files: files }));
+                        true
+                    }
                     HostEvent::Schedule {
                         session_id,
                         request,
@@ -487,7 +457,13 @@ impl Conversation {
                         }
                         true
                     }
+                    HostEvent::ScheduleChanged => {
+                        this.schedule_revision += 1;
+                        cx.notify();
+                        true
+                    }
                     HostEvent::Closed(result) => {
+                        this.desktop_host_ready.send_replace(None);
                         if let Err(error) = result {
                             this.status = Some(error.to_string());
                             cx.notify();
@@ -503,6 +479,13 @@ impl Conversation {
         })
         .detach();
         true
+    }
+
+    pub(super) fn desktop_host_connection(&mut self, cx: &mut Context<Self>)
+        -> Option<(watch::Receiver<Option<ReadyPluginHost>>, Cancellation)>
+    {
+        if !self.ensure_desktop_host(cx) { return None; }
+        Some((self.desktop_host_ready.subscribe(), self.desktop_host.as_ref()?.cancellation()))
     }
 
     fn ensure_session_host(&mut self, cx: &mut Context<Self>) -> bool {
@@ -756,10 +739,6 @@ impl Conversation {
         let turn = self.turn_completion.take();
         let mut background = self.child_turns.shutdown();
         background.extend(self.cancel_background_turns());
-        let import = self.import_job.take();
-        if let Some(job) = &import {
-            job.cancel.cancel();
-        }
         if let Some(signal) = &self.cancellation {
             if let Some(input) = &self.active_input {
                 input.goal_activation().clear();
@@ -769,7 +748,6 @@ impl Conversation {
         if self.closing_hosts.is_empty()
             && turn.is_none()
             && background.is_empty()
-            && import.is_none()
         {
             return true;
         }
@@ -782,9 +760,6 @@ impl Conversation {
             }
             for work in background {
                 let _ = work.recv().await;
-            }
-            if let Some(job) = import {
-                let _ = job.completion.recv().await;
             }
             for host in hosts {
                 let _ = host.recv().await;
@@ -866,7 +841,7 @@ impl Conversation {
                 cx.notify();
                 return false;
             }
-            HostEvent::Schedule { .. } | HostEvent::ScheduleActive(_) => (),
+            HostEvent::Schedule { .. } | HostEvent::ScheduleActive(_) | HostEvent::ScheduleChanged => (),
         }
         cx.notify();
         true

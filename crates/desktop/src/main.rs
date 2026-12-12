@@ -38,23 +38,18 @@ use gpui::{
 use rok_ui::prelude::{ActiveTheme, AppRoot, Assets, Button, InputEvent, InputState, Textarea};
 
 struct DesktopAssets;
+const HOSTED_ICON_ASSET_PREFIX: &str = "dsh/input-icon/";
 
 impl gpui::AssetSource for DesktopAssets {
     fn load(&self, path: &str) -> gpui::Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        if path == "dsh/sidebar-right.svg" {
-            return Ok(Some(std::borrow::Cow::Borrowed(include_bytes!(
-                "../assets/dsh/sidebar-right.svg"
-            ))));
+        if let Some(svg) = path.strip_prefix(HOSTED_ICON_ASSET_PREFIX) {
+            return Ok(Some(std::borrow::Cow::Owned(svg.as_bytes().to_vec())));
         }
         Assets.load(path)
     }
 
     fn list(&self, path: &str) -> gpui::Result<Vec<SharedString>> {
-        let mut assets = Assets.list(path)?;
-        if "dsh/sidebar-right.svg".starts_with(path) {
-            assets.push("dsh/sidebar-right.svg".into());
-        }
-        Ok(assets)
+        Assets.list(path)
     }
 }
 

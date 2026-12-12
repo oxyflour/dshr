@@ -1,0 +1,2101 @@
+use std::{
+    cell::Cell,
+    collections::HashMap,
+    fs,
+    io::{self, BufRead, BufReader, Write},
+    process::Stdio,
+    rc::Rc,
+    thread,
+    time::Duration,
+};
+
+use async_channel::{Receiver, Sender};
+use gpui::{
+    AlignSelf, Animation, AnimationExt, AnyElement, App, Bounds, Context, Corner, CursorStyle,
+    DispatchPhase, Div, Entity, EntityInputHandler, FocusHandle, FontWeight, ImageSource, KeyBinding,
+    KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit,
+    Pixels, Point, ScrollHandle, Size, TextRun, Transformation, Window, anchored, canvas, deferred,
+    div, img, point, prelude::*, px, radians, relative, rgba, size, svg,
+};
+use rok_ui::prelude::{ActiveTheme, Input, InputState, Textarea, Tooltip};
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+
+use super::{Conversation, markdown_view::{FenceBody, FenceBodyKind, Markdown}, message_quotes::SelectionSurface, session_plugins::SessionResourceTarget};
+use crate::compatibility_host::{desktop_installation, desktop_node};
+
+#[cfg(test)]
+#[path = "react_host_parity.rs"]
+mod parity;
+
+#[path = "react_svg.rs"]
+mod react_svg;
+use react_svg::{HostedSvg, SvgSway};
+
+const WORKER: &str = include_str!("../compat/react-approval.bundle.cjs");
+
+#[derive(Default)]
+struct HostedKeyboardFocus(bool);
+impl gpui::Global for HostedKeyboardFocus {}
+
+pub(super) fn install_hosted_keyboard_focus(cx: &mut App) {
+    if cx.try_global::<HostedKeyboardFocus>().is_none() {
+        cx.set_global(HostedKeyboardFocus::default());
+        // GPUI can consume Tab as a focus action before capture_key_down sees it.
+        cx.intercept_keystrokes(|_, window, cx| set_hosted_keyboard_focus(true, window, cx)).detach();
+    }
+}
+
+pub(super) fn set_hosted_keyboard_focus(keyboard: bool, window: &mut Window, cx: &mut App) {
+    if cx.global::<HostedKeyboardFocus>().0 != keyboard {
+        cx.global_mut::<HostedKeyboardFocus>().0 = keyboard;
+        window.refresh();
+    }
+}
+
+pub(super) fn request_reply(serial: u64, request: u64, result: Value) -> Value {
+    json!({"kind":"reply", "serial":serial, "request":request, "result":result})
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct RequestReceipt {
+    serial: u64,
+    request: u64,
+}
+
+impl RequestReceipt {
+    pub(super) fn new(serial: u64, request: u64) -> Self {
+        Self { serial, request }
+    }
+
+    pub(super) fn matches(self, serial: u64) -> bool {
+        self.serial == serial
+    }
+
+    pub(super) fn message(self, result: Value) -> Value {
+        request_reply(self.serial, self.request, result)
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct Node {
+    pub(super) id: u32,
+    #[serde(default)]
+    pub(super) style: Style,
+    pub(super) text: Option<String>,
+    pub(super) markdown: Option<String>,
+    #[serde(default, rename = "markdownStreaming")]
+    markdown_streaming: bool,
+    #[serde(default, rename = "markdownCompact")]
+    markdown_compact: bool,
+    #[serde(rename = "fenceBody")]
+    pub(super) fence_body: Option<FenceBodyKind>,
+    #[serde(default, rename = "previewBody")]
+    pub(super) preview_body: bool,
+    #[serde(default, rename = "previewWrap")]
+    preview_wrap: bool,
+    #[serde(rename = "previewLine")]
+    pub(super) preview_line: Option<u64>,
+    #[serde(default, rename = "zoomFrame")]
+    zoom_frame: bool,
+    #[serde(default, rename = "zoomScroll")]
+    pub(super) zoom_scroll: bool,
+    #[serde(default)]
+    pub(super) measure: bool,
+    #[serde(default, rename = "pointerTarget")]
+    pointer_target: bool,
+    pub(super) image: Option<NodeImage>,
+    #[serde(rename = "rowDrag")]
+    pub(super) row_drag: Option<RowDragNode>,
+    pub(super) seat: Option<String>,
+    #[serde(rename = "nativeSlot")]
+    pub(super) native_slot: Option<String>,
+    pub(super) placeholder: Option<String>,
+    #[serde(default, rename = "inlineFlow")]
+    inline_flow: bool,
+    #[serde(default, rename = "inlineRun")]
+    inline_run: bool,
+    title: Option<String>,
+    #[serde(rename = "domRole")]
+    pub(super) dom_role: Option<String>,
+    #[cfg(test)]
+    pub(super) label: Option<String>,
+    svg: Option<HostedSvg>,
+    role: Option<Role>,
+    #[serde(default)]
+    pub(super) disabled: bool,
+    #[serde(default)]
+    pub(super) selected: bool,
+    pub(super) children: Vec<Node>,
+    pub(super) events: Vec<String>,
+    #[serde(default, rename = "pointerEvents")]
+    pointer_events: Vec<String>,
+    pub(super) input: Option<NodeInput>,
+    #[serde(default)]
+    pub(super) portal: bool,
+    #[serde(default, rename = "anchoredMenu")]
+    pub(super) anchored_menu: bool,
+}
+
+#[derive(Deserialize)]
+pub(super) struct NodeImage {
+    pub(super) source: String,
+    fit: String,
+    #[serde(default)]
+    pub(super) drag: bool,
+}
+
+#[derive(Deserialize)]
+pub(super) struct RowDragNode {
+    pub(super) kind: RowDragKind,
+    pub(super) source: bool,
+    pub(super) target: bool,
+}
+
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum RowDragKind { Workspace, Session, Group }
+
+pub(super) struct HostedRowDrag {
+    pub(super) serial: u64,
+    pub(super) id: u32,
+}
+
+struct RowDragPreview(String);
+
+impl gpui::Render for RowDragPreview {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = &cx.theme().colors;
+        div().max_w(px(232.)).overflow_hidden().whitespace_nowrap().rounded_md().border_1()
+            .border_color(colors.border).bg(colors.background).text_color(colors.foreground)
+            .px_2().py_1().text_sm().child(self.0.clone())
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct NodeInput {
+    pub(super) value: String,
+    pub(super) placeholder: String,
+    #[serde(default, rename = "autoFocus")]
+    pub(super) auto_focus: bool,
+    #[serde(default)]
+    pub(super) multiline: bool,
+    #[serde(default, rename = "editRevision")]
+    edit_revision: u64,
+}
+
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Role {
+    Focus,
+    Details,
+    Button,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Style {
+    opacity_pulse: Option<OpacityPulse>,
+    opacity: Option<f32>,
+    hover_group: Option<String>,
+    group_opacity: Option<GroupOpacity>,
+    focus_opacity: Option<f32>,
+    svg_sway: Option<SvgSway>,
+    pub(super) anchor_name: Option<String>,
+    pub(super) position_anchor: Option<String>,
+    #[serde(default)]
+    pub(super) position_right: bool,
+    #[serde(default)]
+    pub(super) position_above: bool,
+    flex_direction: Option<String>,
+    grid_columns: Option<u16>,
+    align_items: Option<String>,
+    align_self: Option<String>,
+    justify_content: Option<String>,
+    flex_wrap: Option<String>,
+    #[serde(default)]
+    full_width: bool,
+    #[serde(default)]
+    pub(super) scroll: bool,
+    #[serde(default)]
+    pub(super) horizontal_scroll: bool,
+    #[serde(default)]
+    native_horizontal_scroll: bool,
+    #[serde(default)]
+    clip: bool,
+    position: Option<String>,
+    #[serde(default)]
+    fill: bool,
+    top: Option<f32>,
+    right: Option<f32>,
+    bottom: Option<f32>,
+    left: Option<f32>,
+    left_fraction: Option<f32>,
+    #[serde(default)]
+    center_y: bool,
+    #[serde(default)]
+    translate_half_height: bool,
+    z_index: Option<i32>,
+    #[serde(default)]
+    monospace: bool,
+    padding: Option<Vec<f32>>,
+    padding_top: Option<f32>,
+    padding_bottom: Option<f32>,
+    margin: Option<Vec<f32>>,
+    margin_top: Option<f32>,
+    margin_right: Option<f32>,
+    margin_bottom: Option<f32>,
+    gap: Option<f32>,
+    column_gap: Option<f32>,
+    radius: Option<f32>,
+    corners: Option<[Option<f32>; 4]>,
+    height: Option<f32>,
+    height_fraction: Option<f32>,
+    min_height: Option<f32>,
+    min_height_fraction: Option<f32>,
+    max_height: Option<f32>,
+    max_width_fraction: Option<f32>,
+    width: Option<f32>,
+    viewport_inset_x: Option<f32>,
+    viewport_inset_y: Option<f32>,
+    min_width: Option<f32>,
+    width_fraction: Option<f32>,
+    max_width: Option<f32>,
+    #[serde(default)]
+    margin_left_auto: bool,
+    #[serde(default)]
+    flex_grow: bool,
+    #[serde(default)]
+    flex_none: bool,
+    #[serde(default)]
+    text_right: bool,
+    #[serde(default)]
+    no_wrap: bool,
+    #[serde(default)]
+    flatten_text: bool,
+    #[serde(default)]
+    rotate_icon: bool,
+    line_clamp: Option<usize>,
+    font_size: Option<f32>,
+    line_height: Option<f32>,
+    line_height_scale: Option<f32>,
+    font_weight: Option<f32>,
+    pub(super) color: Option<u32>,
+    pub(super) background_color: Option<u32>,
+    border_color: Option<u32>,
+    bottom_border_width: Option<f32>,
+    bottom_border_color: Option<u32>,
+    hover_color: Option<u32>,
+    hover_text_color: Option<u32>,
+    highlight_color: Option<u32>,
+    border_width: Option<f32>,
+    focus_color: Option<u32>,
+}
+
+#[derive(Deserialize)]
+struct GroupOpacity {
+    group: String,
+    value: f32,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct OpacityPulse {
+    start: f32,
+    middle: f32,
+    seconds: f32,
+}
+
+#[derive(IntoElement)]
+struct HostedIcon {
+    id: u32,
+    source: HostedSvg,
+    sway: Option<SvgSway>,
+    height: Pixels,
+    rotate: bool,
+}
+
+impl RenderOnce for HostedIcon {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        let icon = svg()
+            .path(self.source.asset)
+            .size_full()
+            .text_color(window.text_style().color);
+        if let Some(motion) = self.source.motion {
+            let sway = self.sway;
+            let height = self.height;
+            return icon.with_animation(("host-svg-path", self.id), Animation::new(motion.duration).repeat(),
+                move |icon, progress| {
+                    let icon = icon.path(motion.frame(progress));
+                    match &sway {
+                        Some(sway) => icon.with_transformation(sway.transform(progress, height)),
+                        None => icon,
+                    }
+                }).into_any_element();
+        }
+        let icon = if self.rotate {
+            icon.with_transformation(Transformation::rotate(radians(std::f32::consts::PI)))
+        } else {
+            icon
+        };
+        icon.into_any_element()
+    }
+}
+
+impl Node {
+    pub(super) fn sized_container(&self, layer: Div, fallback_width: f32) -> Div {
+        match (self.style.min_width, self.style.max_width) {
+            (Some(min), Some(max)) => layer.min_w(px(min)).max_w(px(max)),
+            _ => layer.w(px(fallback_width)),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_svg(&self) -> bool {
+        self.svg.is_some()
+    }
+
+    #[cfg(test)]
+    pub(super) fn svg_path_changes(&self) -> bool {
+        self.svg.as_ref().and_then(|svg| svg.motion.as_ref()).is_some_and(|motion| motion.raster_changes())
+    }
+
+    #[cfg(test)]
+    pub(super) fn projects_text(&self, text: &str) -> bool {
+        self.style.flatten_text && self.collect_text() == text
+    }
+
+    fn collect_text(&self) -> String {
+        let mut text = String::new();
+        self.visit(&mut |node| {
+            if let Some(source) = &node.text {
+                text.push_str(source);
+            }
+        });
+        text
+    }
+
+    pub(super) fn handles(&self, event: &str) -> bool {
+        self.events.iter().any(|registered| registered == event)
+    }
+
+    pub(super) fn focusable(&self) -> bool {
+        self.role.is_some() && !self.disabled
+    }
+
+    pub(super) fn shows_keyboard_ring(&self, cx: &App) -> bool {
+        !self.disabled && !self.selected && cx.try_global::<HostedKeyboardFocus>().is_some_and(|focus| focus.0)
+    }
+
+    pub(super) fn visit<'a>(&'a self, visitor: &mut impl FnMut(&'a Node)) {
+        visitor(self);
+        for child in &self.children {
+            child.visit(visitor);
+        }
+    }
+
+    pub(super) fn find(&self, predicate: impl Fn(&Node) -> bool + Copy) -> Option<&Node> {
+        if predicate(self) {
+            Some(self)
+        } else {
+            self.children.iter().find_map(|child| child.find(predicate))
+        }
+    }
+
+    pub(super) fn anchored_menu_key_target(
+        &self,
+        key: &Key,
+        focused: impl Fn(&Node) -> bool + Copy,
+    ) -> Option<u32> {
+        let mut active = None;
+        let mut fallback = None;
+        self.visit(&mut |popup| {
+            if !popup.anchored_menu || !popup.portal {
+                return;
+            }
+            let inside = popup.find(focused);
+            let on_anchor = popup.style.position_anchor.as_ref().is_some_and(|name| {
+                self.find(|node| node.style.anchor_name.as_ref() == Some(name))
+                    .is_some_and(|anchor| anchor.find(focused).is_some())
+            });
+            if inside.is_some() || on_anchor {
+                active = Some((popup, inside));
+            }
+            fallback = Some((popup, inside));
+        });
+        let (popup, inside) = match key.key {
+            "Escape" => active.or(fallback)?,
+            "Tab" => active.filter(|(popup, _)| popup.dom_role.as_deref() == Some("menu"))?,
+            _ => return None,
+        };
+        Some(inside.unwrap_or(popup).id)
+    }
+
+    fn element(&self, namespace: &'static str) -> gpui::Stateful<Div> {
+        let style = &self.style;
+        let mut element = div().id((namespace, self.id)).min_w_0();
+        if let Some(columns) = style.grid_columns {
+            element = element.grid().grid_cols(columns);
+        } else if let Some(direction) = &style.flex_direction {
+            element = if direction == "row" {
+                element.flex().flex_row()
+            } else {
+                element.flex().flex_col()
+            };
+        }
+        match style.align_items.as_deref() {
+            Some("center") => element = element.items_center(),
+            Some("flex-start") => element = element.items_start(),
+            Some("flex-end") => element = element.items_end(),
+            Some("baseline") => element = element.items_baseline(),
+            _ => {}
+        }
+        element.style().align_self = match style.align_self.as_deref() {
+            Some("flex-start") => Some(AlignSelf::FlexStart),
+            Some("flex-end") => Some(AlignSelf::FlexEnd),
+            Some("center") => Some(AlignSelf::Center),
+            _ => None,
+        };
+        match style.justify_content.as_deref() {
+            Some("flex-end") => element = element.justify_end(),
+            Some("center") => element = element.justify_center(),
+            Some("space-between") => element = element.justify_between(),
+            _ => {}
+        }
+        if style.flex_wrap.as_deref() == Some("wrap") {
+            element = element.flex_wrap();
+        }
+        if style.full_width {
+            element = element.w_full();
+        }
+        if style.clip {
+            element = element.overflow_hidden();
+        }
+        match style.position.as_deref() {
+            Some("relative") => element = element.relative(),
+            Some("absolute" | "fixed") => element = element.absolute(),
+            _ => {}
+        }
+        if style.fill {
+            element = element.inset_0();
+        }
+        if let Some(top) = style.top {
+            element = element.top(px(top));
+        } else if style.center_y {
+            element = element.top(relative(0.5));
+            if style.translate_half_height
+                && let Some(height) = style.height
+            {
+                element = element.mt(px(-height / 2.));
+            }
+        }
+        if let Some(right) = style.right {
+            element = element.right(px(right));
+        }
+        if let Some(bottom) = style.bottom {
+            element = element.bottom(px(bottom));
+        }
+        if let Some(left) = style.left {
+            element = element.left(px(left));
+        } else if let Some(left) = style.left_fraction {
+            element = element.left(relative(left));
+        }
+        if style.monospace {
+            element = element.font_family("Consolas");
+        }
+        if let Some(padding) = &style.padding {
+            match padding.as_slice() {
+                [all] => element = element.p(px(*all)),
+                [vertical, horizontal] => element = element.py(px(*vertical)).px(px(*horizontal)),
+                [top, horizontal, bottom] => {
+                    element = element.pt(px(*top)).px(px(*horizontal)).pb(px(*bottom))
+                }
+                [top, right, bottom, left] => {
+                    element = element
+                        .pt(px(*top))
+                        .pr(px(*right))
+                        .pb(px(*bottom))
+                        .pl(px(*left))
+                }
+                _ => {}
+            }
+        }
+        if let Some(top) = style.padding_top {
+            element = element.pt(px(top));
+        }
+        if let Some(bottom) = style.padding_bottom {
+            element = element.pb(px(bottom));
+        }
+        if let Some(margin) = &style.margin {
+            match margin.as_slice() {
+                [all] => element = element.m(px(*all)),
+                [vertical, horizontal] => element = element.my(px(*vertical)).mx(px(*horizontal)),
+                [top, horizontal, bottom] => {
+                    element = element.mt(px(*top)).mx(px(*horizontal)).mb(px(*bottom))
+                }
+                [top, right, bottom, left] => {
+                    element = element
+                        .mt(px(*top))
+                        .mr(px(*right))
+                        .mb(px(*bottom))
+                        .ml(px(*left))
+                }
+                _ => {}
+            }
+        }
+        if let Some(top) = style.margin_top {
+            element = element.mt(px(top));
+        }
+        if let Some(right) = style.margin_right {
+            element = element.mr(px(right));
+        }
+        if let Some(bottom) = style.margin_bottom {
+            element = element.mb(px(bottom));
+        }
+        if let Some(gap) = style.gap {
+            element = element.gap(px(gap));
+        }
+        if let Some(gap) = style.column_gap {
+            element = element.gap_x(px(gap));
+        }
+        if let Some(radius) = style.radius {
+            element = element.rounded(px(radius));
+        }
+        if let Some([tl, tr, br, bl]) = style.corners {
+            element = element
+                .when_some(tl, |el, r| el.rounded_tl(px(r)))
+                .when_some(tr, |el, r| el.rounded_tr(px(r)))
+                .when_some(br, |el, r| el.rounded_br(px(r)))
+                .when_some(bl, |el, r| el.rounded_bl(px(r)));
+        }
+        if let Some(height) = style.height {
+            element = element.h(px(height));
+        } else if let Some(height) = style.height_fraction {
+            element = element.h(relative(height));
+        }
+        if let Some(height) = style.min_height {
+            element = element.min_h(px(height));
+        } else if let Some(height) = style.min_height_fraction {
+            element = element.min_h(relative(height));
+        }
+        if let Some(height) = style.max_height {
+            element = element.max_h(px(height));
+        }
+        if style.flex_grow {
+            element = element.flex_1();
+        } else if style.flex_none {
+            element = element.flex_none();
+        }
+        if let Some(width) = style.max_width_fraction {
+            element = element.max_w(gpui::relative(width)).overflow_hidden();
+        }
+        if let Some(width) = style.width {
+            element = element.w(px(width));
+        } else if let Some(width) = style.width_fraction {
+            element = element.w(gpui::relative(width));
+        }
+        if let Some(width) = style.max_width {
+            element = element.max_w(px(width));
+        }
+        if let Some(width) = style.min_width {
+            element = element.min_w(px(width));
+        }
+        if style.margin_left_auto {
+            element = element.ml_auto();
+        }
+        if style.text_right {
+            element = element.flex().justify_end().text_right().overflow_hidden();
+        }
+        if style.no_wrap {
+            element = element.whitespace_nowrap();
+        }
+        if style.native_horizontal_scroll {
+            element = element.overflow_x_scroll();
+        }
+        if let Some(lines) = style.line_clamp {
+            element = element.line_clamp(lines);
+        }
+        if let Some(size) = style.font_size {
+            element = element.text_size(px(size));
+        }
+        if let Some(line_height) = style.line_height {
+            element = element.line_height(px(line_height));
+        } else if let Some(scale) = style.line_height_scale {
+            element = element.line_height(relative(scale));
+        }
+        if style.font_weight.is_some_and(|weight| weight >= 500.) {
+            element = element.font_weight(FontWeight::MEDIUM);
+        }
+        if let Some(color) = style.color {
+            element = element.text_color(rgba(color));
+        }
+        if let Some(background) = style.background_color {
+            element = element.bg(rgba(background));
+        }
+        if let Some(border) = style.border_color {
+            let width = Some(px(style.border_width.unwrap_or(1.)).into());
+            let edges = &mut element.style().border_widths;
+            edges.top = width;
+            edges.right = width;
+            edges.bottom = width;
+            edges.left = width;
+            element = element.border_color(rgba(border));
+        }
+        if let Some((width, color)) = style.bottom_border_width.zip(style.bottom_border_color) {
+            element.style().border_widths.bottom = Some(px(width).into());
+            element = element.border_color(rgba(color));
+        }
+        if let Some(opacity) = style.opacity {
+            element = element.opacity(opacity);
+        }
+        if let Some(group) = &style.hover_group {
+            element = element.group(group.clone());
+        }
+        if let Some(GroupOpacity { group, value }) = &style.group_opacity {
+            element = element.group_hover(group.clone(), |mut style| {
+                style.opacity = Some(*value);
+                style
+            });
+        }
+        if self.disabled {
+            element = element.opacity(0.4);
+        } else if style.hover_color.is_some() || style.hover_text_color.is_some() {
+            let (background, text) = (style.hover_color, style.hover_text_color);
+            element = element.hover(move |mut style| {
+                if let Some(color) = background { style = style.bg(rgba(color)); }
+                if let Some(color) = text { style = style.text_color(rgba(color)); }
+                style
+            });
+        }
+        element.children(self.svg.iter().cloned().map(|source| HostedIcon {
+            id: self.id,
+            source,
+            sway: style.svg_sway.clone(),
+            height: px(style.height.unwrap_or_default()),
+            rotate: style.rotate_icon,
+        }))
+    }
+}
+
+const MULTILINE_INPUT: &str = "DshrReactMultilineInput";
+gpui::actions!(dshr_react_host, [SubmitText, InsertNewline]);
+
+pub(super) fn bind_keys(app: &mut App) {
+    let context = Some("DshrReactMultilineInput > RokUiInput");
+    app.bind_keys([
+        KeyBinding::new("enter", SubmitText, context),
+        KeyBinding::new("secondary-enter", SubmitText, context),
+        KeyBinding::new("shift-enter", InsertNewline, context),
+    ]);
+}
+
+pub(super) struct TextField {
+    pub(super) state: Entity<InputState>,
+    pub(super) id: Option<u32>,
+    pending: Option<String>,
+    placeholder: String,
+    versioned: VersionedEdit,
+}
+
+#[derive(Default)]
+struct VersionedEdit {
+    revision: u64,
+    awaiting: bool,
+    accepted: String,
+}
+
+impl TextField {
+    pub(super) fn new(multiline: bool, cx: &mut Context<Conversation>) -> Self {
+        Self {
+            state: cx.new(|cx| InputState::new(cx).with_multiline(multiline)),
+            id: None,
+            pending: None,
+            placeholder: String::new(),
+            versioned: VersionedEdit::default(),
+        }
+    }
+
+    pub(super) fn edited(&mut self, value: &str) -> Option<u32> {
+        let id = self.id?;
+        self.pending = Some(value.to_owned());
+        Some(id)
+    }
+
+    pub(super) fn bind(&mut self, field: Option<(u32, &NodeInput)>, cx: &mut App) -> Option<u32> {
+        let Some((id, field)) = field else {
+            self.id = None;
+            self.pending = None;
+            return None;
+        };
+        let remounted = self.id != Some(id);
+        let replace = remounted || self.pending.is_none() && self.state.read(cx).text().as_ref() != field.value;
+        if self.placeholder != field.placeholder || replace {
+            self.id = None;
+            self.placeholder.clone_from(&field.placeholder);
+            self.state.update(cx, |state, cx| {
+                state.set_placeholder(field.placeholder.clone(), cx);
+                if replace {
+                    state.set_text(field.value.clone(), cx);
+                }
+            });
+        }
+        if remounted || self.pending.as_deref() == Some(field.value.as_str()) {
+            self.pending = None;
+        }
+        self.id = Some(id);
+        (remounted && field.auto_focus).then_some(id)
+    }
+
+    pub(super) fn bind_versioned(&mut self, id: u32, field: &NodeInput, window: &mut Window, cx: &mut App) {
+        let remounted = self.id != Some(id);
+        if !remounted {
+            let version = &self.versioned;
+            let unchanged = version.revision == field.edit_revision && !version.awaiting
+                && version.accepted == field.value && self.placeholder == field.placeholder;
+            if unchanged || field.edit_revision < version.revision || composing(&self.state, window, cx) {
+                return;
+            }
+        }
+        self.versioned.revision = field.edit_revision;
+        self.versioned.awaiting = false;
+        self.versioned.accepted.clone_from(&field.value);
+        self.bind(Some((id, field)), cx);
+    }
+
+    pub(super) fn edited_versioned(&mut self, value: &str) -> Option<u64> {
+        if !self.versioned.awaiting && self.versioned.accepted == value {
+            return None;
+        }
+        self.versioned.awaiting = true;
+        self.versioned.revision += 1;
+        Some(self.versioned.revision)
+    }
+}
+
+pub(super) fn composing(input: &Entity<InputState>, window: &mut Window, cx: &mut App) -> bool {
+    input.update(cx, |input, cx| {
+        input.marked_text_range(window, cx).is_some()
+    })
+}
+
+pub(super) struct Key {
+    pub(super) key: &'static str,
+    pub(super) modifiers: Modifiers,
+    pub(super) repeat: bool,
+}
+
+impl Key {
+    pub(super) fn fields(&self) -> Value {
+        json!({"key":self.key, "shift":self.modifiers.shift, "alt":self.modifiers.alt,
+            "control":self.modifiers.control, "platform":self.modifiers.platform, "repeat":self.repeat})
+    }
+
+    pub(super) fn from_event(event: &KeyDownEvent) -> Option<Self> {
+        Some(Self {
+            key: match event.keystroke.key.as_str() {
+                "enter" => "Enter",
+                "escape" => "Escape",
+                "up" => "ArrowUp",
+                "down" => "ArrowDown",
+                "left" => "ArrowLeft",
+                "right" => "ArrowRight",
+                "home" => "Home",
+                "end" => "End",
+                "tab" => "Tab",
+                "space" | " " => " ",
+                _ => return None,
+            },
+            modifiers: event.keystroke.modifiers,
+            repeat: event.is_held,
+        })
+    }
+}
+
+pub(super) enum Event {
+    Click,
+    ContextMenu(gpui::Point<Pixels>),
+    RowDragStart,
+    MouseDown(usize),
+    MouseMove,
+    Pointer(&'static str),
+    PointerPosition(&'static str, gpui::Point<Pixels>, bool),
+    ZoomWheel(gpui::Point<Pixels>, gpui::Point<Pixels>),
+    Focus,
+    Key(Key),
+    SubmitText,
+}
+
+impl Event {
+    pub(super) fn control_message(&self, keys: &[&str]) -> Option<(&'static str, Value)> {
+        match self {
+            Self::Click => Some(("click", Value::Null)),
+            Self::Focus => Some(("focus", Value::Null)),
+            Self::Key(key) if keys.contains(&key.key) => Some(("key", key.fields())),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) enum Keyboard {
+    #[default]
+    None,
+    Bubble,
+    Capture,
+}
+
+pub(super) enum FocusStyle {
+    Fill,
+    Ring,
+}
+
+pub(super) struct Focus<'a> {
+    pub(super) handle: &'a FocusHandle,
+    pub(super) index: Option<usize>,
+    pub(super) style: FocusStyle,
+}
+
+pub(super) struct Scroll<'a> {
+    pub(super) handle: Option<&'a ScrollHandle>,
+    pub(super) max_height: Option<f32>,
+    pub(super) shrink: bool,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Geometry {
+    last: Rc<Cell<Option<[f32; 8]>>>,
+}
+
+impl Geometry {
+    pub(super) fn track(
+        &self,
+        scroll: Option<ScrollHandle>,
+        worker: Sender<Value>,
+        serial: u64,
+        id: u32,
+    ) -> impl IntoElement + use<> {
+        let last = self.last.clone();
+        canvas(|_, _, _| (), move |bounds, (), _, _| {
+            let (viewport, offset, extra) = scroll.as_ref().map_or(
+                (bounds, Point::default(), Size::default()),
+                |handle| (handle.bounds(), handle.offset(), handle.max_offset()),
+            );
+            let extent = viewport.size + extra;
+            let metrics = [viewport.origin.x.into(), viewport.origin.y.into(), (-offset.x).into(),
+                (-offset.y).into(), extent.width.into(), extent.height.into(),
+                viewport.size.width.into(), viewport.size.height.into()];
+            if last.get() != Some(metrics) && worker.try_send(json!({
+                "kind": "event", "event": "geometry", "serial": serial, "id": id,
+                "x": metrics[0], "y": metrics[1], "left": metrics[2], "top": metrics[3],
+                "width": metrics[4], "height": metrics[5], "viewport": metrics[6], "viewportHeight": metrics[7],
+            })).is_ok() {
+                last.set(Some(metrics));
+            }
+        }).absolute().inset_0()
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct HorizontalRequest {
+    left: Option<f32>,
+    top: Option<f32>,
+    delta: Option<f32>,
+    #[serde(default)]
+    end: bool,
+}
+
+impl HorizontalRequest {
+    pub(super) fn document_offset(&self, previous: gpui::Point<Pixels>) -> gpui::Point<Pixels> {
+        point(self.left.map_or(previous.x, |left| px(-left.max(0.))), self.top.map_or(previous.y, |top| px(-top.max(0.))))
+    }
+}
+
+#[derive(Clone, Default)]
+pub(super) struct HorizontalScroll {
+    handle: ScrollHandle,
+    geometry: Rc<Cell<Option<(f32, f32, f32)>>>,
+    end: Rc<Cell<bool>>,
+}
+
+impl HorizontalScroll {
+    pub(super) fn request(&self, request: HorizontalRequest) {
+        if request.end {
+            self.end.set(true);
+        } else {
+            let left = request.left.unwrap_or_else(|| {
+                f32::from(-self.handle.offset().x) + request.delta.unwrap_or_default()
+            });
+            self.handle.set_offset(point(
+                -px(left.clamp(0., f32::from(self.handle.max_offset().width))),
+                px(0.),
+            ));
+        }
+    }
+
+    fn attach(
+        &self,
+        element: gpui::Stateful<Div>,
+        worker: Sender<Value>,
+        serial: u64,
+        id: u32,
+    ) -> gpui::Stateful<Div> {
+        let scroll = self.clone();
+        let wheel = worker.clone();
+        let handle = self.handle.clone();
+        element
+            .overflow_x_scroll()
+            .track_scroll(&self.handle)
+            .on_scroll_wheel(move |event, window, cx| {
+                if handle.max_offset().width <= px(0.) {
+                    return;
+                }
+                let delta = event.delta.pixel_delta(px(16.));
+                if delta.y != px(0.) {
+                    let _ = wheel
+                        .try_send(json!({"kind":"event", "event":"wheel", "serial":serial,
+                        "id":id, "deltaX":f32::from(delta.x), "deltaY":f32::from(delta.y)}));
+                } else {
+                    let x = (handle.offset().x - delta.x).clamp(-handle.max_offset().width, px(0.));
+                    handle.set_offset(point(x, px(0.)));
+                    window.refresh();
+                }
+                cx.stop_propagation();
+            })
+            .child(
+                canvas(
+                    move |_, window, _| {
+                        let max = scroll.handle.max_offset().width;
+                        let left = -scroll.handle.offset().x;
+                        let viewport = scroll.handle.bounds().size.width;
+                        if scroll.end.replace(false) && left != max {
+                            let handle = scroll.handle.clone();
+                            window.on_next_frame(move |window, _| {
+                                handle.set_offset(point(-max, px(0.)));
+                                window.refresh();
+                            });
+                            return;
+                        }
+                        let metrics = (
+                            f32::from(left),
+                            f32::from(viewport + max),
+                            f32::from(viewport),
+                        );
+                        if scroll.geometry.replace(Some(metrics)) != Some(metrics) {
+                            let _ = worker.try_send(
+                                json!({"kind":"event", "event":"geometry", "serial":serial,
+                            "id":id, "left":metrics.0, "width":metrics.1, "viewport":metrics.2}),
+                            );
+                        }
+                    },
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .size_0(),
+            )
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Presentation<'a> {
+    pub(super) native: Option<AnyElement>,
+    pub(super) focus: Option<Focus<'a>>,
+    pub(super) keyboard: Keyboard,
+    pub(super) bubble_mouse_down: bool,
+    pub(super) pointer_serial: u64,
+    pub(super) viewport: Option<Size<Pixels>>,
+    pub(super) row_drag: Option<u64>,
+    pub(super) panel_grip: Option<(&'a FloatingPanel, PanelGrip)>,
+    pub(super) highlighted: bool,
+    pub(super) scroll: Option<Scroll<'a>>,
+    pub(super) geometry: Option<(&'a Geometry, Sender<Value>, u64)>,
+    pub(super) horizontal: Option<(&'a HorizontalScroll, Sender<Value>, u64)>,
+    pub(super) image: Option<ImageSource>,
+    pub(super) input: Option<&'a Entity<InputState>>,
+    pub(super) markdown: Option<MarkdownPresentation<'a>>,
+    pub(super) inline_width: Option<Pixels>,
+    pub(super) anchor: Option<PopupAnchor>,
+    #[cfg(test)]
+    pub(super) hover_probe: Option<Rc<Cell<bool>>>,
+    #[cfg(test)]
+    pub(super) bounds_probe: Option<&'a ScrollHandle>,
+}
+
+impl<'a> Presentation<'a> {
+    pub(super) fn control(handle: Option<&'a FocusHandle>, style: FocusStyle) -> Self {
+        Self {
+            focus: handle.map(|handle| Focus { handle, index: None, style }),
+            keyboard: if handle.is_some() { Keyboard::Bubble } else { Keyboard::None },
+            ..Self::default()
+        }
+    }
+}
+
+pub(super) type PopupAnchor = Rc<Cell<Option<Bounds<Pixels>>>>;
+
+#[derive(Default)]
+pub(super) struct MenuScrolls {
+    handles: HashMap<u32, ScrollHandle>,
+    targets: HashMap<u32, (u32, PopupAnchor)>,
+}
+
+impl MenuScrolls {
+    pub(super) fn bind(&mut self, tree: Option<&Node>, anchors: &HashMap<String, PopupAnchor>) {
+        let mut previous = std::mem::take(self);
+        if let Some(tree) = tree {
+            tree.visit(&mut |node| {
+                if node.portal && node.anchored_menu {
+                    self.bind_menu(node, None, anchors, &mut previous);
+                }
+            });
+        }
+    }
+
+    fn bind_menu(&mut self, node: &Node, scroll: Option<u32>, anchors: &HashMap<String, PopupAnchor>, previous: &mut Self) {
+        let scroll = if node.style.scroll {
+            self.handles.insert(node.id, previous.handles.remove(&node.id).unwrap_or_default());
+            Some(node.id)
+        } else {
+            scroll
+        };
+        if let Some(scroll) = scroll.filter(|scroll| node.focusable() && *scroll != node.id) {
+            let bounds = node.style.anchor_name.as_ref().and_then(|name| anchors.get(name)).cloned()
+                .or_else(|| previous.targets.remove(&node.id).map(|(_, bounds)| bounds))
+                .unwrap_or_default();
+            self.targets.insert(node.id, (scroll, bounds));
+        }
+        for child in node.children.iter().filter(|child| !child.portal) {
+            self.bind_menu(child, scroll, anchors, previous);
+        }
+    }
+
+    pub(super) fn handle(&self, id: u32) -> Option<&ScrollHandle> {
+        self.handles.get(&id)
+    }
+
+    pub(super) fn bounds(&self, id: u32) -> Option<PopupAnchor> {
+        self.targets.get(&id).map(|(_, bounds)| bounds.clone())
+    }
+
+    pub(super) fn target(&self, id: u32) -> Option<(ScrollHandle, PopupAnchor)> {
+        let (scroll, bounds) = self.targets.get(&id)?;
+        Some((self.handle(*scroll)?.clone(), bounds.clone()))
+    }
+}
+
+pub(super) fn reveal_scroll_target(scroll: &ScrollHandle, bounds: Bounds<Pixels>, window: &mut Window) {
+    let viewport = scroll.bounds();
+    let delta = if bounds.top() < viewport.top() {
+        viewport.top() - bounds.top()
+    } else if bounds.bottom() > viewport.bottom() {
+        viewport.bottom() - bounds.bottom()
+    } else {
+        return;
+    };
+    let mut offset = scroll.offset();
+    offset.y = (offset.y + delta).clamp(-scroll.max_offset().height, px(0.));
+    scroll.set_offset(offset);
+    window.refresh();
+}
+
+pub(super) fn modal_overlay(content: AnyElement) -> Div {
+    div().absolute().inset_0().occlude().flex().items_center().justify_center()
+        .bg(rgba(0x00000066)).child(content)
+}
+
+#[derive(Clone, Default)]
+pub(super) struct AfterPaintFocus(Rc<Cell<Option<FocusHandle>>>);
+
+impl AfterPaintFocus {
+    pub(super) fn set(&self, focus: FocusHandle) {
+        self.0.set(Some(focus));
+    }
+
+    pub(super) fn clear(&self) {
+        self.0.take();
+    }
+
+    pub(super) fn after_paint(&self, is_current: impl Fn(&App) -> bool + 'static) -> Div {
+        let pending = self.clone();
+        let is_current = Rc::new(is_current);
+        div().absolute().size_0().child(canvas(|_, _, _| (), move |_, (), window, _| {
+            if let Some(focus) = pending.0.take() {
+                let is_current = is_current.clone();
+                window.on_next_frame(move |window, cx| {
+                    if is_current(cx) {
+                        FloatingPanel::focus(window, &focus);
+                    }
+                });
+            }
+        }))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum PanelGrip {
+    Title,
+    Corner,
+}
+
+#[derive(Clone, Copy)]
+struct PanelDrag {
+    grip: PanelGrip,
+    pointer: Point<Pixels>,
+    bounds: Bounds<Pixels>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct FloatingPanel {
+    bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    drag: Rc<Cell<Option<PanelDrag>>>,
+}
+
+impl FloatingPanel {
+    const MIN_WIDTH: f32 = 220.;
+    const MIN_HEIGHT: f32 = 140.;
+
+    pub(super) fn bounds(&self, viewport: Size<Pixels>) -> Bounds<Pixels> {
+        let bounds = self.bounds.get().unwrap_or_else(|| {
+            let width = (viewport.width * 0.66).clamp(px(Self::MIN_WIDTH), px(780.));
+            Bounds {
+                origin: point(viewport.width - width - px(24.), px(52.)),
+                size: size(width, (viewport.height * 0.76).max(px(Self::MIN_HEIGHT))),
+            }
+        });
+        Self::fit(bounds, viewport)
+    }
+
+    fn fit(bounds: Bounds<Pixels>, viewport: Size<Pixels>) -> Bounds<Pixels> {
+        let size = size(bounds.size.width.min(viewport.width), bounds.size.height.min(viewport.height));
+        Bounds {
+            origin: point(
+                bounds.origin.x.clamp(px(0.), viewport.width - size.width),
+                bounds.origin.y.clamp(px(0.), viewport.height - size.height),
+            ),
+            size,
+        }
+    }
+
+    fn begin(&self, grip: PanelGrip, pointer: Point<Pixels>, viewport: Size<Pixels>) {
+        self.drag.set(Some(PanelDrag { grip, pointer, bounds: self.bounds(viewport) }));
+    }
+
+    fn update(&self, drag: PanelDrag, pointer: Point<Pixels>, viewport: Size<Pixels>) -> bool {
+        let delta = pointer - drag.pointer;
+        let mut bounds = drag.bounds;
+        match drag.grip {
+            PanelGrip::Title => bounds.origin = bounds.origin + delta,
+            PanelGrip::Corner => {
+                // Leave room for the original preview header, even if the viewport shrinks mid-gesture.
+                let min_width = px(Self::MIN_WIDTH).min(bounds.size.width);
+                let min_height = px(Self::MIN_HEIGHT).min(bounds.size.height);
+                bounds.origin.x = bounds.origin.x.min((viewport.width - min_width).max(px(0.)));
+                bounds.origin.y = bounds.origin.y.min((viewport.height - min_height).max(px(0.)));
+                let available = size(viewport.width - bounds.origin.x, viewport.height - bounds.origin.y);
+                bounds.size.width = (bounds.size.width + delta.x)
+                    .clamp(min_width.min(available.width), available.width);
+                bounds.size.height = (bounds.size.height + delta.y)
+                    .clamp(min_height.min(available.height), available.height);
+            }
+        }
+        let bounds = Self::fit(bounds, viewport);
+        let changed = self.bounds(viewport) != bounds;
+        if changed {
+            self.bounds.set(Some(bounds));
+        }
+        changed
+    }
+
+    pub(super) fn track_drag(&self) -> impl IntoElement + use<> {
+        let panel = self.clone();
+        canvas(|_, _, _| (), move |_, (), window, _| {
+            let moving = panel.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                if let Some(drag) = moving.drag.get() {
+                    if !event.dragging() {
+                        moving.drag.set(None);
+                        return;
+                    }
+                    if moving.update(drag, event.position, window.viewport_size()) {
+                        window.refresh();
+                    }
+                    cx.stop_propagation();
+                }
+            });
+            let release = panel.clone();
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture && event.button == MouseButton::Left
+                    && let Some(drag) = release.drag.take()
+                {
+                    if release.update(drag, event.position, window.viewport_size()) {
+                        window.refresh();
+                    }
+                    cx.stop_propagation();
+                }
+            });
+        }).absolute().size_0()
+    }
+
+    pub(super) fn focus(window: &mut Window, handle: &FocusHandle) {
+        #[cfg(target_os = "windows")]
+        {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            use windows::Win32::{
+                Foundation::HWND,
+                UI::Input::KeyboardAndMouse::{GetFocus, SetFocus},
+            };
+            use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+
+            // A hidden native child can still own the foreground window's keyboard focus.
+            if let Ok(raw) = HasWindowHandle::window_handle(window)
+                && let RawWindowHandle::Win32(raw) = raw.as_raw()
+            {
+                let hwnd = HWND(raw.hwnd.get() as _);
+                unsafe {
+                    if GetForegroundWindow() == hwnd.0 && GetFocus() != hwnd {
+                        let _ = SetFocus(Some(hwnd));
+                    }
+                }
+            }
+        }
+        window.focus(handle);
+    }
+}
+
+#[cfg(test)]
+mod floating_panel_tests {
+    use super::*;
+
+    #[test]
+    fn panel_stays_within_viewport_during_move_and_resize() {
+        let panel = FloatingPanel::default();
+        let viewport = size(px(1000.), px(750.));
+        let initial = panel.bounds(viewport);
+        panel.begin(PanelGrip::Title, initial.origin, viewport);
+        let move_drag = panel.drag.take().unwrap();
+        assert!(panel.update(move_drag, point(px(-200.), px(1000.)), viewport));
+        let moved = panel.bounds(viewport);
+        assert_eq!(moved.origin, point(px(0.), viewport.height - initial.size.height));
+        assert_eq!(moved.size, initial.size);
+
+        let corner = moved.bottom_right();
+        panel.begin(PanelGrip::Corner, corner, viewport);
+        let resize_drag = panel.drag.take().unwrap();
+        assert!(panel.update(resize_drag, moved.origin, viewport));
+        let resized = panel.bounds(viewport);
+        assert_eq!(resized.origin, moved.origin);
+        assert_eq!(resized.size, size(px(220.), px(140.)));
+
+        let smaller_viewport = size(px(168.), px(112.));
+        panel.update(resize_drag, corner, smaller_viewport);
+        let contained = panel.bounds(smaller_viewport);
+        assert_eq!(contained.origin, point(px(0.), px(0.)));
+        assert_eq!(contained.size, smaller_viewport);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn anchored_menu_keys_follow_the_focused_popup_or_anchor() {
+    let tree: Node = serde_json::from_value(json!({"id":1,"events":[],"children":[
+        {"id":2,"events":[],"style":{"anchorName":"first"},"children":[]},
+        {"id":3,"events":[],"style":{"anchorName":"second"},"children":[]},
+        {"id":4,"events":[],"portal":true,"anchoredMenu":true,"domRole":"menu",
+            "style":{"positionAnchor":"first"}, "children":[{"id":5,"events":[],"children":[]}]},
+        {"id":6,"events":[],"portal":true,"anchoredMenu":true,"domRole":"dialog",
+            "style":{"positionAnchor":"second"}, "children":[{"id":7,"events":[],"children":[]}]},
+    ]})).unwrap();
+    let key = |key| Key { key, modifiers: Default::default(), repeat: false };
+    assert_eq!(tree.anchored_menu_key_target(&key("Escape"), |node| node.id == 5), Some(5));
+    assert_eq!(tree.anchored_menu_key_target(&key("Escape"), |node| node.id == 3), Some(6));
+    assert_eq!(tree.anchored_menu_key_target(&key("Tab"), |node| node.id == 2), Some(4));
+    assert_eq!(tree.anchored_menu_key_target(&key("Tab"), |node| node.id == 7), None);
+}
+
+pub(super) struct MarkdownPresentation<'a> {
+    pub(super) renderer: &'a Markdown,
+    pub(super) resources: Option<SessionResourceTarget>,
+    pub(super) font_size: f32,
+}
+
+type EventHandler = dyn Fn(&mut Conversation, u32, Event, &mut Window, &mut Context<Conversation>);
+
+enum FlowItem {
+    Text(String),
+    Element {
+        element: AnyElement,
+        measure: Option<(String, f32)>,
+    },
+}
+
+#[derive(IntoElement)]
+struct InlineFlow {
+    items: Vec<FlowItem>,
+    max_width: Option<Pixels>,
+    selection: Option<(u32, SelectionSurface)>,
+}
+
+impl RenderOnce for InlineFlow {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let style = window.text_style();
+        let font_size = style.font_size.to_pixels(window.rem_size());
+        let line_height = style
+            .line_height
+            .to_pixels(style.font_size, window.rem_size());
+        let measure_text = |text: &str| {
+            let run = TextRun {
+                len: text.len(),
+                font: style.font(),
+                color: style.color,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window
+                .text_system()
+                .layout_line(text, font_size, &[run], None)
+                .width
+                .ceil()
+        };
+        let line = |children: Vec<AnyElement>| {
+            div()
+                .flex()
+                .flex_wrap()
+                .items_baseline()
+                .min_w_0()
+                .min_h(line_height)
+                .children(children)
+        };
+        let mut rows = Vec::new();
+        let mut pieces = Vec::new();
+        let mut preceding_breaks = 0;
+        for item in self.items {
+            let text = match item {
+                FlowItem::Text(text) => text,
+                FlowItem::Element { element, measure } => {
+                    let item = div().flex_none().child(element);
+                    let item = if let Some((text, inset)) = measure {
+                        let width = measure_text(&text) + px(inset);
+                        item.w(self.max_width.map_or(width, |max| width.min(max)))
+                    } else {
+                        item.max_w(relative(1.))
+                    };
+                    pieces.push(item.into_any_element());
+                    continue;
+                }
+            };
+            for part in text.split_inclusive('\n') {
+                let content = part.strip_suffix('\n').unwrap_or(part);
+                let content = content.strip_suffix('\r').unwrap_or(content);
+                let mut start = 0;
+                for (end, _) in unicode_linebreak::linebreaks(content) {
+                    if end <= start {
+                        continue;
+                    }
+                    let text = &content[start..end];
+                    let element = self.selection.as_ref().map_or_else(
+                        || text.to_owned().into_any_element(),
+                        |(_, selection)| selection.styled(text.to_owned(), Vec::new(),
+                            std::mem::take(&mut preceding_breaks), cx).into_any_element(),
+                    );
+                    pieces.push(
+                        div()
+                            .flex_none()
+                            .w(measure_text(text))
+                            .max_w(relative(1.))
+                            .child(element)
+                            .into_any_element(),
+                    );
+                    start = end;
+                }
+                if part.ends_with('\n') {
+                    preceding_breaks += 1;
+                    rows.push(line(std::mem::take(&mut pieces)));
+                }
+            }
+        }
+        rows.push(line(pieces));
+        let flow = div().flex().flex_col().min_w_0().children(rows);
+        if let Some((id, selection)) = self.selection {
+            selection.attach(flow.id(("transcript-select", id as usize))).into_any_element()
+        } else {
+            flow.into_any_element()
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct PointerOwner {
+    namespace: &'static str,
+    serial: u64,
+    id: u32,
+}
+
+pub(super) struct Surface<'a> {
+    pub(super) namespace: &'static str,
+    pub(super) show_portals: bool,
+    pub(super) inline_text: bool,
+    pub(super) markdown: Option<&'a Markdown>,
+    pub(super) present: &'a dyn Fn(&Node) -> Presentation<'a>,
+    pub(super) on_event: Rc<EventHandler>,
+}
+
+impl Surface<'_> {
+    pub(super) fn render(&self, node: &Node, cx: &Context<Conversation>) -> AnyElement {
+        self.render_on(node, &cx.entity(), cx)
+    }
+
+    pub(super) fn render_on(
+        &self,
+        node: &Node,
+        owner: &Entity<Conversation>,
+        cx: &App,
+    ) -> AnyElement {
+        if node.inline_flow {
+            return self.render_flow(node, owner, cx, (self.present)(node).inline_width);
+        }
+        if self.inline_text
+            && let Some(text) = &node.text
+        {
+            return text.clone().into_any_element();
+        }
+        let presentation = (self.present)(node);
+        let id = node.id;
+        let mut element = node.element(self.namespace);
+        if let Some(viewport) = presentation.viewport {
+            let limit = |available: Pixels, inset: f32, cap: Option<f32>| {
+                (available - px(inset)).max(px(0.)).min(px(cap.unwrap_or(f32::MAX)))
+            };
+            if let Some(inset) = node.style.viewport_inset_x {
+                element = element.max_w(limit(viewport.width, inset, node.style.max_width));
+            }
+            if let Some(inset) = node.style.viewport_inset_y {
+                element = element.max_h(limit(viewport.height, inset, node.style.max_height));
+            }
+        }
+        #[cfg(test)]
+        if let Some(probe) = presentation.bounds_probe { element = element.track_scroll(probe); }
+        if let Some(native) = presentation.native {
+            return element.child(native).into_any_element();
+        }
+        if let Some(anchor) = presentation.anchor {
+            element = element.relative().child(track_popup_anchor(anchor));
+        }
+        if let Some((geometry, worker, serial)) = &presentation.geometry {
+            let scroll = presentation.scroll.as_ref().and_then(|scroll| scroll.handle).cloned();
+            element = element.child(geometry.track(scroll, worker.clone(), *serial, id));
+        }
+        if let Some(title) = &node.title {
+            element = element.tooltip(Tooltip::text(title.clone()));
+        }
+        if let Some(serial) = presentation.row_drag {
+            let send = self.on_event.clone();
+            let owner = owner.downgrade();
+            let label: String = node.collect_text().trim().chars().take(72).collect();
+            element = element.on_drag(HostedRowDrag { serial, id }, move |_, _, window, cx| {
+                let _ = owner.update(cx, |this, cx| send(this, id, Event::RowDragStart, window, cx));
+                cx.new(|_| RowDragPreview(label.clone()))
+            });
+        }
+        if let Some((panel, grip)) = presentation.panel_grip {
+            let panel = panel.clone();
+            let cursor = match grip {
+                PanelGrip::Title => CursorStyle::OpenHand,
+                PanelGrip::Corner => CursorStyle::ResizeUpLeftDownRight,
+            };
+            element = element.cursor(cursor).on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
+                panel.begin(grip, event.position, window.viewport_size());
+                cx.stop_propagation();
+            });
+        }
+        if let Some(scroll) = presentation.scroll {
+            element = element.overflow_y_scroll();
+            if node.zoom_scroll || node.preview_body && !node.preview_wrap {
+                element = element.overflow_x_scroll();
+            }
+            if node.preview_body && !node.preview_wrap {
+                element = element.whitespace_nowrap();
+            }
+            if scroll.shrink {
+                element = element.min_h_0();
+            }
+            if let Some(height) = scroll.max_height {
+                element = element.max_h(px(height));
+            }
+            if let Some(handle) = scroll.handle {
+                element = element.track_scroll(handle);
+            }
+        }
+        if let Some((scroll, worker, serial)) = presentation.horizontal {
+            element = scroll.attach(element, worker, serial, id);
+        }
+        if let Some((source, media)) = presentation.image.zip(node.image.as_ref()) {
+            let fit = match media.fit.as_str() {
+                "cover" => ObjectFit::Cover,
+                _ => ObjectFit::Contain,
+            };
+            element = element
+                .relative()
+                .overflow_hidden()
+                .child(img(source).absolute().inset_0().size_full().object_fit(fit));
+        }
+        if node.dom_role.as_deref() == Some("dialog") && node.portal {
+            element = element.occlude();
+        }
+        let highlight = node.style.highlight_color.map(|color| rgba(color).into()).unwrap_or(cx.theme().colors.accent);
+        if presentation.highlighted {
+            element = element.bg(highlight);
+        }
+        if let Some(focus) = presentation.focus.filter(|_| !node.disabled) {
+            let handle = focus.handle.clone().tab_stop(true);
+            let handle = if let Some(index) = focus.index {
+                handle.tab_index(index as isize)
+            } else {
+                handle
+            };
+            let send = self.on_event.clone();
+            element = element.track_focus(&handle);
+            if matches!(focus.style, FocusStyle::Fill) || node.shows_keyboard_ring(cx) {
+                element = element.focus(|style| {
+                    let mut style = match focus.style {
+                        FocusStyle::Fill => style.bg(highlight),
+                        FocusStyle::Ring => {
+                            let color = node
+                                .style
+                                .focus_color
+                                .map(|color| rgba(color).into())
+                                .unwrap_or(cx.theme().colors.ring);
+                            style.border_2().border_color(color)
+                        }
+                    };
+                    style.opacity = node.style.focus_opacity;
+                    style
+                });
+            }
+            element = element.on_mouse_down(
+                MouseButton::Left,
+                hosted_listener(owner, move |this, _, window, cx| {
+                    send(this, id, Event::Focus, window, cx);
+                    window.focus(&handle);
+                }),
+            );
+        }
+        let double_click = node.pointer_events.iter().any(|event| event == "doubleClick");
+        let click = node.handles("click");
+        if !node.disabled && (click || double_click) {
+            let send = self.on_event.clone();
+            element = element.cursor_pointer().on_click(hosted_listener(
+                owner,
+                move |this, event: &gpui::ClickEvent, window, cx| {
+                    // Key-down activation belongs to the Client. GPUI's key-up click
+                    // would activate the native focus anchor a second time.
+                    if event.is_keyboard() {
+                        return;
+                    }
+                    if double_click && event.click_count() == 2 {
+                        send(this, id, Event::Pointer("doubleClick"), window, cx);
+                        cx.stop_propagation();
+                    } else if click {
+                        send(this, id, Event::Click, window, cx);
+                    }
+                },
+            ));
+        }
+        if !node.disabled && node.handles("mouseDown") {
+            let send = self.on_event.clone();
+            let bubble = presentation.bubble_mouse_down;
+            element = element.cursor_pointer().on_mouse_down(
+                MouseButton::Left,
+                hosted_listener(owner, move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    send(this, id, Event::MouseDown(event.click_count), window, cx);
+                    if !bubble {
+                        cx.stop_propagation();
+                    }
+                }),
+            );
+        }
+        if !node.disabled && node.pointer_events.iter().any(|event| event == "contextMenu") {
+            let send = self.on_event.clone();
+            element = element.on_mouse_down(
+                MouseButton::Right,
+                hosted_listener(owner, move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    send(this, id, Event::ContextMenu(event.position), window, cx);
+                    cx.stop_propagation();
+                }),
+            );
+        }
+        if node.handles("mouseMove") {
+            let send = self.on_event.clone();
+            element = element.on_mouse_move(hosted_listener(owner, move |this, _, window, cx| {
+                send(this, id, Event::MouseMove, window, cx);
+            }));
+        }
+        let enters = node
+            .pointer_events
+            .iter()
+            .any(|event| event == "pointerEnter");
+        let leaves = node
+            .pointer_events
+            .iter()
+            .any(|event| event == "pointerLeave");
+        let previews = node
+            .pointer_events
+            .iter()
+            .any(|event| event == "pointerMove");
+        let measured_pointer = node.zoom_frame || node.measure;
+        #[cfg(test)]
+        let hover_probe = presentation.hover_probe.filter(|_| !node.disabled && node.style.hover_color.is_some());
+        #[cfg(test)]
+        let observe_hover = hover_probe.is_some();
+        #[cfg(not(test))]
+        let observe_hover = false;
+        if enters || leaves || previews || observe_hover {
+            let send = self.on_event.clone();
+            element = element.on_hover(hosted_listener(
+                owner,
+                move |this, inside: &bool, window, cx| {
+                    #[cfg(test)]
+                    if let Some(probe) = &hover_probe {
+                        probe.set(*inside);
+                    }
+                    if *inside && enters {
+                        send(this, id, Event::Pointer("pointerEnter"), window, cx);
+                    }
+                    if *inside && previews && !measured_pointer {
+                        send(this, id, Event::Pointer("pointerMove"), window, cx);
+                    }
+                    if !*inside && leaves {
+                        send(this, id, Event::Pointer("pointerLeave"), window, cx);
+                    }
+                },
+            ));
+        }
+        let preview_image = node.image.as_ref().is_some_and(|image| image.source.starts_with("dshr-preview-image:"));
+        let drag_image = node.image.as_ref().is_some_and(|image| image.drag);
+        let track_move = node.zoom_frame || node.pointer_target || node.measure && previews;
+        if track_move || drag_image && !preview_image {
+            let send = self.on_event.clone();
+            element = element.on_mouse_move(hosted_listener(owner, move |this, event: &MouseMoveEvent, window, cx| {
+                if track_move || event.dragging() {
+                    send(this, id, Event::PointerPosition("pointerMove", event.position, event.dragging()), window, cx);
+                }
+            }));
+        }
+        if preview_image || drag_image || node.pointer_target || node.measure && (node.handles("pointerDown") || node.handles("pointerUp")) {
+            let pointer = PointerOwner { namespace: self.namespace, serial: presentation.pointer_serial, id };
+            let send = self.on_event.clone();
+            let up = send.clone();
+            // GPUI runs outside releases in capture, before the real target's mouse-up.
+            // Only finish the original press, once, even when React rerendered the tree.
+            let release = move |this: &mut Conversation, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Conversation>| {
+                if this.hosted_pointer == Some(pointer) {
+                    this.hosted_pointer = None;
+                    up(this, id, Event::PointerPosition("pointerUp", event.position, false), window, cx);
+                }
+            };
+            element = element.on_mouse_down(MouseButton::Left, hosted_listener(owner, move |this, event: &MouseDownEvent, window, cx| {
+                if this.hosted_pointer.is_none() {
+                    this.hosted_pointer = Some(pointer);
+                    send(this, id, Event::PointerPosition("pointerDown", event.position, true), window, cx);
+                }
+            })).on_mouse_up(MouseButton::Left, hosted_listener(owner, release.clone()))
+                .on_mouse_up_out(MouseButton::Left, hosted_listener(owner, release));
+        }
+        if node.zoom_scroll {
+            let send = self.on_event.clone();
+            element = element.on_scroll_wheel(hosted_listener(owner, move |this, event: &gpui::ScrollWheelEvent, window, cx| {
+                if event.modifiers.control {
+                    let delta = event.delta.pixel_delta(px(16.));
+                    send(this, id, Event::ZoomWheel(event.position, point(delta.x, delta.y)), window, cx);
+                    cx.stop_propagation();
+                }
+            }));
+        }
+        if let Some(input) = presentation.input.zip(node.input.as_ref()) {
+            if node.style.width.is_none() && node.style.width_fraction.is_none() && !node.style.flex_grow {
+                element = element.w_full();
+            }
+            return self.text_field(
+                element,
+                id,
+                input.0,
+                input.1.multiline,
+                node.disabled,
+                owner,
+            );
+        }
+        if !matches!(presentation.keyboard, Keyboard::None) {
+            let send = self.on_event.clone();
+            let listener = hosted_listener(owner, move |this, event: &KeyDownEvent, window, cx| {
+                if let Some(key) = Key::from_event(event) {
+                    send(this, id, Event::Key(key), window, cx);
+                }
+            });
+            element = match presentation.keyboard {
+                Keyboard::Bubble => element.on_key_down(listener),
+                Keyboard::Capture => element.capture_key_down(listener),
+                Keyboard::None => element,
+            };
+        }
+        if let Some(text) = &node.markdown {
+            if let Some(markdown) = presentation.markdown {
+                let size = if node.markdown_compact {
+                    (markdown.font_size - 1.).max(12.)
+                } else {
+                    markdown.font_size
+                };
+                let fence = |index: usize, body: &FenceBody<'_>| {
+                    let child = node.children.get(index)?;
+                    if child.seat.as_deref() != Some("conversation.chat.markdown.fence") {
+                        return None;
+                    }
+                    let present = |node: &Node| {
+                        let mut presentation = (self.present)(node);
+                        if let Some(kind) = node.fence_body {
+                            presentation.native = Some(body(kind));
+                        }
+                        presentation
+                    };
+                    let surface = Surface { present: &present, on_event: self.on_event.clone(), ..*self };
+                    Some(surface.render_on(child, owner, cx))
+                };
+                return element
+                    .child(markdown.renderer.render_with_fences(
+                        text,
+                        id as usize,
+                        size,
+                        markdown.resources,
+                        node.markdown_streaming,
+                        Some(owner),
+                        (!node.children.is_empty()).then_some(&fence as &super::markdown_view::FenceRenderer<'_>),
+                        cx,
+                    ))
+                    .into_any_element();
+            }
+            if let Some(renderer) = self.markdown {
+                return element
+                    .child(renderer.render(text, id as usize, 14., cx))
+                    .into_any_element();
+            }
+        }
+        if node.style.flatten_text
+            && node
+                .find(|child| {
+                    child.focusable()
+                        || child.svg.is_some()
+                        || child.image.is_some()
+                        || child.input.is_some()
+                        || child.markdown.is_some()
+                        || child.inline_flow
+                        || !child.events.is_empty()
+                })
+                .is_none()
+        {
+            return element.child(node.collect_text()).into_any_element();
+        }
+        let children = node
+            .children
+            .iter()
+            .filter(|child| self.show_portals || !child.portal);
+        let mut children: Vec<_> = children.collect();
+        if children.iter().any(|child| child.style.z_index.is_some()) {
+            children.sort_by_key(|child| child.style.z_index.unwrap_or_default());
+        }
+        let element = element.children(node.text.iter().cloned()).children(
+            children
+                .into_iter()
+                .map(|child| self.render_on(child, owner, cx)),
+        );
+        if let Some(pulse) = node.style.opacity_pulse.filter(|pulse| pulse.seconds > 0.) {
+            return element
+                .with_animation(
+                    ("host-opacity", id),
+                    Animation::new(Duration::from_secs_f32(pulse.seconds)).repeat(),
+                    move |element, fraction| {
+                        let blend = (1. - (fraction * std::f32::consts::TAU).cos()) / 2.;
+                        element.opacity(pulse.start + (pulse.middle - pulse.start) * blend)
+                    },
+                )
+                .into_any_element();
+        }
+        element.into_any_element()
+    }
+
+    pub(super) fn render_flow(
+        &self,
+        node: &Node,
+        owner: &Entity<Conversation>,
+        cx: &App,
+        max_width: Option<Pixels>,
+    ) -> AnyElement {
+        let mut items = Vec::new();
+        for child in node.children.iter().filter(|child| !child.portal) {
+            if child.inline_run || child.text.is_some() {
+                let text = child.collect_text();
+                if let Some(FlowItem::Text(previous)) = items.last_mut() {
+                    previous.push_str(&text);
+                } else if !text.is_empty() {
+                    items.push(FlowItem::Text(text));
+                }
+            } else {
+                let measure = child.style.flatten_text.then(|| {
+                    let padding = match child.style.padding.as_deref() {
+                        Some([all] | [_, all] | [_, all, _]) => 2. * all,
+                        Some([_, right, _, left]) => right + left,
+                        _ => 0.,
+                    };
+                    let border = if child.style.border_color.is_some() {
+                        2.
+                    } else {
+                        0.
+                    };
+                    (child.collect_text(), padding + border)
+                });
+                items.push(FlowItem::Element {
+                    element: self.render_on(child, owner, cx),
+                    measure,
+                });
+            }
+        }
+        let selection = if node.inline_flow && self.namespace == "react-tool-card" {
+            let source = u64::from(node.id) | (1 << 63);
+            SelectionSurface::new(owner, source, cx).map(|selection| (node.id, selection))
+        } else {
+            None
+        };
+        if items.len() == 1
+            && matches!(items.first(), Some(FlowItem::Text(_)))
+            && let Some(FlowItem::Text(text)) = items.pop()
+        {
+            return if let Some((id, selection)) = selection {
+                let text = selection.styled(text, Vec::new(), 0, cx);
+                selection.attach(div().id(("transcript-select", id as usize)).child(text)).into_any_element()
+            } else {
+                text.into_any_element()
+            };
+        }
+        InlineFlow { items, max_width, selection }.into_any_element()
+    }
+
+    fn text_field(
+        &self,
+        element: gpui::Stateful<Div>,
+        id: u32,
+        input: &Entity<InputState>,
+        multiline: bool,
+        disabled: bool,
+        owner: &Entity<Conversation>,
+    ) -> AnyElement {
+        if !multiline {
+            return element
+                .child(Input::new(input).disabled(disabled))
+                .into_any_element();
+        }
+        let send = self.on_event.clone();
+        let cancel = self.on_event.clone();
+        let submit = input.clone();
+        let newline = input.clone();
+        element
+            .key_context(MULTILINE_INPUT)
+            .on_key_down(hosted_listener(
+                owner,
+                move |this, event: &KeyDownEvent, window, cx| {
+                    if let Some(key) = Key::from_event(event)
+                        && key.key == "Escape"
+                    {
+                        cancel(this, id, Event::Key(key), window, cx);
+                    }
+                },
+            ))
+            .on_action(hosted_listener(
+                owner,
+                move |this, _: &SubmitText, window, cx| {
+                    if !composing(&submit, window, cx) {
+                        send(this, id, Event::SubmitText, window, cx);
+                    }
+                    cx.stop_propagation();
+                },
+            ))
+            .on_action(hosted_listener(
+                owner,
+                move |_, _: &InsertNewline, window, cx| {
+                    newline.update(cx, |input, cx| {
+                        if input.marked_text_range(window, cx).is_none() {
+                            input.replace_text_in_range(None, "\n", window, cx);
+                        }
+                    });
+                    cx.stop_propagation();
+                },
+            ))
+            .child(Textarea::new(input).disabled(disabled))
+            .into_any_element()
+    }
+}
+
+pub(super) fn hosted_listener<E>(
+    owner: &Entity<Conversation>,
+    handler: impl Fn(&mut Conversation, &E, &mut Window, &mut Context<Conversation>) + 'static,
+) -> impl Fn(&E, &mut Window, &mut App) + 'static {
+    let owner = owner.downgrade();
+    move |event, window, cx| {
+        let _ = owner.update(cx, |view, cx| handler(view, event, window, cx));
+    }
+}
+
+pub(super) fn track_popup_anchor(anchor: PopupAnchor) -> impl IntoElement {
+    canvas(
+        move |bounds, _, _| anchor.replace(Some(bounds)) != Some(bounds),
+        |_, changed, window, _| {
+            if changed {
+                window.on_next_frame(|window, _| window.refresh());
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+pub(super) fn anchored_portal(
+    owner: &Entity<Conversation>,
+    anchor: PopupAnchor,
+    content: AnyElement,
+    dismiss: impl Fn(&mut Conversation) + 'static,
+) -> Option<AnyElement> {
+    anchored_portal_at(owner, anchor, content, PortalPlacement::Above, dismiss)
+}
+
+pub(super) enum PortalPlacement {
+    Above,
+    AboveRight,
+    Below,
+    Right,
+}
+
+pub(super) fn anchored_layer(
+    bounds: Bounds<Pixels>,
+    content: impl IntoElement,
+    placement: PortalPlacement,
+    gap: Pixels,
+) -> impl IntoElement {
+    let (corner, position) = match placement {
+        PortalPlacement::Above => (Corner::BottomLeft, point(bounds.left(), bounds.top() - gap)),
+        PortalPlacement::AboveRight => (Corner::BottomRight, point(bounds.right(), bounds.top() - gap)),
+        PortalPlacement::Below => (Corner::TopLeft, point(bounds.left(), bounds.bottom() + gap)),
+        PortalPlacement::Right => (Corner::TopLeft, point(bounds.right() + gap, bounds.top())),
+    };
+    anchored().anchor(corner).position(position).snap_to_window_with_margin(px(12.)).child(content)
+}
+
+pub(super) fn anchored_portal_at(
+    owner: &Entity<Conversation>,
+    anchor: PopupAnchor,
+    content: AnyElement,
+    placement: PortalPlacement,
+    dismiss: impl Fn(&mut Conversation) + 'static,
+) -> Option<AnyElement> {
+    let bounds = anchor.get()?;
+    let gap = match placement {
+        PortalPlacement::Above | PortalPlacement::AboveRight => px(8.),
+        PortalPlacement::Below => px(4.),
+        PortalPlacement::Right => px(6.),
+    };
+    let popup = div()
+        .max_w(relative(0.94))
+        .occlude()
+        .on_mouse_down_out(hosted_listener(
+            owner,
+            move |this, event: &gpui::MouseDownEvent, _, _| {
+                if !anchor
+                    .get()
+                    .is_some_and(|bounds| bounds.contains(&event.position))
+                {
+                    dismiss(this);
+                }
+            },
+        ))
+        .child(content);
+    Some(
+        deferred(anchored_layer(bounds, popup, placement, gap))
+        .with_priority(4)
+        .into_any_element(),
+    )
+}
+
+#[cfg(test)]
+pub(super) fn hidden_window_size(window: &Window, size: Size<Pixels>) -> impl FnOnce() -> io::Result<()> + use<> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
+    };
+
+    let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(window).unwrap().as_raw() else {
+        unreachable!("Windows GPUI window has a Win32 handle");
+    };
+    let hwnd = handle.hwnd.get();
+    let scale = window.scale_factor();
+    let width = (f32::from(size.width) * scale).round() as i32;
+    let height = (f32::from(size.height) * scale).round() as i32;
+    // GPUI defers hidden window placement until show. Resize from outside the app update
+    // so the native size callback can enter GPUI without activating or showing the window.
+    move || {
+        let ok = unsafe {
+            SetWindowPos(hwnd as _, std::ptr::null_mut(), 0, 0, width, height,
+                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER)
+        };
+        if ok == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
+    }
+}
+
+pub(super) fn start_worker<T: DeserializeOwned + Send + 'static>(
+    mode: &str,
+) -> io::Result<(Sender<Value>, Receiver<io::Result<T>>)> {
+    let executable = desktop_installation()?;
+    let archive = executable
+        .parent()
+        .ok_or_else(|| io::Error::other("无效的 DSH 安装目录"))?
+        .join("resources/app.asar");
+    let directory = tempfile::Builder::new()
+        .prefix("dshr-react-client-")
+        .tempdir()?;
+    let script = directory.path().join("client.cjs");
+    fs::write(&script, WORKER)?;
+    let mut child = desktop_node(executable)
+        .arg(script)
+        .arg(archive)
+        .arg(mode)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()?;
+    let mut stdin = child.stdin.take().expect("piped stdin");
+    let stdout = child.stdout.take().expect("piped stdout");
+    let (commands, input) = async_channel::unbounded::<Value>();
+    let (output, frames) = async_channel::bounded(32);
+    thread::spawn(move || {
+        while let Ok(value) = input.recv_blocking() {
+            if serde_json::to_writer(&mut stdin, &value).is_err() || stdin.write_all(b"\n").is_err()
+            {
+                break;
+            }
+        }
+    });
+    thread::spawn(move || {
+        for line in BufReader::new(stdout).lines() {
+            let frame = line.and_then(|line| {
+                if line.len() > 1024 * 1024 {
+                    return Err(io::Error::other("React Client 响应过大"));
+                }
+                serde_json::from_str(&line).map_err(io::Error::other)
+            });
+            let malformed = frame.is_err();
+            if output.send_blocking(frame).is_err() || malformed {
+                break;
+            }
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        drop(directory);
+    });
+    Ok((commands, frames))
+}

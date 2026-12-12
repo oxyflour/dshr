@@ -136,16 +136,6 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
         let interacted = false;
         let confirming;
         let shell;
-        let unsubscribeActiveSection;
-        const markActiveSection = () => {
-          const { open, activeId } = shell.getSnapshot();
-          const data = document.documentElement.dataset;
-          if (open && ['general', 'models', 'plugins', 'agent-presets'].includes(activeId)) {
-            data.dshrSettingsSection = activeId;
-          } else {
-            delete data.dshrSettingsSection;
-          }
-        };
         const cancelConfirmation = () => {
           if (confirming === undefined) return;
           clearTimeout(confirming);
@@ -199,14 +189,8 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
             ? 'general' : 'models';
           if (!settings || !sections.some(({ options }) => options.id === section)) return;
           requested = true;
-          const currentShell = settings.create();
-          if (currentShell !== shell) {
-            unsubscribeActiveSection?.();
-            shell = currentShell;
-            if (shared) unsubscribeActiveSection = shell.subscribe(markActiveSection);
-          }
+          shell = settings.create();
           shell.actions.openSection(section);
-          if (shared) markActiveSection();
         };
         const unsubscribeShell = settingsCtx.slots.subscribe('sidebar.settings', open);
         const unsubscribeSections = settingsCtx.slots.subscribe('settings.section', open);
@@ -226,8 +210,6 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
           if (shared) {
             document.removeEventListener('click', onInteraction, true);
             document.removeEventListener('keydown', onInteraction, true);
-            unsubscribeActiveSection?.();
-            delete document.documentElement.dataset.dshrSettingsSection;
             shell?.actions.close();
           }
           unsubscribeShell();
@@ -417,10 +399,35 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
           }).catch(error => console.error('DSHR feedback action:', error));
           continue;
         }
+        if (typeof request.scheduleTaskId === 'string' && request.scheduleTaskId.length > 0) {
+          if (!sidebarRightTabs.get('scheduleTask')) { queue.push(request); continue; }
+          sidebarRight.openTab('scheduleTask', { params: { sessionId, id: request.scheduleTaskId } });
+          continue;
+        }
         if (request.childSessionId !== undefined) {
           const { childSessionId, mode } = request;
+          const parentSessionId = request.parentSessionId ?? sessionId;
           if (typeof childSessionId !== 'string' || !childSessionId.trim()
+            || typeof parentSessionId !== 'string' || !parentSessionId.trim()
             || !['continuable', 'one-shot', 'unknown'].includes(mode)) continue;
+          const openChild = () => {
+            if (!active || sidebarRight.mounted.getSnapshot() !== sessionId) return;
+            if (request.openInConversation === true) {
+              ctx.uiWorkspace.openSession({ kind: 'subagent', parentSessionId, childSessionId, mode });
+              return;
+            }
+            const query = new URLSearchParams({ parent: parentSessionId, mode });
+            const address = `dsh-resource://subagentchat/session/${encodeURIComponent(childSessionId)}?${query}`;
+            if (sidebarRightTabs.candidates(address).length === 0) queue.push(request);
+            else sidebarRight.openResource(address, { kind: 'subagentchat', preferNewPane: true });
+          };
+          if (parentSessionId !== sessionId) {
+            void ctx.sessions.refreshProjections(parentSessionId).then(() => {
+              const entries = ctx.sessions.list.getSnapshot().projectionsBySession[parentSessionId]?.values?.subagentCatalog;
+              if (entries?.some(entry => entry.id === childSessionId && entry.mode === mode)) openChild();
+            }).catch(error => console.error('DSHR subagent action:', error));
+            continue;
+          }
           const face = bound.projections.faceOf('subagentCatalog');
           if (catalogFace !== face) {
             unsubscribeCatalog?.();
@@ -433,13 +440,7 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
             continue;
           }
           if (child.mode !== mode) continue;
-          const query = new URLSearchParams({ parent: sessionId, mode });
-          const address = `dsh-resource://subagentchat/session/${encodeURIComponent(childSessionId)}?${query}`;
-          if (sidebarRightTabs.candidates(address).length === 0) {
-            queue.push(request);
-          } else {
-            sidebarRight.openResource(address, { kind: 'subagentchat', preferNewPane: true });
-          }
+          openChild();
           continue;
         }
         const address = typeof request.path === 'string' && request.path
@@ -453,6 +454,8 @@ function mountPage(ctx, sessionId, page, shared, settingsRevision) {
         }
         if (Number.isSafeInteger(request.line) && request.line > 0) {
           sidebarRight.openResource(address, { params: { line: request.line } });
+        } else if (typeof request.path !== 'string' && Number.isSafeInteger(request.index) && request.index >= 0) {
+          sidebarRight.openResource(address, { params: { index: request.index } });
         } else {
           sidebarRight.openResource(address);
         }

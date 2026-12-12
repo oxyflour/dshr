@@ -39,24 +39,24 @@ struct DraftState {
 
 #[derive(Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Progress {
-    index: usize,
-    drafts: Vec<Draft>,
+pub(super) struct Progress {
+    pub(super) index: usize,
+    pub(super) drafts: Vec<Draft>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    wait: Option<Wait>,
+    pub(super) wait: Option<Wait>,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Draft {
-    selected: Vec<String>,
-    custom: String,
-    skipped: bool,
+pub(super) struct Draft {
+    pub(super) selected: Vec<String>,
+    pub(super) custom: String,
+    pub(super) skipped: bool,
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Wait {
+pub(super) enum Wait {
     Editing,
     Waiting,
 }

@@ -6,16 +6,71 @@ use std::{
 
 use dshr_agent_core::{InteractiveSessions, ScheduleAdmission, ScheduledReminder};
 use gpui::{Context, Task};
+use reqwest::{Client, header};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use url::Url;
 
 use crate::compatibility_turns::{
     ActionReply, ActionResult, ScheduleCatalog, ScheduleRequest, ScheduleSessionCreation,
 };
 
-use super::{Conversation, SessionWake, TurnScope};
+use super::{Conversation, SessionWake, TurnScope, session_export::authenticated_host};
+
+pub(crate) async fn hosted_schedule_rpc(url: &Url, deletion: Option<(&str, &str)>) -> io::Result<Value> {
+    let (client, cookie) = authenticated_host(url).await?;
+    if let Some((session, task)) = deletion {
+        let current = call_schedule(&client, url, &cookie, "view", json!({"request":{"id":task}})).await?;
+        if current["ok"] != true || !schedule_task_involves(&current["value"], session) {
+            return Ok(json!({"ok":false}));
+        }
+        return call_schedule(&client, url, &cookie, "edit", json!({"request":{"id":task, "action":"delete"}})).await;
+    }
+    call_schedule(&client, url, &cookie, "catalog", json!({})).await
+}
+
+async fn call_schedule(client: &Client, url: &Url, cookie: &header::HeaderValue, action: &str, args: Value) -> io::Result<Value> {
+    let method = format!("schedule/{action}");
+    let address = url.join(&format!("/api/{method}")).map_err(io::Error::other)?;
+    let mut response: Value = client.post(address)
+        .header(header::ORIGIN, url.origin().ascii_serialization())
+        .header(header::COOKIE, cookie)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(json!({"type":"client-request", "method":method, "rpcId":"gpui-schedule", "payload":{"args":args}}).to_string())
+        .send().await.map_err(io::Error::other)?
+        .error_for_status().map_err(io::Error::other)?
+        .json().await.map_err(io::Error::other)?;
+    Ok(response["result"].take())
+}
+
+pub(super) fn schedule_task_involves(task: &Value, session: &str) -> bool {
+    let target = if task["target"]["kind"] == "new" { &task["lastDelivery"]["targetSessionId"] }
+    else { &task["target"]["sessionId"] };
+    target == session || task["involvedSessionIds"].as_array().is_some_and(|ids| ids.iter().any(|id| id == session))
+}
 
 impl Conversation {
+    pub(super) fn request_hosted_schedule(
+        &mut self,
+        deletion: Option<(String, String)>,
+        cx: &mut Context<Self>,
+    ) -> Option<Task<Option<Value>>> {
+        let (mut ready, host_cancel) = self.desktop_host_connection(cx)?;
+        Some(cx.background_executor().spawn(async move {
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+            runtime.block_on(async move {
+                tokio::select! {
+                    () = host_cancel.cancelled() => None,
+                    result = tokio::time::timeout(std::time::Duration::from_secs(20), async {
+                        let url = ready.wait_for(Option::is_some).await.ok()?.as_ref()?.url.clone();
+                        let deletion = deletion.as_ref().map(|(session, task)| (session.as_str(), task.as_str()));
+                        hosted_schedule_rpc(&url, deletion).await.ok()
+                    }) => result.ok().flatten(),
+                }
+            })
+        }))
+    }
+
     pub(super) fn start_schedule_conversation(
         &mut self,
         scope: &str,

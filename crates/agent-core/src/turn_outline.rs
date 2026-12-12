@@ -7,6 +7,16 @@ pub struct TurnOutlineEntry {
     pub seq: u64,
     pub prompt: String,
     pub response: String,
+    #[serde(skip)]
+    pub started_at: Option<u64>,
+    #[serde(skip)]
+    pub ending: Option<TurnOutlineEnding>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct TurnOutlineEnding {
+    pub time: Option<u64>,
+    pub reason: String,
 }
 
 #[derive(Clone, Default)]
@@ -23,17 +33,17 @@ pub struct TurnOutlineEvent {
 }
 
 enum OutlineEvent {
-    Start(u64),
+    Start(u64, Option<u64>),
     Prompt(String),
     Response(String),
-    End,
+    End(TurnOutlineEnding),
 }
 
 impl TurnOutlineEvent {
     pub fn capture(event: &Value) -> Option<Self> {
         let data = &event["data"];
         let kind = match event["type"].as_str()? {
-            "turn/start" => OutlineEvent::Start(data["turn"].as_u64()?),
+            "turn/start" => OutlineEvent::Start(data["turn"].as_u64()?, event["time"].as_u64()),
             "user/message" if data["source"]["kind"] == "user" => {
                 let text = preview(&data["content"], 50);
                 if text.is_empty() {
@@ -48,7 +58,13 @@ impl TurnOutlineEvent {
                 }
                 OutlineEvent::Response(text)
             }
-            "turn/end" => OutlineEvent::End,
+            "turn/end" => OutlineEvent::End(TurnOutlineEnding {
+                time: event["time"].as_u64(),
+                reason: data["reason"]["kind"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+            }),
             _ => return None,
         };
         Some(Self {
@@ -82,7 +98,7 @@ impl TurnOutline {
         }
         self.through = Some(event.seq);
         match event.kind {
-            OutlineEvent::Start(turn) => {
+            OutlineEvent::Start(turn, started_at) => {
                 if self.entries.last().is_some_and(|last| last.turn >= turn) {
                     return;
                 }
@@ -91,6 +107,8 @@ impl TurnOutline {
                     seq: event.seq,
                     prompt: String::new(),
                     response: String::new(),
+                    started_at,
+                    ending: None,
                 });
                 self.active_turn = Some(turn);
                 self.draft.clear();
@@ -105,11 +123,12 @@ impl TurnOutline {
                 }
             }
             OutlineEvent::Response(response) => self.draft = response,
-            OutlineEvent::End => {
-                if let Some(entry) = self.entries.last_mut()
-                    && !self.draft.is_empty()
-                {
-                    entry.response = std::mem::take(&mut self.draft);
+            OutlineEvent::End(ending) => {
+                if let Some(entry) = self.entries.last_mut() {
+                    if !self.draft.is_empty() {
+                        entry.response = std::mem::take(&mut self.draft);
+                    }
+                    entry.ending = Some(ending);
                 }
                 self.active_turn = None;
             }

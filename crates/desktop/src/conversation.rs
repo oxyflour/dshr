@@ -2,7 +2,11 @@ use std::{
     collections::{HashMap, HashSet},
     env, io,
     path::{Path, PathBuf},
-    sync::{OnceLock, mpsc},
+    sync::{
+        OnceLock,
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -12,10 +16,10 @@ use dshr_agent_core::{
 };
 
 use dshr_agent_core::{
-    ApprovalDecision, ApprovalRequest, Cancellation, DesktopJobWake, GoalCommandResult,
+    ApprovalDecision, ApprovalRequest, Cancellation, DesktopJobWake,
     InputPlacement, InteractiveInput, InteractivePermissionPreset, InteractiveSessions,
     InteractiveTurn, Notification, SessionEntry, SessionHistory, SessionModel, SessionPermission,
-    SessionTitle, SubmittedPrompt, TurnOutcome, new_id, run_armed_interactive_goal,
+    SessionTitle, SkillInputBatch, SubmittedPrompt, TurnOutcome, new_id, run_armed_interactive_goal,
     run_interactive_job_wake, run_interactive_schedule_wake, run_interactive_turn_with_preset,
 };
 use gpui::{
@@ -25,20 +29,20 @@ use gpui::{
 };
 use rok_ui::components::input as input_actions;
 use rok_ui::prelude::{
-    ActiveTheme, AppRoot, Attachment, Button, Dialog, DropdownMenu, Icon, IconName, InputState,
-    Menu, MenuItem, Select,
+    ActiveTheme, AppRoot, Attachment, Button, Dialog, Icon, IconName, InputState,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::child_turns::{ChildTurns, allowed_tools};
 use crate::compatibility_journal::TurnJournal;
-use crate::compatibility_turns::{ActionReply, ActionResult, TurnAction, WorkspaceActivity};
+use crate::compatibility_turns::{ActionReply, ActionResult, TurnAction};
 use crate::ui_preferences::UiPreferences;
 use crate::workspace_state::{
     ArchiveFilter, WorkspaceAction, WorkspaceFolders, WorkspaceState, same_workspace,
 };
 
 const SIDEBAR_WIDTH: f32 = 250.;
+const COMPOSER_PLACEHOLDER: &str = "发消息或创建任务，/ 调用指令，@ 文件或对话";
 const USER_BUBBLE_WIDTH: f32 = 0.78;
 const TRANSCRIPT_ROW_PADDING: f32 = 20.;
 const USER_BUBBLE_PADDING: f32 = 16.;
@@ -136,6 +140,32 @@ mod models;
 mod navigation;
 #[path = "react_approval.rs"]
 mod react_approval;
+#[path = "react_canvas.rs"]
+mod react_canvas;
+#[path = "react_composer.rs"]
+mod react_composer;
+#[path = "react_file_menu.rs"]
+mod react_file_menu;
+#[path = "react_file_drag.rs"]
+mod react_file_drag;
+#[cfg(test)]
+pub(crate) use react_file_menu::assert_file_menu_transfer;
+#[path = "react_host.rs"]
+mod react_host;
+#[path = "react_input.rs"]
+mod react_input;
+#[path = "react_questions.rs"]
+mod react_questions;
+#[path = "react_presented_files.rs"]
+mod react_presented_files;
+#[cfg(test)]
+pub(super) use react_presented_files::assert_workspace_review_host;
+#[path = "react_tool_cards.rs"]
+mod react_tool_cards;
+#[path = "react_trajectory.rs"]
+mod react_trajectory;
+#[path = "react_workspace.rs"]
+mod react_workspace;
 #[cfg(feature = "render-probe")]
 #[path = "render_probe.rs"]
 mod render_probe;
@@ -145,12 +175,15 @@ mod session_commands;
 pub(super) mod session_export;
 #[path = "session_feedback.rs"]
 mod session_feedback;
+#[cfg(test)]
 #[path = "session_file_diff.rs"]
 mod session_file_diff;
 #[path = "session_goals.rs"]
 mod session_goals;
-#[path = "session_import.rs"]
-mod session_import;
+#[path = "session_cordis.rs"]
+mod session_cordis;
+#[cfg(test)]
+pub(crate) use session_cordis::hosted_cordis_inventory;
 #[path = "session_plan.rs"]
 mod session_plan;
 #[path = "session_plugins.rs"]
@@ -159,18 +192,24 @@ mod session_plugins;
 mod session_questions;
 #[path = "session_schedule.rs"]
 mod session_schedule;
+#[cfg(test)]
+pub(crate) use session_schedule::hosted_schedule_rpc;
 #[path = "session_search.rs"]
 mod session_search;
 #[path = "session_statistics.rs"]
 pub(super) mod session_statistics;
 #[path = "session_subagents.rs"]
 mod session_subagents;
+#[cfg(test)]
+pub(crate) use session_subagents::read_subagent_projections;
+#[cfg(test)]
 #[path = "session_terminal.rs"]
 mod session_terminal;
 #[path = "session_titles.rs"]
 mod session_titles;
 #[path = "session_transcript.rs"]
 mod session_transcript;
+#[cfg(test)]
 #[path = "session_web.rs"]
 mod session_web;
 #[path = "turn_navigation.rs"]
@@ -181,6 +220,8 @@ pub(super) use session_transcript::{
     assert_native_subagent_cards, assert_native_team_board, assert_native_terminal_card,
     nested_tool_fixture,
 };
+#[cfg(test)]
+pub(super) use react_input::assert_native_input_menu_geometry;
 #[path = "workspace_navigation.rs"]
 mod workspace_navigation;
 #[path = "workspace_open.rs"]
@@ -188,9 +229,8 @@ pub(super) mod workspace_open;
 
 use crate::compatibility_host::PluginsPage;
 use background_turns::{BackgroundTurn, TurnStatus, sidebar_status_dot};
-use composer_attachments::{ComposerAttachments, NativeDraft, file_metadata};
+use composer_attachments::{ComposerAttachments, InitialSubmission, file_metadata};
 use composer_queue::{ComposerQueue, submitted_preview};
-use session_import::{ImportJob, ImportSelection};
 use session_plugins::SessionPlugins;
 use session_search::{SearchSessions, SessionSearch};
 use session_titles::{RenameSession, TitleEditor};
@@ -206,12 +246,14 @@ gpui::actions!(
         PreviousSlashOption,
         NextSlashOption,
         AcceptSlashOption,
+        BackFromSlashOptions,
         DismissSlashOptions
     ]
 );
 
 pub(crate) fn bind_composer_keys(app: &mut App) {
     react_approval::bind_keys(app);
+    react_host::bind_keys(app);
     session_titles::bind_keys(app);
     workspace_navigation::bind_keys(app);
     workspace_open::bind_keys(app);
@@ -226,6 +268,7 @@ pub(crate) fn bind_composer_keys(app: &mut App) {
         KeyBinding::new("up", PreviousSlashOption, slash),
         KeyBinding::new("down", NextSlashOption, slash),
         KeyBinding::new("tab", AcceptSlashOption, slash),
+        KeyBinding::new("shift-tab", BackFromSlashOptions, slash),
         KeyBinding::new("escape", DismissSlashOptions, slash),
     ]);
 }
@@ -236,6 +279,7 @@ enum TurnUpdate {
     Activity(Value),
     WorkingDirectory(PathBuf),
     SessionReferences(Vec<String>),
+    SkillReference { messages: Vec<u64>, name: String },
     Stats(dshr_agent_core::SessionStatsEvent),
     Outline(dshr_agent_core::TurnOutlineEvent),
     AgentPreset(String),
@@ -335,6 +379,7 @@ fn request_approval(
 struct Message {
     role: MessageRole,
     text: String,
+    command: Option<Box<CommandCard>>,
     attachments: Vec<MessageAttachment>,
     markdown: markdown_view::Markdown,
     job_notice: Option<JobNotice>,
@@ -342,16 +387,43 @@ struct Message {
     reply_actions: Option<session_transcript::ReplyActions>,
     credentials: OnceLock<credential_display::CredentialDisplay>,
     session_references: Vec<String>,
+    skill_message_seq: Option<u64>,
+    skill_names: Vec<String>,
+    hosted_text_id: u64,
+    hosted_text_revision: u64,
+    interrupted: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CommandCard {
+    name: &'static str,
+    result: Value,
+    seq: Option<u64>,
+    compaction_events: Vec<Value>,
+}
+
+fn next_hosted_text_id() -> u64 {
+    static NEXT_HOSTED_TEXT_ID: AtomicU64 = AtomicU64::new(1);
+    NEXT_HOSTED_TEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
 struct JobNotice {
-    summary: String,
-    open: bool,
+    event: Value,
+    evidence: Option<dshr_agent_core::JobNoticeEvidence>,
 }
 
 enum MessageAttachment {
-    Image { digest: String, name: String },
-    File { name: String, bytes: u64 },
+    Image {
+        digest: String,
+        name: String,
+        width: Option<u32>,
+        height: Option<u32>,
+    },
+    File {
+        name: String,
+        bytes: u64,
+    },
 }
 
 impl MessageAttachment {
@@ -376,9 +448,34 @@ impl MessageAttachment {
                 Some(Self::Image {
                     digest: digest.into(),
                     name: attachment["name"].as_str().unwrap_or("图片").into(),
+                    width: attachment["width"]
+                        .as_u64()
+                        .and_then(|width| u32::try_from(width).ok())
+                        .filter(|width| *width > 0),
+                    height: attachment["height"]
+                        .as_u64()
+                        .and_then(|height| u32::try_from(height).ok())
+                        .filter(|height| *height > 0),
                 })
             }
             _ => None,
+        }
+    }
+
+    fn hosted(&self) -> Value {
+        match self {
+            Self::File { name, bytes } => {
+                json!({"type":"file", "attachment":{"name":name, "bytes":bytes}})
+            }
+            Self::Image {
+                digest,
+                name,
+                width,
+                height,
+            } => json!({"type":"image", "attachment":{
+                "attachmentId":format!("sha256:{digest}"), "name":name,
+                "width":width.unwrap_or(240), "height":height.unwrap_or(240),
+            }}),
         }
     }
 
@@ -387,7 +484,7 @@ impl MessageAttachment {
             Self::File { name, bytes } => Attachment::new(index, name.clone())
                 .meta(file_metadata(name, *bytes))
                 .into_any_element(),
-            Self::Image { digest, name } => {
+            Self::Image { digest, name, .. } => {
                 let (width, height, fit) = if compact {
                     (64., 64., gpui::ObjectFit::Cover)
                 } else {
@@ -422,9 +519,26 @@ impl MessageAttachment {
 }
 
 impl Message {
-    fn visible_user(message: &Value) -> Option<Self> {
+    fn visible_user(
+        event: &Value,
+        evidence: Option<&dshr_agent_core::JobNoticeEvidence>,
+    ) -> Option<Self> {
+        let message = &event["data"];
         match message["source"]["kind"].as_str()? {
-            "user" | "retry" | "tool-jobs" | "schedule" | "user-question-reply" => {
+            "tool-jobs" => {
+                let mut row = Self::from_wire(MessageRole::User, message)?;
+                row.job_notice = Some(JobNotice {
+                    event: event.clone(),
+                    evidence: evidence.cloned(),
+                });
+                Some(row)
+            }
+            "user" => {
+                let mut row = Self::from_wire(MessageRole::User, message)?;
+                row.skill_message_seq = event["seq"].as_u64();
+                Some(row)
+            }
+            "retry" | "schedule" | "user-question-reply" => {
                 Self::from_wire(MessageRole::User, message)
             }
             _ => None,
@@ -438,24 +552,24 @@ impl Message {
             attachments: Vec::new(),
             markdown: Default::default(),
             job_notice: None,
+            command: None,
             feedback_id: None,
             reply_actions: None,
             credentials: Default::default(),
             session_references: Vec::new(),
+            skill_message_seq: None,
+            skill_names: Vec::new(),
+            hosted_text_id: next_hosted_text_id(),
+            hosted_text_revision: 0,
+            interrupted: false,
         }
     }
 
-    fn goal_command(result: GoalCommandResult) -> Self {
-        let text = match result {
-            GoalCommandResult::Success(text) | GoalCommandResult::Error(text) => text,
-        };
-        Self::command("goal", text)
-    }
-
-    fn command(name: &'static str, text: String) -> Self {
+    fn command(name: &'static str, result: Value) -> Self {
         Self {
-            role: MessageRole::Command(name),
-            text,
+            role: MessageRole::Command,
+            text: result["text"].as_str().unwrap_or_default().to_owned(),
+            command: Some(Box::new(CommandCard { name, result, seq: None, compaction_events: Vec::new() })),
             attachments: Vec::new(),
             markdown: Default::default(),
             job_notice: None,
@@ -463,11 +577,23 @@ impl Message {
             reply_actions: None,
             credentials: Default::default(),
             session_references: Vec::new(),
+            skill_message_seq: None,
+            skill_names: Vec::new(),
+            hosted_text_id: next_hosted_text_id(),
+            hosted_text_revision: 0,
+            interrupted: false,
         }
     }
 
     fn command_event(event: &Value, name: &'static str) -> Option<Self> {
-        Some(Self::command(name, event["data"]["text"].as_str()?.into()))
+        let result = event.get("data")?.as_object()?;
+        let mut message = Self::command(name, Value::Object(result.clone()));
+        let command = message.command.as_mut()?;
+        command.seq = event["seq"].as_u64();
+        if let Some(events) = event["compactionEvents"].as_array() {
+            command.compaction_events = events.clone();
+        }
+        Some(message)
     }
 
     fn command_name(name: &Value) -> Option<&'static str> {
@@ -477,6 +603,7 @@ impl Message {
             "export" => Some("export"),
             "plan" => Some("plan"),
             "feedback" => Some("feedback"),
+            "team" => Some("team"),
             _ => None,
         }
     }
@@ -498,22 +625,29 @@ impl Message {
             .iter()
             .filter_map(MessageAttachment::from_wire)
             .collect();
-        (!text.is_empty() || !attachments.is_empty()).then_some(Self {
+        let visible = !text.is_empty()
+            || !attachments.is_empty()
+            || message["source"]["kind"] == "tool-jobs";
+        visible.then_some(Self {
             role,
             text,
             attachments,
             markdown: Default::default(),
-            job_notice: (message["source"]["kind"] == "tool-jobs").then(|| JobNotice {
-                summary: message["source"]["summary"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .into(),
-                open: false,
-            }),
+            job_notice: None,
+            command: None,
             feedback_id: None,
             reply_actions: None,
             credentials: Default::default(),
             session_references: Vec::new(),
+            skill_message_seq: None,
+            skill_names: Vec::new(),
+            hosted_text_id: if role == MessageRole::User {
+                next_hosted_text_id()
+            } else {
+                0
+            },
+            hosted_text_revision: 0,
+            interrupted: false,
         })
     }
 }
@@ -522,7 +656,7 @@ impl Message {
 enum MessageRole {
     User,
     Assistant,
-    Command(&'static str),
+    Command,
 }
 
 pub struct Conversation {
@@ -535,15 +669,13 @@ pub struct Conversation {
     workspace_state: WorkspaceState,
     workspace_folders: WorkspaceFolders,
     archive_filter: ArchiveFilter,
-    archive_notice: Option<TurnScope>,
+    archive_notice: Option<workspace_navigation::ArchiveNotice>,
     session_search: SessionSearch,
-    archive_confirm: Option<Vec<WorkspaceActivity>>,
+    archive_confirm: Option<workspace_navigation::ArchiveConfirmation>,
     archive_pending: HashSet<TurnScope>,
     schedule_stop_pending: bool,
     forking_session: bool,
     pending_fork: Option<String>,
-    import_selection: Option<ImportSelection>,
-    import_job: Option<ImportJob>,
     titles: HashMap<String, SessionTitle>,
     goal: Option<Value>,
     plan: PlanStatus,
@@ -555,9 +687,6 @@ pub struct Conversation {
     permission: Option<SessionPermission>,
     inherits_default_permission: bool,
     model: Option<SessionModel>,
-    model_catalog: Vec<dshr_agent_core::compat_model::DesktopModelGroup>,
-    model_catalog_task: Option<gpui::Task<()>>,
-    model_picker: models::ModelPicker,
     agent_preset: Option<(String, String)>,
     agent_preset_locked: bool,
     preset_menu: crate::delegation_preferences::PresetMenu,
@@ -566,14 +695,14 @@ pub struct Conversation {
     ui_preferences: UiPreferences,
     composer: Entity<InputState>,
     composer_text: composer_references::ComposerText,
-    slash_menu: session_commands::SlashMenu,
-    reference_menu: file_references::ReferenceMenu,
+    react_input: react_input::ReactInput,
+    permission_command_pending: bool,
     session_exporting: bool,
     statistics_panel: Option<(TurnScope, session_statistics::StatisticsPanel)>,
     workspace_open: workspace_open::WorkspaceOpen,
     markdown_image_preview: Option<(TurnScope, markdown_images::MarkdownImage, String)>,
     attachments: ComposerAttachments,
-    initial_draft: Option<NativeDraft>,
+    initial_draft: Option<InitialSubmission>,
     retryable_failure: Option<u64>,
     queue: ComposerQueue,
     messages: session_transcript::TranscriptRows,
@@ -584,7 +713,6 @@ pub struct Conversation {
     turn_navigation: turn_navigation::TurnNavigation,
     #[cfg(feature = "render-probe")]
     render_probe: Option<render_probe::RenderProbe>,
-    retry_tick_pending: bool,
     cancellation: Option<Cancellation>,
     active_input: Option<InteractiveInput>,
     turn_started: bool,
@@ -592,8 +720,16 @@ pub struct Conversation {
     turn_completion: Option<async_channel::Receiver<()>>,
     approval: Option<ApprovalPrompt>,
     react_approval: react_approval::ReactApproval,
+    react_questions: react_questions::ReactQuestions,
+    react_composer: react_composer::ReactComposer,
+    react_tool_cards: react_tool_cards::ReactToolCards,
+    hosted_pointer: Option<react_host::PointerOwner>,
+    react_trajectory: react_trajectory::ReactTrajectory,
+    react_workspace: react_workspace::ReactWorkspace,
     plugins: Option<SessionPlugins>,
     desktop_host: Option<crate::compatibility_host::Host>,
+    desktop_host_ready: tokio::sync::watch::Sender<Option<session_plugins::ReadyPluginHost>>,
+    schedule_revision: u64,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
     embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
     embedded_sidebar_fullscreen: bool,
@@ -620,7 +756,7 @@ impl Conversation {
             this.main_window = Some(window.window_handle());
             cx.observe_in(&this.composer, window, |this, _, window, cx| {
                 this.normalize_reference_selection(window, cx);
-                this.update_reference_menu(window, cx);
+                cx.notify();
             })
             .detach();
             cx.observe_global::<code_highlights::CodeHighlights>(|_, cx| cx.notify())
@@ -644,7 +780,6 @@ impl Conversation {
         let mut conversation =
             Self::with_location(data_home(), navigation::default_workspace(), cx);
         conversation.refresh_sessions(true, cx);
-        conversation.refresh_model_catalog(cx);
         if let Ok(home) = &conversation.data_home {
             let home = home.clone();
             let pending = cx
@@ -665,10 +800,11 @@ impl Conversation {
         workspace: io::Result<PathBuf>,
         cx: &mut Context<Self>,
     ) -> Self {
+        react_host::install_hosted_keyboard_focus(cx);
         let composer = cx.new(|cx| {
             InputState::new(cx)
                 .with_multiline(true)
-                .with_placeholder("发消息或创建任务，/ 调用指令，@ 文件或对话")
+                .with_placeholder(COMPOSER_PLACEHOLDER)
         });
         let composer_changed = cx.observe(&composer, |this, _, cx| this.composer_changed(cx));
         let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
@@ -692,7 +828,7 @@ impl Conversation {
             &embedded_sidebar,
             |this, _, _: &crate::web_compat::sidebar::SettingsClosed, cx| {
                 if this.embedded_plugin_page == Some(PluginsPage::Settings) {
-                    this.dismiss_plugin_panel(cx);
+                    this.close_hosted_desktop_settings(cx);
                 }
             },
         )
@@ -729,8 +865,6 @@ impl Conversation {
             schedule_stop_pending: false,
             forking_session: false,
             pending_fork: None,
-            import_selection: None,
-            import_job: None,
             titles: HashMap::new(),
             goal: None,
             plan: PlanStatus::default(),
@@ -742,9 +876,6 @@ impl Conversation {
             permission: None,
             inherits_default_permission: true,
             model: None,
-            model_catalog: Vec::new(),
-            model_catalog_task: None,
-            model_picker: models::ModelPicker::new(cx),
             agent_preset: None,
             agent_preset_locked: false,
             preset_menu: Default::default(),
@@ -752,9 +883,9 @@ impl Conversation {
             default_model: SessionModel::native_default(),
             ui_preferences: UiPreferences::default(),
             composer,
-            slash_menu: Default::default(),
             composer_text: Default::default(),
-            reference_menu: Default::default(),
+            react_input: react_input::ReactInput::new(cx),
+            permission_command_pending: false,
             session_exporting: false,
             statistics_panel: None,
             workspace_open: Default::default(),
@@ -771,7 +902,6 @@ impl Conversation {
             turn_navigation: Default::default(),
             #[cfg(feature = "render-probe")]
             render_probe: render_probe::RenderProbe::load(),
-            retry_tick_pending: false,
             cancellation: None,
             active_input: None,
             turn_started: false,
@@ -779,6 +909,12 @@ impl Conversation {
             turn_completion: None,
             approval: None,
             react_approval: react_approval::ReactApproval::default(),
+            react_questions: react_questions::ReactQuestions::new(cx),
+            hosted_pointer: None,
+            react_trajectory: react_trajectory::ReactTrajectory::new(cx),
+            react_composer: react_composer::ReactComposer::new(cx),
+            react_tool_cards: react_tool_cards::ReactToolCards::default(),
+            react_workspace: react_workspace::ReactWorkspace::new(cx),
             plugins: None,
             embedded_sidebar,
             embedded_sidebar_tab: None,
@@ -786,6 +922,8 @@ impl Conversation {
             embedded_plugin_page: None,
             settings_focus: cx.focus_handle(),
             desktop_host: None,
+            desktop_host_ready: tokio::sync::watch::channel(None).0,
+            schedule_revision: 0,
             child_turns: ChildTurns::new(env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from))
                 .with_job_wakes(wakes)
                 .with_title_updates(publish_title)
@@ -848,6 +986,14 @@ impl Conversation {
 
     fn can_navigate(&self) -> bool {
         self.cancellation.is_none() && self.can_change_selection()
+    }
+
+    fn is_blank_conversation(&self) -> bool {
+        !self.is_archived()
+            && !self.agent_preset_locked
+            && self.cancellation.is_none()
+            && self.messages.len() == 0
+            && self.queue.steering_inputs().next().is_none()
     }
 
     fn can_change_selection(&self) -> bool {
@@ -940,6 +1086,18 @@ impl Conversation {
         if !self.can_change_selection() {
             return;
         }
+        self.prompt_workspace_directory(cx, |this, selection, cx| match selection {
+            Ok(Some(path)) => this.create_workspace_session(path, cx),
+            Err(error) => this.status = Some(error),
+            Ok(None) => {}
+        });
+    }
+
+    fn prompt_workspace_directory(
+        &mut self,
+        cx: &mut Context<Self>,
+        reply: impl FnOnce(&mut Self, Result<Option<PathBuf>, String>, &mut Context<Self>) + 'static,
+    ) {
         let selection = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -949,59 +1107,18 @@ impl Conversation {
         self.choosing_workspace = true;
         cx.notify();
         cx.spawn(async move |view, cx| {
-            let selection = selection.await;
+            let selection = match selection.await {
+                Ok(Ok(paths)) => Ok(paths.and_then(|paths| paths.into_iter().next())),
+                Ok(Err(error)) => Err(error.to_string()),
+                Err(_) => Ok(None),
+            };
             let _ = view.update(cx, |this, cx| {
                 this.choosing_workspace = false;
-                match selection {
-                    Ok(Ok(Some(paths))) => {
-                        if let Some(path) = paths.into_iter().next() {
-                            this.create_workspace_session(path, cx);
-                        }
-                    }
-                    Ok(Err(error)) => this.status = Some(error.to_string()),
-                    Ok(Ok(None)) | Err(_) => {}
-                }
+                reply(this, selection, cx);
                 cx.notify();
             });
         })
         .detach();
-    }
-
-    fn workspace_picker(&self, editing: bool, cx: &mut Context<Self>) -> DropdownMenu {
-        let mut menu = Menu::new();
-        for path in self.workspace_paths() {
-            let selected = self
-                .workspace
-                .as_ref()
-                .is_ok_and(|current| same_workspace(current, &path));
-            menu = menu.item(
-                MenuItem::new(path.display().to_string())
-                    .checked(selected)
-                    .on_select(cx.listener(move |this, _, _, cx| {
-                        if !selected {
-                            this.create_workspace_session(path.clone(), cx);
-                        }
-                    })),
-            );
-        }
-        menu = menu.item(
-            MenuItem::new("添加工作区…").on_select(cx.listener(|this, _, _, cx| {
-                this.choose_workspace(cx);
-            })),
-        );
-        let trigger = Button::new("choose-workspace")
-            .label(self.workspace.as_ref().map_or_else(
-                |_| "选择工作区".to_owned(),
-                |workspace| folder_label(workspace),
-            ))
-            .icon(IconName::Folder)
-            .tooltip("选择工作区")
-            .ghost()
-            .small()
-            .disabled(!editing);
-        DropdownMenu::new("workspace-picker")
-            .trigger(trigger)
-            .menu(menu)
     }
 
     fn send(&mut self, accelerated: bool, cx: &mut Context<Self>) {
@@ -1021,6 +1138,10 @@ impl Conversation {
             return;
         }
         let prompt = draft.serialized();
+        if let Some(raw_input) = session_commands::command_input(&prompt, "permission", "权限") {
+            self.send_permission_command(&prompt, raw_input, cx);
+            return;
+        }
         if session_commands::command_input(&prompt, "file", "文件")
             .is_some_and(|input| input.trim().is_empty())
         {
@@ -1226,6 +1347,14 @@ impl Conversation {
         self.model.as_ref().unwrap_or(&self.default_model).model == "deepseek-flash"
     }
 
+    fn composer_enabled(&self) -> bool {
+        !self.is_archived()
+            && !self.closing
+            && !self.choosing_workspace
+            && !self.attachments.choosing
+            && !self.loading
+    }
+
     fn busy_send_placement(&self, accelerated: bool) -> InputPlacement {
         match (self.ui_preferences.busy_enter, accelerated) {
             (InputPlacement::Queue, false) | (InputPlacement::Steer, true) => InputPlacement::Queue,
@@ -1316,7 +1445,7 @@ impl Conversation {
                 stop_activity,
             } => {
                 if action == WorkspaceAction::Archive {
-                    self.begin_archive(stop_activity, Some(reply), cx);
+                    self.begin_archive(stop_activity, Some(workspace_navigation::ArchiveReply::Compatibility(reply)), cx);
                     return;
                 }
                 self.workspace_action(action, stop_activity, cx)
@@ -1444,6 +1573,9 @@ impl Conversation {
         let request_id = submitted_prompt
             .as_ref()
             .map(|prompt| prompt.request_id.clone());
+        let pending_id = native.then(|| {
+            request_id.clone().unwrap_or_else(|| next_hosted_text_id().to_string())
+        });
         let request = InteractiveTurn {
             data_dir: home.join("sessions"),
             managed_provider_home: Some(home.join("official-desktop")),
@@ -1505,6 +1637,9 @@ impl Conversation {
                 }
                 let mut admitted = false;
                 let mut commands = HashMap::new();
+                let mut skill_batch = SkillInputBatch::default();
+                let mut notice_through = None;
+                let mut job_notices = HashMap::new();
                 let resolve = |recorded: Option<&str>, locked: bool| {
                     let (home, workspace, id) = &preset_scope;
                     if !locked || recorded.is_some() {
@@ -1555,6 +1690,12 @@ impl Conversation {
                         }
                         Notification::Committed { event, .. } => {
                             journal.committed(event);
+                            if let Some((messages, name)) = skill_batch.observe(event) {
+                                let _ = sender.send_blocking(TurnUpdate::SkillReference {
+                                    messages: messages.to_vec(),
+                                    name: name.to_owned(),
+                                });
+                            }
                             if let Some(stats) = dshr_agent_core::SessionStatsEvent::capture(event)
                             {
                                 let _ = sender.send_blocking(TurnUpdate::Stats(stats));
@@ -1573,23 +1714,6 @@ impl Conversation {
                                 }
                             }
                             match event["type"].as_str() {
-                                Some(
-                                    "assistant/message"
-                                    | "assistant/attempt"
-                                    | "tool/call"
-                                    | "tool/result"
-                                    | "tool/ptc-dispatch-start"
-                                    | "tool/ptc-dispatch"
-                                    | "deliverables/presented"
-                                    | "subagent/catalog"
-                                    | "team/mode"
-                                    | "team/task"
-                                    | "workspace/changes"
-                                    | "llm/retry"
-                                    | "llm/retry-started"
-                                    | "step/end"
-                                    | "turn/end",
-                                ) => session_transcript::capture(event).map(TurnUpdate::Activity),
                                 Some("working-directory/change") => event["data"]["cwd"]
                                     .as_str()
                                     .map(PathBuf::from)
@@ -1631,7 +1755,8 @@ impl Conversation {
                                     {
                                         commands.insert(id.to_owned(), name);
                                     }
-                                    None
+                                    session_transcript::goal_command_run(event)
+                                        .map(|_| TurnUpdate::Activity(event.clone()))
                                 }
                                 Some("command/done") => event["data"]["commandId"]
                                     .as_str()
@@ -1663,7 +1788,26 @@ impl Conversation {
                                             .as_deref()
                                             .is_none_or(|id| data["source"]["rpcId"] == id);
                                     admitted |= submitted;
-                                    let visible = Message::visible_user(data);
+                                    let evidence = if data["source"]["kind"] == "tool-jobs"
+                                        && let Some(seq) = event["seq"].as_u64()
+                                    {
+                                        if notice_through.is_none_or(|through| through < seq) {
+                                            let (data_dir, workspace, id) = &refresh_session;
+                                            if let Ok(log) = InteractiveSessions::open(data_dir)
+                                                .and_then(|sessions| sessions.committed_log(workspace, id))
+                                                && let Ok(notices) = dshr_agent_core::JobNoticeEvidence::collect(log.events())
+                                            {
+                                                notice_through = log.events().last().and_then(|event| event["seq"].as_u64());
+                                                job_notices = notices;
+                                            }
+                                        }
+                                        let evidence = job_notices.get(&seq);
+                                        reload_history |= evidence.is_none();
+                                        evidence
+                                    } else {
+                                        None
+                                    };
+                                    let visible = Message::visible_user(event, evidence);
                                     if native && submitted {
                                         Some(TurnUpdate::Submitted(visible))
                                     } else {
@@ -1687,7 +1831,7 @@ impl Conversation {
                                     }
                                     Some(TurnUpdate::Inbox(event["data"].clone()))
                                 }
-                                _ => None,
+                                _ => session_transcript::capture(event).map(TurnUpdate::Activity),
                             }
                         }
                     };
@@ -1771,9 +1915,12 @@ impl Conversation {
             cx.notify();
         } else {
             self.activate_worker(worker, follow);
+            if follow && !goal_only {
+                self.react_tool_cards.note_session_prompt(scope.clone());
+            }
         }
-        if native {
-            self.initial_draft = Some(self.take_native_draft(prompt, cx));
+        if let Some(id) = pending_id {
+            self.initial_draft = Some(InitialSubmission::new(self.take_native_draft(prompt, cx), id));
             self.composer.update(cx, |input, cx| input.set_text("", cx));
         }
         cx.spawn(async move |view, cx| {
@@ -1890,7 +2037,10 @@ impl Conversation {
                     self.update_transcript(change);
                 }
             }
-            TurnUpdate::WorkingDirectory(cwd) => self.working_directory = Some(cwd),
+            TurnUpdate::WorkingDirectory(cwd) => {
+                self.working_directory = Some(cwd);
+                self.refresh_hosted_skills();
+            }
             TurnUpdate::SessionReferences(labels) => {
                 if let Some(change) = self.messages.set_session_references(labels) {
                     self.update_transcript(change);
@@ -1910,7 +2060,10 @@ impl Conversation {
                 self.turn_started = true;
                 self.agent_preset_locked = true;
             }
-            TurnUpdate::AgentPreset(preset) => self.restore_agent_preset(Some(preset)),
+            TurnUpdate::AgentPreset(preset) => {
+                self.restore_agent_preset(Some(preset));
+                self.refresh_hosted_skills();
+            }
             TurnUpdate::Title(title) => {
                 if let Ok(id) = self.session.as_ref() {
                     self.record_title(&id.clone(), Some(title));
@@ -1919,7 +2072,7 @@ impl Conversation {
             TurnUpdate::GoalChanged(change) => self.reflect_goal_change(change),
             TurnUpdate::Todos(rows) => self.todos.rows = rows,
             TurnUpdate::PlanMode { seq, status } => self.reflect_plan(status, seq),
-            TurnUpdate::PlanReview(request, reply) => self.receive_plan_review(request, reply, cx),
+            TurnUpdate::PlanReview(request, reply) => self.receive_plan_review(request, reply),
             TurnUpdate::PlanReviewClosed(id) => drop(self.close_plan_review(Some(&id))),
             TurnUpdate::Question {
                 mut request,
@@ -1947,6 +2100,11 @@ impl Conversation {
                 }
             }
             TurnUpdate::User(message) => self.append_message(message),
+            TurnUpdate::SkillReference { messages, name } => {
+                for change in self.messages.record_skill_name(&messages, &name) {
+                    self.update_transcript(change);
+                }
+            }
             TurnUpdate::Submitted(message) => {
                 self.initial_draft = None;
                 if let Some(message) = message {
@@ -2000,10 +2158,11 @@ impl Conversation {
                     if let Some(model) = history.model {
                         self.model = Some(model);
                     }
-                    self.queue.replace(history.queued_turns);
+                    self.queue.restore(history.queued_turns, history.queued_steps);
                 }
                 let initial = self.initial_draft.take();
-                let mut drafts: Vec<_> = initial.into_iter().filter(|_| unsubmitted).collect();
+                let mut drafts: Vec<_> = initial.into_iter().filter(|_| unsubmitted)
+                    .map(|submission| submission.draft).collect();
                 drafts.extend(self.queue.take_unsubmitted());
                 self.restore_native_drafts(drafts, cx);
                 self.status = Self::turn_status(result);
@@ -2046,10 +2205,7 @@ impl Conversation {
         let composing = self.composer.update(cx, |input, cx| {
             input.marked_text_range(window, cx).is_some()
         });
-        if !composing
-            && !self.reference_key(session_commands::SlashKey::Accept, true, window, cx)
-            && !self.pick_slash_on_enter(cx)
-        {
+        if !composing && !self.react_input_enter(accelerated) {
             self.send(accelerated, cx);
         }
     }
@@ -2066,15 +2222,25 @@ impl Conversation {
     pub(super) fn apply_ui_preferences(&mut self, settings: UiPreferences, cx: &mut Context<Self>) {
         let mask_changed = self.ui_preferences.mask_credentials != settings.mask_credentials;
         let reference_ui_changed = self.ui_preferences.references.ui != settings.references.ui;
+        let skills_changed = self.ui_preferences.skill_client != settings.skill_client;
         let quotes_changed = self.ui_preferences.message_quotes != settings.message_quotes;
-        let references_changed = self.ui_preferences.references != settings.references;
+        let input_sources_changed = self.ui_preferences.references != settings.references
+            || self.ui_preferences.command_menu != settings.command_menu
+            || skills_changed
+            || self.ui_preferences.model_client != settings.model_client
+            || self.ui_preferences.permission_client != settings.permission_client
+            || self.ui_preferences.agent_preset_client != settings.agent_preset_client;
         if mask_changed {
             self.revealed_credentials.clear();
         }
         if mask_changed
             || reference_ui_changed
+            || skills_changed
             || quotes_changed
             || self.ui_preferences.conversation_font_size != settings.conversation_font_size
+            || self.ui_preferences.transcript_view != settings.transcript_view
+            || self.ui_preferences.defer_process_collapse != settings.defer_process_collapse
+            || self.ui_preferences.keep_final_reply != settings.keep_final_reply
         {
             let mut anchor = self.transcript.logical_scroll_top();
             anchor.offset_in_item = px(0.);
@@ -2086,9 +2252,12 @@ impl Conversation {
             }
         }
         self.ui_preferences = settings;
-        if references_changed {
-            self.refresh_reference_menu(cx);
+        if input_sources_changed {
+            self.refresh_react_input();
+        } else {
+            self.refresh_input_catalogs();
         }
+        self.refresh_hosted_skills();
         if settings.references.ui && self.status.as_deref() == Some(REFERENCE_SEND_ERROR) {
             self.status = None;
         }
@@ -2143,7 +2312,7 @@ impl Conversation {
 
     fn scroll_to_latest(&self) {
         self.transcript.scroll_to(ListOffset {
-            item_ix: self.messages.display_len(),
+            item_ix: self.transcript.item_count(),
             offset_in_item: px(0.),
         });
     }
@@ -2379,8 +2548,16 @@ impl Conversation {
         )
     }
 
-    fn sidebar(&mut self, editing: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let search = self.session_search_sidebar(window, cx);
+    fn sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        const SIDEBAR_PADDING: f32 = 16.;
+        // DSH places the account row at 8 + 2px from the side and 6 + 4px from the bottom.
+        let settings_offset = px(10. - SIDEBAR_PADDING);
+        let navigation = self.react_sidebar_navigation(cx);
+        let hosted = self.react_workspace_sidebar(cx);
+        let use_react = hosted.is_some();
+        let search = (!use_react)
+            .then(|| self.session_search_sidebar(window, cx))
+            .flatten();
         let searching = search.is_some();
         let showing_search_results = self.session_search.has_query();
         let colors = cx.theme().colors.clone();
@@ -2396,7 +2573,7 @@ impl Conversation {
                 .keys()
                 .filter_map(|(path, id)| (!visible.contains(&(path, id))).then_some((path, id))),
         );
-        let workspaces = if showing_search_results {
+        let workspaces = if use_react || showing_search_results {
             Vec::new()
         } else {
             self.workspace_paths()
@@ -2421,100 +2598,65 @@ impl Conversation {
         div()
             .w(px(SIDEBAR_WIDTH))
             .flex_shrink_0()
-            .p_4()
+            .p(px(SIDEBAR_PADDING))
             .bg(colors.muted)
             .border_r_1()
             .border_color(colors.border)
             .flex()
             .flex_col()
             .gap_2()
-            .child(
-                div()
-                    .px_2()
-                    .pb_2()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("DSHR"),
-            )
-            .child(
-                Button::new("new-session")
-                    .label("新会话")
-                    .icon(IconName::Plus)
-                    .justify_center()
-                    .secondary()
-                    .bg(colors.accent)
-                    .disabled(!navigating)
-                    .on_click(cx.listener(|this, _, _, cx| this.new_session(cx))),
-            )
-            .child(
-                Button::new("plugins")
-                    .label("插件")
-                    .icon(IconName::Sparkles)
-                    .ghost()
-                    .small()
-                    .justify_start()
-                    .disabled(!editing)
-                    .on_click(
-                        cx.listener(|this, _, _, cx| this.open_plugins(PluginsPage::Manager, cx)),
-                    ),
-            )
-            .child(
-                Button::new("schedules")
-                    .label("自动化任务")
-                    .icon(IconName::Calendar)
-                    .ghost()
-                    .small()
-                    .justify_start()
-                    .disabled(!navigating)
-                    .on_click(
-                        cx.listener(|this, _, _, cx| this.open_plugins(PluginsPage::Schedules, cx)),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("工作区"),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .when(!searching, |controls| {
-                                controls.child(
-                                    Button::new("search-sessions")
-                                        .icon_only(IconName::Search)
-                                        .tooltip("搜索会话（Ctrl+K）")
+            .track_focus(&self.react_workspace.left_sidebar_scope)
+            .when(navigation.is_none(), |sidebar| {
+                sidebar.child(div().px_2().pb_2().text_sm().font_weight(FontWeight::SEMIBOLD).child("DSHR"))
+            })
+            .children(navigation)
+            .when(!use_react, |sidebar| {
+                sidebar.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("工作区"),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .when(!searching, |controls| {
+                                    controls.child(
+                                        Button::new("search-sessions")
+                                            .icon_only(IconName::Search)
+                                            .tooltip("搜索会话（Ctrl+K）")
+                                            .small()
+                                            .ghost()
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.open_session_search(cx)
+                                            })),
+                                    )
+                                })
+                                .child(self.archive_filter_control(cx))
+                                .child(
+                                    Button::new("add-workspace")
+                                        .icon_only(IconName::Plus)
+                                        .tooltip("添加工作区")
                                         .small()
                                         .ghost()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.open_session_search(cx)
-                                        })),
-                                )
-                            })
-                            .child(self.archive_filter_control(cx))
-                            .child(
-                                Button::new("add-workspace")
-                                    .icon_only(IconName::Plus)
-                                    .tooltip("添加工作区")
-                                    .small()
-                                    .ghost()
-                                    .disabled(!navigating)
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.choose_workspace(cx)),
-                                    ),
-                            ),
-                    ),
-            )
-            .children(self.archive_feedback(cx))
+                                        .disabled(!navigating)
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.choose_workspace(cx)),
+                                        ),
+                                ),
+                        ),
+                )
+            })
+            .children(hosted)
             .children(search)
-            .when(!showing_search_results, |sidebar| {
+            .when(!use_react && !showing_search_results, |sidebar| {
                 sidebar.child(
                     div()
                         .id("desktop-navigation")
@@ -2531,45 +2673,14 @@ impl Conversation {
                 )
             })
             .child(
-                div().mt_auto().child(
-                    DropdownMenu::new("sidebar-more")
-                        .side(rok_ui::prelude::Side::Top)
-                        .trigger(
-                            Button::new("sidebar-more-actions")
-                                .label("更多")
-                                .icon(IconName::Ellipsis)
-                                .ghost()
-                                .small()
-                                .justify_start(),
-                        )
-                        .menu(
-                            Menu::new()
-                                .item(
-                                    MenuItem::new("设置")
-                                        .icon(IconName::Settings)
-                                        .disabled(!navigating)
-                                        .on_select(cx.listener(|this, _, window, cx| {
-                                            this.open_plugins(PluginsPage::Settings, cx);
-                                            if this.embedded_plugin_page
-                                                == Some(PluginsPage::Settings)
-                                            {
-                                                let focus = this.settings_focus.clone();
-                                                window.on_next_frame(move |window, _| {
-                                                    window.focus(&focus)
-                                                });
-                                            }
-                                        })),
-                                )
-                                .item(
-                                    MenuItem::new("导入官方会话")
-                                        .icon(IconName::Inbox)
-                                        .disabled(!editing)
-                                        .on_select(cx.listener(|this, _, _, cx| {
-                                            this.select_official_data(cx);
-                                        })),
-                                ),
-                        ),
-                ),
+                div()
+                    .mt_auto()
+                    .flex()
+                    .flex_col()
+                    .children(self.react_cordis_panel(cx))
+                    .children(self.react_sidebar_settings(cx).map(|settings| {
+                        div().mx(settings_offset).mb(settings_offset).mt(px(4.)).child(settings)
+                    })),
             )
     }
 }
@@ -2579,9 +2690,6 @@ impl Drop for Conversation {
         self.child_turns.shutdown();
         if let Some(cancellation) = self.cancellation.take() {
             cancellation.cancel();
-        }
-        if let Some(job) = self.import_job.take() {
-            job.cancel.cancel();
         }
     }
 }
@@ -2606,31 +2714,20 @@ fn folder_label(path: &Path) -> String {
 
 impl Render for Conversation {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let occluded = self.title_editor.is_some() || self.archive_confirm.is_some();
+        self.sync_react_composer(window, cx);
+        self.sync_react_workspace(window, cx);
+        self.sync_tool_cards(cx);
+        self.sync_tool_card_inputs(window, cx);
+        let occluded = self.title_editor.is_some() || self.archive_confirm.is_some()
+            || self.floating_file_visible() || self.hosted_feedback_visible() || self.input_control_dialog_visible();
         self.embedded_sidebar
             .update(cx, |view, _| view.set_occluded(occluded));
-        if !self.retry_tick_pending && self.messages.retry_countdown_active() {
-            self.retry_tick_pending = true;
-            let timer = cx.background_executor().timer(Duration::from_millis(250));
-            cx.spawn(async move |view, cx| {
-                timer.await;
-                let _ = view.update(cx, |this, cx| {
-                    this.retry_tick_pending = false;
-                    cx.notify();
-                });
-            })
-            .detach();
-        }
         let colors = cx.theme().colors.clone();
         let running = self.cancellation.is_some();
         let editing = self.can_navigate();
         let archived = self.is_archived();
-        let blank = !archived && !self.agent_preset_locked && !running && self.messages.len() == 0;
-        let composing_enabled = !archived
-            && !self.closing
-            && !self.choosing_workspace
-            && !self.attachments.choosing
-            && !self.loading;
+        let blank = self.is_blank_conversation();
+        let composing_enabled = self.composer_enabled();
         let stopping = self
             .cancellation
             .as_ref()
@@ -2641,20 +2738,6 @@ impl Render for Conversation {
             .ok()
             .map(|id| self.display_title(id).to_owned())
             .unwrap_or_else(|| "新会话".into());
-        let permission = Select::new("active-permission")
-            .placeholder("权限")
-            .option("read-only", "仅可查看")
-            .option("workspace-write", "工作区内修改")
-            .disabled_option("danger-full-access", "完全访问 · 需原版运行器")
-            .disabled_option("custom", "自定义")
-            .value(
-                self.permission
-                    .as_ref()
-                    .map(|state| state.current_value.clone()),
-            )
-            .small()
-            .disabled(!editing)
-            .on_change(cx.listener(|this, value, _, cx| this.set_permission(value, cx)));
         let draft = self.composer.read(cx).text().trim();
         let has_draft = !draft.is_empty() || self.has_draft_attachments();
         let blocked = !composing_enabled;
@@ -2702,7 +2785,9 @@ impl Render for Conversation {
         let message_font_size = f32::from(self.ui_preferences.conversation_font_size);
         let mask_credentials = self.ui_preferences.mask_credentials;
         let viewport = self.transcript.viewport_bounds().size.width;
-        let initial_viewport = window.viewport_size().width - px(SIDEBAR_WIDTH);
+        let sidebar_caption = self.react_sidebar_caption(cx);
+        let sidebar_collapsed = sidebar_caption.is_some();
+        let initial_viewport = window.viewport_size().width - px(if sidebar_collapsed { 0. } else { SIDEBAR_WIDTH });
         let viewport = if viewport > px(0.) {
             viewport
         } else {
@@ -2715,14 +2800,17 @@ impl Render for Conversation {
         let transcript = list(self.transcript.clone(), move |index, window, cx| {
             let colors = &cx.theme().colors;
             let messages = &entity.read(cx).messages;
+            if index == messages.display_len() {
+                return react_tool_cards::render_chat_tail(&entity, bubble_content_width, cx);
+            }
             let index = match messages.display_row(index) {
                 Some(session_transcript::DisplayRow::Content(index)) => *index,
                 Some(session_transcript::DisplayRow::Process(range)) => {
                     return messages.render_process(
                         range,
                         &entity,
-                        image_home.as_deref(),
                         message_font_size,
+                        f32::from(window.viewport_size().height),
                         cx,
                     );
                 }
@@ -2733,55 +2821,41 @@ impl Render for Conversation {
             };
             let session_transcript::Row::Message(message) = row else {
                 return row
-                    .render_activity(index, &entity, image_home.as_deref(), message_font_size, cx)
+                    .render_activity(index, &entity, message_font_size, cx)
                     .unwrap_or_else(|| div().into_any_element());
             };
-            if message.text.is_empty() && message.attachments.is_empty() {
+            if entity.read(cx).can_render_process_control()
+                && messages.hides_process_reply(index, message, entity.read(cx).ui_preferences)
+            {
                 return div().into_any_element();
             }
             if let Some(notice) = &message.job_notice {
-                let transcript = entity.clone();
-                return div()
-                    .w_full()
-                    .px_5()
-                    .py_1()
-                    .text_sm()
-                    .child(
-                        Button::new(("job-notice", index))
-                            .small()
-                            .ghost()
-                            .w_full()
-                            .justify_start()
-                            .icon(if notice.open {
-                                IconName::ChevronDown
-                            } else {
-                                IconName::ChevronRight
-                            })
-                            .label("后台任务状态更新")
-                            .when(!notice.summary.is_empty(), |button| {
-                                button.child(
-                                    div()
-                                        .min_w_0()
-                                        .text_color(colors.muted_foreground)
-                                        .truncate()
-                                        .child(notice.summary.clone()),
-                                )
-                            })
-                            .on_click(move |_, _, cx| {
-                                transcript.update(cx, |conversation, cx| {
-                                    if let Some(change) = conversation.messages.toggle(index) {
-                                        conversation.update_transcript(change);
-                                        cx.notify();
-                                    }
-                                });
-                            }),
-                    )
-                    .when(notice.open, |row| {
-                        row.child(div().px_2().py_1().child(message.text.clone()))
-                    })
-                    .into_any_element();
+                return react_tool_cards::render_card(
+                    react_tool_cards::CardSource::JobNotice {
+                        id: message.hosted_text_id,
+                        notice,
+                    },
+                    index,
+                    &entity,
+                    cx,
+                );
+            }
+            if let Some(command) = &message.command {
+                return react_tool_cards::render_card(
+                    react_tool_cards::CardSource::Command { id: message.hosted_text_id, command },
+                    index,
+                    &entity,
+                    cx,
+                );
+            }
+            if message.text.is_empty() && message.attachments.is_empty() {
+                return div().into_any_element();
             }
             let user = message.role == MessageRole::User;
+            let hosted_user = user.then(|| react_tool_cards::render_user(
+                message, index, bubble_content_width, &entity, cx,
+            )).flatten();
+            let has_hosted_user = hosted_user.is_some();
             let row = div()
                 .w_full()
                 .px(px(TRANSCRIPT_ROW_PADDING))
@@ -2802,21 +2876,8 @@ impl Render for Conversation {
                         .when(user, |stack| {
                             stack.max_w(gpui::relative(USER_BUBBLE_WIDTH)).items_end()
                         })
-                        .when_some(
-                            match message.role {
-                                MessageRole::Command(name) => Some(name),
-                                _ => None,
-                            },
-                            |stack, name| {
-                                stack.border_l_1().border_color(colors.border).pl_3().child(
-                                    div()
-                                        .text_sm()
-                                        .text_color(colors.muted_foreground)
-                                        .child(format!("/{name}")),
-                                )
-                            },
-                        )
-                        .when(!message.attachments.is_empty(), |stack| {
+                        .when_some(hosted_user, |stack, card| stack.child(card))
+                        .when(!has_hosted_user && !message.attachments.is_empty(), |stack| {
                             let compact = message.attachments.len() > 1;
                             stack.child(
                                 div()
@@ -2826,22 +2887,58 @@ impl Render for Conversation {
                                     .gap_2()
                                     .when(user, |row| row.justify_end())
                                     .children(message.attachments.iter().enumerate().map(
-                                        |(index, attachment)| {
-                                            attachment.render(index, image_home.as_deref(), compact)
+                                        |(attachment_index, attachment)| {
+                                            if message.role == MessageRole::Assistant
+                                                && matches!(attachment, MessageAttachment::Image { .. })
+                                                && let Some(card) = react_tool_cards::render_message_text(
+                                                    react_tool_cards::CardSource::AssistantImage {
+                                                        id: message.hosted_text_id,
+                                                        index: attachment_index,
+                                                        image: attachment,
+                                                    },
+                                                    index,
+                                                    None, &entity, cx,
+                                                )
+                                            {
+                                                return card;
+                                            }
+                                            attachment.render(attachment_index, image_home.as_deref(), compact)
                                         },
                                     )),
                             )
                         })
-                        .when(!message.text.is_empty(), |stack| {
+                        .when(!has_hosted_user && !message.text.is_empty(), |stack| {
                             if message.role == MessageRole::Assistant {
-                                return stack.child(message.markdown.render_with_files(
-                                    &message.text,
-                                    index,
-                                    message_font_size,
-                                    session_plugins::SessionResourceTarget::new(&entity, cx),
-                                    messages.is_streaming(index),
-                                    cx,
-                                ));
+                                let running = messages.is_streaming(index);
+                                return stack.child(
+                                    react_tool_cards::render_message_text(
+                                        react_tool_cards::CardSource::Assistant {
+                                            id: message.hosted_text_id,
+                                            revision: message.hosted_text_revision,
+                                            text: &message.text,
+                                            reasoning: false,
+                                            running,
+                                            interrupted: message.interrupted,
+                                        },
+                                        index,
+                                        None,
+                                        &entity,
+                                        cx,
+                                    )
+                                    .unwrap_or_else(|| {
+                                        message.markdown.render_with_files(
+                                            &message.text,
+                                            index,
+                                            message_font_size,
+                                            session_plugins::SessionResourceTarget::new(
+                                                &entity, cx,
+                                            ),
+                                            running,
+                                            Some(&entity),
+                                            cx,
+                                        )
+                                    }),
+                                );
                             }
                             stack.child(
                                 div()
@@ -2855,21 +2952,23 @@ impl Render for Conversation {
                                     })
                                     .child(if user {
                                         credential_display::render_user_text(
-                                            message,
-                                            index,
-                                            message_font_size,
-                                            bubble_content_width,
-                                            mask_credentials,
-                                            &entity,
-                                            window,
-                                            cx,
+                                            message, index, message_font_size, bubble_content_width,
+                                            mask_credentials, &entity, window, cx,
                                         )
                                     } else {
                                         message.text.clone().into_any_element()
                                     }),
                             )
                         })
-                        .children(message_actions::row(&entity, index, message, cx)),
+                        .when(!has_hosted_user, |stack| {
+                            let actions = (message.role == MessageRole::Assistant
+                                && (message.copy_text().is_some() || message.feedback_id.is_some()))
+                                .then(|| react_tool_cards::render_message_text(
+                                    react_tool_cards::CardSource::Reply(message), index, None, &entity, cx,
+                                )).flatten()
+                                .or_else(|| message_actions::row(&entity, index, message, cx).map(IntoElement::into_any_element));
+                            stack.children(actions)
+                        }),
                 );
             #[cfg(feature = "render-probe")]
             let row = {
@@ -2887,24 +2986,8 @@ impl Render for Conversation {
         .max_w(px(780.))
         .mx_auto()
         .pt_4();
-        let pending = self
-            .initial_draft
-            .as_ref()
-            .map(|draft| draft.preview(mask_credentials));
-        let activity = if stopping {
-            Some("正在停止…")
-        } else if pending.is_some() {
-            Some("正在提交…")
-        } else if running
-            && (!self.turn_started || !self.messages.has_current_turn_output())
-            && self.approval.is_none()
-            && self.plan_review.is_none()
-            && self.questions.is_empty()
-        {
-            Some("等待模型回复…")
-        } else {
-            None
-        };
+        let rail = self.turn_rail(window, cx);
+        let latest = self.latest_turn_control(rail.is_some(), cx);
         let transcript = div()
             .relative()
             .min_h_0()
@@ -2918,42 +3001,24 @@ impl Render for Conversation {
                     .flex()
                     .flex_col()
                     .child(transcript)
-                    .children(activity.map(|activity| {
+                    .when(stopping, |column| column.child(
                         div()
                             .w_full()
                             .max_w(px(780.))
                             .mx_auto()
                             .px(px(TRANSCRIPT_ROW_PADDING))
                             .py_2()
-                            .flex()
-                            .flex_col()
-                            .gap_2()
-                            .children(pending.filter(|text| !text.is_empty()).map(|text| {
-                                div().flex().justify_end().child(
-                                    div()
-                                        .max_w(gpui::relative(USER_BUBBLE_WIDTH))
-                                        .rounded_lg()
-                                        .bg(colors.secondary)
-                                        .text_color(colors.secondary_foreground)
-                                        .px(px(USER_BUBBLE_PADDING))
-                                        .py_2()
-                                        .child(text),
-                                )
-                            }))
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(colors.muted_foreground)
-                                    .child(activity),
-                            )
-                    })),
+                            .text_sm()
+                            .text_color(colors.muted_foreground)
+                            .child("正在停止…")
+                    )),
             )
-            .children(self.turn_rail(cx))
-            .children(self.latest_turn_control(cx));
+            .children(rail)
+            .children(latest);
+        let input_overlay =
+            self.react_input_panel(composing_enabled && !stopping, editing, window, cx);
         let composer_focused = self.composer.read(cx).focus_handle_ref().is_focused(window);
-        let slash_menu = self.render_slash_menu(composer_focused, cx);
-        let reference_menu = self.render_reference_menu(composer_focused, cx);
-        let suggestion_active = slash_menu.is_some() || reference_menu.is_some();
+        let suggestion_active = self.react_input_menu_open();
         let composer_input =
             div()
                 .key_context(if suggestion_active {
@@ -2962,16 +3027,19 @@ impl Render for Conversation {
                     "DshrComposer"
                 })
                 .on_action(cx.listener(|this, _: &PreviousSlashOption, window, cx| {
-                    this.slash_key(session_commands::SlashKey::Previous, window, cx)
+                    this.react_input_key("up", window, cx)
                 }))
                 .on_action(cx.listener(|this, _: &NextSlashOption, window, cx| {
-                    this.slash_key(session_commands::SlashKey::Next, window, cx)
+                    this.react_input_key("down", window, cx)
                 }))
                 .on_action(cx.listener(|this, _: &AcceptSlashOption, window, cx| {
-                    this.slash_key(session_commands::SlashKey::Accept, window, cx)
+                    this.react_input_key("tab", window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &BackFromSlashOptions, window, cx| {
+                    this.react_input_key("tabBack", window, cx)
                 }))
                 .on_action(cx.listener(|this, _: &DismissSlashOptions, window, cx| {
-                    this.slash_key(session_commands::SlashKey::Dismiss, window, cx)
+                    this.react_input_key("escape", window, cx)
                 }))
                 .on_action(cx.listener(|this, _: &SubmitMessage, window, cx| {
                     this.submit_key(false, window, cx)
@@ -3040,6 +3108,74 @@ impl Render for Conversation {
                     );
                 }))
                 .child(self.composer_field(composing_enabled, cx));
+        let shell = match self.react_input_bar(composer_input.into_any_element(), cx) {
+            Ok(shell) => shell,
+            Err(composer_input) => div()
+                .child(
+                    div()
+                        .rounded_xl()
+                        .border_1()
+                        .border_color(if composer_focused {
+                            colors.ring
+                        } else {
+                            colors.input
+                        })
+                        .bg(colors.card)
+                        .p_2()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .children(self.react_composer_seat("attachments", cx))
+                        .child(composer_input)
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .flex_wrap()
+                                .justify_between()
+                                .gap_2()
+                                .px_1()
+                                .pb_1()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            Button::new("composer-attach")
+                                                .icon_only(IconName::Plus)
+                                                .tooltip("添加文件")
+                                                .ghost()
+                                                .small()
+                                                .disabled(!composing_enabled || stopping)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.choose_attachments(cx)
+                                                })),
+                                        )
+                                        .children(self.input_control_seat(
+                                            react_input::InputControlSeat::Permission,
+                                            cx,
+                                        ))
+                                        .children(self.react_composer_seat("plan", cx)),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .flex_wrap()
+                                        .gap_2()
+                                        .children(self.input_control_seat(
+                                            react_input::InputControlSeat::Model,
+                                            cx,
+                                        ))
+                                        .children(interrupt)
+                                        .child(primary_button),
+                                ),
+                        ),
+                )
+                .child(self.statistics_dock(blank, cx))
+                .into_any_element(),
+        };
         let composer = div()
             .w_full()
             .max_w(px(780.))
@@ -3056,10 +3192,9 @@ impl Render for Conversation {
                         .flex_wrap()
                         .items_center()
                         .gap_2()
-                        .child(self.workspace_picker(self.can_change_selection(), cx))
+                        .children(self.react_composer_workspace_picker(cx))
                         .children(
-                            self.new_session_preset_selector(editing, cx)
-                                .map(|picker| div().max_w(px(240.)).child(picker)),
+                            self.input_control_seat(react_input::InputControlSeat::AgentPreset, cx),
                         ),
                 )
             })
@@ -3082,74 +3217,23 @@ impl Render for Conversation {
                 },
             )
             .children(self.react_approval_panel(cx))
-            .children(self.goal_dock(cx))
-            .children(self.todo_dock(cx))
-            .children(self.plan_review_panel(cx))
-            .children(self.question_panel(cx))
-            .children(self.queue_dock(composing_enabled && !stopping, running, cx))
-            .children(slash_menu)
-            .children(reference_menu)
+            .children(self.react_composer_seat("goal", cx))
+            .children(self.react_composer_seat("todos", cx))
+            .children(self.react_question_panel(window, cx))
+            .children(self.react_composer_seat("queue", cx))
             .child(
                 div()
-                    .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
-                        this.drop_attachments(files.paths(), cx);
-                    }))
-                    .rounded_xl()
-                    .border_1()
-                    .border_color(if composer_focused {
-                        colors.ring
-                    } else {
-                        colors.input
-                    })
-                    .bg(colors.card)
-                    .p_2()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .children(self.attachment_rail(cx))
-                    .child(composer_input)
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .flex_wrap()
-                            .justify_between()
-                            .gap_2()
-                            .px_1()
-                            .pb_1()
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap_2()
-                                    .child(
-                                        Button::new("composer-attach")
-                                            .icon_only(IconName::Plus)
-                                            .tooltip("添加文件")
-                                            .ghost()
-                                            .small()
-                                            .disabled(!composing_enabled || stopping)
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.choose_attachments(cx)
-                                            })),
-                                    )
-                                    .child(permission)
-                                    .children(self.plan_chip(cx)),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .flex_wrap()
-                                    .gap_2()
-                                    .child(self.model_picker_control(editing, cx))
-                                    .children(interrupt)
-                                    .child(primary_button),
-                            ),
-                    ),
-            )
-            .child(self.statistics_dock(blank, cx));
+                    .relative()
+                    .child(react_host::track_popup_anchor(
+                        self.react_composer.input_anchor.clone(),
+                    ))
+                    .children(
+                        input_overlay.and_then(|overlay| self.place_composer_overlay(overlay, cx)),
+                    )
+                    .child(shell),
+            );
 
+        let trajectory = self.trajectory_panel(window, cx);
         let image_preview = self
             .markdown_image_preview
             .as_ref()
@@ -3172,11 +3256,9 @@ impl Render for Conversation {
             });
         AppRoot::new()
             .children(image_preview)
-            .children(self.rename_dialog(window, cx))
-            .children(self.archive_confirmation(cx))
             .child(
                 div()
-                    .key_context("DshrConversation")
+                    .key_context(if self.shortcuts_managed() { "DshrConversation HostedShortcuts" } else { "DshrConversation" })
                     .on_action(
                         cx.listener(|this, _: &RenameSession, _, cx| this.begin_title_edit(cx)),
                     )
@@ -3196,10 +3278,53 @@ impl Render for Conversation {
                     ))
                     .size_full()
                     .relative()
+                    .on_drag_move::<ExternalPaths>(
+                        cx.listener(|this, _, _, cx| this.hosted_file_drag(cx)),
+                    )
+                    .on_drag_move::<react_host::HostedRowDrag>(cx.listener(|this, event: &gpui::DragMoveEvent<react_host::HostedRowDrag>, _, _| {
+                        if let Some(drag) = event.dragged_item().downcast_ref::<react_host::HostedRowDrag>() {
+                            this.move_sidebar_drag(drag, event.event.position);
+                        }
+                    }))
+                    .on_drop(cx.listener(|this, drag: &react_host::HostedRowDrag, window, _| {
+                        this.drop_sidebar_drag(drag, window.mouse_position());
+                    }))
+                    .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
+                        this.hosted_file_drop(files.paths(), cx);
+                    }))
+                    .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
+                        if event.button == gpui::MouseButton::Left { this.hosted_pointer = None; }
+                        react_host::set_hosted_keyboard_focus(false, window, cx);
+                    }))
+                    .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                        if event.keystroke.key == "escape" && this.cancel_sidebar_drag(window, cx) { return; }
+                        if !this.shortcut_key_down(event, window, cx)
+                            && !this.input_control_dialog_key(event, window, cx)
+                            && !this.react_workspace_dialog_key(event, window, cx)
+                            && !this.react_composer_keyboard(event, cx)
+                            && !this.react_tool_keyboard(event, window, cx)
+                        {
+                            this.input_control_keyboard(event, window, cx);
+                            if !window.default_prevented() {
+                                this.trajectory_panel_key(event, window, cx);
+                            }
+                        }
+                    }))
+                    .capture_key_up(cx.listener(Self::shortcut_key_up))
                     .flex()
+                    .flex_col()
                     .bg(colors.background)
                     .text_color(colors.foreground)
-                    .child(self.sidebar(editing, window, cx))
+                    .child(self.track_hosted_image_drag(cx))
+                    .children(sidebar_caption)
+                    .children(self.react_workspace_portals(window.viewport_size(), cx))
+                    .children(self.react_composer_portals(cx))
+                    .children(self.react_tool_portals(window.viewport_size(), cx))
+                    .children(self.input_control_dismiss(cx))
+                    .children(self.input_control_dialog(cx))
+                    .child(
+                        div().flex().flex_1().min_h_0().min_w_0()
+                    .when(!sidebar_collapsed, |layout| layout.child(self.sidebar(window, cx)))
                     .when(
                         self.embedded_plugin_page == Some(PluginsPage::Settings)
                             || (!self.embedded_sidebar_fullscreen
@@ -3258,16 +3383,20 @@ impl Render for Conversation {
                                                         .flex()
                                                         .items_center()
                                                         .gap_1()
-                                                        .children(self.workspace_open_control(cx))
-                                                        .children(self.subagent_catalog_button(cx))
-                                                        .children(self.session_more_menu(cx))
                                                         .children(
-                                                            self.embedded_sidebar_trigger(cx),
+                                                            self.react_workspace_open_control(cx)
+                                                                .or_else(|| self.workspace_open_control(cx).map(|control| control.into_any_element())),
+                                                        )
+                                                        .children(self.react_subagent_catalog(cx))
+                                                        .children(self.react_job_list(cx))
+                                                        .children(self.react_schedule_catalog(cx))
+                                                        .children(self.react_session_header_menu(cx))
+                                                        .children(
+                                                            self.react_sidebar_corner(cx),
                                                         ),
                                                 ),
                                         )
                                     })
-                                    .children(self.import_panel(cx))
                                     .when(!archived, |column| {
                                         if blank {
                                             column.child(
@@ -3275,9 +3404,11 @@ impl Render for Conversation {
                                                     .id("new-conversation")
                                                     .flex_1()
                                                     .min_h_0()
+                                                    .relative()
                                                     .overflow_y_scroll()
                                                     .flex()
                                                     .flex_col()
+                                                    .children(self.react_conversation_background(cx))
                                                     .child(
                                                         div()
                                                             .my_auto()
@@ -3285,20 +3416,13 @@ impl Render for Conversation {
                                                             .flex()
                                                             .flex_col()
                                                             .gap_3()
-                                                            .child(
-                                                                div()
-                                                                    .text_center()
-                                                                    .text_2xl()
-                                                                    .font_weight(
-                                                                        FontWeight::SEMIBOLD,
-                                                                    )
-                                                                    .child("探索未至之境"),
-                                                            )
+                                                            .occlude()
+                                                            .children(self.react_conversation_welcome(cx))
                                                             .child(composer),
                                                     ),
                                             )
                                         } else {
-                                            column.child(transcript).child(composer)
+                                            column.child(trajectory.unwrap_or_else(|| transcript.into_any_element())).child(composer)
                                         }
                                     })
                                     .when(archived, |column| {
@@ -3316,7 +3440,8 @@ impl Render for Conversation {
                             )
                         },
                     )
-                    .children(self.render_embedded_sidebar(cx))
+                    .children(self.render_embedded_sidebar(cx)),
+                    )
                     .children(self.settings_overlay(cx)),
             )
     }
@@ -3325,34 +3450,30 @@ impl Render for Conversation {
 impl Conversation {
     fn trajectory_button(&self, archived: bool, cx: &Context<Self>) -> Option<Button> {
         let scope = self.selected_scope()?;
-        if archived
+        let open = self.trajectory_is_open(&scope);
+        if !open && (archived
             || !self.turn_started
                 && !self
                     .sessions
                     .iter()
-                    .any(|entry| entry.workspace == scope.0 && entry.id == scope.1)
+                    .any(|entry| entry.workspace == scope.0 && entry.id == scope.1))
         {
             return None;
         }
         let view = cx.entity();
-        Some(
-            Button::new("session-trajectory")
-                .label("轨迹")
-                .tooltip("在兼容窗口打开当前会话的轨迹")
-                .small()
-                .ghost()
-                .disabled(!self.can_open_session_plugins())
-                .on_click(move |_, _, cx| {
-                    view.update(cx, |this, cx| {
-                        this.open_workspace_sidebar(
-                            &scope,
-                            crate::file_preview::SidebarItem::Trajectory { open: true },
-                            PluginsPage::Session,
-                            cx,
-                        )
-                    });
-                }),
-        )
+        let button = Button::new("session-trajectory")
+            .label(if open { "返回对话" } else { "轨迹" })
+            .tooltip(if open { "返回当前会话的对话" } else { "查看当前会话的轨迹" })
+            .small()
+            .ghost()
+            .disabled(!open && !self.can_open_session_plugins())
+            .on_click(move |_, window, cx| {
+                view.update(cx, |this, cx| this.toggle_trajectory(scope.clone(), window, cx));
+            });
+        #[cfg(all(test, windows))]
+        let button = button.relative()
+            .child(react_host::track_popup_anchor(self.react_trajectory.button_bounds.clone()));
+        Some(button)
     }
 }
 
@@ -3377,7 +3498,7 @@ mod tests {
                 "content": [{"type": "text", "text": "transcript test"}]
             });
             assert_eq!(
-                Message::visible_user(&message).is_some(),
+                Message::visible_user(&serde_json::json!({"data":message}), None).is_some(),
                 visible,
                 "{source}"
             );
@@ -3507,7 +3628,7 @@ mod tests {
                     let result = desktop.update(app, |this, _| -> io::Result<()> {
                         assert!(matches!(reply?, ActionResult::WorkspaceChanged(flags) if flags.archived));
                         assert_ne!(this.session.as_deref().unwrap(), remote);
-                        assert_eq!(this.archive_notice.as_ref().map(|scope| scope.1.as_str()), Some(remote));
+                        assert_eq!(this.archive_notice.as_ref().map(|notice| notice.scope.1.as_str()), Some(remote));
                         assert_eq!(store.committed_log(&workspace, neighbor)?.events(), original_neighbor.events());
                         assert!(!WorkspaceState::load(&home)?.flags(neighbor).archived);
                         Ok(())

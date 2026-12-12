@@ -1,0 +1,224 @@
+import { createSlotRenderer } from './react-slots.mjs';
+import * as React from 'react';
+import { bindStore, createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
+
+export const previewSeat = 'floating-file-preview';
+const previewId = '@deepseek-ai/dsh-client-ui-sidebar-documentpreview';
+const imageId = previewId + '/image';
+const tabSlot = 'sidebar.right.pane.tab';
+const bodySlot = 'sidebar.right.tab.document';
+const noop = () => {};
+const unsubscribe = () => noop;
+const unavailable = { ok: false, error: { code: 'gateway/internal', message: '文件预览已关闭', details: {} } };
+const frameLimit = { ok: false, error: { code: 'gateway/internal', message: '浮窗预览已达到显示上限', details: {} } };
+
+function clonePreviewState(state) {
+  return { ...state, byTab: Object.fromEntries(Object.entries(state.byTab).map(([id, { complete, ...tab }]) =>
+    [id, { ...structuredClone(tab), ...(complete && { complete: { ...complete } }) }])) };
+}
+
+export function createFilePreview(host, fileMenu, fileDrag) {
+  const { jsx, primitives, token } = host;
+  const slots = createSlots([tabSlot, `${tabSlot}.title`, bodySlot]);
+  const locale = createLocale();
+  const shown = createSnapshotStore(null);
+  const definitions = [];
+  const requests = new Map();
+  const imageData = new WeakMap();
+  const imageFiles = new WeakMap();
+  const images = new Map();
+  let sequence = 0;
+
+  class PreviewFile extends File {
+    constructor(parts, name, options) {
+      super(parts, name, options);
+      imageFiles.set(this, imageData.get(parts[0]));
+    }
+  }
+
+  class PreviewURL extends URL {
+    static createObjectURL(file) {
+      const image = imageFiles.get(file);
+      if (!image) return URL.createObjectURL(file);
+      images.set(image.source, image);
+      return image.source;
+    }
+    static revokeObjectURL(url) {
+      if (!images.delete(url)) URL.revokeObjectURL(url);
+    }
+  }
+
+  function request(owner, fields) {
+    const view = host.current;
+    if (!view || shown.getSnapshot() !== owner || owner.controller.signal.aborted) return Promise.resolve(unavailable);
+    const id = ++sequence;
+    return new Promise(resolve => {
+      requests.set(id, resolve);
+      host.emit(view, 'filePreviewRequest', { preview: owner.id, request: id, ...fields });
+    });
+  }
+
+  const ctx = {
+    slots, locale, effect: run => run(), inject: unsubscribe,
+    reflect: { provide(name, value) { ctx[name] = value; return noop; } },
+    sidebarRightTabs: { register: unsubscribe }, configForms: { get: noop }, fileDrag: { actions: fileDrag },
+    resources: { source: () => shown.getSnapshot()?.resource ?? createSnapshotStore({ status: 'none' }) },
+    remote: { workspaceFiles: {
+      async read(session, path, { offset }, signal) {
+        const owner = shown.getSnapshot();
+        if (!owner || session !== host.current?.session || path !== owner.resourcePath || signal.aborted) {
+          return Promise.resolve(unavailable);
+        }
+        const result = await request(owner, { offset: offset === 1 ? owner.firstLine : offset });
+        if (!result.ok || signal.aborted) return result;
+        const pages = owner.store.getSnapshot().byTab[owner.id]?.pages ?? {};
+        const cost = page => Buffer.byteLength(JSON.stringify(page.text)) + page.lines * 380;
+        const displayed = Object.entries(pages).reduce((total, [position, page]) =>
+          Number(position) === result.value.offset ? total : total + cost(page), 0);
+        return displayed + cost(result.value) <= 800 * 1024 ? result : frameLimit;
+      },
+      async readBytes(session, path, _options, signal) {
+        const owner = shown.getSnapshot();
+        if (!owner || session !== host.current?.session || path !== owner.resourcePath || signal.aborted) return unavailable;
+        const result = await request(owner, { image: true });
+        if (!result.ok || signal.aborted) return result;
+        const { data: encoded, source, width, height, ...meta } = result.value;
+        const data = Buffer.from(encoded, 'base64');
+        imageData.set(data, { source, width, height });
+        return { ok: true, value: { ...meta, data } };
+      },
+    } },
+  };
+
+  const components = {
+    PathLabel: ({ path, ...props }) => jsx('span', { ...props, title: path, style: { flexGrow: true,
+      minWidth: 0, noWrap: true, clip: true, flattenText: true }, children: path }),
+    classifyFileType: () => 'file',
+    DraggableImage: ({ src, alt, className, ref, onLoad, onError, onContextMenu, name, fileDrag }) => {
+      const image = images.get(src);
+      React.useEffect(() => {
+        if (image?.width && image.height) onLoad?.({ currentTarget: { naturalWidth: image.width, naturalHeight: image.height } });
+        else onError?.();
+      }, [image]);
+      return jsx(primitives.DraggableImage, { src, alt, className, ref, onContextMenu, name, fileDrag, documentImage: true,
+        'data-dshr-image-width': image?.width, 'data-dshr-image-height': image?.height,
+        style: { objectFit: 'contain' } });
+    },
+    CodeBlock: ({ className, code, wrap, copyLabel, copiedLabel }) => {
+      const { copied, onCopy } = primitives.useClipboardCopy(code);
+      return jsx('div', { className, children: [
+        jsx('button', { onClick: onCopy, 'aria-label': copied ? copiedLabel : copyLabel, children:
+          jsx(copied ? primitives.IconCheckOutlineRegular : primitives.IconCopyOutlineRegular, {}) }, 'copy'),
+        jsx('pre', { style: { minWidth: 0, monospace: true }, children: code.split('\n').map((line, i) =>
+          jsx('div', { 'data-textpreview-line': i + 1, style: { noWrap: !wrap, clip: !wrap }, children: line || ' ' }, i)) }, 'source'),
+      ] });
+    },
+  };
+  host.load({ 'sidebar-documentpreview': '4fc58640eae949e90f18429d9134091681fb9dfac3dfd74cdad336030b3fe762' },
+    { components, globals: { File: PreviewFile, URL: PreviewURL } }).get('sidebar-documentpreview').apply(ctx);
+  // The direct host accepts renderers whose platform primitives it supports.
+  // The published preview still chooses the viewer, page size and actions.
+  const entry = slots.get(tabSlot, previewId);
+  const titleEntry = slots.get(`${tabSlot}.title`, previewId);
+  definitions.push(...ctx.documentPreviews.getSnapshot().filter(item => item.loading === 'text-pages' || item.id === imageId));
+
+  function clear() {
+    shown.getSnapshot()?.controller.abort();
+    shown.set(null);
+    for (const resolve of requests.values()) resolve(unavailable);
+    requests.clear();
+  }
+
+  function show(view, message) {
+    clear();
+    const { preview, file, address, absolute, version } = message;
+    const resourcePath = address.split('/').slice(5).map(decodeURIComponent).join('/');
+    const title = file.path.split(/[/\\]/).at(-1);
+    const store = bindStore(entry.descriptor.store, noop, clonePreviewState);
+    const firstLine = file.line > 800 ? file.line - 40 : 1;
+    if (firstLine > 1 || file.line != null && /\.(md|markdown)$/i.test(title)) {
+      store.actions.selected(String(preview), previewId + '/text');
+    }
+    shown.set({ id: preview, file, address, resourcePath, title, firstLine, controller: new AbortController(),
+      resource: createSnapshotStore({ status: 'live', value: { absolutePath: absolute, version } }),
+      store, bodies: new Map(),
+    });
+  }
+
+  function Preview({ view, owner }) {
+    const id = String(owner.id);
+    const resource = () => React.useSyncExternalStore(owner.resource.subscribe, owner.resource.getSnapshot);
+    const tab = React.useMemo(() => ({ id, title: owner.title, contentId: owner.address,
+      navigation: { revision: 1, params: owner.file.line == null ? {} : { line: owner.file.line } },
+      visible: true, signal: owner.controller.signal, actions: { bindCommands: unsubscribe } }), [owner]);
+    const useTabInfo = () => ({ tab, panel: { id, isFloating: true } });
+    const face = React.useMemo(() => entry.descriptor.inject(view.session, owner.store.actions), [owner, view]);
+    React.useEffect(() => {
+      let checking = false;
+      const timer = setInterval(async () => {
+        if (checking) return;
+        checking = true;
+        try {
+          const result = await request(owner, {});
+          if (owner.controller.signal.aborted) return;
+          const previous = owner.resource.getSnapshot();
+          if (result.ok && (previous.status !== 'live' || result.value.version !== previous.value.version)) {
+            owner.resource.set({ status: 'live', value: result.value });
+          } else if (!result.ok && previous.status !== 'failed') {
+            owner.resource.set({ ...previous, status: 'failed', failure: result.error });
+          }
+        } finally {
+          checking = false;
+        }
+      }, 2500);
+      return () => clearInterval(timer);
+    }, [owner]);
+    const useContextMenu = fileMenu.useFor(view, `preview:${id}`);
+    const close = () => {
+      if (shown.getSnapshot() === owner) host.emit(view, 'filePreviewClose', { preview: owner.id });
+      clear();
+    };
+    const { renderSlot } = createSlotRenderer(jsx, slots, { locale, bind(body) {
+      let services = owner.bodies.get(body);
+      if (!services) {
+        const store = body.descriptor.store ? bindStore(body.descriptor.store) : undefined;
+        services = { ...store, ...body.descriptor.inject?.(view.session, store?.actions) };
+        owner.bodies.set(body, services);
+      }
+      return { ...services, useTabInfo, useResource: resource, useContextMenu, sessionId: view.session };
+    } });
+    return jsx('div', { 'data-dshr-portal': true, 'aria-label': owner.title,
+      style: { position: 'relative', fullWidth: true, heightFraction: 1, flexDirection: 'column', radius: 8,
+        borderColor: token('--dsw-alias-border-l1'), backgroundColor: token('--dsw-alias-bg-layer-1'), clip: true },
+      children: [jsx('div', { style: { fullWidth: true, flexNone: true, flexDirection: 'row', alignItems: 'center',
+        justifyContent: 'space-between', padding: [0, 10, 0, 0], gap: 8,
+        backgroundColor: token('--dsw-alias-bg-layer-2') }, children: [
+        jsx('div', { 'data-dshr-native-slot': 'file-preview-title-grip',
+          style: { flexDirection: 'row', flexGrow: true, minWidth: 0, minHeight: 38,
+            padding: [6, 0, 6, 10], gap: 5, alignItems: 'center', clip: true },
+          children: jsx(titleEntry.component, { useTabInfo }) }, 'title'),
+        jsx(primitives.Button, { onClick: close, 'aria-label': '关闭浮窗',
+          icon: jsx(primitives.IconCloseOutlineRegular, {}) }, 'close'),
+      ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, minHeight: 0, clip: true }, children:
+        jsx(entry.component, { ...face, ...owner.store, useTabInfo, useResource: resource,
+          useDocumentPreviews: select => select(definitions), renderSlot, renderFactorySlot: noop,
+          useContextMenu, sessionId: view.session, t: locale.bind(entry.descriptor.locale) }) }, 'body'),
+      jsx('div', { 'data-dshr-native-slot': 'file-preview-corner-grip',
+        style: { position: 'absolute', bottom: 0, right: 0, width: 18, height: 18 }, children:
+          jsx('div', { style: { position: 'absolute', bottom: 3, right: 3, width: 8, height: 8,
+            borderColor: token('--dsw-alias-border-l2'), radius: 2 } }) }, 'resize')],
+    });
+  }
+
+  function Portal({ view }) {
+    const owner = React.useSyncExternalStore(shown.subscribe, shown.getSnapshot);
+    return jsx('div', { 'data-dshr-seat': owner ? `${previewSeat}:${owner.id}` : undefined,
+      children: owner && jsx(Preview, { view, owner }, owner.id) });
+  }
+
+  return { Portal, show, clear, reply(message) {
+    const resolve = requests.get(message.request);
+    requests.delete(message.request);
+    resolve?.(message.result ?? unavailable);
+  } };
+}

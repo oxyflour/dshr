@@ -3,9 +3,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::workspace_state::{ArchiveFilter, WorkspaceFolders, WorkspaceState, same_workspace};
+use crate::workspace_state::{WorkspaceFolders, WorkspaceState, same_workspace};
 use dshr_agent_core::SessionHistory;
-use gpui::{Context, SharedString};
+use gpui::Context;
 
 use super::{Conversation, session_transcript::TranscriptRows};
 
@@ -48,7 +48,7 @@ impl Conversation {
                     .then(|| crate::ui_preferences::UiPreferences::load(&home).ok())
                     .flatten(),
                 crate::delegation_preferences::menu(&home).ok(),
-                reopen.then(|| ArchiveFilter::load(&home).unwrap_or_default()),
+                reopen.then(|| crate::workspace_state::SidebarPreferences::load(&home).unwrap_or_default()),
                 reopen.then(|| WorkspaceFolders::load(&home)),
             ))
         });
@@ -69,7 +69,7 @@ impl Conversation {
                         default_model,
                         ui_preferences,
                         preset_menu,
-                        archive_filter,
+                        sidebar_preferences,
                         folders,
                     )) => {
                         this.sessions = sessions;
@@ -81,9 +81,10 @@ impl Conversation {
                             refilter = this.workspace_state.archived_changed(&workspace_state);
                             this.workspace_state = workspace_state;
                         }
-                        if let Some(filter) = archive_filter {
-                            refilter |= this.archive_filter != filter;
-                            this.archive_filter = filter;
+                        if let Some(preferences) = sidebar_preferences {
+                            refilter |= this.archive_filter != preferences.archive_filter;
+                            this.archive_filter = preferences.archive_filter;
+                            this.react_workspace.view_preferences = preferences.view;
                         }
                         if refilter {
                             this.start_session_search(cx);
@@ -171,11 +172,7 @@ impl Conversation {
         for path in paths {
             folders.remember(path);
         }
-        folders.paths.sort_by(|left, right| {
-            left.file_name()
-                .cmp(&right.file_name())
-                .then_with(|| left.cmp(right))
-        });
+        self.workspace_folders.order_paths(&mut folders.paths);
         folders.paths
     }
 
@@ -216,6 +213,52 @@ impl Conversation {
         }
         self.new_session_in(Some(path.clone()), cx);
         self.set_workspace_expanded(&path, true, cx);
+    }
+
+    pub(super) fn start_sidebar_draft(
+        &mut self,
+        preset: String,
+        prompt: String,
+        append: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(path) = self.workspace.as_ref().ok().cloned() else {
+            self.status = Some("请先选择工作区".into());
+            cx.notify();
+            return;
+        };
+        if !path.is_dir() {
+            self.status = Some(format!("工作区不可用：{}", path.display()));
+            cx.notify();
+            return;
+        }
+        let previous = self.session.as_ref().ok().cloned();
+        let reuse = previous.is_some()
+            && self.is_blank_conversation()
+            && !self.turn_started
+            && self.agent_preset.as_ref().is_none_or(|(id, _)| id == &preset);
+        if !reuse {
+            self.create_workspace_session(path, cx);
+            if self.session.as_ref().ok() == previous.as_ref() {
+                return;
+            }
+        }
+        self.restore_agent_preset(Some(preset));
+        let mut draft = if append {
+            self.composer_draft(cx)
+        } else {
+            Default::default()
+        };
+        let mut text = draft.text().to_owned();
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&prompt);
+        draft.reconcile(&text);
+        self.composer_text = draft;
+        self.composer.update(cx, |input, cx| input.set_text(text, cx));
+        self.save_composer_text(cx);
+        cx.notify();
     }
 
     pub(super) fn open_session(&mut self, workspace: PathBuf, id: String, cx: &mut Context<Self>) {
@@ -310,7 +353,7 @@ impl Conversation {
         self.record_title(&id, history.title);
         self.reset_transcript();
         self.queue = super::composer_queue::ComposerQueue::default();
-        self.queue.replace(history.queued_turns);
+        self.queue.restore(history.queued_turns, history.queued_steps);
         self.model = history.model;
         self.save_composer_text(cx);
         self.activate_workspace(workspace);
@@ -320,49 +363,5 @@ impl Conversation {
         self.load_sidebar_titles(cx);
         self.restore_composer_text(cx);
         self.load_blank_session_presets(cx);
-    }
-
-    pub(super) fn set_permission(&mut self, preset: &SharedString, cx: &mut Context<Self>) {
-        if !self.can_navigate()
-            || self
-                .permission
-                .as_ref()
-                .is_some_and(|state| state.current_value == preset.as_ref())
-        {
-            return;
-        }
-        let (Ok(store), Ok(workspace), Ok(id)) =
-            (self.store(), self.workspace.as_ref(), self.session.as_ref())
-        else {
-            return;
-        };
-        let (workspace, id, preset) = (workspace.clone(), id.clone(), preset.clone());
-        let children = self.child_turns.clone();
-        self.close_session_plugins(cx);
-        let task = cx.background_executor().spawn(async move {
-            store.set_permission_before_mode_change(&workspace, &id, &preset, |session| {
-                children.close_session_shell(session)
-            })
-        });
-        self.loading = true;
-        cx.notify();
-        cx.spawn(async move |view, cx| {
-            let result = task.await;
-            let _ = view.update(cx, |this, cx| {
-                this.loading = false;
-                match result {
-                    Ok(permission) => {
-                        this.permission = Some(permission);
-                        this.inherits_default_permission = false;
-                        this.status = None;
-                        this.refresh_sessions(false, cx);
-                        this.restore_embedded_sidebar(cx);
-                    }
-                    Err(error) => this.status = Some(error.to_string()),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 }

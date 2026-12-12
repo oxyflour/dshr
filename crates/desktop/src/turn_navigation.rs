@@ -3,11 +3,12 @@ use gpui::{
     Window, div, prelude::*, px, uniform_list,
 };
 use rok_ui::components::overlay::popover_surface;
-use rok_ui::prelude::{ActiveTheme, Button, IconName};
+use rok_ui::prelude::{ActiveTheme, Button};
 
 use super::Conversation;
 
 const ITEM_HEIGHT: f32 = 24.0;
+const TURN_RAIL_WIDTH: f32 = 40.;
 
 #[derive(Default)]
 pub(super) struct TurnNavigation {
@@ -57,7 +58,7 @@ impl Render for TurnPreview {
 }
 
 impl Conversation {
-    pub(super) fn turn_rail(&mut self, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn turn_rail(&mut self, window: &Window, cx: &Context<Self>) -> Option<Div> {
         let scope = self.selected_scope()?;
         let outline = &self.messages.outline;
         let count = outline.entries().len();
@@ -73,6 +74,30 @@ impl Conversation {
             )
         };
         let busy = outline.active_turn();
+        let viewport = window.viewport_size();
+        let height =
+            (count as f32 * 10. + 2.).min((f32::from(viewport.height) - 260.).clamp(28., 420.));
+        let preview_width = (f32::from(viewport.width) - 350.).clamp(120., 300.);
+        if let Some(rail) = self.react_turn_rail(
+            active
+                .and_then(|index| outline.entries().get(index))
+                .map(|entry| entry.turn),
+            height,
+            preview_width,
+            cx,
+        ) {
+            return Some(
+                div()
+                    .w(px(TURN_RAIL_WIDTH))
+                    .h_full()
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .pr_2()
+                    .child(rail),
+            );
+        }
         if self.turn_navigation.last_active != active {
             if let Some(index) = active {
                 self.turn_navigation
@@ -150,7 +175,7 @@ impl Conversation {
         .flex_shrink();
         Some(
             div()
-                .w(px(40.))
+                .w(px(TURN_RAIL_WIDTH))
                 .h_full()
                 .flex_shrink_0()
                 .flex()
@@ -174,17 +199,13 @@ impl Conversation {
         cx.notify();
     }
 
-    pub(super) fn latest_turn_control(&self, cx: &mut Context<Self>) -> Option<Div> {
-        (!self.follow_tail && !self.messages.outline.entries().is_empty()).then(|| {
-            div().absolute().bottom_2().right_12().child(
-                Button::new("return-to-latest-turn")
-                    .icon_only(IconName::ArrowDown)
-                    .tooltip("回到底部")
-                    .small()
-                    .outline()
-                    .on_click(cx.listener(|this, _, _, cx| this.return_to_latest_turn(cx))),
-            )
-        })
+    pub(super) fn latest_turn_control(&self, has_rail: bool, cx: &Context<Self>) -> Option<Div> {
+        let button = self.react_latest_control(cx)?;
+        Some(
+            div().absolute().bottom(px(16.)).left_0()
+                .right(px(if has_rail { TURN_RAIL_WIDTH } else { 0. }))
+                .child(div().w_full().max_w(px(780.)).mx_auto().pr_4().flex().justify_end().child(button)),
+        )
     }
 
     pub(super) fn return_to_latest_turn(&mut self, cx: &mut Context<Self>) {

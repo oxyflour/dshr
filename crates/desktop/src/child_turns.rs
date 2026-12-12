@@ -189,17 +189,18 @@ impl ChildTurns {
 
     pub(super) fn submit_job_command(
         &self,
-        scope: &ActiveSession,
+        workspace: &Path,
+        session_id: &str,
         command: dshr_agent_core::DesktopJobCommand,
-        reply: ActionReply,
+        reply: impl FnOnce(ActionResult) + Send + 'static,
     ) -> io::Result<()> {
         self.shells
-            .submit_job_command(&scope.workspace, &scope.id, command, move |result| {
+            .submit_job_command(workspace, session_id, command, move |result| {
                 let result = match result {
                     Ok(frame) => ActionResult::Job(frame),
                     Err(_) => ActionResult::Unavailable,
                 };
-                let _ = reply.send(result);
+                reply(result);
             })
     }
 

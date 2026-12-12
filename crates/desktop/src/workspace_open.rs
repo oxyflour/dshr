@@ -1,10 +1,16 @@
 use std::{
+    collections::HashMap,
     fs,
     io::{self, Write},
     path::Path,
+    sync::Arc,
 };
 
-use gpui::{AnyElement, App, Context, Div, KeyBinding, MouseButton, SharedString, div, prelude::*};
+use dshr_agent_core::Cancellation;
+use gpui::{
+    AnyElement, App, Context, Div, Image, ImageFormat, ImageSource, KeyBinding, MouseButton,
+    SharedString, div, prelude::*,
+};
 use reqwest::header;
 use serde::Deserialize;
 use serde_json::json;
@@ -24,11 +30,37 @@ pub(super) struct WorkspaceOpen {
     directory_apps: Option<Vec<String>>,
     preferred: Option<String>,
     busy: bool,
+    failed_catalog_scope: Option<TurnScope>,
+    icons_loaded: bool,
+    icon_request: Option<Cancellation>,
+    icons: HashMap<String, Arc<Image>>,
+    last_hosted_launch: Option<String>,
 }
 
 impl WorkspaceOpen {
     pub(super) fn clear_catalog(&mut self) {
         self.directory_apps = None;
+        self.failed_catalog_scope = None;
+        self.icons_loaded = false;
+        if let Some(request) = self.icon_request.take() {
+            request.cancel();
+        }
+        self.icons.clear();
+        self.last_hosted_launch = None;
+    }
+
+    pub(super) fn snapshot(&self, enabled: bool) -> serde_json::Value {
+        json!({
+            "enabled": enabled,
+            "apps": self.directory_apps.as_deref().unwrap_or_default(),
+            "preferred": self.preferred,
+            "icons": self.icons.keys().collect::<std::collections::BTreeSet<_>>(),
+        })
+    }
+
+    pub(super) fn app_icon(&self, source: &str) -> Option<ImageSource> {
+        let id = source.strip_prefix("dshr-open-in-app:")?;
+        self.icons.get(id).cloned().map(ImageSource::Image)
     }
 }
 
@@ -36,7 +68,7 @@ pub(super) fn bind_keys(app: &mut App) {
     app.bind_keys([KeyBinding::new(
         "secondary-alt-o",
         OpenWorkspaceInApp,
-        Some("DshrConversation"),
+        Some("DshrConversation && !HostedShortcuts"),
     )]);
 }
 
@@ -181,7 +213,7 @@ impl Conversation {
         }
     }
 
-    fn workspace_open_scope(&self) -> Option<TurnScope> {
+    pub(super) fn workspace_open_scope(&self) -> Option<TurnScope> {
         self.selected_scope()
             .filter(|scope| self.can_open_workspace(scope))
     }
@@ -204,6 +236,79 @@ impl Conversation {
         operation: DirectoryOperation,
         cx: &mut Context<Self>,
     ) {
+        self.request_workspace_application(scope, operation, None, cx);
+    }
+
+    pub(super) fn prepare_workspace_applications(&mut self, cx: &mut Context<Self>) {
+        if (self.workspace_open.directory_apps.is_none()
+            || (!self.workspace_open.icons_loaded
+                && self.workspace_open.icon_request.is_none()
+                && self
+                    .workspace_open
+                    .directory_apps
+                    .as_ref()
+                    .is_some_and(|apps| !apps.is_empty())))
+            && !self.workspace_open.busy
+            && self.can_change_selection()
+            && let Some(scope) = self.workspace_open_scope()
+            && self.workspace_open.failed_catalog_scope.as_ref() != Some(&scope)
+        {
+            self.request_workspace_open(scope, DirectoryOperation::List, cx);
+        }
+    }
+
+    pub(super) fn launch_workspace_application(
+        &mut self,
+        path: &Path,
+        app: String,
+        reply: async_channel::Sender<bool>,
+        cx: &mut Context<Self>,
+    ) {
+        if app_label(&app).is_none() {
+            return;
+        }
+        let scope = self
+            .selected_scope()
+            .filter(|scope| scope.0 == path)
+            .or_else(|| {
+                self.sessions
+                    .iter()
+                    .find(|entry| entry.workspace == path)
+                    .map(|entry| (entry.workspace.clone(), entry.id.clone()))
+            });
+        if let Some(scope) = scope {
+            self.request_workspace_application(
+                scope,
+                DirectoryOperation::HostedOpen(app),
+                Some(reply),
+                cx,
+            );
+        }
+    }
+
+    pub(super) fn remember_workspace_application(&mut self, app: String, cx: &mut Context<Self>) {
+        if self.workspace_open.last_hosted_launch.as_deref() != Some(&app)
+            || self.workspace_open_scope().is_none()
+        {
+            return;
+        }
+        self.workspace_open.last_hosted_launch = None;
+        if let Ok(home) = &self.data_home {
+            self.workspace_open.preferred = Some(app.clone());
+            if let Err(error) = save_choice(home, &app) {
+                self.status = Some(format!("已打开工作区，无法保存应用选择：{error}"));
+            }
+            cx.notify();
+        }
+    }
+
+    fn request_workspace_application(
+        &mut self,
+        scope: TurnScope,
+        operation: DirectoryOperation,
+        reply: Option<async_channel::Sender<bool>>,
+        cx: &mut Context<Self>,
+    ) {
         if self.workspace_open.busy || !self.can_open_workspace(&scope) {
             return;
         }
@@ -215,6 +320,17 @@ impl Conversation {
         let previous = self.workspace_open.directory_apps.clone();
         let current = self.workspace_open.preferred.clone();
         let directory = scope.0.clone();
+        let listing = matches!(operation, DirectoryOperation::List);
+        let load_icons = listing
+            && !self.workspace_open.icons_loaded
+            && self.workspace_open.icon_request.is_none();
+        let hosted_app = match &operation {
+            DirectoryOperation::HostedOpen(app) => Some(app.clone()),
+            _ => None,
+        };
+        if hosted_app.is_some() {
+            self.workspace_open.last_hosted_launch = None;
+        }
         self.workspace_open.busy = true;
         cx.notify();
         let task = cx.background_executor().spawn(async move {
@@ -225,8 +341,13 @@ impl Conversation {
             runtime.block_on(async {
                 tokio::select! {
                     biased;
-                    () = cancellation.cancelled() => Err(io::ErrorKind::Interrupted.into()),
-                    result = directory_operation(&url, &directory, &home, previous, current, operation) => result,
+                    () = cancellation.cancelled() => Err(io::Error::from(io::ErrorKind::Interrupted)),
+                    result = async {
+                        let (apps, choice, result) =
+                            directory_operation(&url, &directory, &home, previous, current, operation).await?;
+                        let icon_source = load_icons.then(|| (url.clone(), cancellation.clone()));
+                        Ok((apps, choice, result, icon_source))
+                    } => result,
                 }
             })
         });
@@ -234,8 +355,18 @@ impl Conversation {
             let result = task.await;
             let _ = view.update(cx, |this, cx| {
                 this.workspace_open.busy = false;
+                let opened = matches!(&result, Ok((_, _, DirectoryResult::Opened(_), _)));
+                if opened {
+                    this.workspace_open.last_hosted_launch = hosted_app;
+                }
                 let message = match result {
-                    Ok((apps, choice, result)) => {
+                    Ok((apps, choice, result, icon_source)) => {
+                        if let Some((url, cancellation)) = icon_source
+                            && !apps.is_empty()
+                        {
+                            this.load_workspace_app_icons(url, cancellation, apps.clone(), cx);
+                        }
+                        this.workspace_open.failed_catalog_scope = None;
                         this.workspace_open.directory_apps = Some(apps);
                         this.workspace_open.preferred = choice;
                         match result {
@@ -250,6 +381,9 @@ impl Conversation {
                     }
                     Err(error) => {
                         this.workspace_open.directory_apps = None;
+                        if listing && error.kind() != io::ErrorKind::Interrupted {
+                            this.workspace_open.failed_catalog_scope = Some(scope.clone());
+                        }
                         (error.kind() != io::ErrorKind::Interrupted).then(|| error.to_string())
                     }
                 };
@@ -258,8 +392,51 @@ impl Conversation {
                 {
                     this.status = Some(message);
                 }
+                if let Some(reply) = reply {
+                    let _ = reply.try_send(opened);
+                }
                 cx.notify();
             });
+        })
+        .detach();
+    }
+
+    fn load_workspace_app_icons(
+        &mut self,
+        url: Url,
+        host_cancellation: Cancellation,
+        apps: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let request = Cancellation::default();
+        self.workspace_open.icon_request = Some(request.clone());
+        let cancelled = request.clone();
+        let task = cx.background_executor().spawn(async move {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .ok()?;
+            runtime.block_on(async {
+                tokio::select! {
+                    biased;
+                    () = host_cancellation.cancelled() => None,
+                    () = cancelled.cancelled() => None,
+                    icons = application_icons(&url, &apps) => Some(icons),
+                }
+            })
+        });
+        cx.spawn(async move |owner, cx| {
+            let icons = task.await;
+            if !request.is_cancelled() {
+                let _ = owner.update(cx, |this, cx| {
+                    this.workspace_open.icon_request = None;
+                    if let Some(icons) = icons {
+                        this.workspace_open.icons_loaded = true;
+                        this.workspace_open.icons = icons;
+                    }
+                    cx.notify();
+                });
+            }
         })
         .detach();
     }
@@ -268,6 +445,7 @@ impl Conversation {
 enum DirectoryOperation {
     List,
     Open(Option<String>),
+    HostedOpen(String),
 }
 
 enum DirectoryResult {
@@ -290,34 +468,68 @@ async fn directory_operation(
         _ => applications(url).await?,
     };
     let mut preference = preference.or_else(|| load_choice(home));
-    let result = match operation {
-        DirectoryOperation::List => DirectoryResult::Listed,
-        DirectoryOperation::Open(pick) => {
-            let selected = match pick.as_deref() {
-                Some(id) => apps
-                    .iter()
-                    .find(|app| app.as_str() == id)
-                    .map(String::as_str),
-                None => preferred_app(&apps, preference.as_deref()),
-            };
-            if let Some(id) = selected {
-                match open_directory(url, id, directory).await {
-                    Ok(()) => DirectoryResult::Opened(pick.and_then(|id| {
-                        let error = save_choice(home, &id).err().map(|error| error.to_string());
-                        preference = Some(id);
-                        error
-                    })),
-                    Err(error) => {
-                        apps = applications(url).await.unwrap_or(apps);
-                        DirectoryResult::Failed(error)
-                    }
-                }
-            } else {
-                DirectoryResult::Unavailable
+    let (pick, remember) = match operation {
+        DirectoryOperation::List => return Ok((apps, preference, DirectoryResult::Listed)),
+        DirectoryOperation::Open(pick) => (pick, true),
+        DirectoryOperation::HostedOpen(app) => (Some(app), false),
+    };
+    let selected = match pick.as_deref() {
+        Some(id) => apps
+            .iter()
+            .find(|app| app.as_str() == id)
+            .map(String::as_str),
+        None => preferred_app(&apps, preference.as_deref()),
+    };
+    let result = match selected {
+        Some(id) => match open_directory(url, id, directory).await {
+            Ok(()) => DirectoryResult::Opened(pick.filter(|_| remember).and_then(|id| {
+                let error = save_choice(home, &id).err().map(|error| error.to_string());
+                preference = Some(id);
+                error
+            })),
+            Err(error) => {
+                apps = applications(url).await.unwrap_or(apps);
+                DirectoryResult::Failed(error)
             }
-        }
+        },
+        None => DirectoryResult::Unavailable,
     };
     Ok((apps, preference, result))
+}
+
+async fn application_icons(url: &Url, apps: &[String]) -> HashMap<String, Arc<Image>> {
+    let Ok((client, cookie)) = authenticated_host(url).await else {
+        return HashMap::new();
+    };
+    let mut icons = HashMap::new();
+    for app in apps {
+        let Ok(available) = client
+            .get(
+                url.join(&format!("/open-in-app/icon/{app}"))
+                    .expect("known app id"),
+            )
+            .header(header::ORIGIN, url.origin().ascii_serialization())
+            .header(header::COOKIE, &cookie)
+            .send()
+            .await
+        else {
+            continue;
+        };
+        if available.status().is_success()
+            && available
+                .content_length()
+                .is_none_or(|length| length <= 262_144)
+            && let Ok(bytes) = available.bytes().await
+            && bytes.len() <= 262_144
+            && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+        {
+            icons.insert(
+                app.clone(),
+                Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec())),
+            );
+        }
+    }
+    icons
 }
 
 #[derive(Deserialize)]

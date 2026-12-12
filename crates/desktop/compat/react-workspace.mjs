@@ -1,0 +1,425 @@
+import { bindClientHooks } from './react-state.mjs';
+import { createSlotRenderer } from './react-slots.mjs';
+import * as React from 'react';
+import { bindStore, createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
+import { registerWorkspaceOpen } from './react-workspace-open.mjs';
+import { composerWorkspaceAnchor, composerWorkspaceSeat, registerWorkspacePicker } from './react-workspace-picker.mjs';
+import { registerSidebarNavigation } from './react-sidebar-navigation.mjs';
+import { registerSidebarSettings } from './react-sidebar-settings.mjs';
+import { registerSidebarCorner } from './react-sidebar-corner.mjs';
+import { registerSessionHeaderMenu } from './react-session-header-menu.mjs';
+import { registerSubagentCatalog } from './react-subagent-catalog.mjs';
+import { registerJobList } from './react-job-list.mjs';
+import { registerScheduleCatalog } from './react-schedule-catalog.mjs';
+import { registerBrandFrame } from './react-brand-frame.mjs';
+import { registerQuotaNotice } from './react-chat-notice.mjs';
+import { registerCordisPanel } from './react-cordis-panel.mjs';
+import { registerShortcutReference } from './react-shortcut-reference.mjs';
+
+const noop = () => {};
+const unsubscribe = () => noop;
+const selectStore = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
+const sidebarSeat = 'sidebar.workspaces';
+const rowActions = 'sidebar.workspaces.session.row.action';
+const contextAnchor = 'workspace-session-menu';
+const overlay = 'shell.overlay';
+const toastSlot = 'workspace.toast';
+const toastFactory = 'workspace.toast.content';
+const persistedView = ({ groupBy, orderBy, sessionOrderByAccount }) => ({ groupBy, orderBy,
+  sessionOrderByAccount: orderBy === 'manual'
+    ? Object.fromEntries(Object.entries(sessionOrderByAccount).sort(([left], [right]) => left.localeCompare(right))) : {} });
+
+function relativeTime(time, now) {
+  const seconds = Math.max(0, (now - time) / 1000);
+  for (const [unit, size] of [['years', 31536000], ['months', 2592000], ['days', 86400],
+    ['hours', 3600], ['minutes', 60]]) {
+    if (seconds >= size) return { unit, n: Math.floor(seconds / size) };
+  }
+  return { unit: 'now', n: 0 };
+}
+
+export function createWorkspaceClient(host, archive) {
+  const { jsx } = host;
+  const locale = createLocale({ fallback: { close: '关闭', cancel: '取消' } });
+  const shortcutReference = registerShortcutReference(host, locale);
+  const slots = createSlots([sidebarSeat, rowActions, 'contextMenu.icon', 'sidebar.right.tab.files.actions', overlay, toastSlot,
+    composerWorkspaceSeat, `${composerWorkspaceSeat}.directoryFlow`, 'sidebar.workspaces.directoryFlow', 'workspace.picker.directoryFlow']);
+  const sessions = createSnapshotStore({ ids: [], byId: {}, projectionsBySession: {} });
+  const workspaces = createSnapshotStore({ items: [], pinnedSessionIds: [], archivedSessionIds: [] });
+  const definitions = [];
+  const menu = createSnapshotStore(null);
+  const notify = (operation, fields = {}) => {
+    const view = host.current;
+    if (view) host.emit(view, 'action', { operation, ...fields });
+  };
+  const search = async (query, signal) => {
+    const result = await host.request(host.current, 'search', { query }, { signal, cancelKind: 'cancelSearch' });
+    if (result?.ok) return { items: result.items, hasMore: result.hasMore };
+    throw new Error(signal.aborted ? 'Workspace search cancelled' : 'Workspace search unavailable');
+  };
+  const permits = (id, action) => {
+    const view = host.current?.state.getSnapshot();
+    if (!view?.canNavigate) return false;
+    const session = sessions.getSnapshot().byId[id];
+    if (!session || session.blank) return false;
+    if (action === 'session/rename' || action === 'session/fork') return view.selected === id && !session.archived;
+    if (action === 'workspace/insertSessionBefore') return !session.archived;
+    return ['workspace/pinSession', 'workspace/unpinSession', 'workspace/archiveSession', 'workspace/unarchiveSession']
+      .includes(action);
+  };
+  const workspacesService = {
+    list: workspaces,
+    create: async ({ path }) => workspaces.getSnapshot().items.find(item => item.path === path) ?? { workspaceId: path },
+    pinSession: async id => notify('pin', { id }),
+    unpinSession: async id => notify('unpin', { id }),
+    archiveSession: async id => notify('archive', { id }),
+    unarchiveSession: async id => {
+      const notice = host.current?.noticeAction;
+      if (notice?.sessionId === id) notify('undoArchiveNotice', { id, seq: notice.seq });
+      else notify('unarchive', { id });
+    },
+    insertBefore: async (id, before) => notify('insertWorkspace', { id, before }),
+  };
+  const ctx = {
+    sessions: { list: sessions, searchResultLimit: 20 },
+    workspaces: workspacesService,
+    get(name) { return this[name]; },
+    slots: { ...slots.scope(), provideRoot: noop },
+    locale, remote: { directoryPicker: {}, $host: {} },
+    remoteAccess: { source: (_, id, action) => ({ getSnapshot: () => permits(id, action) }) },
+    shortcuts: { catalog: shortcutReference.catalog, register: unsubscribe },
+    contextMenus: { active: menu, register(definition) { definitions.push(definition); return noop; } },
+    layout: {},
+    waterfall: (_name, _id, fallback) => fallback(),
+    on: unsubscribe,
+    effect: (run, label) => label === 'ui-workspace: Workspace navigation policy' ? noop : run() ?? noop,
+  };
+  const actionButton = { width: 20, height: 22, margin: [0], flexNone: true };
+  function render(tag, props, key) {
+    if (tag === 'input' && props['data-modal-autofocus']) {
+      return jsx(tag, { ...props, 'data-dshr-native-slot': 'session-rename', style: { ...props.style, fullWidth: true } }, key);
+    }
+    if (tag == null) throw new Error('Missing workspace primitive for ' + Object.keys(props).join(','));
+    if (typeof tag !== 'string') return jsx(tag, props, key);
+    const classes = props.className?.split(/\s+/) ?? [];
+    let style = props.style;
+    const group = classes.includes('GAkraW_groupSection');
+    const row = /^(workspace|session):/.exec(props['data-row-key'])?.[1];
+    const marker = ['wnFoaW_dropBefore', 'GAkraW_workspaceDropBefore'].some(name => classes.includes(name)) ? 'before'
+      : ['wnFoaW_dropAfter', 'GAkraW_workspaceDropAfter'].some(name => classes.includes(name)) ? 'after' : undefined;
+    if (props['data-sidebar-list-area'] !== undefined) {
+      style = { ...style, fullWidth: true, scroll: true };
+    }
+    if (classes.includes('GAkraW_searchInput')) {
+      if (props.tabIndex === -1) return null;
+      style = { ...style, width: null, flexGrow: true, minHeight: 26 };
+    }
+    const children = marker ? [...React.Children.toArray(props.children), jsx('div', {
+      'data-dshr-insert-marker': marker,
+      style: { position: 'absolute', left: 3, right: 3, height: 2, radius: 1,
+        [marker === 'before' ? 'top' : 'bottom']: 0, pointerEvents: 'none',
+        backgroundColor: host.token('--dsw-alias-state-business-primary') },
+    }, 'insertion-marker')] : props.children;
+    props = { ...props, children, style: marker ? { ...style, position: 'relative' } : style,
+      'data-dshr-row-drag': group ? 'group' : row, 'data-dshr-row-marker': marker };
+    if (row) props.style = { ...props.style, fullWidth: true, flexNone: true };
+    return jsx(tag, props, key);
+  }
+  const libraries = host.load({
+    workspace: '9695de66609c6fbe0857da1d1b4b7456a543b962bf1c19ab210ec5ef688cf9c7',
+  }, {
+    services: {
+      'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
+      '@deepseek-ai/dsh-client-store': { createSnapshotStore, defineStore: definition => ({
+        create: () => bindStore(definition, next => {
+          const view = host.current;
+          if (!view || !next.sessionOrderByAccount) return;
+          if (view.noticeAction && next.archivedFilter === 'show' && view.state.getSnapshot().archivedFilter === 'default') {
+            notify('showArchivedFromNotice', { id: view.noticeAction.sessionId, seq: view.noticeAction.seq });
+          }
+          const preferences = persistedView(next);
+          const encoded = JSON.stringify(preferences);
+          if (encoded === view.lastPreferences) return;
+          view.lastPreferences = encoded;
+          view.pendingView = ++view.request;
+          notify('saveView', { request: view.pendingView, view: preferences });
+        }),
+      }) },
+      '@deepseek-ai/cordis': { Service: class Service { constructor(owner, name) {
+        this.ctx = owner;
+        owner[name] = this;
+      } } },
+    },
+    components: {
+      relativeTime,
+      useRowDragPreview: () => ({ start: noop, clear: () => true }),
+      AnimatedRows: ({ children, className, role, label }) => jsx('div', { className, role, 'aria-label': label,
+        style: { flexDirection: 'column', gap: 2 }, children }),
+      HoverCard: props => jsx(host.primitives.HoverCard, { ...props, positionRight: true, width: 320 }),
+      Menu: props => jsx(host.primitives.Menu, { ...props,
+        positionAnchor: props.anchorRef ? composerWorkspaceAnchor : 'workspace-view-options' }),
+      writeClipboard: async id => { notify('copy', { id }); return true; },
+    },
+  });
+  libraries.get('workspace').apply(ctx);
+  const openInApp = registerWorkspaceOpen(host, ctx, notify);
+  const brand = registerBrandFrame(host, archive);
+  const composerPicker = registerWorkspacePicker(host, archive, ctx, {
+    selectWorkspaces: select => selectStore(workspaces, select), selectSessions: select => selectStore(sessions, select),
+    brandFrame: brand.component,
+  });
+  const schedules = registerScheduleCatalog(host, locale);
+  const renderNavigation = registerSidebarNavigation(host, locale, notify, schedules.panel, shortcutReference.catalog);
+  const renderSidebarSettings = registerSidebarSettings(host, locale);
+  const renderCordisPanel = registerCordisPanel(host);
+  const renderSidebarCorner = registerSidebarCorner(host, archive, locale);
+  const { renderSlot: renderIcon } = createSlotRenderer(jsx, slots);
+  const headerMenu = registerSessionHeaderMenu(host, locale, composerPicker.headerMoreLabel,
+    (key, icon) => renderIcon('contextMenu.icon', { icon }, { entryKey: key }));
+  const subagents = registerSubagentCatalog(host, locale, notify);
+  const jobs = registerJobList(host, locale);
+  const entry = slots.get(sidebarSeat);
+  const services = entry.descriptor.inject();
+  const viewStore = entry.descriptor.store.create();
+  const t = locale.bind(entry.descriptor.locale);
+  const renameForm = slots.get(overlay, 'workspace.session-rename');
+  const archiveForm = slots.get(overlay, 'workspace.session-archive');
+  const rowToast = slots.get(overlay, 'workspace.row-toast');
+  const quota = registerQuotaNotice(host, locale);
+  const { hooks: { renameRequest }, settleSessionRename } = renameForm.descriptor.inject();
+
+  function WorkspaceDialog({ view, dialog }) {
+    const { kind, sessionId, ticket } = dialog;
+    const dismiss = () => notify('dismissDialog', { id: sessionId, ticket });
+    const submit = (operation, id, fields) => new Promise((resolve, reject) => {
+      if (host.current !== view || id !== sessionId) return reject(t('cancel'));
+      const request = ++view.request;
+      view.dialogRequests.set(request, { resolve, reject });
+      notify(operation, { id, ticket, request, ...fields });
+    });
+    return jsx('div', { 'data-dshr-seat': 'workspace-dialog', children: kind === 'rename'
+      ? jsx(renameForm.component, { t, useRenameRequest: select => select(dialog), settleSessionRename: dismiss,
+        renameSession: (id, title) => submit('submitRename', id, { title }) })
+      : jsx(archiveForm.component, { t, useArchiveRequest: select => select(dialog), settleSessionArchive: dismiss,
+        stopAndArchiveSession: id => submit('confirmArchive', id) }) });
+  }
+
+  function WorkspaceNotice({ view, notice }) {
+    const dismissToast = () => {
+      if (!view.noticeAction) notify('dismissArchiveNotice', { id: notice.sessionId, seq: notice.seq });
+    };
+    const renderFactorySlot = (name, props) => {
+      if (name !== toastFactory) return null;
+      return jsx(slots.factory(name).component, { ...props, actions: props.actions?.map(action => ({ ...action, onClick: () => {
+        if (host.current !== view || view.state.getSnapshot().archiveNotice?.seq !== notice.seq) return;
+        view.noticeAction = notice;
+        try { action.onClick(); } finally { delete view.noticeAction; }
+      } })) });
+    };
+    const renderSlot = (name, props, options) => {
+      if (name !== toastSlot) return null;
+      const entry = slots.get(name, options.entryKey);
+      return entry && jsx(entry.component, { ...props, ...entry.descriptor.inject(), t,
+        useStore: viewStore.useStore, renderFactorySlot });
+    };
+    return jsx('div', { 'data-dshr-seat': 'workspace-notice', children:
+      jsx(rowToast.component, { useToast: select => select(notice), dismissToast, renderSlot }) });
+  }
+  const useSessionAccess = permits;
+  const useWorkspaceAccess = (id, action) => host.current?.state.getSnapshot().canNavigate && (
+    action === 'session/create' || action === 'workspace/insertBefore' && workspaces.getSnapshot().items.some(item => item.workspaceId === id));
+  const stateValue = select => select({ activePanelId: null });
+
+  function WorkspaceMenu({ target }) {
+    if (target?.kind !== 'session') return null;
+    const renderItem = item => ({ ...item,
+      icon: item.icon && renderIcon('contextMenu.icon', { icon: openInApp.icon(item.icon) }, { entryKey: item.icon.key }),
+      children: item.children?.map(renderItem),
+    });
+    const items = definitions.filter(item => item.target === 'session').sort((a, b) => a.order - b.order)
+      .flatMap(item => item.resolve(target.value)).flatMap(item => [
+        ...item.separatorBefore ? [{ type: 'separator', id: item.id + '-separator' }] : [],
+        renderItem(item),
+      ]);
+    return jsx(host.primitives.Menu, {
+      open: true, positionAnchor: contextAnchor, items, onClose: () => menu.set(null),
+      onSelect: id => {
+        (items.find(item => item.id === id) ?? items.flatMap(item => item.children ?? []).find(item => item.id === id))?.run?.();
+        menu.set(null);
+      },
+    });
+  }
+
+  function Browser({ view }) {
+    const snapshot = selectStore(view.state, item => item);
+    const dragRevision = selectStore(view.dragRevision, item => item);
+    const target = selectStore(menu, item => item);
+    const statuses = React.useMemo(() => new Map(snapshot.statuses), [snapshot.statuses]);
+    const renderFactorySlot = (name, { target: row, label, className }) => {
+      if (name !== 'contextMenu.button' || row.kind !== 'session') return null;
+      const open = target?.value?.sessionId === row.value.sessionId;
+      return jsx('button', { 'aria-label': label, className,
+        style: { ...actionButton, anchorName: open ? contextAnchor : undefined },
+        onClick: event => { event.stopPropagation(); menu.set(open ? null : row); },
+        children: jsx(host.primitives.IconEllipsisOutlineRegular, { size: 14 }) });
+    };
+    const renderSlot = (name, owner) => {
+      if (name === 'sidebar.session.row.leading' && snapshot.schedule) return schedules.mark(owner.sessionId);
+      if (name === 'sidebar.session.row.hover' && snapshot.schedule) return schedules.hover(owner.sessionId);
+      if (name !== rowActions) return null;
+      return slots.entriesOfSlot(name).map(({ descriptor, component }) => {
+        const props = descriptor.inject();
+        const archive = descriptor.id === 'archive';
+        return jsx(component, {
+          ...props, ...owner, t, useSessionAccess,
+          ...bindClientHooks(props.hooks),
+          ...(archive ? { archiveSession: id => notify('archive', { id }),
+            unarchiveSession: id => notify('unarchive', { id }) } : {}),
+        }, descriptor.id);
+      });
+    };
+    const collapsed = snapshot.sidebarNavigation?.collapsed === true;
+    const sidebar = jsx('div', {
+      // Keep the original search state mounted when GPUI removes the tree from layout.
+      'data-dshr-seat': collapsed ? 'sidebar.workspaces.collapsed' : sidebarSeat,
+      style: { fullWidth: true, flexDirection: 'column', flexGrow: true, minHeight: 0 },
+      onKeyDown(event) {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing && menu.getSnapshot()) {
+          event.preventDefault();
+          menu.set(null);
+        }
+      },
+      children: [jsx(entry.component, {
+        ...services, t, wide: !collapsed, usePanelInfo: stateValue, expandSidebar: noop,
+        useSectionScroller: () => ({ bindScrollerRef: noop }),
+        ...bindClientHooks({ sessions, workspaces }),
+        useSessionStatus: select => select(statuses),
+        useStore: viewStore.useStore, actions: view.actions,
+        useSessionAccess, useWorkspaceAccess, useHostInfo: select => select({ home: snapshot.home }),
+        useWorkspaceActionRequest: select => select(null),
+        useWorkspaceShortcuts: select => selectStore(services.hooks.workspaceShortcuts, select),
+        useShortcuts: select => selectStore(shortcutReference.catalog, select), useDirectoryFlow: select => select(snapshot.canNavigate),
+        requestAddWorkspace: () => notify('chooseWorkspace'),
+        startSession: id => notify('newSession', { id }),
+        open: id => notify('openSession', { id }),
+        unarchiveSession: async id => notify('unarchive', { id }),
+        requestSessionRename: id => notify('rename', { id }),
+        notifyArchivedNotOpenable: () => notify('archivedNotice'),
+        searchSessions: search, renderSlot, renderFactorySlot,
+        useContextMenuTarget: select => select(target),
+        useContextMenu: () => ({ getTriggerProps: (row, props) => ({
+          ...props,
+          onContextMenu: row?.kind === 'session' ? event => {
+            event.preventDefault();
+            event.stopPropagation();
+            menu.set(row);
+          } : undefined,
+        }) }),
+      }, 'workspace:' + dragRevision), jsx(WorkspaceMenu, { target }, 'menu')] }, sidebarSeat);
+    const dialog = snapshot.dialog;
+    const notice = snapshot.archiveNotice;
+    return jsx('div', { children: [renderNavigation(snapshot), sidebar, openInApp.render(snapshot), composerPicker.render(view, snapshot),
+      composerPicker.renderSessionTitle(view, snapshot),
+      !collapsed && renderCordisPanel(view, snapshot, locale),
+      !collapsed && renderSidebarSettings(view, snapshot),
+      renderSidebarCorner(view, snapshot.sidebarCorner),
+      view.headerMenu.render(snapshot.sessionHeaderMenu),
+      subagents.render(view, snapshot.subagentCatalog),
+      jobs.render(view, snapshot.jobSession),
+      schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
+      notice && jsx(WorkspaceNotice, { view, notice }, `archive:${notice.seq}`), jsx(quota.QuotaNotice, {}, 'quota-notice'),
+      shortcutReference.render(),
+      dialog && jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`)] });
+  }
+
+  function update(view, snapshot) {
+    const previous = view.state.getSnapshot();
+    if (snapshot.sidebarNavigation?.collapsed && !previous.sidebarNavigation?.collapsed) {
+      menu.set(null);
+      services.closeAddWorkspace();
+      delete view.rowTransfer;
+    }
+    host.selectRequestSession(view, snapshot.selected ?? null);
+    if (snapshot.workspaceView && view.pendingView === undefined) restoreView(view, snapshot.workspaceView);
+    if (viewStore.getSnapshot().archivedFilter !== snapshot.archivedFilter) {
+      viewStore.actions.setArchivedFilter(snapshot.archivedFilter);
+    }
+    for (const [id, expanded] of Object.entries(snapshot.expanded)) {
+      if (viewStore.getSnapshot().groupExpansion[id] !== expanded) viewStore.actions.setGroupExpanded(id, expanded);
+    }
+    sessions.set(snapshot.sessions);
+    workspaces.set(snapshot.workspaces);
+    openInApp.update(snapshot.appOpen);
+    view.headerMenu.update(snapshot.sessionHeaderMenu);
+    view.state.set(snapshot);
+    if (previous.schedule?.revision !== snapshot.schedule?.revision) schedules.changed();
+  }
+
+  function restoreView(view, preferences) {
+    const encoded = JSON.stringify(persistedView(preferences));
+    if (view.lastPreferences === encoded) return;
+    view.lastPreferences = encoded;
+    viewStore.set({ ...viewStore.getSnapshot(), ...preferences });
+  }
+  return { receive(message) {
+    if (message.kind === 'show') {
+      const view = host.open(message, { state: createSnapshotStore(message.snapshot), request: 0, dialogRequests: new Map(),
+        dragRevision: createSnapshotStore(0), lastPreferences: JSON.stringify(persistedView(viewStore.getSnapshot())),
+        actions: { ...viewStore.actions,
+          setGroupExpanded(id, expanded) {
+            viewStore.actions.setGroupExpanded(id, expanded);
+            notify('expandGroup', { id, expanded });
+          },
+          setArchivedFilter(filter) {
+            viewStore.actions.setArchivedFilter(filter);
+            notify('filter', { filter });
+          },
+        } });
+      view.headerMenu = headerMenu.open(view);
+      shortcutReference.open(view, message.shortcutHome);
+      view.disposers.push(() => {
+        shortcutReference.dispose();
+        menu.set(null);
+        openInApp.cancel();
+        schedules.dispose(view);
+        for (const done of view.dialogRequests.values()) done.reject(t('cancel'));
+        view.dialogRequests.clear();
+      });
+      view.disposers.push(renameRequest.subscribe(() => {
+        const request = renameRequest.getSnapshot();
+        if (request) {
+          notify('rename', { id: request.sessionId });
+          settleSessionRename();
+        }
+      }));
+      update(view, message.snapshot);
+      host.mount(view, jsx(Browser, { view }));
+      return;
+    }
+    const view = host.current;
+    if (view?.serial !== message.serial) return;
+    if (message.kind === 'update') update(view, message.snapshot);
+    else if (message.kind === 'chatAppend') quota.append(message.event);
+    else if (message.kind === 'canvasLayout') brand.layout(view, message);
+    else if (message.kind === 'workspaceViewResult' && message.request === view.pendingView) {
+      view.pendingView = undefined;
+      restoreView(view, message.view);
+    } else if (message.kind === 'cancelSidebarDrag') {
+      delete view.rowTransfer;
+      view.dragRevision.set(view.dragRevision.getSnapshot() + 1);
+    }
+    else if (message.kind === 'openSearch') services.requestSearch();
+    else if (message.kind === 'shortcutReference') shortcutReference.toggle(message.modal ?? null);
+    else if (message.kind === 'appResult') openInApp.result(message);
+    else if (message.kind === 'dialogResult') {
+      const done = view.dialogRequests.get(message.request);
+      view.dialogRequests.delete(message.request);
+      if (message.error) done?.reject(message.error);
+      else done?.resolve();
+    }
+    else if (message.kind === 'outside') {
+      menu.set(null);
+      host.dispatch(view, message);
+    } else host.dispatch(view, message);
+  } };
+}

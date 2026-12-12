@@ -1,0 +1,1037 @@
+import { resolveSlotLabel } from './react-slots.mjs';
+import { createStyleEngine, color } from './react-css.mjs';
+import { createHash } from 'node:crypto';
+import { deepStrictEqual } from 'node:assert';
+import { runInNewContext } from 'node:vm';
+import * as React from 'react';
+import * as runtime from 'react/jsx-runtime';
+import { createRoot, flushSync } from '@gpuix/react';
+import { inspectDesktopArchive, readDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
+
+export const formatQuoteText = text => text.replace(/\r\n?/gu, '\n').split('\n').map(line => '> ' + line).join('\n');
+import baseline from '../../../docs/progress/evidence/m0.1/baseline.json' with { type: 'json' };
+import { consumeEscape, useOutsidePress, controlPrimitives, createControlDocument, readControlIcons } from './react-controls.mjs';
+import { contentPrimitives } from './react-content-primitives.mjs';
+import { createSnapshotStore } from './react-snapshot.mjs';
+
+export { createSnapshotStore };
+
+function verified(archive, path, digest) {
+  const bytes = archive.readText(path);
+  if (createHash('sha256').update(bytes).digest('hex') !== digest) {
+    throw new Error('Unexpected locked Desktop entry: ' + path);
+  }
+  return bytes;
+}
+
+import { bindStore } from './react-state.mjs';
+export { bindStore, createLocale, createSlots } from './react-state.mjs';
+
+export function createReactHost(archivePath, output) {
+  let current;
+  const document = {
+    baseURI: 'dsh-app://app/', fonts: new EventTarget(),
+    documentElement: { dataset: { platform: process.platform }, hasAttribute: name => name === 'data-platform' },
+    querySelector: () => null,
+    createElement(tag) {
+      if (tag !== 'style') throw new Error('Unsupported DOM element ' + tag);
+      return { dataset: {} };
+    },
+    head: {
+      appendChild(tag) {
+        addSheet(tag.textContent);
+      },
+    },
+  };
+  const { design, base, frontend } = inspectDesktopArchive(archivePath, archive => {
+    deepStrictEqual(readDesktopRelease(archive), baseline.appAsar);
+    const theme = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/';
+    return { design: archive.readText(theme + 'design-platform.css'), base: archive.readText(theme + 'base.css'),
+      frontend: verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js',
+        '65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b') };
+  });
+
+  const { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle,
+    inherit, applyChildren, cssValue } = createStyleEngine([base, design], () => current);
+
+  function publish(view) {
+    const serialize = (id, zoom, noWrap = false, inherited, ancestors = [], displays) => {
+      const node = view.nodes.get(id);
+      if (!node) return undefined;
+      const { domAttributes, selectorAttributes, cssClasses, ...projected } = node;
+      if (node.zoomFrame) {
+        const frame = view.elements.get(id);
+        zoom = { width: frame?.querySelector('[data-document-zoom-scrollport]')?.clientWidth ?? 0,
+          mode: frame?.attributes.get('data-document-zoom-mode') ?? node.zoomMode,
+          scale: Number(frame?.variables.get('--document-zoom') ?? 1) };
+      }
+      const { style: computed, variables } = inherit(cssClasses, node.style, inherited);
+      let style = resolveDisplay(cssClasses, displays, computed);
+      if (style?.hidden) return;
+      const childDisplays = descendantDisplay(cssClasses, view.hovered?.has(id), displays);
+      noWrap = node.tag !== 'pre' && node.tag !== 'textarea' && (style?.noWrap || noWrap);
+      // CSS nowrap collapses hard line breaks, which GPUI otherwise preserves.
+      if (noWrap && typeof projected.text === 'string') {
+        projected.text = projected.text.replace(/[ \t]*(?:(?:\r\n?|\n)[ \t]*)+/g, ' ');
+      }
+      const parents = parentClasses(cssClasses);
+      const scope = parents.length ? ancestors.concat(parents) : ancestors;
+      const children = node.children.map(child => serialize(child, zoom, noWrap, variables, scope, childDisplays)).filter(Boolean);
+      const classesFor = id => view.nodes.get(id)?.cssClasses;
+      style = resolveHover(cssClasses, children, classesFor, variables, style);
+      applyChildren(cssClasses, children, classesFor, scope, style);
+      if (domAttributes?.includes('data-image-preview')) {
+        const surface = children.find(child => child.zoomSurface);
+        if (surface?.style.width) style = { ...style, fullWidth: false,
+          width: Math.max(zoom?.width ?? 0, surface.style.width + 24) };
+      }
+      if (node.zoomSurface) {
+        const image = children.find(child => child.image?.width && child.image.height);
+        if (image) {
+          const { width, height } = image.image;
+          const scale = zoom?.mode === 'fixed' ? zoom.scale : Math.min(1, Math.max(1, zoom?.width - 24 || 1) / width);
+          const size = node.zoomHidden ? { width: 0, height: 0 } : { width: width * scale, height: height * scale };
+          style = { ...style, ...size, fullWidth: false, flexNone: true, marginLeftAuto: false };
+          image.style = { ...image.style, ...size, fullWidth: false, flexNone: true };
+        }
+      }
+      return { ...projected, style, children };
+    };
+    if (view.emit) view.emit(serialize(view.element) ?? null);
+    else emit(view, 'frame', { tree: serialize(view.element) ?? null });
+  }
+
+  function invalidate(view) {
+    if (view.projectionPending) return;
+    view.projectionPending = true;
+    queueMicrotask(() => {
+      view.projectionPending = false;
+      if (current === view) publish(view);
+    });
+  }
+
+  function applyBatch(view, wire) {
+    const removed = [];
+    const nodes = view.nodes;
+    for (const [op, id, argument, detail] of JSON.parse(wire)) {
+      const node = nodes.get(id);
+      switch (op) {
+        case 'createElement': nodes.set(id, { id, children: [], events: [] }); break;
+        case 'destroyElement':
+          dom.mutation(view, id, 'childList');
+          view.hovered?.delete(id);
+          nodes.delete(id);
+          dom.detach(view, id);
+          view.elements?.delete(id);
+          view.handlers?.delete(id);
+          removed.push(id);
+          break;
+        case 'appendChild':
+        case 'insertBefore': {
+          node.children = node.children.filter(child => child !== argument);
+          const before = op === 'insertBefore' ? node.children.indexOf(detail) : -1;
+          node.children.splice(before < 0 ? node.children.length : before, 0, argument);
+          dom.mutation(view, id, 'childList');
+          break;
+        }
+        case 'setRoot': view.element = id; break;
+        case 'setText': node.text = argument; dom.mutation(view, id, 'characterData'); break;
+        case 'setStyle': {
+          node.style = { ...argument };
+          for (const length of ['width', 'height']) {
+            if (typeof node.style[length] !== 'string') continue;
+            const parsed = /^([\d.]+)(px|%)?$/.exec(node.style[length]);
+            if (parsed?.[2] === '%') node.style[length + 'Fraction'] = Number(parsed[1]) / 100;
+            if (parsed && parsed[2] !== '%') node.style[length] = Number(parsed[1]);
+            else delete node.style[length];
+          }
+          if (node.style.scroll || node.role || node.previewLine !== undefined) {
+            node.style.highlightColor = token('--dsw-alias-interactive-bg-hover');
+            node.style.focusColor = token('--dsw-alias-state-business-primary');
+          }
+          for (const key of ['color', 'backgroundColor', 'borderColor', 'bottomBorderColor', 'focusColor', 'hoverColor', 'hoverTextColor', 'highlightColor']) {
+            node.style[key] = color(node.style[key]);
+          }
+          break;
+        }
+        case 'setEventListener':
+          node.events = node.events.filter(event => event !== argument);
+          if (detail) node.events.push(argument);
+          break;
+        case 'setCustomProp':
+          if (argument === 'hostCssClasses') node.cssClasses = detail?.split(/\s+/);
+          if (argument === 'hostDomId') node.domId = detail;
+          if (argument === 'hostTag') node.tag = detail;
+          if (argument === 'hostDomRole') node.domRole = detail;
+          if (argument === 'hostDomAttributes') node.domAttributes = detail;
+          if (argument === 'hostSelectorAttributes') node.selectorAttributes = detail;
+          if (argument === 'hostMeasure') node.measure = detail || undefined;
+          if (argument === 'hostPointerTarget') node.pointerTarget = detail || undefined;
+          if (argument === 'hostRowDrag') node.rowDrag = detail;
+          if (argument === 'hostSeat') node.seat = detail;
+          if (argument === 'hostNativeSlot') node.nativeSlot = detail;
+          if (argument === 'hostPlaceholder') node.placeholder = detail;
+          if (argument === 'hostInlineFlow') node.inlineFlow = detail;
+          if (argument === 'hostInlineRun') node.inlineRun = detail;
+          if (argument === 'hostPortal') node.portal = detail;
+          if (argument === 'hostAnchoredMenu') node.anchoredMenu = detail === true || undefined;
+          if (argument === 'hostInput') node.input = detail;
+          if (argument === 'hostImage') node.image = detail;
+          if (argument === 'hostZoomFrame') node.zoomFrame = detail || undefined;
+          if (argument === 'hostZoomScroll') node.zoomScroll = detail || undefined;
+          if (argument === 'hostZoomSurface') node.zoomSurface = detail || undefined;
+          if (argument === 'hostZoomHidden') node.zoomHidden = detail || undefined;
+          if (argument === 'hostZoomMode') node.zoomMode = detail;
+          if (argument === 'hostSvg') node.svg = detail;
+          if (argument === 'hostMarkdown') node.markdown = detail;
+          if (argument === 'hostFenceBody') node.fenceBody = detail;
+          if (argument === 'hostMarkdownStreaming') node.markdownStreaming = detail;
+          if (argument === 'hostMarkdownCompact') node.markdownCompact = detail;
+          if (argument === 'hostPreviewBody') node.previewBody = detail;
+          if (argument === 'hostPreviewWrap') node.previewWrap = detail;
+          if (argument === 'hostPreviewLine') {
+            node.previewLine = detail;
+            if (node.style && detail !== undefined) node.style.highlightColor = color(token('--dsw-alias-interactive-bg-hover'));
+          }
+          if (argument === 'hostLabel') node.label = detail;
+          if (argument === 'hostTitle') node.title = detail;
+          if (argument === 'hostPointerEvents') node.pointerEvents = detail;
+          if (argument === 'hostSelected') node.selected = detail;
+          if (argument === 'hostRole') {
+            node.role = detail;
+            if (node.style) {
+              node.style.focusColor = color(token('--dsw-alias-state-business-primary'));
+              node.style.highlightColor = color(token('--dsw-alias-interactive-bg-hover'));
+            }
+          }
+          if (argument === 'hostDisabled') node.disabled = detail;
+          break;
+      }
+    }
+    publish(view);
+    return removed;
+  }
+
+  const events = {
+    click: 'onClick', doubleClick: 'onDoubleClick', mouseDown: 'onMouseDown', mouseMove: 'onMouseMove',
+    contextMenu: 'onContextMenu',
+    pointerMove: 'onPointerMove', pointerEnter: 'onPointerEnter', pointerLeave: 'onPointerLeave',
+    pointerDown: 'onPointerDown', pointerUp: 'onPointerUp', dragStart: 'onDragStart', clickCapture: 'onClickCapture',
+    dragOver: 'onDragOver', dragEnd: 'onDragEnd', drop: 'onDrop',
+    keyDownCapture: 'onKeyDownCapture', pointerDownCapture: 'onPointerDownCapture', pointerUpCapture: 'onPointerUpCapture',
+    keyDown: 'onKeyDown', change: 'onChange', focus: 'onFocus', blur: 'onBlur',
+    focusCapture: 'onFocusCapture', blurCapture: 'onBlurCapture', scroll: 'onScroll', scrollCapture: 'onScrollCapture',
+  };
+  const dom = createControlDocument(document, () => current, (view, id, event, value) => {
+    view.handlers.get(id)?.[events[event]]?.(value);
+  }, (view, id) => emit(view, 'focus', { id }), (view, id, horizontal) => emit(view, 'scroll', { id, horizontal }), invalidate);
+
+  function inlineSvg(tag, props) {
+    const tags = ['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
+      'defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient', 'stop', 'animate'];
+    if (!tags.includes(tag) || typeof props !== 'object') return '';
+    if (tag === 'animate' && props.attributeName !== 'd') return '';
+    const attributes = new Map(Object.entries(props).filter(([key, value]) =>
+      /^[a-z][\w-]*$/i.test(key) && !/^(on|host|aria-|data-)/.test(key)
+        && !['children', 'ref', 'className'].includes(key) && ['string', 'number'].includes(typeof value)));
+    const style = styleFor(props.className);
+    for (const [name, value] of Object.entries({
+      fill: style.svgFill, stroke: style.svgStroke, 'stroke-width': style.svgStrokeWidth?.replace(/px$/, ''),
+      'stroke-linecap': style.svgStrokeLinecap,
+    })) {
+      if (value !== undefined && !attributes.has(name)) attributes.set(name, value);
+    }
+    if (tag === 'svg') attributes.set('xmlns', 'http://www.w3.org/2000/svg');
+    const escaped = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+    const attr = [...attributes].map(([key, value]) => {
+      const name = /^(fill|stroke|clip|stop)[A-Z]/.test(key) ? key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase()) : key;
+      return ` ${name}="${escaped(typeof value === 'string' ? paintValue(value) ?? value : value)}"`;
+    }).join('');
+    const children = React.Children.toArray(props.children).map(child =>
+      React.isValidElement(child) ? inlineSvg(child.props.hostTag, child.props) : '').join('');
+    return `<${tag}${attr}>${children}</${tag}>`;
+  }
+
+  function Details({ open: initialOpen = false, onToggle, children, ...props }) {
+    const [open, setOpen] = React.useState(initialOpen);
+    const [summary, ...body] = React.Children.toArray(children);
+    return jsx('div', { ...props, children: [
+      jsx('button', { className: summary?.props.className, 'aria-expanded': open, onClick: event => {
+        setOpen(!open);
+        onToggle?.(event);
+      }, children: summary?.props.children }, 'summary'),
+      open && body,
+    ] });
+  }
+
+  function Select({ value, disabled, onChange, children }) {
+    const [open, setOpen] = React.useState(false);
+    const trigger = React.useRef(null);
+    const options = React.Children.toArray(children);
+    const selected = options.findIndex(option => option.props.value === value);
+    function choose(option) {
+      if (option && !option.props.disabled) onChange?.({ target: { value: option.props.value } });
+    }
+    return jsx('div', { style: { minWidth: 0, flexGrow: true, flexDirection: 'column' }, onBlur(event) {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }, onKeyDown(event) {
+      if (event.nativeEvent.isComposing || disabled) return;
+      if (event.key === 'Escape' && open) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const enabled = option => !option.props.disabled;
+        choose(event.key === 'ArrowUp' ? options.slice(0, Math.max(0, selected)).findLast(enabled)
+          : options.slice(selected + 1).find(enabled));
+      }
+    }, children: [
+      jsx('button', { ref: trigger, disabled, 'aria-expanded': open && !disabled,
+        onClick: () => setOpen(!open), children: options[selected]?.props.children }, 'trigger'),
+      open && !disabled && jsx('div', { role: 'listbox', style: { flexDirection: 'column' }, children: options.map(option =>
+        jsx('button', { role: 'option', disabled: option.props.disabled, 'aria-selected': option.props.value === value,
+          onClick() { choose(option); setOpen(false); trigger.current?.focus(); }, children: option.props.children },
+        option.key)) }, 'options'),
+    ] });
+  }
+
+  function hosted(create, tag, props, key) {
+    if (typeof tag !== 'string') return create(tag, props, key);
+    if (props.role === 'treeitem') {
+      props = { tabIndex: 0, ...props, disabled: props.disabled || props['aria-disabled'] === true || props['aria-disabled'] === 'true' };
+    }
+    if (tag === 'details') return create(Details, props, key);
+    if (tag === 'select') return create(Select, props, key);
+    const style = computeStyle(tag, props);
+    if (style.screenReaderOnly) {
+      delete style.screenReaderOnly;
+      const label = props['aria-label'] ?? (typeof props.children === 'string' ? props.children : undefined);
+      if (!label) return null;
+      props = { ...props, 'aria-label': label, children: undefined };
+      Object.assign(style, { width: 0, height: 0 });
+    }
+    // The GPUI editor paints the placeholder beside its native caret.
+    const zoomFrame = props['data-document-zoom-frame'] === true;
+    const zoomScroll = props['data-document-zoom-scrollport'] === true;
+    const zoomSurface = props['data-document-zoom-surface'] === true;
+    const classes = props.className?.split(/\s+/);
+    if (props.hidden && !zoomSurface || style.hidden && !classes?.some(name => displayTargets.has(name)) || props['data-composer-placeholder']
+      || props['data-document-zoom-reveal-zone']) return null;
+    if (zoomFrame || zoomScroll) Object.assign(style, { fullWidth: true, heightFraction: 1, minHeight: 0 });
+    if (zoomFrame) Object.assign(style, { position: 'relative', clip: true });
+    if (zoomScroll) Object.assign(style, { scroll: true, horizontalScroll: false });
+    if (props['data-image-preview'] === true) Object.assign(style, { fullWidth: true, minHeightFraction: 1,
+      alignItems: 'center', justifyContent: 'center', padding: [12], flexNone: true });
+    if (props['data-document-zoom-controls']) {
+      if (!props['data-document-zoom-visible']) return null;
+      Object.assign(style, { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row',
+        alignItems: 'center', gap: 4, padding: [4], radius: 8,
+        backgroundColor: token('--dsw-alias-bg-layer-2'), borderColor: token('--dsw-alias-border-l2') });
+    }
+    const editor = props['data-composer-input'] === true;
+    if (editor) {
+      style.padding = [0];
+      style.fullWidth = true;
+    }
+    if (props['data-input-scroll'] === true) {
+      style.scroll = false;
+      style.fullWidth = true;
+    }
+    if (tag === 'dt' && Array.isArray(props.children)) {
+      style.flexDirection = 'row';
+      style.alignItems = 'center';
+      style.gap = 6;
+    }
+    if (style.gridColumns && props['data-single'] === true) style.gridColumns = 1;
+    if (tag === 'span' && style.noWrap && style.clip && !style.flexDirection) {
+      style.flexDirection = 'row';
+      style.alignItems = 'center';
+    }
+    for (const pseudo of [':before', ':after']) {
+      const layer = styleFor(props.className, pseudo);
+      if (layer.position === 'absolute' && layer.fill) {
+        style.backgroundColor ??= layer.backgroundColor;
+        style.borderColor ??= layer.borderColor;
+      }
+    }
+
+    if (props['data-question-scroll'] || props['data-plan-preview']) {
+      style.scroll = true;
+      style.maxHeight = props['data-plan-preview'] ? 280 : 320;
+    }
+    if (props['data-question-key'] || props['data-plan-review-key']) {
+      style.padding = [0];
+      style.fullWidth = true;
+    }
+
+    let svg = tag === 'svg' && (props.hostSvg ?? inlineSvg(tag, props));
+    if (svg && style.scaleX === -1) {
+      const bounds = /\bviewBox="([^"]+)"/.exec(svg)?.[1].trim().split(/[\s,]+/).map(Number);
+      if (bounds?.length === 4 && bounds.every(Number.isFinite)) {
+        const center = bounds[0] * 2 + bounds[2];
+        svg = svg.replace(/(<svg\b[^>]*>)([\s\S]*)(<\/svg>)/,
+          (_, open, drawing, close) => `${open}<g transform="translate(${center} 0) scale(-1 1)">${drawing}</g>${close}`);
+      }
+    }
+    let children = svg ? undefined : props.children;
+    if (Number.isSafeInteger(props['data-textpreview-line']) && Array.isArray(children)
+      && children.length === 2 && typeof children[0] === 'string' && children[1] === '\n') {
+      // Each native source row already starts a new line.
+      children = children[0] || ' ';
+    }
+    if (tag === 'dl' && style.gridColumns) {
+      const cellStyles = { dt: styleFor(props.className, ' dt'), dd: styleFor(props.className, ' dd') };
+      const applyCellStyles = entries => React.Children.map(entries, child => {
+        if (!React.isValidElement(child)) return child;
+        if (child.type === React.Fragment) {
+          return React.cloneElement(child, { children: applyCellStyles(child.props.children) });
+        }
+        const cell = cellStyles[child.props.hostTag];
+        return cell ? React.cloneElement(child, { style: { ...cell, ...child.props.style } }) : child;
+      });
+      children = applyCellStyles(children);
+    }
+    if (Array.isArray(children) && children.every(child => typeof child === 'string' || typeof child === 'number')) {
+      children = children.join('');
+    }
+    if (props['data-open'] === true) {
+      children = React.Children.map(children, child => {
+        const name = React.isValidElement(child) && child.props.className;
+        if (typeof name !== 'string' || !/^[\w-]+$/.test(name)) return child;
+        const state = styleFor(props.className, `[data-open] .${name}`);
+        return Object.keys(state).length ? React.cloneElement(child, { style: { ...child.props.style, ...state } }) : child;
+      });
+    }
+    if (React.isValidElement(children) && iconTypes.has(children.type)) {
+      const iconStyle = styleFor(props.className, ' svg');
+      if (style.rotateIcon) iconStyle.rotateIcon = true;
+      if (Object.keys(iconStyle).length) children = React.cloneElement(children, { style: { ...children.props.style, ...iconStyle } });
+    }
+    if (React.isValidElement(children) && children.props.hostTag === 'img' && style.width && style.height) {
+      // A native image always receives explicit bounds before it is decoded.
+      const border = style.borderColor ? 2 : 0;
+      children = React.cloneElement(children, { style: { ...children.props.style,
+        width: style.width - border, height: style.height - border, fullWidth: false } });
+    }
+    if (tag === 'span') {
+      const before = styleFor(props.className, ':before');
+      if (before.borderColor && before.width && before.height) {
+        children = jsx('span', { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', ...before }, children });
+      }
+    }
+    if (tag === 'span' && Array.isArray(children) && children.some(child => child?.props?.['data-option-line'])) {
+      style.flexDirection = 'column';
+      style.alignItems = 'flex-start';
+      delete style.flexWrap;
+    }
+    if (props['data-option-line']) {
+      style.alignItems = 'center';
+      style.fullWidth = true;
+      delete style.flexWrap;
+      delete style.maxWidthFraction;
+      const [label, badge] = children;
+      children = [React.cloneElement(label, { style: { ...label.props.style, flexGrow: true } }), badge];
+    }
+    if (props['data-option-description']) {
+      style.fullWidth = true;
+      delete style.maxWidthFraction;
+    }
+
+    const owner = current;
+    if (classes?.some(name => hoverSources.has(name))) {
+      const transition = (inside, handler) => event => {
+        const hovered = owner.hovered ??= new Set();
+        const id = event.currentTarget.id;
+        if (inside) hovered.add(id);
+        else hovered.delete(id);
+        invalidate(owner);
+        handler?.(event);
+      };
+      props = { ...props, onPointerEnter: transition(true, props.onPointerEnter),
+        onPointerLeave: transition(false, props.onPointerLeave) };
+    }
+    const link = tag === 'a' && typeof props.href === 'string';
+    if (link) {
+      const click = props.onClick;
+      props = { ...props, onClick: event => {
+        click?.(event);
+        if (!event.defaultPrevented && /^https?:\/\//i.test(props.href)) emit(owner, 'external', { url: props.href });
+      } };
+      style.color ??= token('--dsw-alias-label-primary');
+    }
+    return create('dshr-dom-node', {
+      ...props, style, children,
+      ref: instance => {
+        const element = instance === null ? null : dom.attach(owner, instance, link ? 'button' : tag);
+        if (element) owner.handlers.set(element.id, props);
+        if (typeof props.ref === 'function') {
+          const release = props.ref(element);
+          if (typeof release === 'function') return release;
+        } else if (props.ref) props.ref.current = element;
+      },
+      hostTag: link ? 'button' : tag,
+      hostDomRole: props.role,
+      hostDomAttributes: Object.keys(props).filter(name => name.startsWith('data-') && props[name] !== undefined),
+      hostSelectorAttributes: props['data-dshr-selector-attributes'],
+      hostMeasure: props['data-dshr-measure'] === true || undefined,
+      hostPointerTarget: props['data-dshr-pointer-target'] === true || undefined,
+      hostRowDrag: props['data-dshr-row-drag'] && { kind: props['data-dshr-row-drag'], source: props.draggable === true,
+        target: typeof props.onDrop === 'function', marker: props['data-dshr-row-marker'] },
+      hostRole: props['data-approval-scroll'] !== undefined ? 'details'
+        : link || tag === 'button' || props.role === 'button' || props.role === 'treeitem' ? 'button'
+        : props['data-dshr-focus-target'] === true ? 'focus' : undefined,
+      hostDisabled: props.disabled === true || (tag === 'textarea' && props.readOnly === true),
+      hostCssClasses: props.className,
+      hostDomId: props.id,
+      hostLabel: props['aria-label'],
+      hostTitle: props.title ?? (props['aria-pressed'] !== undefined ? props['aria-label'] : undefined),
+      hostPointerEvents: ['pointerEnter', 'pointerLeave', 'pointerMove', 'doubleClick', 'contextMenu']
+        .filter(event => props[events[event]]),
+      hostSelected: ['page', 'true', true].includes(props['aria-current']) || props['aria-selected'] === true || props['aria-checked'] === true,
+      hostSeat: props['data-dshr-seat'],
+      hostNativeSlot: editor ? 'draft' : props['data-dshr-native-slot']
+        ?? (tag === 'button' && props['data-modal-autofocus'] ? 'modal-autofocus' : undefined),
+      hostPreviewBody: props['data-textpreview-body'] === true,
+      hostPreviewWrap: props['data-textpreview-wrap'] !== undefined,
+      hostPreviewLine: props['data-textpreview-line'],
+      hostPlaceholder: editor ? props['data-placeholder'] : undefined,
+      hostInlineFlow: props['data-dshr-inline-flow'] === true,
+      hostInlineRun: props['data-dshr-inline-run'] === true,
+      hostPortal: props['data-dshr-portal'] === true,
+      hostAnchoredMenu: props['data-dshr-anchored-menu'] === true || undefined,
+      hostSvg: svg || undefined,
+      hostImage: tag === 'img' ? { source: props.src, fit: style.objectFit ?? 'cover',
+        width: props['data-dshr-image-width'], height: props['data-dshr-image-height'],
+        drag: props.draggable === true && /^dshr-(tool|preview)-image:/.test(props.src) || undefined } : undefined,
+      hostZoomFrame: zoomFrame,
+      hostZoomScroll: zoomScroll,
+      hostZoomSurface: zoomSurface,
+      hostZoomHidden: zoomSurface && props.hidden === true,
+      hostZoomMode: props['data-document-zoom-mode'],
+      hostInput: tag === 'input' || tag === 'textarea' ? {
+        value: props.value ?? '', placeholder: props.placeholder ?? '',
+        autoFocus: props.autoFocus || props['data-modal-autofocus'] === true || undefined, multiline: tag === 'textarea',
+        editRevision: props['data-dshr-input-edit'],
+      } : undefined,
+    }, key);
+  }
+  const jsx = (tag, props, key) => hosted(runtime.jsx, tag, props, key);
+  const jsxs = (tag, props, key) => hosted(runtime.jsxs, tag, props, key);
+  const icons = readControlIcons(frontend);
+  const controls = controlPrimitives({ jsx, token, document, icons });
+  const iconTypes = new Set(Object.keys(icons).map(name => controls[name]));
+  const source = (first, last) => frontend.slice(frontend.indexOf(first), frontend.indexOf(last));
+  const toastClasses = { toast: 'toast', text: 'text', icon: 'icon', success: 'success', action: 'action' };
+  const toastNode = (create, tag, props, key) => {
+    const style = {
+      toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 640,
+        padding: [12, 16], radius: Number.parseFloat(token('--dsw-radius-lg')), fontSize: 14, lineHeight: 22,
+        backgroundColor: token('--dsw-alias-toast-bg'), color: token('--dsw-alias-toast-label') },
+      icon: { flexNone: true, color: token('--dsw-alias-state-warn-label') },
+      'icon success': { flexNone: true, color: token('--dsw-alias-state-success-primary') },
+      action: { flexNone: true, padding: [0, 3], color: token('--dsw-alias-toast-action'), noWrap: true, flattenText: true },
+    }[props.className];
+    if (!style && props.className !== 'text') return create(tag, props, key);
+    return create(tag, { ...props, className: undefined, style, 'data-dshr-inline-flow': props.className === 'text' }, key);
+  };
+  const StockToast = runInNewContext(source('const PZ=3e3', 'function UZ(') + ';RZ', {
+    x: React, Eo: toastClasses, nb: controls.IconCheckCircleOutlineRegular, setTimeout, clearTimeout,
+    m: { Fragment: React.Fragment, jsx: (tag, props, key) => toastNode(jsx, tag, props, key),
+      jsxs: (tag, props, key) => toastNode(jsxs, tag, props, key) },
+    Tn: { createPortal: content => React.cloneElement(content, { hostPortal: true }) }, document,
+    window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
+  });
+  const StockDraggableImage = runInNewContext(source('function FZ(', 'function Mp(') + ';xb', {
+    x: React, m: { jsx, jsxs }, URL, AbortController,
+    location: { href: document.baseURI, origin: new URL(document.baseURI).origin },
+    window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
+  });
+  const fileLabels = runInNewContext(source('function bb(', 'function Nd(')
+    + source('function UZ(', 'function FZ(') + ';({ fileExtension: Np, fileSizeText: UZ })');
+  const ranking = runInNewContext(source('function uB(', 'function pB(')
+    + ';({ relativeTime: uB, rankByName: fB })');
+  const ShortcutKeys = runInNewContext(source('function Sp(', 'const vH=') + ';Sp', {
+    ga: { keys: 'keys', tooltip: 'tooltip', joined: 'joined', separator: 'separator', key: 'key' },
+    pe: (...classes) => classes.filter(Boolean).join(' '),
+    m: { jsx: (tag, props, key) => tag === 'kbd'
+      ? jsx(tag, { ...props, className: undefined, style: { noWrap: true, fontSize: 12, lineHeight: 16 } }, key)
+      : jsx(tag, { ...props, style: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true } }, key) },
+  });
+  const modals = [];
+  const fish = runInNewContext(source('const Ca={width:', ';function WH(')
+    + ';({ FISH_LOGO_VIEWBOX: Ca, FISH_LOGO_PATH: fb })');
+  const primitives = {
+    ...controls,
+    ...fish,
+    ...ranking,
+    ShortcutKeys,
+    focusWithoutRing: element => element?.focus(),
+    observeComposition: () => ({ guards: event => event.isComposing || event.keyCode === 229, dispose() {} }),
+    isBehindModal: element => modals.length > 0 && !modals.at(-1).element.current?.contains(element),
+    closeTopModal: () => modals.at(-1)?.close.current?.(),
+    Toast: StockToast,
+    useDismissOnOutsidePointer(root, enabled, setOpen, panel) {
+      useOutsidePress(document, enabled, target => root.current?.contains(target) || panel?.current?.contains(target),
+        () => setOpen(false));
+    },
+    ...contentPrimitives({ jsx, token, controls, action: (kind, fields) => {
+      if (current) emit(current, kind, fields);
+    } }),
+    ...fileLabels,
+    ...runInNewContext('const ' + source('Fw=new Map(', 'const qT=') + ';({ CODE_HIGHLIGHT_EXTENSIONS: WT, languageForPath: Hu })'),
+    FileTypeIcon: ({ size, className }) => jsx(controls.ReferenceIconRegular, { kind: 'file', size, className }),
+    useCodeHighlighter: () => () => undefined,
+    HoverCard({ anchor, content, openDelayMs = 0, width = 540, positionRight = false, disabled = false,
+      copyText, copyLabel, copiedLabel }) {
+      const name = 'hover-card:' + React.useId();
+      const timer = React.useRef();
+      const [open, setOpen] = React.useState(false);
+      const { copied, onCopy } = primitives.useClipboardCopy(copyText);
+      React.useEffect(() => () => clearTimeout(timer.current), []);
+      React.useEffect(() => {
+        if (disabled) {
+          clearTimeout(timer.current);
+          setOpen(false);
+        }
+      }, [disabled]);
+      const enter = () => {
+        clearTimeout(timer.current);
+        if (!open && !disabled) timer.current = setTimeout(() => setOpen(true), openDelayMs);
+      };
+      const leave = () => {
+        clearTimeout(timer.current);
+        if (open) timer.current = setTimeout(() => setOpen(false), 150);
+      };
+      return jsx('div', { onPointerEnter: enter, onPointerLeave: leave,
+        style: { fullWidth: true, minWidth: 0, anchorName: name }, children: [anchor,
+          open && !disabled && jsx('div', { 'data-dshr-portal': true, onPointerEnter: enter, onPointerLeave: leave,
+            style: { positionAnchor: name, positionRight, width, maxHeight: 340, scroll: true, radius: 8,
+              backgroundColor: token('--dsw-alias-bg-layer-2'), borderColor: token('--dsw-alias-border-l1') },
+            children: copyText ? jsx('div', { style: { flexDirection: 'column' }, children: [content,
+              jsx('button', { 'aria-label': copied ? copiedLabel : copyLabel, onClick: onCopy,
+                style: { alignSelf: 'flex-end', margin: [0, 8, 6] }, children: copied ? copiedLabel : copyLabel }, 'copy'),
+            ] }) : content }, 'preview'),
+        ] });
+    },
+    Tooltip: ({ children, label }) => React.isValidElement(children) && typeof label === 'string'
+      ? React.cloneElement(children, children.props.hostTag
+        ? { hostTitle: children.props.hostTitle ?? label }
+        : { title: children.props.title ?? label }) : children,
+    Switch: ({ checked, disabled, label, onChange, className }) => jsx('button', {
+      type: 'button', role: 'switch', 'aria-label': label, 'aria-checked': checked, disabled, className,
+      onClick: () => onChange(!checked),
+      style: { width: 36, height: 20, padding: [2], radius: 10, flexNone: true,
+        flexDirection: 'row', alignItems: 'center', justifyContent: checked ? 'flex-end' : 'flex-start',
+        backgroundColor: token(checked ? '--dsw-alias-brand-primary' : '--dsw-alias-border-l3') },
+      children: jsx('span', { style: { width: 16, height: 16, radius: 8,
+        backgroundColor: token(checked ? '--dsw-alias-label-primary-foreground' : '--dsw-alias-switch-thumb') } }),
+    }),
+    useClipboardCopy(text) {
+      const [copied, setCopied] = React.useState(false);
+      const timer = React.useRef();
+      const owner = current;
+      React.useEffect(() => () => clearTimeout(timer.current), []);
+      return { copied, onCopy() {
+        if (!text || owner !== current) return;
+        emit(owner, 'copy', { text });
+        clearTimeout(timer.current);
+        setCopied(true);
+        timer.current = setTimeout(() => setCopied(false), 1500);
+      } };
+    },
+    UserMessageBubble: props => jsx('div', { ...props, style: { flexDirection: 'column', radius: 8,
+      padding: [8, 16], backgroundColor: token('--dsw-alias-interactive-bg-hover') } }),
+    DraggableImage: ({ src, style, documentImage, fileDrag, ...props }) => {
+      const paint = documentImage ? style : { ...style, fullWidth: true,
+        heightFraction: 1, objectFit: style?.objectPosition === 'center' ? 'contain' : 'cover' };
+      return fileDrag?.prepare && /^dshr-(tool|preview)-image:/.test(src)
+        ? jsx(StockDraggableImage, { ...props, fileDrag, src, resourceAddress: src, style: paint })
+        : jsx('img', { ...props, src, style: paint });
+    },
+    HoverCardGroup: ({ as = 'span', className, children }) => styleFor(className).contents
+      ? children : jsx(as, { className, children }),
+    UserTextRun: ({ text }) => jsx('span', { 'data-dshr-inline-run': true, children: text }),
+    ReferenceChip: ({ appearance, label, title, onActivate }) => {
+      const command = appearance === 'command';
+      return jsx(onActivate ? 'button' : 'span', {
+        title, 'aria-label': onActivate ? label : undefined, onClick: onActivate,
+        style: command ? { monospace: true, flattenText: true, margin: [0, 2], fontWeight: 500,
+          color: token('--dsw-alias-state-business-primary') }
+          : { flexDirection: 'row', alignItems: 'center', flexNone: true, gap: 4 },
+        children: command ? label
+          : [jsx(controls.ReferenceIconRegular, { kind: appearance, size: 14 }, 'icon'), jsx('span', { children: label }, 'label')],
+      });
+    },
+    formatQuoteText,
+    QuotePreview: ({ text, removal }) => removal ? jsx('span', { title: text, style: { alignItems: 'center', flexDirection: 'row',
+      borderColor: token('--dsw-alias-border-l2'), color: token('--dsw-alias-label-secondary'),
+      radius: 4, padding: [0, 4], gap: 3, noWrap: true, clip: true, minWidth: 0 },
+      children: [jsx('button', { 'aria-label': removal.label || '移除引用', onClick: removal.onRemove,
+        style: { flexNone: true }, children: jsx(controls.IconCloseOutlineRegular, { size: 12 }) }, 'remove'),
+      jsx('span', { style: { flattenText: true, minWidth: 0, noWrap: true, clip: true },
+        children: text.replace(/\s+/g, ' ').trim() }, 'text')] }) : jsx('span', { title: text, style: { flattenText: true,
+      borderColor: token('--dsw-alias-border-l2'), color: token('--dsw-alias-label-secondary'),
+      radius: 4, padding: [0, 4], noWrap: true, clip: true },
+      children: text.replace(/\s+/g, ' ').trim() }),
+    ImageLightbox: ({ src, alt, labels, onClose, contextMenuProps }) => jsx('div', {
+      'data-dshr-portal': true, role: 'dialog', 'aria-label': labels.dialog,
+      style: { position: 'fixed', fill: true, flexDirection: 'column', alignItems: 'center',
+        justifyContent: 'center', gap: 12, backgroundColor: 'rgba(0,0,0,0.78)' },
+      onKeyDown: event => consumeEscape(event, onClose),
+      children: [jsx(primitives.DraggableImage, { ...contextMenuProps, src, alt, documentImage: true,
+        fileDrag: current?.fileDrag, name: alt,
+        style: { widthFraction: .9, heightFraction: .78, flexNone: true, objectFit: 'contain' } }, 'image'),
+        jsx('div', { style: { widthFraction: .9, alignItems: 'center', justifyContent: 'space-between', flexDirection: 'row',
+          gap: 8, padding: [6, 0], color: '#ffffff' }, children: [jsx('span', { children: alt }, 'caption'),
+          jsx(primitives.Button, { onClick: onClose, variant: 'primary', 'aria-label': labels.close,
+            icon: jsx(controls.IconCloseOutlineRegular, {}), children: labels.close }, 'close')] }, 'toolbar')],
+    }),
+    InlineEditor: ({ value, label, onChange, onSave, onCancel, className }) => jsx('textarea', {
+      value, className, autoFocus: true, 'aria-label': label, style: { fullWidth: true, flexGrow: true },
+      onChange: event => onChange(event.target.value),
+      onKeyDown: event => {
+        if (event.nativeEvent.isComposing) return;
+        if (consumeEscape(event, onCancel)) return;
+        if (event.key === 'Enter' && !event.shiftKey && onSave) {
+          event.preventDefault();
+          onSave();
+        }
+      },
+    }),
+    MarkdownText: ({ text, streaming, variant }) => jsx('div', { hostMarkdown: text,
+      hostMarkdownStreaming: streaming === true, hostMarkdownCompact: variant === 'compact',
+      style: { fullWidth: true } }),
+    useAnchoredMaxHeight: (_ref, maximum) => Math.min(maximum, current?.height ?? maximum),
+    MenuSurface: props => {
+      const original = styleFor(props.className);
+      return jsx('div', { ...props, style: {
+        backgroundColor: token('--dsw-specific-menu'), radius: Number.parseFloat(token('--dsw-radius-lg')),
+        flexDirection: 'column', ...original, ...props.style,
+        ...(original.position === 'absolute' ? { position: 'relative', left: undefined, right: undefined, bottom: undefined } : {}),
+      } });
+    },
+    Panel: ({ closeLabel, onClose, children }) => jsx('div', {
+      style: { fullWidth: true, flexDirection: 'column', padding: [10], radius: 10,
+        backgroundColor: token('--dsw-alias-bg-layer-2') },
+      children: [onClose && jsx('div', { style: { flexDirection: 'row', justifyContent: 'flex-end' }, children:
+        jsx(primitives.Button, { onClick: onClose, icon: jsx(controls.IconCloseOutlineRegular, {}), 'aria-label': closeLabel }) }, 'close'), children],
+    }),
+    Modal({ open, onClose, closeLabel, className, title, description, footer, children, headless, layout }) {
+      const element = React.useRef(null);
+      const close = React.useRef(onClose);
+      close.current = onClose;
+      React.useLayoutEffect(() => {
+        if (!open) return;
+        const entry = { element, close };
+        modals.push(entry);
+        return () => modals.splice(modals.indexOf(entry), 1);
+      }, [open]);
+      return open && jsx('div', {
+        ref: element, 'data-dshr-portal': true, role: 'dialog', 'aria-label': title, className,
+        onKeyDown: event => consumeEscape(event, onClose),
+        style: { widthFraction: 0.95, maxWidth: 488, flexDirection: 'column',
+          ...(headless ? {} : { padding: [20], gap: 16, radius: 12 }), ...layout,
+          borderColor: token('--dsw-alias-border-l2'), backgroundColor: token('--dsw-alias-bg-layer-2') },
+        children: headless ? children : [jsx('div', { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, children: [
+          jsx('span', { style: { fontSize: 17, fontWeight: 600, minWidth: 120, flexGrow: true, noWrap: true }, children: title }, 'title'),
+          jsx(primitives.Button, { 'aria-label': closeLabel, onClick: onClose,
+            icon: jsx(controls.IconCloseOutlineRegular, {}) }, 'close'),
+        ] }, 'header'), description && jsx('div', { style: { fullWidth: true }, children: description }, 'description'),
+        children, footer && jsx('div', { style: { flexDirection: 'row', justifyContent: 'flex-end',
+          fullWidth: true, gap: 8 }, children: footer }, 'footer')],
+      });
+    },
+    StateDot: ({ state }) => {
+      const colors = { warning: '--dsw-alias-state-warn-primary', done: '--dsw-alias-state-success-primary',
+        idle: '--dsw-alias-label-tertiary', ongoing: '--dsw-alias-state-business-primary' };
+      const paint = token(colors[state]) ?? token('--dsw-alias-label-tertiary');
+      const size = state === 'ongoing' ? 12 : 7;
+      return jsx('span', { style: { width: size, height: size, radius: size / 2, flexNone: true,
+        backgroundColor: state !== 'ongoing' ? paint : undefined, borderColor: state === 'ongoing' ? paint : undefined } });
+    },
+    Button: ({ variant, icon, children, size, ...props }) => {
+      const primary = variant === 'primary';
+      const small = size === 'sm';
+      const label = icon && children != null ? jsx('span', { children }) : children;
+      return jsx('button', { ...props, style: {
+        flexDirection: 'row', flexNone: small, alignItems: 'center', justifyContent: 'center',
+        height: small ? 28 : 36, padding: [0, small ? 10 : 14], gap: 4,
+        fontSize: small ? 12 : 14, lineHeight: small ? 18 : 22,
+        radius: Number.parseFloat(token(small ? '--dsw-radius-sm' : '--dsw-radius-md')),
+        backgroundColor: primary ? token('--dsw-alias-button-primary-fill') : undefined,
+        // Keep text-only outlines at the DSH hairline. Icon buttons need a
+        // whole-pixel inset to keep the 16px glyph box aligned at fractional DPI.
+        borderWidth: variant === 'outline' ? (icon ? 1 : 0.5) : undefined,
+        borderColor: primary || variant === 'ghost' ? undefined : token('--dsw-alias-border-l3'),
+        color: token(primary ? '--dsw-alias-label-primary-foreground' : '--dsw-alias-label-primary'),
+        hoverColor: token(primary ? '--dsw-alias-button-primary-hover' : '--dsw-alias-interactive-bg-hover'),
+        ...styleFor(props.className), ...props.style,
+      }, children: icon ? [jsx('span', { style: { width: 16, height: 16, flexDirection: 'row', flexNone: true,
+        alignItems: 'center', justifyContent: 'center' }, children: icon }), label] : label });
+    },
+  };
+
+  // The release frontend owns the zoom control's steps, menu and imperative label.
+  Object.assign(primitives, runInNewContext(source('const ar={minimum:', 'function jp(')
+    + ';({DOCUMENT_ZOOM:ar,ZoomControls:zH})', {
+    x: React, m: { jsx, jsxs }, pe: () => '', ri: {}, xp: controls.IconChevronDownOutlineRegular,
+    Gn: ({ label, children }) => jsx('span', { title: label, children }),
+    Pi: ({ size, className, ...props }) => jsx(primitives.Button, props),
+    zp: props => jsx(controls.Menu, { ...props, menuStyle: { position: 'absolute', bottom: 36, right: 0,
+      width: 152, fullWidth: false } }),
+    $p: ({ size }) => jsx('svg', { width: size, height: size, viewBox: '0 0 16 16', children:
+      jsx('path', { d: 'M2 8h12 M8 2v12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 }) }),
+  }));
+
+  function load(packages, { services = {}, components = {}, globals = {}, windowGlobals = {} } = {}) {
+    const imports = {
+      react: React,
+      'react/jsx-runtime': { ...runtime, jsx, jsxs },
+      'react-dom': { createPortal: children => {
+        const style = children?.props?.style;
+        if (style?.positionAnchor) {
+          return React.cloneElement(children, { hostPortal: true, style: {
+            ...style, position: undefined, fill: false, top: undefined, bottom: undefined,
+            left: undefined, right: undefined, width: style.width ?? style.viewportMinWidth,
+            backgroundColor: style.backgroundColor ?? token('--dsw-alias-bg-layer-2'),
+            borderColor: style.borderColor ?? token('--dsw-alias-border-l1'),
+          } });
+        }
+        return jsx('div', { 'data-dshr-portal': true, style: { position: 'fixed', fill: true }, children });
+      } },
+      '@deepseek-ai/cordis': {},
+      '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel },
+      '@deepseek-ai/dsh-client-store': { createSnapshotStore, defineStore: definition => ({ ...definition, create: () => bindStore(definition) }),
+        notifySubscribers(listeners, label) {
+          for (const listener of [...listeners]) {
+            try { listener(); } catch (error) { console.error(label, error); }
+          }
+        } },
+      '@deepseek-ai/dsh-client-ui-primitives': { ...primitives, ...components },
+      ...services,
+    };
+    return inspectDesktopArchive(archivePath, archive => new Map(Object.entries(packages).map(([key, entry]) => {
+      const { name, digest } = typeof entry === 'string'
+        ? { name: '@deepseek-ai/dsh-client-ui-' + key, digest: entry } : entry;
+      const path = 'dsh/node_modules/' + name + '/lib/client.js';
+      let published;
+      const sandbox = {
+        document, Node: dom.Element, Element: dom.Element, HTMLElement: dom.Element, ResizeObserver: dom.ResizeObserver, MutationObserver: dom.MutationObserver,
+        HTMLInputElement: dom.Input, HTMLButtonElement: dom.Button,
+        getComputedStyle(element) {
+          const style = element?.node?.style;
+          const [top = 0, right = top, , left = right] = style?.padding ?? [];
+          return { display: style?.hidden || !element?.node ? 'none' : 'inline',
+            paddingLeft: left + 'px', paddingRight: right + 'px', columnGap: (style?.columnGap ?? style?.gap ?? 0) + 'px' };
+        },
+        WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 },
+        crypto: globalThis.crypto, AbortController, AbortSignal, URL, URLSearchParams, TextEncoder, TextDecoder,
+        queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
+        requestAnimationFrame: callback => setTimeout(() => callback(Date.now()), 16),
+        cancelAnimationFrame: clearTimeout,
+        window: { __ModuleLoader__: { load(bundle) { published = bundle; } },
+          addEventListener: document.addEventListener, removeEventListener: document.removeEventListener,
+          setTimeout, clearTimeout, setInterval, clearInterval,
+          matchMedia: query => ({ matches: typeof query === 'string' && query.includes('prefers-reduced-motion: no-preference')
+            ? !current?.reducedMotion : true }), ...windowGlobals },
+      };
+      Object.defineProperties(sandbox, Object.getOwnPropertyDescriptors(globals));
+      runInNewContext(verified(archive, path, digest), sandbox, { filename: path });
+      if (published?.id !== name) throw new Error('Unexpected Client module: ' + name);
+      const requireModule = id => {
+        if (!Object.hasOwn(imports, id)) throw new Error('Unsupported Client import: ' + id);
+        return imports[id];
+      };
+      requireModule.asset = id => 'dshr-asset:' + encodeURIComponent(id);
+      return [key, published.factory(requireModule)];
+    })));
+  }
+
+  function anchoredMenu(props, key) {
+    const layout = styleFor(props.className);
+    return jsx('div', { ...props, 'data-dshr-portal': true, 'data-dshr-anchored-menu': true,
+      'data-dshr-focus-target': true, style: { ...props.style, width: layout.width, minHeight: 0,
+        scroll: true, padding: layout.padding ?? [0], radius: layout.radius ?? Number.parseFloat(token('--dsw-radius-lg')),
+        flexDirection: 'column', backgroundColor: layout.backgroundColor ?? token('--dsw-specific-menu'),
+        borderWidth: 0,
+      } }, key);
+  }
+
+  function menuTrigger(props, { iconOnly = false } = {}, key) {
+    const original = styleFor(props.className);
+    return jsx('button', { ...props, style: { radius: Number.parseFloat(token('--dsw-radius-md')),
+      hoverColor: token('--dsw-alias-interactive-bg-hover'), height: 28,
+      width: iconOnly ? 28 : undefined, padding: iconOnly ? [0] : [0, 6], flexDirection: 'row',
+      gap: 4, alignItems: 'center', justifyContent: 'center', ...original, ...props.style,
+    } }, key);
+  }
+
+  function dismissAnchoredOnEscape(event, trigger) {
+    consumeEscape(event, () => {
+      dom.outside();
+      trigger?.focus();
+    });
+  }
+
+  function anchoredMenuAdapter({ seat, isAnchor, isTrigger,
+    iconOnly = false, useTriggerDisabled = () => false }) {
+    const MenuSurface = props => anchoredMenu(props);
+    const activate = (event, handler) => flushSync(() => {
+      dom.documentPress(event.currentTarget);
+      handler?.(event);
+    });
+    const Trigger = ({ original }) => {
+      const disabled = useTriggerDisabled();
+      return menuTrigger({ ...original, disabled: original.disabled || disabled,
+        onClick: event => activate(event, original.onClick),
+        onKeyDown(event) {
+          if (event.key === 'ArrowDown' && !event.nativeEvent.isComposing && original.onKeyDown) {
+            activate(event, original.onKeyDown);
+          } else {
+            original.onKeyDown?.(event);
+          }
+        },
+      }, { iconOnly });
+    };
+    return {
+      MenuSurface,
+      mount(Component, view, session, props) {
+        // Header slots are siblings and can all belong to the same session.
+        return session ? jsx(Component, { ...props, view, session }, `${seat}:${session}`) : null;
+      },
+      render(tag, props, key) {
+        const anchor = isAnchor ? isAnchor(tag, props) : typeof tag === 'string' &&
+          React.Children.toArray(props.children).some(child => child?.type === Trigger);
+        if (anchor) return jsx(tag, { ...props, 'data-dshr-seat': seat }, key);
+        if (tag === 'button' && isTrigger(props)) return jsx(Trigger, { original: props }, key);
+        if (typeof tag === 'string' && props.style?.positionAnchor) return jsx(MenuSurface, props, key);
+        return jsx(tag, props, key);
+      },
+    };
+  }
+
+  function emit(view, kind, fields = {}) {
+    if (view === current) output({ kind, serial: view.serial, ...fields });
+  }
+
+  const inactive = AbortSignal.abort();
+  function requestSignal(view, session) {
+    if (!view || view !== current) return inactive;
+    if (session === undefined) return view.abort.signal;
+    return session === view.requestSession ? view.selection.signal : inactive;
+  }
+
+  function useSessionLifetime(view, session) {
+    const selection = requestSignal(view, session);
+    const lifetime = React.useMemo(() => new AbortController(), [selection]);
+    React.useEffect(() => () => lifetime.abort(), [lifetime]);
+    return React.useMemo(() => AbortSignal.any([selection, lifetime.signal]), [selection, lifetime]);
+  }
+
+  let nextRequest = 0;
+  function request(view, kind, fields, { session, signal, cancelKind } = {}) {
+    const lifetime = requestSignal(view, session);
+    const active = signal ? AbortSignal.any([signal, lifetime]) : lifetime;
+    if (active.aborted) return Promise.resolve(undefined);
+
+    const id = ++nextRequest;
+    return new Promise(resolve => {
+      const finish = value => {
+        view.requests.delete(id);
+        active.removeEventListener('abort', cancel);
+        resolve(value);
+      };
+      const cancel = () => {
+        if (cancelKind) emit(view, cancelKind, { request: id });
+        finish(undefined);
+      };
+      view.requests.set(id, finish);
+      active.addEventListener('abort', cancel, { once: true });
+      emit(view, kind, { ...fields, request: id });
+    });
+  }
+
+  function requestAction(view, operation, fields, options) {
+    return request(view, 'action', { operation, ...fields }, options);
+  }
+
+  function selectRequestSession(view, session) {
+    if (view.requestSession === session) return;
+    const previous = view.selection;
+    view.selection = new AbortController();
+    view.requestSession = session;
+    previous.abort();
+  }
+
+  function close() {
+    const view = current;
+    if (!view) return;
+    current = undefined;
+    dom.reset();
+    view.abort.abort();
+    view.selection.abort();
+    view.root?.unmount();
+    for (const dispose of view.disposers.reverse()) dispose();
+  }
+
+  function open(message, fields = {}) {
+    close();
+    current = { ...message, ...fields, abort: new AbortController(), disposers: [],
+      requests: new Map(), selection: new AbortController(),
+      nodes: new Map(), elements: new Map(), handlers: new Map() };
+    return current;
+  }
+
+  function mount(view, component) {
+    view.component = component;
+    view.root = createRoot({ applyBatch: wire => applyBatch(view, wire) }, {
+      keyboardFocusDim: false, onUncaughtError: error => emit(view, 'error', { text: error.message }),
+    });
+    flushSync(() => view.root.render(component));
+  }
+
+  function dispatch(view, message) {
+    if (view !== current || message.serial !== view.serial) return;
+    if (message.kind === 'viewport' && view.component && view.viewportWidth !== message.viewportWidth) {
+      view.viewportWidth = message.viewportWidth;
+      return flushSync(() => view.root.render(React.cloneElement(view.component)));
+    }
+    if (message.kind === 'reply') return view.requests.get(message.request)?.(message.result);
+    if (message.kind === 'window') return dom.windowActivation(message.active);
+    if (message.kind === 'sidebarDrag') return flushSync(() => dom.rowDrag(view, message));
+    if (message.kind === 'outside') return dom.outside();
+    if (message.kind === 'fileDrag') return dom.fileDrag(message);
+    const id = message.id ?? message.element;
+    if (!view.nodes.has(id)) return;
+    if (typeof message.reducedMotion === 'boolean') view.reducedMotion = message.reducedMotion;
+    switch (message.event) {
+      case 'focus': return dom.focus(view, id);
+      case 'blur': return dom.blur(view, id);
+      case 'change': return dom.input(view, id, message.value, message.editRevision);
+      case 'geometry': return dom.geometry(view, id, message);
+      case 'wheel': return dom.wheel(view, id, message);
+      case 'dragStart':
+        // The original pointer-down handler prepares the native handle through promises.
+        return setImmediate(() => { if (current === view) dom.drag(view, id, message.ticket); });
+      case 'key':
+      case 'keyDown': return dom.key(view, message.focused ?? id, message);
+      case 'click':
+      case 'doubleClick':
+      case 'contextMenu':
+      case 'mouseDown':
+      case 'pointerMove':
+      case 'pointerDown':
+      case 'pointerUp':
+      case 'pointerEnter':
+      case 'pointerLeave':
+      case 'mouseMove': return dom.pointer(view, id, message.event, message.detail);
+    }
+  }
+
+  return { get current() { return current; }, document, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, open, mount, dispatch, close,
+    anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, selectRequestSession, useSessionLifetime,
+    cssValue,
+    error: error => output({ kind: 'error', serial: current?.serial, text: error.message }) };
+}

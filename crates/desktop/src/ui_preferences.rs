@@ -7,7 +7,8 @@ use dshr_plugin_host::profile::{
 use gpui::{App, WindowAppearance};
 use rok_ui::prelude::{Theme, ThemeMode};
 
-#[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub(super) enum Appearance {
     Light,
     Dark,
@@ -32,6 +33,16 @@ impl Default for ReferencePreferences {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum TranscriptView {
+    Compact,
+    #[default]
+    Standard,
+    Detailed,
+    Verbose,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct UiPreferences {
     pub(super) appearance: Appearance,
@@ -41,10 +52,20 @@ pub(super) struct UiPreferences {
     pub(super) busy_enter: InputPlacement,
     pub(super) max_title_bytes: Option<usize>,
     pub(super) compact_performance_usage: bool,
+    pub(super) transcript_view: TranscriptView,
+    pub(super) defer_process_collapse: bool,
+    pub(super) keep_final_reply: bool,
     pub(super) mask_credentials: bool,
     pub(super) message_quotes: bool,
+    pub(super) command_menu: bool,
+    pub(super) skill_client: bool,
+    pub(super) model_client: bool,
+    pub(super) permission_client: bool,
+    pub(super) agent_preset_client: bool,
     pub(super) references: ReferencePreferences,
     pub(super) approval_client: bool,
+    pub(super) question_client: bool,
+    pub(super) plan_client: bool,
 }
 
 impl Default for UiPreferences {
@@ -57,10 +78,20 @@ impl Default for UiPreferences {
             busy_enter: InputPlacement::Queue,
             max_title_bytes: Some(dshr_plugin_host::TitleSettings::default().max_title_bytes()),
             compact_performance_usage: false,
+            transcript_view: TranscriptView::Standard,
+            defer_process_collapse: false,
+            keep_final_reply: false,
             mask_credentials: true,
             message_quotes: true,
+            command_menu: true,
+            skill_client: true,
+            model_client: true,
+            permission_client: true,
+            agent_preset_client: true,
             references: ReferencePreferences::default(),
             approval_client: true,
+            question_client: true,
+            plan_client: true,
         }
     }
 }
@@ -79,12 +110,29 @@ impl UiPreferences {
             "ui-input-trigger",
             "@deepseek-ai/dsh-client-ui-input-trigger",
         );
+        const COMMANDS: (&str, &str) = ("ui-commands", "@deepseek-ai/dsh-client-ui-commands");
+        const SKILL: (&str, &str) = ("ui-skill", "@deepseek-ai/dsh-client-ui-skill");
+        const MODEL_UI: (&str, &str) = (
+            "ui-model-selection",
+            "@deepseek-ai/dsh-client-ui-model-selection",
+        );
+        const PERMISSION_UI: (&str, &str) = (
+            "ui-permission",
+            "@deepseek-ai/dsh-client-ui-permission-presets",
+        );
+        const AGENT_PRESET_UI: (&str, &str) =
+            ("ui-agent-preset", "@deepseek-ai/dsh-client-ui-agent-preset");
         const REFERENCE: (&str, &str) = ("ui-reference", "@deepseek-ai/dsh-client-ui-reference");
         const FILE_REFERENCE: (&str, &str) = (
             "file-reference-local",
             "@deepseek-ai/dsh-file-reference-local",
         );
         const APPROVAL: (&str, &str) = ("ui-approval", "@deepseek-ai/dsh-client-ui-approval");
+        const QUESTIONS: (&str, &str) = (
+            "ui-user-questions",
+            "@deepseek-ai/dsh-client-ui-user-questions",
+        );
+        const PLAN: (&str, &str) = ("ui-plan", "@deepseek-ai/dsh-client-ui-plan");
         let profile = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
         let entries = local_builtin_overrides(
             &profile,
@@ -96,10 +144,17 @@ impl UiPreferences {
                 SECRET_MASK,
                 MESSAGE_QUOTES,
                 INPUT_TRIGGER,
+                COMMANDS,
+                SKILL,
+                MODEL_UI,
+                PERMISSION_UI,
+                AGENT_PRESET_UI,
                 REFERENCE,
                 FILE_REFERENCE,
                 SESSION_REFERENCE_PLUGIN,
                 APPROVAL,
+                QUESTIONS,
+                PLAN,
             ],
         )?;
         let active_entry = |key| active_builtin_override(&entries, key);
@@ -146,14 +201,34 @@ impl UiPreferences {
             max_title_bytes,
             compact_performance_usage: config_for(CHAT)
                 .is_some_and(|config| config["performanceUsage"] == "compact"),
+            transcript_view: match config_for(CHAT)
+                .and_then(|config| config["transcriptView"].as_str())
+            {
+                Some("compact") => TranscriptView::Compact,
+                Some("detailed" | "normal" | "expanded") => TranscriptView::Detailed,
+                Some("verbose") => TranscriptView::Verbose,
+                _ => TranscriptView::Standard,
+            },
+            defer_process_collapse: config_for(CHAT)
+                .is_some_and(|config| config["collapseTiming"] == "next-input"),
+            keep_final_reply: config_for(CHAT)
+                .is_some_and(|config| config["foldedReplies"] == "final"),
             mask_credentials: active_entry(SECRET_MASK).is_some(),
             message_quotes: active_entry(MESSAGE_QUOTES).is_some(),
+            command_menu: active_entry(INPUT_TRIGGER).is_some() && active_entry(COMMANDS).is_some(),
+            skill_client: active_entry(INPUT_TRIGGER).is_some() && active_entry(SKILL).is_some(),
+            model_client: active_entry(MODEL_UI).is_some(),
+            permission_client: active_entry(PERMISSION_UI).is_some()
+                && active_entry(PERMISSION).is_some(),
+            agent_preset_client: active_entry(AGENT_PRESET_UI).is_some(),
             references: ReferencePreferences {
                 ui: reference_ui,
                 files: reference_ui && active_entry(FILE_REFERENCE).is_some(),
                 sessions: reference_ui && active_entry(SESSION_REFERENCE_PLUGIN).is_some(),
             },
             approval_client: active_entry(APPROVAL).is_some(),
+            question_client: active_entry(QUESTIONS).is_some(),
+            plan_client: active_entry(PLAN).is_some(),
         })
     }
 

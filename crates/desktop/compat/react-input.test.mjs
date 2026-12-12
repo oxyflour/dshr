@@ -1,0 +1,382 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { test } from 'node:test';
+
+import { nodes as flatten, startHostedWorker } from './react-test-worker.mjs';
+
+const entries = ['input-trigger', 'commands', 'skill', 'reference', 'model-selection', 'permission-presets', 'agent-preset', 'agent-team'].map(name => ({
+  id: '@deepseek-ai/dsh-client-ui-' + name,
+}));
+
+test('stock skill completion uses the selected Host catalog and inserts a plain slash token', { timeout: 15000 }, async t => {
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  t.after(pending.resolve);
+  const calls = [];
+  const server = createServer(async (request, response) => {
+    if (request.url === '/start') {
+      response.writeHead(302, { location: '/desktop', 'Set-Cookie': 'test=skill; HttpOnly' }).end();
+      return;
+    }
+    assert.equal(request.headers.cookie, 'test=skill');
+    if (request.url === '/desktop') {
+      response.end('<script>globalThis["__DSH_BOOT__"] = ' + JSON.stringify({ entries }) + '</script>');
+      return;
+    }
+    let body = '';
+    for await (const bytes of request) body += bytes;
+    const { method, payload: { args } } = JSON.parse(body);
+    calls.push({ method, args });
+    assert.equal(method, 'skills/list');
+    const name = args.request.sessionId === 'first' ? 'guide-old' : 'guide-current';
+    if (args.request.sessionId === 'first') {
+      started.resolve();
+      await pending.promise;
+    }
+    response.end(JSON.stringify({ result: { ok: true, value: { skills: [
+      { name, description: 'Fixture guide', path: 'guides/SKILL.md', modelInvocable: false },
+    ] } } }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port + '/start';
+  const { send, next, close } = startHostedWorker(t, 'input');
+  const show = (serial, session, skills = true) => send({ kind: 'show', serial, session, url, skills, height: 320 });
+  const track = (serial, revision, draft) => send({ kind: 'track', serial, revision, draft, caret: draft.length, children: [] });
+  const has = (frame, text) => flatten(frame.tree).some(node => node.text === text);
+  show(1, 'first');
+  track(1, 1, '/guide');
+  await started.promise;
+  show(2, 'selected');
+  track(2, 2, '🙂 /guide');
+  let frame = await next(frame => frame.serial === 2 && frame.revision === 2 && has(frame, 'guide-current'));
+  pending.resolve();
+  assert(!has(frame, 'guide-old'));
+  assert(flatten(frame.tree).some(node => /Fixture guide/.test(node.text ?? '')));
+  send({ kind: 'key', serial: 1, revision: 1, key: 'enter', request: 1 });
+  send({ kind: 'key', serial: 2, revision: 2, key: 'enter', request: 2 });
+  const edit = await next(frame => frame.kind === 'edit');
+  assert.equal(edit.serial, 2);
+  assert.equal(edit.event, 'slash/input-insert-text');
+  assert.deepEqual([edit.start, edit.end, edit.text], [3, 9, '/guide-current ']);
+  assert.equal(edit.reference, undefined);
+  show(3, 'disabled', false);
+  track(3, 3, '/guide');
+  frame = await next(frame => frame.serial === 3 && frame.revision === 3);
+  assert.equal(frame.open, false);
+  assert.deepEqual(calls.map(({ args }) => args.request.sessionId), ['first', 'selected']);
+  await close();
+});
+
+test('unchanged input Clients render, pick and drill in the GPUI renderer seat', { timeout: 15000 }, async t => {
+  const calls = [];
+  let rejectFirstDisable = true;
+  const initialCommands = Promise.withResolvers();
+  t.after(initialCommands.resolve);
+  const server = createServer(async (request, response) => {
+    if (request.url === '/start') {
+      response.writeHead(302, { location: '/desktop', 'Set-Cookie': 'test=bound; HttpOnly' }).end();
+      return;
+    }
+    assert.equal(request.headers.cookie, 'test=bound');
+    if (request.url === '/desktop') {
+      response.end('<script>globalThis["__DSH_BOOT__"] = ' + JSON.stringify({ entries }) + '</script>');
+      return;
+    }
+    let body = '';
+    for await (const bytes of request) body += bytes;
+    const { method, payload: { args } } = JSON.parse(body);
+    calls.push({ method, ...args });
+    let value;
+    if (method === 'commands/list') {
+      if (args.agentId === 'first') await initialCommands.promise;
+      value = [{ name: 'compact', description: 'Compress' }];
+    }
+    if (method === 'commands/execute') value = { result: { kind: 'success' } };
+    if (method === 'session/modelCatalog') value = {
+      default: { provider: 'fixture', model: 'm1' },
+      groups: [{ id: 'fixture', name: 'Fixture', models: [1, 2, 3, 4, 5].map(i => ({
+        id: 'm' + i, name: 'Fixture Model ' + i,
+        reasoning: { defaultEffort: 'low', efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] },
+      })) }],
+      failures: [],
+    };
+    if (method === 'session/selectModel') {
+      const { sessionId, ...selected } = args.request;
+      assert.equal(sessionId, 'controls');
+      value = { selected };
+    }
+    if (method === 'permissionPresets/catalog') value = {
+      options: [
+        { value: 'read-only', name: 'Read Only' },
+        { value: 'workspace-write', name: 'Workspace Write' },
+        { value: 'danger-full-access', name: 'Full access' },
+      ], defaultOptions: [],
+    };
+    if (method === 'agentPresets/list') value = {
+      presets: [{ id: 'standard', isDefault: true }, { id: 'ptc' }, { id: 'minimal' }],
+    };
+    if (method === 'agentPresets/select') {
+      assert.equal(args.agentId, 'preset-a');
+      value = args.agentPreset;
+    }
+    if (method === 'agentTeams/setEnabled' && !args.enabled && rejectFirstDisable) {
+      rejectFirstDisable = false;
+      response.end(JSON.stringify({ result: { ok: false, error: { message: 'Fixture writer held' } } }));
+      return;
+    }
+    if (method === 'fileReferences/list') value = args.query === 'notes/'
+      ? [{ path: 'notes/read me.md', kind: 'file' }]
+      : [{ path: 'notes', kind: 'directory' }];
+    if (method === 'sessionReferenceResolver/candidates') value = [];
+    response.end(JSON.stringify({ result: { ok: true, value } }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = 'http://127.0.0.1:' + server.address().port + '/start';
+  const { send, next, close } = startHostedWorker(t, 'input');
+  const show = (serial, session, commands = true) => send({
+    kind: 'show', serial, session, url, dark: false, height: 320, commands,
+    references: true, files: true, sessions: true,
+  });
+  const track = (serial, revision, draft, frozen = false) => send({
+    kind: 'track', serial, revision, draft, caret: draft.length, children: [], frozen,
+  });
+  const row = async (serial, revision, text) => {
+    const option = node => node.events.includes('mouseDown') && flatten(node).some(child => child.text === text);
+    const frame = await next(frame => frame.serial === serial && frame.revision === revision
+      && flatten(frame.tree).some(option));
+    return flatten(frame.tree).find(option);
+  };
+  const icons = node => flatten(node).filter(child => child.tag === 'svg');
+  const press = (serial, revision, key) => send({ kind: 'key', serial, revision, key, request: 0 });
+  show(1, 'first');
+  track(1, 1, '/comp');
+  await next(frame => frame.serial === 1 && flatten(frame.tree).some(node => node.style?.widthFraction === 0.32));
+  initialCommands.resolve();
+  const command = await row(1, 1, 'compact');
+  t.diagnostic('Original slash row rendered');
+  send({ kind: 'pointer', serial: 1, revision: 1, event: 'mouseDown', id: command.id });
+  const consumed = await next(frame => frame.kind === 'edit');
+  t.diagnostic('Original slash row handled the pointer');
+  assert.equal(consumed.event, 'slash/input-consume-token');
+  assert.deepEqual([consumed.start, consumed.end], [0, 5]);
+  const run = await next(frame => frame.kind === 'run');
+  assert.equal(run.line, '/compact');
+  send({ kind: 'run', serial: 1, request: run.request, allowed: true });
+  track(1, 2, '🙂 @');
+  const folder = await row(1, 2, 'notes/');
+  assert.equal(folder.selected, true);
+  assert.match(icons(folder)[0].svg, /<path\b/);
+  press(1, 2, 'tab');
+  const drill = await next(frame => frame.kind === 'edit');
+  assert.deepEqual([drill.start, drill.end, drill.text], [3, 4, '@notes/']);
+  track(1, 3, '🙂 @notes/');
+  const file = await row(1, 3, 'read me.md');
+  assert.equal(file.selected, true);
+  press(1, 3, 'enter');
+  const reference = await next(frame => frame.kind === 'edit');
+  t.diagnostic('Original reference inserted');
+  assert.deepEqual(reference.reference, {
+    source: 'reference', appearance: 'file', label: 'read me.md',
+    ref: '@"notes/read me.md"', clipboardText: '@"notes/read me.md"',
+  });
+  show(2, 'second');
+  track(2, 4, '@', true);
+  press(1, 3, 'enter');
+  await next(frame => frame.serial === 2 && frame.revision === 4 && frame.open === false);
+  show(3, 'disabled', false);
+  track(3, 5, '/');
+  await next(frame => frame.serial === 3 && frame.revision === 5 && frame.open === false);
+  assert.ok(calls.some(call => call.agentId === 'first' && call.method === 'commands/execute'));
+  assert.ok(calls.some(call => call.agentId === 'first' && call.query === 'notes/'));
+  assert.ok(!calls.some(call => call.agentId === 'second' && call.method === 'fileReferences/list'));
+  assert.ok(!calls.some(call => call.agentId === 'disabled' && call.method === 'commands/list'));
+  const controls = { model: { provider: 'fixture', model: 'm1' }, permission: 'workspace-write', locked: false, blank: false };
+  send({ kind: 'show', serial: 4, session: 'controls', url, dark: true, height: 320,
+    commands: true, models: true, permissions: true, controls });
+  track(4, 6, '');
+  const button = async (seat, label, inPortal = false) => {
+    const target = frame => {
+      const portal = flatten(frame[seat]).find(node => node.portal);
+      const root = inPortal ? portal : portal ? undefined : frame[seat];
+      return flatten(root).find(node => node.tag === 'button' && !node.disabled && flatten(node).some(child => child.text === label));
+    };
+    const frame = await next(frame => frame.serial === 4 && target(frame));
+    return target(frame);
+  };
+  const click = id => send({ kind: 'seat', serial: 4, event: 'click', id });
+  const modelTrigger = await button('model', 'Fixture Model 1');
+  assert.equal(modelTrigger.style.height, 28);
+  assert.deepEqual(icons(modelTrigger).map(icon => icon.style.width), [16, 14]);
+  assert.ok(icons(modelTrigger).every(icon => /^<svg\b[^>]*viewBox=/.test(icon.svg)));
+  click(modelTrigger.id);
+  t.diagnostic('Original model seat loaded');
+  const modelCell = await button('model', '模型', true);
+  assert.equal(modelCell.style.height, 34);
+  assert.equal(modelCell.style.alignItems, 'center');
+  assert.equal(modelCell.style.lineHeight, 20);
+  assert.ok(flatten(modelCell).some(node => node.style?.flexGrow && node.style.textRight));
+  assert.deepEqual(icons(modelCell).map(icon => icon.style.height), [12]);
+  send({ kind: 'seat', serial: 4, event: 'key', id: modelTrigger.id, key: 'ArrowDown' });
+  await next(frame => frame.kind === 'focus' && frame.serial === 4 && frame.id === modelCell.id);
+  send({ kind: 'seat', serial: 4, event: 'key', id: modelCell.id, key: 'Enter' });
+  const search = await next(frame => frame.serial === 4 && flatten(frame.model).some(node => node.input));
+  t.diagnostic('Original model search shown');
+  const input = flatten(search.model).find(node => node.input);
+  send({ kind: 'seat', serial: 4, event: 'change', id: input.id, value: 'Fixture Model 5' });
+  await button('model', 'Fixture Model 5', true);
+  send({ kind: 'seat', serial: 4, event: 'key', id: input.id, key: 'Enter' });
+  const selectedModel = await button('model', 'Fixture Model 5');
+  t.diagnostic('Original model choice committed');
+  click(selectedModel.id);
+  click((await button('model', '推理等级', true)).id);
+  t.diagnostic('Original effort menu shown');
+  click((await button('model', 'High', true)).id);
+  const modelEffort = await next(frame => frame.serial === 4
+    && !flatten(frame.model).some(node => node.portal)
+    && flatten(frame.model).some(node => node.text === 'High'));
+  assert.ok(modelEffort.model);
+  t.diagnostic('Original effort choice committed');
+  const permissionTrigger = flatten(modelEffort.permission).find(node => node.tag === 'button'
+    && flatten(node).some(child => child.text === '工作区内修改'));
+  assert.ok(permissionTrigger);
+  assert.equal(permissionTrigger.style.height, 28);
+  assert.deepEqual(icons(permissionTrigger).map(icon => icon.style.width), [14, 14]);
+  click(permissionTrigger.id);
+  const permissionOpen = await next(frame => frame.serial === 4 && flatten(frame.permission).some(node => node.portal));
+  const option = flatten(permissionOpen.permission).find(node => node.domRole === 'menuitemradio'
+    && flatten(node).some(child => child.text === '仅可查看'));
+  assert.equal(option.style.minHeight, 34);
+  assert.equal(option.style.lineHeight, 20);
+  assert.equal(option.style.alignItems, 'center');
+  assert.match(icons(option)[0].svg, /<path\b/);
+  const openTrigger = flatten(permissionOpen.permission).find(node => node.id === permissionTrigger.id);
+  assert.deepEqual(icons(openTrigger).map(icon => icon.style.width), [14, 14]);
+  assert.equal(icons(openTrigger)[1].style.rotateIcon, true);
+  t.diagnostic('Original permission menu shown');
+  click(option.id);
+  await button('permission', '仅可查看');
+  assert.ok(calls.some(call => call.method === 'session/selectModel' && call.request?.model === 'm5'));
+  assert.ok(calls.some(call => call.method === 'session/selectModel' && call.request?.reasoningEffort === 'high'));
+  assert.ok(calls.some(call => call.method === 'commands/execute' && call.agentId === 'controls'
+    && call.line === '/permission read-only'));
+  track(4, 7, '/model');
+  await row(4, 7, '模型');
+  press(4, 7, 'enter');
+  await next(frame => frame.serial === 4 && frame.popup
+    && flatten(frame.tree).some(node => node.text === 'Fixture Model 5'));
+  send({ kind: 'outside', serial: 4 });
+  await next(frame => frame.serial === 4 && frame.kind === 'frame' && frame.popup === false);
+  send({ kind: 'controls', serial: 4, controls: {
+    ...controls, locked: true, permission: 'read-only',
+    model: { provider: 'fixture', model: 'm5', reasoningEffort: 'high' },
+  } });
+  await next(frame => frame.serial === 4
+    && flatten(frame.model).some(node => node.tag === 'button' && node.disabled)
+    && flatten(frame.permission).some(node => node.tag === 'button' && node.disabled));
+  const presetControls = { blank: true, locked: false, agentPresetEditable: true, codingTools: true };
+  send({ kind: 'show', serial: 5, session: 'preset-a', url, height: 320,
+    agentPreset: true, controls: presetControls });
+  track(5, 8, '', true);
+  const agentTrigger = text => node => node.tag === 'button' && flatten(node).some(child => child.text === text);
+  const standard = agentTrigger('标准模式');
+  const initial = await next(frame => frame.serial === 5 && flatten(frame.agentPreset).some(standard));
+  assert.equal(initial.agentLabel, null);
+  const anchor = flatten(initial.agentPreset).find(standard);
+  send({ kind: 'seat', serial: 5, event: 'click', id: anchor.id });
+  const expanded = await next(frame => frame.serial === 5 && flatten(frame.agentPreset).some(node => node.portal));
+  assert.equal(flatten(expanded.agentPreset).find(node => node.portal).style.fullWidth, true);
+  const ptc = flatten(expanded.agentPreset).find(agentTrigger('PTC 模式'));
+  assert.equal(ptc.domRole, 'menuitemradio');
+  send({ kind: 'seat', serial: 5, event: 'key', id: anchor.id, key: 'ArrowDown' });
+  const focused = await next(frame => frame.serial === 5 && frame.kind === 'focus');
+  assert.ok(flatten(expanded.agentPreset).some(node => node.id === focused.id && node.domRole === 'menuitemradio'));
+  send({ kind: 'seat', serial: 5, event: 'click', id: ptc.id });
+  const picked = await next(frame => frame.serial === 5
+    && flatten(frame.agentPreset).some(node => agentTrigger('PTC 模式')(node) && !node.disabled)
+    && !flatten(frame.agentPreset).some(node => node.portal));
+  assert.equal(picked.agentLabel, null);
+  assert.deepEqual(calls.filter(call => call.method === 'agentPresets/select'),
+    [{ method: 'agentPresets/select', agentId: 'preset-a', agentPreset: 'ptc' }]);
+  send({ kind: 'controls', serial: 5, controls: { ...presetControls, agentPreset: 'ptc',
+    agentPresetLocked: true, agentPresetEditable: false } });
+  await next(frame => frame.serial === 5 && !frame.agentPreset
+    && flatten(frame.agentLabel).some(node => node.text === 'PTC 模式'));
+
+  send({ kind: 'show', serial: 6, session: 'preset-b', url, height: 320,
+    agentPreset: true, controls: { ...presetControls, codingTools: false } });
+  track(6, 9, '', true);
+  const other = await next(frame => frame.serial === 6 && flatten(frame.agentPreset).some(standard));
+  send({ kind: 'seat', serial: 5, event: 'click', id: ptc.id });
+  send({ kind: 'seat', serial: 6, event: 'click', id: flatten(other.agentPreset).find(standard).id });
+  const withoutCodingTools = await next(frame => frame.serial === 6 && flatten(frame.agentPreset).some(node => node.portal));
+  assert.ok(!flatten(withoutCodingTools.agentPreset).some(agentTrigger('PTC 模式')));
+  assert.equal(calls.filter(call => call.method === 'agentPresets/select').length, 1);
+  show(7, 'manual-command-launcher');
+  track(7, 10, '');
+  await next(frame => frame.serial === 7 && !frame.open && frame.revision === 10);
+  send({ kind: 'toggleCommands', serial: 7, revision: 10 });
+  const manual = await next(frame => frame.serial === 7 && frame.open && flatten(frame.tree).some(node => node.text === '添加文件'));
+  assert.equal(manual.tree.children[0].style.position, 'relative');
+  send({ kind: 'toggleCommands', serial: 7, revision: 10 });
+  await next(frame => frame.serial === 7 && !frame.open);
+
+  const teamActions = () => calls.filter(call => call.method === 'agentTeams/setEnabled');
+  const openTeamView = (serial, session) => send({ kind: 'show', serial, session, url, height: 320, models: true,
+    controls: { ...controls, teamEnabled: false, modelUsed: true } });
+  const inTeamView = (serial, predicate) => next(frame => frame.kind === 'frame' && frame.serial === serial && predicate(frame));
+  const teamSwitch = frame => flatten(frame.model).find(node => node.domRole === 'switch');
+  const seatEvent = (node, serial = 8, event = 'click', fields) => send({ kind: 'seat', serial, event, id: node.id, ...fields });
+  const openTeamMenu = async (serial = 8, shown) => {
+    const frame = shown ?? await inTeamView(serial, frame =>
+      flatten(frame.model).some(node => node.tag === 'button' && node.label?.includes('Fixture Model 1')) && !teamSwitch(frame));
+    seatEvent(flatten(frame.model).find(node => node.tag === 'button'), serial);
+    return inTeamView(serial, teamSwitch);
+  };
+  const dialogButton = (frame, label) => flatten(frame.teamDialog)
+    .find(node => node.tag === 'button' && flatten(node).some(child => child.text === label));
+  openTeamView(8, 'team-a');
+  const disabledTeam = await openTeamMenu();
+  t.diagnostic('Original team switch rendered');
+  assert.equal(teamSwitch(disabledTeam).selected, false);
+  assert.equal(teamSwitch(disabledTeam).style.height, 20);
+  const teamPopup = flatten(disabledTeam.model).find(node => node.portal);
+  assert(!teamPopup.style.position && teamPopup.children.every(node => node.style.position !== 'fixed'));
+  seatEvent(teamSwitch(disabledTeam), 8, 'key', { key: ' ' });
+  const enabledTeam = await inTeamView(8, frame => teamSwitch(frame)?.selected);
+  t.diagnostic('Original team switch handled keyboard activation');
+  assert.deepEqual(teamActions(), [{ method: 'agentTeams/setEnabled', agentId: 'team-a', enabled: true }]);
+  seatEvent(teamSwitch(enabledTeam));
+  const firstDialog = await inTeamView(8, frame => frame.teamDialog);
+  t.diagnostic('Original confirmation rendered');
+  assert.equal(firstDialog.teamDialog.domRole, 'dialog');
+  assert.equal(dialogButton(firstDialog, '取消').nativeSlot, 'modal-autofocus');
+  assert.equal(teamActions().length, 1);
+  seatEvent(firstDialog.teamDialog, 8, 'key', { key: 'Escape' });
+  const canceled = await inTeamView(8, frame => !frame.teamDialog && !teamSwitch(frame));
+  t.diagnostic('Original confirmation canceled');
+  seatEvent(teamSwitch(await openTeamMenu(8, canceled)));
+  let confirmation = await inTeamView(8, frame => dialogButton(frame, '确认停用'));
+  seatEvent(dialogButton(confirmation, '确认停用'));
+  confirmation = await inTeamView(8, frame =>
+    flatten(frame.teamDialog).some(node => node.text?.includes('Fixture writer held')));
+  t.diagnostic('Original confirmation displayed a failed request');
+  seatEvent(dialogButton(confirmation, '确认停用'));
+  const closed = await inTeamView(8, frame => !frame.teamDialog && !teamSwitch(frame));
+  const savedTeam = await openTeamMenu(8, closed);
+  assert.equal(teamSwitch(savedTeam).selected, false);
+  openTeamView(9, 'team-b');
+  seatEvent(teamSwitch(savedTeam), 8);
+  const otherTeam = await openTeamMenu(9);
+  assert.equal(teamSwitch(otherTeam).selected, false);
+  assert.deepEqual(teamActions().map(call => [call.agentId, call.enabled]), [
+    ['team-a', true], ['team-a', false], ['team-a', false],
+  ]);
+  send({ kind: 'hide' });
+  send({ kind: 'seat', serial: 6, event: 'click', id: option.id });
+  await close();
+});

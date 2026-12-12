@@ -78,6 +78,10 @@ pub struct GoalCommandReceipt {
     pub command_id: String,
     pub result: GoalCommandResult,
     #[serde(skip)]
+    pub run: Value,
+    #[serde(skip)]
+    pub done: Value,
+    #[serde(skip)]
     pub starts_work: bool,
     #[serde(skip)]
     pub paused: bool,
@@ -446,13 +450,17 @@ pub(crate) fn execute_command(
     let mut done = serde_json::to_value(&result)?;
     done["commandId"] = json!(command_id);
     events.push(json!({"type":"command/done", "data":done}));
-    session.commit(events)?;
+    let [run, .., done] = session.commit(events)? else {
+        unreachable!("goal commands commit both lifecycle events")
+    };
     if let Some(reference) = &change {
         activation.set(reference.as_ref());
     }
     Ok(GoalCommandReceipt {
         command_id,
         result,
+        run: run.clone(),
+        done: done.clone(),
         starts_work,
         paused,
     })
