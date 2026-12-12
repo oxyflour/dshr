@@ -290,6 +290,7 @@ pub(super) struct ReactWorkspace {
     subagent_request: Option<(TurnScope, RequestReceipt, Cancellation)>,
     job_streams: HashMap<String, TurnScope>,
     manager: Option<super::profile_services::Manager>,
+    pub(super) settings: Option<(u64, super::profile_services::Settings)>,
     panel_reads: HashMap<u64, tokio::sync::oneshot::Sender<()>>,
     #[cfg(test)]
     registry_reply: Option<Value>,
@@ -388,6 +389,7 @@ impl ReactWorkspace {
             subagent_request: None,
             job_streams: HashMap::new(),
             manager: None,
+            settings: None,
             panel_reads: HashMap::new(),
             #[cfg(test)]
             registry_reply: None,
@@ -1050,6 +1052,7 @@ impl Conversation {
             ArchiveFilter::Only => "only",
         };
         json!({"canNavigate":self.can_change_selection(), "selected":selected.as_ref().map(|scope| &scope.1),
+            "settingsGeneration":self.settings_generation(),
             "manager":self.manager_panel_open().then_some(self.panel_generation),
             "schedule":{
                 "revision":self.schedule_revision,
@@ -1348,7 +1351,8 @@ impl Conversation {
                 let mut scrolls = std::mem::take(&mut client.panel_scrolls);
                 let mut documents = std::mem::take(&mut client.panel_documents);
                 let mut icons = std::mem::take(&mut client.panel_icons);
-                if let Some(panel) = client.tree.as_ref().and_then(|root| root.find(|node| node.seat.as_deref() == Some("workspace.main"))) {
+                if let Some(panel) = client.tree.as_ref().and_then(|root| root.find(|node|
+                    matches!(node.seat.as_deref(), Some("workspace.main" | "workspace.settings")))) {
                     panel.visit(&mut |node| {
                         let id = node.id;
                         if node.style.scroll {
@@ -1597,6 +1601,41 @@ impl Conversation {
             }
             SidebarAction::JobCommand { session, request, command } => self.run_hosted_job_command(&session, request, command, cx),
             SidebarAction::PanelRequest { request, generation, service, method, input }
+                if service == "settings" => {
+                let Some((home, (_, settings))) = self.data_home.as_ref().ok().cloned()
+                    .zip(self.react_workspace.settings.clone())
+                    .filter(|_| self.settings_generation() == Some(generation))
+                else {
+                    self.react_workspace.reply(request, json!({"ok":false,"error":{"message":"设置页面已关闭。"}}));
+                    return;
+                };
+                let receipt = self.react_workspace.receipt(request);
+                let work = cx.background_executor().spawn(async move {
+                    let write = method == "mutate";
+                    let result = tokio::runtime::Builder::new_current_thread().enable_all().build()
+                        .and_then(|runtime| runtime.block_on(settings.request(&home, method, input)))
+                        .unwrap_or_else(|error| {
+                            let message = if error.kind() == std::io::ErrorKind::WouldBlock {
+                                "设置已变化，请重新检查后再保存。"
+                            } else { "无法读取或保存设置。" };
+                            json!({"ok":false,"error":{"message":message}})
+                        });
+                    let preferences = (write && result["ok"] == true)
+                        .then(|| crate::ui_preferences::UiPreferences::load(&home).ok()).flatten();
+                    (result, preferences)
+                });
+                cx.spawn(async move |owner, cx| {
+                    let (result, preferences) = work.await;
+                    let _ = owner.update(cx, |this, cx| {
+                        if let Some(preferences) = preferences {
+                            this.apply_ui_preferences(preferences, cx);
+                        }
+                        let current = this.settings_generation() == Some(generation);
+                        this.finish_workspace_request(receipt, |_| Some(if current { result } else { json!({"ok":false}) }));
+                    });
+                }).detach();
+            }
+            SidebarAction::PanelRequest { request, generation, service, method, input }
                 if service == "pluginManager" => {
                 let Ok(home) = self.data_home.as_ref().cloned() else {
                     self.react_workspace.reply(request, json!({"ok":false}));
@@ -1675,6 +1714,10 @@ impl Conversation {
                 if self.schedule_panel_open() && draft.generation == self.panel_generation && draft.valid() => {
                 self.start_schedule_conversation("desktop", draft.prompt, cx);
                 if self.schedule_panel_open() { self.dismiss_plugin_panel(cx); }
+            }
+            SidebarAction::ClosePanel { id, generation }
+                if id == "settings" && self.settings_generation() == Some(generation) => {
+                self.close_hosted_desktop_settings(cx);
             }
             SidebarAction::ClosePanel { id, generation }
                 if generation == self.panel_generation && self.current_schedule_task() == Some(id.as_str()) =>
@@ -2447,6 +2490,11 @@ impl Conversation {
 
     pub(super) fn react_job_list(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("jobs.list"))?;
+        Some(self.render_workspace_node(node, false, cx))
+    }
+
+    pub(super) fn react_settings_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("workspace.settings"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 

@@ -1512,3 +1512,36 @@ test('main slot cancels registry inspection when its manager closes', { timeout:
   assert.equal(reopened.method, 'inventory');
   await close();
 });
+
+test('locked settings form loads and edits through the active Core snapshot', { timeout: 12000 }, async t => {
+  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const show = generation => workspaceSnapshot({ sidebarSettings: { enabled: true, open: generation != null }, settingsGeneration: generation });
+  const section = (enabled, revision) => ({ ns: 'ui-settings', revision, value: { enabled }, base: { enabled: true },
+    user: { enabled }, secrets: [], schema: { uid: 4, refs: {
+      3: { type: 'boolean', meta: { default: true } }, 4: { type: 'object', meta: {}, dict: { enabled: 3 } },
+    } } });
+  const describe = (enabled, revision) => ({ ok: true, value: { writable: true, namespaces: [section(enabled, revision)] } });
+  const action = method => next(frame => frame.kind === 'action' && frame.method === method);
+  const panel = frame => find(frame, node => node.seat === 'workspace.settings');
+  const toggle = frame => nodes(panel(frame)).find(node => node.domRole === 'switch');
+  send({ kind: 'show', snapshot: show(21) });
+  const read = await action('describe');
+  assert.equal(read.service, 'settings');
+  assert.equal(read.generation, 21);
+  reply(read, describe(true, 8));
+  const first = await next(frame => toggle(frame)?.selected);
+  event(toggle(first), 'click');
+  const edit = await action('mutate');
+  assert.deepEqual(edit.input, { ns: 'ui-settings', ops: [{ op: 'set', path: ['enabled'], value: false }], expectedRevision: 8 });
+  reply(edit, { ok: true, value: section(false, 9) });
+  reply(await action('describe'), describe(false, 9));
+  const updated = await next(frame => toggle(frame)?.selected === false);
+  const button = nodes(panel(updated)).find(node => node.tag === 'button' && node.label === '关闭');
+  assert(button);
+  event(button, 'click');
+  const dismissed = await next(frame => frame.operation === 'closePanel');
+  assert.equal(dismissed.generation, 21);
+  send({ kind: 'update', snapshot: show(null) });
+  await next(frame => frame.tree && !panel(frame));
+  await close();
+});

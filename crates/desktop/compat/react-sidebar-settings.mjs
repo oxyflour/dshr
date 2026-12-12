@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { createClientContext, Service } from './react-client-context.mjs';
+import { bindClientHooks } from './react-state.mjs';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 
 export const sidebarSettingsSeat = 'sidebar.settings';
@@ -34,14 +36,31 @@ export function registerSidebarSettings(host, locale) {
       return jsx(tag, { ...props, 'data-dshr-seat': sidebarSettingsSeat,
         style: { ...props.style, fullWidth: true, margin: [0] } }, key);
     }
+    if (props['data-shortcut-modal'] === 'settings') {
+      const [title, nav, header, options] = props.children;
+      const column = (children, style) => jsx('div', { style: { flexDirection: 'column', minHeight: 0,
+        heightFraction: 1, ...style }, children });
+      return jsx(tag, { ...props, className: undefined, 'data-dshr-seat': 'workspace.settings',
+        style: { flexDirection: 'row', fullWidth: true, heightFraction: 1, minHeight: 0 },
+        children: [column([title, nav], { width: 188, flexNone: true, padding: [14],
+          backgroundColor: host.token('--dsw-alias-bg-layer-1') }),
+          column([header, options], { flexGrow: true, minWidth: 0, padding: [14, 22] })] }, key);
+    }
+    if (props.className === 'AnXs9G_overlay') return props.children[1];
+    if (props.className === 'AnXs9G_header') return jsx(tag, { ...props, style: {
+      flexDirection: 'row', justifyContent: 'flex-end', fullWidth: true, height: 32 } }, key);
+    if (props.className === 'AnXs9G_options') return jsx(tag, { ...props, style: {
+      flexGrow: true, minHeight: 0, scroll: true, fullWidth: true } }, key);
+    if (props.className === 'AnXs9G_close') return jsx(tag, { ...props, 'aria-label': t('close') }, key);
     return jsx(tag, props, key);
   }
 
   const client = host.load({
     'settings-general': 'fedff90d17d58c0b9deff2f24cbf891e2f133e3da7fbc134fc067fd602dd299a',
   }, {
-    components: { ConnectionIndicator: () => null },
+    components: { ConnectionIndicator: () => null, useModalLayer: noop },
     services: {
+      'react-dom': { createPortal: children => children },
       'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
     },
   }).get('settings-general');
@@ -64,6 +83,71 @@ export function registerSidebarSettings(host, locale) {
     return null;
   };
 
+  // The same locked launcher owns the modal. GPUI supplies the backdrop,
+  // focus trap and clipping, so only the actual panel needs a native seat.
+  function SettingsWindow({ view, generation, sessions }) {
+    const instance = React.useMemo(() => {
+      const active = () => view.state.getSnapshot().settingsGeneration === generation;
+      const lifetime = new AbortController();
+      const request = async (method, input = {}) => {
+        const unavailable = { ok: false, error: { code: 'unavailable', message: '设置页面已关闭。' } };
+        if (!active() || lifetime.signal.aborted) return unavailable;
+        const result = await host.requestAction(view, 'panelRequest', { generation, service: 'settings', method, input },
+          { signal: lifetime.signal, cancelKind: 'cancelPanelRequest' });
+        return active() && !lifetime.signal.aborted && result ? result : unavailable;
+      };
+      const remote = { $host: { isLoopback: false }, settings: {
+        describe: () => request('describe'),
+        async mutate(ns, ops, expectedRevision) {
+          const result = await request('mutate', { ns, ops, expectedRevision });
+          if (result.ok) context.emit('settings/document-updated', ns);
+          return result;
+        },
+      } };
+      const slots = createSlots([sidebarSettingsSeat, 'settings.section', 'settings.header',
+        'settings.close', 'settings.general.item']);
+      const context = createClientContext({ slots, connection, remote, shortcuts: { catalog, register: () => noop },
+        locale: { ...locale, ...createSnapshotStore({ active: 'zh', revision: 0 }) },
+        remoteAccess: { whenAccess: (action, run) => action === 'settings/describe' ? run() : noop },
+      });
+      remote.$on = context.on;
+      const forms = host.load({
+        settings: 'ebf76f56c79225a3bf484345305ee042f89ed13edd73cc76f8b16766628a17e6',
+      }, { services: { '@deepseek-ai/cordis': { Service } }, globals: { structuredClone } }).get('settings');
+      context.plugin(forms);
+      context.plugin(client);
+      const entry = slots.get(sidebarSettingsSeat);
+      const store = entry.descriptor.store.create();
+      store.actions.open();
+      const { hooks, ...actions } = entry.descriptor.inject();
+      const close = () => {
+        if (active()) host.emit(view, 'action', { operation: 'closePanel', id: 'settings', generation });
+      };
+      function renderEntry({ descriptor, component }, props) {
+        const { hooks, ...injected } = descriptor.inject?.() ?? {};
+        return jsx(component, { ...props, ...injected, ...bindClientHooks(hooks), renderSlot,
+          t: locale.bind(descriptor.locale) }, descriptor.id);
+      }
+      function renderSlot(name, props, options) {
+        if (name === 'settings.launcher') return null;
+        if (name === 'settings.general.item') return slots.entriesOfSlot(name)
+          .sort((a, b) => a.descriptor.order - b.descriptor.order).map(row => renderEntry(row, props));
+        const row = slots.get(name, options?.only);
+        return row ? renderEntry(row, props) : options?.fallback ?? null;
+      }
+      return { entry, mirror: context.configForms.describe(),
+        dispose() { lifetime.abort(); context.dispose(); },
+        props: { ...actions, ...bindClientHooks(hooks), wide: true, t, renderSlot, useStore: store.useStore,
+          actions: { ...store.actions, close } } };
+    }, [view, generation]);
+    React.useEffect(() => instance.dispose, [instance]);
+    const mirror = instance.mirror;
+    const state = React.useSyncExternalStore(listener => mirror.subscribe(listener), () => mirror.getSnapshot());
+    if (!state.view) return jsx('div', { 'data-dshr-seat': 'workspace.settings',
+      children: state.error || '正在加载设置…' });
+    return jsx(instance.entry.component, { ...instance.props, useSessions: select => select(sessions) });
+  }
+
   return function renderSidebarSettings(view, snapshot) {
     const state = snapshot.sidebarSettings;
     if (!state) return null;
@@ -71,7 +155,7 @@ export function registerSidebarSettings(host, locale) {
       const current = view.state.getSnapshot().sidebarSettings;
       if (current?.enabled && !current.open) host.emit(view, 'action', { operation: 'openDesktopSettings' });
     };
-    return jsx(settings.Provider, { value: state, children: jsx(entry.component, {
+    const launcher = jsx(settings.Provider, { value: state, children: jsx(entry.component, {
       wide: true, t, renderSlot,
       useStore: select => select({ open: false }),
       actions: { open, openSection: open, close: noop },
@@ -82,5 +166,7 @@ export function registerSidebarSettings(host, locale) {
       useDesktopUpdate: select => select(hooks.desktopUpdate.getSnapshot()),
       useConnectionState: select => select(connection.state.getSnapshot()),
     }) });
+    return [!snapshot.sidebarNavigation?.collapsed && launcher, state.open && snapshot.settingsGeneration != null
+      && jsx(SettingsWindow, { view, generation: snapshot.settingsGeneration, sessions: snapshot.sessions }, snapshot.settingsGeneration)];
   };
 }

@@ -327,7 +327,7 @@ export function createWorkspaceClient(host, archive) {
     return jsx('div', { children: [renderNavigation(snapshot), sidebar, openInApp.render(snapshot), composerPicker.render(view, snapshot),
       composerPicker.renderSessionTitle(view, snapshot),
       !collapsed && renderCordisPanel(view, snapshot, locale),
-      !collapsed && renderSidebarSettings(view, snapshot),
+      renderSidebarSettings(view, snapshot),
       renderSidebarCorner(view, snapshot.sidebarCorner),
       view.headerMenu.render(snapshot.sessionHeaderMenu),
       subagents.render(view, snapshot.subagentCatalog),

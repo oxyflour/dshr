@@ -170,13 +170,20 @@ impl Conversation {
         }
     }
 
-    fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
+    pub(super) fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
         self.embedded_sidebar.update(cx, |view, _| view.hide(false));
         self.panel_generation += 1;
+        self.react_workspace.settings = (page == PluginsPage::Settings)
+            .then(|| (self.panel_generation, Default::default()));
         self.schedule_task = task;
         self.embedded_plugin_page = Some(page);
         self.release_idle_sidebar(cx);
         cx.notify();
+    }
+
+    pub(super) fn settings_generation(&self) -> Option<u64> {
+        self.react_workspace.settings.as_ref().map(|(generation, _)| *generation)
+            .filter(|_| self.embedded_plugin_page == Some(PluginsPage::Settings))
     }
 
     pub(super) fn manager_panel_open(&self) -> bool {
@@ -289,6 +296,7 @@ impl Conversation {
 
     pub(super) fn dismiss_plugin_panel(&mut self, cx: &mut Context<Self>) {
         self.embedded_plugin_page = None;
+        self.react_workspace.settings = None;
         if self
             .embedded_sidebar_tab
             .is_some_and(|tab| self.open_embedded_sidebar(tab, cx))
@@ -378,6 +386,18 @@ impl Conversation {
             return None;
         }
         let overlay = div().id("desktop-settings-overlay");
+        let content = if self.settings_generation().is_some() {
+            div().size_full().flex().items_center().justify_center()
+                .bg(gpui::rgba(0x00000055)).p_4()
+                .child(div().id("core-settings-panel").occlude().size_full()
+                    .max_w(px(880.)).max_h(px(640.)).rounded_xl().overflow_hidden()
+                    .bg(cx.theme().colors.background)
+                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .children(self.react_settings_panel(cx)))
+                .into_any_element()
+        } else {
+            self.embedded_sidebar.clone().into_any_element()
+        };
         Some(
             rok_ui::components::interaction::trap_focus(overlay, &self.settings_focus)
                 .track_focus(&self.settings_focus)
@@ -400,7 +420,7 @@ impl Conversation {
                         }
                     }),
                 )
-                .child(self.embedded_sidebar.clone()),
+                .child(content),
         )
     }
 

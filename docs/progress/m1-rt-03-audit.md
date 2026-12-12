@@ -279,3 +279,9 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 单跑 installed_shared_desktop_services，测试进程 16276、conhost 42416、共享执行器 10756。工具存续期间并发查询两份插件清单以及回合、MCP 和主题声明，执行器 PID 和在用注册集合不变。文件关联查询另触发 powershell 19992、conhost 36720、csc 19968、cvtres 41428。全部退出。两组均无官方 Host、监督器或独立 React Worker。
 
 仍需对接原版设置页，覆盖字段重置、嵌套编辑、凭据、模型和运行中服务刷新。未以声明读取证明插件已激活。仅测试声明投影和已有动态主题接口。剩余约四组，包含设置及管理页兼容缺口，文件、会话和终端，活动页面 MCP 所有权，删除镜像、监督器和恢复入口。RT-04 另计。
+
+### 2026-12-13 设置弹窗与表单
+
+[M1-RT-03 回归](m1.md#m1-rt-03-设置弹窗与表单)。Windows Job 单跑 installed_settings_window_without_host，测试进程 37416、conhost 43492，打开和重开设置先后记录执行器 41816、42016，均加载 dshr-node-executor.mjs，全部退出。官方 Host、监督器、独立 React Worker 均为零。
+
+仅覆盖直达面板的 React 事件与持久化。普通设置按钮和会话侧栏仍会经 ensure_desktop_host 启动旧链路。剩余四组包括设置与管理页功能补齐、文件和会话及终端、活动页面 MCP 所有权、镜像与监督及恢复入口删除。RT-04 另计。

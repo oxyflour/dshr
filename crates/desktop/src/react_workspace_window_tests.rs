@@ -797,25 +797,25 @@ async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
 #[test]
 #[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
 fn installed_schedule_manager_without_host() -> io::Result<()> {
-    exercise_main_panel(false, false, false)
+    exercise_main_panel(TestPanel::Schedules)
 }
 
 #[test]
 #[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
 fn installed_plugin_manager_main_slot_without_host() -> io::Result<()> {
-    exercise_main_panel(true, false, false)
+    exercise_main_panel(TestPanel::Manager)
 }
 
 #[test]
 #[ignore = "requires the locked Desktop, loopback registry and a hidden GPUI window"]
 fn installed_manager_window_installs_without_host() -> io::Result<()> {
-    exercise_main_panel(true, false, true)
+    exercise_main_panel(TestPanel::Install)
 }
 
 #[test]
 #[ignore = "uses the locked residual sidebar and a hidden Windows GPUI window"]
 fn installed_schedule_manager_retains_owner_across_sidebar_start() -> io::Result<()> {
-    exercise_main_panel(false, true, false)
+    exercise_main_panel(TestPanel::Switch)
 }
 
 #[test]
@@ -926,7 +926,19 @@ fn installed_global_close_releases_mcp_before_next_turn() -> io::Result<()> {
     outcome.recv().map_err(io::Error::other)?
 }
 
-fn exercise_main_panel(manager: bool, sidebar: bool, install: bool) -> io::Result<()> {
+#[test]
+#[ignore = "requires the locked settings Client and a hidden Windows GPUI window"]
+fn installed_settings_window_without_host() -> io::Result<()> {
+    exercise_main_panel(TestPanel::Settings)
+}
+
+enum TestPanel { Settings, Schedules, Switch, Manager, Install }
+
+fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
+    let manager = matches!(panel, TestPanel::Manager | TestPanel::Install);
+    let install = matches!(panel, TestPanel::Install);
+    let sidebar = matches!(panel, TestPanel::Switch);
+    let settings = matches!(panel, TestPanel::Settings);
     use super::PluginsPage;
     const PAGE: &str = "workspace.main";
     let root = tempfile::tempdir()?;
@@ -947,7 +959,7 @@ fn exercise_main_panel(manager: bool, sidebar: bool, install: bool) -> io::Resul
         "involvedSessionIds":[FIRST],"status":"active","target":{"kind":"session","sessionId":FIRST},
         "createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z",
     });
-    if !manager {
+    if !manager && !settings {
         fs::write(&path, serde_json::to_vec(&json!({"unit":{"name":"schedule","version":2},"global":null,
             "tables":{"tasks":{"schedule-owner":task}}}))?)?;
     }
@@ -971,6 +983,41 @@ fn exercise_main_panel(manager: bool, sidebar: bool, install: bool) -> io::Resul
         app.spawn(async move |cx| {
             let checked = async {
                 resize()?;
+                if settings {
+                    const SEAT: &str = "workspace.settings";
+                    let control = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
+                        node.handles("click") && !node.disabled && node.label.as_deref() == Some(label))
+                        .map(|node| (node.id, node.selected));
+                    let patch = manifest.with_file_name("cordis.patch.yml");
+                    for expected in [true, false] {
+                        window.update(cx, |this, _, cx| {
+                            this.open_main_panel(PluginsPage::Settings, None, cx);
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "settings form ready", |this, _| {
+                            control(this, "显示代码工作视图").is_some_and(|(_, value)| value == expected)
+                        }).await?;
+                        if expected {
+                            window.update(cx, |this, _, cx| {
+                                assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                                let id = control(this, "显示代码工作视图").unwrap().0;
+                                this.react_workspace.event(id, "click", json!({}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "settings saved", |this, _| {
+                                control(this, "显示代码工作视图").is_some_and(|(_, value)| !value)
+                                    && fs::read_to_string(&patch).is_ok_and(|text| text.contains("enabled: false"))
+                            }).await?;
+                        }
+                        window.update(cx, |this, _, _| {
+                            let id = control(this, "关闭").unwrap().0;
+                            this.react_workspace.event(id, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "settings released", |this, _| {
+                            this.desktop_host.is_none() && this.plugins.is_none()
+                                && this.react_workspace.settings.is_none() && seat(this, SEAT).is_none()
+                        }).await?;
+                    }
+                    return Ok(());
+                }
                 if manager {
                     let menu = |this: &Conversation| seat(this, "sidebar.navigation")?.find(|node|
                         node.handles("click") && !node.disabled && node.label.as_deref() == Some("插件")).map(|node| node.id);

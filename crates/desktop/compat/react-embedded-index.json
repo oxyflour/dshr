@@ -751,6 +751,11 @@
       "size": 18326,
       "sha256": "b627c419231775f6a1b2aae88c7ca2dc7e1379a710ef2dcfd2852a43659307ae"
     },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/client.js": {
+      "offset": 43990230,
+      "size": 37025,
+      "sha256": "ebf76f56c79225a3bf484345305ee042f89ed13edd73cc76f8b16766628a17e6"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js": {
       "offset": 42584360,
       "size": 89937,
