@@ -379,6 +379,16 @@ async function checkPluginPage(page, hwnd) {
       ? '!!document.querySelector(\'[data-shortcut-modal="settings"]\')'
       : '!!document.querySelector(\'[data-testid="task-manager-page"]\')'}`);
   }, `The native ${page} entry did not show the original panel`);
+  if (page === 'schedules') {
+    await until(() => evaluate(`(() => {
+      const task = document.querySelector('[data-testid="task-manager-page"]');
+      const rect = task?.getBoundingClientRect();
+      return task?.checkVisibility({ visibilityProperty: true }) && Math.abs(rect.left) < 1
+        && Math.abs(rect.right - innerWidth) < 1
+        && ![...document.querySelectorAll('[data-sidebar-scrollport], [data-sidebar-workspace-header], [data-sidebar-mask]')]
+          .some(node => node.getClientRects().length);
+    })()`), 'The task manager must fill the embedded view without the stock left sidebar');
+  }
   sample(`page-${page}`, hwnd);
   assert.equal(await evaluate('performance.timeOrigin'), report.documents.a.document);
   await snapshot(`page-${page}`);

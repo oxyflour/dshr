@@ -920,6 +920,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
 
     struct SelectorSample {
         seat: InputControlSeat,
+        name: &'static str,
         dark: bool,
         serial: u64,
         trigger: u32,
@@ -1014,7 +1015,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                 send(json!({"kind":"show","serial":serial,"session":"selected","url":url,"height":320,
                     "dark":dark,"commands":true,"references":true,"files":true,"sessions":false,
                     "models":true,"permissions":true,"controls":{"model":dshr_agent_core::SessionModel::native_default(),
-                        "permission":"workspace-write","locked":false,"blank":false}}))?;
+                        "permission":"workspace-write","locked":false,"blank":false,"teamEnabled":false,"modelUsed":true}}))?;
                 for (revision, draft, name) in [(1, "/", "slash"), (2, "@", "reference")] {
                     send(json!({"kind":"track","serial":serial,"revision":revision,"draft":draft,"caret":1,"children":[]}))?;
                     last_frame = format!("{name}, dark={dark}");
@@ -1034,15 +1035,31 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                     let frame = next(serial, 3).await?;
                     if ["model", "permission"].iter().all(|seat| !frame[*seat].is_null()) { break frame; }
                 };
-                for (seat, name) in [("model", "model menu"), ("permission", "permission menu")] {
+                for (seat, name, drill) in [
+                    ("model", "model menu", None),
+                    ("model", "model choices", Some("模型")),
+                    ("model", "reasoning choices", Some("推理等级")),
+                    ("permission", "permission menu", None),
+                ] {
                     let trigger = sample(seat, dark, &frame[seat], true)?;
                     let id = *trigger.rows.first().ok_or_else(|| io::Error::other(format!("missing {seat} trigger")))?;
                     samples.push(trigger);
                     send(json!({"kind":"seat","serial":serial,"id":id,"event":"click"}))?;
                     last_frame = format!("{name}, dark={dark}");
+                    let mut drill = drill;
                     let (opened, popup) = loop {
                         let open = next(serial, 3).await?;
                         if let Some(tree) = portal(&open[seat]) {
+                            let root: Node = serde_json::from_value(tree.clone())?;
+                            if let Some(label) = drill.take() {
+                                let cell = root.find(|node| node.handles("click")
+                                    && node.find(|text| text.text.as_deref() == Some(label)).is_some()).expect(label);
+                                send(json!({"kind":"seat","serial":serial,"id":cell.id,"event":"click"}))?;
+                                continue;
+                            }
+                            if name.ends_with("choices") && root.find(|node| node.dom_role.as_deref() == Some("menuitemradio")).is_none() {
+                                continue;
+                            }
                             let tree = tree.clone();
                             break (open, tree);
                         }
@@ -1054,8 +1071,12 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                         return Err(io::Error::other(format!("{name}, dark={dark}: no SVG in its options {text:?}")));
                     }
                     let popup_id = menu.root.id;
-                    samples.push(menu);
-                    send(json!({"kind":"seat","serial":serial,"id":popup["id"],"event":"key","key":"Escape"}))?;
+                    if name.ends_with("choices") {
+                        send(json!({"kind":"seat","serial":serial,"id":id,"event":"click"}))?;
+                    } else {
+                        samples.push(menu);
+                        send(json!({"kind":"seat","serial":serial,"id":popup["id"],"event":"key","key":"Escape"}))?;
+                    }
                     last_frame = format!("Esc in {name}, dark={dark}");
                     frame = loop {
                         let closed = next(serial, 3).await?;
@@ -1063,7 +1084,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                     };
                     selectors.push(SelectorSample {
                         seat: if seat == "model" { InputControlSeat::Model } else { InputControlSeat::Permission },
-                        dark, serial, trigger: id, popup: popup_id, style: popup["style"].clone(),
+                        name, dark, serial, trigger: id, popup: popup_id, style: popup["style"].clone(),
                         opened: serde_json::from_value(opened)?, closed: serde_json::from_value(frame.clone())?,
                     });
                 }
@@ -1144,7 +1165,48 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
             }
             for selector in selectors {
                 let model = matches!(selector.seat, InputControlSeat::Model);
-                let name = if model { "model" } else { "permission" };
+                let name = selector.name;
+                let panel = selector.opened.roots().find_map(|root| root.find(|node| node.portal)).unwrap();
+                let fill = panel.find(|node| node.style.background_color.is_some()).unwrap();
+                assert_eq!(fill.style.background_color.unwrap() & 255, 255, "{name} needs an opaque surface");
+                let mut probes = HashMap::new();
+                let mut rows = Vec::new();
+                let mut labels = Vec::new();
+                // The team option is a div containing two buttons. Checking
+                // clickable rows alone misses its separately laid out label.
+                let team = (name == "model menu").then(|| {
+                    let row = panel.find(|node| node.children.iter().any(|child|
+                        child.dom_role.as_deref() == Some("switch"))).expect("team toggle row");
+                    let label = row.find(|child| child.text.as_deref() == Some("启用智能体团队协作"))
+                        .expect("team label");
+                    let info = row.find(|child| child.children.iter().any(Node::has_svg))
+                        .expect("team info button");
+                    let toggle = row.find(|child| child.dom_role.as_deref() == Some("switch")).unwrap();
+                    let ids = [row.id, label.id, info.id, toggle.id];
+                    for id in ids {
+                        probes.insert(id, super::react_host::PopupAnchor::default());
+                    }
+                    ids
+                });
+                panel.visit(&mut |row| {
+                    if name == "model choices" && let Some(text) = &row.text {
+                        labels.push((row.id, text.clone()));
+                        probes.insert(row.id, super::react_host::PopupAnchor::default());
+                    }
+                    if !row.handles("click") { return; }
+                    let mut items = Vec::new();
+                    row.visit(&mut |child| {
+                        if child.text.is_some() || child.has_svg() {
+                            items.push(child.id);
+                            probes.insert(child.id, super::react_host::PopupAnchor::default());
+                        }
+                    });
+                    if !items.is_empty() {
+                        probes.insert(row.id, super::react_host::PopupAnchor::default());
+                        rows.push((row.id, items));
+                    }
+                });
+                assert!(!rows.is_empty());
                 if app.theme().mode.is_dark() != selector.dark { rok_ui::prelude::Theme::toggle_mode(app); }
                 let (events, received_events) = async_channel::unbounded();
                 window.update(app, |fixture, _, cx| {
@@ -1158,6 +1220,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                         this.react_input.serial = selector.serial;
                         this.react_input.sender = Some(events);
                         this.react_input.controls.geometry_probe = Some((selector.popup, Geometry::default(), measurements));
+                        this.react_input.controls.menu_bounds = probes.clone();
                         this.react_input.controls.apply(selector.opened, false, None, cx);
                     });
                 }).unwrap();
@@ -1185,6 +1248,48 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                     let left = value("x");
                     let right = left + value("viewport");
                     let bottom = value("y") + value("viewportHeight");
+                    if name == "model choices" {
+                        assert!(labels.len() >= 3, "provider and both models required: {labels:?}");
+                        let mut below = value("y");
+                        for (id, label) in &labels {
+                            let bounds = probes[id].get().unwrap();
+                            assert!(bounds.size.width >= px(label.chars().count() as f32 * 5.)
+                                && bounds.size.height >= px(15.) && bounds.top() >= below - px(1.)
+                                && bounds.bottom() <= bottom && bounds.left() >= left && bounds.right() <= right,
+                                "model label {label} clipped or overlapping: {bounds:?} after {below:?} in {popup}");
+                            below = bounds.bottom();
+                        }
+                    }
+                    let mut previous_bottom = value("y");
+                    for (id, items) in &rows {
+                        let row = probes[id].get().unwrap();
+                        assert!(row.top() >= previous_bottom - px(1.), "{name} overlaps previous row ending at {previous_bottom:?}: {row:?}");
+                        previous_bottom = row.bottom();
+                        assert!((row.size.height - px(34.)).abs() <= px(1.)
+                            && (row.size.width - value("viewport") + px(8.)).abs() <= px(1.),
+                            "{name} option must fill one row: {row:?} in {popup}");
+                        let mut end = row.left();
+                        for item in items {
+                            let bounds = probes[item].get().unwrap();
+                            assert!(bounds.left() >= end - px(1.) && bounds.right() <= row.right() + px(1.)
+                                && bounds.size.height <= px(21.) && bounds.size.width > px(0.)
+                                && (bounds.center().y - row.center().y).abs() <= px(1.),
+                                "{name} item {item} out of alignment: {bounds:?} in {row:?}");
+                            end = bounds.right();
+                        }
+                    }
+                    if let Some(ids) = team {
+                        let [row, label, info, toggle] = ids.map(|id| probes[&id].get().unwrap());
+                        eprintln!("team option bounds: {row:?}, {label:?}, {info:?}, {toggle:?}");
+                        assert!(row.top() >= previous_bottom - px(1.) && row.bottom() <= bottom
+                            && (row.size.height - px(34.)).abs() <= px(1.)
+                            && label.size.width >= px(116.) && label.size.height <= px(21.)
+                            && label.left() >= row.left() && label.right() <= info.left()
+                            && info.right() <= toggle.left() && toggle.right() <= row.right()
+                            && [label, info, toggle].iter().all(|item|
+                                (item.center().y - row.center().y).abs() <= px(1.)),
+                            "team layout: {row:?}, {label:?}, {info:?}, {toggle:?}");
+                    }
                     assert!(value("viewportHeight") >= px(32.) && left >= px(11.) && right <= viewport.width - px(11.),
                         "{name} popup escapes viewport: {popup}, anchor {anchor:?}, viewport {viewport:?}, edge {at_edge}, style {}", selector.style);
                     assert!(bottom <= anchor.top() - px(3.), "{name} popup overlaps its trigger: {popup}");

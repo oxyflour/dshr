@@ -65,6 +65,7 @@ fn click(handle: AnyWindowHandle, cx: &mut AsyncApp, position: Point<Pixels>) ->
 
 enum PointerInput {
     Move,
+    Drag,
     Wheel,
     LeftDown,
     LeftUp,
@@ -98,6 +99,7 @@ fn send_pointer(
         };
         let (message, parameter) = match input {
             PointerInput::Move => (WM_MOUSEMOVE, 0),
+            PointerInput::Drag => (WM_MOUSEMOVE, 1),
             PointerInput::LeftDown => (WM_LBUTTONDOWN, 1),
             PointerInput::LeftUp => (WM_LBUTTONUP, 0),
             PointerInput::Wheel => {
@@ -246,6 +248,7 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
             let checked = async {
                 resize()?;
                 exercise_menus(window, cx).await?;
+                exercise_composer_inset(window, cx).await?;
                 exercise_hover(window, cx).await?;
                 exercise_sidebar_button_hover(window, cx).await?;
                 exercise_shortcut_reference(window, cx).await?;
@@ -256,6 +259,7 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
                 wait_for_main_window(window, cx, "the trajectory closing when switching sessions", |this, _| {
                     this.rendered_trajectory_search().is_none()
                 }).await?;
+                exercise_sidebar_resize_scroll(window, cx).await?;
                 assert_eq!(fs::read(shortcut_file)?, saved);
                 Ok(())
             }.await;
@@ -264,6 +268,110 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
         }).detach();
     });
     outcome.recv().map_err(io::Error::other)?
+}
+
+async fn exercise_composer_inset(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    wait_for_main_window(window, cx, "populated conversation input card and statistics", |this, _| {
+        !this.is_blank_conversation() && this.react_composer.card_bounds.bounds().size.height > px(0.)
+            && this.react_composer.statistics_bounds.bounds().top() > px(0.)
+    }).await?;
+    window.update(cx, |this, window, _| {
+        let card = this.react_composer.card_bounds.bounds();
+        let stats = this.react_composer.statistics_bounds.bounds();
+        let bottom = window.viewport_size().height;
+        let tolerance = 1. / window.scale_factor();
+        eprintln!("composer inset {:?}, statistics {:?}, bottom {:?}", bottom - card.bottom(), stats, bottom);
+        if (f32::from(bottom - stats.bottom()) - 4.).abs() > tolerance
+            || (f32::from(stats.top() - card.bottom()) - 4.).abs() > tolerance
+            || f32::from(stats.size.height) < 22. - tolerance
+        {
+            return Err(io::Error::other("input card does not match DSH dock spacing"));
+        }
+        Ok(())
+    }).map_err(io::Error::other)?
+}
+
+async fn exercise_sidebar_resize_scroll(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+    let handle = window.into();
+    window.update(cx, |this, _, cx| {
+        this.reveal_left_sidebar(cx);
+        assert_eq!(this.left_sidebar_width(), 280.);
+    }).unwrap();
+    wait_for_main_window(window, cx, "workspace list viewport", |this, _| {
+        this.react_workspace.scroller.bounds().size.width > px(0.)
+    }).await?;
+    let scroll = window.update(cx, |this, _, _| this.react_workspace.scroller.clone()).unwrap();
+    let before = scroll.bounds().size.width;
+    let at = |x| point(px(x), px(220.));
+    send_pointer(handle, cx, at(277.), PointerInput::Move)?;
+    send_pointer(handle, cx, at(277.), PointerInput::LeftDown)?;
+    wait_for_main_window(window, cx, "sidebar grip", |this, _| {
+        this.react_workspace.left_sidebar.drag_offset.is_some()
+    }).await?;
+    for (x, width) in [(480., 420.), (170., 264.), (337., 340.)] {
+        send_pointer(handle, cx, at(x), PointerInput::Drag)?;
+        wait_for_main_window(window, cx, "dragged sidebar and list width", |this, _| {
+            (this.left_sidebar_width() - width).abs() < 1.
+                && (f32::from(scroll.bounds().size.width - before) - (width - 280.)).abs() < 2.
+        }).await?;
+    }
+    send_pointer(handle, cx, at(337.), PointerInput::LeftUp)?;
+    wait_for_main_window(window, cx, "release sidebar", |this, _| {
+        this.react_workspace.left_sidebar.drag_offset.is_none()
+    }).await?;
+    window.update(cx, |this, _, cx| {
+        for i in 0..32 {
+            this.workspace_folders.remember(&this.workspace.as_ref().unwrap().join(format!("overflow-{i:02}")));
+        }
+        cx.notify();
+    }).unwrap();
+    wait_for_main_window(window, cx, "overflow workspace rows", |this, _| {
+        seat(this, "sidebar.workspaces").and_then(|node| node.find(|item| {
+            item.text.as_deref().is_some_and(|text| text.contains("overflow-31"))
+        })).is_some()
+    }).await?;
+    let (last, fixed) = window.update(cx, |this, _, cx| {
+        let row = seat(this, "sidebar.workspaces").unwrap().find(|node| {
+            node.row_drag.is_some() && node.find(|item| item.text.as_deref() == Some("overflow-31")).is_some()
+        }).unwrap();
+        let last = this.react_workspace.rows[&row.id].clone();
+        let fixed = ["sidebar.navigation", "sidebar.settings"].map(|name| {
+            let id = seat(this, name).unwrap().find(Node::focusable).unwrap().id;
+            this.react_workspace.layout_probes.entry(id).or_default().clone()
+        });
+        cx.notify();
+        (last, fixed)
+    }).unwrap();
+    wait_for_main_window(window, cx, "fixed navigation and footer", |_, _| {
+        fixed.iter().all(|probe| probe.get().is_some())
+    }).await?;
+    let fixed_before = fixed.each_ref().map(|probe| probe.get());
+    eprintln!("workspace scroll {:?} max {:?} last {:?}", scroll.bounds(), scroll.max_offset(), last.get());
+    if scroll.max_offset().height <= px(100.) {
+        return Err(io::Error::other("workspace list has no usable scroll range"));
+    }
+    let bounds = scroll.bounds();
+    send_pointer(handle, cx, bounds.center(), PointerInput::Move)?;
+    send_pointer(handle, cx, bounds.center(), PointerInput::Wheel)?;
+    wait_for_main_window(window, cx, "scrolling workspaces", |_, _| scroll.offset().y < px(0.)).await?;
+    for _ in 0..24 {
+        send_pointer(handle, cx, bounds.center(), PointerInput::Wheel)?;
+    }
+    let sessions = |this: &Conversation| [FIRST, SECOND].map(|id| {
+        session_row(this, this.display_title(id)).and_then(|node| this.react_workspace.rows.get(&node.id))?.get()
+    });
+    wait_for_main_window(window, cx, "last workspace and sessions visible", |this, _| {
+        let visible = |row: Bounds<Pixels>| row.top() >= bounds.top() && row.bottom() <= bounds.bottom() + px(1.);
+        last.get().is_some_and(visible)
+            && sessions(this).into_iter().all(|row| row.is_some_and(visible))
+    }).await.map_err(|error| {
+        let rows = window.update(cx, |this, _, _| sessions(this)).unwrap();
+        io::Error::other(format!("{error}. Session rows {rows:?}, last {:?}, offset {:?}", last.get(), scroll.offset()))
+    })?;
+    eprintln!("workspace offset {:?} last {:?}", scroll.offset(), last.get());
+    assert_eq!(scroll.bounds(), bounds);
+    assert_eq!(fixed.each_ref().map(|probe| probe.get()), fixed_before);
+    Ok(())
 }
 
 async fn open_loaded_trajectory(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
@@ -648,6 +756,22 @@ async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
     wait_for_main_window(window, cx, "only the first session's task hover", |this, _| {
         hover_popup(this, LONG_TASK).is_some() && hover_popup(this, NEIGHBOR_TASK).is_none()
     }).await?;
+    let actions = window.update(cx, |this, _, cx| {
+        let row = session_row(this, FIRST_TITLE).unwrap();
+        let buttons = [format!("会话“{FIRST_TITLE}”的操作"), "归档会话".into(), "置顶会话".into()];
+        let ids = buttons.map(|label| row.find(|node| node.label.as_ref() == Some(&label)).expect(&label).id);
+        let probes = ids.map(|id| this.react_workspace.layout_probes.entry(id).or_default().clone());
+        cx.notify();
+        probes
+    }).unwrap();
+    wait_for_main_window(window, cx, "session hover actions", |_, _| {
+        actions.iter().all(|probe| probe.get().is_some())
+    }).await?;
+    let boxes = actions.map(|probe| probe.get().unwrap());
+    assert!(boxes.iter().all(|rect| rect.left() >= first_row.left() && rect.right() <= first_row.right()
+        && (rect.center().y - first_row.center().y).abs() <= px(1.))
+        && boxes.windows(2).all(|pair| pair[0].right() <= pair[1].left()),
+        "hover actions {boxes:?} must fit side by side in {first_row:?}");
     let (first_panel, long) = measure_hover(window, cx, LONG_TASK).await?;
     assert!(first_panel.left() >= first_row.right() && first_panel.right() <= viewport.width);
     assert!(first_panel.top() >= px(0.) && first_panel.bottom() <= viewport.height);

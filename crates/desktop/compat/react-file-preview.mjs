@@ -91,6 +91,7 @@ export function createFilePreview(host, fileMenu, fileDrag) {
   };
 
   const components = {
+    // DSH-ADAPT[file-path] 既有文件预览路径单行裁剪，完整路径保留在 title。
     PathLabel: ({ path, ...props }) => jsx('span', { ...props, title: path, style: { flexGrow: true,
       minWidth: 0, noWrap: true, clip: true, flattenText: true }, children: path }),
     classifyFileType: () => 'file',

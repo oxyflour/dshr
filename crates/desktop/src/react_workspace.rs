@@ -16,7 +16,7 @@ use crate::file_preview::SidebarItem;
 use crate::web_compat::SidebarTab;
 
 use super::{
-    Conversation, PluginsPage, SIDEBAR_WIDTH, TurnScope,
+    Conversation, PluginsPage, TurnScope,
     background_turns::TurnStatus,
     folder_label,
     react_canvas::{CanvasFrame, CanvasSurface, decode_canvas_asset},
@@ -72,11 +72,24 @@ impl SidebarViewport {
 #[derive(Default)]
 struct LeftSidebar {
     viewport: SidebarViewport,
+    width: Option<f32>,
+    drag_offset: Option<Pixels>,
     wide_collapsed: bool,
     narrow_expanded: bool,
 }
 
 impl LeftSidebar {
+    // DSH-ADAPT[sidebar-width] client-ui-layout 的初始宽度与 setSidebar 按逻辑像素计算。
+    fn width(&self) -> f32 {
+        self.width.unwrap_or(280.)
+    }
+
+    fn drag_to(&mut self, x: Pixels) {
+        if let Some(offset) = self.drag_offset {
+            self.width = Some(f32::from(x - offset).round().clamp(264., 420.));
+        }
+    }
+
     fn collapsed(&self) -> bool {
         if self.viewport == SidebarViewport::Wide {
             self.wide_collapsed
@@ -88,14 +101,19 @@ impl LeftSidebar {
     fn resize(&mut self, width: f32) {
         let viewport = SidebarViewport::from_width(width);
         if self.viewport != viewport {
+            self.drag_offset = None;
             self.viewport = viewport;
             self.narrow_expanded = false;
         }
     }
 
     fn set_collapsed(&mut self, collapsed: bool) {
+        self.drag_offset = None;
         if self.viewport == SidebarViewport::Wide {
             self.wide_collapsed = collapsed;
+            if collapsed {
+                self.width = None;
+            }
         } else {
             self.narrow_expanded = !collapsed;
         }
@@ -585,7 +603,7 @@ mod tests {
             "canNavigate":true, "selected":"root", "expanded":{}, "archivedFilter":"default", "statuses":[],
             "sessions":{"phase":"ready", "ids":[], "byId":{}, "projectionsBySession":{}},
             "workspaces":{"phase":"ready", "state":"ready", "items":[], "pinnedSessionIds":[], "archivedSessionIds":[]},
-            "sidebarNavigation":{"width":250, "start":true, "plugins":true, "schedules":true, "active":null},
+            "sidebarNavigation":{"width":280, "start":true, "plugins":true, "schedules":true, "active":null},
             "sidebarSettings":{"enabled":true,"open":false},
             "sidebarCorner":{"session":"root", "enabled":true, "expanded":false},
             "sessionHeaderMenu":{"session":"root", "rename":true, "fork":true, "pin":true, "archive":true,
@@ -957,7 +975,7 @@ impl Conversation {
             "subagentCatalog":selected.as_ref().and_then(|scope| self.workspace_subagent_snapshot(scope)),
             "emptyHero":self.is_blank_conversation(),
             "sidebarNavigation":{
-                "width":SIDEBAR_WIDTH,
+                "width":self.left_sidebar_width(),
                 "collapsed":self.react_workspace.left_sidebar.collapsed(),
                 "start":self.can_change_selection(), "plugins":self.can_navigate(), "schedules":self.can_change_selection(),
                 "active":match self.embedded_plugin_page {
@@ -1003,6 +1021,7 @@ impl Conversation {
         workspace.shortcut_activation.get_or_insert_with(|| cx.observe_window_activation(window, |this, window, _| {
             let client = &mut this.react_workspace;
             if !window.is_window_active() {
+                client.left_sidebar.drag_offset = None;
                 client.shortcut_keys.clear();
             }
         }));
@@ -1980,6 +1999,55 @@ impl Conversation {
         true
     }
 
+    pub(super) fn left_sidebar_width(&self) -> f32 {
+        self.react_workspace.left_sidebar.width()
+    }
+
+    pub(super) fn left_sidebar_grip(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        use gpui::{DispatchPhase, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent};
+        let owner = cx.weak_entity();
+        let dragging = move |cx: &gpui::App| {
+            owner.upgrade().filter(|view| view.read(cx).react_workspace.left_sidebar.drag_offset.is_some())
+        };
+        div().absolute().right_0().top_0().bottom_0().w(px(6.)).occlude()
+            .cursor(gpui::CursorStyle::ResizeLeftRight)
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                this.react_workspace.left_sidebar.drag_offset = Some(event.position.x - px(this.left_sidebar_width()));
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            // 预先注册窗口捕获，确保按下与释放在同一帧或指针离开分隔线时也能结束拖动。
+            .child(gpui::canvas(|_, _, _| (), move |_, (), window, _| {
+                let moving = dragging.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase != DispatchPhase::Capture { return; }
+                    let Some(view) = moving(cx) else { return };
+                    view.update(cx, |this, cx| {
+                        let sidebar = &mut this.react_workspace.left_sidebar;
+                        if event.pressed_button == Some(MouseButton::Left) {
+                            sidebar.drag_to(event.position.x);
+                        } else {
+                            sidebar.drag_offset = None;
+                        }
+                        cx.stop_propagation();
+                        cx.notify();
+                    });
+                });
+                let release = dragging.clone();
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                    if phase != DispatchPhase::Capture || event.button != MouseButton::Left { return; }
+                    let Some(view) = release(cx) else { return };
+                    view.update(cx, |this, cx| {
+                        let sidebar = &mut this.react_workspace.left_sidebar;
+                        sidebar.drag_to(event.position.x);
+                        sidebar.drag_offset = None;
+                        cx.stop_propagation();
+                        cx.notify();
+                    });
+                });
+            }).absolute().size_0())
+    }
+
     pub(super) fn react_workspace_sidebar(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let client = &self.react_workspace;
         let tree = client.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("sidebar.workspaces"))?;
@@ -2226,6 +2294,9 @@ impl Conversation {
         if let Some(root) = &client.tree {
             root.visit(&mut |node| {
                 if node.portal
+                    // DSH-ADAPT[plugin-preview] 嵌入插件页打开时跳过 hover-card 预览，避免子窗口遮挡后仅露出左边。
+                    && !(self.embedded_plugin_page.is_some()
+                        && node.style.position_anchor.as_deref().is_some_and(|name| name.starts_with("hover-card:")))
                     && let Some(anchor) = node
                         .style
                         .position_anchor

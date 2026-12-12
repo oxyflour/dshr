@@ -144,6 +144,9 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
       const layer = declarations(body);
       for (const raw of selectors.split(',')) {
         const selector = raw.trim().replace(/:hover:not\(:disabled\)$/, ':hover');
+        // DSH-CSS[disabled] 仅提取禁用透明度，额外识别提交按钮的 [data-sending]:disabled。
+        const disabled = /^\.([\w-]+(?:\[data-sending\])?):disabled$/.exec(selector);
+        if (disabled && !enabled && layer.opacity !== undefined) css.set(disabled[1] + ':disabled', layer);
         const display = /^\.([\w-]+(?:\.[\w-]+)*)(:hover)?\s+\.([\w-]+)$/.exec(selector);
         const has = /^\.([\w-]+):has\(\.([\w-]+)\):hover$/.exec(selector);
         if (has) {
@@ -225,6 +228,11 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   function token(key, limit = 8, overrides) {
     const value = overrides?.[key] ?? ((context()?.dark && darkTokens[key]) || lightTokens[key]);
     if (!value || !limit) return undefined;
+    // DSH-ADAPT[menu-fill] 当前宿主未绘制背景模糊。使用这两个变量的所有菜单均去掉透明度，防止正文透出。
+    if (key === '--dsw-menu-surface-fill' || key === '--dsw-specific-menu') {
+      const tint = color(value);
+      if (tint !== undefined) return '#' + (tint >>> 8).toString(16).padStart(6, '0');
+    }
     const ref = /^var\((--[\w-]+)\)$/.exec(value);
     return ref ? token(ref[1], limit - 1, overrides) : value;
   }
@@ -292,8 +300,9 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         if (key.startsWith('--')) continue;
         let value = contentMetrics(raw);
         for (let pass = 0; pass < 8 && value.includes('var('); pass++) {
+          // DSH-CSS[seat-vars] 跨挂载点补回祖先变量。目前由工作区提供，局部声明优先。
           const next = value.replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (expr, name, fallback) =>
-            custom[name] ?? overrides?.[name] ?? token(name) ?? (name.startsWith('--dsh-') && !overrides ? expr : fallback ?? expr));
+            custom[name] ?? overrides?.[name] ?? context()?.cssVariables?.[name] ?? token(name) ?? (name.startsWith('--dsh-') && !overrides ? expr : fallback ?? expr));
           if (next === value || next.length > 8192) break;
           value = next;
         }
@@ -383,6 +392,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           case 'overflow-wrap': if (value === 'anywhere' || value === 'break-word') style.flattenText = true; break;
           case 'text-overflow':
             if (value === 'ellipsis') {
+              // DSH-CSS[ellipsis] 既有降级。省略号改成单行裁剪，可能丢失末尾提示。
               // Windows GPUI 0.2.2 can split a UTF-8 run when shaping its
               // generated ellipsis during a narrow measurement pass.
               style.noWrap = true;
@@ -577,6 +587,14 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
       style.hoverColor = token('--dsw-alias-interactive-bg-hover');
     }
     const classes = props.className?.split(/\s+/) ?? [];
+    // DSH-CSS[disabled] 所有禁用按钮共用。发送中的提交按钮优先采用专用透明度。
+    if (tag === 'button' && props.disabled) {
+      for (const name of classes) {
+        const sending = props['data-sending'] != null ? css.get(name + '[data-sending]:disabled') : undefined;
+        const opacity = (sending ?? css.get(name + ':disabled'))?.opacity;
+        if (opacity !== undefined) style.opacity = Number(opacity);
+      }
+    }
     style.hoverGroup = classes.find(name => hoverGroups.has(name));
     for (const name of classes) {
       const group = hoverOpacity.get(name);
@@ -621,6 +639,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     return { style, variables };
   }
 
+  // DSH-CSS[scroll-columns] 既有推断。给有锚点且定宽的滚动容器补列宽和剩余空间。
   // A scroll container can be measured with an indefinite content width.
   // Carry the viewport width through stretched columns, and give the sole
   // shrinkable text column the space left by non-shrinking siblings.
@@ -647,12 +666,13 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     // Resolve relationships after reconciliation, including children returned
     // by a separate React component. Do not mutate their cached base style.
     for (const [index, child] of children.entries()) {
-      // Let a wrapping flex row move an unstyled inline text run as a unit
-      // before attempting to split it across lines.
+      // DSH-CSS[wrap-span] 既有推断。可换行容器下未增长的单文本 span 默认整块换行。
+      // 长标签可能超宽。显式样式优先，不适用于 div 或裸文本。
       if (parentStyle?.flexWrap === 'wrap' && child.tag === 'span' &&
           !child.style?.flexGrow && child.children?.length === 1 && child.children[0].text != null) {
         child.style = { noWrap: true, flexNone: true, ...child.style };
       }
+      // DSH-CSS[column-span] 既有推断。拉伸列中的简单文本 span 补满宽度并合并文本测量。
       // In a column, inline text participates in the full cross-axis space.
       // Preserve actual flex containers so GPUI can wrap items with CSS gaps.
       if (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch')

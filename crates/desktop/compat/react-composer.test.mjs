@@ -2,6 +2,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nodes as flatten, startHostedWorker } from './react-test-worker.mjs';
 
+test('composer primary button preserves DSH fill, hover and sending opacity', { timeout: 12000 }, async t => {
+  const { send, next, find, close } = startHostedWorker(t, 'composer');
+  let serial = 0;
+  for (const dark of [true, false]) {
+    for (const [label, state, opacity] of [
+      ['发送消息', { draft: '' }, 0.4], ['发送消息', { draft: 'test' }, 1],
+      ['正在发送消息', { draft: 'test', submitting: true }, 1], ['停止生成', { draft: '', running: true }, 1],
+    ]) {
+      const bar = { enabled: true, acceptsFiles: true, busyEnter: 'queue', ...state };
+      send({ kind: 'show', serial: ++serial, session: 'buttons', dark, snapshot: { bar, attachments: [], uploads: {} } });
+      const frame = await next(f => f.serial === serial && find(f, n => n.nativeSlot === 'model'));
+      const button = find(frame, n => n.tag === 'button' && n.label === label);
+      assert.ok(button, label);
+      assert.equal(button.style.backgroundColor, dark ? 0x7aaaffff : 0x4176e6ff);
+      assert.equal(button.style.hoverColor, dark ? 0x4176e6ff : 0x7aaaffff);
+      assert.equal(button.style.color, 0xffffffff);
+      assert.equal(button.style.opacity ?? 1, opacity);
+    }
+  }
+  await close();
+});
+
 test('composer Worker connects the stock seats, drag events, image portal and rail geometry', { timeout: 12000 }, async t => {
   const { send, next, event, find, locate: node, close } = startHostedWorker(t, 'composer');
 
@@ -130,7 +152,7 @@ test('composer Worker connects the stock seats, drag events, image portal and ra
   send({ kind: 'show', session: 'bar-fixture', snapshot: { ...snapshot, bar, draftDecorations } });
   const hosted = await next(frame => find(frame, n => n.nativeSlot === 'draft'));
   assert(find(hosted, n => n.nativeSlot === 'model'));
-  assert(find(hosted, n => n.nativeSlot === 'statistics'));
+  assert.equal(find(hosted, n => n.nativeSlot === 'statistics').style.minHeight, 22);
   assert(find(hosted, n => n.seat === 'attachments'));
   const fileChip = find(hosted, n => n.seat === 'draft-reference-41');
   assert(flatten(fileChip).some(n => n.text === '资料 文件.md'));

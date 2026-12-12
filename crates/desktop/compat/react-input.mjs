@@ -35,8 +35,28 @@ function inputPopupFlow(node) {
     const { position, fill, left, top, right, bottom, viewportMinWidth, ...style } = node.style ?? {};
     return { ...node, style: { ...style, fullWidth: true } };
   };
-  if (node.portal) return { ...inFlow(node), children: node.children.map(child =>
-    child.style?.position === 'fixed' ? inFlow(child) : child) };
+  if (node.portal) return { ...inFlow(node), children: node.children.map(child => {
+    if (child.style?.position !== 'fixed') return child;
+    const panel = inFlow(child);
+    return { ...panel, children: panel.children.map(list => {
+      // DSH-ADAPT[team-switch] 模型、权限弹层中直接含 switch 的行都会命中。
+      // “启用智能体团队协作”曾测得 0 × 180。保留帮助按钮和开关宽度，标签单行裁剪。
+      if (list.children.some(child => child.domRole === 'switch')) {
+        return { ...list, style: { ...list.style, fullWidth: true, flexNone: true },
+          children: list.children.map(label => label.tag !== 'span' ? label : {
+            ...label, style: { ...label.style, flexGrow: true },
+            children: label.children.map(part => part.tag !== 'span' ? part : {
+              ...part, style: { ...part.style, noWrap: true, clip: true, minWidth: 0 },
+            }),
+          }) };
+      }
+      // DSH-ADAPT[input-list] 模型、权限弹层中的 menu 或直接含 menuitemradio 的列表。
+      // 模拟浏览器块级排列，搜索结果和推理等级逐行滚动，避免把行压扁。
+      if (list.domRole !== 'menu' && !list.children.some(row => row.domRole === 'menuitemradio')) return list;
+      return { ...list, style: { ...list.style, fullWidth: true, flexDirection: 'column', minHeight: 0, scroll: true },
+        children: list.children.map(row => ({ ...row, style: { ...row.style, flexNone: true, fullWidth: true } })) };
+    }) };
+  }) };
   return { ...node, children: node.children.map(inputPopupFlow) };
 }
 

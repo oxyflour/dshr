@@ -2,7 +2,7 @@ use std::io;
 
 use dshr_agent_core::SubmittedPrompt;
 use gpui::{App, Context, Div, Entity, div, prelude::*};
-use rok_ui::prelude::{Button, IconName};
+use rok_ui::prelude::IconName;
 
 use crate::file_preview::FeedbackRating;
 use reqwest::header;
@@ -203,7 +203,8 @@ pub(super) fn actions(
     let scope = this.selected_scope().filter(|_| this.can_open_feedback())?;
     let current = this.messages.feedback_rating(id);
     Some(
-        div().flex().items_center().gap_1().children(
+        // DSH-ADAPT[message-actions] 反馈组沿用复制、分支按钮的间距和外观。
+        div().flex().items_center().gap(gpui::px(8.)).children(
             [
                 (FeedbackRating::Positive, IconName::CircleCheck, "好的回答"),
                 (FeedbackRating::Negative, IconName::CircleX, "有问题的回答"),
@@ -214,9 +215,7 @@ pub(super) fn actions(
                 let scope = scope.clone();
                 let this = entity.downgrade();
                 let message_id = id.to_owned();
-                let button = Button::new((label, row))
-                    .icon_only(icon)
-                    .small()
+                super::message_actions::action_button((label, row), icon, active, cx)
                     .tooltip(if active { "取消标记" } else { label })
                     .on_click(move |_, _, cx| {
                         let _ = this.update(cx, |this, cx| {
@@ -227,12 +226,7 @@ pub(super) fn actions(
                                 cx.notify();
                             }
                         });
-                    });
-                if active {
-                    button.secondary()
-                } else {
-                    button.ghost()
-                }
+                    })
             }),
         ),
     )

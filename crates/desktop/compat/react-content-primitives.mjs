@@ -16,6 +16,7 @@ export function contentPrimitives({ jsx, token, controls, action }) {
       minHeight: 28, padding: [3, 5] }, children: [
       jsx('span', { className: leadingClassName, style: { ...row, color: muted(), flexNone: true },
         children: running ? jsx(controls.IconLoadingOutlineRegular, { size: 14 }) : icon }, 'icon'),
+      // DSH-ADAPT[disclosure] 既有折叠行标题不缩不换行，摘要只使用剩余宽度并裁剪。
       jsx('span', { className: titleClassName, style: { flexNone: true, noWrap: true, fontSize: 13 }, children: title }, 'label'),
       jsx('span', { style: { ...row, flexGrow: true, noWrap: true, clip: true },
         children: (!open || keepContentWhenOpen) && collapsedContent }, 'summary'),

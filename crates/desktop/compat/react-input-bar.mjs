@@ -50,7 +50,9 @@ export function registerInputBar(host, slot, locale) {
         case 'conversation.input.permission':
           return native('permission');
         case 'conversation.composer.dock':
-          return native('statistics');
+          // DSH-ADAPT[composer-inset] 原包 .root:not(.hero) > .dock 以内容盒保留 22px。
+          // 宿主未解析此组合选择器。外层原包已提供上下各 4px，较高的统计内容可继续撑开。
+          return native('statistics', snapshot.blank ? undefined : { minHeight: 22 });
         default:
           return null;
       }

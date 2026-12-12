@@ -41,7 +41,6 @@ use crate::workspace_state::{
     ArchiveFilter, WorkspaceAction, WorkspaceFolders, WorkspaceState, same_workspace,
 };
 
-const SIDEBAR_WIDTH: f32 = 250.;
 const COMPOSER_PLACEHOLDER: &str = "发消息或创建任务，/ 调用指令，@ 文件或对话";
 const USER_BUBBLE_WIDTH: f32 = 0.78;
 const TRANSCRIPT_ROW_PADDING: f32 = 20.;
@@ -769,6 +768,15 @@ impl Conversation {
         });
         let weak = conversation.downgrade();
         window.on_window_should_close(app, move |window, cx| {
+            // DSH-ADAPT[window-close] 已确认关闭时先隐藏顶层窗口，避免 CEF 退出时短暂露出底层控件。
+            use raw_window_handle::RawWindowHandle;
+            use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
+            if let Ok(handle) = raw_window_handle::HasWindowHandle::window_handle(&*window)
+                && let RawWindowHandle::Win32(hwnd) = handle.as_raw()
+            {
+                // SAFETY: this callback runs on the owning thread with a live HWND.
+                unsafe { ShowWindow(hwnd.hwnd.get() as _, SW_HIDE) };
+            }
             let window = window.window_handle();
             weak.update(cx, |this, cx| this.request_close(window, cx))
                 .unwrap_or(true)
@@ -1334,6 +1342,8 @@ impl Conversation {
             .p_0()
             .rounded_full()
             .disabled(stopping)
+            // DSH-ADAPT[composer-stop] 原生停止按钮仅在停止请求处理中降到禁用透明度。
+            .when(stopping, |button| button.opacity(0.4))
             .child(
                 div()
                     .size(px(10.))
@@ -2596,7 +2606,8 @@ impl Conversation {
                 .collect::<Vec<_>>()
         };
         div()
-            .w(px(SIDEBAR_WIDTH))
+            .relative()
+            .w(px(self.left_sidebar_width()))
             .flex_shrink_0()
             .p(px(SIDEBAR_PADDING))
             .bg(colors.muted)
@@ -2682,6 +2693,7 @@ impl Conversation {
                         div().mx(settings_offset).mb(settings_offset).mt(px(4.)).child(settings)
                     })),
             )
+            .child(self.left_sidebar_grip(cx))
     }
 }
 
@@ -2768,6 +2780,8 @@ impl Render for Conversation {
                 .h(px(34.))
                 .rounded_full()
                 .disabled(!can_send && primary != ComposerPrimary::Continue)
+                // DSH-ADAPT[composer-submit] 原生提交按钮模拟禁用透明度，继续操作不依赖输入内容。
+                .when(!can_send && primary != ComposerPrimary::Continue, |button| button.opacity(0.4))
                 .loading(primary == ComposerPrimary::Sending)
                 .when(primary == ComposerPrimary::Sending, |button| {
                     button.opacity(1.)
@@ -2787,7 +2801,7 @@ impl Render for Conversation {
         let viewport = self.transcript.viewport_bounds().size.width;
         let sidebar_caption = self.react_sidebar_caption(cx);
         let sidebar_collapsed = sidebar_caption.is_some();
-        let initial_viewport = window.viewport_size().width - px(if sidebar_collapsed { 0. } else { SIDEBAR_WIDTH });
+        let initial_viewport = window.viewport_size().width - px(if sidebar_collapsed { 0. } else { self.left_sidebar_width() });
         let viewport = if viewport > px(0.) {
             viewport
         } else {
@@ -3111,6 +3125,8 @@ impl Render for Conversation {
         let shell = match self.react_input_bar(composer_input.into_any_element(), cx) {
             Ok(shell) => shell,
             Err(composer_input) => div()
+                // DSH-ADAPT[composer-inset] 原版输入栏自带 4px 底边距，仅在原生备用布局补齐。
+                .when(!blank, |bar| bar.pb(px(4.)))
                 .child(
                     div()
                         .rounded_xl()
@@ -3181,7 +3197,7 @@ impl Render for Conversation {
             .max_w(px(780.))
             .mx_auto()
             .px_5()
-            .when(!blank, |composer| composer.pb_5())
+            .flex_none()
             .flex()
             .flex_col()
             .gap_2()
@@ -3461,11 +3477,14 @@ impl Conversation {
             return None;
         }
         let view = cx.entity();
+        // DSH-ADAPT[trajectory] 原版以标签切换视图，原生“轨迹/返回对话”单按钮取非活动标签色。
         let button = Button::new("session-trajectory")
             .label(if open { "返回对话" } else { "轨迹" })
             .tooltip(if open { "返回当前会话的对话" } else { "查看当前会话的轨迹" })
             .small()
             .ghost()
+            .text_size(px(13.))
+            .text_color(cx.theme().colors.muted_foreground)
             .disabled(!open && !self.can_open_session_plugins())
             .on_click(move |_, window, cx| {
                 view.update(cx, |this, cx| this.toggle_trajectory(scope.clone(), window, cx));

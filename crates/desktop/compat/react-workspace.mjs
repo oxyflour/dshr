@@ -170,6 +170,12 @@ export function createWorkspaceClient(host, archive) {
   });
   const schedules = registerScheduleCatalog(host, locale);
   const renderNavigation = registerSidebarNavigation(host, locale, notify, schedules.panel, shortcutReference.catalog);
+  // DSH-ADAPT[workspace-gap] 工作区挂在侧栏根节点之外，显式恢复图文间距、行内边距和绘制缩进。
+  // 升级时核对原版侧栏根类 wtg9ga_root 与下列三个变量。
+  const sidebarVariables = Object.fromEntries(['label-gap', 'row-padding', 'paint-inset'].map(suffix => {
+    const key = '--dsh-sidebar-' + suffix;
+    return [key, host.cssValue('wtg9ga_root', key)];
+  }));
   const renderSidebarSettings = registerSidebarSettings(host, locale);
   const renderCordisPanel = registerCordisPanel(host);
   const renderSidebarCorner = registerSidebarCorner(host, archive, locale);
@@ -363,7 +369,7 @@ export function createWorkspaceClient(host, archive) {
   }
   return { receive(message) {
     if (message.kind === 'show') {
-      const view = host.open(message, { state: createSnapshotStore(message.snapshot), request: 0, dialogRequests: new Map(),
+      const view = host.open(message, { cssVariables: sidebarVariables, state: createSnapshotStore(message.snapshot), request: 0, dialogRequests: new Map(),
         dragRevision: createSnapshotStore(0), lastPreferences: JSON.stringify(persistedView(viewStore.getSnapshot())),
         actions: { ...viewStore.actions,
           setGroupExpanded(id, expanded) {

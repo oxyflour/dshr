@@ -25,7 +25,7 @@ pub(super) struct ControlTrees {
 }
 
 impl ControlTrees {
-    fn roots(&self) -> impl Iterator<Item = &Node> {
+    pub(super) fn roots(&self) -> impl Iterator<Item = &Node> {
         [
             &self.model,
             &self.permission,
@@ -50,6 +50,8 @@ pub(super) struct Controls {
     pub(super) anchors: [PopupAnchor; 4],
     #[cfg(test)]
     pub(super) geometry_probe: Option<(u32, super::super::react_host::Geometry, async_channel::Sender<Value>)>,
+    #[cfg(test)]
+    pub(super) menu_bounds: HashMap<u32, PopupAnchor>,
     pub(super) command_popup: bool,
     focus: HashMap<u32, FocusHandle>,
     scroll: HashMap<u32, ScrollHandle>,
@@ -77,6 +79,8 @@ impl Controls {
             anchors: Default::default(),
             #[cfg(test)]
             geometry_probe: None,
+            #[cfg(test)]
+            menu_bounds: HashMap::new(),
             command_popup: false,
             focus: HashMap::new(),
             scroll: HashMap::new(),
@@ -302,8 +306,11 @@ impl Conversation {
         if let Some(node) = node {
             let anchor = &controls.anchors[seat as usize];
             let popup = anchor.get().zip(node.find(|node| node.portal)).map(|(bounds, popup)| {
-                let layer = popup.sized_container(div(), width)
-                    .when(popup.style.background_color.is_none(), |div| div.bg(cx.theme().colors.popover))
+                // DSH-ADAPT[input-popup] 所有输入控件弹层先定宽再计算百分比行宽，防止权限选项被挤窄。
+                // 模型菜单由内层面板绘制背景，其他弹层缺少底色时才补主题色。
+                let layer = popup.sized_container(div(), width).w(px(width))
+                    .when(popup.style.background_color.is_none() && !matches!(seat, InputControlSeat::Model),
+                        |div| div.bg(cx.theme().colors.popover))
                     .occlude()
                     .child(self.render_input_control(popup, true, cx));
                 #[cfg(test)]
@@ -335,7 +342,10 @@ impl Conversation {
                         || self.ui_preferences.agent_preset_client)
             })
             .map(|label| {
+                // DSH-ADAPT[input-placeholder] 客户端就绪前的占位标签（含“权限”）禁止收缩和换行。
                 div()
+                    .flex_none()
+                    .whitespace_nowrap()
                     .text_sm()
                     .text_color(cx.theme().colors.muted_foreground)
                     .child(label)
@@ -381,6 +391,8 @@ impl Conversation {
                     Keyboard::None
                 },
                 input: node.input.as_ref().map(|_| &controls.search.state),
+                #[cfg(test)]
+                anchor: controls.menu_bounds.get(&node.id).cloned(),
                 ..Default::default()
             },
             on_event: Rc::new(move |this, id, event, window, cx| match event {

@@ -166,6 +166,7 @@ struct RowDragPreview(String);
 impl gpui::Render for RowDragPreview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = &cx.theme().colors;
+        // DSH-ADAPT[drag-preview] 既有拖动预览限制为单行 232 像素，不改变原行布局。
         div().max_w(px(232.)).overflow_hidden().whitespace_nowrap().rounded_md().border_1()
             .border_color(colors.border).bg(colors.background).text_color(colors.foreground)
             .px_2().py_1().text_sm().child(self.0.clone())
@@ -657,7 +658,8 @@ impl Node {
             });
         }
         if self.disabled {
-            element = element.opacity(0.4);
+            // DSH-CSS[disabled] 保留宿主收到的透明度，避免提交按钮发送中也被统一降到 40%。
+            element = element.opacity(style.opacity.unwrap_or(0.4));
         } else if style.hover_color.is_some() || style.hover_text_color.is_some() {
             let (background, text) = (style.hover_color, style.hover_text_color);
             element = element.hover(move |mut style| {
@@ -1514,6 +1516,7 @@ impl Surface<'_> {
             if node.zoom_scroll || node.preview_body && !node.preview_wrap {
                 element = element.overflow_x_scroll();
             }
+            // DSH-ADAPT[preview-body] 既有文件预览仅在关闭自动换行时使用单行横向滚动。
             if node.preview_body && !node.preview_wrap {
                 element = element.whitespace_nowrap();
             }

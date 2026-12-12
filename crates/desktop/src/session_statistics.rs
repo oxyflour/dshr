@@ -23,7 +23,8 @@ impl Conversation {
             .justify_center()
             .gap_2()
             .px_1()
-            .when(!blank, |row| row.min_h(px(22.)));
+            // DSH-ADAPT[composer-inset] 备用统计栏以 GPUI 边框盒容纳 22px 内容和 4px 顶部间距。
+            .when(!blank, |row| row.pt(px(4.)).min_h(px(26.)));
 
         if let Some(statistics) = self.react_statistics(cx) {
             readings = readings.child(statistics);

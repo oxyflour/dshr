@@ -297,9 +297,11 @@ impl Conversation {
                     |panel| {
                         panel.child(
                             div().flex().justify_end().p_1().child(
+                                // DSH-ADAPT[plugin-back] 非管理页的“返回会话”与轨迹返回按钮共用次要文字色。
                                 Button::new("dismiss-plugin-panel")
                                     .ghost()
                                     .small()
+                                    .text_color(colors.muted_foreground)
                                     .label("返回会话")
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.dismiss_plugin_panel(cx)),

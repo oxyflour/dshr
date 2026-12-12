@@ -1199,7 +1199,16 @@ test('locked Workspace browser owns the tree, session actions and search', { tim
   const buttonWith = (frame, text) => find(frame, n => n.domRole === 'treeitem'
     && nodes(n).some(child => child.text === text));
   const ready = await next(frame => Boolean(buttonWith(frame, 'Session B')));
-  assert(buttonWith(ready, 'Workspace Alpha'));
+  const list = nodes(ready.tree).find(node => node.style?.scroll && nodes(node).some(n => n.text === 'Session B'));
+  assert(list);
+  for (const child of list.children) {
+    assert.equal(child.style.flexNone, true);
+    assert.equal(child.style.flexGrow, false);
+  }
+  const workspaceRow = buttonWith(ready, 'Workspace Alpha');
+  assert.equal(workspaceRow.style.gap, 6);
+  assert.equal(buttonWith(ready, 'Session B').children.find(child => child.style.flexGrow).style.margin[3],
+    workspaceRow.style.gap);
   assert(nodes(buttonWith(ready, 'Session B')).some(node => node.text === '2分钟'));
   const selected = buttonWith(ready, 'Session A');
   const actionB = tree => find(tree, node => node.label === '会话“Session B”的操作');
@@ -1208,6 +1217,9 @@ test('locked Workspace browser owns the tree, session actions and search', { tim
   event(buttonWith(ready, 'Session B'), 'pointerEnter');
   const hovered = await next(frame => actionB(frame));
   assert(!restingB(hovered));
+  const actions = nodes(buttonWith(hovered, 'Session B')).find(node => node.children.includes(actionB(hovered)));
+  assert.equal(actions.style.flexDirection, 'row');
+  assert.deepEqual(actions.children.map(child => child.label), ['会话“Session B”的操作', '归档会话', '置顶会话']);
   event(buttonWith(hovered, 'Session B'), 'pointerLeave');
   await next(frame => frame.tree && restingB(frame) && !actionB(frame));
   assert(selected.pointerEvents.includes('contextMenu'));

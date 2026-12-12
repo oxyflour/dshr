@@ -612,7 +612,8 @@ export function controlPrimitives({ jsx, token, document, icons }) {
               onSelect(item.id);
               restoreFocus();
             },
-            children: [menuIcon(item.icon), jsx('span', { style: { flexGrow: true }, children: item.label }, 'label'),
+            // DSH-ADAPT[menu-label] 共享 Menu 的 item.label 单行裁剪，为图标和选中标记留宽，影响所有复用者。
+            children: [menuIcon(item.icon), jsx('span', { style: { flexGrow: true, minWidth: 0, noWrap: true, clip: true }, children: item.label }, 'label'),
               selected ? jsx(check, { size: 14 }) : null,
               item.children?.length ? jsx(iconPrimitives.IconChevronRightOutlineRegular, { size: 12 }) : null],
           }, item.id); }),
@@ -633,9 +634,11 @@ export function controlPrimitives({ jsx, token, document, icons }) {
   }
   return {
     Menu, MenuItemButton, RiskConfirmation,
-    MenuGroup: ({ label, children }) => jsx('div', {
-      style: { flexDirection: 'column' },
-      children: [jsx('div', { style: { fontSize: 11, lineHeight: 16, fontWeight: 500, padding: [4, 7, 2],
+    // DSH-ADAPT[menu-group] 所有 MenuGroup 都会展平。ScrollHandle 按直接子项定位，
+    // 供应商标题单行裁剪，模型逐行滚动，避免整组被压缩。
+    MenuGroup: ({ label, children }) => jsx(React.Fragment, {
+      children: [jsx('div', { style: { fullWidth: true, flexNone: true, noWrap: true, clip: true,
+        fontSize: 11, lineHeight: 16, fontWeight: 500, padding: [4, 7, 2],
         color: token('--dsw-alias-label-tertiary') }, children: label }, 'label'), ...children ?? []],
     }),
     Input: props => jsx('input', props),

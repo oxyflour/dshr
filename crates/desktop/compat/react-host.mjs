@@ -70,16 +70,42 @@ export function createReactHost(archivePath, output) {
       if (style?.hidden) return;
       const childDisplays = descendantDisplay(cssClasses, view.hovered?.has(id), displays);
       noWrap = node.tag !== 'pre' && node.tag !== 'textarea' && (style?.noWrap || noWrap);
-      // CSS nowrap collapses hard line breaks, which GPUI otherwise preserves.
+      // DSH-CSS[nowrap] 既有规则。继承单行约束并折叠硬换行，pre 和 textarea 处重置。
       if (noWrap && typeof projected.text === 'string') {
         projected.text = projected.text.replace(/[ \t]*(?:(?:\r\n?|\n)[ \t]*)+/g, ' ');
       }
       const parents = parentClasses(cssClasses);
       const scope = parents.length ? ancestors.concat(parents) : ancestors;
-      const children = node.children.map(child => serialize(child, zoom, noWrap, variables, scope, childDisplays)).filter(Boolean);
+      const children = node.children.flatMap(id => {
+        const child = serialize(id, zoom, noWrap, variables, scope, childDisplays);
+        if (!child) return [];
+        // DSH-CSS[contents] 公共规则。移除无交互的 display:contents 布局盒，保留事件、插槽和浮层边界。
+        return child.style?.contents && !child.events?.length && !child.seat && !child.portal
+          ? child.children : [child];
+      });
       const classesFor = id => view.nodes.get(id)?.cssClasses;
       style = resolveHover(cssClasses, children, classesFor, variables, style);
       applyChildren(cssClasses, children, classesFor, scope, style);
+      // DSH-ADAPT[workspace-scroll] 原版 listArea 在滚动模式是块容器。GPUI 的列容器
+      // 会把 flex:1 的包裹层压到视口高度。仅沿列表的纵向包裹层恢复内容高度，保留行内分宽。
+      if (domAttributes?.includes('data-sidebar-list-area') && style.scroll) {
+        const sizeContent = item => {
+          if (!item.style || item.portal || item.style.position === 'absolute') return;
+          item.style = { ...item.style, flexGrow: false, flexNone: true };
+          if (item.style.flexDirection === 'column' && !item.style.scroll) item.children.forEach(sizeContent);
+        };
+        children.forEach(sizeContent);
+      }
+      // DSH-ADAPT[session-actions] 会话悬浮按钮按宽度、外边距和间隔预留整排空间，避免标题把按钮挤成多行。
+      // 依赖锁定版 CSS 模块类名，升级时核对 wnFoaW_rowActions。
+      if (cssClasses?.includes('wnFoaW_rowActions') && children.length &&
+          children.every(child => child.tag === 'button' && Number.isFinite(child.style.width))) {
+        const width = children.reduce((sum, { style }) => {
+          const [all = 0, right = all, , left = right] = style.margin ?? [];
+          return sum + style.width + left + right;
+        }, (children.length - 1) * (style.gap ?? 0));
+        style = { ...style, width };
+      }
       if (domAttributes?.includes('data-image-preview')) {
         const surface = children.find(child => child.zoomSurface);
         if (surface?.style.width) style = { ...style, fullWidth: false,
@@ -345,6 +371,7 @@ export function createReactHost(archivePath, output) {
       style.gap = 6;
     }
     if (style.gridColumns && props['data-single'] === true) style.gridColumns = 1;
+    // DSH-CSS[clipped-span] 既有推断。单行裁剪的 span 未设方向时按水平居中行测量。
     if (tag === 'span' && style.noWrap && style.clip && !style.flexDirection) {
       style.flexDirection = 'row';
       style.alignItems = 'center';
@@ -531,6 +558,7 @@ export function createReactHost(archivePath, output) {
         backgroundColor: token('--dsw-alias-toast-bg'), color: token('--dsw-alias-toast-label') },
       icon: { flexNone: true, color: token('--dsw-alias-state-warn-label') },
       'icon success': { flexNone: true, color: token('--dsw-alias-state-success-primary') },
+      // DSH-ADAPT[toast-action] 既有提示条操作文字固定为一行，正文另行布局。
       action: { flexNone: true, padding: [0, 3], color: token('--dsw-alias-toast-action'), noWrap: true, flattenText: true },
     }[props.className];
     if (!style && props.className !== 'text') return create(tag, props, key);
@@ -555,6 +583,7 @@ export function createReactHost(archivePath, output) {
   const ShortcutKeys = runInNewContext(source('function Sp(', 'const vH=') + ';Sp', {
     ga: { keys: 'keys', tooltip: 'tooltip', joined: 'joined', separator: 'separator', key: 'key' },
     pe: (...classes) => classes.filter(Boolean).join(' '),
+    // DSH-ADAPT[keycap] 既有快捷键提示保持单个键名单行。
     m: { jsx: (tag, props, key) => tag === 'kbd'
       ? jsx(tag, { ...props, className: undefined, style: { noWrap: true, fontSize: 12, lineHeight: 16 } }, key)
       : jsx(tag, { ...props, style: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true } }, key) },
@@ -665,6 +694,7 @@ export function createReactHost(archivePath, output) {
       });
     },
     formatQuoteText,
+    // DSH-ADAPT[quote-preview] 既有引用摘要折叠空白并单行裁剪，完整文字保留在 title。
     QuotePreview: ({ text, removal }) => removal ? jsx('span', { title: text, style: { alignItems: 'center', flexDirection: 'row',
       borderColor: token('--dsw-alias-border-l2'), color: token('--dsw-alias-label-secondary'),
       radius: 4, padding: [0, 4], gap: 3, noWrap: true, clip: true, minWidth: 0 },
@@ -735,6 +765,7 @@ export function createReactHost(archivePath, output) {
           ...(headless ? {} : { padding: [20], gap: 16, radius: 12 }), ...layout,
           borderColor: token('--dsw-alias-border-l2'), backgroundColor: token('--dsw-alias-bg-layer-2') },
         children: headless ? children : [jsx('div', { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, children: [
+          // DSH-ADAPT[dialog-title] 既有带标题对话框保留至少 120 像素，标题不换行，正文不受此规则限制。
           jsx('span', { style: { fontSize: 17, fontWeight: 600, minWidth: 120, flexGrow: true, noWrap: true }, children: title }, 'title'),
           jsx(primitives.Button, { 'aria-label': closeLabel, onClick: onClose,
             icon: jsx(controls.IconCloseOutlineRegular, {}) }, 'close'),

@@ -4,7 +4,7 @@ use dshr_agent_core::{InputPlacement, InteractivePermissionPreset};
 use dshr_plugin_host::profile::{
     SESSION_REFERENCE_PLUGIN, active_builtin_override, local_builtin_overrides,
 };
-use gpui::{App, WindowAppearance};
+use gpui::{App, WindowAppearance, rgb, rgba};
 use rok_ui::prelude::{Theme, ThemeMode};
 
 #[derive(Clone, Copy, Default, Debug, Eq, PartialEq, serde::Serialize)]
@@ -241,8 +241,24 @@ impl UiPreferences {
                 WindowAppearance::Light | WindowAppearance::VibrantLight => ThemeMode::Light,
             },
         };
-        if app.global::<Theme>().mode != mode {
-            Theme::toggle_mode(app);
+        let current = app.global::<Theme>();
+        let mut theme = if current.mode == mode {
+            current.clone()
+        } else {
+            Theme::from_preset(current.preset, mode)
+        };
+        // DSH-ADAPT[native-theme] 全局覆盖 rok-ui 色板以匹配锁定版 DSH，所有读取这些颜色的原生控件都会受影响。
+        let dark = mode.is_dark();
+        let colors = &mut theme.colors;
+        colors.primary = rgb(if dark { 0x7aaaff } else { 0x4176e6 }).into();
+        colors.primary_foreground = rgb(0xffffff).into();
+        colors.ring = colors.primary;
+        colors.accent = rgba(if dark { 0xffffff14 } else { 0x2631480f }).into();
+        colors.secondary = rgb(if dark { 0x353638 } else { 0xf5f6f7 }).into();
+        colors.secondary_foreground = rgb(if dark { 0xcfd3d6 } else { 0x61666b }).into();
+        colors.muted_foreground = rgb(if dark { 0xadb2b8 } else { 0x81858c }).into();
+        if current != &theme {
+            Theme::set_global(theme, app);
         }
     }
 }

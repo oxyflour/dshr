@@ -120,6 +120,25 @@ export async function compareHost(t) {
   await withHeadlessBrowser(chrome, root, async browser => {
     const { evaluate, command, eventually } = browser;
     await bootOriginal(browser);
+    // Measure the locked input bar CSS independently of the GPUI wrapper.
+    const barInsets = await evaluate(`(() => {
+      const bar = document.createElement('div');
+      bar.className = 'an3WzG_body';
+      bar.innerHTML = '<div class="GRgSLq_root"><div class="GRgSLq_card"></div><div class="GRgSLq_dock"></div></div>';
+      document.body.append(bar);
+      const root = bar.firstChild, card = root.firstChild, dock = root.lastChild;
+      const measure = () => [root.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom,
+        root.getBoundingClientRect().bottom - dock.getBoundingClientRect().bottom];
+      const empty = measure();
+      dock.innerHTML = '<div style="height:24px;width:10px"></div>';
+      const populated = measure();
+      root.classList.add('GRgSLq_hero');
+      dock.replaceChildren();
+      const hero = root.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+      bar.remove();
+      return { empty, populated, hero };
+    })()`);
+    assert.deepEqual(barInsets, { empty: [30, 4], populated: [32, 4], hero: 0 });
     let serial = 0;
     const compareScene = async (surface, dark, viewport) => {
       const { send, next: read } = workers[surface] ?? fixture;
@@ -202,6 +221,9 @@ export async function compareHost(t) {
           for (const [index, option] of options.entries()) {
             const item = rows + '[' + index + ']';
             await probe(option, item, ['radius', 'alignItems']);
+            const label = option.children.find(child => child.style?.flexGrow);
+            await probe(label, item + '.querySelector("[class*=_optionCopy]")', []);
+            await probe(label.children[0], item + '.querySelector("[class*=_modelName]")', []);
             assert.equal(Boolean(option.selected), await evaluate(item + '.ariaChecked === "true"'));
           }
           await click(rows + '[1]');

@@ -225,6 +225,16 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   await next(frame => frame.kind === 'focus' && frame.serial === 4 && frame.id === modelCell.id);
   send({ kind: 'seat', serial: 4, event: 'key', id: modelCell.id, key: 'Enter' });
   const search = await next(frame => frame.serial === 4 && flatten(frame.model).some(node => node.input));
+  const results = flatten(search.model).find(node => node.domRole === 'menu');
+  assert.equal(results.style.flexDirection, 'column');
+  assert.equal(results.style.scroll, true);
+  assert.equal(results.style.fullWidth, true);
+  const modelRows = results.children.filter(row => row.domRole === 'menuitemradio');
+  assert.equal(modelRows.length, 5);
+  assert(results.children.every(row => row.style.flexNone && row.style.fullWidth));
+  assert(modelRows.every(row => row.style.minHeight === 34));
+  const modelPanel = flatten(search.model).find(node => node.domRole === 'group');
+  assert.equal(modelPanel.style.backgroundColor & 255, 255);
   t.diagnostic('Original model search shown');
   const input = flatten(search.model).find(node => node.input);
   send({ kind: 'seat', serial: 4, event: 'change', id: input.id, value: 'Fixture Model 5' });
@@ -248,6 +258,7 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   assert.deepEqual(icons(permissionTrigger).map(icon => icon.style.width), [14, 14]);
   click(permissionTrigger.id);
   const permissionOpen = await next(frame => frame.serial === 4 && flatten(frame.permission).some(node => node.portal));
+  assert.equal(flatten(permissionOpen.permission).find(node => node.portal).style.backgroundColor & 255, 255);
   const option = flatten(permissionOpen.permission).find(node => node.domRole === 'menuitemradio'
     && flatten(node).some(child => child.text === '仅可查看'));
   assert.equal(option.style.minHeight, 34);
@@ -346,6 +357,13 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   assert.equal(teamSwitch(disabledTeam).style.height, 20);
   const teamPopup = flatten(disabledTeam.model).find(node => node.portal);
   assert(!teamPopup.style.position && teamPopup.children.every(node => node.style.position !== 'fixed'));
+  const teamRow = flatten(teamPopup).find(node => node.children.includes(teamSwitch(disabledTeam)));
+  const teamLabel = teamRow.children.find(node => node.tag === 'span');
+  const text = teamLabel.children.find(node => node.children.some(child => child.text === '启用智能体团队协作'));
+  assert.equal(teamRow.style.fullWidth, true);
+  assert.equal(teamLabel.style.flexGrow, true);
+  assert.equal(text.style.noWrap, true);
+  assert.equal(teamLabel.children.find(node => node.tag === 'button').style.width, 20);
   seatEvent(teamSwitch(disabledTeam), 8, 'key', { key: ' ' });
   const enabledTeam = await inTeamView(8, frame => teamSwitch(frame)?.selected);
   t.diagnostic('Original team switch handled keyboard activation');

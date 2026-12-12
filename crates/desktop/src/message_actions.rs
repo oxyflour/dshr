@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use gpui::{App, ClipboardItem, Context, Div, Entity, div, prelude::*};
-use rok_ui::prelude::{Button, IconName};
+use gpui::{App, ClipboardItem, Context, Div, Entity, div, prelude::*, px};
+use rok_ui::prelude::{ActiveTheme, Button, Icon, IconName};
 
 use super::{
     Conversation, Message, MessageRole, TurnScope, session_feedback, session_transcript::Row,
@@ -66,6 +66,13 @@ impl Conversation {
     }
 }
 
+// DSH-ADAPT[message-actions] 原生备用复制、分支和反馈按钮统一为 28 像素圆形，图标 16 像素，行内间距 8 像素。
+pub(super) fn action_button(id: (&'static str, usize), icon: IconName, active: bool, cx: &App) -> Button {
+    let colors = &cx.theme().colors;
+    Button::new(id).ghost().small().w(px(28.)).h(px(28.)).p_0().rounded_full()
+        .child(Icon::new(icon).size(px(16.)).color(if active { colors.primary } else { colors.muted_foreground }))
+}
+
 pub(super) fn row(
     view: &Entity<Conversation>,
     index: usize,
@@ -84,14 +91,7 @@ pub(super) fn row(
     let copy = message.copy_text().map(|_| {
         let view = view.downgrade();
         let scope = scope.clone();
-        Button::new(("copy-message", index))
-            .ghost()
-            .small()
-            .icon_only(if copied {
-                IconName::Check
-            } else {
-                IconName::Copy
-            })
+        action_button(("copy-message", index), if copied { IconName::Check } else { IconName::Copy }, copied, cx)
             .tooltip(if copied { "已复制" } else { "复制" })
             .on_click(move |_, _, cx| {
                 let _ = view.update(cx, |this, cx| this.copy_message(&scope, index, cx));
@@ -106,10 +106,7 @@ pub(super) fn row(
         .map(|actions| {
             let fork_at = actions.fork_at;
             let view = view.downgrade();
-            Button::new(("branch-at-message", index))
-                .ghost()
-                .small()
-                .icon_only(IconName::ExternalLink)
+            action_button(("branch-at-message", index), IconName::ExternalLink, false, cx)
                 .disabled(fork_at.is_none() || current.forking_session || current.loading || current.closing)
                 .tooltip(if fork_at.is_some() { "从此处创建分支" } else { "该回复之后仍有回合活动" })
                 .on_click(move |_, _, cx| {
@@ -129,7 +126,7 @@ pub(super) fn row(
         div()
             .flex()
             .items_center()
-            .gap_1()
+            .gap(px(8.))
             .children(copy)
             .children(feedback)
             .children(branch),

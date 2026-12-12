@@ -138,6 +138,10 @@ pub(super) struct ReactComposer {
     focus_draft: bool,
     draft_placeholder: Option<String>,
     pub(super) input_anchor: PopupAnchor,
+    #[cfg(test)]
+    pub(super) card_bounds: gpui::ScrollHandle,
+    #[cfg(test)]
+    pub(super) statistics_bounds: gpui::ScrollHandle,
     dragging: bool,
     drop_token: u64,
     drops: HashMap<u64, Vec<PathBuf>>,
@@ -176,6 +180,10 @@ impl ReactComposer {
             focus_draft: false,
             draft_placeholder: None,
             input_anchor: PopupAnchor::default(),
+            #[cfg(test)]
+            card_bounds: gpui::ScrollHandle::new(),
+            #[cfg(test)]
+            statistics_bounds: gpui::ScrollHandle::new(),
             dragging: false,
             drop_token: 0,
             drops: HashMap::new(),
@@ -288,8 +296,7 @@ impl Conversation {
             }));
         json!({
             "draft":draft, "enabled":self.composer_enabled(),
-            "blank":!self.is_archived() && !self.agent_preset_locked
-                && self.cancellation.is_none() && self.messages.len() == 0,
+            "blank":self.is_blank_conversation(),
             "running":self.cancellation.is_some(), "submitting":self.composer_submission_pending(),
             "stopping":self.cancellation.as_ref().is_some_and(|token| token.is_cancelled()),
             "canContinue":self.can_continue(), "commandMenu":self.react_input_menu_open(),
@@ -798,6 +805,16 @@ impl Conversation {
                     .as_ref()
                     .and_then(|name| client.anchors.get(name))
                     .cloned(),
+                #[cfg(test)]
+                bounds_probe: if node.native_slot.as_deref() == Some("statistics") {
+                    Some(&client.statistics_bounds)
+                } else if node.style.background_color.is_some()
+                    && node.find(|child| child.native_slot.as_deref() == Some("draft")).is_some()
+                {
+                    Some(&client.card_bounds)
+                } else {
+                    None
+                },
                 input: client.input(node.id).map(|input| &input.state),
                 scroll: node.style.scroll.then_some(Scroll {
                     handle: None,

@@ -22,9 +22,20 @@ window.__ModuleLoader__.load({
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]),
             html[data-dshr-surface="settings"] #root:not([inert]),
             html[data-dshr-surface="settings"] body:has([data-shortcut-modal="settings"]) #root,
+            html[data-dshr-surface="schedules"] #root,
             html[data-dshr-plugin-manager] #root { visibility: hidden; }
+            /* DSH-ADAPT[embedded-shell] 共享宿主已有原生左栏。锁定版 AppFrame 依次渲染左栏、中心列、右栏。
+               移除整个左栏及抽屉遮罩，避免后代的 visibility:visible 在悬浮或窄屏时恢复原版导航。 */
+            html[data-dshr-surface] #root div:has(> [data-shell-bottom]) > :is(
+              div:has(+ div + [data-rightbar-col]), [data-sidebar-mask], [data-side="sidebar"], [data-shell-leading]
+            ) { display: none !important; }
+            html[data-dshr-surface="session"] #root div:has(> [data-shell-bottom]) > div:has(+ [data-rightbar-col]) {
+              grid-column: 1 / 3 !important;
+            }
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root div:has(> [data-shell-bottom]) { min-width: 1100px; }
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open],
+            /* DSH-ADAPT[schedules] 只展示任务主面板，切换期间不显示上一个全局页面。 */
+            html[data-dshr-surface="schedules"] #root [data-global-panel]:has([data-testid="task-manager-page"]),
             html[data-dshr-plugin-manager] #root [data-plugin-panel] {
               position: fixed !important;
               inset: 0 !important;
@@ -33,7 +44,7 @@ window.__ModuleLoader__.load({
               visibility: visible;
               pointer-events: auto;
             }
-            html[data-dshr-plugin-manager] #root [role="dialog"][aria-modal="true"] { visibility: visible; }
+            html:is([data-dshr-plugin-manager], [data-dshr-surface="schedules"]) #root [role="dialog"][aria-modal="true"] { visibility: visible; }
             #root [data-sidebar-right-panel] { --dsh-sidebar-width: 100vw !important; }
           `;
           document.head.append(style);
