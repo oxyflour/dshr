@@ -224,6 +224,25 @@ test('D-07 the desktop loader cannot boot an application or choose provider pack
   }
 });
 
+test('D-07 backend executors use call frames without a second Cordis root', async () => {
+  const src = new URL('../../plugin-host/src/', import.meta.url);
+  const read = file => readFile(new URL(file, src), 'utf8');
+  for (const file of await readdir(src)) {
+    if (file.endsWith('.mjs')) {
+      assert.doesNotMatch(await read(file), /new\s+(?:\w+\.)?Context\s*\(|new\s+(?:\w+\.)?RegistryService\s*\(/, file);
+    }
+  }
+  for (const name of ['attachments', 'desktop_shared', 'executor', 'human_commands',
+    'instructions', 'model', 'persistence', 'session_query']) {
+    const source = await read(name + '.rs');
+    const files = [...source.matchAll(/include_str!\("([^"]+\.mjs)"\)/g)].map(match => match[1]);
+    assert.equal(files.filter(file => file === 'call-frame.mjs').length, 1, name);
+    for (const file of files) {
+      assert.doesNotMatch(await read(file), /boot\.boot\(|bootProfile\(|cordis-plugin-loader|dsh-desktop-host/, file);
+    }
+  }
+});
+
 test('embedded projection reads have no Host connection or network capability', async () => {
   for (const file of ['../src/react_embedded_cordis.rs', 'react-embedded-cordis.mjs', 'react-session-projections.mjs']) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8');

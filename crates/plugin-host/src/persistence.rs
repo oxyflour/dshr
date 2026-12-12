@@ -12,6 +12,8 @@ use crate::executor::Executor;
 const SOURCE: &str = concat!(
     include_str!("projections.mjs"),
     "\n",
+    include_str!("call-frame.mjs"),
+    "\n",
     include_str!("persistence.mjs")
 );
 

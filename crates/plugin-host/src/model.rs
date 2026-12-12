@@ -10,6 +10,8 @@ use crate::executor::{Callback, Executor};
 const SOURCE: &str = concat!(
     include_str!("model-stream.mjs"),
     "\n",
+    include_str!("call-frame.mjs"),
+    "\n",
     include_str!("model.mjs"),
     "\n",
     include_str!("executor-protocol.mjs"),

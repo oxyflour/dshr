@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use crate::Executor;
 
 const SOURCE: &str = concat!(
+    include_str!("call-frame.mjs"),
+    "\n",
     include_str!("attachments.mjs"),
     "\n",
     include_str!("executor-protocol.mjs")

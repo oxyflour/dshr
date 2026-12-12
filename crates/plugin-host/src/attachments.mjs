@@ -25,8 +25,8 @@ function load(name, version) {
   return import(pathToFileURL(require.resolve(`@deepseek-ai/${name}`)));
 }
 check('dsh');
-const { Context } = await load('cordis', cordis);
-const context = new Context();
+const abi = await load('cordis', cordis);
+const context = callFrame().ctx;
 let store;
 let connection;
 let llm;

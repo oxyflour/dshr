@@ -12,8 +12,8 @@ function locked(name, version = dsh) {
   return pathToFileURL(require.resolve(pkg));
 }
 if (require('@deepseek-ai/dsh/package.json').version !== dsh) throw Error('incorrect DSH release');
-const { Context } = await import(locked('cordis', cordis));
-const context = new Context();
+const abi = await import(locked('cordis', cordis));
+const context = callFrame().ctx;
 
 async function handle(operation, args) {
   if (operation === 'hello') return { dsh, cordis };

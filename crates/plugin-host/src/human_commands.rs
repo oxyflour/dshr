@@ -9,6 +9,8 @@ use crate::profile::ProfilePlan;
 use crate::tools::literal_config;
 
 const SOURCE: &str = concat!(
+    include_str!("call-frame.mjs"),
+    "\n",
     include_str!("human-commands.mjs"),
     "\n",
     include_str!("executor-protocol.mjs")

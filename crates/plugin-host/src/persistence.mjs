@@ -15,10 +15,10 @@ if (cordis !== '4.1.0') throw Error('Cordis requires 4.1.0');
 
 globalThis.console = new Console(process.stderr);
 const load = (name) => import(pathToFileURL(require.resolve(`@deepseek-ai/${name}`)));
-const [{ Context }, { default: Sessions, SessionId }, { SessionPersistenceNotFoundError }, persistence] =
+const [abi, { default: Sessions, SessionId }, { SessionPersistenceNotFoundError }, persistence] =
   await Promise.all([load('cordis'), load('dsh-session'), load('dsh-session-persistence'),
     load('dsh-session-persistence-jsonl')]);
-const ctx = new Context();
+const ctx = callFrame().ctx;
 const writers = new Map();
 let mounted;
 let projections;

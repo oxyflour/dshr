@@ -20,17 +20,17 @@ function loadDsh(name) {
   }
   return packages.get(name);
 }
-const { Context } = await load('cordis');
+const abi = await load('cordis');
 const providers = new Map([['sessions', 'dsh-session'], ['sessionProjections', 'dsh-session-projection'], ['agents', 'dsh-agent']]);
 const toolPackages = new Map([
   ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'], ['tool-executor-native', 'dsh-tool-executor-native'],
   ['timeout-policy', 'dsh-tool-call-timeout-policy'], ['tool-todo', 'dsh-tool-todo'],
 ]);
-const context = new Context();
+const context = callFrame().ctx;
 const loaded = new Map();
 let mounted;
 let tools;
-const scoped = createScopedTools(loadDsh, release, () => new Context());
+const scoped = createScopedTools(loadDsh, release, () => callFrame().ctx);
 let mcp;
 let web;
 let team;
@@ -344,8 +344,8 @@ async function handle(operation, args, callHost) {
       const started = args.benchmark ? performance.now() : undefined;
       const { createTeamHandlers } = await loadAdapter(args.adapter);
       const workflow = args.workflow ? (await loadAdapter(args.workflow)).createWorkflowActivation : undefined;
-      const files = args.files ? (await loadAdapter(args.files)).createFileToolHandlers(new Context(), loadDsh) : undefined;
-      const handlers = createTeamHandlers(new Context(), loadDsh, onSnapshot, installSessionRoute, workflow, files);
+      const files = args.files ? (await loadAdapter(args.files)).createFileToolHandlers(callFrame().ctx, loadDsh) : undefined;
+      const handlers = createTeamHandlers(callFrame().ctx, loadDsh, onSnapshot, installSessionRoute, workflow, files);
       try {
         const ready = args.benchmark ? performance.now() : undefined;
         const benchmark = await handlers.open(args.settings, args.benchmark);
@@ -373,7 +373,7 @@ async function handle(operation, args, callHost) {
     case 'mcp/open': {
       if (mcp) throw Error('MCP tools are already active');
       const { createMcpHandlers } = await loadAdapter(args.adapter);
-      const handlers = createMcpHandlers(new Context(), loadDsh, args.measureStartup);
+      const handlers = createMcpHandlers(callFrame().ctx, loadDsh, args.measureStartup);
       try {
         const response = await handlers.open(args.settings);
         mcp = handlers;
@@ -398,7 +398,7 @@ async function handle(operation, args, callHost) {
     case 'web/open': {
       if (web) throw Error('web tools are already active');
       const { createWebHandlers } = await loadAdapter(args.adapter);
-      const handlers = createWebHandlers(new Context(), loadDsh, args.measure);
+      const handlers = createWebHandlers(callFrame().ctx, loadDsh, args.measure);
       try {
         const response = await handlers.open(args.settings);
         web = handlers;

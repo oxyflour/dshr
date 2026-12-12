@@ -14,8 +14,8 @@ function locked(packageName, version) {
 }
 if (require('@deepseek-ai/dsh/package.json').version !== release) throw Error('incorrect DSH release');
 const cordis = '4.1.0';
-const { Context } = await import(locked('@deepseek-ai/cordis', cordis));
-const context = new Context();
+const abi = await import(locked('@deepseek-ai/cordis', cordis));
+const context = callFrame().ctx;
 let active;
 let mounted = false;
 const session = { surface: { nodes: [] }, eventAt: index => active.events[index] };

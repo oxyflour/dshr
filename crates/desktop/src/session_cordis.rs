@@ -565,6 +565,17 @@ fn exercise_runner(upstream: bool) -> io::Result<()> {
   await child.dispose();
   ctx.emit('fixture/dispose');
   if (calls !== 1) throw Error('Incorrect nested listener lifetime');
+  const order = [];
+  const parent = ctx.plugin({ apply: outer => {
+    outer.plugin({ apply: inner => {
+      inner.effect(() => () => { order.push(outer.fiber.state); });
+    } });
+  } });
+  await parent;
+  await parent.dispose();
+  if (order.length !== 1 || order[0] !== 5 || parent.uid !== null || parent.state !== 4) {
+    throw Error('Parent remained active during nested teardown');
+  }
 "# };
     fs::write(&fixture, [r#"
 export const inject = ['dynamicCordisRunner'];

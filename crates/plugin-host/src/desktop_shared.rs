@@ -15,6 +15,8 @@ use tokio::{
 const SOURCE: &str = concat!(
     include_str!("profile-runtime.mjs"),
     "\n",
+    include_str!("call-frame.mjs"),
+    "\n",
     include_str!("desktop-plugin.mjs"),
     "\n",
     include_str!("shared-transport.mjs"),

@@ -22,6 +22,8 @@ pub(crate) const PAYLOAD_CHUNK: usize = 512 * 1024;
 const NODE_SOURCE: &str = concat!(
     include_str!("scoped-tools.mjs"),
     "\n",
+    include_str!("call-frame.mjs"),
+    "\n",
     include_str!("executor.mjs"),
     "\n",
     include_str!("executor-protocol.mjs"),

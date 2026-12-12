@@ -14,8 +14,8 @@ if (require('@deepseek-ai/dsh/package.json').version !== dsh) throw Error('incor
 const credential = process.env.DSHR_MODEL_CREDENTIAL;
 delete process.env.DSHR_MODEL_CREDENTIAL;
 globalThis.console = new Console(process.stderr);
-const { Context } = await import(locked('cordis', cordis));
-const root = new Context();
+const abi = await import(locked('cordis', cordis));
+const root = callFrame().ctx;
 let route;
 let assemblerType;
 let accountRoute;

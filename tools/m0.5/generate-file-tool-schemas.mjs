@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const [installation, output] = process.argv.slice(2);
 assert.ok(installation && output, 'pass the locked DSH installation and the output file');
-const source = ['scoped-tools.mjs', 'executor.mjs', 'executor-protocol.mjs']
+const source = ['scoped-tools.mjs', 'call-frame.mjs', 'executor.mjs', 'executor-protocol.mjs']
   .map(name => readFileSync(new URL('../../crates/plugin-host/src/' + name, import.meta.url), 'utf8'))
   .join('\n');
 const adapter = readFileSync(new URL('../../crates/plugin-host/src/files.mjs', import.meta.url), 'utf8');

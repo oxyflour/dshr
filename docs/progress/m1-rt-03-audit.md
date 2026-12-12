@@ -150,3 +150,9 @@ RT-03 仍有约五组工作。统一 Core 注册与 JS 调用边界，替换全�
 边界测试遍历 desktop_shared.rs 实际拼接的脚本，禁止构造 Context、RegistryService 与完整 Loader。Rust 根据依赖顺序发布插件句柄，复用须匹配原绑定，原生导入和本地扩展不继承间接授权。JS 仍依赖锁定版内部的 Fiber 和事件结构。未验证任意第三方代码或动态注入延后出现的所有行为。
 
 RT-03 剩余约五组。通用 executor.mjs、model、persistence、session-query 等仍构造 JS Context，Team 等旧执行器另有会话服务。全局页面需要授权的配置和插件清单投影，会话侧栏仍依赖旧页面，任务表仍会交接，随后需删除旧 Host 和监督器并验证恢复。RT-04 单独验收。
+
+### 2026-12-12 后端调用上下文复用
+
+[M1-RT-03 证据](m1.md#m1-rt-03-通用执行器移除-js-根)。Windows Job 实测 installed_core_controls_restore_without_host，不设脚本时仅测试程序 38988、conhost 18252。使用隔离脚本模型执行标准回合、四个本地命令、变更 profile 后的第二回合和恢复时，测试程序 42964、conhost 35216、Node 41676 与先后启动的 35664、32548。三个进程命令行均含 dshr-node-executor.mjs，最多同时两个，监督器和官方 Host 均为零，全部退出。单独测附件暂存时为程序 34132、conhost 42212 和短时 DeepSeek Harness.exe 34936，后者退出过快未采集到完整参数。
+
+plugin-host 源码已无直接构造 JS Context 的调用。profile-boot.mjs 仍由 CLI 管理及 Headless 路径调用完整 boot，通用工具仍有 sessions、agents 服务和临时会话，尚不能证明整个应用只有一套 Cordis 与会话。原生侧栏替换仍需配置与插件清单的授权投影、全局和会话页面迁移、服务与任务表交接清理，以及删除监督器和官方 Host 并验证失败路径。RT-03 剩余约四至五组，RT-04 单独验收。

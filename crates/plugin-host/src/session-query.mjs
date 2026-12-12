@@ -27,9 +27,9 @@ function load(name) {
 }
 checkVersion('dsh');
 checkVersion('dsh-session-query');
-const { Context } = await load('cordis');
+const abi = await load('cordis');
 const { default: Sessions } = await load('dsh-session');
-const ctx = new Context();
+const ctx = callFrame().ctx;
 let active;
 let enabled = false;
 let result;

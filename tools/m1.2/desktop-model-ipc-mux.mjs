@@ -41,7 +41,7 @@ globalThis.fetch = async (input, init) => {
 };
 `.replace('FRAGMENTS', JSON.stringify(fragments));
 const parts = await Promise.all(
-  ['model-stream.mjs', 'model.mjs', 'executor-protocol.mjs', 'executor-mux.mjs'].map(file =>
+  ['model-stream.mjs', 'call-frame.mjs', 'model.mjs', 'executor-protocol.mjs', 'executor-mux.mjs'].map(file =>
     readFile(new URL('../../crates/plugin-host/src/' + file, import.meta.url), 'utf8')),
 );
 const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
