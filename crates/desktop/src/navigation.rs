@@ -121,7 +121,6 @@ impl Conversation {
                                 if let Some(selected) = selected {
                                     this.workspace = Ok(selected.clone());
                                 }
-                                this.load_blank_session_presets(cx);
                             }
                         }
                     }
@@ -362,6 +361,5 @@ impl Conversation {
         self.restore_continued_questions(history.continued_questions, cx);
         self.load_sidebar_titles(cx);
         self.restore_composer_text(cx);
-        self.load_blank_session_presets(cx);
     }
 }

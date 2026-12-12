@@ -41,8 +41,8 @@ mod windows {
     };
     use windows_sys::Win32::System::Threading::{
         CREATE_NO_WINDOW, CREATE_SUSPENDED, CreateProcessW, GetCurrentProcess, GetExitCodeProcess,
-        INFINITE, PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOW,
-        TerminateProcess, WaitForSingleObject,
+        PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOW, TerminateProcess,
+        WaitForSingleObject,
     };
 
     pub(super) fn measure() -> io::Result<u32> {
@@ -82,6 +82,34 @@ mod windows {
             )
         })?;
 
+        use windows_sys::Win32::System::{
+            IO::{CreateIoCompletionPort, GetQueuedCompletionStatus},
+            JobObjects::{
+                JOBOBJECT_ASSOCIATE_COMPLETION_PORT, JobObjectAssociateCompletionPortInformation,
+            },
+            SystemServices::JOB_OBJECT_MSG_NEW_PROCESS,
+            Threading::{
+                OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+            },
+        };
+        // SAFETY: request a private, initially unassociated port. Only this job
+        // posts packets. Its process IDs are values, never OVERLAPPED pointers.
+        let port = owned_handle(unsafe {
+            CreateIoCompletionPort(INVALID_HANDLE_VALUE, null_mut(), 0, 1)
+        })?;
+        let association = JOBOBJECT_ASSOCIATE_COMPLETION_PORT {
+            CompletionKey: null_mut(),
+            CompletionPort: port.as_raw_handle(),
+        };
+        // SAFETY: the association and both handles are valid for the call.
+        os_result(unsafe {
+            SetInformationJobObject(
+                job.as_raw_handle(),
+                JobObjectAssociateCompletionPortInformation,
+                (&raw const association).cast(),
+                size_of_val(&association) as u32,
+            )
+        })?;
         let stdin = duplicate_standard(STD_INPUT_HANDLE)?;
         let stdout = duplicate_standard(STD_OUTPUT_HANDLE)?;
         let stderr = duplicate_standard(STD_ERROR_HANDLE)?;
@@ -127,9 +155,52 @@ mod windows {
             return Err(io::Error::last_os_error());
         }
         drop(thread);
-        // SAFETY: This handle owns the launched process and is valid for wait and exit code.
-        if unsafe { WaitForSingleObject(process.as_raw_handle(), INFINITE) } != WAIT_OBJECT_0 {
-            return Err(io::Error::last_os_error());
+        let mut images = Vec::new();
+        loop {
+            let (mut event, mut key, mut pid) = (0, 0, null_mut());
+            // SAFETY: output arguments are live and the port is private to this job.
+            if unsafe {
+                GetQueuedCompletionStatus(port.as_raw_handle(), &mut event, &mut key, &mut pid, 25)
+            } == 0
+            {
+                // SAFETY: process is owned and has not been closed.
+                if unsafe { WaitForSingleObject(process.as_raw_handle(), 0) } == WAIT_OBJECT_0 {
+                    break;
+                }
+                continue;
+            }
+            if event == JOB_OBJECT_MSG_NEW_PROCESS {
+                let pid = pid as usize as u32;
+                // A short-lived process can exit before the query. Keep it in
+                // the evidence with a null image rather than dropping the PID.
+                let image = (|| {
+                    // SAFETY: query only the image name for this job notification.
+                    let handle = owned_handle(unsafe {
+                        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
+                    })
+                    .ok()?;
+                    let mut path = vec![0u16; 32768];
+                    let mut len = path.len() as u32;
+                    // SAFETY: len is the writable capacity in UTF-16 code units.
+                    os_result(unsafe {
+                        QueryFullProcessImageNameW(
+                            handle.as_raw_handle(),
+                            0,
+                            path.as_mut_ptr(),
+                            &mut len,
+                        )
+                    })
+                    .ok()?;
+                    let path = String::from_utf16_lossy(&path[..len as usize]);
+                    Some(
+                        std::path::Path::new(&path)
+                            .file_name()?
+                            .to_string_lossy()
+                            .into_owned(),
+                    )
+                })();
+                images.push(json!({"pid":pid,"image":image}));
+            }
         }
         let mut code = 0;
         // SAFETY: The kernel writes one exit code to the supplied, live u32.
@@ -173,6 +244,7 @@ mod windows {
             "DSHR_PROCESS_TREE {}",
             json!({
                 "processes": counters.BasicInfo.TotalProcesses,
+                "images": images,
                 "userCpuMs": counters.BasicInfo.TotalUserTime as f64 / 10_000.0,
                 "kernelCpuMs": counters.BasicInfo.TotalKernelTime as f64 / 10_000.0,
                 "peakCommitBytes": limits.PeakJobMemoryUsed,

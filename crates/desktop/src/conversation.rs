@@ -695,7 +695,7 @@ pub struct Conversation {
     composer: Entity<InputState>,
     composer_text: composer_references::ComposerText,
     react_input: react_input::ReactInput,
-    permission_command_pending: bool,
+    control_pending: bool,
     session_exporting: bool,
     statistics_panel: Option<(TurnScope, session_statistics::StatisticsPanel)>,
     workspace_open: workspace_open::WorkspaceOpen,
@@ -893,7 +893,7 @@ impl Conversation {
             composer,
             composer_text: Default::default(),
             react_input: react_input::ReactInput::new(cx),
-            permission_command_pending: false,
+            control_pending: false,
             session_exporting: false,
             statistics_panel: None,
             workspace_open: Default::default(),
@@ -1006,6 +1006,7 @@ impl Conversation {
 
     fn can_change_selection(&self) -> bool {
         !self.choosing_workspace
+            && !self.control_pending
             && !self.attachments.choosing
             && !self.loading
             && !self.closing
@@ -1080,7 +1081,6 @@ impl Conversation {
                 self.agent_preset = None;
                 self.agent_preset_locked = false;
                 self.refresh_preset_menu();
-                self.load_blank_session_presets(cx);
                 self.inherits_default_permission = true;
                 self.load_default_permission();
                 self.restore_composer_text(cx);
@@ -1131,6 +1131,7 @@ impl Conversation {
 
     fn send(&mut self, accelerated: bool, cx: &mut Context<Self>) {
         if self.closing
+            || self.control_pending
             || self.loading
             || self.choosing_workspace
             || self.attachments.choosing
@@ -1602,7 +1603,7 @@ impl Conversation {
             scripted_model: env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from),
             allowed_tools: allowed_tools(),
         };
-        let uses_script = request.scripted_model.is_some();
+        let needs_catalog = request.scripted_model.is_none() && request.desktop_image_runtime.is_some();
         let refresh_session = (
             request.data_dir.clone(),
             request.workspace.clone(),
@@ -1659,8 +1660,8 @@ impl Conversation {
                                 host,
                                 &worker_cancel,
                             )?;
-                        } else if !uses_script {
-                            crate::delegation_preferences::prepare_catalog(home, &worker_cancel)?;
+                        } else if needs_catalog && !crate::delegation_preferences::catalog_ready(home) {
+                            return Err(io::Error::other("当前工具目录不可用。请重试。"));
                         }
                     }
                     children.resolve_root_preset(

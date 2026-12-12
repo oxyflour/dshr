@@ -24,30 +24,44 @@ pub struct CompatRoute<'a> {
 
 pub struct DesktopCompatModels(ProfilePlan);
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 pub struct DesktopModelGroup {
     pub id: String,
     pub name: String,
     pub models: Vec<DesktopModelOption>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 pub struct DesktopModelOption {
     pub id: String,
     pub name: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<DesktopModelReasoning>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 pub struct DesktopModelReasoning {
     pub efforts: Vec<DesktopModelEffort>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, serde::Serialize)]
 pub struct DesktopModelEffort {
     pub id: String,
     pub name: String,
+}
+
+// Only skip provider discovery for a known signed-out store. Preserve the
+// provider's diagnostics for unreadable files and future credential formats.
+fn signed_out(home: &Path) -> bool {
+    let path = home.join(".credentials.yaml");
+    let source = match std::fs::read_to_string(&path) {
+        Ok(source) => source,
+        Err(error) => return error.kind() == io::ErrorKind::NotFound,
+    };
+    dshr_plugin_host::profile::parse_yaml_document(&path, &source).is_ok_and(|doc| {
+        doc["version"] == 1 && (doc["records"].is_null()
+            || doc["records"].as_object().is_some_and(|records| records.is_empty()))
+    })
 }
 
 impl DesktopCompatModels {
@@ -110,7 +124,14 @@ impl DesktopCompatModels {
                     && !has_expression(config)
             })
             .collect();
-        if account.is_none() && profiles.is_empty() {
+        // A default account adapter is installed even when signed out. With
+        // no grant store there is no provider to query. Keep custom credential
+        // paths and explicit PI providers on their original discovery path.
+        let no_grants = account.as_ref().is_some_and(|route| {
+            route.credentials.is_some_and(|config| config["path"].is_null())
+                && signed_out(home)
+        });
+        if (account.is_none() || no_grants) && profiles.is_empty() {
             return Ok(Vec::new());
         }
         let inherited: BTreeMap<_, _> = profiles

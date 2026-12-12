@@ -152,7 +152,6 @@ struct PtcSettings {
 #[derive(Default)]
 pub(super) struct PresetMenu {
     pub default_preset: Option<String>,
-    #[cfg(test)]
     pub options: Vec<(String, String)>,
     pub coding_tools: bool,
     pub ready: bool,
@@ -195,16 +194,52 @@ pub(super) struct PresetRuntime {
     pub ptc: Option<dshr_agent_core::InteractivePtc>,
 }
 
+// These rows are menu metadata only. Tool grants are resolved separately at
+// turn admission. Apply the same local patch layer as the rest of the UI.
+fn builtin_menu(home: &Path) -> io::Result<PresetMenu> {
+    use dshr_plugin_host::profile::{active_builtin_override, local_builtin_overrides};
+    const REGISTRY: (&str, &str) = ("agent-preset-registry", "@deepseek-ai/dsh-agent-preset-registry");
+    const TEAM: (&str, &str) = ("agent-team", "@deepseek-ai/dsh-agent-team");
+    const OPEN: (&str, &str) = ("open-in-app", "@deepseek-ai/dsh-host-open-in-app");
+    const PRESET: &str = "@deepseek-ai/dsh-agent-preset";
+    let path = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
+    let entries = local_builtin_overrides(&path, &[REGISTRY, TEAM, OPEN,
+        ("preset-standard", PRESET), ("preset-ptc", PRESET),
+        ("preset-minimal", PRESET), ("preset-cordis", PRESET)])?;
+    let active = |key| active_builtin_override(&entries, key);
+    let team = active(TEAM).map(|row| row["config"]["defaultEnabled"].as_bool().unwrap_or(false));
+    let mut menu = PresetMenu {
+        coding_tools: true, base_team: team, workspace_open: Some(active(OPEN).is_some()),
+        ..Default::default()
+    };
+    if let Some(registry) = active(REGISTRY) {
+        let preferred = registry["config"]["default"].as_str().unwrap_or("standard");
+        let mut rows = Vec::new();
+        for (index, id) in ["standard", "ptc", "minimal", "cordis"].into_iter().enumerate() {
+            let Some(row) = active_builtin_override(&entries, (&format!("preset-{id}"), PRESET)) else {continue;};
+            let config = &row["config"];
+            if config["id"].as_str().is_some_and(|current| current != id) {continue;}
+            let label = config["name"].as_str().map(str::to_owned).unwrap_or_else(|| preset_label(id));
+            rows.push((config["order"].as_i64().unwrap_or(index as i64 + 1), (id.to_owned(), label)));
+            if let Some(team) = team { menu.preset_teams.insert(id.into(),team); }
+        }
+        rows.sort_by_key(|(order,_)| *order);
+        menu.options = rows.into_iter().map(|(_,option)|option).collect();
+        menu.default_preset = menu.options.iter().find(|(id,_)|id==preferred)
+            .or_else(||menu.options.first()).map(|(id,_)|id.clone());
+    }
+    Ok(menu)
+}
+
 pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
     let Some(snapshot) = load_snapshot(home)? else {
-        return Ok(PresetMenu::default());
+        return builtin_menu(home);
     };
     let ready = snapshot.preset_order.is_some()
         && snapshot.goal_command.is_some()
         && snapshot.compact_catalog
         && snapshot.plan_catalog
         && snapshot.program_catalog;
-    #[cfg(test)]
     let options = snapshot
         .preset_order
         .into_iter()
@@ -227,7 +262,6 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
         preset_teams: snapshot.presets.iter().filter_map(|(id, row)| {
             Some((id.clone(), row.team.as_ref()?["defaultEnabled"].as_bool()?))
         }).collect(),
-        #[cfg(test)]
         options,
         coding_tools: snapshot.coding_tools,
         ready,
@@ -236,35 +270,6 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
         feedback_command: snapshot.feedback_command,
         workspace_open: snapshot.workspace_open,
     })
-}
-
-pub(super) fn prepare_catalog(
-    home: &Path,
-    cancellation: &dshr_agent_core::Cancellation,
-) -> io::Result<()> {
-    use crate::compatibility_host::{Host, HostEvent, PluginsPage, desktop_installation};
-    if catalog_ready(home) || desktop_installation().is_err() {
-        return Ok(());
-    }
-    cancellation.check()?;
-    let (probe, updates) = Host::start(
-        home.to_owned(),
-        None,
-        PluginsPage::Settings,
-        Default::default(),
-    )?;
-    let deadline = Instant::now() + Duration::from_secs(12);
-    while !catalog_ready(home) && !cancellation.is_cancelled() && Instant::now() < deadline {
-        match updates.try_recv() {
-            Ok(HostEvent::Closed(_)) | Err(async_channel::TryRecvError::Closed) => break,
-            _ => thread::sleep(Duration::from_millis(25)),
-        }
-    }
-    let finished = probe.completion();
-    drop(probe);
-    drop(updates);
-    let _ = finished.recv_blocking();
-    cancellation.check()
 }
 
 pub(super) fn wait_for_catalog(
@@ -277,10 +282,14 @@ pub(super) fn wait_for_catalog(
         cancellation.check()?;
         thread::sleep(Duration::from_millis(25));
     }
-    cancellation.check()
+    cancellation.check()?;
+    if !catalog_ready(home) {
+        return Err(io::Error::other("工具目录读取失败，无法确认当前可用的工具。"));
+    }
+    Ok(())
 }
 
-fn catalog_ready(home: &Path) -> bool {
+pub(super) fn catalog_ready(home: &Path) -> bool {
     load_snapshot(home).ok().flatten().is_some_and(|snapshot| {
         snapshot.preset_order.is_some()
             && snapshot.goal_tools.is_some()

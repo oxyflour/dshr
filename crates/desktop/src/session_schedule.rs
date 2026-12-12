@@ -55,6 +55,12 @@ impl Conversation {
         deletion: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) -> Option<Task<Option<Value>>> {
+        if deletion.is_none() && self.desktop_host.is_none()
+            && let Ok(home) = &self.data_home
+            && saved_schedule(home).is_ok_and(|tasks| tasks.is_empty())
+        {
+            return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
+        }
         let (mut ready, host_cancel) = self.desktop_host_connection(cx)?;
         Some(cx.background_executor().spawn(async move {
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;

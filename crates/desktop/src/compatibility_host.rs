@@ -1,8 +1,10 @@
-use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::fs;
+use std::io::{self, Write};
+#[cfg(test)]
+use std::{fs::{File, OpenOptions, TryLockError}, io::{BufRead, BufReader, Read}, process::Stdio};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command};
 use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -434,6 +436,7 @@ impl Host {
             .activity
             .send(TurnActivity::QuestionClosed(call_id.into()));
     }
+    #[cfg(test)]
     pub(super) fn start(
         home: PathBuf,
         session: Option<ActiveSession>,
@@ -613,6 +616,7 @@ pub(super) fn desktop_node(executable: PathBuf) -> Command {
     command
 }
 
+#[cfg(test)]
 fn run(
     home: &Path,
     session: Option<&ActiveSession>,
@@ -723,6 +727,7 @@ fn run(
     result
 }
 
+#[cfg(test)]
 fn prepare(
     scratch: &Path,
     host_home: &Path,
@@ -833,7 +838,17 @@ pub(super) fn prepare_bridge(bridge: &Path) -> io::Result<()> {
         bridge.join("schedule.mjs"),
         include_str!("../compat/schedule.mjs"),
     )?;
-    fs::write(bridge.join("mcp.mjs"), include_str!("../compat/mcp.mjs"))?;
+    fs::write(
+        bridge.join("desktop-mcp-dispatch.mjs"),
+        include_str!("../../plugin-host/src/desktop-mcp-dispatch.mjs"),
+    )?;
+    fs::write(
+        bridge.join("mcp.mjs"),
+        include_str!("../compat/mcp.mjs").replace(
+            "../../plugin-host/src/desktop-mcp-dispatch.mjs",
+            "./desktop-mcp-dispatch.mjs",
+        ),
+    )?;
     fs::write(
         bridge.join("workspace-changes.mjs"),
         include_str!("../compat/workspace-changes.mjs"),
@@ -879,6 +894,7 @@ pub(super) fn native_model_catalog(preferred: &SessionModel) -> Value {
     })
 }
 
+#[cfg(test)]
 fn lock_profile(home: &Path, shutdown: &Cancellation) -> io::Result<File> {
     fs::create_dir_all(home)?;
     let lease = OpenOptions::new()
@@ -2247,6 +2263,35 @@ mod tests {
     use dshr_session_log::{Encoding, SessionPersistence, V4SessionWriter};
     use std::net::{TcpListener, TcpStream};
 
+    fn prepare_catalog(
+        home: &Path,
+        cancellation: &dshr_agent_core::Cancellation,
+    ) -> io::Result<()> {
+        use crate::delegation_preferences::catalog_ready;
+        if catalog_ready(home) || desktop_installation().is_err() {
+            return Ok(());
+        }
+        cancellation.check()?;
+        let (probe, updates) = Host::start(
+            home.to_owned(),
+            None,
+            PluginsPage::Settings,
+            Default::default(),
+        )?;
+        let deadline = Instant::now() + Duration::from_secs(12);
+        while !catalog_ready(home) && !cancellation.is_cancelled() && Instant::now() < deadline {
+            match updates.try_recv() {
+                Ok(HostEvent::Closed(_)) | Err(async_channel::TryRecvError::Closed) => break,
+                _ => thread::sleep(Duration::from_millis(25)),
+            }
+        }
+        let finished = probe.completion();
+        drop(probe);
+        drop(updates);
+        let _ = finished.recv_blocking();
+        cancellation.check()
+    }
+
     struct FixtureHost {
         host: Host,
         updates: Receiver<HostEvent>,
@@ -2428,11 +2473,8 @@ mod tests {
         let store = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?;
         store.set_permission(&workspace, "selected", "workspace-write")?;
         let host = FixtureHost::start(&home, Some(ActiveSession { store, workspace: workspace.clone(), id: "selected".into() }))?;
-        crate::conversation::assert_native_input_menu_geometry(host.url.as_str(), &workspace)?;
-        let HostEvent::Permission(current) = wait_for_update(&host.updates)? else {
-            return Err(io::Error::other("expected queued permission selection"));
-        };
-        assert_eq!(current.current_value, "read-only");
+        crate::conversation::assert_native_input_menu_geometry(host.url.as_str(), &home, &workspace)?;
+        assert!(host.updates.try_recv().is_err(), "the menu must commit without Host RPC");
         host.close()?;
         let reopened = InteractiveSessions::open(&home.join("sessions"))?;
         assert_eq!(reopened.history(&workspace, "selected")?.permission.current_value, "read-only");
@@ -2709,7 +2751,7 @@ mod tests {
         ]"#,
         )?;
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(home, &cancellation)?;
+        prepare_catalog(home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "standard", false)?;
         store.set_permission(&workspace, id, "read-only")?;
@@ -2997,7 +3039,7 @@ mod tests {
         ]"#,
         )?;
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "standard", false)?;
         store.set_permission(&workspace, id, "workspace-write")?;
@@ -3142,7 +3184,7 @@ mod tests {
             ]))?,
         )?;
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "ptc", false)?;
         store.set_permission(&workspace, id, "workspace-write")?;
@@ -3315,7 +3357,7 @@ book.save("budget.xlsx")
         fixture.exercise_with_endpoint("provider-configure", None, Some(&endpoint))?;
         fixture.close()?;
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "standard", false)?;
         store.set_permission(&workspace, id, "read-only")?;
@@ -3529,7 +3571,7 @@ book.save("budget.xlsx")
         fixture.exercise_with_endpoint("provider-configure", None, Some(&endpoint))?;
         fixture.close()?;
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "ptc", false)?;
         store.set_permission(&workspace, id, "read-only")?;
@@ -3737,7 +3779,7 @@ throw Error('outside file should be rejected');
         let data = home.join("sessions");
         generate_office_fixture(&workspace)?;
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         for (id, preset) in [("owner", "standard"), ("other", "ptc")] {
             store.set_agent_preset(&workspace, id, preset, false)?;
@@ -5787,7 +5829,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             "---\nname: profile-facts\ndescription: DSHR profile skill fixture.\n---\n\nProfile-local instructions.\n",
         )?;
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_permission(&workspace, "standard", "read-only")?;
         store.set_permission(&workspace, "ptc", "read-only")?;
@@ -5948,7 +5990,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         let copy = home.join("official-desktop/dsh-runtimes/dsh-primary-runtime");
         assert!(!copy.exists());
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         let children = ChildTurns::default();
         let mut prepared_manifest = None;
@@ -6088,7 +6130,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
     #[test]
     #[ignore = "uses the locked official Desktop installation and loopback access"]
     fn installed_workspace_open_uses_the_official_app_catalog_and_launcher() -> io::Result<()> {
-        use crate::conversation::workspace_open::{applications, open_directory};
+        use crate::conversation::workspace_open::{applications, native_applications, open_directory};
 
         let fixture = private_ptc_fixture()?;
         let home = fixture.path().join("desktop");
@@ -6099,6 +6141,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             .build()?;
         let host = FixtureHost::start_page(&home, None, PluginsPage::Settings)?;
         let apps = runtime.block_on(applications(&host.url))?;
+        assert_eq!(native_applications(&home)?, apps);
         assert!(apps.iter().any(|id| id == "explorer"), "{apps:?}");
         assert_eq!(
             crate::delegation_preferences::menu(&home)?.workspace_open,
@@ -6136,6 +6179,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         fs::write(&overlay, "- id: open-in-app\n  disabled: true\n")?;
         let disabled = FixtureHost::start_page(&home, None, PluginsPage::Settings)?;
         assert!(runtime.block_on(applications(&disabled.url))?.is_empty());
+        assert!(native_applications(&home)?.is_empty());
         assert_eq!(
             crate::delegation_preferences::menu(&home)?.workspace_open,
             Some(false)
@@ -8262,7 +8306,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let settings = FixtureHost::start(&home, None)?;
         settings.exercise_with_endpoint("provider-configure", None, Some(&model))?;
         settings.close()?;
-        crate::delegation_preferences::prepare_catalog(&home, &Cancellation::default())?;
+        prepare_catalog(&home, &Cancellation::default())?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "standard", false)?;
         store.set_permission(&workspace, id, "read-only")?;
@@ -10080,7 +10124,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let settings = FixtureHost::start(&home, None)?;
         settings.exercise_with_endpoint("provider-configure", None, Some(&endpoint))?;
         settings.close()?;
-        crate::delegation_preferences::prepare_catalog(&home, &Cancellation::default())?;
+        prepare_catalog(&home, &Cancellation::default())?;
         let store = InteractiveSessions::open(&data)?;
         let children = ChildTurns::default();
         let run = |id: &str, cancellation: &Cancellation| {
@@ -10275,7 +10319,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             let settings = FixtureHost::start(&home, None)?;
             settings.exercise_with_endpoint(phase, None, Some(&model))?;
             settings.close()?;
-            crate::delegation_preferences::prepare_catalog(&home, &Cancellation::default())?;
+            prepare_catalog(&home, &Cancellation::default())?;
             let resolved = children
                 .resolve_preset(&home, &workspace, id, Some(preset), true)?
                 .web
@@ -10409,7 +10453,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             Some(&format!("{base}/desktop-settings")),
         )?;
         settings.close()?;
-        crate::delegation_preferences::prepare_catalog(&home, &Cancellation::default())?;
+        prepare_catalog(&home, &Cancellation::default())?;
         let catalog = fs::read_to_string(home.join(crate::delegation_preferences::FILE))?;
         assert!(!catalog.contains("synthetic-desktop-web-search-fixture"));
         let store = InteractiveSessions::open(&data)?;
@@ -11044,7 +11088,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let endpoint = format!("http://{}/desktop-settings", listener.local_addr()?);
         let cancellation = Cancellation::default();
-        crate::delegation_preferences::prepare_catalog(&home, &cancellation)?;
+        prepare_catalog(&home, &cancellation)?;
         let initial = crate::delegation_preferences::menu(&home)?;
         assert_eq!(initial.default_preset.as_deref(), Some("standard"));
         assert!(
@@ -14053,7 +14097,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             .append(true)
             .open(profile)?
             .write_all(&timed)?;
-        crate::delegation_preferences::prepare_catalog(&home, &Cancellation::default())?;
+        prepare_catalog(&home, &Cancellation::default())?;
         let catalog = home.join(crate::delegation_preferences::FILE);
         let snapshot: Value = serde_json::from_slice(&fs::read(&catalog)?)?;
         assert_eq!(

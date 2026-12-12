@@ -25,7 +25,7 @@ dshr-session-log = { path = "../session-log" }
 futures-lite = "=2.6.1"
 futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
 getrandom = "=0.3.4"
-image = { version = "=0.25.10", default-features = false }
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
 jiff = "=1.0.3"
 kurogane = "=0.0.6-beta.1"
 percent-encoding = "=2.3.2"
@@ -55,4 +55,5 @@ windows = { version = "=0.61.3", features = [
     "Win32_UI_Shell",
 ] }
 windows-core = "=0.61.2"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+winreg = "=0.56.0"
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Graphics_Gdi"] }

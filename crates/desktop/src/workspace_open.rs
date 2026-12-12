@@ -11,18 +11,33 @@ use gpui::{
     AnyElement, App, Context, Div, Image, ImageFormat, ImageSource, KeyBinding, MouseButton,
     SharedString, div, prelude::*,
 };
+#[cfg(test)]
 use reqwest::header;
+#[cfg(test)]
 use serde::Deserialize;
 use serde_json::json;
+#[cfg(test)]
 use url::Url;
 
-use super::{Conversation, TurnScope, session_export::authenticated_host};
+#[cfg(test)]
+use super::session_export::authenticated_host;
+use super::{Conversation, TurnScope};
+#[path = "workspace_apps.rs"]
+mod native;
+
+#[cfg(test)]
+pub(crate) fn native_applications(home: &Path) -> io::Result<Vec<String>> {
+    native::catalog(home)
+}
+
 use rok_ui::prelude::{Button, ContextMenu, DropdownMenu, IconName, Menu, MenuItem};
 
 gpui::actions!(dshr_open_in_app, [OpenWorkspaceInApp]);
 
 const PREFERENCE: &str = "open-in-app-choice.json";
+#[cfg(test)]
 const CATALOG: &str = "/open-in-app/apps";
+#[cfg(test)]
 const OPEN: &str = "/open-in-app/open";
 
 #[derive(Default)]
@@ -314,9 +329,6 @@ impl Conversation {
         }
         let Ok(home) = &self.data_home else { return };
         let home = home.clone();
-        let Some((mut ready, cancellation)) = self.workspace_application_host(cx) else {
-            return;
-        };
         let previous = self.workspace_open.directory_apps.clone();
         let current = self.workspace_open.preferred.clone();
         let directory = scope.0.clone();
@@ -334,37 +346,20 @@ impl Conversation {
         self.workspace_open.busy = true;
         cx.notify();
         let task = cx.background_executor().spawn(async move {
-            let url = ready.wait_for(Option::is_some).await
-                .map_err(|_| io::Error::other("无法启动原版应用打开服务。"))?
-                .as_ref().expect("ready plugin Host").url.clone();
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-            runtime.block_on(async {
-                tokio::select! {
-                    biased;
-                    () = cancellation.cancelled() => Err(io::Error::from(io::ErrorKind::Interrupted)),
-                    result = async {
-                        let (apps, choice, result) =
-                            directory_operation(&url, &directory, &home, previous, current, operation).await?;
-                        let icon_source = load_icons.then(|| (url.clone(), cancellation.clone()));
-                        Ok((apps, choice, result, icon_source))
-                    } => result,
-                }
-            })
+            directory_operation(&directory, &home, previous, current, operation)
         });
         cx.spawn(async move |view, cx| {
             let result = task.await;
             let _ = view.update(cx, |this, cx| {
                 this.workspace_open.busy = false;
-                let opened = matches!(&result, Ok((_, _, DirectoryResult::Opened(_), _)));
+                let opened = matches!(&result, Ok((_, _, DirectoryResult::Opened(_))));
                 if opened {
                     this.workspace_open.last_hosted_launch = hosted_app;
                 }
                 let message = match result {
-                    Ok((apps, choice, result, icon_source)) => {
-                        if let Some((url, cancellation)) = icon_source
-                            && !apps.is_empty()
-                        {
-                            this.load_workspace_app_icons(url, cancellation, apps.clone(), cx);
+                    Ok((apps, choice, result)) => {
+                        if load_icons && !apps.is_empty() {
+                            this.load_workspace_app_icons(apps.clone(), cx);
                         }
                         this.workspace_open.failed_catalog_scope = None;
                         this.workspace_open.directory_apps = Some(apps);
@@ -403,8 +398,6 @@ impl Conversation {
 
     fn load_workspace_app_icons(
         &mut self,
-        url: Url,
-        host_cancellation: Cancellation,
         apps: Vec<String>,
         cx: &mut Context<Self>,
     ) {
@@ -412,18 +405,7 @@ impl Conversation {
         self.workspace_open.icon_request = Some(request.clone());
         let cancelled = request.clone();
         let task = cx.background_executor().spawn(async move {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .ok()?;
-            runtime.block_on(async {
-                tokio::select! {
-                    biased;
-                    () = host_cancellation.cancelled() => None,
-                    () = cancelled.cancelled() => None,
-                    icons = application_icons(&url, &apps) => Some(icons),
-                }
-            })
+            Some(native::icons(&apps, &cancelled))
         });
         cx.spawn(async move |owner, cx| {
             let icons = task.await;
@@ -455,8 +437,7 @@ enum DirectoryResult {
     Failed(io::Error),
 }
 
-async fn directory_operation(
-    url: &Url,
+fn directory_operation(
     directory: &Path,
     home: &Path,
     previous: Option<Vec<String>>,
@@ -465,7 +446,7 @@ async fn directory_operation(
 ) -> io::Result<(Vec<String>, Option<String>, DirectoryResult)> {
     let mut apps = match previous {
         Some(apps) if !apps.is_empty() => apps,
-        _ => applications(url).await?,
+        _ => native::catalog(home)?,
     };
     let mut preference = preference.or_else(|| load_choice(home));
     let (pick, remember) = match operation {
@@ -481,14 +462,14 @@ async fn directory_operation(
         None => preferred_app(&apps, preference.as_deref()),
     };
     let result = match selected {
-        Some(id) => match open_directory(url, id, directory).await {
+        Some(id) => match native::open(home, id, directory) {
             Ok(()) => DirectoryResult::Opened(pick.filter(|_| remember).and_then(|id| {
                 let error = save_choice(home, &id).err().map(|error| error.to_string());
                 preference = Some(id);
                 error
             })),
             Err(error) => {
-                apps = applications(url).await.unwrap_or(apps);
+                apps = native::catalog(home).unwrap_or(apps);
                 DirectoryResult::Failed(error)
             }
         },
@@ -497,46 +478,13 @@ async fn directory_operation(
     Ok((apps, preference, result))
 }
 
-async fn application_icons(url: &Url, apps: &[String]) -> HashMap<String, Arc<Image>> {
-    let Ok((client, cookie)) = authenticated_host(url).await else {
-        return HashMap::new();
-    };
-    let mut icons = HashMap::new();
-    for app in apps {
-        let Ok(available) = client
-            .get(
-                url.join(&format!("/open-in-app/icon/{app}"))
-                    .expect("known app id"),
-            )
-            .header(header::ORIGIN, url.origin().ascii_serialization())
-            .header(header::COOKIE, &cookie)
-            .send()
-            .await
-        else {
-            continue;
-        };
-        if available.status().is_success()
-            && available
-                .content_length()
-                .is_none_or(|length| length <= 262_144)
-            && let Ok(bytes) = available.bytes().await
-            && bytes.len() <= 262_144
-            && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
-        {
-            icons.insert(
-                app.clone(),
-                Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec())),
-            );
-        }
-    }
-    icons
-}
-
+#[cfg(test)]
 #[derive(Deserialize)]
 struct AppCatalog {
     apps: Vec<String>,
 }
 
+#[cfg(test)]
 pub(crate) async fn applications(url: &Url) -> io::Result<Vec<String>> {
     let (client, cookie) = authenticated_host(url).await?;
     let response = client
@@ -562,6 +510,7 @@ pub(crate) async fn applications(url: &Url) -> io::Result<Vec<String>> {
         .collect())
 }
 
+#[cfg(test)]
 pub(crate) async fn open_directory(url: &Url, id: &str, path: &Path) -> io::Result<()> {
     let directory = path
         .to_str()
@@ -602,6 +551,7 @@ fn load_choice(home: &Path) -> Option<String> {
 }
 
 fn save_choice(home: &Path, id: &str) -> io::Result<()> {
+    fs::create_dir_all(home)?;
     let mut staged = tempfile::NamedTempFile::new_in(home)?;
     serde_json::to_writer(&mut staged, id)?;
     writeln!(staged)?;

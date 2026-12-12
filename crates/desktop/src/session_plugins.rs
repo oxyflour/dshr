@@ -361,13 +361,6 @@ impl Conversation {
         Some((plugins.ready.subscribe(), plugins.host.cancellation()))
     }
 
-    pub(super) fn workspace_application_host(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> Option<(watch::Receiver<Option<ReadyPluginHost>>, Cancellation)> {
-        self.selected_session_host(cx)
-    }
-
     pub(super) fn turn_tool_host(
         &mut self,
         cx: &mut Context<Self>,

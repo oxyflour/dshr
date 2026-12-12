@@ -16,6 +16,9 @@ use super::{
 };
 use crate::ui_preferences::ReferencePreferences;
 
+#[path = "input_core.rs"]
+mod input_core;
+
 #[path = "react_controls.rs"]
 mod react_controls;
 
@@ -89,6 +92,9 @@ struct Enter {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum Frame {
+    Connect,
+    Providers,
+    Control { id: u64, method: String, args: Value },
     Frame {
         revision: u64,
         open: bool,
@@ -218,12 +224,12 @@ impl ReactInput {
         self.projection = None;
     }
 
-    fn show(&self, height: f32, preferred: &SessionModel) {
+    fn show(&self, height: f32, preferred: &SessionModel, presets: Value) {
         if let Some(selection) = &self.selection {
             self.send(json!({
                 "kind": "show", "serial": self.serial, "session": selection.scope.1,
                 "dark": selection.dark,
-                "teamClient": selection.team_client,
+                "teamClient": selection.team_client, "presets": presets,
                 "catalog": crate::compatibility_host::native_model_catalog(preferred),
                 "height": height, "commands": selection.commands,
                 "skills": selection.skills,
@@ -350,7 +356,14 @@ impl Conversation {
 
     fn connect_react_input(&mut self, height: f32, cx: &mut Context<Self>) {
         self.start_react_input(cx);
-        self.react_input.show(height, &self.default_model);
+        let menu = &self.preset_menu;
+        let presets = menu.options.iter().map(|(id, name)| json!({
+            "id":id, "name":name, "isDefault":menu.default_preset.as_ref() == Some(id),
+        })).collect();
+        self.react_input.show(height, &self.default_model, Value::Array(presets));
+    }
+
+    fn connect_input_services(&mut self, cx: &mut Context<Self>) {
         let serial = self.react_input.serial;
         let Some((mut ready, cancel)) = self.selected_session_host(cx) else {
             self.react_input.send(json!({"kind":"connection","serial":serial,"url":null}));
@@ -391,6 +404,9 @@ impl Conversation {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
+        if self.loading && self.react_input.selection.is_none() {
+            return None;
+        }
         let input = self.composer.read(cx);
         let text = input.text().to_string();
         let references = self.ui_preferences.references;
@@ -583,11 +599,16 @@ impl Conversation {
     }
 
     fn react_input_frame(&mut self, envelope: Envelope, cx: &mut Context<Self>) {
-        let client = &mut self.react_input;
+        let client = &self.react_input;
         if client.serial != envelope.serial || client.selection.is_none() {
             return;
         }
+        if !client.is_current(self) { return; }
+        let client = &mut self.react_input;
         match envelope.frame {
+            Frame::Control { id, method, args } => self.input_control(id, &method, args, cx),
+            Frame::Providers => self.load_provider_models(cx),
+            Frame::Connect => self.connect_input_services(cx),
             Frame::Frame {
                 revision,
                 open,
@@ -878,7 +899,7 @@ fn selected_row(node: &Node) -> Option<(u32, usize)> {
 }
 
 #[cfg(test)]
-pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Path, workspace: &std::path::Path) -> std::io::Result<()> {
     use std::{cell::Cell, collections::HashMap, io, time::Duration};
 
     use gpui::{App, AppContext, Entity, Render, WindowOptions, prelude::*, px};
@@ -978,9 +999,15 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
             let mut selectors = Vec::new();
             let next = |serial, revision| {
                 let frames = &frames;
+                let send = &send;
                 async move {
                     loop {
                         let frame = frames.recv().await.map_err(io::Error::other)??;
+                        if frame["kind"] == "control" && frame["serial"] == serial {
+                            let value = input_core::fixture_commit(home, workspace, &frame)?;
+                            send(json!({"kind":"reply","serial":serial,"id":frame["id"],"result":{"ok":true,"value":value}}))?;
+                            continue;
+                        }
                         if frame["kind"] == "error" { return Err(io::Error::other(frame.to_string())); }
                         if frame["serial"] == serial && frame["revision"] == revision { return Ok(frame); }
                     }
@@ -997,7 +1024,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                     let frame = next(serial, 0).await?;
                     if !frame["model"].is_null() && !frame["permission"].is_null() { break frame; }
                 };
-                // Queue a real menu selection before compatibility services arrive.
+                // Commit a real menu selection before connecting slash and reference services.
                 if dark {
                     let trigger = sample("permission", dark, &local["permission"], true)?;
                     let id = trigger.rows[0];
@@ -1012,14 +1039,14 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
                         break;
                     }
                 }
-                send(json!({"kind":"connection","serial":serial,"url":url}))?;
                 if dark {
-                    last_frame = "permission commit after connection".into();
+                    last_frame = "permission commit without connection".into();
                     loop {
                         let frame = next(serial, 0).await?;
                         if portal(&frame["permission"]).is_none() && frame["permission"].to_string().contains("仅可查看") { break; }
                     }
                 }
+                send(json!({"kind":"connection","serial":serial,"url":url}))?;
                 for (revision, draft, name) in [(1, "/", "slash"), (2, "@", "reference")] {
                     send(json!({"kind":"track","serial":serial,"revision":revision,"draft":draft,"caret":1,"children":[]}))?;
                     last_frame = format!("{name}, dark={dark}");

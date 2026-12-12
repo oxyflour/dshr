@@ -6,6 +6,11 @@ export function embeddedInput(host) {
   let current;
   let sequence = 0;
   const pending = new Map();
+  const connect = view => {
+    if (view.connected || view.failed || view.connecting) return;
+    view.connecting = true;
+    dshrEmit(JSON.stringify({ kind: 'connect', serial: view.serial }));
+  };
   const client = createInputClient(host, async ({ signal }) => {
     const view = current;
     const enabled = new Set(['input-trigger', 'commands', 'skill', 'reference',
@@ -19,35 +24,52 @@ export function embeddedInput(host) {
         options: [{ value: 'read-only', name: 'Read Only' }, { value: 'workspace-write', name: 'Workspace Write' }],
         defaultOptions: [],
       } };
-      if (method === 'session/modelCatalog' && !view.connected) {
+      if (method === 'agentPresets/list') return { ok: true, value: { presets: view.presets ?? [] } };
+      if (method === 'session/modelCatalog') {
         return { ok: true, value: view.catalog };
       }
+      const core = (method === 'commands/execute' && /^\/permission(?:\s|$)/.test(args.line))
+        || ['session/selectModel', 'agentTeams/setEnabled', 'agentPresets/select'].includes(method);
       const id = ++sequence;
       return new Promise((resolve, reject) => {
         const finish = result => {
           pending.delete(id);
           scope.removeEventListener('abort', abort);
-          if (method === 'session/modelCatalog' && !result?.ok) resolve({ ok: true, value: view.catalog });
-          else resolve(result);
+          if (method === 'session/selectModel' && result?.ok && result.value.defaultSaved) view.catalog.default = result.value.selected;
+          resolve(result);
         };
         const abort = () => {
           pending.delete(id);
-          if (view.connected) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
+          if (!core && view.connected) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
           reject(scope.reason);
         };
         scope.addEventListener('abort', abort, { once: true });
         const send = () => {
+          if (core) return;
           if (view.connected) dshrEmit(JSON.stringify({ kind: 'service', serial: view.serial, id, method, args }));
           else if (view.failed) finish({ ok: false, error: { message: '当前会话服务不可用。' } });
         };
         pending.set(id, { finish, send });
-        send();
+        if (core) {
+          dshrEmit(JSON.stringify({ kind: 'control', serial: view.serial, id, method, args }));
+        } else {
+          // The command plugin prefetches when mounted. Resolve that request
+          // when a slash source is actually used, including keyboard invocation.
+          if (view.commandsRequested) connect(view);
+          else view.deferredCommands = true;
+          send();
+        }
       });
     } };
   });
   return { receive(message) {
     if (message.kind === 'show') current = message;
     if (message.kind === 'hide') current = undefined;
+    if (message.kind === 'catalog' && current?.serial === message.serial) {
+      current.catalog = message.catalog;
+      client.receive({ kind: 'modelsConnected', serial: message.serial });
+      return;
+    }
     if (message.kind === 'connection' || message.kind === 'reply') {
       if (!current || message.serial !== current.serial) return;
       if (message.kind === 'reply') return pending.get(message.id)?.finish(message.result);
@@ -55,8 +77,17 @@ export function embeddedInput(host) {
       current.connected = message.connected;
       current.failed = !message.connected;
       for (const request of pending.values()) request.send();
-      if (message.connected) client.receive({ kind: 'modelsConnected', serial: message.serial });
       return;
+    }
+    if (current && message.serial === current.serial && (message.kind === 'toggleCommands'
+        || (message.kind === 'track' && !message.frozen && /[/@]/.test(message.draft)))) {
+      current.commandsRequested = true;
+      if (current.deferredCommands) connect(current);
+    }
+    if (message.kind === 'seat' && current?.serial === message.serial && message.event === 'click'
+        && !current.queriedProviders && current.models && message.modelTrigger) {
+      current.queriedProviders = true;
+      dshrEmit(JSON.stringify({ kind: 'providers', serial: current.serial }));
     }
     client.receive(message);
   } };

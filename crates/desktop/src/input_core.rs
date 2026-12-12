@@ -1,0 +1,408 @@
+//! The menu and slash command share the same Core writer and permission transition.
+use std::{io, path::Path};
+
+use dshr_agent_core::{
+    DeepSeekModel, InteractiveSessions, SessionModel, SessionPermission,
+    compat_model::DesktopCompatModels,
+};
+use gpui::Context;
+use serde_json::{Value, json};
+
+use super::{Conversation, TurnScope};
+use crate::{
+    child_turns::ChildTurns, compatibility_host, delegation_preferences, model_preferences,
+    workspace_state::WorkspaceState,
+};
+
+enum Change {
+    Permission(String),
+    Model(SessionModel),
+    Team(bool),
+    Preset(String),
+}
+
+enum Applied {
+    Permission(SessionPermission),
+    Model(SessionModel, Option<String>),
+    Team(bool),
+    Preset(String),
+}
+
+fn invalid() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, "当前会话不支持此选择。")
+}
+
+impl Change {
+    fn parse(method: &str, args: &Value, session: &str) -> io::Result<Self> {
+        if method == "session/selectModel" && args["request"]["sessionId"] == session {
+            let mut model = args["request"].clone();
+            model
+                .as_object_mut()
+                .ok_or_else(invalid)?
+                .remove("sessionId");
+            return Ok(Self::Model(
+                serde_json::from_value::<SessionModel>(model)?.checked()?,
+            ));
+        }
+        if args["agentId"] != session {
+            return Err(invalid());
+        }
+        match method {
+            "commands/execute" if args["submittedAttachments"] == json!([]) => {
+                let preset = args["line"]
+                    .as_str()
+                    .and_then(|line| line.strip_prefix("/permission "))
+                    .ok_or_else(invalid)?;
+                Self::permission(preset)
+            }
+            "agentTeams/setEnabled" => {
+                Ok(Self::Team(args["enabled"].as_bool().ok_or_else(invalid)?))
+            }
+            "agentPresets/select" => Ok(Self::Preset(
+                args["agentPreset"].as_str().ok_or_else(invalid)?.into(),
+            )),
+            _ => Err(invalid()),
+        }
+    }
+
+    fn permission(preset: &str) -> io::Result<Self> {
+        match preset {
+            "read-only" | "workspace-write" => Ok(Self::Permission(preset.into())),
+            _ => Err(io::Error::other(
+                "请输入 /permission read-only 或 /permission workspace-write。",
+            )),
+        }
+    }
+
+    fn commit(
+        self,
+        home: &Path,
+        (workspace, id): &TurnScope,
+        children: &ChildTurns,
+    ) -> io::Result<(Applied, Value)> {
+        if WorkspaceState::load(home)?.flags(id).archived {
+            return Err(io::Error::other("归档会话不可修改。"));
+        }
+        let store = InteractiveSessions::open(&home.join("sessions"))?;
+        match self {
+            Self::Permission(preset) => {
+                store.save_draft(workspace, id)?;
+                let saved = store.execute_permission_command_before_mode_change(
+                    workspace,
+                    id,
+                    &preset,
+                    |session| children.close_session_shell(session),
+                )?;
+                let receipt = compatibility_host::permission_receipt(&saved);
+                Ok((
+                    Applied::Permission(saved.permission),
+                    json!({"kind":"success","text":format!("preset {preset}"),"receipt":receipt}),
+                ))
+            }
+            Self::Model(selected) => {
+                if selected.provider != DeepSeekModel::PROVIDER {
+                    let groups = providers(home)?;
+                    if !groups
+                        .iter()
+                        .filter(|g| g.id == selected.provider)
+                        .flat_map(|g| &g.models)
+                        .any(|m| {
+                            m.id == selected.model
+                                && selected.reasoning_effort.as_ref().is_none_or(|effort| {
+                                    m.reasoning
+                                        .as_ref()
+                                        .is_some_and(|r| r.efforts.iter().any(|e| &e.id == effort))
+                                })
+                        })
+                    {
+                        return Err(invalid());
+                    }
+                    DesktopCompatModels::load(&home.join("official-desktop"))?
+                        .route(&selected)?
+                        .ok_or_else(invalid)?;
+                }
+                store.save_draft(workspace, id)?;
+                let saved = store.select_existing_model_route(workspace, id, selected)?;
+                let error = model_preferences::remember(home, &saved.selected)
+                    .err()
+                    .map(|e| e.to_string());
+                let value = json!({"selected":saved.selected,"defaultSaved":error.is_none()});
+                Ok((Applied::Model(saved.selected, error), value))
+            }
+            Self::Team(enabled) => {
+                store.save_draft(workspace, id)?;
+                store.set_team_mode(workspace, id, enabled)?;
+                Ok((Applied::Team(enabled), json!(enabled)))
+            }
+            Self::Preset(preset) => {
+                if !delegation_preferences::menu(home)?
+                    .options
+                    .iter()
+                    .any(|(id, _)| id == &preset)
+                {
+                    return Err(invalid());
+                }
+                store.set_agent_preset(workspace, id, &preset, false)?;
+                Ok((Applied::Preset(preset.clone()), json!(preset)))
+            }
+        }
+    }
+}
+
+fn providers(home: &Path) -> io::Result<Vec<dshr_agent_core::compat_model::DesktopModelGroup>> {
+    let profile = home.join("official-desktop");
+    let models = DesktopCompatModels::load(&profile)?;
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(models.catalog(&compatibility_host::desktop_installation()?, &profile))
+}
+
+impl Conversation {
+    pub(super) fn load_provider_models(&self, cx: &mut Context<Self>) {
+        let Ok(home) = self.data_home.as_ref().cloned() else {
+            return;
+        };
+        let serial = self.react_input.serial;
+        let task = cx
+            .background_executor()
+            .spawn(async move { providers(&home) });
+        cx.spawn(async move |view, cx| {
+            let groups = task.await;
+            let _ = view.update(cx, |this, cx| {
+                if this.react_input.serial != serial || !this.react_input.is_current(this) {
+                    return;
+                }
+                let groups = match groups {
+                    Ok(groups) if groups.is_empty() => return,
+                    Ok(groups) => groups,
+                    Err(error) => {
+                        this.status = Some(error.to_string());
+                        cx.notify();
+                        return;
+                    }
+                };
+                let mut catalog = compatibility_host::native_model_catalog(&this.default_model);
+                for group in groups {
+                    catalog["routableProviders"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(json!(group.id));
+                    catalog["groups"].as_array_mut().unwrap().push(json!(group));
+                }
+                this.react_input
+                    .send(json!({"kind":"catalog","serial":serial,"catalog":catalog}));
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn input_control(
+        &mut self,
+        id: u64,
+        method: &str,
+        args: Value,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(selection) = &self.react_input.selection else {
+            return;
+        };
+        let change = Change::parse(method, &args, &selection.scope.1).and_then(|change| {
+            let projection = self.react_input.projection.as_ref().ok_or_else(invalid)?;
+            let allowed = match &change {
+                Change::Permission(_) => selection.permissions,
+                Change::Model(_) => selection.models,
+                Change::Team(_) => selection.team_client && projection.team_enabled.is_some(),
+                Change::Preset(_) => selection.agent_preset && projection.agent_preset_editable,
+            };
+            if projection.locked || !allowed {
+                Err(invalid())
+            } else {
+                Ok(change)
+            }
+        });
+        self.apply_control(change, Some(id), None, cx);
+    }
+
+    pub(in crate::conversation) fn commit_permission(
+        &mut self,
+        preset: &str,
+        prompt: &str,
+        cx: &mut Context<Self>,
+    ) {
+        self.apply_control(
+            Change::permission(preset),
+            None,
+            Some(prompt.to_owned()),
+            cx,
+        );
+    }
+
+    fn apply_control(
+        &mut self,
+        change: io::Result<Change>,
+        request: Option<u64>,
+        prompt: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let serial = self.react_input.serial;
+        let answer = move |this: &mut Self, result: io::Result<Value>| {
+            let result = match result {
+                Ok(value) => json!({"ok":true,"value":value}),
+                Err(error) => {
+                    this.status = Some(error.to_string());
+                    json!({"ok":false,"error":{"code":"session/control-failed","message":error.to_string()}})
+                }
+            };
+            if let Some(id) = request
+                && this.react_input.serial == serial
+            {
+                this.react_input
+                    .send(json!({"kind":"reply","serial":serial,"id":id,"result":result}));
+            }
+        };
+        let prepared = change.and_then(|change| {
+            if !self.can_navigate() || self.is_archived() {
+                return Err(io::Error::other("会话当前不可修改。"));
+            }
+            Ok((
+                change,
+                self.selected_scope().ok_or_else(invalid)?,
+                self.data_home
+                    .as_ref()
+                    .map_err(super::super::copy_io_error)?
+                    .clone(),
+            ))
+        });
+        let (change, scope, home) = match prepared {
+            Ok(ready) => ready,
+            Err(error) => {
+                answer(self, Err(error));
+                cx.notify();
+                return;
+            }
+        };
+        self.control_pending = true;
+        let children = self.child_turns.clone();
+        let journal = self.current_session_journal();
+        let target = scope.clone();
+        let task = cx.background_executor().spawn(async move {
+            let saved = change.commit(&home, &target, &children)?;
+            if let Some(journal) = journal {
+                journal.refresh();
+            }
+            Ok::<_, io::Error>(saved)
+        });
+        cx.spawn(async move |view, cx| {
+            let saved = task.await;
+            let _ = view.update(cx, |this, cx| {
+                this.control_pending = false;
+                cx.notify();
+                if !this.is_turn_scope(&scope) {
+                    return;
+                }
+                let result = saved.map(|(applied, value)| {
+                    match applied {
+                        Applied::Permission(permission) => {
+                            this.permission = Some(permission);
+                            this.inherits_default_permission = false;
+                            if prompt
+                                .as_ref()
+                                .is_some_and(|p| &this.composer_draft(cx).serialized() == p)
+                            {
+                                this.composer.update(cx, |input, cx| input.set_text("", cx));
+                            }
+                            this.status = None;
+                        }
+                        Applied::Model(model, error) => this.apply_model_choice(model, error),
+                        Applied::Team(enabled) => this.messages.set_team_enabled(enabled),
+                        Applied::Preset(preset) => {
+                            this.restore_agent_preset(Some(preset));
+                            this.refresh_sessions(false, cx);
+                        }
+                    }
+                    value
+                });
+                answer(this, result);
+            });
+        })
+        .detach();
+    }
+}
+
+#[cfg(test)]
+pub(super) fn fixture_commit(home: &Path, workspace: &Path, frame: &Value) -> io::Result<Value> {
+    let change = Change::parse(
+        frame["method"].as_str().unwrap(),
+        &frame["args"],
+        "selected",
+    )?;
+    Ok(change
+        .commit(
+            home,
+            &(workspace.to_owned(), "selected".into()),
+            &Default::default(),
+        )?
+        .1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_menu_validates_the_target_and_reopens_once() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let home = root.path();
+        let workspace = home.join("workspace");
+        std::fs::create_dir(&workspace)?;
+        let scope = (workspace.clone(), "selected".to_owned());
+        let children = ChildTurns::default();
+        let store = InteractiveSessions::open(&home.join("sessions"))?;
+        let permission = |id: &str, preset: &str| {
+            Change::parse(
+                "commands/execute",
+                &json!({"agentId":id,"line":format!("/permission {preset}"),"submittedAttachments":[]}),
+                "selected",
+            )
+        };
+        assert!(permission("other", "read-only").is_err());
+        assert!(permission("selected", "danger-full-access").is_err());
+        assert!(Change::parse("session/selectModel",&json!({"request":{"sessionId":"other","provider":DeepSeekModel::PROVIDER,"model":"deepseek-v4-pro"}}),"selected").is_err());
+        assert!(store.committed_log(&workspace, "selected").is_err());
+        permission("selected", "read-only")?.commit(home, &scope, &children)?;
+        let model = SessionModel::native(
+            "deepseek-v4-pro",
+            Some(dshr_agent_core::ReasoningEffort::High),
+        )?;
+        let mut request = json!(model);
+        request["sessionId"] = json!("selected");
+        let select = || {
+            Change::parse(
+                "session/selectModel",
+                &json!({"request":request}),
+                "selected",
+            )
+        };
+        select()?.commit(home, &scope, &children)?;
+        let seq = store.history(&workspace, "selected")?.through_seq;
+        select()?.commit(home, &scope, &children)?;
+        let reopened = InteractiveSessions::open(&home.join("sessions"))?;
+        let history = reopened.history(&workspace, "selected")?;
+        assert_eq!(history.through_seq, seq);
+        assert_eq!(history.permission.current_value, "read-only");
+        assert_eq!(history.model.as_ref(), Some(&model));
+        assert_eq!(model_preferences::load(home)?, model);
+        assert_eq!(
+            reopened
+                .committed_log(&workspace, "selected")?
+                .events()
+                .iter()
+                .filter(|event| event["type"] == "command/run")
+                .count(),
+            1
+        );
+        assert!(!home.join("compat-runtime").exists());
+        Ok(())
+    }
+}

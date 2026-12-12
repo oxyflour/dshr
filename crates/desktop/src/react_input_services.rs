@@ -53,12 +53,11 @@ impl Connection {
 fn allowed(method: &str, args: &Value, session: &str) -> bool {
     !session.is_empty()
         && match method {
-            "session/modelCatalog" | "agentPresets/list" => true,
-            "session/selectModel" | "skills/list" => args["request"]["sessionId"] == session,
+            "skills/list" => args["request"]["sessionId"] == session,
+            "commands/execute" => args["agentId"] == session && args["line"].as_str()
+                .and_then(|line| line.split_whitespace().next())
+                .is_some_and(|name|matches!(name,"/goal"|"/plan"|"/compact"|"/feedback")),
             "commands/list"
-            | "commands/execute"
-            | "agentTeams/setEnabled"
-            | "agentPresets/select"
             | "fileReferences/list"
             | "sessionReferenceResolver/candidates" => args["agentId"] == session,
             _ => false,
@@ -154,7 +153,10 @@ mod tests {
     #[test]
     fn embedded_ui_limits_service_scope() {
         assert!(allowed("commands/list", &json!({"agentId":"a"}), "a"));
-        assert!(!allowed("commands/execute", &json!({"agentId":"b"}), "a"));
+        for method in ["session/modelCatalog","session/selectModel","agentPresets/select","agentTeams/setEnabled","commands/execute"] {
+            assert!(!allowed(method, &json!({"agentId":"a","request":{"sessionId":"a"},"line":"/permission workspace-write"}), "a"));
+        }
+        assert!(!allowed("commands/execute", &json!({"agentId":"b","line":"/plan"}), "a"));
         assert!(!allowed(
             "session/selectModel",
             &json!({"request":{"sessionId":"b"}}),

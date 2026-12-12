@@ -1,12 +1,117 @@
 use std::io;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use dshr_agent_core::{Cancellation, DesktopMcp, ToolDefinition};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::compatibility_host::{Host, McpChannel, PluginsPage};
+use crate::compatibility_host::{McpChannel, desktop_installation};
+
+struct Request {
+    args: Value,
+    deadline: Instant,
+    signal: Cancellation,
+    result: std::sync::mpsc::Sender<io::Result<Value>>,
+}
+
+enum Backend {
+    Shared(McpChannel),
+    Plugin(tokio::sync::mpsc::UnboundedSender<Request>),
+}
+
+impl Backend {
+    fn open(home: &Path, root: &str) -> io::Result<Self> {
+        let (sender, mut requests) = tokio::sync::mpsc::unbounded_channel::<Request>();
+        let executable = desktop_installation()?;
+        let home = home.to_owned();
+        let root = root.to_owned();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        std::thread::Builder::new()
+            .name("dshr-mcp".into())
+            .spawn(move || runtime.block_on(async move {
+                let Some(first) = requests.recv().await else { return };
+                let open = dshr_plugin_host::DesktopMcpWorker::open(&executable, &home, &root);
+                let worker = tokio::select! {
+                    () = first.signal.cancelled() => return,
+                    result = tokio::time::timeout_at(first.deadline.into(), open) => {
+                        match result.unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into())) {
+                            Ok(worker) => worker,
+                            Err(error) => {
+                                let _ = first.result.send(Err(error));
+                                return;
+                            }
+                        }
+                    }
+                };
+                let mut next = Some(first);
+                while let Some(Request { args, deadline, signal, result }) = next {
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    let response = tokio::select! {
+                        biased;
+                        () = signal.cancelled() => Err(io::ErrorKind::Interrupted.into()),
+                        () = tokio::time::sleep_until(deadline.into()) => Err(io::ErrorKind::TimedOut.into()),
+                        response = worker.request(args, remaining), if !remaining.is_zero() => {
+                            response.and_then(|value| {
+                                if value.is_null() {
+                                    Err(io::Error::other("MCP 工具不可用"))
+                                } else {
+                                    Ok(value)
+                                }
+                            })
+                        }
+                    };
+                    let _ = result.send(response);
+                    next = requests.recv().await;
+                }
+                worker.close().await;
+            }))?;
+        Ok(Self::Plugin(sender))
+    }
+
+    fn includes_schedule(&self) -> bool {
+        matches!(self,Self::Shared(channel) if channel.includes_schedule())
+    }
+
+    fn request(
+        &self,
+        args: Value,
+        timeout: Option<Duration>,
+        signal: &Cancellation,
+    ) -> io::Result<Value> {
+        if let Self::Shared(channel) = self {
+            return channel.request(args, timeout, signal);
+        }
+        signal.check()?;
+        let Self::Plugin(sender) = self else {
+            unreachable!()
+        };
+        let (result, response) = std::sync::mpsc::channel();
+        let closed = || io::Error::new(io::ErrorKind::BrokenPipe, "MCP 插件已关闭");
+        let deadline = Instant::now() + timeout.unwrap_or(Duration::from_secs(3600));
+        sender
+            .send(Request {
+                args,
+                deadline,
+                signal: signal.clone(),
+                result,
+            })
+            .map_err(|_| closed())?;
+        loop {
+            signal.check()?;
+            if Instant::now() >= deadline {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            match response.recv_timeout(Duration::from_millis(35)) {
+                Ok(result) => return result,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(_) => return Err(closed()),
+            }
+        }
+    }
+}
 
 #[derive(Deserialize)]
 struct Catalog {
@@ -38,20 +143,9 @@ pub(super) fn desktop_mcp(
     id: &str,
     cancellation: &Cancellation,
 ) -> io::Result<Option<DesktopMcp>> {
-    let mut owned_host = None;
     let channel = match host.filter(|channel| !channel.is_closed()) {
-        Some(host) => host,
-        None if crate::delegation_preferences::mcp_available(home)? => {
-            let (host, events) = Host::start(
-                home.to_owned(),
-                None,
-                PluginsPage::Settings,
-                Default::default(),
-            )?;
-            let channel = host.mcp_channel();
-            owned_host = Some((host, events));
-            channel
-        }
+        Some(host) => Backend::Shared(host),
+        None if crate::delegation_preferences::mcp_available(home)? => Backend::open(home, id)?,
         None => return Ok(None),
     };
     let catalog: Catalog = serde_json::from_value(channel.request(
@@ -99,7 +193,6 @@ pub(super) fn desktop_mcp(
         catalog.instructions,
         preset.clone(),
         move |session, call, root_call_id, model, signal| {
-            let _keep_host_alive = &owned_host;
             if session.root != id || session.workspace != workspace {
                 return Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,

@@ -18,6 +18,8 @@ mod files;
 mod human_commands;
 mod instructions;
 mod mcp;
+mod desktop_mcp;
+pub use desktop_mcp::DesktopMcpWorker;
 mod model;
 mod persistence;
 pub mod profile;

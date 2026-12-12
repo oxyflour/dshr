@@ -704,9 +704,24 @@ impl Conversation {
         self.request_cordis(cx, true, |url| async move { hosted_projection_connection(&url).await })
     }
 
+    fn cordis_inventory_known_empty(&self) -> bool {
+        // A profile extension can register packages on activation, before
+        // the first run. Only the stock runner starts with an empty registry.
+        self.desktop_host.is_none() && self.data_home.as_ref().is_ok_and(|home| {
+            dshr_plugin_host::profile::ProfilePlan::desktop_builtins(
+                &home.join("official-desktop"), Vec::new(),
+            ).is_ok_and(|plan| plan.entries.iter().all(|entry| entry["disabled"] == true))
+        })
+    }
+
     pub(super) fn request_cordis_inventory(&mut self, session: String, cx: &mut Context<Self>)
         -> Option<Task<Option<Value>>>
     {
+        // The locked runner owns an in-memory registry. Reading it must not
+        // instantiate a runner (or a session) just to discover no active runs.
+        if self.cordis_inventory_known_empty() {
+            return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
+        }
         self.request_cordis(cx, false, |url| async move { hosted_cordis_inventory(&url, &session).await })
     }
 
@@ -719,6 +734,9 @@ impl Conversation {
     pub(super) fn request_cordis_panel(&mut self, command: CordisPanelCommand, cx: &mut Context<Self>)
         -> Option<Task<Option<Value>>>
     {
+        if matches!(command, CordisPanelCommand::Inventory) && self.cordis_inventory_known_empty() {
+            return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
+        }
         if matches!(command, CordisPanelCommand::RunClient { .. } | CordisPanelCommand::Approve { .. }
             | CordisPanelCommand::ResumeClient { .. })
         {

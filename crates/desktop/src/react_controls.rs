@@ -229,8 +229,11 @@ impl Conversation {
         if !client.is_current(self) {
             return;
         }
+        let model = event == "click" && client.controls.trees.model.as_ref()
+            .is_some_and(|tree| tree.find(|node| node.id == id).is_some());
         let mut message =
             json!({"kind": "seat", "serial": client.serial, "id": id, "event": event});
+        if model { message["modelTrigger"] = Value::Bool(true); }
         if let Some(fields) = fields.as_object() {
             message
                 .as_object_mut()
@@ -500,3 +503,7 @@ fn scroll_target(node: &Node, target: u32) -> Option<(u32, usize)> {
                 .flatten()
         })
 }
+
+#[cfg(test)]
+#[path = "input_window_tests.rs"]
+mod window_tests;

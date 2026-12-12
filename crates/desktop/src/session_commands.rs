@@ -13,7 +13,7 @@ use crate::{
 };
 
 use super::{
-    Conversation, Message, composer_attachments::NativeDraft, session_export::selected_command,
+    Conversation, Message, composer_attachments::NativeDraft,
 };
 
 pub(super) fn command_input<'a>(line: &'a str, name: &str, label: &str) -> Option<&'a str> {
@@ -31,71 +31,12 @@ impl Conversation {
         raw_input: &str,
         cx: &mut Context<Self>,
     ) {
-        if self.permission_command_pending {
-            return;
-        }
         if self.has_draft_attachments() {
             self.status = Some("/permission 不接受附件。".into());
             cx.notify();
             return;
         }
-        let preset = raw_input.trim();
-        if !matches!(preset, "read-only" | "workspace-write") {
-            self.status =
-                Some("请输入 /permission read-only 或 /permission workspace-write。".into());
-            cx.notify();
-            return;
-        }
-        let Some(scope) = self.selected_scope() else {
-            return;
-        };
-        let Some((mut ready, cancellation)) = self.selected_session_host(cx) else {
-            return;
-        };
-        let input = format!(" {preset}");
-        let id = scope.1.clone();
-        let prompt = prompt.to_owned();
-        self.permission_command_pending = true;
-        let task = cx.background_executor().spawn(async move {
-            let url = ready
-                .wait_for(Option::is_some)
-                .await
-                .map_err(|_| io::Error::other("无法连接原版权限命令。"))?
-                .as_ref()
-                .expect("ready session Host")
-                .url
-                .clone();
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()?;
-            runtime.block_on(async {
-                tokio::select! {
-                    biased;
-                    () = cancellation.cancelled() => Err(io::ErrorKind::Interrupted.into()),
-                    result = selected_command(&url, &id, "permission", &input, vec![]) => result,
-                }
-            })
-        });
-        cx.spawn(async move |view, cx| {
-            let result = task.await;
-            let _ = view.update(cx, |this, cx| {
-                this.permission_command_pending = false;
-                if this.is_turn_scope(&scope) {
-                    this.status = match result {
-                        Ok(value) if value["kind"] == "success" => {
-                            if this.composer_draft(cx).serialized() == prompt {
-                                this.composer.update(cx, |input, cx| input.set_text("", cx));
-                            }
-                            None
-                        }
-                        Ok(value) => value["text"].as_str().map(str::to_owned),
-                        Err(error) => Some(error.to_string()),
-                    };
-                }
-                cx.notify();
-            });
-        })
-        .detach();
+        self.commit_permission(raw_input.trim(), prompt, cx);
     }
 
     pub(super) fn send_compact_command(

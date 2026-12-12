@@ -7,19 +7,23 @@ import { test } from 'node:test';
 test('D-07 desktop process launch sites can only shrink', async () => {
   const src = new URL('../src/', import.meta.url);
   const legacy = new Map([
-    ['compatibility_host.rs', ['Command::new', 'desktop_node']],
+    ['compatibility_host.rs', ['Command::new']],
     ['sidebar_host.rs', ['desktop_node']],
-    ['delegation_preferences.rs', ['Host::start']],
-    ['mcp.rs', ['Host::start']],
     ['sidebar_webview.rs', ['SidebarHost::start']],
+    // Explicit directory open only. Discovery has no process launcher.
+    ['workspace_apps.rs', ['Command::new']],
     // Standalone comparison and session fixtures.
     ['react_host_parity.rs', ['Command::new']],
     ['session_cordis.rs', ['SidebarHost::start']],
   ]);
   for (const path of await readdir(src, { recursive: true })) {
     if (!path.endsWith('.rs')) continue;
-    const text = await readFile(new URL(path.replaceAll('\\', '/'), src), 'utf8');
-    const source = path === 'compatibility_host.rs' ? text.split(/^#\[cfg\(test\)\]\s*mod tests\b/m)[0] : text;
+    const text = (await readFile(new URL(path.replaceAll('\\', '/'), src), 'utf8')).replaceAll('\r\n', '\n');
+    const code = path === 'compatibility_host.rs' ? text.split(/^#\[cfg\(test\)\]\s*mod tests\b/m)[0] : text;
+    const source = path === 'compatibility_host.rs' ? code.replace(/^#\[cfg\(test\)\]\nfn (run|prepare)\([\s\S]*?^}$/gm, '') : code;
+    if (path === 'compatibility_host.rs') {
+      assert.doesNotMatch(source, /include_str!\(".*host\.mjs"\)|\.spawn\(\)\?;/);
+    }
     const budget = legacy.get(path) ?? [];
     for (const match of source.matchAll(/(?<!fn )\b(Command::new|desktop_node|open_legacy_process|(?:Sidebar)?Host::start|start_worker)\s*(?:::<[^>]+>)?\s*\(/g)) {
       const index = budget.indexOf(match[1]);
@@ -28,6 +32,10 @@ test('D-07 desktop process launch sites can only shrink', async () => {
     }
     assert.doesNotMatch(source, /dsh-desktop-host/, path);
     assert.doesNotMatch(source, /react-approval\.bundle\.cjs|react-worker\.mjs|dshr-react-client-/, path);
+    if (path === 'workspace_apps.rs') {
+      assert.doesNotMatch(source.split('pub(super) fn open(')[0], /Command::new|ShellExecuteW|\.spawn\(/);
+      assert.match(source, /pub\(super\) fn open\([\s\S]*?discover\(\)[\s\S]*?Command::new\(exe\)/);
+    }
     if (path === 'react_client.rs') {
       assert.match(source, /embedded::open\(match self/);
       for (const mode of ['Approval', 'Questions', 'Composer', 'Input', 'Workspace', 'Tools', 'Trajectory']) {
