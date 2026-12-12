@@ -18,7 +18,7 @@ use url::Url;
 
 use crate::{
     compatibility_host::{
-        HostFrame, McpChannel, McpCommand, PendingMcp, desktop_installation, desktop_node, prepare_bridge, stop_child,
+        HostFrame, desktop_installation, desktop_node, prepare_bridge, stop_child,
     },
     ui_preferences::UiPreferences,
     web_compat::host_url,
@@ -68,7 +68,6 @@ enum Frame {
 
 pub(crate) struct SidebarHost {
     pub(super) shared: SharedHost,
-    pub(super) mcp: McpChannel,
     pub(super) preset_changes: Receiver<()>,
     shutdown: Cancellation,
     pub(crate) finished: Receiver<()>,
@@ -172,12 +171,12 @@ struct Lane {
 impl SidebarHost {
     #[cfg(test)]
     pub(crate) fn comparison(home: &Path) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
-        SidebarHost::start(home, Default::default())
+        SidebarHost::start(home, Vec::new())
     }
 
     pub(crate) fn start(
         data_home: &Path,
-        owners: crate::mcp::Owners,
+        closing: Vec<Receiver<()>>,
     ) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
         let scratch = data_home.join("compat-runtime");
         fs::create_dir_all(&scratch)?;
@@ -193,7 +192,6 @@ impl SidebarHost {
         let (complete, finished) = async_channel::bounded(1);
         let shutdown = Cancellation::default();
         let stop = shutdown.clone();
-        let (commands, mcp) = async_channel::unbounded();
         let (changed, preset_changes) = async_channel::bounded(1);
         let shared = SharedHost {
             requests,
@@ -202,9 +200,9 @@ impl SidebarHost {
         thread::Builder::new()
             .name("dshr-sidebar-host".into())
             .spawn(move || {
-                let result = owners.enter_sidebar(&stop).and_then(|_exclusive| {
-                    run(&files, &data_home, pending, &send, &stop, mcp, changed)
-                });
+                // Serialise only legacy views. Core turns never wait on CEF.
+                let result = wait_for_close(&closing, &stop)
+                    .and_then(|()| run(&files, &data_home, pending, &send, &stop, changed));
                 if let Err(error) = result
                     && !stop.is_cancelled()
                 {
@@ -216,7 +214,6 @@ impl SidebarHost {
         Ok((
             Self {
                 shared,
-                mcp: McpChannel { commands, shutdown: shutdown.clone(), schedule: false },
                 preset_changes,
                 shutdown,
                 finished,
@@ -235,6 +232,27 @@ impl SidebarHost {
     }
 }
 
+fn wait_for_close(closing: &[Receiver<()>], stop: &Cancellation) -> io::Result<()> {
+    while closing.iter().any(|done| !done.is_closed()) {
+        stop.check()?;
+        thread::sleep(Duration::from_millis(20));
+    }
+    stop.check()
+}
+
+#[test]
+fn reopening_waits_for_all_previous_views_and_honours_cancellation() -> io::Result<()> {
+    let (first, one) = async_channel::bounded(1);
+    let (second, two) = async_channel::bounded(1);
+    let closing = [one, two];
+    drop(first);
+    let timeout = Cancellation::with_timeout(Duration::from_millis(10))?;
+    assert!(wait_for_close(&closing, &timeout).is_err());
+    drop(second);
+    assert!(wait_for_close(&closing, &timeout).is_err());
+    wait_for_close(&closing, &Cancellation::default())
+}
+
 impl Drop for SidebarHost {
     fn drop(&mut self) {
         self.stop();
@@ -248,10 +266,11 @@ fn prepare(home: &Path, data_home: &Path) -> io::Result<()> {
         .map_err(|()| io::Error::other("无法定位侧栏 Host 模块"))?;
     let quote = |string: &str| serde_json::to_string(string).map_err(io::Error::from);
     let desktop_home = data_home.join("official-desktop");
-    // The original schedule package and its Client are mounted by Core and GPUI.
-    // Never open their task table from the residual web profile.
+    // Core owns the task table and MCP fleet, including while this view is open.
+    // This overlay is private to the view. Never change the user's profile.
     let patch = format!(
         "- id: schedule\n  disabled: true\n- id: ui-schedule\n  disabled: true\n\
+         - id: mcp-manager\n  disabled: true\n- id: mcp-resources\n  disabled: true\n\
          - id: session-persistence-jsonl\n  disabled: true\n\
          - id: attachment-local\n  config:\n    dshHome: {}\n\
          - id: storage-json\n  config:\n    root: {}\n\
@@ -293,7 +312,6 @@ fn run(
     requests: mpsc::Receiver<Command>,
     events: &Sender<SidebarHostEvent>,
     shutdown: &Cancellation,
-    mcp: Receiver<McpCommand>,
     changed: Sender<()>,
 ) -> io::Result<()> {
     let home = files.path().join("dsh");
@@ -342,7 +360,6 @@ fn run(
         // A session id can be selected again before its previous lane finishes closing.
         // Only an acknowledgement for this attachment can release a pending selection.
         let mut active_lane: Option<String> = None;
-        let mut requests_in_flight = PendingMcp::default();
         while !shutdown.is_cancelled() {
             match frames.recv_timeout(Duration::from_millis(30)) {
                 Ok(frame) => {
@@ -411,16 +428,8 @@ fn run(
                             if matches!(kind, Some("schedule" | "scheduleActive" | "scheduleChanged")) {
                                 return Err(io::Error::other("旧侧栏尝试接管自动化任务"));
                             }
-                            if scope.is_none() && matches!(kind, Some("mcpResult" | "presetCatalogChanged")) {
-                                match serde_json::from_value(frame)? {
-                                    HostFrame::McpResult { id, part, more } if announced => {
-                                        requests_in_flight.receive(id, part, more);
-                                    }
-                                    HostFrame::PresetCatalogChanged => {
-                                        let _ = changed.try_send(());
-                                    }
-                                    _ => {}
-                                }
+                            if scope.is_none() && kind == Some("presetCatalogChanged") {
+                                let _ = changed.try_send(());
                                 continue;
                             }
                             let session = frame["sessionId"].as_str();
@@ -524,7 +533,6 @@ fn run(
                         &json!({"type":"dshr:compat-attach", "id":id, "config":config}),
                     )?;
                 }
-                requests_in_flight.poll(&mcp, &mut input)?;
                 let selected = active_lane.as_ref()
                     .and_then(|id| lanes.get(id))
                     .filter(|lane| lane.ready && !lane.cancellation.is_cancelled())

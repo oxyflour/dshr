@@ -44,6 +44,7 @@ use crate::{
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const FRAME_LIMIT: u64 = 1024 * 1024;
+#[cfg(test)]
 const MCP_RESPONSE_LIMIT: usize = 288 * 1024 * 1024;
 
 pub(super) struct Host {
@@ -70,6 +71,7 @@ struct HostEvents {
 pub(super) struct McpChannel {
     pub(super) commands: async_channel::Sender<McpCommand>,
     pub(super) shutdown: Cancellation,
+    #[cfg(test)]
     pub(super) schedule: bool,
 }
 
@@ -82,14 +84,17 @@ pub(super) enum McpCommand {
     Cancel(String),
 }
 
+#[cfg(test)]
 struct PendingMcpResponse {
     reply: mpsc::Sender<io::Result<Option<Value>>>,
     text: String,
 }
 
+#[cfg(test)]
 #[derive(Default)]
-pub(super) struct PendingMcp(HashMap<String, PendingMcpResponse>);
+struct PendingMcp(HashMap<String, PendingMcpResponse>);
 
+#[cfg(test)]
 impl PendingMcp {
     pub(super) fn poll(&mut self, commands: &Receiver<McpCommand>, stdin: &mut dyn Write) -> io::Result<()> {
         while let Ok(command) = commands.try_recv() {
@@ -145,6 +150,7 @@ impl McpChannel {
         self
     }
 
+    #[cfg(test)]
     pub(super) fn includes_schedule(&self) -> bool {
         self.schedule
     }
@@ -410,6 +416,7 @@ pub(super) enum HostFrame {
         enabled: bool,
     },
     PresetCatalogChanged,
+    #[cfg(test)]
     McpResult {
         id: String,
         part: String,
@@ -506,11 +513,11 @@ impl Host {
         page: PluginsPage,
         children: ChildTurns,
     ) -> io::Result<(Self, Receiver<HostEvent>)> {
-        let owners = children.mcp.clone();
+        let comparison = children.comparison_mcp.clone();
         let (host, updates) = Self::spawn(children, move |shutdown, events| {
             run(&home, session.as_ref(), Some(page), shutdown, events)
         })?;
-        owners.publish(Some(host.mcp_channel()));
+        *comparison.lock().unwrap() = Some(host.mcp_channel());
         Ok((host, updates))
     }
 
@@ -851,6 +858,17 @@ fn prepare(
     );
     fs::write(host_home.join("cordis.patch.yml"), overlay)?;
     prepare_bridge(&bridge)?;
+    fs::write(
+        bridge.join("desktop-mcp-dispatch.mjs"),
+        include_str!("../../plugin-host/src/desktop-mcp-dispatch.mjs"),
+    )?;
+    fs::write(
+        bridge.join("mcp.mjs"),
+        include_str!("../compat/mcp.mjs").replace(
+            "../../plugin-host/src/desktop-mcp-dispatch.mjs",
+            "./desktop-mcp-dispatch.mjs",
+        ),
+    )?;
     fs::write(bridge.join("comparison-catalog.mjs"), include_str!("../compat/comparison-catalog.mjs"))?;
     fs::write(
         bridge.join("desktop-delivery.mjs"),
@@ -870,8 +888,9 @@ fn prepare(
             include_str!("../compat/sidebar-preview.js")
         ),
     )?;
-    let supervisor = scratch.join("host.mjs");
-    fs::write(&supervisor, include_str!("../compat/host.mjs"))?;
+    fs::write(scratch.join("host.mjs"), include_str!("../compat/host.mjs"))?;
+    let supervisor = scratch.join("comparison-host.mjs");
+    fs::write(&supervisor, include_str!("../compat/comparison-host.mjs"))?;
     Ok((supervisor, snapshot))
 }
 
@@ -947,17 +966,6 @@ pub(super) fn prepare_bridge(bridge: &Path) -> io::Result<()> {
         include_str!("../compat/session-export.mjs"),
     )?;
     fs::write(bridge.join("jobs.mjs"), include_str!("../compat/jobs.mjs"))?;
-    fs::write(
-        bridge.join("desktop-mcp-dispatch.mjs"),
-        include_str!("../../plugin-host/src/desktop-mcp-dispatch.mjs"),
-    )?;
-    fs::write(
-        bridge.join("mcp.mjs"),
-        include_str!("../compat/mcp.mjs").replace(
-            "../../plugin-host/src/desktop-mcp-dispatch.mjs",
-            "./desktop-mcp-dispatch.mjs",
-        ),
-    )?;
     fs::write(
         bridge.join("workspace-changes.mjs"),
         include_str!("../compat/workspace-changes.mjs"),
@@ -4481,7 +4489,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         assert!(resolved.services.manager && resolved.services.schedule.is_some());
         let (send, requests) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
-        let manager = crate::mcp::turn(home, resolved.services, &Default::default(), Some(source), Some("standard"), &workspace, id, &cancel)?;
+        let manager = crate::mcp::turn(home, resolved.services, None, Some(source), Some("standard"), &workspace, id, &cancel)?;
         drop(resolved.lease);
         assert!(manager.is_some());
         assert!(requests.is_empty());

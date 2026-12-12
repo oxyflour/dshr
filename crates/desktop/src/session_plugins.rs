@@ -266,11 +266,9 @@ impl Conversation {
         if self.closing || self.embedded_sidebar.read(cx).connection().is_none() || self.plugins.is_some()
             || self.embedded_sidebar_tab.is_some()
             || self.embedded_plugin_page.is_some_and(|page| !matches!(page, PluginsPage::Schedules | PluginsPage::Manager))
-            || self.turn_completion.is_some() || !self.background_turns.is_empty()
         {
             return;
         }
-        self.child_turns.mcp.publish(None);
         self.closing_hosts.retain(|host| !host.is_closed());
         // Replace the entity and all subscriptions together. Late page events
         // from the closing CEF instance cannot reach a newly opened page.
@@ -503,7 +501,7 @@ impl Conversation {
         }
         let opened = (|| {
             let home = self.data_home.as_ref().map_err(copy_io_error)?.clone();
-            let binding = crate::sidebar_host::SidebarHost::start(&home, self.child_turns.mcp.clone())?;
+            let binding = crate::sidebar_host::SidebarHost::start(&home, self.closing_hosts.clone())?;
             Ok::<_, std::io::Error>((home, binding))
         })();
         let (home, binding) = match opened {
@@ -515,7 +513,6 @@ impl Conversation {
             }
         };
         let changes = binding.0.preset_changes.clone();
-        self.child_turns.mcp.publish(Some(binding.0.mcp.clone()));
         self.embedded_sidebar.update(cx, |view, cx| view.bind(binding, home, cx));
         cx.spawn(async move |view, cx| {
             while changes.recv().await.is_ok() {
@@ -761,7 +758,6 @@ impl Conversation {
         if let Some(service) = self.scheduler.take() {
             self.closing_hosts.push(service.finished.clone());
         }
-        self.child_turns.mcp.publish(None);
         if let Some(load) = self.preset_catalog_load.take() {
             self.closing_hosts.push(load.finished.clone());
         }

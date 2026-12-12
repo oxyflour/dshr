@@ -60,9 +60,14 @@ function fixtureImage() {
 }
 
 const trace = process.argv[2];
+const lifecycle = process.argv[3];
+if (lifecycle) appendFileSync(lifecycle, 'spawn ' + process.pid + '\n');
 let waiting;
 for await (const line of createInterface({ input: process.stdin })) {
   const request = JSON.parse(line);
+  if (lifecycle && ['server/discover', 'initialize', 'tools/call'].includes(request.method)) {
+    appendFileSync(lifecycle, request.method + ' ' + process.pid + '\n');
+  }
   if (trace && request.method === 'notifications/cancelled' && request.params.requestId === waiting) {
     appendFileSync(trace, 'cancelled\n');
     waiting = undefined;

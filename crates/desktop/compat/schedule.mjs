@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { mountSchedule } from '../../plugin-host/src/desktop-delivery.mjs';
 
 // Entry point for the independent upstream comparison only.
+import { mountMcp } from './mcp.mjs';
 import { mountDelegation } from './comparison-catalog.mjs';
 import { apply as mountBridge } from './permissions.mjs';
 export { inject } from './permissions.mjs';
@@ -12,6 +13,9 @@ export function apply(ctx, config) {
     config = { ...config, subagentCatalogs: JSON.parse(readFileSync(config.subagentCatalogsPath, 'utf8')) };
   }
   return mountBridge(ctx, config, undefined, (mutate, signal) => {
+    ctx.inject(['tools', 'sessions'], scope => {
+      scope.effect(() => mountMcp(scope, signal, config.sessionId || undefined), 'DSHR comparison MCP dispatch');
+    });
     if (config.delegationPath) {
       ctx.inject(['tools', 'profileContext'], scope => mountDelegation(scope, config.delegationPath));
     }

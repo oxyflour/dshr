@@ -1638,7 +1638,10 @@ impl Conversation {
                     registrations = Some(catalog.lease);
                     let mut resolved = children.bind_runtime(workspace, id, catalog.runtime);
                     resolved.mcp = crate::mcp::turn(
-                        home, catalog.services, &children.mcp, Some(source.clone()),
+                        home, catalog.services,
+                        #[cfg(test)]
+                        None,
+                        Some(source.clone()),
                         recorded.or(resolved.default_preset.as_deref()), workspace, id, &worker_cancel,
                     )?;
                     Ok(resolved)

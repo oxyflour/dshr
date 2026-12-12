@@ -5,7 +5,6 @@ import { mountAttachments } from './attachments.mjs';
 export { HistoryBatch } from './journal.mjs';
 import { mountJournal } from './journal.mjs';
 import { mountJobs } from './jobs.mjs';
-import { mountMcp } from './mcp.mjs';
 import { mountReferences } from './references.mjs';
 import { mountSessionExport } from './session-export.mjs';
 import { mountTerminal } from './terminal.mjs';
@@ -55,9 +54,6 @@ export function apply(ctx, config, history, comparison, projection) {
 
   comparison?.(mutate, pluginLifetime.signal);
   if (config.selectedWindow === true && !config.sessionOnly) {
-    ctx.inject(['tools', 'sessions'], scope => {
-      scope.effect(() => mountMcp(scope, pluginLifetime.signal, sessionId), 'DSHR private MCP dispatch');
-    });
     ctx.on('settings/document-updated', (namespace) => {
       if (['ui-theme', 'permission', 'ui-conversation', 'ui-chat'].includes(namespace) && process.connected) {
         process.send({ type: 'dshr:ui-settings-changed' }, () => {});

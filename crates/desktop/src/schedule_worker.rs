@@ -53,6 +53,7 @@ impl Scheduler {
                 channel: McpChannel {
                     commands,
                     shutdown,
+                    #[cfg(test)]
                     schedule: true,
                 },
                 finished,

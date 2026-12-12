@@ -325,3 +325,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 管理页跟随 Core 配置变更
 
 [M1-RT-03 回归](m1.md#m1-rt-03-管理页跟随 Core 配置变更)。Windows Job 跟踪 installed_plugin_manager_main_slot_without_host，测试进程 43852、conhost 43720、共享 Node 执行器 18284，包源查询期间 pnpm.mjs 24128，全部退出。配置卡在页面内撤销和恢复，未见旧 Host、监督进程、独立 React Worker。仅验证页面清单和配置卡变更，未验证执行中插件的热装卸。普通设置、会话侧栏仍可启动旧 Host。
+
+### 2026-12-13 活动页面的 MCP 归属
+
+[M1-RT-03 回归](m1.md#m1-rt-03-活动页面的 MCP 归属)。Windows Job 跟踪 installed_global_close_releases_mcp_before_next_turn，测试进程 24016。两次打开普通设置各启动一组旧监督程序与完整 Host，40028 和 17088 退出后才启动 40140 和 7632。调度及共享服务执行器 35768，三次脚本回合另有执行器 42472、44868、37468，本地 runner.js 3 次，git 6 次，conhost 10 次。独立 React Worker 为零。仅打开页面未启动测试 MCP。每回合锁定客户端先启动一次 server/discover，测试服务拒绝后退出，再启动一次完成 initialize 和 tools/call，共 6 次，三个回合均从已提交日志验证 42。全部进程退出。开发二进制未检出旧 MCP 请求、取消、结果和调度活动消息，仍包含 dsh-desktop-host。普通设置、会话侧栏仍依赖旧 Host，未验证第三方自定义服务对旧页面的依赖。

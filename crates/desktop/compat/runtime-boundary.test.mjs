@@ -92,10 +92,27 @@ test('D-07 opening a browser page or selecting a session cannot launch a supervi
   if (sessions.includes('SidebarHost::start')) {
     assert.ok(start >= 0 && end > start);
     assert.doesNotMatch(sessions.slice(0, start) + sessions.slice(end), /SidebarHost::start/);
-    assert.match(sessions.slice(start, end), /SidebarHost::start\(&home, self\.child_turns\.mcp\.clone\(\)\)/);
+    assert.match(sessions.slice(start, end), /SidebarHost::start\(&home, self\.closing_hosts\.clone\(\)\)/);
     assert.doesNotMatch(sessions.slice(start, end), /self\.scheduler|previous_scheduler|Host::attach/);
     assert.doesNotMatch(view, /had_session|global_only/);
     assert.doesNotMatch(await read('sidebar_host'), /let mut global\b/);
+  }
+});
+
+test('D-07 opening a page never lends an MCP fleet to Core', async () => {
+  const read = name => readFile(new URL('../src/' + name + '.rs', import.meta.url), 'utf8');
+  const sidebar = await read('sidebar_host');
+  assert.doesNotMatch(sidebar + await read('session_plugins'), /PendingMcp|mcpResult|\.mcp\.publish|enter_sidebar/);
+  for (const id of ['mcp-manager', 'mcp-resources']) {
+    assert(sidebar.includes('- id: ' + id + '\\n  disabled: true'));
+  }
+  const backend = await read('mcp');
+  assert.doesNotMatch(backend, /Owner::Attached|Backend::Shared|enter_sidebar/);
+  assert.match(backend, /#\[cfg\(test\)\]\s+Comparison\(McpChannel\)/);
+  assert.match(backend, /DesktopMcp::open\(dshr_agent_core::plugin_runtime\(\)/);
+  for (const file of ['permissions.mjs', 'host.mjs']) {
+    assert.doesNotMatch(await readFile(new URL(file, import.meta.url), 'utf8'),
+      /mountMcp|mcp\.mjs|dshr:mcp-|COMPAT_MCP|dshr:schedule-/);
   }
 });
 

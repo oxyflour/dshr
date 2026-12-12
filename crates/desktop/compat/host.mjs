@@ -13,7 +13,7 @@ function writeFrame(message, dshrScope) {
   process.stdout.write(JSON.stringify(dshrScope === undefined ? message : { ...message, dshrScope }) + '\n');
 }
 
-async function boot() {
+async function boot(comparison) {
   const resources = join(dirname(process.execPath), 'resources');
   const archive = join(resources, 'app.asar');
   const runtime = join(archive, 'dsh');
@@ -51,7 +51,7 @@ async function boot() {
       DSHR_COMPAT_FEEDBACK_MODULE: pathToFileURL(resolve('@deepseek-ai/dsh-command-feedback')).href,
       DSHR_COMPAT_FILE_REFERENCE_SEARCH_MODULE: pathToFileURL(resolve('@deepseek-ai/dsh-file-reference-local/search')).href,
       DSHR_COMPAT_SESSION_PERSISTENCE_MODULE: pathToFileURL(resolve('@deepseek-ai/dsh-session-persistence')).href,
-      DSHR_COMPAT_MCP_PIPELINE_MODULE: pathToFileURL(resolve('@deepseek-ai/dsh-tools/pipeline')).href },
+      ...comparison?.environment(resolve) },
     execPath: process.execPath,
     execArgv: ['--expose-internals'],
     silent: true,
@@ -78,7 +78,7 @@ async function boot() {
         'dshr:message-feedback-result', 'dshr:reference-candidates-result',
         'dshr:turn-activity', 'dshr:approval', 'dshr:approval-closed',
         'dshr:workspace-flags', 'dshr:subagent-open', 'dshr:goal-activation', 'dshr:plan-review', 'dshr:plan-review-closed',
-        'dshr:question', 'dshr:question-closed', 'dshr:job-result', 'dshr:mcp-request', 'dshr:mcp-cancel',
+        'dshr:question', 'dshr:question-closed', 'dshr:job-result', ...comparison?.replies ?? [],
         'dshr:sidebar-activate', 'dshr:compat-attach', 'dshr:compat-detach'].includes(reply.type)
         && !stopping && host.connected) {
         host.send(reply, (error) => { if (error) stop(); });
@@ -90,6 +90,7 @@ async function boot() {
   host.on('message', (message) => {
     if (stopping) return;
     const send = frame => writeFrame(frame, message.dshrScope);
+    if (comparison?.forward(message, send)) return;
     if (message.type === 'ready') send({ type: 'ready', url: message.url });
     else if (message.type === 'dshr:sidebar-online') send({ type: 'sidebarOnline' });
     else if (message.type === 'dshr:sidebar-activated') {
@@ -140,7 +141,6 @@ async function boot() {
     } else if (message.type === 'dshr:turn') {
       const { operation, id, sessionId, submitted, placement, item, action, approvalId, decision } = message;
       if (operation === 'prompt') send({ type: 'prompt', id, sessionId, submitted, placement });
-      if (operation === 'schedule') send({ type: 'schedule', id, sessionId: message.targetSessionId, request: message.request });
       if (operation === 'goal') send({ type: 'goal', id, sessionId, action });
       if (operation === 'goalCommand') send({ type: 'goalCommand', id, sessionId, command: message.command });
       if (operation === 'planCommand') send({ type: 'planCommand', id, sessionId, command: message.command });
@@ -159,12 +159,6 @@ async function boot() {
       if (operation === 'workspaceAction') {
         send({ type: 'workspaceAction', id, sessionId, action, stopActivity: message.stopActivity });
       }
-    } else if (message.type === 'dshr:schedule-active') {
-      send({ type: 'scheduleActive', active: message.active });
-    } else if (message.type === 'dshr:schedule-changed') {
-      send({ type: 'scheduleChanged' });
-    } else if (message.type === 'dshr:mcp-result') {
-      send({ type: 'mcpResult', id: message.id, part: message.part, more: message.more });
     } else if (message.type === 'dshr:ui-settings-changed') {
       send({ type: 'uiSettingsChanged' });
     } else if (message.type === 'fatal') {
@@ -185,7 +179,11 @@ async function boot() {
   });
 }
 
-boot().catch((error) => {
-  writeFrame({ type: 'fatal', message: String(error.message).slice(0, 512) });
-  process.exitCode = 1;
-});
+export function run(comparison) {
+  boot(comparison).catch((error) => {
+    writeFrame({ type: 'fatal', message: String(error.message).slice(0, 512) });
+    process.exitCode = 1;
+  });
+}
+
+if (import.meta.main) run();
