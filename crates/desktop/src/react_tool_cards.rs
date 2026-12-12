@@ -1755,10 +1755,10 @@ impl Conversation {
                 return;
             }
         }
-        let Some((mut ready, host_cancellation)) = self.selected_session_host(cx) else {
-            send(&self.react_tool_cards, 503, None);
-            return;
-        };
+        let local = self.data_home.as_ref().ok()
+            .filter(|home| crate::stock_turn::eligible(home,self.command_preset()))
+            .cloned();
+        let connection = if local.is_some() { None } else { self.selected_session_host(cx) };
         let cancel = Cancellation::default();
         if let Some(old) = self.react_tool_cards.presented_requests.insert(request, cancel.clone()) {
             old.cancel();
@@ -1767,6 +1767,10 @@ impl Conversation {
         let task = cx.background_executor().spawn(async move {
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
             runtime.block_on(async move {
+                if let Some(home) = local {
+                    return action.local(&home, &scope, &work).await.ok();
+                }
+                let (mut ready,host_cancellation)=connection?;
                 tokio::select! {
                     biased;
                     () = work.cancelled() => None,
@@ -2163,6 +2167,17 @@ impl Conversation {
         &mut self, session: String, file: FilePreview, absolute: Option<PathBuf>, cancel: Cancellation,
         action: FileRequest, cx: &mut Context<Self>,
     ) -> Option<Task<Option<FileReply>>> {
+        use super::react_file_menu::workspace_read;
+        let (workspace, selected) = self.selected_scope()?;
+        if session != selected || self.closing { return None; }
+        if let Ok(home) = self.data_home.as_ref().cloned()
+            && workspace_read::target(&workspace, &file.path).is_some()
+            && crate::stock_turn::eligible(&home,self.command_preset())
+        {
+            return Some(cx.background_executor().spawn(async move {
+                workspace_read::execute(action,&home,&workspace,&file.path,absolute.as_deref(),&cancel).ok()
+            }));
+        }
         self.run_selected_host_request(cancel, |url| async move {
             action.execute(&url, &session, &file, absolute.as_deref()).await.ok()
         }, cx)
@@ -2196,6 +2211,17 @@ impl Conversation {
     fn request_skill_catalog(&mut self, session: String, serial: u64, request: u64, cx: &mut Context<Self>) {
         let worker = self.react_tool_cards.worker.clone();
         let work = self.ui_preferences.skill_client.then(|| {
+            let (workspace,id) = self.selected_scope()?;
+            if id != session || self.closing {return None;}
+            if let Ok(home)=self.data_home.as_ref() && crate::stock_turn::eligible(home,self.command_preset()) {
+                let skills=crate::stock_turn::input_skills(home,self.command_preset(),self.agent_preset_locked).ok()?;
+                let current=self.working_directory.clone();
+                return Some(cx.background_executor().spawn(async move {
+                    let runtime=tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+                    let rows=runtime.block_on(crate::stock_turn::list_skills(skills,&workspace,current.as_deref(),&session)).ok()?;
+                    Some(json!({"ok":true,"value":{"skills":rows}}))
+                }));
+            }
             self.run_selected_host_request(Cancellation::default(), |host| async move {
                 const METHOD: &str = "skills/list";
                 let (client, cookie) = authenticated_host(&host).await.ok()?;

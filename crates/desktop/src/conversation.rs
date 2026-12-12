@@ -158,6 +158,8 @@ mod react_questions;
 #[path = "react_presented_files.rs"]
 mod react_presented_files;
 #[cfg(test)]
+pub(crate) use react_presented_files::assert_presented_actions;
+#[cfg(test)]
 pub(super) use react_presented_files::assert_workspace_review_host;
 #[path = "react_tool_cards.rs"]
 mod react_tool_cards;

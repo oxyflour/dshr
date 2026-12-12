@@ -18,6 +18,8 @@ use super::{
     react_host::PopupAnchor, session_export::authenticated_host,
 };
 use crate::file_preview::FilePreview;
+#[path = "workspace_read.rs"]
+pub(super) mod workspace_read;
 
 pub(super) const SEAT: &str = "transcript-file-menu";
 
@@ -174,11 +176,9 @@ impl FileRequest {
         if (read || page) && absolute.is_none() {
             return Err(io::Error::other("文件尚未验证"));
         }
-        let clipboard = matches!(self, Self::ReadClipboardImage);
-        let preview = matches!(self, Self::ReadPreviewImage);
         let (client, cookie) = authenticated_host(host).await?;
         let origin = host.origin().ascii_serialization();
-        let (method, args) = match self {
+        let (method, args) = match &self {
             Self::Stat => (
                 "workspaceFiles/stat",
                 json!({"workspaceFileScopeId":session, "path":file.path}),
@@ -195,7 +195,7 @@ impl FileRequest {
             Self::Open { path, application } => {
                 let mut request = json!({"path":path});
                 if let Some(app) = application {
-                    request["application"] = app.into();
+                    request["application"] = json!(app);
                 }
                 ("session/openWorkspacePath", json!({"request":request}))
             }
@@ -232,25 +232,8 @@ impl FileRequest {
             .map(str::to_owned);
         let bytes = response.bytes().await.map_err(io::Error::other)?;
         if read && let (Some(boundary), Some(path)) = (boundary, absolute) {
-            let (mut result, bytes) = read_attachment(&bytes, &boundary, path)?;
-            return if clipboard {
-                clipboard_png(bytes.to_vec()).map(FileReply::ClipboardImage)
-            } else if preview {
-                use base64::{Engine, engine::general_purpose::STANDARD};
-                let image = markdown_images::decode_image(bytes).ok();
-                result["value"]["data"] = STANDARD.encode(bytes).into();
-                if let Some(image) = &image {
-                    let decoded = image.size(0);
-                    let (width, height) = ImageReader::new(Cursor::new(bytes)).with_guessed_format()
-                        .ok().and_then(|reader| reader.into_dimensions().ok())
-                        .unwrap_or((decoded.width.0 as u32, decoded.height.0 as u32));
-                    result["value"]["width"] = width.into();
-                    result["value"]["height"] = height.into();
-                }
-                Ok(FileReply::PreviewImage { result, image: image.map(|image| (image, Arc::from(bytes))) })
-            } else {
-                Ok(FileReply::Bytes(bytes.to_vec()))
-            };
+            let (result, bytes) = read_attachment(&bytes, &boundary, path)?;
+            return file_bytes(&self,result,bytes.to_vec());
         }
         let mut payload: Value = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
         if (page || checked_stat) && payload["result"]["ok"] == true
@@ -260,6 +243,27 @@ impl FileRequest {
         }
         Ok(FileReply::Result(payload["result"].take()))
     }
+}
+
+fn file_bytes(action:&FileRequest, mut result: Value, bytes:Vec<u8>) -> io::Result<FileReply> {
+    if matches!(action,FileRequest::ReadClipboardImage) {
+        return clipboard_png(bytes).map(FileReply::ClipboardImage);
+    }
+    if matches!(action,FileRequest::ReadPreviewImage) {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let image = markdown_images::decode_image(&bytes).ok();
+        result["value"]["data"] = STANDARD.encode(&bytes).into();
+        if let Some(image) = &image {
+            let decoded = image.size(0);
+            let (width, height) = ImageReader::new(Cursor::new(&bytes)).with_guessed_format()
+                .ok().and_then(|reader| reader.into_dimensions().ok())
+                .unwrap_or((decoded.width.0 as u32, decoded.height.0 as u32));
+            result["value"]["width"] = width.into();
+            result["value"]["height"] = height.into();
+        }
+        return Ok(FileReply::PreviewImage { result, image: image.map(|image| (image, Arc::from(bytes))) });
+    }
+    Ok(FileReply::Bytes(bytes))
 }
 
 pub(super) fn clipboard_png(bytes: Vec<u8>) -> io::Result<Vec<u8>> {
@@ -455,6 +459,16 @@ pub(crate) fn assert_file_menu_transfer(
         panic!("read did not return file bytes");
     };
     assert_eq!(bytes, expected);
+    let root = destination.join("workspace");
+    let cancel=Cancellation::default();
+    for (action, checked, expected) in [(FileRequest::Stat,None,&stat),(FileRequest::ReadPage{offset:2},Some(absolute),&page)] {
+        let FileReply::Result(actual) = workspace_read::read(action,&root,source,checked,&cancel)? else { panic!("missing file result"); };
+        assert_eq!(&actual,expected);
+    }
+    let FileReply::Bytes(local) = workspace_read::read(FileRequest::Read,&root,source,Some(absolute),&cancel)? else { panic!("missing file bytes"); };
+    assert_eq!(local,bytes);
+    assert!(workspace_read::read(FileRequest::Read,&root,source,Some(&root),&cancel).is_err());
+    assert!(workspace_read::read(FileRequest::Stat,&root,"../private.txt",None,&cancel).is_err());
     let requested = destination.join("copy with spaces.txt");
     assert_eq!(save(requested.clone(), &bytes, false)?, requested);
     assert_eq!(std::fs::read(&requested)?, bytes);

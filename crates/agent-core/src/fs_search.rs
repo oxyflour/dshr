@@ -15,6 +15,7 @@ mod spill;
 pub(crate) use mutation::Selection as FileMutations;
 pub use mutation::{FileDiffLine, chat_file_diff};
 use observation::FileObservations;
+pub use observation::desktop_file_version;
 pub(crate) use paths::unprefixed;
 pub(crate) use read::encode_hex;
 pub(crate) use spill::SpillStore;

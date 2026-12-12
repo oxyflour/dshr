@@ -71,17 +71,7 @@ impl ReferenceScope {
             crate::stock_turn::commands(preset, self.locked)?
         } else {
             let skills = crate::stock_turn::input_skills(&self.home, preset, self.locked)?;
-            let root = self.workspace.canonicalize()?;
-            let cwd = self
-                .current
-                .as_deref()
-                .filter(|path| {
-                    path.is_absolute()
-                        && path.is_dir()
-                        && path.canonicalize().is_ok_and(|dir| dir.starts_with(&root))
-                })
-                .unwrap_or(&self.workspace);
-            json!({"skills":skills.list_for_input(session, cwd).await?})
+            json!({"skills":crate::stock_turn::list_skills(skills,&self.workspace,self.current.as_deref(),session).await?})
         };
         Ok(Some(json!({"ok":true,"value":value})))
     }

@@ -2869,6 +2869,7 @@ mod tests {
         let coordinates =
             json!({"workspace":workspace,"seq":delivery["seq"],"path":path}).to_string();
         fixture.exercise_with_endpoint("present-deliverables", Some(id), Some(&coordinates))?;
+        crate::conversation::assert_presented_actions(&fixture.url, home, (workspace.clone(), id.into()), delivery["seq"].as_u64().unwrap())?;
         crate::conversation::assert_file_menu_transfer(
             &fixture.url, id, path, b"first report line\nsecond report line\n", home,
         )?;
@@ -3154,7 +3155,7 @@ mod tests {
         fixture.close()?;
         let reopened = FixtureHost::start(&home, Some(selected()))?;
         reopened.exercise_with_endpoint("workspace-review", Some(id), Some(&coordinates(true)))?;
-        crate::conversation::assert_workspace_review_host(&reopened.url, id, review["seq"].as_u64().unwrap())?;
+        crate::conversation::assert_workspace_review_host(&reopened.url, &home, &workspace, id, review["seq"].as_u64().unwrap())?;
         reopened.close()
     }
 

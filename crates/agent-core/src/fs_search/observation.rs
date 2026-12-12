@@ -95,3 +95,20 @@ impl FileVersion {
         })
     }
 }
+
+// Match the locked Windows dsh-fs-local version string on the same open
+// handle as the content. Node reports a DWORD volume and a 64-bit file ID.
+pub fn desktop_file_version(file: &File) -> io::Result<String> {
+    let data = FileVersion::read(file)?;
+    let (volume, identity) = data.identity;
+    let ino = u64::from_le_bytes(identity[..8].try_into().unwrap());
+    let nanos = |ticks: i64| (i128::from(ticks) - 116_444_736_000_000_000) * 100;
+    Ok(format!(
+        "{}:{}:{}:{}:{}",
+        volume as u32,
+        ino,
+        data.length,
+        nanos(data.last_write),
+        nanos(data.last_change)
+    ))
+}

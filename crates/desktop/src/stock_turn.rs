@@ -45,6 +45,23 @@ pub(super) fn input_skills(
     })
 }
 
+pub(super) async fn list_skills(
+    skills: dshr_agent_core::DesktopSkills,
+    workspace: &Path,
+    current: Option<&Path>,
+    session: &str,
+) -> io::Result<Value> {
+    let root = workspace.canonicalize()?;
+    let cwd = current
+        .filter(|path| {
+            path.is_absolute()
+                && path.is_dir()
+                && path.canonicalize().is_ok_and(|dir| dir.starts_with(&root))
+        })
+        .unwrap_or(workspace);
+    skills.list_for_input(session, cwd).await
+}
+
 fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,

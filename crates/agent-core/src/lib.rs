@@ -16,7 +16,7 @@ mod deepseek;
 pub mod diagnostics;
 mod file_attachments;
 mod fs_search;
-pub use fs_search::{FileDiffLine, chat_file_diff};
+pub use fs_search::{FileDiffLine, chat_file_diff, desktop_file_version};
 mod continuation;
 mod goals;
 mod headless;

@@ -67,7 +67,7 @@ test('feedback and export use Core logs without bootstrapping a session Host', a
     const source = await readFile(new URL('../src/' + name + '.rs', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /selected_session_host|desktop_host_connection|Host::attach/, name);
   }
-  for (const name of ['desktop-plugin', 'desktop-export', 'desktop-mcp', 'desktop-reference']) {
+  for (const name of ['desktop-plugin', 'desktop-export', 'desktop-mcp', 'desktop-reference', 'desktop-applications']) {
     const source = await readFile(new URL('../../plugin-host/src/' + name + '.mjs', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /dsh-desktop-host|sessionController|resolveAgent|child_process/, name);
   }
