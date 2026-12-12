@@ -1,7 +1,6 @@
 use crate::compatibility_host::{ActiveSession, desktop_installation, reference_candidates};
 use dshr_agent_core::InteractiveSessions;
 use dshr_plugin_host::{DesktopFileSearch, profile::ProfilePlan};
-use reqwest::{Client, header};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::{collections::HashMap, io, rc::Rc};
@@ -9,9 +8,7 @@ use tokio::{
     sync::OnceCell,
     task::{AbortHandle, JoinSet},
 };
-use url::Url;
-
-use crate::{conversation::session_export::authenticated_host, web_compat::host_url};
+use crate::input_catalog::Commands;
 
 #[derive(serde::Deserialize, Clone)]
 struct ReferenceScope {
@@ -62,18 +59,18 @@ impl ReferenceScope {
         ))
     }
 
-    async fn catalog(self, method: &str, session: &str) -> io::Result<Option<Value>> {
+    async fn catalog(self, method: &str, session: &str) -> io::Result<Value> {
         let preset = self.preset.as_deref();
         let value = if method == "commands/list" {
-            if !crate::stock_turn::eligible(&self.home, preset) {
-                return Ok(None);
+            match Commands::local(&self.home, preset, self.locked)? {
+                Some(catalog) => catalog.list,
+                None => Commands::project(&self.home, preset, self.locked).await?.list,
             }
-            crate::stock_turn::commands(preset, self.locked)?
         } else {
             json!({"skills":crate::input_catalog::skills(&self.home, preset, self.locked,
                 &self.workspace,self.current.as_deref(),session).await?})
         };
-        Ok(Some(json!({"ok":true,"value":value})))
+        Ok(json!({"ok":true,"value":value}))
     }
 
     async fn open_files(&self) -> io::Result<DesktopFileSearch> {
@@ -95,6 +92,7 @@ impl ReferenceScope {
         })
         .await??;
         DesktopFileSearch::open(
+            dshr_agent_core::plugin_runtime(),
             &executable,
             &self.home.join("official-desktop"),
             &directory,
@@ -131,60 +129,10 @@ impl ReferenceScope {
     }
 }
 
-// Transitional adapter for services still owned by the compatibility Host.
-// The embedded JS context never sees the bootstrap URL or session cookie.
-struct Connection {
-    url: Url,
-    authentication: OnceCell<(Client, header::HeaderValue)>,
-}
-
-impl Connection {
-    async fn call(&self, method: &str, args: Value) -> io::Result<Value> {
-        let (client, cookie) = self
-            .authentication
-            .get_or_try_init(|| authenticated_host(&self.url))
-            .await?;
-        let body =
-            json!({"type":"client-request","method":method,"rpcId":method,"payload":{"args":args}});
-        let data = client
-            .post(
-                self.url
-                    .join(&format!("/api/{method}"))
-                    .map_err(io::Error::other)?,
-            )
-            .header(header::COOKIE, cookie)
-            .header(header::ORIGIN, self.url.origin().ascii_serialization())
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(body.to_string())
-            .send()
-            .await
-            .map_err(io::Error::other)?
-            .error_for_status()
-            .map_err(io::Error::other)?
-            .bytes()
-            .await
-            .map_err(io::Error::other)?;
-        let mut reply: Value = serde_json::from_slice(&data)?;
-        if !reply["result"]["ok"].is_boolean() {
-            return Err(io::Error::other("invalid service response"));
-        }
-        Ok(reply["result"].take())
-    }
-}
-
 fn allowed(method: &str, args: &Value, session: &str) -> bool {
     !session.is_empty()
         && match method {
             "skills/list" => args["request"]["sessionId"] == session,
-            "commands/execute" => {
-                args["agentId"] == session
-                    && args["line"]
-                        .as_str()
-                        .and_then(|line| line.split_whitespace().next())
-                        .is_some_and(|name| {
-                            matches!(name, "/goal" | "/plan" | "/compact" | "/feedback")
-                        })
-            }
             "commands/list" | "fileReferences/list" | "sessionReferenceResolver/candidates" => {
                 args["agentId"] == session
             }
@@ -196,7 +144,6 @@ fn allowed(method: &str, args: &Value, session: &str) -> bool {
 pub(super) struct Services {
     serial: u64,
     session: String,
-    connection: Option<Rc<Connection>>,
     references: Option<ReferenceScope>,
     menu_open: bool,
     files: Rc<OnceCell<DesktopFileSearch>>,
@@ -209,7 +156,7 @@ impl Services {
         let scope = message
             .as_object_mut()
             .and_then(|row| row.remove("referenceScope"));
-        let url = message
+        message
             .as_object_mut()
             .and_then(|object| object.remove("url"));
         match message["kind"].as_str() {
@@ -234,20 +181,8 @@ impl Services {
                 }
                 return;
             }
-            Some("connection") if message["serial"] == self.serial => {}
-            _ => return,
+            _ => {}
         }
-        self.connection = url
-            .as_ref()
-            .and_then(Value::as_str)
-            .and_then(host_url)
-            .map(|url| {
-                Rc::new(Connection {
-                    url,
-                    authentication: OnceCell::new(),
-                })
-            });
-        message["connected"] = json!(self.connection.is_some());
     }
 
     fn release_files(&mut self) {
@@ -288,34 +223,17 @@ impl Services {
         let args = frame["args"].take();
         let permitted = allowed(&method, &args, &self.session);
         let session = self.session.clone();
-        let connection = self.connection.clone();
         let references = self.references.clone();
         let files = self.files.clone();
         let serial = self.serial;
         let handle = self.jobs.spawn_local(async move {
-            let result = if !permitted {
-                None
-            } else if method == "skills/list" || (connection.is_none() && method == "commands/list") {
-                match references {
-                    Some(scope) => match scope.catalog(&method, &session).await {
-                        Ok(Some(result)) => Some(result),
-                        Ok(None) => return json!({"kind":"catalogFallback","id":id,"serial":serial}),
-                        Err(error) => Some(json!({"ok":false,"error":{"code":"gateway/service-unavailable","message":error.to_string()}})),
-                    },
-                    None if method == "commands/list" => return json!({"kind":"catalogFallback","id":id,"serial":serial}),
-                    None => None,
-                }
-            } else if matches!(method.as_str(),"fileReferences/list"|"sessionReferenceResolver/candidates") {
-                match references {
-                    Some(scope) => scope.candidates(&method,session,args,files).await.ok(),
-                    None => None,
-                }
-            } else {
-                match connection {
-                    Some(conn) => conn.call(&method,args).await.ok(),
-                    None => None,
-                }
-            }.unwrap_or_else(|| json!({"ok":false,"error":{"code":"gateway/service-unavailable","message":"当前会话服务不可用。"}}));
+            let result = match references.filter(|_| permitted) {
+                Some(scope) if matches!(method.as_str(), "skills/list" | "commands/list") =>
+                    scope.catalog(&method, &session).await,
+                Some(scope) => scope.candidates(&method,session,args,files).await,
+                None => Err(io::ErrorKind::PermissionDenied.into()),
+            }.unwrap_or_else(|error| json!({"ok":false,"error":{"code":"gateway/service-unavailable",
+                "message":error.to_string()}}));
             json!({"kind":"reply","id":id,"serial":serial,"result":result})
         });
         self.active.insert(id, handle);
@@ -368,7 +286,8 @@ mod tests {
     }
 
     #[test]
-    fn custom_catalog_fallback_is_scoped_to_the_current_request() -> io::Result<()> {
+    #[ignore = "requires the locked Windows desktop"]
+    fn installed_custom_catalog_is_scoped_to_the_current_request() -> io::Result<()> {
         let root = tempfile::tempdir()?;
         let profile = root.path().join("official-desktop/profiles/desktop");
         std::fs::create_dir_all(&profile)?;
@@ -391,7 +310,7 @@ mod tests {
                 if id == 1 {
                     assert_eq!(reply["result"]["ok"], false);
                 } else {
-                    assert_eq!(reply["kind"], "catalogFallback");
+                    assert_eq!(reply["kind"], "reply"); assert_eq!(reply["result"]["value"], crate::stock_turn::commands(Some("standard"), false)?);
                 }
             }
             Ok(())
@@ -399,8 +318,20 @@ mod tests {
     }
 
     #[test]
+    fn expired_catalog_request_cannot_reach_a_new_session() -> io::Result<()> {
+        let mut services = Services::default();
+        services.prepare(&mut json!({"kind":"show", "serial":2, "session":"new"}));
+        assert!(services.dispatch(json!({"kind":"service", "serial":1, "id":7,
+            "method":"commands/list", "args":{"agentId":"old"}}))?.is_none());
+        assert!(services.active.is_empty());
+        assert!(services.jobs.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn embedded_ui_limits_service_scope() {
         assert!(allowed("commands/list", &json!({"agentId":"a"}), "a"));
+        assert!(!allowed("commands/list", &json!({"agentId":"stale"}), "a"));
         for method in [
             "session/modelCatalog",
             "session/selectModel",
@@ -430,7 +361,7 @@ mod tests {
             json!({"kind":"show","serial":1,"session":"a","url":"https://example.com"});
         services.prepare(&mut message);
         assert!(message.get("url").is_none());
-        assert_eq!(message["connected"], false);
+        assert!(message.get("connected").is_none());
         assert!(!allowed(
             "sessionReferenceResolver/candidates",
             &json!({"agentId":"b"}),
@@ -439,6 +370,6 @@ mod tests {
         let mut late = json!({"kind":"connection","serial":0,"url":"http://127.0.0.1:1234/"});
         services.prepare(&mut late);
         assert!(late.get("url").is_none());
-        assert!(services.connection.is_none());
+        assert_eq!(services.serial, 1);
     }
 }

@@ -63,6 +63,7 @@ pub(crate) fn export(
         .enable_all()
         .build()?
         .block_on(dshr_plugin_host::export_desktop_session(
+            dshr_agent_core::plugin_runtime(),
             &crate::compatibility_host::desktop_installation()?,
             home,
             logs,

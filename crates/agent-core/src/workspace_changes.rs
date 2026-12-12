@@ -55,6 +55,7 @@ impl<'a> WorkspaceCapture<'a> {
         self.worker = self
             .runtime
             .block_on(OriginalWorkspaceRecorder::start(
+                crate::plugin_runtime(),
                 &self.settings.executable,
                 &self.settings.home,
                 json!({"workspace":session.workspace(),"session":session.id(),

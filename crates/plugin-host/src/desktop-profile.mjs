@@ -63,27 +63,29 @@ async function inspectEntries() {
 
 // Metadata only. Keep executable expressions inert and expose only the package
 // identities selected by Core. Scoped registrations override global defaults.
-async function projectProfile({ preset, locked: pinned, packages }) {
+async function projectProfile({ preset, locked: pinned, packages, global = [], isolated = [] }) {
   const entries = await inspectEntries();
   const registry = entries.find(row => row.id === 'agent-preset-registry' &&
     row.name === '@deepseek-ai/dsh-agent-preset-registry' && !row.disabled);
   const selected = preset ?? (pinned ? undefined : registry?.config?.default);
   const rows = new Map();
-  function collect(entries, inherited = false) {
+  function collect(entries, scoped, inherited = false) {
     for (const row of entries) {
       if (row.disabled === true) continue;
+      const local = scoped && row.group === true && row.isolate && typeof row.isolate === 'object' &&
+        Object.entries(row.isolate).every(([name, value]) => value === true && isolated.includes(name));
       const restricted = inherited || row.disabled != null && row.disabled !== false ||
-        row.inject != null || row.intercept != null || row.isolate != null;
+        row.inject != null || row.intercept != null || (row.isolate != null && !local);
       if (row.group === true) {
-        collect(row.config, restricted);
+        collect(row.config, scoped, restricted);
         continue;
       }
-      if (!packages.includes(row.name)) continue;
+      if (!packages.includes(row.name) || scoped && global.includes(row.name)) continue;
       if (restricted || rows.has(row.name)) throw Error('Ambiguous profile service: ' + row.name);
       rows.set(row.name, row.config ?? {});
     }
   }
-  collect(entries);
+  collect(entries, false);
   if (selected != null) {
     const matches = entries.filter(row => row.name === '@deepseek-ai/dsh-agent-preset' &&
       !row.disabled && row.config?.id === selected);
@@ -94,7 +96,7 @@ async function projectProfile({ preset, locked: pinned, packages }) {
     if (problem) throw Error(problem);
     const global = new Map(rows);
     rows.clear();
-    collect(plugins);
+    collect(plugins, true);
     for (const [name, config] of global) if (!rows.has(name)) rows.set(name, config);
   }
   return Object.fromEntries(rows);

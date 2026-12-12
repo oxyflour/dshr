@@ -44,11 +44,12 @@ impl Conversation {
         line: &str,
         raw_input: &str,
         has_attachments: bool,
+        catalog: &crate::input_catalog::Commands,
         cx: &mut Context<Self>,
     ) {
         let draft = self.take_native_draft(line.into(), cx);
         self.composer.update(cx, |input, cx| input.set_text("", cx));
-        self.submit_compact_command(raw_input.into(), has_attachments, None, Some(draft), cx);
+        self.submit_compact_command(raw_input.into(), has_attachments, None, Some(draft), Some(catalog), cx);
     }
 
     pub(super) fn submit_compact_command(
@@ -57,6 +58,7 @@ impl Conversation {
         has_attachments: bool,
         reply: Option<ActionReply>,
         draft: Option<NativeDraft>,
+        catalog: Option<&crate::input_catalog::Commands>,
         cx: &mut Context<Self>,
     ) {
         let scope = self.selected_scope();
@@ -100,11 +102,10 @@ impl Conversation {
             );
             return;
         };
-        let policy = delegation_preferences::compact_policy(
-            home,
-            self.command_preset(),
-            self.agent_preset_locked,
-        )
+        let policy = match catalog {
+            Some(catalog) => Ok(catalog.compact.clone()),
+            None => delegation_preferences::compact_policy(home, self.command_preset(), self.agent_preset_locked),
+        }
         .and_then(|policy| {
             CompactionConfig::from_desktop_rows(
                 &policy.ok_or_else(|| std::io::Error::other("当前模式未启用 /compact。"))?,

@@ -18,6 +18,7 @@ pub struct DesktopFileSearch {
 
 impl DesktopFileSearch {
     pub async fn open(
+        owner: crate::PluginRuntime,
         executable: &Path,
         profile: &Path,
         directory: &Path,
@@ -29,7 +30,7 @@ impl DesktopFileSearch {
         }
         Ok(Self {
             host: tokio::sync::RwLock::new(Some(
-                DesktopShared::acquire(executable, profile).await?,
+                owner.acquire(executable, profile).await?,
             )),
             id: NEXT.fetch_add(1, Ordering::Relaxed).to_string(),
             directory: directory.to_owned(),

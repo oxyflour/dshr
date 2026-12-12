@@ -281,6 +281,10 @@ impl Conversation {
             .map_or(&[], |scope| self.attachments.rows(&scope))
     }
 
+    pub(super) fn draft_attachment_ids(&self) -> Vec<usize> {
+        self.draft_rows().iter().map(|row| row.id).collect()
+    }
+
     pub(super) fn has_draft_attachments(&self) -> bool {
         !self.draft_rows().is_empty()
     }

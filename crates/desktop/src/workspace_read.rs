@@ -51,7 +51,7 @@ pub(crate) async fn authorize(
         biased;
         () = cancel.cancelled() => Err(io::ErrorKind::Interrupted.into()),
         result = async {
-            let lease = dshr_plugin_host::DesktopRegistrations::open(&executable, home).await?;
+            let lease = dshr_plugin_host::DesktopRegistrations::open(dshr_agent_core::plugin_runtime(), &executable, home).await?;
             lease.require(&services).await?;
             Ok(Some(lease))
         } => result,
@@ -262,7 +262,7 @@ pub(crate) async fn application(
     tokio::select! {
         biased;
         () = cancel.cancelled() => Err(io::ErrorKind::Interrupted.into()),
-        result = action.run(&exe, &profile, path) => result,
+        result = action.run(dshr_agent_core::plugin_runtime(), &exe, &profile, path) => result,
     }
 }
 

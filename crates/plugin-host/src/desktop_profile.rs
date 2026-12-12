@@ -67,8 +67,8 @@ impl Registration {
 pub struct DesktopRegistrations(Arc<DesktopShared>);
 
 impl DesktopRegistrations {
-    pub async fn open(executable: &Path, home: &Path) -> io::Result<Self> {
-        DesktopShared::acquire(executable, &home.join("official-desktop"))
+    pub async fn open(owner: crate::PluginRuntime, executable: &Path, home: &Path) -> io::Result<Self> {
+        owner.acquire(executable, &home.join("official-desktop"))
             .await
             .map(Self)
     }
@@ -81,11 +81,22 @@ impl DesktopRegistrations {
         locked: bool,
         packages: &[&'static str],
     ) -> io::Result<Value> {
+        self.project_scoped(preset, locked, packages, &[], &[]).await
+    }
+
+    pub async fn project_scoped(
+        &self,
+        preset: Option<&str>,
+        locked: bool,
+        packages: &[&'static str],
+        global: &[&'static str],
+        isolated: &[&'static str],
+    ) -> io::Result<Value> {
         let configs = self
             .0
             .request(
                 "profile/project",
-                json!({"preset":preset,"locked":locked,"packages":packages}),
+                json!({"preset":preset,"locked":locked,"packages":packages,"global":global,"isolated":isolated}),
             )
             .await?;
         if !configs.as_object().is_some_and(|rows| {
@@ -131,10 +142,10 @@ pub(crate) struct DesktopProfile {
 }
 
 impl DesktopProfile {
-    pub(crate) async fn reserve(executable: &Path, home: &Path) -> io::Result<Self> {
+    pub(crate) async fn reserve(owner: crate::PluginRuntime, executable: &Path, home: &Path) -> io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         Ok(Self {
-            host: DesktopShared::acquire(executable, &home.join("official-desktop")).await?,
+            host: owner.acquire(executable, &home.join("official-desktop")).await?,
             token: NEXT.fetch_add(1, Ordering::Relaxed).to_string(),
         })
     }
@@ -154,12 +165,13 @@ impl DesktopProfile {
     }
 
     pub(crate) async fn acquire(
+        owner: crate::PluginRuntime,
         executable: &Path,
         home: &Path,
         grants: &[Registration],
         services: &[&str],
     ) -> io::Result<Self> {
-        let profile = Self::reserve(executable, home).await?;
+        let profile = Self::reserve(owner, executable, home).await?;
         profile
             .host
             .request(

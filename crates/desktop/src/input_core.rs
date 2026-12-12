@@ -233,6 +233,24 @@ impl Conversation {
     }
 
     fn input_command(&mut self, id: u64, args: Value, cx: &mut Context<Self>) {
+        let serial = self.react_input.serial;
+        if self.authorized_input_command(&args).is_none() {
+            return self.run_input_command(id, args, Err(invalid()), cx);
+        }
+        self.with_commands(cx, move |this, commands, cx| {
+            if this.react_input.serial == serial {
+                this.run_input_command(id, args, commands, cx);
+            }
+        });
+    }
+
+    fn run_input_command(
+        &mut self,
+        id: u64,
+        args: Value,
+        commands: io::Result<crate::input_catalog::Commands>,
+        cx: &mut Context<Self>,
+    ) {
         use crate::compatibility_turns::ActionResult;
         use dshr_agent_core::{GoalCommand, PlanCommand};
         let serial = self.react_input.serial;
@@ -252,8 +270,20 @@ impl Conversation {
         let Some((name, input)) = self.authorized_input_command(&args) else {
             return respond(self, Err(invalid()));
         };
+        let catalog = match commands {
+            Ok(catalog) if catalog.has(&name) => catalog,
+            Ok(_) => return respond(self, Err(invalid())),
+            Err(error) => return respond(self, Err(error)),
+        };
+        // The embedded menu sends no file data. Only use the selected native
+        // draft, after rechecking scope, upload completion and size limits.
+        let submitted = match self.submit_attachments("") {
+            Ok(parts) => parts,
+            Err(error) => return respond(self, Err(error)),
+        };
+        let has_attachments = submitted.is_some();
         if name == "feedback" {
-            let Some(task) = self.input_feedback_command(input, cx) else {
+            let Some(task) = self.input_feedback_command(input, has_attachments, cx) else {
                 return respond(self, Err(invalid()));
             };
             cx.spawn(async move |view, cx| {
@@ -264,28 +294,35 @@ impl Conversation {
             return;
         }
         let (reply, result) = std::sync::mpsc::channel();
+        if submitted.as_ref().is_some_and(|p| p.has_images()) && !self.supports_images() {
+            return respond(self, Err(invalid()));
+        }
+        let attachments = submitted.map(|p| p.content).unwrap_or_default();
+        let draft = (has_attachments && matches!(name.as_str(), "goal" | "plan"))
+            .then(|| self.take_native_draft(args["line"].as_str().unwrap().to_owned(), cx));
         match name.as_str() {
             "goal" => self.submit_goal_command(
                 GoalCommand {
                     raw_input: input,
-                    attachments: vec![],
+                    attachments,
                     attachment_error: None,
                 },
                 Some(reply),
-                None,
+                draft,
                 cx,
             ),
             "plan" => self.submit_plan_command(
                 PlanCommand {
                     raw_input: input,
-                    attachments: vec![],
+                    attachments,
                     attachment_error: None,
                 },
-                None,
+                draft,
                 Some(reply),
+                Some(&catalog),
                 cx,
             ),
-            "compact" => self.submit_compact_command(input, false, Some(reply), None, cx),
+            "compact" => self.submit_compact_command(input, has_attachments, Some(reply), None, Some(&catalog), cx),
             _ => return respond(self, Err(invalid())),
         }
         cx.spawn(async move |view, cx| {
@@ -313,7 +350,6 @@ impl Conversation {
 
     fn authorized_input_command(&self, args: &Value) -> Option<(String, String)> {
         let selection = self.react_input.selection.as_ref()?;
-        let home = self.data_home.as_ref().ok()?;
         if !selection.commands
             || self.closing
             || self.is_archived()
@@ -321,17 +357,13 @@ impl Conversation {
             || !self.is_turn_scope(&selection.scope)
             || args["agentId"] != selection.scope.1
             || args["submittedAttachments"] != json!([])
-            || !crate::stock_turn::eligible(home, self.command_preset())
         {
             return None;
         }
         let line = args["line"].as_str()?.strip_prefix('/')?;
         let end = line.find([' ', '\t', '\n', '\r']).unwrap_or(line.len());
         let (name, input) = line.split_at(end);
-        let commands =
-            crate::stock_turn::commands(self.command_preset(), self.agent_preset_locked)
-                .ok()?;
-        if !commands.as_array()?.iter().any(|row| row["name"] == name)
+        if !matches!(name, "goal" | "plan" | "compact" | "feedback")
             || (name == "feedback" && line.encode_utf16().count() >= 8192)
         {
             return None;

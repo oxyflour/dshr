@@ -1154,6 +1154,23 @@ impl Conversation {
             return;
         }
         let prompt = draft.serialized();
+        if [("plan", "计划"), ("goal", "目标"), ("compact", "压缩")].iter()
+            .any(|(name, label)| session_commands::command_input(&prompt, name, label).is_some())
+        {
+            self.with_commands(cx, move |this, result, cx| match result {
+                Ok(commands) => this.send_draft(prompt, accelerated, Some(commands), cx),
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(error) => {
+                    this.status = Some(error.to_string());
+                    cx.notify();
+                }
+            });
+            return;
+        }
+        self.send_draft(prompt, accelerated, None, cx);
+    }
+
+    fn send_draft(&mut self, prompt: String, accelerated: bool, commands: Option<crate::input_catalog::Commands>, cx: &mut Context<Self>) {
         if let Some(raw_input) = session_commands::command_input(&prompt, "permission", "权限") {
             self.send_permission_command(&prompt, raw_input, cx);
             return;
@@ -1189,80 +1206,30 @@ impl Conversation {
             return;
         }
         if let Some(raw_input) = session_commands::command_input(&prompt, "compact", "压缩")
-            && let Ok(home) = &self.data_home
+            && let Some(catalog) = commands.as_ref().filter(|c| c.has("compact"))
         {
-            match crate::delegation_preferences::compact_policy(
-                home,
-                self.command_preset(),
-                self.agent_preset_locked,
-            ) {
-                Ok(Some(_)) => {
-                    self.send_compact_command(
-                        &prompt,
-                        raw_input,
-                        submitted
-                            .as_ref()
-                            .is_some_and(SubmittedPrompt::has_attachments),
-                        cx,
-                    );
-                    return;
-                }
-                Ok(None) if !self.preset_menu.ready => {
-                    self.load_blank_session_presets(cx);
-                    self.status = Some("正在读取当前会话的命令。请稍后重试 /compact。".into());
-                    cx.notify();
-                    return;
-                }
-                Ok(None) => {}
-                Err(error) => {
-                    self.status = Some(error.to_string());
-                    cx.notify();
-                    return;
-                }
-            }
+            self.send_compact_command(
+                &prompt, raw_input, submitted.as_ref().is_some_and(SubmittedPrompt::has_attachments),
+                catalog, cx,
+            );
+            return;
         }
         if submitted.as_ref().is_some_and(SubmittedPrompt::has_images) && !self.supports_images() {
             self.status = Some("当前模型不支持图片输入。".into());
             cx.notify();
             return;
         }
-        if let Some(raw_input) = session_commands::command_input(&prompt, "plan", "计划") {
-            if self.plan_available() {
-                self.send_plan_command(&prompt, raw_input, submitted, cx);
-                return;
-            }
-            if !self.preset_menu.ready {
-                self.load_blank_session_presets(cx);
-                self.status = Some("正在读取当前会话的命令。请稍后重试 /plan。".into());
-                cx.notify();
-                return;
-            }
+        if let Some(raw_input) = session_commands::command_input(&prompt, "plan", "计划")
+            && let Some(catalog) = commands.as_ref().filter(|c| c.has("plan"))
+        {
+            self.send_plan_command(&prompt, raw_input, submitted, catalog, cx);
+            return;
         }
         if let Some(raw_input) = session_commands::command_input(&prompt, "goal", "目标")
-            && let Ok(home) = &self.data_home
+            && commands.as_ref().is_some_and(|c| c.has("goal"))
         {
-            match crate::delegation_preferences::goal_command_available(
-                home,
-                self.command_preset(),
-                self.agent_preset_locked,
-            ) {
-                Ok(Some(true)) => {
-                    self.send_goal_command(&prompt, raw_input, submitted, cx);
-                    return;
-                }
-                Ok(Some(false)) => {}
-                Ok(None) => {
-                    self.load_blank_session_presets(cx);
-                    self.status = Some("正在读取当前会话的命令。请稍后重试 /goal。".into());
-                    cx.notify();
-                    return;
-                }
-                Err(error) => {
-                    self.status = Some(error.to_string());
-                    cx.notify();
-                    return;
-                }
-            }
+            self.send_goal_command(&prompt, raw_input, submitted, cx);
+            return;
         }
         let result = if let Some(input) = &self.active_input {
             if self
@@ -1415,7 +1382,7 @@ impl Conversation {
                 return;
             }
             TurnAction::PlanCommand(command) => {
-                self.submit_plan_command(command, None, Some(reply), cx);
+                self.submit_plan_command(command, None, Some(reply), None, cx);
                 return;
             }
             TurnAction::MessageFeedback(write) => {
@@ -1455,7 +1422,7 @@ impl Conversation {
                 raw_input,
                 has_attachments,
             } => {
-                self.submit_compact_command(raw_input, has_attachments, Some(reply), None, cx);
+                self.submit_compact_command(raw_input, has_attachments, Some(reply), None, None, cx);
                 return;
             }
             TurnAction::Workspace {

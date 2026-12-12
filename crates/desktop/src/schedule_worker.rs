@@ -59,7 +59,7 @@ async fn run(
     let executable = desktop_installation()?;
     let mut queue = VecDeque::new();
     loop {
-        let worker = DesktopSchedule::open(&executable, home).await?;
+        let worker = DesktopSchedule::open(dshr_agent_core::plugin_runtime(), &executable, home).await?;
         let changed = tokio::sync::Notify::new();
         let mut callback = |op: &str, mut args: Value| {
             stop.check()?;

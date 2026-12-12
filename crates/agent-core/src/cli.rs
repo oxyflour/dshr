@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use cordis_core::{Context, FiberState, Plugin, PreparedPlugin};
+use cordis_core::{FiberState, Plugin, PreparedPlugin};
 use dshr_agent_core::{
     Agent, ApprovalPolicy, ApprovalRequest, Cancellation, CompactionConfig, DeepSeekModel,
     DeepSeekRequestOptions, FilesOptions, GoalSettings, GoalTool, ImageBackend, ImageConfig, Model,
@@ -299,7 +299,7 @@ fn with_persistence(
     command: impl FnOnce(Options, PersistenceBackend) -> io::Result<ExitCode>,
 ) -> io::Result<ExitCode> {
     let config = options.persistence_config()?;
-    let context = Context::new();
+    let context = crate::runtime::persistence_scope();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -1860,7 +1860,7 @@ fn run_for_client(
         .desktop_skills
         .as_ref()
         .map(|desktop| {
-            ToolWorker::for_desktop_scope(&desktop.executable, &desktop.home, Duration::from_secs(8)).map(Arc::new)
+            ToolWorker::for_desktop_scope(crate::plugin_runtime(), &desktop.executable, &desktop.home, Duration::from_secs(8)).map(Arc::new)
         })
         .transpose()?;
     let skills = skills
@@ -1933,6 +1933,7 @@ fn run_for_client(
         .then(|| {
             if let Some(shell) = &options.interactive_shell {
                 let worker = Arc::new(ToolWorker::for_desktop_scope(
+                    crate::plugin_runtime(),
                     &shell.executable, &shell.home, Duration::from_secs(8),
                 )?);
                 return ShellBridge::open(

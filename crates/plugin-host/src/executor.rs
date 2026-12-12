@@ -35,7 +35,7 @@ pub(crate) type Callback<'a> = dyn FnMut(&str, Value) -> io::Result<Value> + Sen
 pub struct ToolWorker {
     installation: PathBuf,
     desktop: Option<PathBuf>,
-    shared_home: Option<PathBuf>,
+    shared_home: Option<(crate::PluginRuntime, PathBuf)>,
     timeout: Duration,
     title_key_env: Option<String>,
     managed_title_key: Option<String>,
@@ -65,9 +65,9 @@ impl ToolWorker {
 
     /// One isolated tool scope on the application's shared Cordis runtime.
     /// The home here is the official profile home, not the session store.
-    pub fn for_desktop_scope(executable: &Path, home: &Path, timeout: Duration) -> io::Result<Self> {
+    pub fn for_desktop_scope(owner: crate::PluginRuntime, executable: &Path, home: &Path, timeout: Duration) -> io::Result<Self> {
         Ok(Self {
-            shared_home: Some(home.to_owned()),
+            shared_home: Some((owner, home.to_owned())),
             ..Self::for_desktop(executable, timeout)?
         })
     }
@@ -136,8 +136,8 @@ impl ToolWorker {
             }
             return Ok(executor.clone());
         }
-        if let (Some(executable), Some(home)) = (&self.desktop, &self.shared_home) {
-            let scope = scope::Scope::open(executable, home).await?;
+        if let (Some(executable), Some((owner, home))) = (&self.desktop, &self.shared_home) {
+            let scope = scope::Scope::open(owner.clone(), executable, home).await?;
             let executor = Arc::new(Executor {
                 pid: scope.pid()?,
                 connection: Connection::Scope(scope),

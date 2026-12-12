@@ -8,7 +8,7 @@ pub struct DesktopMcp {
 }
 
 impl DesktopMcp {
-    pub async fn open(executable: &Path, home: &Path, root: &str) -> io::Result<Self> {
+    pub async fn open(owner: crate::PluginRuntime, executable: &Path, home: &Path, root: &str) -> io::Result<Self> {
         let plugin = Registration::pinned;
         let mut grants = Registration::tool_services();
         grants.extend([
@@ -29,6 +29,7 @@ impl DesktopMcp {
             plugin("mcp-manager", "@deepseek-ai/dsh-mcp-manager", true),
         ]);
         let profile = DesktopProfile::acquire(
+            owner,
             executable,
             home,
             &grants,

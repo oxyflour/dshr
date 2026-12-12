@@ -1,4 +1,3 @@
-use crate::desktop_shared::DesktopShared;
 use serde_json::{Value, json};
 use std::{io, path::Path};
 
@@ -9,7 +8,7 @@ pub enum DesktopFileAction {
 }
 
 impl DesktopFileAction {
-    pub async fn run(self, executable: &Path, home: &Path, path: &Path) -> io::Result<Value> {
+    pub async fn run(self, owner: crate::PluginRuntime, executable: &Path, home: &Path, path: &Path) -> io::Result<Value> {
         if !path.is_absolute() || !path.is_file() {
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -25,7 +24,7 @@ impl DesktopFileAction {
                 ("open", json!(app))
             }
         };
-        let host = DesktopShared::acquire(executable, home).await?;
+        let host = owner.acquire(executable, home).await?;
         host.request(
             "files/action",
             json!({"path":path,"operation":operation,"args":args}),

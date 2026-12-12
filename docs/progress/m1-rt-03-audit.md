@@ -73,3 +73,13 @@ installed_native_file_registration_changes 单独运行 1 项通过。Windows Jo
 installed_live_preset_catalog 通过官方 insert 补丁新增 custom 并切为默认，验证无预设、指定预设、禁用、缺失和标准预设间的隔离。未创建会话目录或 desktop-subagents.json。连续测试持有共享引用，Windows Job 仅记录测试程序 23236、conhost 38848、Node 41112，均已退出。四个内置预设另行使用独立官方进程对照。
 
 当前查询只覆盖 Core 选定的内置来源。非空根入口、第三方来源和自定义注入尚未接通。自定义命令列表仍可触发输入框连接，不能据单独技能查询推断整个斜杠菜单都已脱离旧 Host。侧栏及 Cordis 等旧入口仍在，剩余约 8 个工作单元，RT-04 另计。
+
+### 2026-12-12 Core 根与输入命令
+
+CLI 和 Desktop 进程内的 Rust Cordis 根改由 agent-core/src/runtime.rs 创建。会话持久化按调用隔离。标题和工具链的六种发布也使用独立服务作用域。plugin-host 的桌面执行层通过参数接收根服务持有的运行资源，移除模块全局 SLOT。只创建根不会启动 JS。锁定原包仍使用 JS Context 和官方 Loader，当前不能宣称所有注册已归入 Rust。没有新增配置入口。
+
+- installed_shared_desktop_services 持有一个 Node 36532，最后一个引用释放后确认回收。系统文件关联枚举不可用，验证了错误隔离。
+- installed_input_menu_geometry_uses_the_native_renderer_without_focus 删除对照 Host 后通过。Job 记录测试程序 35200、conhost 12380 和先后出现的 Node 18636、41644，全部退出。浅色和深色各打开一次文件引用与斜杠菜单，不能据此推断普通空白启动也需要 Node。
+- installed_core_controls_restore_without_host 脚本回合记录测试程序 28336、conhost 12588、Node 15260 和 36384，均退出。回合组装在模型请求前调用 WebBridge::open。桌面同时启用搜索和 HTTP 抓取，WebSettings::desktop 未选定仅 HTTP 的原生路径，读取工具定义和提示词会连接原执行器。该记录不能证明发起了网页请求。Web 和 Team 共用原执行器，Shell 和技能使用根服务注入的执行层。尚未消除两条执行路径。
+
+后续按服务所有权处理动态回合、JS 注册与卸载、会话侧栏、全局页面、第三方授权与恢复，最后删除监督、镜像和回退。估计还需约 7 至 8 个工作单元，RT-04 另计。

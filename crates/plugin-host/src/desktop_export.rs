@@ -1,9 +1,10 @@
-use crate::{desktop_shared::DesktopShared, profile::ProfilePlan};
+use crate::profile::ProfilePlan;
 use serde_json::{Value, json};
 use std::{io, path::Path, time::Duration};
 
 /// One locked formatter per explicit export. Only Rust can publish the file.
 pub async fn export_desktop_session(
+    owner: crate::PluginRuntime,
     executable: &Path,
     home: &Path,
     logs: Vec<Value>,
@@ -36,7 +37,7 @@ pub async fn export_desktop_session(
             return Err(io::Error::other("附件配置含有不支持的表达式。"));
         }
     }
-    let host = DesktopShared::acquire(executable, &profile).await?;
+    let host = owner.acquire(executable, &profile).await?;
     let result = host
         .request_with_callback(
             "session/export",

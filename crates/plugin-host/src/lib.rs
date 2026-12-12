@@ -19,6 +19,7 @@ mod human_commands;
 mod instructions;
 mod mcp;
 mod desktop_shared;
+pub use desktop_shared::PluginRuntime;
 mod desktop_applications;
 pub use desktop_applications::DesktopFileAction;
 mod desktop_reference;
@@ -252,7 +253,7 @@ impl Plugin for UpstreamTitle {
     }
 }
 
-/// Owns a Cordis root and the desired provider set. A reconnected executor starts a fresh generation.
+/// Uses a Core-owned Cordis scope and the desired provider set. A reconnected executor starts a fresh generation.
 pub struct PluginHost {
     root: Context,
     worker: Arc<ToolWorker>,
@@ -281,12 +282,13 @@ pub struct PreparedTodo {
 }
 
 impl PluginHost {
-    pub fn new(installation: &Path, timeout: Duration) -> Self {
-        Self::build(Arc::new(ToolWorker::new(installation, timeout)), true)
+    pub fn new(root: Context, installation: &Path, timeout: Duration) -> Self {
+        Self::build(root, Arc::new(ToolWorker::new(installation, timeout)), true)
     }
 
-    pub fn for_title_provider(installation: &Path, settings: &TitleProviderSettings) -> Self {
+    pub fn for_title_provider(root: Context, installation: &Path, settings: &TitleProviderSettings) -> Self {
         Self::build(
+            root,
             Arc::new(ToolWorker::for_title_provider(
                 installation,
                 settings.timeout(),
@@ -297,6 +299,7 @@ impl PluginHost {
     }
 
     pub fn for_desktop_title_provider(
+        root: Context,
         executable: &Path,
         settings: &TitleProviderSettings,
         key: Option<String>,
@@ -307,16 +310,28 @@ impl PluginHost {
             settings.api_key_env(),
             key,
         )?;
-        Ok(Self::build(Arc::new(worker), true))
+        Ok(Self::build(root, Arc::new(worker), true))
     }
 
-    pub fn with_tool_worker(worker: Arc<ToolWorker>) -> Self {
-        Self::build(worker, false)
+    pub fn with_tool_worker(root: Context, worker: Arc<ToolWorker>) -> Self {
+        Self::build(root, worker, false)
     }
 
-    fn build(worker: Arc<ToolWorker>, private_worker: bool) -> Self {
+    fn build(root: Context, worker: Arc<ToolWorker>, private_worker: bool) -> Self {
+        // Each activation has independent publications, even when two turns
+        // mount the same providers concurrently on the application root.
+        let root = [
+            Sessions::NAME,
+            Projections::NAME,
+            Agents::NAME,
+            Node::NAME,
+            TitleService::NAME,
+            ToolService::NAME,
+        ]
+        .into_iter()
+        .fold(root, |scope, name| scope.with_isolated_service(name));
         Self {
-            root: Context::new(),
+            root,
             worker,
             private_worker,
             wanted: BTreeSet::new(),

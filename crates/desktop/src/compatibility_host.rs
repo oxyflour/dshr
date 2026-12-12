@@ -2469,7 +2469,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uses a hidden Windows GPUI window and the locked official Host"]
+    #[ignore = "uses a hidden Windows GPUI window and the locked desktop client"]
     fn installed_input_menu_geometry_uses_the_native_renderer_without_focus() -> io::Result<()> {
         let root = tempfile::tempdir()?;
         let home = root.path().join("desktop");
@@ -2479,10 +2479,9 @@ mod tests {
         fs::write(workspace.join("beta.txt"), "fixture")?;
         let store = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?;
         store.set_permission(&workspace, "selected", "workspace-write")?;
-        let host = FixtureHost::start(&home, Some(ActiveSession { store, workspace: workspace.clone(), id: "selected".into() }))?;
-        crate::conversation::assert_native_input_menu_geometry(host.url.as_str(), &home, &workspace)?;
-        assert!(host.updates.try_recv().is_err(), "the menu must commit without Host RPC");
-        host.close()?;
+        drop(store);
+        crate::conversation::assert_native_input_menu_geometry(&home, &workspace)?;
+        assert!(!home.join("desktop-subagents.json").exists());
         let reopened = InteractiveSessions::open(&home.join("sessions"))?;
         assert_eq!(reopened.history(&workspace, "selected")?.permission.current_value, "read-only");
         Ok(())
@@ -6060,6 +6059,9 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             let original: Value = serde_json::from_slice(&response)?;
             assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+            let commands = runtime.block_on(crate::input_catalog::Commands::project(&home, Some(id), true))?;
+            assert_eq!(original["commands"], commands.list, "{id}");
+            assert_eq!(commands.compact, crate::delegation_preferences::compact_policy(&home, Some(id), true)?, "{id}");
             assert_eq!(original["skills"], runtime.block_on(crate::input_catalog::skills(&home, Some(id), true, &workspace, None, id))?);
             fixture.close()?;
         }
@@ -6072,6 +6074,9 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             fixture.close()?;
             assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+            let commands = runtime.block_on(crate::input_catalog::Commands::project(&home, Some(id), true))?;
+            assert_eq!(original["commands"], commands.list, "{id}");
+            assert_eq!(commands.compact, crate::delegation_preferences::compact_policy(&home, Some(id), true)?, "{id}");
             assert_eq!(original["skills"], runtime.block_on(crate::input_catalog::skills(&home, Some(id), true, &workspace, None, id))?, "{id}");
         }
         Ok(())

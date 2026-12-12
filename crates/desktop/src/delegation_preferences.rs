@@ -154,6 +154,7 @@ pub(super) struct PresetMenu {
     pub default_preset: Option<String>,
     pub options: Vec<(String, String)>,
     pub coding_tools: bool,
+    #[cfg(test)]
     pub ready: bool,
     pub session_export: Option<bool>,
     pub session_feedback: Option<bool>,
@@ -237,6 +238,7 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
     let Some(snapshot) = command_snapshot(home, None)? else {
         return builtin_menu(home);
     };
+    #[cfg(test)]
     let ready = snapshot.preset_order.is_some()
         && snapshot.goal_command.is_some()
         && snapshot.compact_catalog
@@ -266,6 +268,7 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
         }).collect(),
         options,
         coding_tools: snapshot.coding_tools,
+        #[cfg(test)]
         ready,
         session_export: snapshot.session_export,
         session_feedback: snapshot.session_feedback,
@@ -339,6 +342,7 @@ pub(super) fn stock_command_flags(recorded: Option<&str>, locked: bool) -> io::R
     }
 }
 
+#[cfg(test)]
 pub(super) fn goal_command_available(
     home: &Path,
     recorded: Option<&str>,

@@ -28,43 +28,72 @@ impl Conversation {
         }
     }
 
-    pub(super) fn load_blank_session_presets(&mut self, cx: &mut Context<Self>) {
-        if self.is_archived()
-            || self.closing
-            || self.preset_menu.ready
-            || self.preset_catalog_load.is_some()
-        {
-            return;
+    pub(super) fn with_commands(
+        &mut self,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(
+            &mut Self,
+            std::io::Result<crate::input_catalog::Commands>,
+            &mut Context<Self>,
+        ) + 'static,
+    ) {
+        use crate::input_catalog::Commands;
+        if self.closing || self.is_archived() || self.preset_catalog_load.is_some() {
+            return then(self, Err(std::io::ErrorKind::WouldBlock.into()), cx);
         }
-        let Ok(home) = self.data_home.as_ref() else {
-            return;
+        let Ok(home) = self.data_home.as_ref().cloned() else {
+            return then(self, Err(std::io::ErrorKind::NotFound.into()), cx);
         };
-        let home = home.clone();
-        if crate::compatibility_host::desktop_installation().is_err() {
-            return;
+        let preset = self.command_preset().map(str::to_owned);
+        let locked = self.agent_preset_locked;
+        match Commands::local(&home, preset.as_deref(), locked) {
+            Ok(Some(commands)) => return then(self, Ok(commands), cx),
+            Err(e) => return then(self, Err(e), cx),
+            Ok(None) => {}
         }
-        let Some(host) = self.turn_tool_host(cx) else {
-            return;
-        };
+        let scope = self.selected_scope();
+        let prompt = self.composer_draft(cx).serialized();
+        let attachments = self.draft_attachment_ids();
         let cancel = Cancellation::default();
         let worker_cancel = cancel.clone();
         let (complete, finished) = async_channel::bounded(1);
+        let selected = preset.clone();
         let task = cx.background_executor().spawn(async move {
             let _complete = complete;
-            let _ = delegation_preferences::wait_for_catalog(&home, &host, &worker_cancel);
+            tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+                tokio::select! {
+                    () = worker_cancel.cancelled() => Err(std::io::ErrorKind::Interrupted.into()),
+                    result = Commands::project(&home, selected.as_deref(), locked) => result,
+                }
+            })
         });
         self.preset_catalog_load = Some(PresetCatalogLoad { cancel, finished });
         cx.spawn(async move |view, cx| {
-            task.await;
+            let result = task.await;
             let _ = view.update(cx, |this, cx| {
                 this.preset_catalog_load = None;
-                if !this.closing {
-                    this.refresh_preset_menu();
-                    cx.notify();
-                }
+                let valid = !this.closing
+                    && !this.loading
+                    && !this.control_pending
+                    && !this.is_archived()
+                    && !this.composer_submission_pending()
+                    && this.selected_scope() == scope
+                    && this.command_preset() == preset.as_deref()
+                    && this.agent_preset_locked == locked
+                    && this.composer_draft(cx).serialized() == prompt
+                    && this.draft_attachment_ids() == attachments;
+                then(
+                    this,
+                    if valid {
+                        result
+                    } else {
+                        Err(std::io::ErrorKind::Interrupted.into())
+                    },
+                    cx,
+                );
+                cx.notify();
             });
         })
         .detach();
-        cx.notify();
     }
 }

@@ -32,7 +32,7 @@ impl DesktopSkills {
         let cancel = Cancellation::default();
         let (project, marker) = project_root(cwd, &[".git"], &cancel)?;
         let mut access = SkillAccess::new(settings.roots(&project), marker, &cancel);
-        let worker = ToolWorker::for_desktop_scope(&self.executable, &self.home, std::time::Duration::from_secs(8))?;
+        let worker = ToolWorker::for_desktop_scope(crate::plugin_runtime(), &self.executable, &self.home, std::time::Duration::from_secs(8))?;
         let result = async {
             let (node, _) = UpstreamSkills::open(&worker, settings.worker.clone()).await?;
             node.request("skills/list", json!({"id": id, "cwd": cwd}), |op, args| {

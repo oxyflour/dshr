@@ -1,4 +1,6 @@
-use std::{ops::Range, path::PathBuf, rc::Rc, time::Duration};
+use std::{ops::Range, path::PathBuf, rc::Rc};
+#[cfg(test)]
+use std::time::Duration;
 
 use async_channel::Sender;
 use dshr_agent_core::SessionModel;
@@ -93,7 +95,6 @@ struct Enter {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum Frame {
-    Connect,
     Providers,
     Control { id: u64, method: String, args: Value },
     Frame {
@@ -366,40 +367,6 @@ impl Conversation {
         self.react_input.show(height, &self.default_model, Value::Array(presets), self.data_home.as_ref().ok());
     }
 
-    fn connect_input_services(&mut self, cx: &mut Context<Self>) {
-        let serial = self.react_input.serial;
-        let Some((mut ready, cancel)) = self.selected_session_host(cx) else {
-            self.react_input.send(json!({"kind":"connection","serial":serial,"url":null}));
-            return;
-        };
-        let timeout = cx.background_executor().timer(Duration::from_secs(25));
-        cx.spawn(async move |view, cx| {
-            let url = futures_lite::future::race(
-                async {
-                    ready
-                        .wait_for(Option::is_some)
-                        .await
-                        .ok()
-                        .and_then(|ready| ready.as_ref().map(|host| host.url.to_string()))
-                },
-                async {
-                    timeout.await;
-                    None
-                },
-            )
-            .await;
-            let url = url.filter(|_| !cancel.is_cancelled());
-            let _ = view.update(cx, |this, cx| {
-                let client = &mut this.react_input;
-                if client.serial == serial {
-                    client.send(json!({"kind":"connection","serial":serial,"url":url}));
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
     pub(super) fn react_input_panel(
         &mut self,
         enabled: bool,
@@ -612,7 +579,6 @@ impl Conversation {
         match envelope.frame {
             Frame::Control { id, method, args } => self.input_control(id, &method, args, cx),
             Frame::Providers => self.load_provider_models(cx),
-            Frame::Connect => self.connect_input_services(cx),
             Frame::Frame {
                 revision,
                 open,
@@ -845,7 +811,13 @@ impl Conversation {
                 if let Some((request, line)) = command {
                     client.send(json!({ "kind": "run", "serial": serial, "request": request, "allowed": accepted }));
                     if accepted && line == "/export" {
-                        this.send_export_command("/export", "", None, cx);
+                        match this.submit_attachments("") {
+                            Ok(parts) => this.send_export_command("/export", "", parts, cx),
+                            Err(error) => {
+                                this.status = Some(error.to_string());
+                                cx.notify();
+                            }
+                        }
                     }
                 } else if accepted {
                     this.choose_attachments(cx);
@@ -903,7 +875,7 @@ fn selected_row(node: &Node) -> Option<(u32, usize)> {
 }
 
 #[cfg(test)]
-pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Path, workspace: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn assert_native_input_menu_geometry(home: &std::path::Path, workspace: &std::path::Path) -> std::io::Result<()> {
     use std::{cell::Cell, collections::HashMap, io, time::Duration};
 
     use gpui::{App, AppContext, Entity, Render, WindowOptions, prelude::*, px};
@@ -1007,7 +979,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
                 async move {
                     loop {
                         let frame = frames.recv().await.map_err(io::Error::other)??;
-                        if frame["kind"] == "connect" && frame["serial"] == serial && revision <= 1 {
+                        if frame["kind"] == "connect" && frame["serial"] == serial {
                             return Err(io::Error::other("reference requested a session Host"));
                         }
                         if frame["kind"] == "control" && frame["serial"] == serial {
@@ -1055,9 +1027,6 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
                     }
                 }
                 for (revision, draft, name) in [(1, "@", "reference"), (2, "/", "slash")] {
-                    if draft == "/" {
-                        send(json!({"kind":"connection","serial":serial,"url":url}))?;
-                    }
                     send(json!({"kind":"track","serial":serial,"revision":revision,"draft":draft,"caret":1,"children":[]}))?;
                     last_frame = format!("{name}, dark={dark}");
                     loop {

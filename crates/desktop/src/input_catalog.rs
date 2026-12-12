@@ -13,6 +13,120 @@ const BADGE: &str = "@deepseek-ai/dsh-skill-badge";
 const SANDBOX: &str = "@deepseek-ai/dsh-sandbox-local";
 const PROVIDERS: &[&str] = &[REGISTRY, FILES, OFFICE, BADGE, SANDBOX];
 
+pub(crate) struct Commands {
+    pub(crate) list: Value,
+    pub(crate) compact: Option<Value>,
+}
+
+impl Commands {
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.list
+            .as_array()
+            .is_some_and(|rows| rows.iter().any(|row| row["name"] == name))
+    }
+
+    pub(crate) fn local(
+        home: &Path,
+        preset: Option<&str>,
+        locked: bool,
+    ) -> io::Result<Option<Self>> {
+        if !crate::stock_turn::eligible(home, preset) {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            list: crate::stock_turn::commands(preset, locked)?,
+            compact: crate::delegation_preferences::compact_policy(home, preset, locked)?,
+        }))
+    }
+
+    pub(crate) async fn project(
+        home: &Path,
+        preset: Option<&str>,
+        locked: bool,
+    ) -> io::Result<Self> {
+        const COMMANDS: &str = "@deepseek-ai/dsh-commands";
+        const GOAL: &str = "@deepseek-ai/dsh-goal";
+        const PLAN: &str = "@deepseek-ai/dsh-plan-mode";
+        const BASIC: &str = "@deepseek-ai/dsh-compaction-basic";
+        const PRUNER: &str = "@deepseek-ai/dsh-compaction-tool-result-pruner";
+        const IMAGES: &str = "@deepseek-ai/dsh-compaction-image-offload";
+        const GLOBAL: &[&str] = &[
+            COMMANDS,
+            "@deepseek-ai/dsh-permission-presets",
+            "@deepseek-ai/dsh-session-log-export",
+            "@deepseek-ai/dsh-command-feedback",
+        ];
+        let packages = [
+            GLOBAL,
+            &[
+                GOAL,
+                PLAN,
+                BASIC,
+                PRUNER,
+                IMAGES,
+                "@deepseek-ai/dsh-command-goal",
+                "@deepseek-ai/dsh-command-compact",
+            ],
+        ]
+        .concat();
+        let lease = DesktopRegistrations::open(
+            dshr_agent_core::plugin_runtime(),
+            &desktop_installation()?,
+            home,
+        )
+        .await?;
+        let rows = lease
+            .project_scoped(
+                preset,
+                locked,
+                &packages,
+                GLOBAL,
+                &["planMode", "compaction", "toolResultPruner"],
+            )
+            .await?;
+        let enabled = |key: &str| rows.get(key).is_some();
+        // Only reuse the locked client labels and input hints. Admission
+        // depends on the live registrations and their backing services.
+        let mut list: Vec<Value> =
+            serde_json::from_str(include_str!("../compat/stock-commands.json"))?;
+        list.retain(|row| {
+            enabled(COMMANDS)
+                && row["definitionId"].as_str().is_some_and(enabled)
+                && match row["name"].as_str() {
+                    Some("goal") => enabled(GOAL),
+                    Some("plan") => rows[PLAN]["section"]
+                        .as_str()
+                        .is_some_and(|s| !s.trim().is_empty()),
+                    Some("compact") => enabled(BASIC),
+                    Some("permission" | "export" | "feedback") => true,
+                    _ => false,
+                }
+        });
+        let mut result = Self {
+            list: Value::Array(list),
+            compact: None,
+        };
+        if result.has("compact") {
+            let config = |key: &str| {
+                if rows[key] == json!({}) {
+                    Value::Null
+                } else {
+                    rows[key].clone()
+                }
+            };
+            let mut policy = json!({"config":config(BASIC),"imageOffload":enabled(IMAGES)});
+            if enabled(PRUNER) {
+                policy["toolPruner"] = config(PRUNER);
+            }
+            if !literal(&policy) {
+                return Err(io::Error::other("压缩策略包含未授权的动态配置。"));
+            }
+            result.compact = Some(policy);
+        }
+        Ok(result)
+    }
+}
+
 // Recognize the two bundled path selectors as data. Never evaluate profile
 // JavaScript or accept a client-supplied directory as a packaged skill root.
 const PACKAGED: &str = "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')";
@@ -67,7 +181,8 @@ pub(crate) async fn skills(
     session: &str,
 ) -> io::Result<Value> {
     let executable = desktop_installation()?;
-    let lease = DesktopRegistrations::open(&executable, home).await?;
+    let lease =
+        DesktopRegistrations::open(dshr_agent_core::plugin_runtime(), &executable, home).await?;
     let rows = lease.project(preset, locked, PROVIDERS).await?;
     let runtime = executable
         .with_file_name("resources")
@@ -133,7 +248,11 @@ fn installed_live_preset_catalog() -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let _lease = runtime.block_on(DesktopRegistrations::open(&desktop_installation()?, &home))?;
+    let _lease = runtime.block_on(DesktopRegistrations::open(
+        dshr_agent_core::plugin_runtime(),
+        &desktop_installation()?,
+        &home,
+    ))?;
     let visible = |preset: Option<&str>, locked| -> io::Result<bool> {
         let rows = runtime.block_on(skills(&home, preset, locked, &workspace, None, "blank"))?;
         Ok(rows
@@ -143,6 +262,10 @@ fn installed_live_preset_catalog() -> io::Result<()> {
             .any(|row| row["name"] == "visible-here"))
     };
     write(false)?;
+    let custom = runtime.block_on(Commands::project(&home, None, false))?;
+    assert!(!custom.has("plan") && !custom.has("goal") && custom.compact.is_none());
+    let standard = runtime.block_on(Commands::project(&home, Some("standard"), true))?;
+    assert!(standard.has("plan") && standard.has("goal") && standard.compact.is_some());
     assert!(visible(None, false)?);
     assert!(!visible(None, true)?);
     assert!(visible(Some("custom"), true)?);

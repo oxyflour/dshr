@@ -47,7 +47,9 @@ static IO: LazyLock<io::Result<Runtime>> = LazyLock::new(|| {
         .enable_all()
         .build()
 });
-static SLOT: Mutex<Option<Slot>> = Mutex::const_new(None);
+/// Injected by the Core service registry. Clones refer to the same child.
+#[derive(Clone, Default)]
+pub struct PluginRuntime(Arc<Mutex<Option<Slot>>>);
 
 struct Slot {
     current: Weak<DesktopShared>,
@@ -62,9 +64,9 @@ pub(crate) struct DesktopShared {
     _release: oneshot::Sender<()>,
 }
 
-impl DesktopShared {
-    pub(crate) async fn acquire(executable: &Path, profile: &Path) -> io::Result<Arc<Self>> {
-        let mut slot = SLOT.lock().await;
+impl PluginRuntime {
+    pub(crate) async fn acquire(&self, executable: &Path, profile: &Path) -> io::Result<Arc<DesktopShared>> {
+        let mut slot = self.0.lock().await;
         if let Some(previous) = slot.as_mut() {
             if let Some(host) = previous.current.upgrade() {
                 if host.executable != executable || host.profile != profile {
@@ -88,7 +90,7 @@ impl DesktopShared {
         };
         let (release, released) = oneshot::channel();
         let (done, stopped) = oneshot::channel();
-        let host = Arc::new(Self {
+        let host = Arc::new(DesktopShared {
             executable: executable.to_owned(),
             profile: profile.to_owned(),
             transport: transport.clone(),
@@ -112,6 +114,9 @@ impl DesktopShared {
         Ok(host)
     }
 
+}
+
+impl DesktopShared {
     pub(crate) async fn request(&self, op: &'static str, args: Value) -> io::Result<Value> {
         self.transport
             .dispatch::<fn(&str, Value) -> io::Result<Value>>(
@@ -163,6 +168,7 @@ mod tests {
     #[test]
     #[ignore = "requires pinned Windows Desktop"]
     fn installed_shared_desktop_services() -> io::Result<()> {
+        let core = PluginRuntime::default();
         let exe = PathBuf::from(std::env::var_os("DSHR_LOCKED_DESKTOP_TEST").unwrap());
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let home = std::env::temp_dir().join(format!(
@@ -180,16 +186,17 @@ mod tests {
                 .build()
         };
         let first = runtime()?.block_on(DesktopFileSearch::open(
+            core.clone(),
             &exe,
             &profile,
             &root.join("src"),
             json!({}),
         ))?;
         runtime()?.block_on(async {
-            let a = DesktopShared::acquire(&exe, &profile).await?;
+            let a = core.acquire(&exe, &profile).await?;
             let pid = a.transport.pid().unwrap();
             eprintln!("Desktop shared child PID {pid}");
-            assert!(DesktopShared::acquire(&exe, &root).await.is_err());
+            assert!(core.acquire(&exe, &root).await.is_err());
             // A tool scope shares the process with the file service. Load
             // overlapping graphs, then check the actual DI service lifetime.
             use crate::desktop_profile::{DesktopProfile, Registration};
@@ -198,24 +205,24 @@ mod tests {
                 Registration::pinned("tools", "@deepseek-ai/dsh-tools", true),
                 Registration::pinned("tool-executor-native", "@deepseek-ai/dsh-tool-executor-native", true),
             ];
-            assert!(DesktopProfile::acquire(&exe, &home, &grants[1..], &["tools"]).await.is_err());
-            let owner = DesktopProfile::acquire(&exe, &home, &grants, &["tools"]).await?;
-            let peer = DesktopProfile::acquire(&exe, &home, &grants, &["tools"]).await?;
+            assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &grants[1..], &["tools"]).await.is_err());
+            let owner = DesktopProfile::acquire(core.clone(), &exe, &home, &grants, &["tools"]).await?;
+            let peer = DesktopProfile::acquire(core.clone(), &exe, &home, &grants, &["tools"]).await?;
             owner.close().await?;
-            DesktopProfile::acquire(&exe, &home, &[], &["tools"]).await?.close().await?;
+            DesktopProfile::acquire(core.clone(), &exe, &home, &[], &["tools"]).await?.close().await?;
             for forbidden in ["agents", "sessions", "sessionController", "sessionPersistence"] {
-                assert!(DesktopProfile::acquire(&exe, &home, &[], &[forbidden]).await.is_err());
+                assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[], &[forbidden]).await.is_err());
             }
             peer.close().await?;
-            assert!(DesktopProfile::acquire(&exe, &home, &[], &["tools"]).await.is_err());
+            assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[], &["tools"]).await.is_err());
             assert!(!profile.exists());
             // A revoked registration cannot be revived by restoring the file.
             // Fresh callers can load it after the old owner has released it.
             let request = || json!({"session":"one","operation":"catalog","workspace":root});
             let deadline = Duration::from_secs(10);
             {
-                let owner = crate::ToolWorker::for_desktop_scope(&exe, &profile, deadline)?;
-                let peer = crate::ToolWorker::for_desktop_scope(&exe, &profile, deadline)?;
+                let owner = crate::ToolWorker::for_desktop_scope(core.clone(), &exe, &profile, deadline)?;
+                let peer = crate::ToolWorker::for_desktop_scope(core.clone(), &exe, &profile, deadline)?;
                 let left = owner.connect().await?;
                 let right = peer.connect().await?;
                 assert_eq!((left.pid(), right.pid()), (pid, pid));
@@ -254,20 +261,20 @@ mod tests {
                 peer.shutdown().await;
                 assert!(!right.is_alive().await);
             }
-            let tools = crate::DesktopMcp::open(&exe, &home, "one").await?;
+            let tools = crate::DesktopMcp::open(core.clone(), &exe, &home, "one").await?;
             let catalog = tools.request(request(), deadline).await?;
             assert_eq!(catalog["definitions"], json!([]));
             std::fs::create_dir_all(&profile)?;
             let patch = profile.join("cordis.patch.yml");
             std::fs::write(&patch, "- id: mcp-manager\n  disabled: true\n")?;
             assert!(tools.request(request(), deadline).await.is_err());
-            assert!(crate::DesktopMcp::open(&exe, &home, "two").await.is_err());
+            assert!(crate::DesktopMcp::open(core.clone(), &exe, &home, "two").await.is_err());
             std::fs::remove_file(patch)?;
             assert!(tools.request(request(), deadline).await.is_err());
             tools.close().await;
-            let fresh = crate::DesktopMcp::open(&exe, &home, "one").await?;
+            let fresh = crate::DesktopMcp::open(core.clone(), &exe, &home, "one").await?;
             assert_eq!(fresh.request(request(), deadline).await?, catalog);
-            let timer = crate::DesktopSchedule::open(&exe, &home).await?;
+            let timer = crate::DesktopSchedule::open(core.clone(), &exe, &home).await?;
             let mut receive = |_: &str, _: Value| Ok(Value::Null);
             tokio::select! {
                 result = timer.listen(&mut receive) => {
@@ -280,7 +287,7 @@ mod tests {
                     );
                     assert_eq!(scheduled?["definitions"].as_array().unwrap().len(), 4);
                     assert_eq!(managed?, catalog);
-                    let duplicate = crate::DesktopSchedule::open(&exe, &home).await?;
+                    let duplicate = crate::DesktopSchedule::open(core.clone(), &exe, &home).await?;
                     let failed = duplicate.listen(&mut |_, _| Ok(Value::Null)).await;
                     assert!(failed.unwrap_err().to_string().contains("already active"));
                     duplicate.close().await?;
@@ -291,10 +298,11 @@ mod tests {
             timer.close().await?;
             assert_eq!(fresh.request(request(), deadline).await?, catalog);
             for service in ["schedule", "agents", "sessions", "sessionController", "sessionPersistence"] {
-                assert!(DesktopProfile::acquire(&exe, &home, &[], &[service]).await.is_err());
+                assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[], &[service]).await.is_err());
             }
             fresh.close().await;
             let other = DesktopFileSearch::open(
+                core.clone(),
                 &exe,
                 &profile,
                 &root.join("../desktop/src").canonicalize()?,
@@ -308,7 +316,7 @@ mod tests {
             let (left, right, apps) = tokio::join!(
                 first.list("desktop_shared"),
                 other.list("desktop_shared"),
-                DesktopFileAction::Applications.run(&exe, &profile, &file)
+                DesktopFileAction::Applications.run(core.clone(), &exe, &profile, &file)
             );
             assert!(left?.to_string().contains("desktop_shared.rs"));
             assert!(!right?.to_string().contains("desktop_shared.rs"));
@@ -321,7 +329,7 @@ mod tests {
             }
             let logs = vec![json!({"header":{"id":"scope"},"events":[]})];
             let mut chunks = 0;
-            crate::export_desktop_session(&exe, &home, logs, false, |_| {
+            crate::export_desktop_session(core.clone(), &exe, &home, logs, false, |_| {
                 chunks += 1;
                 Ok(())
             })
@@ -337,7 +345,7 @@ mod tests {
                     .contains("conversation.rs")
             );
             assert_eq!(
-                DesktopShared::acquire(&exe, &profile)
+                core.acquire(&exe, &profile)
                     .await?
                     .transport
                     .pid(),
@@ -345,7 +353,7 @@ mod tests {
             );
             drop(other);
             drop(a);
-            let mut slot = SLOT.lock().await;
+            let mut slot = core.0.lock().await;
             tokio::time::timeout(Duration::from_secs(8), &mut slot.as_mut().unwrap().stopped)
                 .await
                 .unwrap()

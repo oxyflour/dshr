@@ -299,7 +299,7 @@ impl SessionTitles {
         let operation_start = session.events().len();
         let input = json!({"header": session.header(), "events": session.events()});
         drive_title(
-            PluginHost::for_title_provider(installation, settings),
+            PluginHost::for_title_provider(crate::runtime::root(), installation, settings),
             self.settings,
             input,
             settings,
@@ -363,7 +363,7 @@ impl SessionTitles {
             .spawn(move || {
                 let _task = task;
                 let work = || -> io::Result<()> {
-                    let host = PluginHost::for_desktop_title_provider(&executable, &provider, key)?;
+                    let host = PluginHost::for_desktop_title_provider(crate::runtime::root(), &executable, &provider, key)?;
                     let mut written = Vec::new();
                     drive_title(
                         host,

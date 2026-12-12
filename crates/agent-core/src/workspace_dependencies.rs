@@ -121,6 +121,7 @@ impl<'a> WorkspaceDependencies<'a> {
         let result = self
             .runtime
             .block_on(dshr_plugin_host::execute_workspace_dependency_tool(
+                crate::plugin_runtime(),
                 &self.settings.executable,
                 &self.settings.home,
                 &self.settings.source(),

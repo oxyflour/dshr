@@ -430,6 +430,7 @@ impl DesktopShellSessions {
         }
         cancellation.check()?;
         let worker = Arc::new(ToolWorker::for_desktop_scope(
+            crate::plugin_runtime(),
             &settings.executable,
             &settings.home,
             Duration::from_secs(8),

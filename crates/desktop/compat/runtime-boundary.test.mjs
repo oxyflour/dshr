@@ -103,7 +103,7 @@ test('D-07 desktop adapters reuse the shared Cordis transport', async () => {
   assert.doesNotMatch(dispatcher, /dsh-desktop-host|sessionController|resolveAgent|child_process/);
   for (const service of ['reference', 'applications', 'export']) {
     const adapter = await read('desktop_' + service + '.rs');
-    assert.match(adapter, /DesktopShared::acquire\(/);
+    assert.match(adapter, /owner\.acquire\(/);
     assert.doesNotMatch(adapter, /Executor::|SharedTransport::|Command::|\.spawn\(/);
     assert.doesNotMatch(await read('desktop-' + service + '.mjs'), /serveExecutor|new Context\(/);
   }
@@ -120,7 +120,7 @@ test('D-07 scoped backend tools share the Cordis transport and CLI implementatio
     assert.match(await read(path), /include_str!\("scoped-tools\.mjs"\)/);
   }
   const scope = await read('executor-scope.rs');
-  assert.match(scope, /DesktopShared::acquire\(/);
+  assert.match(scope, /owner\.acquire\(/);
   assert.doesNotMatch(scope, /Command::|SharedTransport::spawn|\.spawn\(/);
   assert.doesNotMatch(await read('scoped-tools.mjs'),
     /sessions\.(prepare|enter)|resolveAgent|dsh-desktop-host|serveExecutor|node:child_process/);
@@ -152,4 +152,24 @@ test('D-07 shared desktop profile mounts only Core-selected registrations', asyn
   const caller = await read('desktop_mcp.rs');
   assert.match(caller, /DesktopProfile::acquire/);
   assert.doesNotMatch(caller, /Executor::|include_str!|SharedTransport::|Command::/);
+});
+
+test('D-07 Core owns the runtime and command discovery has no Host connection', async () => {
+  const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+  const root = await read('../../agent-core/src/runtime.rs');
+  assert.equal(root.match(/Context::new\(/g)?.length, 1);
+  assert.match(root, /with_isolated_service/);
+  for (const crate of ['agent-core', 'plugin-host']) {
+    const src = new URL('../../' + crate + '/src/', import.meta.url);
+    for (const path of await readdir(src, { recursive: true })) {
+      if (!path.endsWith('.rs') || (crate === 'agent-core' && path === 'runtime.rs')) continue;
+      const code = await readFile(new URL(path.replaceAll('\\', '/'), src), 'utf8');
+      assert.doesNotMatch(code, /\bContext::new\(\)/, path);
+    }
+  }
+  assert.doesNotMatch(await read('../../plugin-host/src/desktop_shared.rs'), /static SLOT/);
+  assert.doesNotMatch(await read('../src/react_input.rs'), /selected_session_host|connect_input_services|Frame::Connect/);
+  assert.doesNotMatch(await read('../src/agent_presets.rs'), /turn_tool_host|wait_for_catalog/);
+  assert.doesNotMatch(await read('../src/react_input_services.rs'), /authenticated_host|reqwest|catalogFallback|\/api\//);
+  assert.doesNotMatch(await read('react-embedded-input.mjs'), /catalogFallback|remoteCatalog|kind: 'connect'/);
 });

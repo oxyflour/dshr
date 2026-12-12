@@ -103,13 +103,14 @@ impl Conversation {
     pub(super) fn input_feedback_command(
         &self,
         input: String,
+        attachments: bool,
         cx: &mut Context<Self>,
     ) -> Option<gpui::Task<std::io::Result<Value>>> {
         let (workspace, id) = self.feedback_scope().filter(|_| self.can_run_feedback_command())?;
         let home = self.data_home.as_ref().ok()?.clone();
         let active = self.active_input.clone();
         Some(cx.background_executor().spawn(async move {
-            feedback_core::command(&home, &workspace, &id, active, input, false).await
+            feedback_core::command(&home, &workspace, &id, active, input, attachments).await
         }))
     }
 

@@ -10,7 +10,7 @@ pub struct DesktopSchedule {
 }
 
 impl DesktopSchedule {
-    pub async fn open(executable: &Path, home: &Path) -> io::Result<Self> {
+    pub async fn open(owner: crate::PluginRuntime, executable: &Path, home: &Path) -> io::Result<Self> {
         let plugin = Registration::pinned;
         let mut grants = Registration::tool_services();
         grants.extend([
@@ -23,7 +23,7 @@ impl DesktopSchedule {
                 .in_preset("preset-standard"),
         ]);
         Ok(Self {
-            profile: DesktopProfile::reserve(executable, home).await?,
+            profile: DesktopProfile::reserve(owner, executable, home).await?,
             grants,
             ready: watch::channel(false).0,
         })

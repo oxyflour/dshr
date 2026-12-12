@@ -51,6 +51,8 @@ mod present;
 mod projection;
 mod pwsh_native;
 mod recovery;
+mod runtime;
+pub use runtime::plugin_runtime;
 mod repeat_tool_reminder;
 mod request;
 mod session;

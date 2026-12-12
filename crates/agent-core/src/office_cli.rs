@@ -147,7 +147,7 @@ impl DesktopOfficeWorkers {
                 let original = tokio::select! {
                     biased;
                     () = cancel.cancelled() => return Err(io::ErrorKind::Interrupted.into()),
-                    opened = OriginalOffice::open(&config.executable, &profile, settings) => opened?,
+                    opened = OriginalOffice::open(crate::plugin_runtime(), &config.executable, &profile, settings) => opened?,
                 };
                 *slot = Some(OfficeProcess {
                     executable: config.executable.clone(),

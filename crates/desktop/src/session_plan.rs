@@ -35,6 +35,7 @@ impl Conversation {
         line: &str,
         raw_input: &str,
         submitted: Option<SubmittedPrompt>,
+        catalog: &crate::input_catalog::Commands,
         cx: &mut Context<Self>,
     ) {
         let attachments = submitted
@@ -49,7 +50,7 @@ impl Conversation {
         };
         let draft = self.take_native_draft(line.into(), cx);
         self.composer.update(cx, |input, cx| input.set_text("", cx));
-        self.submit_plan_command(command, Some(draft), None, cx);
+        self.submit_plan_command(command, Some(draft), None, Some(catalog), cx);
     }
 
     pub(super) fn submit_plan_command(
@@ -57,6 +58,7 @@ impl Conversation {
         command: PlanCommand,
         draft: Option<NativeDraft>,
         reply: Option<ActionReply>,
+        catalog: Option<&crate::input_catalog::Commands>,
         cx: &mut Context<Self>,
     ) {
         let scope = self.selected_scope();
@@ -98,7 +100,7 @@ impl Conversation {
             }
             cx.notify();
         };
-        if !self.plan_available() || self.is_archived() || self.closing {
+        if !catalog.map_or_else(|| self.plan_available(), |c| c.has("plan")) || self.is_archived() || self.closing {
             finish(self, Err(io::Error::other("当前会话未启用计划模式。")), cx);
             return;
         }

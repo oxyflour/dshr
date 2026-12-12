@@ -31,7 +31,7 @@ impl<'a> ToolBridge<'a> {
     ) -> io::Result<(Self, ToolDefinition)> {
         let allow_parallel = settings.allow_parallel();
         let deferred_schema = settings.defer_activation(worker.installation())?;
-        let mut host = PluginHost::with_tool_worker(worker);
+        let mut host = PluginHost::with_tool_worker(crate::runtime::root(), worker);
         let schema = runtime.block_on(async {
             host.set_dependency(Dependency::Sessions, true).await?;
             host.set_dependency(Dependency::Projections, true).await?;
@@ -352,8 +352,8 @@ pub fn title(
         .build()?;
     let result = runtime.block_on(async {
         let mut host = match provider {
-            Some(provider) => PluginHost::for_title_provider(installation, provider),
-            None => PluginHost::new(installation, TIMEOUT),
+            Some(provider) => PluginHost::for_title_provider(crate::runtime::root(), installation, provider),
+            None => PluginHost::new(crate::runtime::root(), installation, TIMEOUT),
         };
         let result = async {
             for dependency in Dependency::ALL {
@@ -412,7 +412,7 @@ pub fn control(mut args: impl Iterator<Item = OsString>) -> io::Result<ExitCode>
         .enable_all()
         .build()?;
     runtime.block_on(async {
-        let mut host = PluginHost::new(&installation, TIMEOUT);
+        let mut host = PluginHost::new(crate::runtime::root(), &installation, TIMEOUT);
         let result = control_loop(&mut host).await;
         let shutdown = host.shutdown().await;
         result.and(shutdown)

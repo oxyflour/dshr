@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use crate::ToolWorker;
 
 pub async fn execute_workspace_dependency_tool(
+    owner: crate::PluginRuntime,
     desktop: &Path,
     home: &Path,
     source: &Path,
@@ -13,7 +14,7 @@ pub async fn execute_workspace_dependency_tool(
     call_id: &str,
     arguments: &str,
 ) -> io::Result<Value> {
-    let worker = ToolWorker::for_desktop_scope(desktop, home, Duration::from_secs(180))?;
+    let worker = ToolWorker::for_desktop_scope(owner, desktop, home, Duration::from_secs(180))?;
     let result = async {
         let executor = worker.connect().await?;
         executor
