@@ -105,7 +105,19 @@ export function contentPrimitives({ jsx, token, controls, action }) {
       truncated && jsx('span', { children: kind === 'fetch' ? labels.contentTruncated : labels.sourcesTruncated }, 'truncated'),
     ],
   });
-  return { DisclosureRow, ContentBlock, JsonBlock, CodeBlock, ReadBlock, TerminalBlock, SearchBlock, WebBlock,
+  function DetailDocument({ state, labels, onRetry }) {
+    if (!state || state.status === 'loading') return jsx('span', { children: labels.loading });
+    if (state.status === 'error') return jsx('div', { style: column, children: [
+      jsx('span', { children: state.message }, 'message'), button(labels.retry, onRetry, 'retry'),
+    ] });
+    if (!state.markdown) return null;
+    return jsx('div', { style: { ...column, gap: 10 }, children: [
+      jsx('span', { style: { fontWeight: 600 }, children: labels.title }, 'title'),
+      jsx('div', { hostMarkdown: state.markdown, style: column }, 'document'),
+    ] });
+  }
+  return { DetailDocument, useDetailDocumentLabels: labels => labels, detailDocumentState: state => state,
+    DisclosureRow, ContentBlock, JsonBlock, CodeBlock, ReadBlock, TerminalBlock, SearchBlock, WebBlock,
     TextShimmer: ({ children, className }) => jsx('span', { className,
       style: Array.isArray(children) ? { flexDirection: 'row', alignItems: 'center', flexGrow: true } : undefined,
       children }),

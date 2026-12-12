@@ -89,6 +89,39 @@ impl DesktopProfileSnapshot {
         &self.inventory
     }
 
+    pub async fn bundle_detail(
+        &self,
+        name: &str,
+        language: &str,
+        image: Option<&str>,
+    ) -> io::Result<Value> {
+        self.inputs.check()?;
+        let listed = self.inventory["bundles"].as_array().is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row["name"] == name && row["availability"] == "installation")
+        });
+        if !listed
+            || language.is_empty()
+            || language.len() > 32
+            || !language
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            || image.is_some_and(|path| {
+                path.len() > 1024
+                    || path.contains([':', '\\', '?', '#', '%'])
+                    || path.split('/').any(|part| matches!(part, "" | ".."))
+            })
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let result = self
+            .registrations
+            .bundle_detail(name, language, image)
+            .await?;
+        self.inputs.check()?;
+        Ok(result)
+    }
+
     pub async fn set_bundle_enabled(&self, name: &str, enabled: bool) -> io::Result<Value> {
         self.inputs.check()?;
         let denied = || io::Error::from(io::ErrorKind::PermissionDenied);

@@ -1315,6 +1315,7 @@ fn anchored_menu_keys_follow_the_focused_popup_or_anchor() {
 }
 
 pub(super) struct MarkdownPresentation<'a> {
+    pub(super) quote_transcript: bool,
     pub(super) renderer: &'a Markdown,
     pub(super) resources: Option<SessionResourceTarget>,
     pub(super) font_size: f32,
@@ -1769,7 +1770,7 @@ impl Surface<'_> {
                         size,
                         markdown.resources,
                         node.markdown_streaming,
-                        Some(owner),
+                        markdown.quote_transcript.then_some(owner),
                         (!node.children.is_empty()).then_some(&fence as &super::markdown_view::FenceRenderer<'_>),
                         cx,
                     ))

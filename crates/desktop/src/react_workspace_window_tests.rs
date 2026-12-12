@@ -858,6 +858,22 @@ fn exercise_main_panel(manager: bool) -> io::Result<()> {
                     wait_for_main_window(window, cx, "original plugin manager", |this, _| {
                         toggle(this, false).is_some()
                     }).await?;
+                    let press = |cx: &mut AsyncApp, label: &str| window.update(cx, |this, _, _| {
+                        let button = seat(this, PAGE).unwrap().find(|node| node.handles("click")
+                            && node.label.as_deref() == Some(label)).expect("detail navigation").id;
+                        this.react_workspace.event(button, "click", json!({}));
+                    }).unwrap();
+                    press(cx, "查看 自动授权审查");
+                    wait_for_main_window(window, cx, "bundled detail and decoded preview", |this, _| {
+                        this.react_workspace.panel_documents.values().any(|(text, document)| {
+                            text.contains("自动审查") && text.split_once("](").and_then(|(_, rest)| rest.split_once(')'))
+                                .is_some_and(|(key, _)| key.starts_with("dshr-detail:") && document.has_image(key))
+                        })
+                    }).await?;
+                    press(cx, "返回插件");
+                    wait_for_main_window(window, cx, "back to bundle list", |this, _| {
+                        this.react_workspace.panel_documents.is_empty() && toggle(this, false).is_some()
+                    }).await?;
                     window.update(cx, |this, _, _| {
                         assert!(this.desktop_host.is_none() && this.plugins.is_none());
                         let button = toggle(this, false).unwrap();

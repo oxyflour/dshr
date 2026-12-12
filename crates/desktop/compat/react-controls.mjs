@@ -404,6 +404,7 @@ export function readControlIcons(frontend) {
     IconChevronDownOutlineRegular: vector('chevron-down-outline'),
     IconChevronUpOutlineRegular: vector('chevron-up-outline'),
     IconChevronLeftOutlineRegular: vector('chevron-left-outline'),
+    IconChevronLeftOutlineMedium: vector('chevron-left-outline', 1.3),
     IconChevronRightOutlineRegular: vector('chevron-right-outline'),
     IconRightUpOutlineRegular: vector('right-up-outline'),
     IconChevronsUpDownOutlineRegular: vector('chevrons-up-down-outline'),

@@ -185,6 +185,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
           return read('capabilities');
         } },
         pluginManager: {
+          readBundleDetail: (name, language) => request('pluginManager', 'readBundleDetail', { name, language }),
           listBundles: () => read('bundles'),
           listPlugins: () => read('plugins'),
           // The original controller refreshes its inventory after each change.

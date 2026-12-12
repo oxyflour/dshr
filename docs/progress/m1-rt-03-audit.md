@@ -176,3 +176,9 @@ plugin-host 源码已无直接构造 JS Context 的调用。profile-boot.mjs 仍
 [M1-RT-03 验证](m1.md#m1-rt-03-插件管理主面板与随包启停)。Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试程序 18636、conhost 10548、Node 35832（dshr-node-executor.mjs）全部退出。隐藏 GPUI 窗口直接打开进程内主面板，启用并停用自动授权审查，检查磁盘及开关状态，关闭页面。没有监督器、独立 React Worker 或官方 Host。
 
 独立 Client 探针点击查看自动授权审查，发现 useDetailDocumentLabels 尚未实现。包详情、配置表单、安装、更新和卸载及热更新仍待接入，普通插件入口仍走旧 Host。剩余约四至五组，包括全局页面、会话侧栏、调度与回合所有权、删除监督和镜像、恢复及全流程验证。RT-04 另计。
+
+### 2026-12-12 随包详情与文档预览
+
+[M1-RT-03 验证](m1.md#m1-rt-03-随包详情与文档预览)。Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试程序 41568、conhost 15092、Node 30292（dshr-node-executor.mjs）全部退出。隐藏 GPUI 窗口直接挂载主面板，查看自动授权审查、读取预览、返回并启停，未发现旧 Host、监督器或独立 React Worker。独立锁定原包探针对 16 个随包可选项请求 zh 详情，16 项返回 found，读取 14 张相对路径图片。窗口只验证其中一个包的图片绑定，没有逐项截图比对。
+
+普通入口仍启动旧 Host。下一步需完成包安装及更新、移除、发现、表单和热更新后切换。剩余全局页面、会话侧栏、回合及调度服务所有权、删除监督和镜像及异常恢复共约四至五组。RT-04 另计。

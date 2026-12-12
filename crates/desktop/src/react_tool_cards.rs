@@ -3670,6 +3670,7 @@ fn render_node(
                 .markdown
                 .get(&node.id)
                 .map(|(_, renderer)| MarkdownPresentation {
+                    quote_transcript: true,
                     renderer,
                     resources: resources.clone(),
                     font_size,

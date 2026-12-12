@@ -91,6 +91,26 @@ async fn installed_profile_inventory_without_host() -> io::Result<()> {
         assert!(initial.set_bundle_enabled(bundle, false).await.is_err());
     }
     assert!(!profile.join("package.json").exists());
+    let bundle = "@deepseek-ai/dsh-experimental-auto-review";
+    assert!(
+        initial
+            .bundle_detail("file:unknown", "zh", None)
+            .await
+            .is_err()
+    );
+    for illegal in [
+        "../package.json",
+        "C:/other",
+        "https://example.org/pic.svg",
+        "%2e%2e/image",
+    ] {
+        assert!(
+            initial
+                .bundle_detail(bundle, "zh", Some(illegal))
+                .await
+                .is_err()
+        );
+    }
     let target = "include:command-feedback";
     let enabled = |snapshot: &dshr_agent_core::DesktopProfileSnapshot| {
         snapshot.inventory()["plugins"]
@@ -160,7 +180,10 @@ async fn installed_profile_inventory_without_host() -> io::Result<()> {
 // One snapshot per mounted panel. Keep the execution lease across refreshes,
 // and never reconstruct a write grant from a Client-provided package name.
 #[derive(Clone, Default)]
-pub(super) struct Manager(Arc<tokio::sync::Mutex<Option<dshr_agent_core::DesktopProfileSnapshot>>>);
+pub(super) struct Manager {
+    snapshot: Arc<tokio::sync::Mutex<Option<dshr_agent_core::DesktopProfileSnapshot>>>,
+    images: Arc<std::sync::Mutex<std::collections::HashMap<String, Arc<gpui::RenderImage>>>>,
+}
 
 #[derive(serde::Deserialize)]
 #[serde(
@@ -171,11 +194,73 @@ pub(super) struct Manager(Arc<tokio::sync::Mutex<Option<dshr_agent_core::Desktop
 )]
 enum Command {
     Inventory {},
+    ReadBundleDetail { name: String, language: String },
     SetPluginEnabled { id: String, enabled: bool },
     SetBundleEnabled { name: String, enabled: bool },
 }
 
 impl Manager {
+    async fn detail(
+        &self,
+        snapshot: &dshr_agent_core::DesktopProfileSnapshot,
+        name: &str,
+        language: &str,
+    ) -> io::Result<Value> {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        use pulldown_cmark::{Event, Parser, Tag};
+        let mut response = snapshot.bundle_detail(name, language, None).await?;
+        if response["ok"] != true || response["value"]["status"] != "found" {
+            return Ok(response);
+        }
+        let mut source = response["value"]["markdown"]
+            .as_str()
+            .ok_or(io::ErrorKind::InvalidData)?
+            .to_owned();
+        // Never pass a workspace or a network resolver to package Markdown.
+        // Only links parsed as document images can request package bytes.
+        let images: Vec<_> = Parser::new(&source)
+            .into_offset_iter()
+            .filter_map(|(event, range)| {
+                let Event::Start(Tag::Image { dest_url, .. }) = event else {
+                    return None;
+                };
+                if dest_url.is_empty() {
+                    return None;
+                }
+                let start = range.start + source[range].rfind(dest_url.as_ref())?;
+                Some((start..start + dest_url.len(), dest_url.into_string()))
+            })
+            .collect();
+        for (range, path) in images.into_iter().rev() {
+            let Ok(data) = snapshot.bundle_detail(name, language, Some(&path)).await else {
+                continue;
+            };
+            let Some(encoded) = data.as_str() else {
+                continue;
+            };
+            let Ok(bytes) = STANDARD.decode(encoded) else {
+                continue;
+            };
+            let key = format!("dshr-detail:{:x}", Sha256::digest(&bytes));
+            if !self.images.lock().unwrap().contains_key(&key) {
+                let Ok(image) = super::markdown_images::decode_image(&bytes) else {
+                    continue;
+                };
+                self.images
+                    .lock()
+                    .unwrap()
+                    .insert(key.clone(), Arc::new(image));
+            }
+            source.replace_range(range, &key);
+        }
+        response["value"]["markdown"] = Value::String(source);
+        Ok(response)
+    }
+
+    pub(super) fn renderer(&self) -> super::markdown_view::Markdown {
+        super::markdown_view::Markdown::with_images(self.images.lock().unwrap().clone())
+    }
+
     pub(super) async fn request(
         &self,
         home: &Path,
@@ -183,7 +268,7 @@ impl Manager {
         input: Value,
     ) -> io::Result<Value> {
         let command: Command = serde_json::from_value(json!({"method": method, "input": input}))?;
-        let mut current = self.0.lock().await;
+        let mut current = self.snapshot.lock().await;
         if matches!(command, Command::Inventory {}) {
             let executable = crate::compatibility_host::desktop_installation()?;
             let loaded = dshr_agent_core::DesktopProfileSnapshot::load(home, &executable).await?;
@@ -194,6 +279,9 @@ impl Manager {
         }
         let snapshot = current.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
         match command {
+            Command::ReadBundleDetail { name, language } => {
+                self.detail(snapshot, &name, &language).await
+            }
             Command::SetPluginEnabled { id, enabled } => snapshot.set_enabled(&id, enabled).await,
             Command::SetBundleEnabled { name, enabled } => {
                 snapshot.set_bundle_enabled(&name, enabled).await

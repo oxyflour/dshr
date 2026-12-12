@@ -7,7 +7,7 @@ function profileDisabled(row, conditions) {
 }
 
 // Only expose entries, without discovery, loading, mutation or HMR.
-async function readProfileMetadata({ grant, conditions, service, queries, activation, bundle }) {
+async function readProfileMetadata({ grant, conditions, service, queries, activation, bundle, detail }) {
   const location = await profileLocation('desktop');
   const { boot, dir } = location;
   const { entries, profileContext } = inspectComposition(location);
@@ -51,6 +51,18 @@ async function readProfileMetadata({ grant, conditions, service, queries, activa
       const plugin = await import(locked(entry.name.slice('@deepseek-ai/'.length)));
       await frame.run(plugin.default, entry);
       const owner = { ctx: frame.ctx, services: [service] };
+      if (detail) {
+        const { name, language, image } = detail;
+        const result = await callRemote(owner, { service, method: 'readBundleDetail', params: [name, language] });
+        if (!image || !result.ok || result.value.status !== 'found') return result;
+        // Resolve only package assets from the original document in memory.
+        const { path, markdown } = result.value;
+        if (!markdown.includes(image)) throw Error('Unlisted document asset');
+        const query = new URLSearchParams({ bundle: name, document: path, path: image });
+        const response = await owner.ctx.get(service).serveDetailFile({ url: 'dshr:detail?' + query });
+        if (!response.ok) return null;
+        return Buffer.from(await response.arrayBuffer()).toString('base64');
+      }
       if (activation) {
         const { id, enabled } = activation;
         const row = snapshot.find(item => item.id === id);

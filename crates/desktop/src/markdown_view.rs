@@ -10,7 +10,7 @@ use std::{
 use dshr_plugin_host::{CodeDiffKind, CodeDiffRow, code_diff_lines};
 use gpui::{
     AnyElement, App, ClickEvent, ClipboardItem, Div, Entity, FontStyle, FontWeight, HighlightStyle,
-    IntoElement, MouseButton, StrikethroughStyle, StyledText, TextAlign, UnderlineStyle, div,
+    IntoElement, MouseButton, StrikethroughStyle, StyledImage, StyledText, TextAlign, UnderlineStyle, div,
     prelude::*, px,
 };
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag};
@@ -30,6 +30,7 @@ use super::{
 #[derive(Default)]
 pub(super) struct Markdown {
     nodes: OnceCell<Vec<Node>>,
+    images: std::collections::HashMap<String, Arc<gpui::RenderImage>>,
     code_wrap: RefCell<Vec<Arc<AtomicBool>>>,
     image_epoch: OnceCell<u64>,
 }
@@ -52,6 +53,15 @@ pub(super) type FenceBody<'a> = dyn Fn(FenceBodyKind) -> AnyElement + 'a;
 pub(super) type FenceRenderer<'a> = dyn Fn(usize, &FenceBody<'_>) -> Option<AnyElement> + 'a;
 
 impl Markdown {
+    pub(super) fn with_images(images: std::collections::HashMap<String, Arc<gpui::RenderImage>>) -> Self {
+        Self { images, ..Self::default() }
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_image(&self, key: &str) -> bool {
+        self.images.contains_key(key)
+    }
+
     pub(super) fn clear(&mut self) {
         self.nodes.take();
     }
@@ -98,6 +108,7 @@ impl Markdown {
             colors: &cx.theme().colors,
             code_highlights: cx.try_global::<CodeHighlights>(),
             dark: cx.theme().mode.is_dark(),
+            images: &self.images,
             code_wrap: &self.code_wrap,
             next_code: 0,
             next_fence: 0,
@@ -202,6 +213,7 @@ struct Renderer<'a> {
     colors: &'a ThemeColors,
     code_highlights: Option<&'a CodeHighlights>,
     dark: bool,
+    images: &'a std::collections::HashMap<String, Arc<gpui::RenderImage>>,
     code_wrap: &'a RefCell<Vec<Arc<AtomicBool>>>,
     next_code: usize,
     next_fence: usize,
@@ -636,6 +648,16 @@ impl Renderer<'_> {
                     .child(formula.render(self.font_size, false, color)),
                 None,
             ));
+        }
+        if self.files.is_none() {
+            for image in &content.images {
+                let Some(asset) = self.images.get(&image.destination) else { continue };
+                let size = asset.size(0);
+                let thumbnail = div().flex_none().max_w_full()
+                    .w(px(size.width.0 as f32)).h(px(size.height.0 as f32))
+                    .child(gpui::img(asset.clone()).size_full().object_fit(gpui::ObjectFit::Contain));
+                embedded.push((image.range.clone(), thumbnail, None));
+            }
         }
         if let Some(files) = &self.files {
             for image in &content.images {

@@ -244,6 +244,8 @@ pub(super) struct ReactWorkspace {
     shortcut_input: TextField,
     panel_inputs: HashMap<u32, TextField>,
     panel_scrolls: HashMap<u32, ScrollHandle>,
+    panel_documents: HashMap<u32, (String, super::markdown_view::Markdown)>,
+    panel_icons: HashMap<u32, (String, gpui::ImageSource)>,
     shortcut_origin: Option<FocusHandle>,
     shortcut_scope: FocusHandle,
     shortcut_keys: ShortcutInput,
@@ -337,6 +339,8 @@ impl ReactWorkspace {
             shortcut_input,
             panel_inputs: Default::default(),
             panel_scrolls: Default::default(),
+            panel_documents: Default::default(),
+            panel_icons: Default::default(),
             shortcut_origin: None,
             shortcut_scope: cx.focus_handle(),
             shortcut_keys: ShortcutInput::default(),
@@ -1271,11 +1275,25 @@ impl Conversation {
                 client.flush_quota_notice();
                 let mut fields = std::mem::take(&mut client.panel_inputs);
                 let mut scrolls = std::mem::take(&mut client.panel_scrolls);
+                let mut documents = std::mem::take(&mut client.panel_documents);
+                let mut icons = std::mem::take(&mut client.panel_icons);
                 if let Some(panel) = client.tree.as_ref().and_then(|root| root.find(|node| node.seat.as_deref() == Some("workspace.main"))) {
                     panel.visit(&mut |node| {
                         let id = node.id;
                         if node.style.scroll {
                             client.panel_scrolls.insert(id, scrolls.remove(&id).unwrap_or_default());
+                        }
+                        if let Some(source) = &node.markdown && let Some(manager) = &client.manager {
+                            let entry = documents.remove(&id).filter(|(text, _)| text == source)
+                                .unwrap_or_else(|| (source.clone(), manager.renderer()));
+                            client.panel_documents.insert(id, entry);
+                        }
+                        if let Some(image) = &node.image {
+                            let existing = icons.remove(&id).filter(|(source, _)| *source == image.source);
+                            if let Some(icon) = existing.or_else(|| super::react_presented_files::application_icon(&image.source)
+                                .map(|icon| (image.source.clone(), gpui::ImageSource::Image(icon)))) {
+                                client.panel_icons.insert(id, icon);
+                            }
                         }
                         let Some(input) = &node.input else { return };
                         let mut field = fields.remove(&id).unwrap_or_else(|| {
@@ -2494,7 +2512,11 @@ impl Conversation {
                     row_drag: (!portal && node.row_drag.as_ref().is_some_and(|row| row.source)).then_some(serial),
                     input: client.panel_inputs.get(&node.id).into_iter().chain([&client.input, &client.rename_input, &client.shortcut_input])
                         .find(|input| input.id == Some(node.id)).map(|input| &input.state),
-                    image: node.image.as_ref().and_then(|image| self.workspace_open.app_icon(&image.source)),
+                    markdown: client.panel_documents.get(&node.id).map(|(_, renderer)| super::react_host::MarkdownPresentation {
+                        renderer, resources: None, font_size: 14., quote_transcript: false,
+                    }),
+                    image: client.panel_icons.get(&node.id).map(|(_, icon)| icon.clone())
+                        .or_else(|| node.image.as_ref().and_then(|image| self.workspace_open.app_icon(&image.source))),
                     anchor,
                     #[cfg(test)]
                     hover_probe: client.hover_probes.get(&node.id).cloned(),
