@@ -20,6 +20,8 @@ pub(crate) struct Registration {
     required: bool,
     pub(super) overrides: Value,
     pub(super) requires: Vec<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) symbol: Option<&'static str>,
     pub(super) provides: Option<&'static str>,
     pub(super) extends: Option<&'static str>,
     pub(super) scoped: bool,
@@ -34,6 +36,7 @@ impl Registration {
             overrides: Value::Null,
             scoped: false,
             requires: vec![],
+            symbol: None,
             provides: None,
             extends: None,
         }
@@ -528,6 +531,13 @@ impl DesktopRemote {
     ) -> io::Result<Value> {
         self.0.request("profile/call", json!({ "service":service, "method":method,
             "params":params }), Duration::from_secs(15)).await
+    }
+
+    pub async fn call_with_signal(
+        &self, service: &'static str, method: &'static str, params: Vec<Value>,
+    ) -> io::Result<Value> {
+        self.0.request("profile/call", json!({ "service":service, "method":method,
+            "params":params, "withSignal":true }), Duration::from_secs(60)).await
     }
 
     pub async fn prepare_config(

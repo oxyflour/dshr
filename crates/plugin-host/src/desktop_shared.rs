@@ -319,6 +319,20 @@ mod tests {
             owner.close().await?;
             let activated = a.request("profile/active", Value::Null).await?;
             assert_eq!(activated, json!(["system-prompt","tools","tool-executor-native","timeout-policy"]));
+            let models = crate::DesktopRemote::open(
+                core.clone(), &exe, &home, &["credentialsController", "llm"], vec![],
+            ).await?;
+            assert!(models.call("credentials", "resolve", vec![json!("DSHR_TEST_KEY")]).await.is_err());
+            let info = models.call("credentialsController", "describe", vec![json!(["DSHR_TEST_KEY"])]).await?;
+            assert_eq!(info["value"]["DSHR_TEST_KEY"]["configured"], false, "{info}");
+            for method in ["listProviders", "listConfigurableProviders"] {
+                let providers = models.call("llm", method, vec![]).await?;
+                assert_eq!(providers["ok"], true, "{providers}");
+                assert!(providers["value"].as_array().unwrap().iter().any(|row|
+                    row["id"] == "deepseek-official" || row["settingsNs"] == "llm-deepseek"
+                ));
+            }
+            models.close().await?;
             // Two panel queries share this executor but never each other's
             // writable scratch profile or the tools owner's loader.
             let registrations = crate::DesktopRegistrations::open(core.clone(), &exe, &home).await?;

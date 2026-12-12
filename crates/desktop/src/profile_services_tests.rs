@@ -381,7 +381,7 @@ async fn installed_settings_contributions_without_host() -> io::Result<()> {
     let request = |method: &str| panel.request(home, method.to_string(), json!({}));
     assert!(request("pluginInventory").await.is_err());
     let first = request("describe").await?;
-    assert_eq!(first["enabled"].as_array().unwrap().len(), 4);
+    assert_eq!(first["enabled"].as_array().unwrap().len(), 5);
     let data = request("pluginInventory").await?;
     let presets = data["value"]["agentPresets"].as_array().unwrap();
     assert_eq!(presets.iter().filter(|preset| preset["isDefault"] == true).count(), 1);
@@ -397,8 +397,46 @@ async fn installed_settings_contributions_without_host() -> io::Result<()> {
     fs::write(profile.join("cordis.patch.yml"), "- id: plugin-inventory\n  disabled: true\n- id: ui-settings-session-log\n  disabled: true\n")?;
     assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
     let next = request("describe").await?;
-    assert_eq!(next["enabled"].as_array().unwrap().len(), 2);
+    assert_eq!(next["enabled"].as_array().unwrap().len(), 3);
     assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "uses the locked Desktop model directory and credential controller"]
+async fn installed_model_settings_without_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let profile = home.join("official-desktop/profiles/desktop");
+    fs::create_dir_all(&profile)?;
+    let patch = profile.join("cordis.patch.yml");
+    let key = "DSHR_TEST_MODEL_API_KEY";
+    fs::write(&patch, format!("- id: llm-deepseek\n  config:\n    apiKeyEnv: {key}\n"))?;
+    let panel = Settings::default();
+    let call = |input| panel.request(home, "models".into(), input);
+    let describe = || call(json!({"operation":"describe","refs":[key]}));
+    assert!(describe().await.is_err());
+    panel.request(home, "describe".into(), json!({})).await?;
+    let directory = call(json!({"operation":"listConfigurableProviders"})).await?;
+    assert!(directory["value"].as_array().unwrap().iter().any(|row| row["settingsNs"] == "llm-pi-ai"));
+    assert_eq!(describe().await?["value"][key]["configured"], false);
+    let secret = "synthetic-model-key-rt03-test";
+    assert!(call(json!({"operation":"set","ref":"UNRELATED","value":secret})).await.is_err());
+    assert!(call(json!({"operation":"resolve","ref":key})).await.is_err());
+    let save = call(json!({"operation":"set","ref":key,"value":secret})).await?;
+    assert_eq!(save["ok"], true);
+    assert!(!save.to_string().contains(secret));
+    let info = describe().await?;
+    assert_eq!(info["value"][key]["configured"], true);
+    assert!(!info.to_string().contains(secret));
+    let file = home.join("official-desktop/.credentials.yaml");
+    assert!(fs::read_to_string(&file)?.contains(key));
+    assert_eq!(call(json!({"operation":"unset","ref":key})).await?["ok"], true);
+    assert_eq!(describe().await?["value"][key]["configured"], false);
+    fs::write(patch, "- id: ui-settings-models\n  disabled: true\n")?;
+    assert_eq!(describe().await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    panel.request(home, "describe".into(), json!({})).await?;
+    assert_eq!(describe().await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
     Ok(())
 }
 

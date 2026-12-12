@@ -180,6 +180,8 @@ pub(super) struct NodeInput {
     pub(super) auto_focus: bool,
     #[serde(default)]
     pub(super) multiline: bool,
+    #[serde(default)]
+    pub(super) masked: bool,
     #[serde(default, rename = "editRevision")]
     edit_revision: u64,
 }
@@ -693,6 +695,7 @@ pub(super) struct TextField {
     pub(super) state: Entity<InputState>,
     pub(super) id: Option<u32>,
     pending: Option<String>,
+    pub(super) masked: bool,
     placeholder: String,
     versioned: VersionedEdit,
 }
@@ -706,8 +709,13 @@ struct VersionedEdit {
 
 impl TextField {
     pub(super) fn new(multiline: bool, cx: &mut Context<Conversation>) -> Self {
+        Self::with_mask(multiline, false, cx)
+    }
+
+    pub(super) fn with_mask(multiline: bool, masked: bool, cx: &mut Context<Conversation>) -> Self {
         Self {
-            state: cx.new(|cx| InputState::new(cx).with_multiline(multiline)),
+            state: cx.new(|cx| InputState::new(cx).with_multiline(multiline).with_masked_text(masked)),
+            masked,
             id: None,
             pending: None,
             placeholder: String::new(),

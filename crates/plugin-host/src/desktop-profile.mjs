@@ -172,7 +172,7 @@ function selectEntries(entries, grants, roster) {
   if (byId.size !== entries.length) throw Error('Duplicate Desktop registration');
   const selected = [];
   const enabled = new Set();
-  for (const { id, name, required, overrides, scoped, provides, extends: target } of grants) {
+  for (const { id, name, required, overrides, scoped, provides, symbol, extends: target } of grants) {
     if (target && !enabled.has(target)) {
       if (required) throw Error('Missing extension target: ' + target);
       continue;
@@ -197,7 +197,7 @@ function selectEntries(entries, grants, roster) {
     if (containsExpression(config)) {
       throw Error('Unsupported profile expression: ' + id);
     }
-    selected.push({ id, name, config, ...(entry.inject && { inject: entry.inject }) });
+    selected.push({ id, name, config, ...(symbol && { symbol }), ...(entry.inject && { inject: entry.inject }) });
     if (provides) enabled.add(provides);
   }
   return selected;
@@ -214,8 +214,12 @@ async function declarations(selected, extensions, plugins) {
     // authorized bytes so a re-enabled entry cannot reuse the prior version.
     const module = await import(extension ? entry.name + '?sha256=' + extension.digest
       : locked(entry.name.slice('@deepseek-ai/'.length)));
-    plugins.set(entry.id, module.default ?? module);
-    const inject = (module.default ?? module).inject ?? [];
+    // The selected export comes from the Core grant, never the profile.
+    // Controller modules can export several independent services.
+    const plugin = entry.symbol ? module[entry.symbol] : module.default ?? module;
+    if (!plugin) throw Error('Missing registered export: ' + entry.id);
+    plugins.set(entry.id, plugin);
+    const inject = plugin.inject ?? [];
     if (!Array.isArray(inject)) throw Error('Unsupported injection declaration: ' + entry.id);
     rows.push({ id: entry.id, name: entry.name, inject: [...inject, ...(entry.inject ?? [])],
       digest: contentHash('sha256').update(JSON.stringify([entry, extension?.digest])).digest('hex') });

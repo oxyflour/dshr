@@ -271,6 +271,7 @@ pub(super) struct Settings(Arc<tokio::sync::Mutex<Option<dshr_agent_core::Deskto
 enum SettingsCommand {
     Describe {},
     PluginInventory {},
+    Models(dshr_agent_core::ModelSettings),
     Mutate {
         ns: String,
         ops: Vec<dshr_agent_core::SettingsEdit>,
@@ -292,6 +293,10 @@ impl Settings {
                 let current = slot.as_ref().expect("loaded settings");
                 Ok(json!({"ok":true,"enabled":current.enabled(),
                     "value":{"writable":true, "namespaces":current.namespaces()}}))
+            }
+            SettingsCommand::Models(command) => {
+                let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+                current.models(&crate::compatibility_host::desktop_installation()?, command).await
             }
             SettingsCommand::PluginInventory {} => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;

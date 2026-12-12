@@ -1073,6 +1073,31 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                                 text.text.as_deref() == Some(label)).is_some()).map(|node| node.id);
                         window.update(cx, |this, _, _| {
                             assert!(control(this, "在使用官方模型 API 时上传 Session Log").is_some());
+                            let id = find_group(this, "模型").expect("models section");
+                            this.react_workspace.event(id, "click", json!({}));
+                        }).unwrap();
+                        // A fresh profile can enter setup directly, without the edit button.
+                        wait_for_main_window(window, cx, "model provider list", |this, _| {
+                            control(this, "编辑 DeepSeek (deepseek-official)").is_some()
+                                || this.react_workspace.panel_inputs.values().any(|field| field.masked)
+                        }).await.map_err(|err| {
+                            let mut labels = Vec::new();
+                            window.update(cx, |this, _, _| {
+                                if let Some(panel) = seat(this, SEAT) {
+                                    panel.visit(&mut |node| labels.extend(node.label.iter().chain(&node.text).cloned()));
+                                }
+                            }).unwrap();
+                            io::Error::other(format!("{err}: {labels:?}"))
+                        })?;
+                        window.update(cx, |this, _, _| {
+                            if let Some((id, _)) = control(this, "编辑 DeepSeek (deepseek-official)") {
+                                this.react_workspace.event(id, "click", json!({}));
+                            }
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "masked model credential input", |this, _| {
+                            this.react_workspace.panel_inputs.values().any(|field| field.masked)
+                        }).await?;
+                        window.update(cx, |this, _, _| {
                             let id = find_group(this, "内置插件").expect("built-in plugin section");
                             this.react_workspace.event(id, "click", json!({}));
                         }).unwrap();

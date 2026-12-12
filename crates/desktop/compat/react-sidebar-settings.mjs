@@ -7,6 +7,7 @@ export const sidebarSettingsSeat = 'sidebar.settings';
 const noop = () => {};
 const empty = [];
 const contributions = {
+  'settings-models': '990317f75a4b8ce3d6b78d137b4f62718c63b9e539a48085355741b02ca60e63',
   'settings-session-log': 'b51aa371df474b44420ee186c3221a01d05e1010b5e1c801cf30ce9971960270',
   'settings-plugins': 'bcd748d0533a158bdc13d22601f82d6688d6272d83e009584a9e5d72c5d0cc95',
   'settings-plugin-inventory': 'f102f6c46bf1066850d8f1027a8bbd748b76df88cf11702c3c7e1c18318eb234',
@@ -138,7 +139,25 @@ export function registerSidebarSettings(host, locale) {
           const result = await request('describe');
           if (result.ok && active() && !lifetime.signal.aborted) {
             const enabled = result.enabled ?? [];
-            const endpoints = { ...remote };
+            const models = (operation, fields = {}) => request('models', { operation, ...fields });
+            const changeKey = async (operation, ref, value) => {
+              const result = await models(operation, { ref, value });
+              if (result.ok) context.emit('credentials/record-updated', ref);
+              return result;
+            };
+            const endpoints = { ...remote,
+              llm: {
+                listProviders: () => models('listProviders'),
+                listConfigurableProviders: () => models('listConfigurableProviders'),
+                discoverModels: (ns, request) => models('discoverModels', { ns, request }),
+              },
+              session: { modelCatalog: () => models('modelCatalog') },
+              credentials: {
+                describe: refs => models('describe', { refs }),
+                set: (ref, value) => changeKey('set', ref, value),
+                unset: ref => changeKey('unset', ref),
+              },
+            };
             if (enabled.includes('@deepseek-ai/dsh-host-plugin-inventory')) {
               endpoints.pluginInventory = { list: () => request('pluginInventory') };
             }
@@ -154,7 +173,8 @@ export function registerSidebarSettings(host, locale) {
         },
       } };
       const slots = createSlots([sidebarSettingsSeat, 'settings.section', 'settings.header',
-        'settings.close', 'settings.general.item', 'settings.plugins.tab']);
+        'settings.close', 'settings.general.item', 'settings.plugins.tab',
+        'settings.models.provider-card', 'settings.models.footer']);
       const context = createClientContext({ slots, connection, remote, shortcuts: { catalog, register: () => noop },
         locale: { ...locale, ...createSnapshotStore({ active: 'zh', revision: 0 }) },
         remoteAccess: { whenAccess: (action, run) => action === 'settings/describe' ? run() : noop },
@@ -178,14 +198,14 @@ export function registerSidebarSettings(host, locale) {
         const bindings = React.useMemo(() => {
           const store = descriptor.store?.create();
           const { hooks, ...injected } = descriptor.inject?.(store?.actions) ?? {};
-          return { ...injected, ...bindClientHooks(hooks), renderSlot, t: locale.bind(descriptor.locale),
+          return { ...injected, ...bindClientHooks(hooks), renderSlot, t: injected.t ?? locale.bind(descriptor.locale),
             ...(store && { useStore: store.useStore, actions: store.actions }) };
         }, [row]);
         return jsx(component, { ...props, ...bindings });
       }
       function Slot({ name, props, options }) {
         React.useSyncExternalStore(listener => slots.subscribe(name, listener), () => slots.getVersion(name));
-        if (name === 'settings.general.item') return slots.entriesOfSlot(name)
+        if (name === 'settings.general.item' || name === 'settings.models.footer') return slots.entriesOfSlot(name)
           .sort((a, b) => a.descriptor.order - b.descriptor.order)
           .map(row => jsx(SlotEntry, { row, props }, row.descriptor.id));
         const row = slots.get(name, options?.entryKey ?? options?.only);

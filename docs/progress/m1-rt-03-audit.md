@@ -337,3 +337,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 Core 按服务名绑定依赖
 
 [M1-RT-03 回归](m1.md#m1-rt-03-Core 按服务名绑定依赖)。Windows Job 跟踪扩展重选测试进程 31748、conhost 22644 和按需启动的 DeepSeek Harness.exe 42792。后者以 Node 执行 dshr-node-executor.mjs，两个本地扩展可同时注册同名私有服务。全部退出，无监督进程、官方 Host 或独立 React Worker。共享服务另测 PID 27048 已回收。此处验证依赖注入边界，不提供进程内不可信代码沙箱。普通设置按钮与会话侧栏仍可走旧 Host。
+
+### 2026-12-13 按导出名装配设置控制器
+
+[M1-RT-03 回归](m1.md#m1-rt-03-按导出名装配设置控制器)。Windows Job 跟踪 installed_settings_window_without_host 测试程序 25752、conhost 8672。两次进入进程内设置页，按需启动的 DeepSeek Harness.exe 42472 与 43324 顺序执行 dshr-node-executor.mjs，前者退出后才启动后者，全部回收。无官方 Host、监督进程或 React Worker。验证新配置直接显示的遮罩输入框和模型编辑入口。另用临时目录验证合成凭据写入、读取配置状态、删除、拒绝无关引用和过期配置。未进行真实外部模型发现或账号登录，普通设置入口和会话侧栏仍启动旧 Host。

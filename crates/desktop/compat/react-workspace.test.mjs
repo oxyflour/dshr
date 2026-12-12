@@ -1554,15 +1554,27 @@ test('locked settings contributions follow the profile and release the inventory
   const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
     (row.label === label || nodes(row).some(n => n.text === label)));
   const enabled = ['host-plugin-inventory', 'client-ui-settings-session-log', 'client-ui-settings-plugins',
-    'client-ui-settings-plugin-inventory'].map(key => '@deepseek-ai/dsh-' + key);
+    'client-ui-settings-models', 'client-ui-settings-plugin-inventory'].map(key => '@deepseek-ai/dsh-' + key);
   const section = ns => ({ ns, revision: 4, value: { enabled: false }, user: {}, base: {}, secrets: [],
     schema: { uid: 2, refs: { 1: { type: 'boolean', meta: {} }, 2: { type: 'object', meta: {}, dict: { enabled: 1 } } } } });
-  const value = { writable: true, namespaces: [section('ui-settings'), section('session-log-deepseek')] };
+  const value = { writable: true, namespaces: [section('ui-settings'), section('session-log-deepseek'), section('llm-deepseek')] };
   const label = '在使用官方模型 API 时上传 Session Log';
   send({ kind: 'show', snapshot: show(31) });
   reply(await action('describe'), { ok: true, value, enabled });
   const rendered = await next(frame => button(frame, '内置插件') && button(frame, label));
-  event(button(rendered, '内置插件'), 'click');
+  event(button(rendered, '模型'), 'click');
+  for (const operation of ['listProviders', 'listConfigurableProviders', 'describe']) {
+    const request = await action('models');
+    assert.equal(request.input.operation, operation);
+    const value = operation === 'listProviders' ? [{ id: 'deepseek-official', name: 'DeepSeek' }]
+      : operation === 'listConfigurableProviders' ? [{ provider: 'deepseek-official', displayName: 'DeepSeek',
+        settingsNs: 'llm-deepseek', settingsPath: [] }] : {};
+    reply(request, { ok: true, value });
+  }
+  const models = await next(frame => button(frame, '编辑 DeepSeek (deepseek-official)'));
+  event(button(models, '编辑 DeepSeek (deepseek-official)'), 'click');
+  const editor = await next(frame => nodes(panel(frame)).some(n => n.input?.masked));
+  event(button(editor, '内置插件'), 'click');
   const inventory = await action('pluginInventory');
   assert.equal(inventory.generation, 31);
   reply(inventory, { ok: true, value: { entries: Array.from({ length: 60 }, (_, i) => ({
@@ -1585,6 +1597,7 @@ test('locked settings contributions follow the profile and release the inventory
   reply(await action('describe'), { ok: true, value, enabled: [] });
   const reopened = await next(frame => button(frame, '显示代码工作视图'));
   assert(!button(reopened, '内置插件'));
+  assert(!button(reopened, '模型'));
   assert(!button(reopened, label));
   await close();
 });

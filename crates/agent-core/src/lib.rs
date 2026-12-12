@@ -12,7 +12,7 @@ mod compaction;
 pub mod compat_model;
 mod deepseek;
 mod desktop_profile;
-pub use desktop_profile::{DesktopLease, DesktopProfileSnapshot, DesktopProfileWatch, DesktopServices, DesktopSettings, SettingsEdit};
+pub use desktop_profile::{DesktopLease, DesktopProfileSnapshot, DesktopProfileWatch, DesktopServices, DesktopSettings, ModelSettings, SettingsEdit};
 #[cfg(feature = "agent-phase-timings")]
 #[doc(hidden)]
 pub mod diagnostics;

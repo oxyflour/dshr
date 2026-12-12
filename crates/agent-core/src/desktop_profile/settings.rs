@@ -8,9 +8,13 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+mod models;
+pub use models::ModelSettings;
+
 const INVENTORY: &str = "@deepseek-ai/dsh-host-plugin-inventory";
 const CONTRIBUTIONS: &[(&str, &str)] = &[
     ("plugin-inventory", INVENTORY),
+    ("ui-settings-models", models::CLIENT),
     (
         "ui-settings-plugins",
         "@deepseek-ai/dsh-client-ui-settings-plugins",

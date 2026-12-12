@@ -1377,8 +1377,8 @@ impl Conversation {
                             }
                         }
                         let Some(input) = &node.input else { return };
-                        let mut field = fields.remove(&id).unwrap_or_else(|| {
-                            let field = TextField::new(input.multiline, cx);
+                        let mut field = fields.remove(&id).filter(|field| field.masked == input.masked).unwrap_or_else(|| {
+                            let field = TextField::with_mask(input.multiline, input.masked, cx);
                             cx.subscribe(&field.state, move |this, _, event, _| {
                                 let client = &mut this.react_workspace;
                                 if let InputEvent::Changed(value) = event

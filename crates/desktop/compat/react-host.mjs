@@ -529,6 +529,7 @@ export function createReactHost(archivePath, output) {
       hostInput: tag === 'input' || tag === 'textarea' ? {
         value: props.value ?? '', placeholder: props.placeholder ?? '',
         autoFocus: props.autoFocus || props['data-modal-autofocus'] === true || undefined, multiline: tag === 'textarea',
+        masked: props.type === 'password' || undefined,
         editRevision: props['data-dshr-input-edit'],
       } : undefined,
     }, key);

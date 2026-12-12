@@ -14,12 +14,15 @@ use std::{
 struct Provider<'a> {
     id: &'a str,
     name: &'a str,
+    symbol: Option<&'a str>,
     provides: Option<&'a str>,
     extends: Option<&'a str>,
     #[serde(default, borrow)]
     requires: Vec<&'a str>,
     #[serde(default)]
     optional: bool,
+    #[serde(default)]
+    direct: bool,
     home: Option<&'a str>,
     #[serde(default)]
     scoped: bool,
@@ -97,6 +100,7 @@ impl Graph {
         let mut walk = Walk {
             graph: self,
             projected,
+            requested: services,
             home,
             visiting: BTreeSet::new(),
             ready: BTreeSet::new(),
@@ -119,6 +123,7 @@ struct Walk<'a> {
     graph: &'a Graph,
     projected: &'a [&'static str],
     home: &'a Path,
+    requested: &'a [&'static str],
     visiting: BTreeSet<&'static str>,
     ready: BTreeSet<&'static str>,
     plan: Plan,
@@ -145,7 +150,9 @@ impl Walk<'_> {
         self.visiting.remove(key);
         self.ready.insert(key);
         for extension in self.graph.extensions.get(key).into_iter().flatten() {
-            self.add(extension)?;
+            if !extension.direct || self.requested.contains(&key) {
+                self.add(extension)?;
+            }
         }
         Ok(())
     }
@@ -155,6 +162,7 @@ impl Walk<'_> {
             self.visit(dependency)?;
         }
         let mut grant = Registration::pinned(row.id, row.name, !row.optional);
+        grant.symbol = row.symbol;
         grant.requires = row.requires.clone();
         grant.provides = row.provides;
         grant.extends = row.extends;
