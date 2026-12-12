@@ -6343,12 +6343,16 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let native = |request| runtime.block_on(export(&fixture.url, "selected", request));
+        let native = |request| crate::conversation::session_export::export_core::export(
+            home, &workspace, "selected", request,
+        );
         let persistence = SessionPersistence::new(&data, Encoding::Zstandard)?;
         let (locked, _) = persistence.open_write("selected", None)?;
         let ExportResult::Markdown(markdown) = native(ExportRequest::Copy)? else {
             panic!("expected the native Markdown result");
         };
+        let ExportResult::Markdown(original) = runtime.block_on(export(&fixture.url, "selected", ExportRequest::Copy))? else { unreachable!() };
+        assert_eq!(markdown, original);
         assert!(markdown.starts_with("# Latest export title"));
         assert!(
             markdown.contains("Fresh export reply.") && !markdown.contains("Private reasoning")

@@ -174,6 +174,8 @@ mod session_commands;
 pub(super) mod session_export;
 #[path = "session_feedback.rs"]
 mod session_feedback;
+#[path = "session_command_support.rs"]
+mod session_command_support;
 #[cfg(test)]
 #[path = "session_file_diff.rs"]
 mod session_file_diff;

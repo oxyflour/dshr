@@ -1,16 +1,14 @@
-use std::io;
-
 use dshr_agent_core::SubmittedPrompt;
 use gpui::{App, Context, Div, Entity, div, prelude::*};
 use rok_ui::prelude::IconName;
 
 use crate::file_preview::FeedbackRating;
-use reqwest::header;
+#[path = "feedback_core.rs"]
+mod feedback_core;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::Conversation;
-use super::session_export::{authenticated_host, selected_command};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -19,17 +17,6 @@ pub(super) enum FeedbackOperation {
     Put,
     Delete,
     Record,
-}
-
-impl FeedbackOperation {
-    fn method(&self) -> &'static str {
-        match self {
-            Self::List => "messageFeedback/list",
-            Self::Put => "messageFeedback/put",
-            Self::Delete => "messageFeedback/delete",
-            Self::Record => "sessionFeedback/record",
-        }
-    }
 }
 
 fn feedback_unavailable() -> Value {
@@ -76,36 +63,41 @@ impl Conversation {
         reply: impl FnOnce(Value) + 'static,
         cx: &mut Context<Self>,
     ) {
-        if !self.can_open_feedback() || !self.is_turn_scope(&scope) || args["sessionId"] != scope.1 {
+        if !self.can_open_feedback() || !self.is_turn_scope(&scope) || args["sessionId"] != scope.1
+        {
             reply(feedback_unavailable());
             return;
         }
-        let Some((mut ready, cancellation)) = self.selected_session_host(cx) else {
+        let Ok(home) = self.data_home.as_ref().cloned() else {
             reply(feedback_unavailable());
             return;
         };
+        let input = self.active_input.clone();
+        let target = scope.clone();
         let task = cx.background_executor().spawn(async move {
-            let host = ready.wait_for(Option::is_some).await.ok()?.as_ref()?.url.clone();
-            tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?.block_on(async {
-                tokio::select! {
-                    biased;
-                    () = cancellation.cancelled() => None,
-                    result = async {
-                        let method = operation.method();
-                        let (client, cookie) = authenticated_host(&host).await.ok()?;
-                        let response = client.post(host.join(&format!("/api/{method}")).ok()?)
-                            .header(header::ORIGIN, host.origin().ascii_serialization())
-                            .header(header::COOKIE, cookie)
-                            .json(&json!({"type":"client-request", "method":method,
-                                "rpcId":"native-feedback", "payload":{"args":{"request":args}}}))
-                            .send().await.ok()?.error_for_status().ok()?;
-                        let mut frame: Value = response.json().await.ok()?;
-                        frame.as_object_mut()?.remove("result")
-                    } => result,
-                }
-            })
+            feedback_core::request(&home, &target.0, &target.1, input, operation, args).await
         });
-        cx.spawn(async move |_, _| reply(task.await.unwrap_or_else(feedback_unavailable))).detach();
+        cx.spawn(async move |view, cx| {
+            let result = task.await;
+            let response = view
+                .update(cx, |this, cx| {
+                    if !this.is_turn_scope(&scope) {
+                        return feedback_unavailable();
+                    }
+                    match result {
+                        Ok((response, changed)) => {
+                            if changed {
+                                this.refresh_feedback(cx);
+                            }
+                            response
+                        }
+                        Err(_) => feedback_unavailable(),
+                    }
+                })
+                .unwrap_or_else(|_| feedback_unavailable());
+            reply(response);
+        })
+        .detach();
     }
 
     pub(super) fn send_feedback_command(
@@ -123,34 +115,21 @@ impl Conversation {
             cx.notify();
             return;
         };
-        let Some((mut ready, cancellation)) = self.selected_session_host(cx) else {
+        let Ok(home) = self.data_home.as_ref().cloned() else {
             return;
         };
+        let active = self.active_input.clone();
+        let workspace = scope.0.clone();
         let attachments = submitted
             .into_iter()
             .flat_map(|prompt| prompt.content)
-            .filter(|part| !matches!(part, dshr_agent_core::SubmittedContent::Text { .. }))
-            .collect();
+            .any(|part| !matches!(part, dshr_agent_core::SubmittedContent::Text { .. }));
         let input = raw_input.to_owned();
         let id = scope.1.clone();
         let draft = self.take_native_draft(line.into(), cx);
         self.composer.update(cx, |input, cx| input.set_text("", cx));
         let worker = cx.background_executor().spawn(async move {
-            let url = ready
-                .wait_for(Option::is_some)
-                .await
-                .map_err(|_| io::Error::other("无法启动原版反馈插件。"))?
-                .as_ref()
-                .expect("ready session Host")
-                .url
-                .clone();
-            tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
-                tokio::select! {
-                    biased;
-                    () = cancellation.cancelled() => Err(io::ErrorKind::Interrupted.into()),
-                    result = selected_command(&url, &id, "feedback", &input, attachments) => result,
-                }
-            })
+            feedback_core::command(&home, &workspace, &id, active, input, attachments).await
         });
         cx.spawn(async move |view, cx| {
             let result = worker.await;
@@ -219,7 +198,8 @@ pub(super) fn actions(
                     .tooltip(if active { "取消标记" } else { label })
                     .on_click(move |_, _, cx| {
                         let _ = this.update(cx, |this, cx| {
-                            if this.is_turn_scope(&scope) && this.can_open_feedback()
+                            if this.is_turn_scope(&scope)
+                                && this.can_open_feedback()
                                 && !this.open_hosted_feedback(Some((&message_id, rating)), cx)
                             {
                                 this.status = Some("无法打开原版反馈表单。".into());

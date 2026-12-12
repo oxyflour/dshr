@@ -5,6 +5,8 @@ use std::{io, path::Path, time::Duration};
 const SOURCE: &str = concat!(
     include_str!("desktop-mcp-dispatch.mjs"),
     "\n",
+    include_str!("desktop-plugin.mjs"),
+    "\n",
     include_str!("desktop-mcp.mjs"),
     "\n",
     include_str!("executor-protocol.mjs"),

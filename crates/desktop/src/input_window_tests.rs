@@ -172,6 +172,7 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                             && !this.messages.outline.entries().is_empty()
                     })
                     .await?;
+                    check_feedback(window, cx, &store, &workspace).await?;
                     cx.background_executor()
                         .timer(std::time::Duration::from_millis(700))
                         .await;
@@ -194,4 +195,101 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
             .detach();
         });
     outcome.recv().map_err(io::Error::other)?
+}
+
+async fn check_feedback(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+    store: &InteractiveSessions,
+    workspace: &std::path::Path,
+) -> io::Result<()> {
+    use crate::conversation::session_feedback::FeedbackOperation::*;
+    let feedback = async |cx: &mut AsyncApp, op, args: serde_json::Value| {
+        let (send, receive) = async_channel::bounded(1);
+        window
+            .update(cx, |this, _, cx| {
+                this.request_hosted_feedback(
+                    this.selected_scope().unwrap(),
+                    op,
+                    args,
+                    move |result| {
+                        let _ = send.try_send(result);
+                    },
+                    cx,
+                );
+            })
+            .unwrap();
+        let frame = receive.recv().await.unwrap();
+        assert_eq!(frame["ok"], true, "{frame}");
+        frame["value"].clone()
+    };
+    let log = store.committed_log(&workspace, "history")?;
+    let message = log
+        .events()
+        .iter()
+        .find(|e| e["type"] == "assistant/message")
+        .unwrap()["data"]["message"]["id"]
+        .clone();
+    let mut args =
+        json!({"sessionId":"history","messageId":message,"rating":"positive","ifVersion":null});
+    for (note, code) in [
+        ("  ".to_owned(), "note-blank"),
+        ("长".repeat(2731), "note-too-large"),
+    ] {
+        let mut invalid = args.clone();
+        invalid["note"] = json!(note);
+        assert_eq!(feedback(cx, Put, invalid).await["error"]["code"], code);
+    }
+    let created = feedback(cx, Put, args.clone()).await;
+    assert_eq!(created["ok"], true, "{created}");
+    let stale = feedback(cx, Put, args.clone()).await;
+    assert_eq!(stale["error"]["code"], "version-conflict");
+    args["ifVersion"] = created["value"]["version"].clone();
+    assert_eq!(feedback(cx, Put, args.clone()).await, created);
+    args["rating"] = json!("negative");
+    args["note"] = json!("需要补充验证。");
+    let updated = feedback(cx, Put, args.clone()).await;
+    assert_eq!(updated["value"]["createdAt"], created["value"]["createdAt"]);
+    assert_ne!(updated["value"]["version"], created["value"]["version"]);
+    assert_eq!(
+        feedback(cx, List, json!({"sessionId":"history"})).await["value"]["items"],
+        json!([updated["value"]])
+    );
+    args.as_object_mut().unwrap().remove("note");
+    args["ifVersion"] = updated["value"]["version"].clone();
+    args.as_object_mut().unwrap().remove("rating");
+    for _ in 0..2 {
+        assert_eq!(
+            feedback(cx, Delete, args.clone()).await["value"]["absent"],
+            true
+        );
+    }
+    assert_eq!(
+        feedback(cx, Record, json!({"sessionId":"history","text":"  Test  "})).await["value"]["recorded"],
+        true
+    );
+    window
+        .update(cx, |this, _, cx| {
+            this.send_feedback_command("/feedback Useful", " Useful ", None, cx);
+        })
+        .unwrap();
+    wait_for_main_window(window, cx, "feedback receipt", |this, _| {
+        this.status
+            .as_deref()
+            .is_some_and(|s| s.starts_with("Feedback recorded for session history"))
+    })
+    .await?;
+    let saved = store.committed_log(&workspace, "history")?;
+    let appended: Vec<_> = saved.events()[log.events().len()..]
+        .iter()
+        .filter(|e| {
+            e["type"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("feedback/"))
+        })
+        .collect();
+    assert_eq!(appended.len(), 5);
+    assert_eq!(appended[4]["data"]["text"], "Useful");
+    assert_eq!(appended[3]["data"]["text"], "Test");
+    Ok(())
 }

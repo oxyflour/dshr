@@ -1,14 +1,22 @@
 use std::{
-    io::{self, Write},
-    path::{Path, PathBuf},
+    io,
+    path::PathBuf,
     time::Duration,
 };
 
 use dshr_agent_core::{SubmittedContent, SubmittedPrompt};
 use gpui::{ClipboardItem, Context};
-use reqwest::{Client, Response, header};
+use reqwest::{Client, header};
+#[cfg(test)]
+use reqwest::Response;
+#[cfg(test)]
+use std::{io::Write, path::Path};
+#[path = "export_core.rs"]
+pub(crate) mod export_core;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(test)]
+use serde_json::json;
 use url::Url;
 
 use super::{Conversation, Message, PluginsPage, TurnScope, WorkspaceAction, composer_attachments::NativeDraft};
@@ -211,7 +219,7 @@ impl Conversation {
         if self.session_exporting || !self.is_turn_scope(&scope) {
             return;
         }
-        let Some((mut ready, cancellation)) = self.selected_session_host(cx) else {
+        let Ok(home) = self.data_home.as_ref().cloned() else {
             if let Some(draft) = draft {
                 self.restore_native_drafts_for(&scope, vec![draft], cx);
             }
@@ -221,26 +229,9 @@ impl Conversation {
         self.session_exporting = true;
         self.status = Some("正在导出会话…".into());
         cx.notify();
-        let id = scope.1.clone();
+        let target = scope.clone();
         let worker = cx.background_executor().spawn(async move {
-            let url = ready
-                .wait_for(Option::is_some)
-                .await
-                .map_err(|_| io::Error::other("无法启动会话导出插件。"))?
-                .as_ref()
-                .expect("ready export Host")
-                .url
-                .clone();
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()?
-                .block_on(async {
-                    tokio::select! {
-                        biased;
-                        () = cancellation.cancelled() => Err(io::ErrorKind::Interrupted.into()),
-                        result = export(&url, &id, request) => result,
-                    }
-                })
+            export_core::export(&home, &target.0, &target.1, request)
         });
         cx.spawn(async move |view, cx| {
             let result = worker.await;
@@ -288,6 +279,7 @@ fn zip_filename(id: &str) -> String {
 }
 
 /// Use the native Host's selected-session authorization and the same routes as the original client.
+#[cfg(test)]
 pub(crate) async fn export(
     url: &Url,
     id: &str,
@@ -363,6 +355,7 @@ pub(super) async fn authenticated_host(url: &Url) -> io::Result<(Client, header:
     Ok((client, cookie))
 }
 
+#[cfg(test)]
 pub(crate) async fn selected_command(
     url: &Url,
     id: &str,
@@ -410,6 +403,7 @@ pub(crate) async fn selected_command(
     }
 }
 
+#[cfg(test)]
 async fn save_archive(mut response: Response, path: &Path) -> io::Result<()> {
     if response
         .headers()
