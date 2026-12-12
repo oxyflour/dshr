@@ -20,6 +20,8 @@ struct Grant {
     name: String,
     #[serde(default)]
     required: bool,
+    #[serde(default)]
+    requires: BTreeSet<String>,
     provides: Option<String>,
     extends: Option<String>,
 }
@@ -34,6 +36,7 @@ struct Plan {
 }
 struct Lease {
     entries: Vec<Entry>,
+    bindings: BTreeMap<String, Value>,
     ready: bool,
     bridge: bool,
 }
@@ -58,7 +61,9 @@ impl Leases {
         if self.0.contains_key(&token) || !services.is_disjoint(&imports) {
             return Err(denied.into());
         }
-        let mut available = imports;
+        let mut available = imports.clone();
+        let mut bindings = BTreeMap::new();
+        let mut sources = Vec::<(&String, &String, BTreeSet<String>)>::new();
         let mut rows = entries.iter().peekable();
         let mut seen = BTreeSet::new();
         let mut mount = vec![];
@@ -90,10 +95,37 @@ impl Leases {
             {
                 return Err(denied.into());
             }
+            // Pass only the service handles in this registration's dependency
+            // closure. Include backends mounted by extensions of a dependency.
+            let mut keys = grant.requires.clone();
+            keys.extend(row.inject.iter().cloned());
+            keys.extend(grant.extends.iter().cloned());
+            let native: Vec<_> = keys.intersection(&imports).cloned().collect();
+            // Bundled providers can mount children using transitive JS dependencies.
+            // Native imports and local extension grants never propagate this way.
+            if !extension {
+                for (key, _, deps) in sources.iter().rev() {
+                    if keys.contains(*key) {
+                        keys.extend(deps.difference(&imports).cloned());
+                    }
+                }
+            }
+            let providers: Vec<_> = sources
+                .iter()
+                .filter(|(key, _, _)| keys.contains(*key))
+                .map(|(_, id, _)| *id)
+                .collect();
+            bindings.insert(
+                row.id.clone(),
+                json!({"providers":providers,"native":native}),
+            );
+            if let Some(key) = grant.provides.as_ref().or(grant.extends.as_ref()) {
+                sources.push((key, &row.id, keys));
+            }
             let mut reuse = false;
             for lease in self.0.values() {
                 if let Some(old) = lease.entries.iter().find(|old| old.id == row.id) {
-                    if !lease.ready || old != row {
+                    if !lease.ready || old != row || lease.bindings[&row.id] != bindings[&row.id] {
                         return Err(io::Error::other(format!(
                             "registration changed or pending: {}",
                             row.id
@@ -109,11 +141,12 @@ impl Leases {
         if rows.next().is_some() || !services.is_subset(&available) {
             return Err(denied.into());
         }
-        let result = json!({"mount":mount,"verify":available});
+        let result = json!({"mount":mount,"verify":available,"bindings":bindings});
         self.0.insert(
             token,
             Lease {
                 entries,
+                bindings,
                 ready: false,
                 bridge,
             },
@@ -179,6 +212,22 @@ mod tests {
         assert_eq!(leases.release("one"), json!([]));
         assert_eq!(leases.release("two"), json!(["b", "a"]));
         assert_eq!(leases.release("two"), json!([]));
+    }
+    #[test]
+    fn only_bound_services_reach_each_frame() {
+        let mut leases = Leases::default();
+        let mut input = plan("one");
+        input["imports"] = json!(["sessions", "agents"]);
+        input["grants"][1]["requires"] = json!(["agents"]);
+        let reply = leases.bind(&input, rows()).unwrap();
+        assert_eq!(reply["bindings"]["a"], json!({"providers":[],"native":[]}));
+        assert_eq!(
+            reply["bindings"]["b"],
+            json!({"providers":["a"],"native":["agents"]})
+        );
+        leases.ready("one").unwrap();
+        assert!(leases.bind(&plan("two"), rows()).is_err());
+        assert_eq!(leases.release("one"), json!(["b", "a"]));
     }
     #[test]
     fn failed_bind_never_borrows_another_owners_grants() {

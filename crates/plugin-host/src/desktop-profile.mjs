@@ -3,10 +3,9 @@ import { tmpdir } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 
 // Only the Rust selection crosses the activation boundary. Never hand the
-// desktop root include, executable expressions or ungranted URLs to Loader.
+// desktop root include, executable expressions or ungranted URLs to a plugin.
 const profileUsers = new Map();
 let graphTail = Promise.resolve();
-let loaderReady;
 
 function changeGraph(change) {
   const task = graphTail.then(change);
@@ -34,17 +33,19 @@ function desktopComposition(location) {
   return composeProfile(location, args, { ...defaultProfile, name: args.name, dir, patchPath, patches });
 }
 
-async function prepareLoader({ boot }, { profileContext }) {
-  const { default: Loader } = await import(locked('cordis-plugin-loader', '1.1.0'));
-  const environment = await import(locked('dsh-launch-environment'));
-  // This graph contains only the locked installation's packages. A local
-  // profile contributes configuration, never an alternative module path.
-  const resolution = await boot.createRuntimeResolution({ installAnchor });
-  root.baseUrl = new URL('./', pathToFileURL(installAnchor)).href;
-  root.provide('profileContext', profileContext);
-  root.provide(environment.DSH_LAUNCH_ENVIRONMENT_KEY, environment.createLaunchEnvironmentSnapshot([]));
-  await root.plugin(Loader);
-  await root.plugin(boot.PluginPackages, { resolution });
+// Only opaque execution handles persist between calls. Core selects inputs,
+// orders mounting, and determines which handles end with each lease.
+const executions = new Map();
+const profileEvents = Object.create(null);
+
+async function disposeExecutions(ids) {
+  let failure;
+  for (const id of ids) {
+    const handle = executions.get(id);
+    executions.delete(id);
+    try { await handle?.dispose(); } catch (error) { failure ??= error; }
+  }
+  if (failure) throw failure;
 }
 
 function containsExpression(value) {
@@ -204,11 +205,12 @@ function selectEntries(entries, grants, roster) {
 // Report metadata only. Core checks the package, injection order and grant
 // against this lease, including on a warm executor. Never send configuration
 // secrets to the registration table.
-async function declarations(selected, extensions) {
+async function declarations(selected, extensions, plugins) {
   const rows = [];
   for (const entry of selected) {
     const extension = extensions.find(row => row.id === entry.id && row.name === entry.name);
     const module = await import(extension ? entry.name : locked(entry.name.slice('@deepseek-ai/'.length)));
+    plugins.set(entry.id, module.default ?? module);
     const inject = (module.default ?? module).inject ?? [];
     if (!Array.isArray(inject)) throw Error('Unsupported injection declaration: ' + entry.id);
     rows.push({ id: entry.id, name: entry.name, inject: [...inject, ...(entry.inject ?? [])],
@@ -247,66 +249,62 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
   await checkRoster(composition.entries, grants, roster);
   const selected = selectEntries(composition.entries, grants, roster);
   selected.push(...extensionRows(composition.entries, extensions));
-  const { mount, verify } = await callHost('profile/bind', await declarations(selected, extensions));
+  const plugins = new Map();
+  const { mount, verify, bindings } = await callHost('profile/bind', await declarations(selected, extensions, plugins));
   signal.throwIfAborted();
-  await (loaderReady ??= prepareLoader(location, composition));
-  const ids = [];
-  const owner = { ids, grants, selected, extensions, location, services, roster, pending: new Set() };
-  let bridge;
-  try {
-    if (provide) {
-      bridge = await root.plugin({ name: 'core-services', apply: ctx => provide(ctx, async id => {
-        signal.throwIfAborted();
-        await validateOwner(owner);
-        const preset = id ?? roster.preferred;
-        if (!roster.presets.includes(preset)) throw Error('Unavailable preset: ' + preset);
-        return { id: preset };
-      }) });
-      for (const key of imports) {
-        if (!root.get(key)) throw Error('Missing Core service: ' + key);
-      }
-    }
-    for (const entry of selected) {
+  const environment = await import(locked('dsh-launch-environment'));
+  const base = new Map([['profileContext', composition.profileContext],
+    [environment.DSH_LAUNCH_ENVIRONMENT_KEY, environment.createLaunchEnvironmentSnapshot([])]]);
+  const inputs = new Map();
+  const frame = callFrame(inputs, profileEvents);
+  const owner = { ids: selected.map(item => item.id), grants, selected, extensions, location, services, roster,
+    pending: new Set(), frame, ctx: frame.ctx, bridge: !!provide, expired: true };
+  profileUsers.set(token, owner);
+  if (provide) {
+    provide(frame.ctx, async id => {
       signal.throwIfAborted();
-      if (mount.includes(entry.id)) await root.loader.create(structuredClone(entry));
-      ids.push(entry.id);
-    }
-    await root.loader.await();
-    signal.throwIfAborted();
-    const active = new Set([...root.loader.entries()]
-      .filter(entry => entry.fiber?.uid != null).map(entry => entry.options.id));
-    for (const id of ids) {
-      if (!active.has(id)) throw Error('Inactive Cordis registration: ' + id);
-    }
-    for (const name of verify) {
-      if (!root.get(name)) throw Error('Required Cordis service unavailable: ' + name);
-    }
-    owner.bridge = bridge;
-    profileUsers.set(token, owner);
-    await callHost('profile/mounted', null);
-    return ids;
-  } catch (error) {
-    // Keep partial mounts reachable for the Core's ordered release, even
-    // when cancellation closed the original callback channel.
-    owner.expired = true;
-    owner.bridge = bridge;
-    profileUsers.set(token, owner);
-    throw error;
+      await validateOwner(owner);
+      const preset = id ?? roster.preferred;
+      if (!roster.presets.includes(preset)) throw Error('Unavailable preset: ' + preset);
+      return { id: preset };
+    });
   }
+  for (const entry of selected) {
+    signal.throwIfAborted();
+    if (mount.includes(entry.id)) {
+      const { providers, native } = bindings[entry.id];
+      const deps = new Map(base);
+      for (const name of native) deps.set(name, frame.outputs.get(name));
+      for (const id of providers) {
+        for (const [key, value] of executions.get(id).outputs) deps.set(key, value);
+      }
+      const handle = callFrame(deps, profileEvents);
+      executions.set(entry.id, handle);
+      await handle.run(plugins.get(entry.id), entry);
+    }
+    for (const [key, value] of executions.get(entry.id).outputs) {
+      if (inputs.has(key) || frame.outputs.has(key)) throw Error('Duplicate service: ' + key);
+      inputs.set(key, value);
+    }
+  }
+  signal.throwIfAborted();
+  for (const name of verify) {
+    if (!frame.ctx.get(name)) throw Error('Required service unavailable: ' + name);
+  }
+  await callHost('profile/mounted', null);
+  owner.expired = false;
+  return owner.ids;
 }
 
 async function releaseProfile(token, callHost) {
   const owner = profileUsers.get(token);
   profileUsers.delete(token);
   if (owner) await Promise.allSettled(owner.pending);
-  const unload = await callHost('profile/unmount', null);
   try {
-    if (!unload.length || !root.loader) return;
-    const installed = new Set([...root.loader.entries()].map(row => row.options.id));
-    for (const id of unload) if (installed.has(id)) root.loader.remove(id);
-    await root.loader.await();
+    const unload = await callHost('profile/unmount', null);
+    await disposeExecutions(unload);
   } finally {
-    await owner?.bridge?.dispose();
+    await owner?.frame.dispose();
   }
 }
 

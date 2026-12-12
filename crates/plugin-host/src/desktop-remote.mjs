@@ -19,7 +19,7 @@ function extensionRows(entries, extensions) {
 
 async function callRemote(owner, { service, method, params }) {
   if (!owner.services.includes(service)) throw Error('Unbound remote service');
-  const target = root.get(service);
+  const target = owner.ctx.get(service);
   const { remoteMethods } = await import(locked('dsh-typert-protocol'));
   const binding = target && remoteMethods(target).find(row => (row.exportName ?? row.method) === method
     && row.invocation.kind === 'direct' && row.mode !== 'stream');

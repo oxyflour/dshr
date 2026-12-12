@@ -3,17 +3,17 @@
 async function exportSession(args, callHost, signal) {
   const exporter = await import(moduleUrl('dsh-session-log-export'));
   signal.throwIfAborted();
-  const scope = root.isolate('attachments');
-  let fiber;
+  const frame = callFrame();
+  const scope = frame.ctx;
   try {
     if (args.attachment) {
       const plugin = await import(moduleUrl('dsh-attachment-local'));
       signal.throwIfAborted();
-      fiber = await scope.plugin(plugin.default ?? plugin, args.attachment);
+      await scope.plugin(plugin.default ?? plugin, args.attachment);
     }
     return await streamExport(exporter, scope, args, callHost, signal);
   } finally {
-    await fiber?.dispose();
+    await frame.dispose();
   }
 }
 

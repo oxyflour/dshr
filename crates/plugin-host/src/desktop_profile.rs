@@ -19,6 +19,7 @@ pub(crate) struct Registration {
     name: &'static str,
     required: bool,
     pub(super) overrides: Value,
+    pub(super) requires: Vec<&'static str>,
     pub(super) provides: Option<&'static str>,
     pub(super) extends: Option<&'static str>,
     pub(super) scoped: bool,
@@ -32,6 +33,7 @@ impl Registration {
             required,
             overrides: Value::Null,
             scoped: false,
+            requires: vec![],
             provides: None,
             extends: None,
         }

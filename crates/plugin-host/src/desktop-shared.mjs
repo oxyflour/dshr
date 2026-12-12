@@ -44,7 +44,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'hello') return { dsh, cordis };
   if (operation === 'scope/open') {
     if (toolScopes.has(args.token)) throw Error('Duplicate tool owner');
-    const tools = createScopedTools(name => import(locked(name)), dsh);
+    const tools = createScopedTools(name => import(locked(name)), dsh, () => callFrame().ctx);
     toolScopes.set(args.token, { tools, tail: Promise.resolve() });
     return true;
   }
@@ -52,7 +52,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'scope/close') return closeToolScope(args.token);
   if (operation === 'profile/inspect') return inspectProfile(args.grants);
   if (operation === 'profile/active') return changeGraph(() =>
-    [...root.loader.entries()].filter(row => row.fiber?.uid != null).map(row => row.options.id));
+    [...executions.keys()]);
   if (operation === 'profile/project') return projectProfile(args);
   if (operation === 'profile/turn') return inspectTurn(args);
   if (operation === 'profile/bindings') return scopedBindings(await inspectEntries(), args.grants);
@@ -84,7 +84,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
           request.includeSchedule || !['catalog', 'execute'].includes(request.operation)) {
         throw Error('Invalid tool request');
       }
-      owner.dispatch ??= createMcpDispatch(root, args.root, {
+      owner.dispatch ??= createMcpDispatch(owner.ctx, args.root, {
         scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'), unscoped: true,
       });
       return replyInChunks(await owner.dispatch(request, signal), callHost, signal);
@@ -100,7 +100,8 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   await Promise.allSettled([...toolScopes.keys()].map(closeToolScope));
   for (const search of searches.values()) search.dispose();
   searches.clear();
-  await root.fiber.dispose();
+  await disposeExecutions([...executions.keys()].reverse());
+  for (const owner of profileUsers.values()) await owner.frame.dispose();
 });
 
 // EOF means Rust has released the last owner. All callbacks and Cordis

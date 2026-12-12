@@ -130,6 +130,7 @@ impl Walk<'_> {
             self.visit(dependency)?;
         }
         let mut grant = Registration::pinned(row.id, row.name, !row.optional);
+        grant.requires = row.requires.clone();
         grant.provides = row.provides;
         grant.extends = row.extends;
         grant.scoped = row.scoped;

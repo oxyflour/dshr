@@ -32,16 +32,16 @@ function provideDeliveryServices(ctx, call, signal, resolve) {
 }
 
 async function scheduleRequest(owner, args, signal) {
-  const dispatch = owner.dispatch ??= createMcpDispatch(root, undefined, {
+  const dispatch = owner.dispatch ??= createMcpDispatch(owner.ctx, undefined, {
     scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'), unscoped: true,
   });
   switch (args.operation) {
     case 'panel':
       return callRemote(owner, { service: 'schedule', method: args.method, params: [args.input, signal] });
-    case 'active': return (await root.schedule.catalog()).some(task => task.status === 'active' || task.executionActive === true);
-    case 'tasks': return { ok: true, value: await root.schedule.catalog() };
-    case 'view': return { ok: true, value: await root.schedule.view({ id: args.id }) };
-    case 'delete': return { ok: true, value: await root.schedule.edit({ id: args.id, action: 'delete' }) };
+    case 'active': return (await owner.ctx.schedule.catalog()).some(task => task.status === 'active' || task.executionActive === true);
+    case 'tasks': return { ok: true, value: await owner.ctx.schedule.catalog() };
+    case 'view': return { ok: true, value: await owner.ctx.schedule.view({ id: args.id }) };
+    case 'delete': return { ok: true, value: await owner.ctx.schedule.edit({ id: args.id, action: 'delete' }) };
     case 'schedule-archive-activity':
     case 'schedule-archive-stop': return dispatch(args, signal);
     case 'catalog':

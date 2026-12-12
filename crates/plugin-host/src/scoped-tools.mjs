@@ -4,14 +4,14 @@ import { isDeepStrictEqual as sameSchema } from 'node:util';
 // Only Rust-compiled adapter sources enter this factory. Each owner has
 // independent mutable handlers and paged results, without a session registry.
 const loadAdapter = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
-function createScopedTools(loadDsh, release) {
+function createScopedTools(loadDsh, release, createScope) {
   let fileTools, skillTools, office, workspaceChanges, shell;
   async function handle(operation, args, callHost) {
     switch (operation) {
       case 'workspace-changes/start': {
         if (workspaceChanges) throw Error('Workspace recording is already active');
         const { openWorkspaceChanges } = await loadAdapter(args.adapter);
-        const scope = new Context();
+        const scope = createScope();
         try {
           workspaceChanges = await openWorkspaceChanges(scope, loadDsh, args.settings);
         } catch (error) {
@@ -41,7 +41,7 @@ function createScopedTools(loadDsh, release) {
         if (shell) throw Error('PowerShell tool is already active');
         const { createShellHandlers } = await loadAdapter(args.adapter);
         const workflow = args.workflow ? (await loadAdapter(args.workflow)).createWorkflowActivation : undefined;
-        const handlers = createShellHandlers(Context, loadDsh, name => name === 'package.json' ?
+        const handlers = createShellHandlers(createScope, loadDsh, name => name === 'package.json' ?
           resolve(process.argv[1], 'package.json') : require.resolve(name), workflow);
         try {
           const schema = await handlers.open(args.settings);
@@ -71,7 +71,7 @@ function createScopedTools(loadDsh, release) {
       case 'fs/activate': {
         if (!fileTools) {
           const { createFileToolHandlers } = await loadAdapter(args.adapter);
-          fileTools = createFileToolHandlers(new Context(), loadDsh);
+          fileTools = createFileToolHandlers(createScope(), loadDsh);
         }
         return fileTools.handle(operation, args.settings, callHost);
       }
@@ -84,7 +84,7 @@ function createScopedTools(loadDsh, release) {
         const { createSkillHandlers } = await loadAdapter(args.adapter);
         const packagedPreset = args.settings.packagedPreset === true
           ? joinToolPath(dirname(require.resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills') : undefined;
-        const handlers = createSkillHandlers(new Context(), loadDsh, args.measureStartup, packagedPreset);
+        const handlers = createSkillHandlers(createScope(), loadDsh, args.measureStartup, packagedPreset);
         try {
           const schema = await handlers.handle(operation, args.settings, callHost);
           skillTools = handlers;
@@ -103,7 +103,7 @@ function createScopedTools(loadDsh, release) {
       case 'office/open': {
         if (office) throw Error('Office tools are already active');
         const { createOfficeHandlers } = await loadAdapter(args.adapter);
-        const handlers = createOfficeHandlers(new Context(), loadDsh);
+        const handlers = createOfficeHandlers(createScope(), loadDsh);
         try {
           await handlers.open(args.settings);
           office = handlers;
@@ -117,7 +117,7 @@ function createScopedTools(loadDsh, release) {
         if (!office) throw Error('Office tools are inactive');
         return office.execute(args, callHost);
       case 'workspace-dependencies/execute': {
-        const scope = new Context();
+        const scope = createScope();
         try {
           const upstream = await loadDsh('dsh-tool-workspace-dependencies');
           if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== release) {

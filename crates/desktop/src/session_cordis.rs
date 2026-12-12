@@ -550,9 +550,26 @@ fn exercise_runner(upstream: bool) -> io::Result<()> {
     assert_eq!(snapshot["values"], json!({"title":"Projection seed"}));
     assert!(store.client_projections(&workspace, "selected", &keys, snapshot["asOfSeq"].as_i64(), &Default::default())?.is_null());
     let fixture = home.join("cordis-fixture.mjs");
-    fs::write(&fixture, r#"
+    let contract = if upstream { "" } else { r#"
+  for (const key of ['loader', 'registry', 'tools', 'agents', 'sessions', 'sessionController']) {
+    if (ctx[key] !== undefined || ctx.get(key) !== undefined || ctx.root[key] !== undefined) {
+      throw Error('Unrequested service visible in extension: ' + key);
+    }
+  }
+  let calls = 0;
+  const child = ctx.plugin({ apply: nested => {
+    nested.on('fixture/dispose', () => { calls++; });
+  } });
+  await child;
+  ctx.emit('fixture/dispose');
+  await child.dispose();
+  ctx.emit('fixture/dispose');
+  if (calls !== 1) throw Error('Incorrect nested listener lifetime');
+"# };
+    fs::write(&fixture, [r#"
 export const inject = ['dynamicCordisRunner'];
 export async function apply(ctx) {
+"#, contract, r#"
   const define = (sessionId, plugin, name) => ctx.dynamicCordisRunner.define({
     sessionId, plugin, name, purpose: 'Isolated lifecycle fixture',
     code: { host: 'return { apply() {} }' },
@@ -605,7 +622,7 @@ export async function apply(ctx) {
     }
   }
 }
-"#)?;
+"#].concat())?;
     let fixture = Url::from_file_path(fixture).map_err(|_| io::Error::other("invalid fixture path"))?;
     fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
         {"insert":[{"id":"cordis-fixture", "name":fixture.as_str()}]},

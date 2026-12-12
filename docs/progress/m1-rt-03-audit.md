@@ -142,3 +142,11 @@ RT-03 仍有约五组工作。统一 Core 注册与 JS 调用边界，替换全�
 [M1-RT-03 验证](m1.md#m1-rt-03-注册生命周期)。Windows Job 下 installed_shared_desktop_services 记录测试程序 2872，conhost 39276，原包 Node 22572，文件关联查询期间另见 PowerShell 32616、conhost 42172、csc 28620、cvtres 2820，全部退出。Node 命令行包含 dshr-node-executor.mjs，未见监督器或官方 Host。本轮没有重测产品冷启动或全路径进程。
 
 锁定版仅解析 Base 得到 99 项，叠加 dsh-web-app 后有 202 项，新增项包含桌面预设、任务、MCP、插件管理和前端。解析这些声明无需启动 webserver。Rust 已接管桌面 profile 注册的租用和释放，JS 仍使用官方 Loader 的 Context 执行原包，其他工具执行链也仍有独立 Context。此项不证明全应用唯一 Cordis。剩余约五组工作与上一条一致，首组仍需替换 JS 根及独立工具上下文。RT-04 未开始。
+
+### 2026-12-12 桌面共享执行器的依赖句柄
+
+[M1-RT-03 回归](m1.md#m1-rt-03-桌面执行器移除-js-根)。Windows Job 测试程序 6788、conhost 13296、Node 41780，文件关联查询另见 PowerShell 4340、conhost 29488、csc 21540、cvtres 42108。Node 命令行含 dshr-node-executor.mjs，未见监督器或官方 Host，全部退出。未测全产品进程。
+
+边界测试遍历 desktop_shared.rs 实际拼接的脚本，禁止构造 Context、RegistryService 与完整 Loader。Rust 根据依赖顺序发布插件句柄，复用须匹配原绑定，原生导入和本地扩展不继承间接授权。JS 仍依赖锁定版内部的 Fiber 和事件结构。未验证任意第三方代码或动态注入延后出现的所有行为。
+
+RT-03 剩余约五组。通用 executor.mjs、model、persistence、session-query 等仍构造 JS Context，Team 等旧执行器另有会话服务。全局页面需要授权的配置和插件清单投影，会话侧栏仍依赖旧页面，任务表仍会交接，随后需删除旧 Host 和监督器并验证恢复。RT-04 单独验收。

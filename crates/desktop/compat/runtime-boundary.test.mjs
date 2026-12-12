@@ -138,9 +138,10 @@ test('D-07 shared desktop profile mounts only Core-selected registrations', asyn
   const loader = await read('desktop-profile.mjs');
   assert.match(loader, /composeProfile\(location,/);
   assert.match(loader, /await callHost\('profile\/bind', await declarations\(/);
-  assert.match(loader, /if \(mount\.includes\(entry\.id\)\) await root\.loader\.create\(/);
+  assert.match(loader, /if \(mount\.includes\(entry\.id\)\) \{[^}]*\{ providers, native \} = bindings\[entry\.id\]/);
+  assert.match(loader, /await handle\.run\(plugins\.get\(entry\.id\), entry\)/);
   assert.match(loader, /const unload = await callHost\('profile\/unmount'/);
-  assert.match(loader, /for \(const id of unload\).*root\.loader\.remove\(id\)/);
+  assert.match(loader, /await disposeExecutions\(unload\)/);
   assert.doesNotMatch(loader, /activeEntries|\.users(?:\+\+|--)|verifyBindings/);
   assert.match(loader, /entry\.name !== name/);
   assert.doesNotMatch(loader, /boot\.boot\(|mountRootInclude|bootProfile\(/);
@@ -211,6 +212,7 @@ test('D-07 the desktop loader cannot boot an application or choose provider pack
   assert.ok(files.includes('profile-runtime.mjs'));
   assert.ok(!files.includes('profile-boot.mjs'));
   for (const path of files) {
+    assert.doesNotMatch(await read(path), /new\s+(?:\w+\.)?Context\s*\(|cordis-plugin-loader|root\.loader|RegistryService/, path);
     assert.doesNotMatch(await read(path), /boot\.boot\(|mountRootInclude|bootProfile\(|dsh-desktop-host|dsh-cmdline/, path);
   }
   for (const path of ['desktop_mcp.rs', 'desktop_schedule.rs']) {

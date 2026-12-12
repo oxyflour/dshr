@@ -122,8 +122,8 @@ async function mountPersistentConsole(context, load, resolveRunner) {
   };
 }
 
-export function createShellHandlers(Context, load, resolveRunner, createWorkflowActivation) {
-  const context = new Context();
+export function createShellHandlers(createScope, load, resolveRunner, createWorkflowActivation) {
+  const context = createScope();
   let originalSandbox;
   let active;
   let allowed;
@@ -212,7 +212,7 @@ export function createShellHandlers(Context, load, resolveRunner, createWorkflow
             }
             if (originalSandbox === undefined) {
               const { default: provider } = await load(packages.get('sandbox'));
-              const scope = new Context();
+              const scope = createScope();
               try { await scope.plugin(provider); } catch (error) {
                 await scope.fiber.dispose();
                 throw error;

@@ -30,7 +30,7 @@ const context = new Context();
 const loaded = new Map();
 let mounted;
 let tools;
-const scoped = createScopedTools(loadDsh, release);
+const scoped = createScopedTools(loadDsh, release, () => new Context());
 let mcp;
 let web;
 let team;
