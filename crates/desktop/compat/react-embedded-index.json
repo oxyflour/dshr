@@ -1,0 +1,540 @@
+{
+  "size": 209083008,
+  "files": {
+    "package.json": {
+      "offset": 209034544,
+      "size": 882,
+      "sha256": "38ce2c1baf343d76d6f36106dd9f7475655b2e1eb09a63b2e9fd347406a5d78f"
+    },
+    "dsh/desktop-runtime.json": {
+      "offset": 5671408,
+      "size": 4738750,
+      "sha256": "bc7390d0088b9a4e850e3e3bf3c4bf7e3eaf09752c0505d20b6f8215640ee0e8"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh/package.json": {
+      "offset": 136020681,
+      "size": 8412,
+      "sha256": "7db928f8254675851d12b57a3550785c63cafa639f8b1b56c75232f1eb852d65"
+    },
+    "dsh/node_modules/zod/index.cjs": {
+      "offset": 193473027,
+      "size": 2132,
+      "sha256": "d93a8730d52c0fedab13619c8bc971cc99934c13d8dce7c97ee4d03a98d4096e"
+    },
+    "dsh/node_modules/zod/v4/classic/external.cjs": {
+      "offset": 196918159,
+      "size": 7553,
+      "sha256": "0f917f6f02890347c44e4fca280480ace573ac87b9c697d1c47761a45fdcb620"
+    },
+    "dsh/node_modules/zod/v4/core/index.cjs": {
+      "offset": 197465083,
+      "size": 3500,
+      "sha256": "aed3af491dc4ee4d18d5c3454dfadc83ff7b5566921602a6adc37a5d58716f83"
+    },
+    "dsh/node_modules/zod/v4/core/core.cjs": {
+      "offset": 197423896,
+      "size": 7522,
+      "sha256": "0aec383c3aa438289a963c30bcccde1277e7f9657fef9215f74330d2794f0dea"
+    },
+    "dsh/node_modules/zod/v4/core/util.cjs": {
+      "offset": 197908801,
+      "size": 37625,
+      "sha256": "c7fd0ee0303e7344463692d0936d59c982ed28bb1b73dbd97d2b887ae15d80f1"
+    },
+    "dsh/node_modules/zod/v4/core/parse.cjs": {
+      "offset": 197581377,
+      "size": 11002,
+      "sha256": "e19bfe843aed1844680a014f9a185d17374fe87bcd1676a2d62ed11177c1caa8"
+    },
+    "dsh/node_modules/zod/v4/core/errors.cjs": {
+      "offset": 197441379,
+      "size": 12833,
+      "sha256": "2e00adbc6abd966a2b2c68815e0d0605cd69fbd8b8331a621a4ed1c906034479"
+    },
+    "dsh/node_modules/zod/v4/core/schemas.cjs": {
+      "offset": 197630774,
+      "size": 110831,
+      "sha256": "7e35563b275bcc457a6d8ae0f5e1354b3c499ddd38401439f16bed1b8f357e41"
+    },
+    "dsh/node_modules/zod/v4/core/checks.cjs": {
+      "offset": 197196530,
+      "size": 21692,
+      "sha256": "9a2a428602fe9e380ea2a08495a47101a56710d814fe18fb0e6e30f65686a703"
+    },
+    "dsh/node_modules/zod/v4/core/regexes.cjs": {
+      "offset": 197600646,
+      "size": 14425,
+      "sha256": "0f597e9323d68371224cf7080d31e87e8f420dae4629e044a88b921470cb03d2"
+    },
+    "dsh/node_modules/zod/v4/core/doc.cjs": {
+      "offset": 197438060,
+      "size": 2029,
+      "sha256": "920b37602309434c783ecd326141418dbb0e2eff560e42cb1b85a91f4fdd9cc4"
+    },
+    "dsh/node_modules/zod/v4/core/versions.cjs": {
+      "offset": 197981266,
+      "size": 796,
+      "sha256": "9aab15a1df2c39dadeebeac393aa01fe8fff4c9ec68cda8ee4a89ee937f33aa3"
+    },
+    "dsh/node_modules/zod/v4/core/memoizer.cjs": {
+      "offset": 197554311,
+      "size": 14422,
+      "sha256": "247fe6b5aa9ff57e8c83f984a14dea70b95f8428b15176d1666342a6449aac81"
+    },
+    "dsh/node_modules/zod/v4/locales/index.cjs": {
+      "offset": 198313535,
+      "size": 11695,
+      "sha256": "eb58a51a00b5a880dcdf9d64b70f6069f386c9245350a54079a8c6007ac50ceb"
+    },
+    "dsh/node_modules/zod/v4/locales/ar.cjs": {
+      "offset": 197999801,
+      "size": 6580,
+      "sha256": "18559234f469cde82aafb15077a3765ffe76e8c80f1f7316a4d576edbc963e04"
+    },
+    "dsh/node_modules/zod/v4/locales/az.cjs": {
+      "offset": 198011785,
+      "size": 5879,
+      "sha256": "0a2110cf7561f599db6b62455791b7a68b57a4c93360a4ff1e6bf5e4e97bfe80"
+    },
+    "dsh/node_modules/zod/v4/locales/be.cjs": {
+      "offset": 198022367,
+      "size": 8174,
+      "sha256": "d7f97046fd97f51a879d124f860fb094a92a7404c88cc0db5b95f2e81823036f"
+    },
+    "dsh/node_modules/zod/v4/locales/bg.cjs": {
+      "offset": 198037539,
+      "size": 7205,
+      "sha256": "1cd93984b84ba81302994b085fb67b0c6f88a5eeceb3c45116bf3e6f1e3d49c1"
+    },
+    "dsh/node_modules/zod/v4/locales/bn.cjs": {
+      "offset": 198050773,
+      "size": 6933,
+      "sha256": "4fe9109396d083d9c2491fb0b19618441899b402807ede53202a50a1227e2984"
+    },
+    "dsh/node_modules/zod/v4/locales/ca.cjs": {
+      "offset": 198063463,
+      "size": 6084,
+      "sha256": "267b91c9833398c8c587316cd53eabac72c5542d159f9079badd50326a2316c7"
+    },
+    "dsh/node_modules/zod/v4/locales/ckb.cjs": {
+      "offset": 198074455,
+      "size": 7124,
+      "sha256": "af0033bd97c2840f0e081e0f7e0dac5ace12ee759abe714506a494ca04d0e518"
+    },
+    "dsh/node_modules/zod/v4/locales/cs.cjs": {
+      "offset": 198087527,
+      "size": 6129,
+      "sha256": "a0f49a63ded92bb49a3a5f3f4c9302818234ea356716e9a3d1635a4834f1d4c1"
+    },
+    "dsh/node_modules/zod/v4/locales/da.cjs": {
+      "offset": 198098609,
+      "size": 6163,
+      "sha256": "92bfee7ae9f3e0c3679802925ae770ff7ac38a4f5ee61242a8f3c93736430716"
+    },
+    "dsh/node_modules/zod/v4/locales/de.cjs": {
+      "offset": 198109759,
+      "size": 5950,
+      "sha256": "c32b1d9445bb790eba1b13645361e1e2f82436d4f4ea7ee5d8cbb638b3268bef"
+    },
+    "dsh/node_modules/zod/v4/locales/el.cjs": {
+      "offset": 198120483,
+      "size": 6877,
+      "sha256": "e0df8a9b0f6150b304e86536917c2e03bee05ffb1ee9276d605871d4324cf93f"
+    },
+    "dsh/node_modules/zod/v4/locales/en.cjs": {
+      "offset": 198133061,
+      "size": 6478,
+      "sha256": "14a0588e528ab1797db17fcb3913a5804089e17208330a4e442d21be67d47682"
+    },
+    "dsh/node_modules/zod/v4/locales/eo.cjs": {
+      "offset": 198144841,
+      "size": 5960,
+      "sha256": "5f527fcc03fbe88932cc5a01ad9bf97348a4259a8694b8b19100a5022437e582"
+    },
+    "dsh/node_modules/zod/v4/locales/es.cjs": {
+      "offset": 198155585,
+      "size": 6767,
+      "sha256": "a7378a27ab10a2c3f71814a1f5ab59e1882d75f04bf4719cedd46a743ef90bad"
+    },
+    "dsh/node_modules/zod/v4/locales/fa.cjs": {
+      "offset": 198167943,
+      "size": 6519,
+      "sha256": "9003c50e0b26fe1aa62ba1ecb4bb2eda7f09218e303eb3fb7691bdbb7306710e"
+    },
+    "dsh/node_modules/zod/v4/locales/fi.cjs": {
+      "offset": 198179805,
+      "size": 6183,
+      "sha256": "f8c8281ab10379a8603b7bd76257f6fa003c33e074a86bc20dfa05bd2e89dc4a"
+    },
+    "dsh/node_modules/zod/v4/locales/fr.cjs": {
+      "offset": 198201669,
+      "size": 6590,
+      "sha256": "47dbdb2be984c58b78b52642b3cb2d1ca262c5be8f7e6e6110728a34ad6c6e55"
+    },
+    "dsh/node_modules/zod/v4/locales/fr-CA.cjs": {
+      "offset": 198190995,
+      "size": 5925,
+      "sha256": "19abde712631bf2a3b367ea87a202d4967a89173846804ad4f094a0f12ef427b"
+    },
+    "dsh/node_modules/zod/v4/locales/gu.cjs": {
+      "offset": 198213673,
+      "size": 7106,
+      "sha256": "9dbafeed1d6b5906414ffd90b605c43fc50342ab9ec5f48a69c4a9319e17fb72"
+    },
+    "dsh/node_modules/zod/v4/locales/he.cjs": {
+      "offset": 198226709,
+      "size": 13587,
+      "sha256": "cd484340c55aea560e97411c9ae34500a0c9bd4441a1b4c1dc4021dc5af70d71"
+    },
+    "dsh/node_modules/zod/v4/locales/hi.cjs": {
+      "offset": 198252707,
+      "size": 7116,
+      "sha256": "0b2a995daed1ce721eb63eceef49ce13b5297982cb5fcd7df72659e42947aba5"
+    },
+    "dsh/node_modules/zod/v4/locales/hr.cjs": {
+      "offset": 198265763,
+      "size": 6360,
+      "sha256": "e680043892f62367fef1b35f3d07de6dd8f4865e5d32d476f493623b96c06bea"
+    },
+    "dsh/node_modules/zod/v4/locales/hu.cjs": {
+      "offset": 198277307,
+      "size": 6047,
+      "sha256": "f319b7f82012307620dc9010685bd820cdd4f713957f4cfabf504834592634b4"
+    },
+    "dsh/node_modules/zod/v4/locales/hy.cjs": {
+      "offset": 198288225,
+      "size": 7896,
+      "sha256": "ecf7a657a5d6ca7be0aa15d5e1fdc2608c11cf7d4bd3aa82e1ebc332f0032f95"
+    },
+    "dsh/node_modules/zod/v4/locales/id.cjs": {
+      "offset": 198302841,
+      "size": 5935,
+      "sha256": "fc95e772d0cc431b01740a75eb9cf42ee6ca24b06b3601772eca71d9d3f3cab2"
+    },
+    "dsh/node_modules/zod/v4/locales/is.cjs": {
+      "offset": 198327837,
+      "size": 5998,
+      "sha256": "915d8d354fc1b0385238e4a1cea9b409b66172a530e8bd265c758a31135b9f90"
+    },
+    "dsh/node_modules/zod/v4/locales/it.cjs": {
+      "offset": 198338657,
+      "size": 5951,
+      "sha256": "d66adacf3aa4df9b7c2cf3d92499da41d6b9039eac2b6e909b3d128699a156eb"
+    },
+    "dsh/node_modules/zod/v4/locales/ja.cjs": {
+      "offset": 198349383,
+      "size": 6230,
+      "sha256": "4277e0fa09adaf3d707b78c1d2468937e54dc6ee1350ed4d31ba7585c4258962"
+    },
+    "dsh/node_modules/zod/v4/locales/ka.cjs": {
+      "offset": 198360667,
+      "size": 7703,
+      "sha256": "3421600b01dd66f8ae65ba9a8ab9196737120792cceab431fe5ab90e73d52075"
+    },
+    "dsh/node_modules/zod/v4/locales/kh.cjs": {
+      "offset": 198374897,
+      "size": 430,
+      "sha256": "5a5f3a63e4e97a25b44692b0910f73cf15e54fc5b03c61f9d87e2a9eb6e2a098"
+    },
+    "dsh/node_modules/zod/v4/locales/km.cjs": {
+      "offset": 198375438,
+      "size": 7685,
+      "sha256": "64491270f4b931ee972fb11721e36cf5c01e8cfae449f0e94e7dbb59b281653d"
+    },
+    "dsh/node_modules/zod/v4/locales/kn.cjs": {
+      "offset": 198389632,
+      "size": 7688,
+      "sha256": "1c05195a8a6e803ea732990c7cae61dd0d8162cf58dc0129d00de4f629798be2"
+    },
+    "dsh/node_modules/zod/v4/locales/ko.cjs": {
+      "offset": 198403832,
+      "size": 6285,
+      "sha256": "6a8121c8f38ffd119b4c229f8e22fe2b0115513aa1fd3d3c16970e967b11bebb"
+    },
+    "dsh/node_modules/zod/v4/locales/lt.cjs": {
+      "offset": 198415226,
+      "size": 9399,
+      "sha256": "e2f1b949cd5cc8b048955db5a85edcdf70ad17b6347bb6de493df53e18e0a9b9"
+    },
+    "dsh/node_modules/zod/v4/locales/mk.cjs": {
+      "offset": 198432848,
+      "size": 6575,
+      "sha256": "bdb023dd11a5b25d4caba0022491581f99264c12827146d2df3c2fb3b1a677d9"
+    },
+    "dsh/node_modules/zod/v4/locales/ms.cjs": {
+      "offset": 198444822,
+      "size": 5850,
+      "sha256": "fd5fa183bf0c2de256b12aa2a552bc6060d6e338a568f70eb2c53d508550c730"
+    },
+    "dsh/node_modules/zod/v4/locales/ne.cjs": {
+      "offset": 198455346,
+      "size": 6995,
+      "sha256": "dbbb0fbd17e5add4aa5552acf1fe880e4a884318b5476699f514e24a74be647f"
+    },
+    "dsh/node_modules/zod/v4/locales/nl.cjs": {
+      "offset": 198468160,
+      "size": 6115,
+      "sha256": "07cd7721ec51b7c89cb49af7a3b6fd596be2b783f06f923e21f29f7bce67c024"
+    },
+    "dsh/node_modules/zod/v4/locales/nn.cjs": {
+      "offset": 198479214,
+      "size": 5854,
+      "sha256": "91e2bf70fef65cd83e5f129ba919fdb6c306b394a1cc49dcdd70bb82a034a998"
+    },
+    "dsh/node_modules/zod/v4/locales/no.cjs": {
+      "offset": 198489746,
+      "size": 5869,
+      "sha256": "3606b2dc51dcc9f053a5d7311ee553cb158fa7af7883a7a502c4caf2ce6cd442"
+    },
+    "dsh/node_modules/zod/v4/locales/ota.cjs": {
+      "offset": 198500308,
+      "size": 5899,
+      "sha256": "4608faa8ed3d006312a7a6d7104765b111e32150138c388795327c69c5e79314"
+    },
+    "dsh/node_modules/zod/v4/locales/ps.cjs": {
+      "offset": 198522533,
+      "size": 6299,
+      "sha256": "b328aa16b991681bc0538e1034af3d61704434f5f10fa2d3509456314cb3c460"
+    },
+    "dsh/node_modules/zod/v4/locales/pl.cjs": {
+      "offset": 198511057,
+      "size": 6326,
+      "sha256": "9c369c4ab4f89df3339dae388e2bb2edb7e72a4842b780890dd5ce733af53a42"
+    },
+    "dsh/node_modules/zod/v4/locales/pt.cjs": {
+      "offset": 198549179,
+      "size": 8200,
+      "sha256": "6af7063f00ede92bf48760fde31b1fa61506be18254e38e2ae6fcf7aab997d89"
+    },
+    "dsh/node_modules/zod/v4/locales/pt-BR.cjs": {
+      "offset": 198533955,
+      "size": 8200,
+      "sha256": "8f91c3ddd94d52ec29708a2efa4f6d0dfbc4ecd856708eca843c0bae031687f1"
+    },
+    "dsh/node_modules/zod/v4/locales/ro.cjs": {
+      "offset": 198564403,
+      "size": 6059,
+      "sha256": "49f3e5315b019a14cd429729c81cac5de6996888ac1d9954219b15757177970e"
+    },
+    "dsh/node_modules/zod/v4/locales/ru.cjs": {
+      "offset": 198575345,
+      "size": 8271,
+      "sha256": "6cc82a211a5a72040148cfd929e1ec846fb1ea6c57388c7bf10aae7f16f4d3a0"
+    },
+    "dsh/node_modules/zod/v4/locales/sk.cjs": {
+      "offset": 198590711,
+      "size": 6125,
+      "sha256": "1ca6c89c6d63a2b8d22402f415cf99b153660f3986dd8a573f7f91ba1a28acca"
+    },
+    "dsh/node_modules/zod/v4/locales/sl.cjs": {
+      "offset": 198601785,
+      "size": 5932,
+      "sha256": "f987d45d2948b9c1ecc666cbec7f2470dabbd58a507391820ffd38f70c9dce0c"
+    },
+    "dsh/node_modules/zod/v4/locales/sv.cjs": {
+      "offset": 198612473,
+      "size": 6017,
+      "sha256": "c637d45fd8df36d8afb549adeb217085255cdc2fecc8dac348a50786c73099bf"
+    },
+    "dsh/node_modules/zod/v4/locales/ta.cjs": {
+      "offset": 198623331,
+      "size": 7864,
+      "sha256": "cefeaca1216517fb545069408f4df6861be08df745882360b6ea07f882b87a98"
+    },
+    "dsh/node_modules/zod/v4/locales/tg.cjs": {
+      "offset": 198637883,
+      "size": 6823,
+      "sha256": "8f8d44284f22935f9941dc5f242892c22a33ccce8d6cec0af6fd379eaeb3282b"
+    },
+    "dsh/node_modules/zod/v4/locales/th.cjs": {
+      "offset": 198650353,
+      "size": 7739,
+      "sha256": "ce34bfcf9be95ca74bf5034d45f957f291a5705997067a11d76740e6786438f6"
+    },
+    "dsh/node_modules/zod/v4/locales/tk.cjs": {
+      "offset": 198664655,
+      "size": 5634,
+      "sha256": "cf158cdbca312af9f2b879f78b09ebe189fabc272e67dbde59acd790da883dac"
+    },
+    "dsh/node_modules/zod/v4/locales/tr.cjs": {
+      "offset": 198674747,
+      "size": 5818,
+      "sha256": "e3343bc4bec8b59aa1cb5ea270d38d816f2ac41a05cd9f9222a4567bc919a4d4"
+    },
+    "dsh/node_modules/zod/v4/locales/ua.cjs": {
+      "offset": 198685207,
+      "size": 430,
+      "sha256": "0565126e33d30fd26046fd5399fe6293e8827fa846c3a7ff414e4e63acbfbf0a"
+    },
+    "dsh/node_modules/zod/v4/locales/uk.cjs": {
+      "offset": 198685748,
+      "size": 6841,
+      "sha256": "b8483f06866654d53b689b0540492e2424cb4a128922781084365fe52ed443ae"
+    },
+    "dsh/node_modules/zod/v4/locales/ur.cjs": {
+      "offset": 198698254,
+      "size": 6667,
+      "sha256": "7d5c4e0fc0703e269fd2c98087187535d96d705be0f5b53b7b8cb403cf8d5843"
+    },
+    "dsh/node_modules/zod/v4/locales/uz.cjs": {
+      "offset": 198710412,
+      "size": 6020,
+      "sha256": "5694b9fd46b14f8645e241714b31b0ad1f06ed63122344906aa07c568e012bd3"
+    },
+    "dsh/node_modules/zod/v4/locales/vi.cjs": {
+      "offset": 198721276,
+      "size": 6143,
+      "sha256": "3019737524157cec5925e8d7886de8bd67ac21f923a1762505064dc93ebed177"
+    },
+    "dsh/node_modules/zod/v4/locales/zh-CN.cjs": {
+      "offset": 198743256,
+      "size": 5798,
+      "sha256": "1cb0d539c55dd7def2507f008879542faf121a4e2d0edef87a8a9698a9a36517"
+    },
+    "dsh/node_modules/zod/v4/locales/zh-TW.cjs": {
+      "offset": 198753676,
+      "size": 5848,
+      "sha256": "d538244c13f88f72aa9b540f324590f546ce5649cc4540c9a439cb6b126384c7"
+    },
+    "dsh/node_modules/zod/v4/locales/yo.cjs": {
+      "offset": 198732386,
+      "size": 6023,
+      "sha256": "8ab657a1e641acc9f57b886b7b2ed47a96ed9a7677426a3047f14edec5041bb8"
+    },
+    "dsh/node_modules/zod/v4/core/registries.cjs": {
+      "offset": 197626889,
+      "size": 2345,
+      "sha256": "aabaac9f1d813d2e4836b0c0d673c4c0cdf6e0c07e740c201ae7bd77b8e3aed1"
+    },
+    "dsh/node_modules/zod/v4/core/compile.cjs": {
+      "offset": 197237713,
+      "size": 94180,
+      "sha256": "53920c324ac3709a099d2b608398699a6160211738c9ced6473065d9509b7b61"
+    },
+    "dsh/node_modules/zod/v4/core/api.cjs": {
+      "offset": 197134293,
+      "size": 33284,
+      "sha256": "1aef5cd4ed0cca874b02bf8081a67db4908cd7858ff0c61c593ce58c74e619dd"
+    },
+    "dsh/node_modules/zod/v4/core/to-json-schema.cjs": {
+      "offset": 197849612,
+      "size": 30160,
+      "sha256": "68d0c4c3310cce3c36af6e7956ff4ef0c3ba7132f7cfc33c033b712bb0eb8abd"
+    },
+    "dsh/node_modules/zod/v4/core/json-schema-processors.cjs": {
+      "offset": 197477883,
+      "size": 40727,
+      "sha256": "224ea00a1d4a19732b5d76a30b8bba3d977463aab95c45f6825c677bb6fd49db"
+    },
+    "dsh/node_modules/zod/v4/core/json-schema-generator.cjs": {
+      "offset": 197469273,
+      "size": 4753,
+      "sha256": "4fa480de056ac07a8c43ff3fe249cc642967ec4e08301ee00ba9e4d76f6c42b2"
+    },
+    "dsh/node_modules/zod/v4/core/json-schema.cjs": {
+      "offset": 197553595,
+      "size": 705,
+      "sha256": "e684c514403d03c1259d6d51a82b795db361189c837a9d95ccb0ecef3aa9043c"
+    },
+    "dsh/node_modules/zod/v4/classic/schemas.cjs": {
+      "offset": 197021448,
+      "size": 59491,
+      "sha256": "c1870a72d6809d462a90ee1d2bcb67f7f6beea4a504ae56c28b95df50074c4b2"
+    },
+    "dsh/node_modules/zod/v4/classic/checks.cjs": {
+      "offset": 196895677,
+      "size": 4786,
+      "sha256": "7d29ae09f7f5cb85e3764fc07e069b7ea6a0c29df0278c42777b6e2cf9279522"
+    },
+    "dsh/node_modules/zod/v4/classic/parse.cjs": {
+      "offset": 197017160,
+      "size": 3231,
+      "sha256": "3141ebbdd2d7b553dcf5ebfc683c1abeed21140c38db5bd532f2204970339dd7"
+    },
+    "dsh/node_modules/zod/v4/classic/errors.cjs": {
+      "offset": 196911307,
+      "size": 4320,
+      "sha256": "7acf7b35400c681e4e9eb8da7b2921891f5a29a132cba0547a9635e625203436"
+    },
+    "dsh/node_modules/zod/v4/classic/compat.cjs": {
+      "offset": 196904103,
+      "size": 3230,
+      "sha256": "dd0289ac1a42ced592cbc6e049f61992649c524badf53eded6ea09ec05c2bb81"
+    },
+    "dsh/node_modules/zod/v4/classic/from-json-schema.cjs": {
+      "offset": 196926813,
+      "size": 40032,
+      "sha256": "2bdbfa970dac5e9bccaf98e27ab2cf5264e253563df306a941878b634f3d56bf"
+    },
+    "dsh/node_modules/zod/v4/classic/iso.cjs": {
+      "offset": 197013528,
+      "size": 2949,
+      "sha256": "3620ee2ea251ef945af2f85504ca1099a47318b90ff1a83532dfba3eacb2d256"
+    },
+    "dsh/node_modules/zod/v4/classic/deep-partial.cjs": {
+      "offset": 196908423,
+      "size": 2341,
+      "sha256": "45a5b3cde1d17e5a87202d5f5a8c2d7d858bb2ca509855919a8b70cc3d858bf4"
+    },
+    "dsh/node_modules/zod/v4/core/visit.cjs": {
+      "offset": 197982132,
+      "size": 8577,
+      "sha256": "66657f3a1c401d0f639c74fbac048c227446a440f9d99495418ced2d922bd881"
+    },
+    "dsh/node_modules/zod/v4/classic/in-out.cjs": {
+      "offset": 197005016,
+      "size": 4035,
+      "sha256": "17c0700c8c44ca7d23cc417353def8536fa1b267e3a44167fa3885c65f53683b"
+    },
+    "dsh/node_modules/zod/v4/classic/coerce.cjs": {
+      "offset": 196901153,
+      "size": 2400,
+      "sha256": "0c682fe4f473e5896cfc048c392fc602fc885ffd7d6e15b1a5fe376b88b19942"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/base.css": {
+      "offset": 59934236,
+      "size": 1933,
+      "sha256": "803926ce39f5ea48b652021d06b6ca65c4acc7be2c5c4e19bd904ab1dabf0b67"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css": {
+      "offset": 59937858,
+      "size": 29861,
+      "sha256": "3234f318769ea5065013793d58d98b235948486789d69ea16e850bd3713babcc"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-approval/lib/client.js": {
+      "offset": 28480859,
+      "size": 19634,
+      "sha256": "8d6621cf7cf7b9d5ffbb1396e123bbe891026cf31509cd741d0e32a76233a99b"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client.js": {
+      "offset": 61580444,
+      "size": 75586,
+      "sha256": "f6e955b5779741ca85aed8a5ea76a521c9c14937dc77513f076f0a91834f4c2a"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-plan/lib/client.js": {
+      "offset": 34545351,
+      "size": 25901,
+      "sha256": "0b283b605a9313d40a04fc051fcbcc24cdbbfa6f68b6e67ebf5d4376cde1f3b9"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-attachment/lib/client.js": {
+      "offset": 28554882,
+      "size": 77572,
+      "sha256": "e7b05941d172c5096a34be7a90a119b52c53dcb6669d4e0a18f6b1177293e254"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-goal/lib/client.js": {
+      "offset": 33511206,
+      "size": 21112,
+      "sha256": "e32166e094a2d14ba24aff5aff39aabc26b86c67b5de5f803b84fab000ab1544"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js": {
+      "offset": 30991217,
+      "size": 704147,
+      "sha256": "2c3c39fddb37df9ee1168c279259aebb7cf484651a7e978ce9baaaf24d142a60"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js": {
+      "offset": 123768750,
+      "size": 1093870,
+      "sha256": "65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b"
+    }
+  }
+}

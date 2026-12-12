@@ -11,6 +11,9 @@ use serde_json::Value;
 
 use crate::compatibility_host::{desktop_installation, desktop_node};
 
+#[path = "react_embedded.rs"]
+mod embedded;
+
 const WORKER: &str = include_str!("../compat/react-approval.bundle.cjs");
 
 // D-07.2: each call opens an independent UI instance. Keep rendering code
@@ -30,10 +33,10 @@ impl ReactClient {
         self,
     ) -> io::Result<(Sender<Value>, Receiver<io::Result<T>>)> {
         let mode = match self {
-            Self::Approval => "approval",
-            Self::Composer => "composer",
+            Self::Approval => return embedded::open("approval"),
+            Self::Composer => return embedded::open("composer"),
             Self::Input => "input",
-            Self::Questions => "questions",
+            Self::Questions => return embedded::open("questions"),
             Self::Tools => "tools",
             Self::Trajectory => "trajectory",
             Self::Workspace => "workspace",

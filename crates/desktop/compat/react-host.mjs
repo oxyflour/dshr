@@ -1,28 +1,17 @@
 import { resolveSlotLabel } from './react-slots.mjs';
 import { createStyleEngine, color } from './react-css.mjs';
-import { createHash } from 'node:crypto';
-import { deepStrictEqual } from 'node:assert';
+import { inspectDesktopArchive, verifyRelease, verified, platform } from './react-assets.mjs';
 import { runInNewContext } from 'node:vm';
 import * as React from 'react';
 import * as runtime from 'react/jsx-runtime';
 import { createRoot, flushSync } from '@gpuix/react';
-import { inspectDesktopArchive, readDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
 
 export const formatQuoteText = text => text.replace(/\r\n?/gu, '\n').split('\n').map(line => '> ' + line).join('\n');
-import baseline from '../../../docs/progress/evidence/m0.1/baseline.json' with { type: 'json' };
 import { consumeEscape, useOutsidePress, controlPrimitives, createControlDocument, readControlIcons } from './react-controls.mjs';
 import { contentPrimitives } from './react-content-primitives.mjs';
 import { createSnapshotStore } from './react-snapshot.mjs';
 
 export { createSnapshotStore };
-
-function verified(archive, path, digest) {
-  const bytes = archive.readText(path);
-  if (createHash('sha256').update(bytes).digest('hex') !== digest) {
-    throw new Error('Unexpected locked Desktop entry: ' + path);
-  }
-  return bytes;
-}
 
 import { bindStore } from './react-state.mjs';
 export { bindStore, createLocale, createSlots } from './react-state.mjs';
@@ -31,7 +20,7 @@ export function createReactHost(archivePath, output) {
   let current;
   const document = {
     baseURI: 'dsh-app://app/', fonts: new EventTarget(),
-    documentElement: { dataset: { platform: process.platform }, hasAttribute: name => name === 'data-platform' },
+    documentElement: { dataset: { platform }, hasAttribute: name => name === 'data-platform' },
     querySelector: () => null,
     createElement(tag) {
       if (tag !== 'style') throw new Error('Unsupported DOM element ' + tag);
@@ -44,7 +33,7 @@ export function createReactHost(archivePath, output) {
     },
   };
   const { design, base, frontend } = inspectDesktopArchive(archivePath, archive => {
-    deepStrictEqual(readDesktopRelease(archive), baseline.appAsar);
+    verifyRelease(archive);
     const theme = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/';
     return { design: archive.readText(theme + 'design-platform.css'), base: archive.readText(theme + 'base.css'),
       frontend: verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js',
@@ -572,8 +561,8 @@ export function createReactHost(archivePath, output) {
     window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
   });
   const StockDraggableImage = runInNewContext(source('function FZ(', 'function Mp(') + ';xb', {
-    x: React, m: { jsx, jsxs }, URL, AbortController,
-    location: { href: document.baseURI, origin: new URL(document.baseURI).origin },
+    x: React, m: { jsx, jsxs }, URL: globalThis.URL, AbortController,
+    location: { href: document.baseURI, origin: globalThis.URL ? new URL(document.baseURI).origin : 'null' },
     window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
   });
   const fileLabels = runInNewContext(source('function bb(', 'function Nd(')
@@ -858,7 +847,8 @@ export function createReactHost(archivePath, output) {
             paddingLeft: left + 'px', paddingRight: right + 'px', columnGap: (style?.columnGap ?? style?.gap ?? 0) + 'px' };
         },
         WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 },
-        crypto: globalThis.crypto, AbortController, AbortSignal, URL, URLSearchParams, TextEncoder, TextDecoder,
+        crypto: globalThis.crypto, AbortController, AbortSignal, URL: globalThis.URL, URLSearchParams: globalThis.URLSearchParams,
+        TextEncoder: globalThis.TextEncoder, TextDecoder: globalThis.TextDecoder,
         queueMicrotask, setTimeout, clearTimeout, setInterval, clearInterval,
         requestAnimationFrame: callback => setTimeout(() => callback(Date.now()), 16),
         cancelAnimationFrame: clearTimeout,

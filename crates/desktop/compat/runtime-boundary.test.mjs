@@ -28,11 +28,17 @@ test('D-07 desktop process launch sites can only shrink', async () => {
       budget.splice(index, 1);
     }
     assert.doesNotMatch(source, /dsh-desktop-host/, path);
+    if (path === 'react_client.rs') {
+      for (const mode of ['Approval', 'Questions', 'Composer']) {
+        assert(source.includes(`Self::${mode} => return embedded::open("${mode.toLowerCase()}")`), mode);
+      }
+    }
     for (const call of source.matchAll(/ReactClient::(\w+)\.open\b/g)) {
       const owner = {
         Approval: 'approval', Composer: 'composer', Input: 'input', Questions: 'questions',
         Tools: 'tool_cards', Trajectory: 'trajectory', Workspace: 'workspace',
       }[call[1]];
+      if (path === 'react_embedded.rs' && call.index > source.lastIndexOf('mod tests {')) continue;
       if (path === 'session_cordis.rs' && call[1] === 'Tools') continue;
       if (path === 'react_workspace_window_tests.rs' && call[1] === 'Workspace') continue;
       assert(owner && path === 'react_' + owner + '.rs', 'D-07: unexpected React client in ' + path);
@@ -41,7 +47,7 @@ test('D-07 desktop process launch sites can only shrink', async () => {
 });
 
 test('D-07 shared React runtime has no process transport or Host discovery', async () => {
-  for (const name of ['react-runtime.mjs', 'react-input.mjs']) {
+  for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-embedded.mjs', 'react-embedded-globals.mjs', 'react-embedded-assets.mjs']) {
     const source = await readFile(new URL(name, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /\bprocess\s*\.|\bfetch\s*\(|dsh-desktop-host|node:(child_process|readline)/, name);
   }

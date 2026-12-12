@@ -1,9 +1,9 @@
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectDesktopArchive } from '../../../tools/dsh/desktop-asar.mjs';
+import { inspectDesktopArchive, readLockedDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
 
 const source = dirname(fileURLToPath(import.meta.url));
 const install = resolve(source, '../../../target/gpuix-approval-probe');
@@ -14,10 +14,52 @@ const licenses = ['@gpuix/react', 'react', 'react-reconciler']
   .map(name => name + '\n' + readFileSync(resolve(modules, name, 'LICENSE'), 'utf8'))
   .join('\n');
 
-function lockedDesktopEntry(packageName, entry, digest) {
+function desktopArchive() {
   const desktop = process.env.DSHR_DESKTOP_DSH || resolve(process.env.LOCALAPPDATA ?? '',
     'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe');
-  return inspectDesktopArchive(resolve(dirname(desktop), 'resources/app.asar'), app => {
+  return resolve(dirname(desktop), 'resources/app.asar');
+}
+
+// Index packed assets at build time. Each read is checked again in Rust.
+// No upstream Client source or general filesystem access enters the bundle.
+function embeddedIndex() {
+  const path = desktopArchive();
+  const bytes = readFileSync(path);
+  const inventory = JSON.parse(readFileSync(resolve(source, '../../../docs/progress/evidence/m1.1/desktop-inventory.json')));
+  const sha256 = data => createHash('sha256').update(data).digest('hex');
+  if (sha256(bytes) !== inventory.archiveSha256) throw new Error('Unexpected Desktop archive');
+  const base = 8 + bytes.readUInt32LE(4);
+  return inspectDesktopArchive(path, archive => {
+    readLockedDesktopRelease(archive);
+    const files = Object.create(null);
+    function add(name) {
+      if (files[name]) return;
+      const entry = archive.entry(name);
+      if (!entry || entry.unpacked) throw new Error('Missing packed asset ' + name);
+      const offset = base + Number(entry.offset);
+      const data = bytes.subarray(offset, offset + entry.size);
+      files[name] = { offset, size: data.length, sha256: sha256(data) };
+      if (name.endsWith('.cjs')) {
+        for (const [, key] of data.toString().matchAll(/require\("([^"]+)"\)/g)) {
+          const dependency = posix.join(posix.dirname(name), key);
+          if (!dependency.startsWith('dsh/node_modules/zod/')) throw new Error('Unexpected Zod dependency');
+          add(dependency);
+        }
+      }
+    }
+    for (const name of ['package.json', 'dsh/desktop-runtime.json', 'dsh/node_modules/@deepseek-ai/dsh/package.json',
+      'dsh/node_modules/zod/index.cjs']) add(name);
+    for (const name of ['theme/src/styles/base.css', 'theme/src/styles/design-platform.css',
+      ...['approval', 'user-questions', 'plan', 'attachment', 'goal', 'conversation'].map(key => key + '/lib/client.js')]) {
+      add('dsh/node_modules/@deepseek-ai/dsh-client-ui-' + name);
+    }
+    add('dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js');
+    return { size: bytes.length, files };
+  });
+}
+
+function lockedDesktopEntry(packageName, entry, digest) {
+  return inspectDesktopArchive(desktopArchive(), app => {
     const root = 'dsh/node_modules/@deepseek-ai/' + packageName + '/';
     const code = app.readText(root + entry);
     if (createHash('sha256').update(code).digest('hex') !== digest) {
@@ -87,13 +129,14 @@ export async function browserComparisonBindings() {
 }
 
 export async function bundleHostedClient(entry, outfile) {
+  const embedded = entry === 'react-embedded.mjs';
   const { metafile } = await build({
     entryPoints: [resolve(source, entry)],
     outfile,
     bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node24',
+    platform: embedded ? 'browser' : 'node',
+    format: embedded ? 'iife' : 'cjs',
+    target: embedded ? 'es2023' : 'node24',
     minify: true,
     legalComments: 'eof',
     logOverride: { 'empty-import-meta': 'silent' },
@@ -105,6 +148,14 @@ export async function bundleHostedClient(entry, outfile) {
         + '/*\n' + licenses + '\n*/',
     },
     plugins: [reconcilerOnly, lockedShortcuts, {
+      name: 'embedded-platform',
+      setup(builder) {
+        if (!embedded) return;
+        builder.onResolve({ filter: /^(node:vm|\.\/react-(assets|desktop-dependency)\.mjs)$/ }, () => ({
+          path: resolve(source, 'react-embedded-assets.mjs'),
+        }));
+      },
+    }, {
       name: 'cordis-realm',
       setup(builder) {
         builder.onResolve({ filter: /^dshr:cordis-realm$/ }, () => ({ path: 'realm', namespace: 'dshr-cordis' }));
@@ -135,5 +186,8 @@ export async function bundleHostedClient(entry, outfile) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const index = embeddedIndex();
   await bundleHostedClient('react-worker.mjs', resolve(source, 'react-approval.bundle.cjs'));
+  await bundleHostedClient('react-embedded.mjs', resolve(source, 'react-embedded.bundle.js'));
+  writeFileSync(resolve(source, 'react-embedded-index.json'), JSON.stringify(index, null, 2) + '\n');
 }
