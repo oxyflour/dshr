@@ -28,3 +28,5 @@ M0 R-83 已通过 Windows x64 验收，启动评估复跑了离线试用流程�
 4. **Desktop 随包图。** 用锁定安装包及生效的 Desktop profile 建立 Host／Client 清单，覆盖默认、条件启用及随包手动启用能力。标出 Electron 专用桥接和平台条件，逐项给出原包、原生适配或待验证入口，供 `M1.3` 冻结验收清单。[锁定版 Desktop 打包与 profile](https://raw.githubusercontent.com/deepseek-ai/deepseek-harness/9c2670d3bce5275e0d1610272958121af87787bb/apps/desktop/README.md#installation-ownership)
 
 M1.1 通过后，根据实际插件图、桥接工作量和运行时分发方案复估路线图的 5–7 周。若代表插件需要运行第二套会话或权限状态才能交互，先评审专用适配的成本及对 D-02 的影响，再确定 M1.3 实施范围。桌面性能以同机官方 Desktop 的冷启动、空闲进程树内存、长历史流式渲染及工具派发建立基线。[性能验收口径](../plan/roadmap.md#性能验收口径)
+
+2026-12-12 补充。运行时边界由 [P-0009](0009-desktop-runtime-ownership.md) 接替，保留本文的交互目标及历史决策。

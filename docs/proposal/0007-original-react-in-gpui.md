@@ -9,3 +9,5 @@
 GPUIX 的桌面 `render()` 自带原生窗口。隔离试验用它的 Windows DirectX 测试根验证原组件，同时用自定义 `applyBatch` 及 `handleGpuixEvent` 验证可由宿主接管的边界。主窗口接入以 [自定义 renderer 接口](https://www.gpuix.dev/#usage) 为参照，以现有 GPUI 版本和真实会话实测为准。
 
 先验证真实工具审批的同窗渲染、鼠标及键盘应答、切换与撤回。随后复用同一宿主接口验证 `/`、`@`、模型、权限、计划审阅和提问。待验证项包括锁定 CSS Modules 的样式映射、portal 的层级与定位、React 与 GPUI 的焦点和 IME、插件启停与请求清理，以及原版服务的跨会话作用域。
+
+2026-12-12 补充。运行时边界由 [P-0009](0009-desktop-runtime-ownership.md) 接替，保留本文的交互目标及历史决策。

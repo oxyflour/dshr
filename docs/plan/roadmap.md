@@ -24,6 +24,17 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 `M0.3` 的 Headless 命名入口补充按 S-0001 0.257-draft 的 C-12、C-13 验收。用锁定版相同参数对照文本、JSON 事件、stdin、恢复和错误退出，并复验既有子命令的 JSON profile。[Headless 规格](../spec/0001-runtime-and-compatibility.md#m03-headless-一次性执行)
 
+## M1-RT 桌面运行时收敛
+
+优先执行 [P-0009](../proposal/0009-desktop-runtime-ownership.md) 与 [S-0001 0.362-draft D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界)。下列任务完成前不能以旧架构的行为对照关闭 M1。
+
+| 任务 | 状态 | 依赖 | 交付与完成条件 |
+| --- | --- | --- | --- |
+| M1-RT-01 | in-progress | D-06 | 分离 React 实例和进程传输，验证同一运行时并存、销毁及迟到事件隔离，建立防止扩增进程的检查。 |
+| M1-RT-02 | planned | RT-01 | 嵌入 JS 引擎，Rust 专用线程驱动原版组件和 GPUI 事件，移除全部独立 React 进程。 |
+| M1-RT-03 | planned | RT-01 | 模型与权限先接 Core，逐项替换 Host 服务，移除官方 Host、监督进程和副本，覆盖按需和回退。 |
+| M1-RT-04 | planned | RT-02、RT-03 | 按 D-07.4 验证全过程和原版行为对照，普通启动仅一个进程，提交计时、内存与进程证据。 |
+
 ## M1 GPUI Desktop 与 DSH 桌面插件
 
 `M1.2-PAR-01` · `done` · [P-0008](../proposal/0008-desktop-parity.md) 运行时长技术验证，依赖 M1.2 D-06.81。单次加载原包，顺序检查输入栏 CSS、侧栏、斜杠菜单和权限切换，复用隐藏 GPUI 窗口对照组件几何。以分段计时、可复验报告和已知偏差检出为完成条件。[验证记录](../progress/m1.md#m12-par-01-桌面组件快速对照)
