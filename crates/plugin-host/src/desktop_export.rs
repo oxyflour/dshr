@@ -1,16 +1,6 @@
-use crate::{executor::Executor, profile::ProfilePlan};
+use crate::{desktop_shared::DesktopShared, profile::ProfilePlan};
 use serde_json::{Value, json};
 use std::{io, path::Path, time::Duration};
-
-const SOURCE: &str = concat!(
-    include_str!("desktop-plugin.mjs"),
-    "\n",
-    include_str!("desktop-export.mjs"),
-    "\n",
-    include_str!("executor-protocol.mjs"),
-    "\n",
-    include_str!("executor-mux.mjs")
-);
 
 /// One locked formatter per explicit export. Only Rust can publish the file.
 pub async fn export_desktop_session(
@@ -46,17 +36,12 @@ pub async fn export_desktop_session(
             return Err(io::Error::other("附件配置含有不支持的表达式。"));
         }
     }
-    let worker = Executor::open_desktop_plugin(
-        SOURCE,
-        executable,
-        &profile,
-        json!({"attachment":attachment}),
-    )
-    .await?;
-    let result = worker
-        .request_on_caller(
+    let host = DesktopShared::acquire(executable, &profile).await?;
+    let result = host
+        .request_with_callback(
             "session/export",
-            json!({"markdown":markdown,"logs":logs,"level":level}),
+            json!({"markdown":markdown,"logs":logs,"level":level,"attachment":attachment}),
+            Duration::from_secs(180),
             &mut |op, data| {
                 let part = data
                     .as_str()
@@ -65,10 +50,9 @@ pub async fn export_desktop_session(
                 chunk(part)?;
                 Ok(Value::Null)
             },
-            Some(Duration::from_secs(180)),
         )
         .await;
-    worker.stop().await;
+
     if result? != true {
         return Err(io::Error::other("会话导出未完成。"));
     }

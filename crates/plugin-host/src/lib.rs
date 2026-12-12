@@ -18,6 +18,7 @@ mod files;
 mod human_commands;
 mod instructions;
 mod mcp;
+mod desktop_shared;
 mod desktop_applications;
 pub use desktop_applications::DesktopFileAction;
 mod desktop_reference;

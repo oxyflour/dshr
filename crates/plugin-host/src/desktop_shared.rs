@@ -1,0 +1,225 @@
+use crate::executor::{desktop_installation, desktop_node_command};
+use crate::shared_transport::SharedTransport;
+use serde_json::Value;
+use std::{
+    io,
+    path::{Path, PathBuf},
+    sync::{Arc, LazyLock, Weak},
+    time::Duration,
+};
+use tokio::{
+    runtime::Runtime,
+    sync::{Mutex, oneshot},
+};
+
+const SOURCE: &str = concat!(
+    include_str!("desktop-plugin.mjs"),
+    "\n",
+    include_str!("shared-transport.mjs"),
+    "\n",
+    include_str!("desktop-reference.mjs"),
+    "\n",
+    include_str!("desktop-applications.mjs"),
+    "\n",
+    include_str!("desktop-export.mjs"),
+    "\n",
+    include_str!("desktop-shared.mjs")
+);
+
+// Callers include short-lived current-thread runtimes. Neither the IPC pump nor
+// child reaping may depend on the lifetime of whichever caller arrived first.
+static IO: LazyLock<io::Result<Runtime>> = LazyLock::new(|| {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .thread_name("desktop-cordis")
+        .enable_all()
+        .build()
+});
+static SLOT: Mutex<Option<Slot>> = Mutex::const_new(None);
+
+struct Slot {
+    current: Weak<DesktopShared>,
+    stopped: oneshot::Receiver<()>,
+}
+
+pub(crate) struct DesktopShared {
+    executable: PathBuf,
+    profile: PathBuf,
+    transport: Arc<SharedTransport>,
+    // Fields drop in order. Release the last client transport before waking the reaper.
+    _release: oneshot::Sender<()>,
+}
+
+impl DesktopShared {
+    pub(crate) async fn acquire(executable: &Path, profile: &Path) -> io::Result<Arc<Self>> {
+        let mut slot = SLOT.lock().await;
+        if let Some(previous) = slot.as_mut() {
+            if let Some(host) = previous.current.upgrade() {
+                if host.executable != executable || host.profile != profile {
+                    return Err(io::Error::other(
+                        "desktop Cordis profile changed while in use",
+                    ));
+                }
+                return Ok(host);
+            }
+            let _ = (&mut previous.stopped).await;
+            *slot = None;
+        }
+        let runtime = IO.as_ref().map_err(|e| io::Error::other(e.to_string()))?;
+        let transport = {
+            let _entered = runtime.enter();
+            Arc::new(SharedTransport::spawn(
+                desktop_node_command(executable, SOURCE),
+                &desktop_installation(executable)?,
+                Some(profile),
+            )?)
+        };
+        let (release, released) = oneshot::channel();
+        let (done, stopped) = oneshot::channel();
+        let host = Arc::new(Self {
+            executable: executable.to_owned(),
+            profile: profile.to_owned(),
+            transport: transport.clone(),
+            _release: release,
+        });
+        runtime.spawn(async move {
+            let _ = released.await;
+            if let Ok(mut transport) = Arc::try_unwrap(transport) {
+                transport.close().await;
+            }
+            let _ = done.send(());
+        });
+        *slot = Some(Slot {
+            current: Arc::downgrade(&host),
+            stopped,
+        });
+        let hello = host.request("hello", Value::Null).await?;
+        if hello["dsh"] != crate::profile::DSH_VERSION || hello["cordis"] != "4.1.0" {
+            return Err(io::Error::other("unexpected desktop Cordis release"));
+        }
+        Ok(host)
+    }
+
+    pub(crate) async fn request(&self, op: &'static str, args: Value) -> io::Result<Value> {
+        self.transport
+            .dispatch::<fn(&str, Value) -> io::Result<Value>>(
+                op,
+                args,
+                Duration::from_secs(30),
+                None,
+            )
+            .await
+    }
+
+    pub(crate) async fn request_with_callback(
+        &self,
+        op: &'static str,
+        args: Value,
+        deadline: Duration,
+        callback: &mut crate::executor::Callback<'_>,
+    ) -> io::Result<Value> {
+        self.transport
+            .dispatch(op, args, deadline, Some(callback))
+            .await
+    }
+
+    pub(crate) fn dispose(self: Arc<Self>, op: &'static str, args: Value) {
+        if let Ok(runtime) = IO.as_ref() {
+            runtime.spawn(async move {
+                let _ = self.request(op, args).await;
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{DesktopFileAction, DesktopFileSearch};
+    use serde_json::json;
+
+    #[test]
+    #[ignore = "requires pinned Windows Desktop"]
+    fn installed_shared_desktop_services() -> io::Result<()> {
+        let exe = PathBuf::from(std::env::var_os("DSHR_LOCKED_DESKTOP_TEST").unwrap());
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let home = std::env::temp_dir().join(format!("dshr-shared-{}", std::process::id()));
+        let profile = home.join("official-desktop");
+        let runtime = || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+        };
+        let first = runtime()?.block_on(DesktopFileSearch::open(
+            &exe,
+            &profile,
+            &root.join("src"),
+            json!({}),
+        ))?;
+        runtime()?.block_on(async {
+            let a = DesktopShared::acquire(&exe, &profile).await?;
+            let pid = a.transport.pid().unwrap();
+            eprintln!("Desktop shared child PID {pid}");
+            assert!(DesktopShared::acquire(&exe, &root).await.is_err());
+            let other = DesktopFileSearch::open(
+                &exe,
+                &profile,
+                &root.join("../desktop/src").canonicalize()?,
+                json!({}),
+            )
+            .await?;
+            let file = root
+                .parent()
+                .unwrap()
+                .join(r"agent-core\src\fs_search\read-language-license.txt");
+            let (left, right, apps) = tokio::join!(
+                first.list("desktop_shared"),
+                other.list("desktop_shared"),
+                DesktopFileAction::Applications.run(&exe, &profile, &file)
+            );
+            assert!(left?.to_string().contains("desktop_shared.rs"));
+            assert!(!right?.to_string().contains("desktop_shared.rs"));
+            match apps {
+                Ok(value) => assert!(value.is_array()),
+                Err(e) if e.to_string().contains("HRESULT E_FAIL") => {
+                    eprintln!("Windows Shell association enumeration unavailable, checking failure isolation");
+                }
+                Err(e) => return Err(e),
+            }
+            let logs = vec![json!({"header":{"id":"scope"},"events":[]})];
+            let mut chunks = 0;
+            crate::export_desktop_session(&exe, &home, logs, false, |_| {
+                chunks += 1;
+                Ok(())
+            })
+            .await?;
+            assert!(chunks > 0);
+            first.close().await;
+            assert!(first.list("").await.is_err());
+            assert!(
+                other
+                    .list("conversation")
+                    .await?
+                    .to_string()
+                    .contains("conversation.rs")
+            );
+            assert_eq!(
+                DesktopShared::acquire(&exe, &profile)
+                    .await?
+                    .transport
+                    .pid(),
+                Some(pid)
+            );
+            drop(other);
+            drop(a);
+            let mut slot = SLOT.lock().await;
+            tokio::time::timeout(Duration::from_secs(8), &mut slot.as_mut().unwrap().stopped)
+                .await
+                .unwrap()
+                .unwrap();
+            *slot = None;
+            eprintln!("Desktop shared child PID {pid} reaped");
+            Ok(())
+        })
+    }
+}

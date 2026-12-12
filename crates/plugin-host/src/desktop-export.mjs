@@ -1,15 +1,23 @@
 // The formatter receives immutable input for one export. No session service,
 // controller, HTTP listener, or file destination is available to it.
-const exporter = await import(moduleUrl('dsh-session-log-export'));
-await serveExecutor(async (operation, args, callHost, signal = new AbortController().signal) => {
-  if (operation === 'hello') {
+async function exportSession(args, callHost, signal) {
+  const exporter = await import(moduleUrl('dsh-session-log-export'));
+  signal.throwIfAborted();
+  const scope = root.isolate('attachments');
+  let fiber;
+  try {
     if (args.attachment) {
       const plugin = await import(moduleUrl('dsh-attachment-local'));
-      await root.plugin(plugin.default ?? plugin, args.attachment);
+      signal.throwIfAborted();
+      fiber = await scope.plugin(plugin.default ?? plugin, args.attachment);
     }
-    return { dsh, cordis };
+    return await streamExport(exporter, scope, args, callHost, signal);
+  } finally {
+    await fiber?.dispose();
   }
-  if (operation !== 'session/export') throw Error('Unexpected session export operation');
+}
+
+async function streamExport(exporter, scope, args, callHost, signal) {
   const send = async data => {
     for (let i = 0; i < data.length; i += 128 * 1024) {
       await callHost('export/chunk', Buffer.from(data.subarray(i, i + 128 * 1024)).toString('base64'));
@@ -29,7 +37,7 @@ await serveExecutor(async (operation, args, callHost, signal = new AbortControll
     nodes.set(header.id, node);
   }
   const deps = {
-    attachments: root.get('attachments'),
+    attachments: scope.get('attachments'),
     sessionQuery: { traceSession: () => lineage },
     sessionPersistence: {
       async open(id, access) {
@@ -46,4 +54,4 @@ await serveExecutor(async (operation, args, callHost, signal = new AbortControll
   const stream = exporter.streamSessionLogZip(deps, content, selected.header.id, true, args.level, signal);
   for await (const chunk of stream) await send(chunk);
   return true;
-}, () => root.fiber.dispose());
+}

@@ -112,8 +112,24 @@ pub(crate) struct SharedTransport {
 }
 
 impl SharedTransport {
+    #[cfg(test)]
+    pub(crate) fn pid(&self) -> Option<u32> {
+        self.child.id()
+    }
+
     pub(crate) fn open(source: &str, installation: &Path, home: Option<&Path>) -> io::Result<Self> {
-        let mut command = node_command_with_flags(source, &["--expose-internals"]);
+        Self::spawn(
+            node_command_with_flags(source, &["--expose-internals"]),
+            installation,
+            home,
+        )
+    }
+
+    pub(crate) fn spawn(
+        mut command: tokio::process::Command,
+        installation: &Path,
+        home: Option<&Path>,
+    ) -> io::Result<Self> {
         command.arg(std::path::absolute(installation)?);
         if let Some(home) = home {
             command.env("DSH_HOME", home);
@@ -154,6 +170,16 @@ impl SharedTransport {
         args: Value,
         deadline: Duration,
         callback: Option<&mut Callback<'_>>,
+    ) -> io::Result<Value> {
+        self.dispatch(operation, args, deadline, callback).await
+    }
+
+    pub(crate) async fn dispatch<C: FnMut(&str, Value) -> io::Result<Value> + ?Sized>(
+        &self,
+        operation: &'static str,
+        args: Value,
+        deadline: Duration,
+        callback: Option<&mut C>,
     ) -> io::Result<Value> {
         let (sender, receive) = mpsc::unbounded_channel();
         let id = {
@@ -202,12 +228,12 @@ impl SharedTransport {
         }
     }
 
-    async fn receive(
+    async fn receive<C: FnMut(&str, Value) -> io::Result<Value> + ?Sized>(
         &self,
         id: u64,
         operation: &str,
         mut receive: mpsc::UnboundedReceiver<Message>,
-        mut callback: Option<&mut Callback<'_>>,
+        mut callback: Option<&mut C>,
     ) -> io::Result<Value> {
         let mut seq = 0;
         let mut callback_failure = None;

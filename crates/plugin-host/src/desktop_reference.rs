@@ -1,18 +1,20 @@
-use crate::executor::Executor;
+use crate::desktop_shared::DesktopShared;
 use serde_json::{Value, json};
-use std::{io, path::Path};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
-const SOURCE: &str = concat!(
-    include_str!("desktop-plugin.mjs"),
-    "\n",
-    include_str!("desktop-reference.mjs"),
-    "\n",
-    include_str!("executor-protocol.mjs"),
-    "\n",
-    include_str!("executor-mux.mjs")
-);
-
-pub struct DesktopFileSearch(Executor);
+pub struct DesktopFileSearch {
+    host: tokio::sync::RwLock<Option<Arc<DesktopShared>>>,
+    id: String,
+    directory: PathBuf,
+    config: Value,
+}
 
 impl DesktopFileSearch {
     pub async fn open(
@@ -21,23 +23,41 @@ impl DesktopFileSearch {
         directory: &Path,
         config: Value,
     ) -> io::Result<Self> {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
         if crate::tools::contains_expression(&config) {
             return Err(io::Error::other("文件引用配置含有不支持的表达式。"));
         }
-        Executor::open_desktop_plugin(
-            SOURCE,
-            executable,
-            profile,
-            json!({"directory":directory,"config":config}),
-        )
-        .await
-        .map(Self)
+        Ok(Self {
+            host: tokio::sync::RwLock::new(Some(
+                DesktopShared::acquire(executable, profile).await?,
+            )),
+            id: NEXT.fetch_add(1, Ordering::Relaxed).to_string(),
+            directory: directory.to_owned(),
+            config,
+        })
     }
 
     pub async fn list(&self, query: &str) -> io::Result<Value> {
-        self.0.request("files/list", json!(query)).await
+        let active = self.host.read().await;
+        let host = active.as_ref().ok_or(io::ErrorKind::BrokenPipe)?;
+        host.request(
+            "files/list",
+            json!({"id":self.id,"directory":self.directory,"config":self.config,"query":query}),
+        )
+        .await
     }
+
     pub async fn close(&self) {
-        self.0.stop().await
+        if let Some(host) = self.host.write().await.take() {
+            host.dispose("files/close", json!({"id":self.id}));
+        }
+    }
+}
+
+impl Drop for DesktopFileSearch {
+    fn drop(&mut self) {
+        if let Some(host) = self.host.get_mut().take() {
+            host.dispose("files/close", json!({"id":self.id}));
+        }
     }
 }

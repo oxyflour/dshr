@@ -1,16 +1,6 @@
-use crate::executor::Executor;
+use crate::desktop_shared::DesktopShared;
 use serde_json::{Value, json};
 use std::{io, path::Path};
-
-const SOURCE: &str = concat!(
-    include_str!("desktop-plugin.mjs"),
-    "\n",
-    include_str!("desktop-applications.mjs"),
-    "\n",
-    include_str!("executor-protocol.mjs"),
-    "\n",
-    include_str!("executor-mux.mjs")
-);
 
 pub enum DesktopFileAction {
     Applications,
@@ -35,10 +25,11 @@ impl DesktopFileAction {
                 ("open", json!(app))
             }
         };
-        let worker =
-            Executor::open_desktop_plugin(SOURCE, executable, home, json!({"path":path})).await?;
-        let response = worker.request(operation, args).await;
-        worker.stop().await;
-        response
+        let host = DesktopShared::acquire(executable, home).await?;
+        host.request(
+            "files/action",
+            json!({"path":path,"operation":operation,"args":args}),
+        )
+        .await
     }
 }

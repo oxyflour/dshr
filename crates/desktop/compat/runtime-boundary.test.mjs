@@ -72,3 +72,24 @@ test('feedback and export use Core logs without bootstrapping a session Host', a
     assert.doesNotMatch(source, /dsh-desktop-host|sessionController|resolveAgent|child_process/, name);
   }
 });
+
+test('D-07 desktop adapters reuse the shared Cordis transport', async () => {
+  const src = new URL('../../plugin-host/src/', import.meta.url);
+  const read = name => readFile(new URL(name, src), 'utf8');
+  const host = await read('desktop_shared.rs');
+  assert.match(host, /SharedTransport::spawn\(/);
+  assert.match(host, /include_str!\("shared-transport\.mjs"\)/);
+  const dispatcher = await read('desktop-shared.mjs');
+  assert.match(dispatcher, /serveShared\(/);
+  assert.doesNotMatch(dispatcher, /dsh-desktop-host|sessionController|resolveAgent|child_process/);
+  for (const service of ['reference', 'applications', 'export']) {
+    const adapter = await read('desktop_' + service + '.rs');
+    assert.match(adapter, /DesktopShared::acquire\(/);
+    assert.doesNotMatch(adapter, /Executor::|SharedTransport::|Command::|\.spawn\(/);
+    assert.doesNotMatch(await read('desktop-' + service + '.mjs'), /serveExecutor|new Context\(/);
+  }
+  for (const path of await readdir(src)) {
+    if (!path.endsWith('.rs') || ['desktop_mcp.rs', 'desktop_schedule.rs'].includes(path)) continue;
+    assert.doesNotMatch(await read(path), /::open_desktop_plugin\s*\(/, path);
+  }
+});

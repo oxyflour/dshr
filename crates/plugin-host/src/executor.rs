@@ -526,7 +526,7 @@ fn node_command(source: &str) -> Command {
     node_command_with_flags(source, &[])
 }
 
-fn desktop_installation(executable: &Path) -> io::Result<PathBuf> {
+pub(crate) fn desktop_installation(executable: &Path) -> io::Result<PathBuf> {
     executable
         .parent()
         .filter(|_| executable.is_absolute())
@@ -534,7 +534,7 @@ fn desktop_installation(executable: &Path) -> io::Result<PathBuf> {
         .ok_or_else(|| io::Error::other("expected the installed Desktop executable path"))
 }
 
-fn desktop_node_command(executable: &Path, source: &str) -> Command {
+pub(crate) fn desktop_node_command(executable: &Path, source: &str) -> Command {
     let mut command =
         configure_node_command(Command::new(executable), source, &["--expose-internals"]);
     command.env("ELECTRON_RUN_AS_NODE", "1");

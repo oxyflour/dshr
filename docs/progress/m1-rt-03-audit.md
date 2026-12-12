@@ -1,0 +1,34 @@
+# M1-RT-03 共享宿主审计
+
+2026-12-12 · in-progress · Windows x64 · 审计范围 850eb0c 至 03109e0，以下注明本轮变化。[计划](../plan/roadmap.md#m1-rt-桌面运行时收敛) · [P-0002](../proposal/0002-rust-cordis-runtime.md) · [D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) · [M0 收尾](m0.md#m0-windows-x64-收尾复核)
+
+## 可复用的边界
+
+[CLI](../../crates/agent-core/src/cli.rs) 先检查 headless profile、安装目录、授权工具与 requires_headless_cordis。需要共享插件时创建 SharedCordis，子任务克隆 Arc，按工作区和会话 ID 建立访问范围。未启用 agent-loop 时另有 drive_cordis 分支。[装配](../../crates/plugin-host/src/profile-runtime.mjs) 读取 profile、overlay 和包解析，调用官方 boot、PluginPackages、Loader 并等待 HMR。退出释放 Fiber。
+
+[Headless 适配](../../crates/plugin-host/src/shared-profile.mjs) 依赖 sessions、agents、tools，按提交游标维护 mirrors，还可交给 Cordis 驱动回合。不能把 name 换成 desktop 直接启动。桌面须在装载前选定允许的插件和 Core 服务，排除官方 Host、Agent、会话及持久化实现。通用部分是 [C-15](../spec/0001-runtime-and-compatibility.md#共享-cordis-宿主验证) 的 [SharedTransport](../../crates/plugin-host/src/shared_transport.rs) 和 [serveShared](../../crates/plugin-host/src/shared-transport.mjs)，按请求 ID 和回调序号配对，单请求取消，关闭时中止在途请求并释放上下文。旧 ToolWorker 与 open_desktop_plugin 使用另一套 Executor 协议，不能直接共用其连接。
+
+## 产品入口
+
+| 调用者与服务所有者 | 触发与释放 | 会话、写入 | M0 对应能力、决定与回归 |
+| --- | --- | --- | --- |
+| Conversation、react_embedded，Core 与进程内 JS | 空白、历史、内置菜单，组件销毁释放实例 | Core 读写，React 不持有日志 | 保留 RT-02，复验多窗口与迟到帧、installed_core_controls_restore_without_host |
+| conversation、stock_turn、delegation_preferences，Core 选工具 | 每回合校验目录、预设、补丁摘要，未命中可走 turn_tool_host | 静态目录只读，Core 写回合 | 改用 profile 解析与实际注册表，验证自定义工具、附件命令、禁用、更新后旧调用被拒 |
+| CLI 的 Desktop ToolWorker、模型、技能、团队等适配 | 按工具或提供方连接，释放各自执行器 | 部分依赖 sessions、agents，凭据按提供方传递 | 逐个收敛到 Core 投影，禁止向共享环境扩散凭据。复验无工具发送、父子权限和独立取消 |
+| react_input_services、workspace_read、react_presented_files、export_core，Core 授权文件和日志 | 本轮改为首次搜索、文件操作或导出取得同一连接，搜索关闭或请求结束释放，最后一个使用者退出后关闭 | 各目录独立搜索，导出只读传入日志，Rust 发布文件，无会话服务 | 复用 C-15 和一个 Cordis Context。installed_shared_desktop_services 验证跨调用方运行时、目录隔离、ZIP 回调、失败隔离和回收 |
+| mcp.rs，Core 绑定授权，插件管理 MCP | 首个实际请求启动，通道关闭释放，旧侧栏另有连接路径 | 工具可有外部副作用，Core 提交结果 | 迁移到共享注册表，分页状态须按请求隔离，复验断连、补丁变化和工具撤销 |
+| session_plugins、schedule_worker，插件计时，Core 投递 | 活动任务恢复或操作时启动，无使用者、活动任务和投递后空闲两秒释放。非默认配置或已有旧 Host 时仍走旧链 | 插件写 schedule.json，Core 预留目标并持久化提醒 | C-15 长订阅须独立于工具请求，验证切换时投递、重启去重与唯一调度器 |
+| react_input、react_tool_cards、session_cordis、session_plugins，旧会话 Host | selected_session_host 经 ensure_session_host 先连全局，再 attach。切换、分离、关闭按各连接生命周期释放 | prepare_snapshot 导出日志，seedSessions 复制 v4，resolveAgent 创建第二套状态 | 改为只读投影与 Core 命令，验证文件、变更、子会话、终端、PDF、Office、审批和恢复 |
+| 设置、插件、自动化、agent_presets、动态工具，旧全局 Host | ensure_desktop_host 或 open_page 经 sidebar_webview、SidebarHost 启动监督脚本，host.mjs fork 官方后端。关闭页面不等于进程退出，宿主关闭时发 shutdown，逾时 kill | 全局可写配置，官方后端拥有会话服务 | 改为受限 Loader 和 Core 服务，复验插件启停、设置重开、异常恢复，再删除监督及回退链 |
+
+独立测试中的 FixtureHost、react_host_parity 和上游页面对照可运行官方进程，只能用于行为比较。产品进程证据须另采集。
+
+## 本轮进程记录
+
+Windows Job 在测试进程挂起时绑定，按完成端口的创建和退出通知记录。单次 installed_shared_desktop_services 启动顺序为测试程序 39280、conhost 35440、DeepSeek Harness.exe 22572（ELECTRON_RUN_AS_NODE）、powershell 18216、conhost 21296、csc 36480、cvtres 38048。后四项来自原包文件关联查询。退出顺序为 38048、36480、18216、21296、22572、39280、35440，Job 归零。此样本只覆盖三个适配入口。原包直接查询同样返回 HRESULT E_FAIL，未验证成功枚举或打开外部应用。
+
+交接记录中的普通发送仍曾启动两个 Node，空白、恢复和菜单仅有测试程序及 conhost。这些历史样本未在本轮重测。尚未取得当前产品全路径进程树，不能据此关闭 D-07。
+
+## 剩余工作估算
+
+按依赖估计剩余 10 个可独立验证的工作单元，规模不等，不折算完成比例。共享装配四项（官方 profile 与受限 Loader、动态目录和更新失效、回合与附件命令、合并 MCP 和定时并验证恢复），会话侧栏三项（文件与变更、子会话和终端、浏览器预览），全局页面两项（设置和动态插件、完整自动化），最后一项删除旧链并加强边界检查。前三组均涉及跨组件行为，工作量较大。之后单独执行 RT-04。

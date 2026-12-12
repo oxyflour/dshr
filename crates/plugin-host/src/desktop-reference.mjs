@@ -1,19 +1,22 @@
-const files = await import(moduleUrl('dsh-file-reference-local'));
-let search;
-await serveExecutor(async (operation, args, _call, signal) => {
-  if (operation === 'hello') {
-    const config = {
+const searches = new Map();
+async function fileSearch(operation, { id, directory, config, query }, signal) {
+  if (operation === 'files/close') {
+    searches.get(id)?.dispose();
+    searches.delete(id);
+    return;
+  }
+  if (typeof query !== 'string') throw Error('Invalid reference query');
+  const files = await import(moduleUrl('dsh-file-reference-local'));
+  signal.throwIfAborted();
+  let search = searches.get(id);
+  if (!search) {
+    search = new files.WorkspaceFileSearch(directory, {
       maxResults: files.DEFAULT_FILE_SEARCH_MAX_RESULTS,
       maxEntries: files.DEFAULT_FILE_SEARCH_MAX_ENTRIES,
       excludedDirectories: files.DEFAULT_FILE_SEARCH_EXCLUDED_DIRECTORIES,
-      ...args.config,
-    };
-    search = new files.WorkspaceFileSearch(args.directory, config);
-    return { dsh, cordis };
+      ...config,
+    });
+    searches.set(id, search);
   }
-  if (operation !== 'files/list' || typeof args !== 'string') throw Error('Invalid reference query');
-  return search.list(args, signal);
-}, async () => {
-  search?.dispose();
-  await root.fiber.dispose();
-});
+  return search.list(query, signal);
+}
