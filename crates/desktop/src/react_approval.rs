@@ -11,7 +11,7 @@ use super::{
     Conversation, TurnScope,
     react_host::{
         Event, Focus, FocusStyle, Key, Keyboard, Node, Presentation, Scroll, Surface, composing,
-        start_worker,
+        ReactClient,
     },
 };
 
@@ -142,7 +142,7 @@ impl Conversation {
                 client.starting = true;
                 let work = cx
                     .background_executor()
-                    .spawn(async { start_worker("approval") });
+                    .spawn(async { ReactClient::Approval.open() });
                 cx.spawn(async move |view, cx| {
                     let result = work.await;
                     let channel = view.update(cx, |this, cx| {

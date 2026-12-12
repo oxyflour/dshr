@@ -19,7 +19,7 @@ use super::{
     markdown_view::Markdown,
     react_host::{
         Event as HostedEvent, Focus, FocusStyle, Keyboard, Node, Presentation, Scroll, Surface,
-        TextField, start_worker,
+        TextField, ReactClient,
     },
 };
 
@@ -233,7 +233,7 @@ impl Conversation {
             client.starting = true;
             let start = cx
                 .background_executor()
-                .spawn(async { start_worker::<Frame>("questions") });
+                .spawn(async { ReactClient::Questions.open::<Frame>() });
             cx.spawn(async move |view, cx| {
                 let result = start.await;
                 let channel = view.update(cx, |this, cx| {

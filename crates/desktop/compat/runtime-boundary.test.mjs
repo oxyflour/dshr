@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+// Migration inventory only. The process-tree acceptance test in D-07.4 must
+// eventually observe zero launches, including transient and fallback processes.
+test('D-07 desktop process launch sites can only shrink', async () => {
+  const src = new URL('../src/', import.meta.url);
+  const legacy = new Map([
+    ['compatibility_host.rs', ['Command::new', 'desktop_node']],
+    ['sidebar_host.rs', ['desktop_node']],
+    ['react_client.rs', ['desktop_node', 'open_legacy_process']],
+    ['delegation_preferences.rs', ['Host::start']],
+    ['mcp.rs', ['Host::start']],
+    ['sidebar_webview.rs', ['SidebarHost::start']],
+    // Standalone comparison and session fixtures.
+    ['react_host_parity.rs', ['Command::new']],
+    ['session_cordis.rs', ['SidebarHost::start']],
+  ]);
+  for (const path of await readdir(src, { recursive: true })) {
+    if (!path.endsWith('.rs')) continue;
+    const text = await readFile(new URL(path.replaceAll('\\', '/'), src), 'utf8');
+    const source = path === 'compatibility_host.rs' ? text.split(/^#\[cfg\(test\)\]\s*mod tests\b/m)[0] : text;
+    const budget = legacy.get(path) ?? [];
+    for (const match of source.matchAll(/(?<!fn )\b(Command::new|desktop_node|open_legacy_process|(?:Sidebar)?Host::start|start_worker)\s*(?:::<[^>]+>)?\s*\(/g)) {
+      const index = budget.indexOf(match[1]);
+      assert.notEqual(index, -1, 'D-07: review new launch in ' + path + ' via ' + match[1]);
+      budget.splice(index, 1);
+    }
+    assert.doesNotMatch(source, /dsh-desktop-host/, path);
+    for (const call of source.matchAll(/ReactClient::(\w+)\.open\b/g)) {
+      const owner = {
+        Approval: 'approval', Composer: 'composer', Input: 'input', Questions: 'questions',
+        Tools: 'tool_cards', Trajectory: 'trajectory', Workspace: 'workspace',
+      }[call[1]];
+      if (path === 'session_cordis.rs' && call[1] === 'Tools') continue;
+      if (path === 'react_workspace_window_tests.rs' && call[1] === 'Workspace') continue;
+      assert(owner && path === 'react_' + owner + '.rs', 'D-07: unexpected React client in ' + path);
+    }
+  }
+});
+
+test('D-07 shared React runtime has no process transport or Host discovery', async () => {
+  for (const name of ['react-runtime.mjs', 'react-input.mjs']) {
+    const source = await readFile(new URL(name, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /\bprocess\s*\.|\bfetch\s*\(|dsh-desktop-host|node:(child_process|readline)/, name);
+  }
+});

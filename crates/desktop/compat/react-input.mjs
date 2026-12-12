@@ -1,9 +1,7 @@
 import { bindClientHooks } from './react-state.mjs';
 import { createClientContext, createClientInstaller, Service } from './react-client-context.mjs';
-import { Console } from 'node:console';
 import * as React from 'react';
 import { flushSync } from '@gpuix/react';
-import { desktopBootEntries } from '../../../tools/dsh/desktop-plugin-graph.mjs';
 import { createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
 import { skillClientDigest } from './react-skill.mjs';
 
@@ -27,7 +25,6 @@ const inputSeats = {
 const modelOptions = 'conversation.input.model.options';
 const overlay = 'shell.overlay';
 const teamDialogSeat = 'teamDialog';
-const log = new Console(process.stderr);
 
 function inputPopupFlow(node) {
   if (!node?.children.length) return node;
@@ -60,37 +57,7 @@ function inputPopupFlow(node) {
   return { ...node, children: node.children.map(inputPopupFlow) };
 }
 
-async function openHost(address, signal) {
-  const url = new URL(address);
-  if (url.protocol !== 'http:' || !['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)) {
-    throw new Error('Expected a loopback Desktop Host');
-  }
-  const start = await fetch(url, { redirect: 'manual', signal });
-  const next = new URL(start.headers.get('location'), url);
-  const cookie = start.headers.getSetCookie().map(value => value.split(';', 1)[0]).join('; ');
-  if (!start.headers.has('location') || next.origin !== url.origin || !cookie) {
-    throw new Error('Desktop Host authentication failed');
-  }
-  await start.body?.cancel();
-  const page = await fetch(next, { headers: { cookie }, redirect: 'error', signal });
-  if (!page.ok) throw new Error('Desktop Client catalog unavailable');
-  const enabled = new Set(desktopBootEntries(await page.text()).map(({ id }) => id));
-  return {
-    enabled,
-    async call(method, args, cancellation) {
-      const response = await fetch(new URL('/api/' + method, url), {
-        method: 'POST', redirect: 'error',
-        signal: cancellation ? AbortSignal.any([signal, cancellation]) : signal,
-        headers: { cookie, origin: url.origin, 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'client-request', method, rpcId: method, payload: { args } }),
-      });
-      if (!response.ok) throw new Error(method + ': HTTP ' + response.status);
-      return (await response.json()).result;
-    },
-  };
-}
-
-export function createInputClient(host) {
+export function createInputClient(host, connect) {
   const { jsx, emit } = host;
   const clients = host.load(packages, {
     services: { '@deepseek-ai/cordis': { Service } },
@@ -422,7 +389,7 @@ export function createInputClient(host) {
       for (const resolve of view.commandsPending.values()) resolve(false);
       view.commandsPending.clear();
     });
-    openHost(view.url, view.abort.signal)
+    connect({ session: view.session, url: view.url, signal: view.abort.signal })
       .then(remoteHost => mount(view, remoteHost))
       .catch(error => emit(view, 'error', {
         text: error.cause?.code ? error.message + ' (' + error.cause.code + ')' : error.message,

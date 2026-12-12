@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use super::{
     Conversation, TurnScope,
     composer_references::{DraftReference, ReferenceKind},
-    react_host::{Event, Node, Presentation, Scroll, Surface, anchored_portal, start_worker},
+    react_host::{Event, Node, Presentation, Scroll, Surface, anchored_portal, ReactClient},
 };
 use crate::ui_preferences::ReferencePreferences;
 
@@ -307,7 +307,7 @@ impl Conversation {
         client.starting = true;
         let worker = cx
             .background_executor()
-            .spawn(async { start_worker("input") });
+            .spawn(async { ReactClient::Input.open() });
         cx.spawn(async move |view, cx| {
             let (sender, frames) = match worker.await {
                 Ok(worker) => worker,
@@ -908,7 +908,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
 
     use gpui::{App, AppContext, Entity, Render, WindowOptions, prelude::*, px};
 
-    use super::react_host::{Geometry, hidden_window_size, start_worker};
+    use super::react_host::{Geometry, hidden_window_size, ReactClient};
 
     struct Sample {
         name: &'static str,
@@ -993,7 +993,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, workspace: &std::path
         tree["children"].as_array()?.iter().find_map(portal)
     }
 
-    let (worker, frames) = start_worker::<Value>("input")?;
+    let (worker, frames) = ReactClient::Input.open::<Value>()?;
     let send = |message| worker.try_send(message).map_err(io::Error::other);
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     let mut last_frame = String::new();

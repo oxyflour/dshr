@@ -11,7 +11,7 @@ use super::{
     COMPOSER_PLACEHOLDER, Conversation, TurnScope,
     react_host::{
         Event, FocusStyle, HorizontalRequest, HorizontalScroll, Key, Node, PopupAnchor,
-        Presentation, Scroll, Surface, TextField, anchored_portal, composing, start_worker,
+        Presentation, Scroll, Surface, TextField, anchored_portal, composing, ReactClient,
     },
     react_input::InputControlSeat,
 };
@@ -375,7 +375,7 @@ impl Conversation {
         client.starting = true;
         let start = cx
             .background_executor()
-            .spawn(async { start_worker::<Frame>("composer") });
+            .spawn(async { ReactClient::Composer.open::<Frame>() });
         cx.spawn(async move |view, cx| {
             let result = start.await;
             let frames = view.update(cx, |this, cx| {

@@ -15,7 +15,7 @@ use super::{
     markdown_view::Markdown,
     react_host::{
         Event, FloatingPanel, Focus, FocusStyle, Geometry, HorizontalRequest, Keyboard, Node,
-        Presentation, Scroll, Surface, TextField, composing, start_worker,
+        Presentation, Scroll, Surface, TextField, composing, ReactClient,
     },
 };
 
@@ -192,7 +192,7 @@ impl Conversation {
             input_focus: None,
             _feed: None,
         });
-        let startup = cx.background_spawn(async { start_worker::<Reply>("trajectory") });
+        let startup = cx.background_spawn(async { ReactClient::Trajectory.open::<Reply>() });
         let dark = cx.theme().mode.is_dark();
         cx.spawn(async move |owner, cx| {
             let startup = startup.await;

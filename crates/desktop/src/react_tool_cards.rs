@@ -22,7 +22,7 @@ use super::{
     react_host::{
         Event, FloatingPanel, FocusStyle, HorizontalRequest, HorizontalScroll, PortalPlacement,
         MarkdownPresentation, Node, PanelGrip, PopupAnchor, Presentation, Scroll, Surface, TextField,
-        anchored_portal_at, composing, hosted_listener, modal_overlay, request_reply, start_worker,
+        anchored_portal_at, composing, hosted_listener, modal_overlay, request_reply, ReactClient,
     },
     react_presented_files::{PresentedRequest, application_icon},
     session_cordis::{CordisClientPort, CordisInvoke, CordisPanelCommand, cordis_unavailable},
@@ -1186,7 +1186,7 @@ impl Conversation {
         client.starting = true;
         let start = cx
             .background_executor()
-            .spawn(async { start_worker::<Frame>("tools") });
+            .spawn(async { ReactClient::Tools.open::<Frame>() });
         cx.spawn(async move |view, cx| {
             let started = start.await;
             let channel = view.update(cx, |this, cx| {
@@ -3162,7 +3162,7 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window() -> Result<(),
     let home = root.path().join("desktop");
     let workspace = root.path().join("workspace");
     std::fs::create_dir_all(&workspace)?;
-    let (worker, receive) = start_worker::<Frame>("tools")?;
+    let (worker, receive) = ReactClient::Tools.open::<Frame>()?;
     let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build()?;
     gpui::Application::headless().run(move |app| {
         rok_ui::init(app);
@@ -3222,7 +3222,7 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window() -> Result<(),
 #[test]
 #[ignore = "requires the locked Windows DSH installation"]
 fn locked_chat_running_mask_decodes_to_native_animation_frames() -> Result<(), Box<dyn std::error::Error>> {
-    let (send, receive) = start_worker::<Frame>("tools")?;
+    let (send, receive) = ReactClient::Tools.open::<Frame>()?;
     send.send_blocking(json!({"kind":"show", "serial":1, "session":"probe", "workspace":"C:/workspace"}))?;
     send.send_blocking(json!({"kind":"upsert", "serial":1, "card":{
         "key":RUNNING_STATUS_SEAT, "runningStatus":{"running":true, "reducedMotion":false},

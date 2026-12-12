@@ -398,12 +398,12 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
         compatibility_host::{ActiveSession, Host, HostEvent},
         sidebar_host::SidebarHost,
     };
-    use super::react_host::start_worker;
+    use super::react_host::ReactClient;
 
     async fn load_fixture(url: &Url, session: &str, command: CordisPanelCommand)
         -> io::Result<(Value, async_channel::Sender<Value>, async_channel::Receiver<io::Result<Value>>)>
     {
-        let (worker, frames) = start_worker::<Value>("tools")?;
+        let (worker, frames) = ReactClient::Tools.open::<Value>()?;
         worker.try_send(json!({"kind":"show","serial":1,"session":session,"workspace":"C:/fixture"}))
             .map_err(io::Error::other)?;
         let (reply, replies) = async_channel::bounded(1);

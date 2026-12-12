@@ -23,7 +23,7 @@ use super::{
     react_host::{
         Event, FloatingPanel, FocusStyle, HostedRowDrag, Key, MenuScrolls, Node, PopupAnchor, PortalPlacement, Presentation,
         RequestReceipt, RowDragKind, Scroll, Surface, TextField, anchored_portal_at, composing,
-        modal_overlay, reveal_scroll_target, start_worker,
+        modal_overlay, reveal_scroll_target, ReactClient,
     },
     same_workspace,
     session_cordis::{CordisPanelCommand, cordis_unavailable},
@@ -598,7 +598,7 @@ mod tests {
     #[test]
     #[ignore = "requires the locked Windows DSH installation"]
     fn locked_sidebar_navigation_decodes_to_native_frames() -> Result<(), Box<dyn std::error::Error>> {
-        let (commands, frames) = start_worker::<Frame>("workspace")?;
+        let (commands, frames) = ReactClient::Workspace.open::<Frame>()?;
         commands.send_blocking(json!({"kind":"show", "serial":1, "snapshot":{
             "canNavigate":true, "selected":"root", "expanded":{}, "archivedFilter":"default", "statuses":[],
             "sessions":{"phase":"ready", "ids":[], "byId":{}, "projectionsBySession":{}},
@@ -726,7 +726,7 @@ mod tests {
     #[test]
     #[ignore = "requires the locked Windows DSH installation"]
     fn locked_welcome_canvas_draws_dots_and_masked_lettering() -> Result<(), Box<dyn std::error::Error>> {
-        let (commands, frames) = start_worker::<Frame>("workspace")?;
+        let (commands, frames) = ReactClient::Workspace.open::<Frame>()?;
         let mut snapshot = json!({
             "canNavigate":true, "selected":null, "expanded":{}, "archivedFilter":"default", "statuses":[],
             "sessions":{"phase":"ready", "ids":[], "byId":{}, "projectionsBySession":{}},
@@ -1146,7 +1146,7 @@ impl Conversation {
         client.starting = true;
         let start = cx
             .background_executor()
-            .spawn(async { start_worker::<Frame>("workspace") });
+            .spawn(async { ReactClient::Workspace.open::<Frame>() });
         cx.spawn(async move |owner, cx| {
             let started = start.await;
             let frames = owner.update(cx, |this, cx| {

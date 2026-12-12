@@ -1,15 +1,13 @@
 use std::{
     cell::Cell,
     collections::HashMap,
-    fs,
-    io::{self, BufRead, BufReader, Write},
-    process::Stdio,
     rc::Rc,
-    thread,
     time::Duration,
 };
 
-use async_channel::{Receiver, Sender};
+use async_channel::Sender;
+#[cfg(test)]
+use std::{fs, io::{self, Write}, process::Stdio};
 use gpui::{
     AlignSelf, Animation, AnimationExt, AnyElement, App, Bounds, Context, Corner, CursorStyle,
     DispatchPhase, Div, Entity, EntityInputHandler, FocusHandle, FontWeight, ImageSource, KeyBinding,
@@ -18,11 +16,10 @@ use gpui::{
     div, img, point, prelude::*, px, radians, relative, rgba, size, svg,
 };
 use rok_ui::prelude::{ActiveTheme, Input, InputState, Textarea, Tooltip};
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Conversation, markdown_view::{FenceBody, FenceBodyKind, Markdown}, message_quotes::SelectionSurface, session_plugins::SessionResourceTarget};
-use crate::compatibility_host::{desktop_installation, desktop_node};
 
 #[cfg(test)]
 #[path = "react_host_parity.rs"]
@@ -32,7 +29,9 @@ mod parity;
 mod react_svg;
 use react_svg::{HostedSvg, SvgSway};
 
-const WORKER: &str = include_str!("../compat/react-approval.bundle.cjs");
+#[path = "react_client.rs"]
+mod react_client;
+pub(super) use react_client::ReactClient;
 
 #[derive(Default)]
 struct HostedKeyboardFocus(bool);
@@ -2048,57 +2047,4 @@ pub(super) fn hidden_window_size(window: &Window, size: Size<Pixels>) -> impl Fn
         };
         if ok == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
     }
-}
-
-pub(super) fn start_worker<T: DeserializeOwned + Send + 'static>(
-    mode: &str,
-) -> io::Result<(Sender<Value>, Receiver<io::Result<T>>)> {
-    let executable = desktop_installation()?;
-    let archive = executable
-        .parent()
-        .ok_or_else(|| io::Error::other("无效的 DSH 安装目录"))?
-        .join("resources/app.asar");
-    let directory = tempfile::Builder::new()
-        .prefix("dshr-react-client-")
-        .tempdir()?;
-    let script = directory.path().join("client.cjs");
-    fs::write(&script, WORKER)?;
-    let mut child = desktop_node(executable)
-        .arg(script)
-        .arg(archive)
-        .arg(mode)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()?;
-    let mut stdin = child.stdin.take().expect("piped stdin");
-    let stdout = child.stdout.take().expect("piped stdout");
-    let (commands, input) = async_channel::unbounded::<Value>();
-    let (output, frames) = async_channel::bounded(32);
-    thread::spawn(move || {
-        while let Ok(value) = input.recv_blocking() {
-            if serde_json::to_writer(&mut stdin, &value).is_err() || stdin.write_all(b"\n").is_err()
-            {
-                break;
-            }
-        }
-    });
-    thread::spawn(move || {
-        for line in BufReader::new(stdout).lines() {
-            let frame = line.and_then(|line| {
-                if line.len() > 1024 * 1024 {
-                    return Err(io::Error::other("React Client 响应过大"));
-                }
-                serde_json::from_str(&line).map_err(io::Error::other)
-            });
-            let malformed = frame.is_err();
-            if output.send_blocking(frame).is_err() || malformed {
-                break;
-            }
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        drop(directory);
-    });
-    Ok((commands, frames))
 }

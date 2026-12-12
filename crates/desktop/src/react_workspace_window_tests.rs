@@ -6,7 +6,7 @@ use gpui::{
     WindowOptions, point, px, size,
 };
 
-use super::{Conversation, Node, SHORTCUT_REFERENCE_SEAT, start_worker};
+use super::{Conversation, Node, SHORTCUT_REFERENCE_SEAT, ReactClient};
 use crate::conversation::{
     TurnUpdate, code_highlights::CodeHighlights, react_host::hidden_window_size,
     react_tool_cards::wait_for_main_window,
@@ -197,7 +197,7 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
         titles.push((session, store.rename(&workspace, session, title, 180)?));
     }
     let sessions = store.list()?;
-    let (worker, frames) = start_worker::<Value>("workspace")?;
+    let (worker, frames) = ReactClient::Workspace.open::<Value>()?;
     let (done, outcome) = std::sync::mpsc::channel();
     gpui::Application::new().with_assets(rok_ui::prelude::Assets).run(move |app| {
         rok_ui::init(app);

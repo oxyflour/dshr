@@ -120,6 +120,18 @@ export async function bundleHostedClient(entry, outfile) {
   if (Object.keys(metafile.inputs).some(path => /native-win32|gpuix\/native\/index\./.test(path))) {
     throw new Error('Hosted React runtime includes the GPUIX native window bindings');
   }
+  // D-07: only the legacy stdio entry and the separate parity fixture read stdin.
+  for (const [path, input] of Object.entries(metafile.inputs)) {
+    const stdioEntry = resolve(path) === resolve(source, entry)
+      && (entry === 'react-worker.mjs' || entry === 'react-host-neighbors.fixture.mjs');
+    for (const dependency of input.imports) {
+      const name = dependency.path.replace(/^node:/, '');
+      if (name === 'child_process' || name === 'cluster' || name === 'worker_threads'
+          || (name.startsWith('readline') && !stdioEntry)) {
+        throw new Error('D-07: unexpected runtime dependency ' + name + ' in ' + path);
+      }
+    }
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
