@@ -1855,14 +1855,12 @@ fn run_for_client(
         .as_ref()
         .map(|settings| WorkspaceDependencies::new(runtime(), settings))
         .transpose()?;
-    // A PTC callback holds the program worker's channel until it receives the skill result.
-    // Other Desktop calls can reuse the turn executor's isolated skills lane.
+    // Tool owners have independent callback routes, including nested PTC requests.
     let skill_worker = options
         .desktop_skills
         .as_ref()
-        .filter(|_| options.allow.contains(RUN_CODE))
         .map(|desktop| {
-            ToolWorker::for_desktop(&desktop.executable, Duration::from_secs(8)).map(Arc::new)
+            ToolWorker::for_desktop_scope(&desktop.executable, &desktop.home, Duration::from_secs(8)).map(Arc::new)
         })
         .transpose()?;
     let skills = skills
@@ -1933,8 +1931,10 @@ fn run_for_client(
         .transpose()?;
     let shell = shell_enabled
         .then(|| {
-            let worker = required(worker.clone(), "--dsh-install or profile dshInstall")?;
             if let Some(shell) = &options.interactive_shell {
+                let worker = Arc::new(ToolWorker::for_desktop_scope(
+                    &shell.executable, &shell.home, Duration::from_secs(8),
+                )?);
                 return ShellBridge::open(
                     runtime(),
                     worker,
@@ -1943,6 +1943,7 @@ fn run_for_client(
                     options.shell_tool_backend,
                 );
             }
+            let worker = required(worker.clone(), "--dsh-install or profile dshInstall")?;
             let native_job = options.shell_job_backend.unwrap_or_default() == ToolBackend::Rust;
             let acl_backend = match options.shell_acl_backend {
                 Some(ToolBackend::Rust) => ShellAclBackend::Rust,

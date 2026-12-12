@@ -122,6 +122,7 @@ impl<'a> WorkspaceDependencies<'a> {
             .runtime
             .block_on(dshr_plugin_host::execute_workspace_dependency_tool(
                 &self.settings.executable,
+                &self.settings.home,
                 &self.settings.source(),
                 &self.settings.root(),
                 &self.schema,

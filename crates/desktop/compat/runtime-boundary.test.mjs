@@ -110,6 +110,25 @@ test('D-07 desktop adapters reuse the shared Cordis transport', async () => {
   }
 });
 
+test('D-07 scoped backend tools share the Cordis transport and CLI implementations', async () => {
+  const src = new URL('../../plugin-host/src/', import.meta.url);
+  const read = name => readFile(new URL(name, src), 'utf8');
+  for (const path of ['executor.rs', 'desktop_shared.rs']) {
+    assert.match(await read(path), /include_str!\("scoped-tools\.mjs"\)/);
+  }
+  const scope = await read('executor-scope.rs');
+  assert.match(scope, /DesktopShared::acquire\(/);
+  assert.doesNotMatch(scope, /Command::|SharedTransport::spawn|\.spawn\(/);
+  assert.doesNotMatch(await read('scoped-tools.mjs'),
+    /sessions\.(prepare|enter)|resolveAgent|dsh-desktop-host|serveExecutor|node:child_process/);
+  for (const name of ['office.rs', 'workspace_changes.rs', 'workspace_dependency_tool.rs',
+    '../../agent-core/src/skills_cli.rs', '../../agent-core/src/shell_cli.rs']) {
+    const code = await read(name);
+    assert.match(code, /ToolWorker::for_desktop_scope\(/);
+    assert.doesNotMatch(code, /ToolWorker::for_desktop\(/);
+  }
+});
+
 test('D-07 shared desktop profile mounts only Core-selected registrations', async () => {
   const src = new URL('../../plugin-host/src/', import.meta.url);
   const read = name => readFile(new URL(name, src), 'utf8');

@@ -33,6 +33,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("desktop-profile.mjs"),
     "\n",
+    include_str!("scoped-tools.mjs"),
+    "\n",
     include_str!("desktop-shared.mjs")
 );
 
@@ -55,7 +57,7 @@ struct Slot {
 pub(crate) struct DesktopShared {
     executable: PathBuf,
     profile: PathBuf,
-    transport: Arc<SharedTransport>,
+    pub(crate) transport: Arc<SharedTransport>,
     // Fields drop in order. Release the last client transport before waking the reaper.
     _release: oneshot::Sender<()>,
 }
@@ -211,6 +213,47 @@ mod tests {
             // Fresh callers can load it after the old owner has released it.
             let request = || json!({"session":"one","operation":"catalog","workspace":root});
             let deadline = Duration::from_secs(10);
+            {
+                let owner = crate::ToolWorker::for_desktop_scope(&exe, &profile, deadline)?;
+                let peer = crate::ToolWorker::for_desktop_scope(&exe, &profile, deadline)?;
+                let left = owner.connect().await?;
+                let right = peer.connect().await?;
+                assert_eq!((left.pid(), right.pid()), (pid, pid));
+                let adapter = r#"
+                    export function createSkillHandlers(ctx) {
+                      let id, rest;
+                      return {
+                        async handle(op, input, callback) {
+                          if (op === 'skills/open') return id = input;
+                          if (op === 'response-next') return { part:rest, more:false };
+                          if (input.wait) await new Promise(done => setTimeout(done, 200));
+                          const result = JSON.stringify(await callback('probe', id));
+                          rest = result.slice(2);
+                          return { part:result.slice(0, 2), more:true };
+                        },
+                        dispose: () => ctx.fiber.dispose()
+                      };
+                    }"#;
+                for (scope, name) in [(&left,"first"),(&right,"second")] {
+                    assert_eq!(scope.request("skills/open", json!({"adapter":adapter,"settings":name})).await?, name);
+                }
+                let mut echo = |_: &str, value: Value| Ok(value);
+                let large = "测试😄".repeat(100_000);
+                let mut respond = |_: &str, value: Value| {
+                    assert_eq!(value, "second");
+                    Ok(json!(large))
+                };
+                let (slow, ready) = tokio::join!(
+                    tokio::time::timeout(Duration::from_millis(25), left.request_paged("skills/list", json!({"wait":true}), Some(&mut echo))),
+                    right.request_paged("skills/list", json!({}), Some(&mut respond))
+                );
+                assert!(slow.is_err());
+                assert!(!left.is_alive().await);
+                assert_eq!(ready?, large);
+                assert_eq!(right.request_paged("skills/list", json!({}), Some(&mut echo)).await?, "second");
+                peer.shutdown().await;
+                assert!(!right.is_alive().await);
+            }
             let tools = crate::DesktopMcp::open(&exe, &home, "one").await?;
             let catalog = tools.request(request(), deadline).await?;
             assert_eq!(catalog["definitions"], json!([]));

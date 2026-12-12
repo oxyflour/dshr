@@ -6,13 +6,14 @@ use crate::ToolWorker;
 
 pub async fn execute_workspace_dependency_tool(
     desktop: &Path,
+    home: &Path,
     source: &Path,
     root: &Path,
     schema: &Value,
     call_id: &str,
     arguments: &str,
 ) -> io::Result<Value> {
-    let worker = ToolWorker::for_desktop(desktop, Duration::from_secs(180))?;
+    let worker = ToolWorker::for_desktop_scope(desktop, home, Duration::from_secs(180))?;
     let result = async {
         let executor = worker.connect().await?;
         executor

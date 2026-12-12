@@ -26,13 +26,13 @@ pub struct DesktopSkills {
 
 impl DesktopSkills {
     /// Reuse the model's filesystem boundary, but list only user-invocable summaries.
-    /// This request owns its worker and never opens a Session or runs a skill.
+    /// This request owns a tool scope and never opens a Session or runs a skill.
     pub async fn list_for_input(&self, id: &str, cwd: &Path) -> io::Result<Value> {
         let settings = SkillSettings::from_desktop(self)?;
         let cancel = Cancellation::default();
         let (project, marker) = project_root(cwd, &[".git"], &cancel)?;
         let mut access = SkillAccess::new(settings.roots(&project), marker, &cancel);
-        let worker = ToolWorker::for_desktop(&self.executable, std::time::Duration::from_secs(8))?;
+        let worker = ToolWorker::for_desktop_scope(&self.executable, &self.home, std::time::Duration::from_secs(8))?;
         let result = async {
             let (node, _) = UpstreamSkills::open(&worker, settings.worker.clone()).await?;
             node.request("skills/list", json!({"id": id, "cwd": cwd}), |op, args| {

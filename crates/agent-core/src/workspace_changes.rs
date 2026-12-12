@@ -11,6 +11,7 @@ const EVENT: &str = "workspace/changes";
 #[derive(Clone)]
 pub struct DesktopWorkspaceChanges {
     pub executable: PathBuf,
+    pub home: PathBuf,
     pub archive_root: PathBuf,
     pub config: Value,
 }
@@ -55,6 +56,7 @@ impl<'a> WorkspaceCapture<'a> {
             .runtime
             .block_on(OriginalWorkspaceRecorder::start(
                 &self.settings.executable,
+                &self.settings.home,
                 json!({"workspace":session.workspace(),"session":session.id(),
                 "turn":self.turn,"config":self.settings.config}),
             ))

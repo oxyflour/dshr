@@ -482,6 +482,7 @@ fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot
         workspace_changes: snapshot.workspace_changes.and_then(|config| {
             Some(dshr_agent_core::DesktopWorkspaceChanges {
                 executable: crate::compatibility_host::desktop_installation().ok()?,
+                home: home.join("official-desktop"),
                 archive_root: home.join("workspace-changes"),
                 config,
             })

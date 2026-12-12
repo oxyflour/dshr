@@ -429,8 +429,9 @@ impl DesktopShellSessions {
             entry.close(runtime.handle(), Some(session))?;
         }
         cancellation.check()?;
-        let worker = Arc::new(ToolWorker::for_desktop(
+        let worker = Arc::new(ToolWorker::for_desktop_scope(
             &settings.executable,
+            &settings.home,
             Duration::from_secs(8),
         )?);
         let (shell, declarations) = runtime.block_on(UpstreamShell::open(

@@ -1,9 +1,8 @@
 import { Console } from 'node:console';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 
 const release = '0.2.2-rc.5';
 const require = createRequire(resolve(process.argv[1], 'package.json'));
@@ -21,8 +20,6 @@ function loadDsh(name) {
   }
   return packages.get(name);
 }
-// Keep optional adapters out of the Windows command line that starts Node.
-const loadAdapter = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const { Context } = await load('cordis');
 const providers = new Map([['sessions', 'dsh-session'], ['sessionProjections', 'dsh-session-projection'], ['agents', 'dsh-agent']]);
 const toolPackages = new Map([
@@ -33,14 +30,10 @@ const context = new Context();
 const loaded = new Map();
 let mounted;
 let tools;
-let fileTools;
-let skillTools;
-let shell;
+const scoped = createScopedTools(loadDsh, release);
 let mcp;
 let web;
 let team;
-let office;
-let workspaceChanges;
 let activations = 0;
 let sequence = 0;
 
@@ -338,35 +331,6 @@ async function handle(operation, args, callHost) {
     }
     case 'tools/activate': return mountTools(args.mounts);
     case 'tools/execute': return executeTodo(args, callHost);
-    case 'workspace-changes/start': {
-      if (workspaceChanges) throw Error('Workspace recording is already active');
-      const { openWorkspaceChanges } = await loadAdapter(args.adapter);
-      const scope = new Context();
-      try {
-        workspaceChanges = await openWorkspaceChanges(scope, loadDsh, args.settings);
-      } catch (error) {
-        await scope.fiber.dispose();
-        throw error;
-      }
-      return null;
-    }
-    case 'workspace-changes/capture': {
-      if (!workspaceChanges) throw Error('Workspace recording is inactive');
-      await workspaceChanges.capture(args.path);
-      return null;
-    }
-    case 'workspace-changes/finish': {
-      if (!workspaceChanges) throw Error('Workspace recording is inactive');
-      const recorder = workspaceChanges;
-      workspaceChanges = undefined;
-      return recorder.finish(args);
-    }
-    case 'workspace-changes/close': {
-      const recorder = workspaceChanges;
-      workspaceChanges = undefined;
-      await recorder?.dispose();
-      return null;
-    }
     case 'tools/deactivate': {
       if (tools?.generation === args.generation) {
         const { fibers } = tools;
@@ -406,111 +370,6 @@ async function handle(operation, args, callHost) {
       await handlers.dispose();
       return null;
     }
-    case 'fs/activate': {
-      if (!fileTools) {
-        const { createFileToolHandlers } = await loadAdapter(args.adapter);
-        fileTools = createFileToolHandlers(new Context(), loadDsh);
-      }
-      return fileTools.handle(operation, args.settings, callHost);
-    }
-    case 'fs/execute':
-    case 'fs/part':
-      if (!fileTools) throw Error('filesystem tools are inactive');
-      return fileTools.handle(operation, args, callHost);
-    case 'skills/open': {
-      if (skillTools) throw Error('skill tools are already active');
-      const { createSkillHandlers } = await loadAdapter(args.adapter);
-      const packagedPreset = args.settings.packagedPreset === true
-        ? join(dirname(require.resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills') : undefined;
-      const handlers = createSkillHandlers(new Context(), loadDsh, args.measureStartup, packagedPreset);
-      try {
-        const schema = await handlers.handle(operation, args.settings, callHost);
-        skillTools = handlers;
-        return schema;
-      } catch (error) {
-        await handlers.dispose();
-        throw error;
-      }
-    }
-    case 'skills/list':
-    case 'skills/compose':
-    case 'skills/execute':
-    case 'response-next':
-      if (!skillTools) throw Error('skill tools are inactive');
-      return skillTools.handle(operation, args, callHost);
-    case 'office/open': {
-      if (office) throw Error('Office tools are already active');
-      const { createOfficeHandlers } = await loadAdapter(args.adapter);
-      const handlers = createOfficeHandlers(new Context(), loadDsh);
-      try {
-        await handlers.open(args.settings);
-        office = handlers;
-        return true;
-      } catch (error) {
-        await handlers.dispose();
-        throw error;
-      }
-    }
-    case 'office/execute':
-      if (!office) throw Error('Office tools are inactive');
-      return office.execute(args, callHost);
-    case 'workspace-dependencies/execute': {
-      const scope = new Context();
-      try {
-        const upstream = await loadDsh('dsh-tool-workspace-dependencies');
-        if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== release) {
-          throw Error('the primary runtime does not match the locked Desktop');
-        }
-        for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-executor-native']) {
-          const pkg = await loadDsh(name);
-          await scope.plugin(pkg.default ?? pkg);
-        }
-        await scope.plugin(upstream, args.config);
-        const { schemas } = scope.tools.selectExecutor().describe(scope.tools.definitions());
-        if (schemas.length !== 1 || !isDeepStrictEqual(JSON.parse(JSON.stringify(schemas[0])), args.schema)) {
-          throw Error('workspace dependency tool schema differs from the locked definition');
-        }
-        const { results, concluded, additionalContexts } = await scope.tools.execute({
-          calls: [{ type: 'tool-call', id: args.callId, name: 'load_workspace_dependencies', arguments: args.arguments }],
-          signal: new AbortController().signal,
-        });
-        if (results.length !== 1 || concluded || additionalContexts.length) throw Error('invalid workspace dependency result');
-        return results[0];
-      } finally {
-        await scope.fiber.dispose();
-      }
-    }
-    case 'shell/open': {
-      if (shell) throw Error('PowerShell tool is already active');
-      const { createShellHandlers } = await loadAdapter(args.adapter);
-      const workflow = args.workflow ? (await loadAdapter(args.workflow)).createWorkflowActivation : undefined;
-      const handlers = createShellHandlers(Context, loadDsh, name => name === 'package.json' ?
-        resolve(process.argv[1], 'package.json') : require.resolve(name), workflow);
-      try {
-        const schema = await handlers.open(args.settings);
-        shell = handlers;
-        return schema;
-      } catch (error) {
-        await handlers.dispose();
-        throw error;
-      }
-    }
-    case 'shell/execute':
-      if (!shell) throw Error('PowerShell tool is inactive');
-      return shell.execute(args, callHost);
-    case 'shell/updates':
-    case 'shell/finish':
-      if (!shell) throw Error('PowerShell tool is inactive');
-      return shell.updates(args, operation === 'shell/finish', callHost);
-    case 'shell/pulse':
-      if (!shell) throw Error('PowerShell tool is inactive');
-      return shell.pulse(args, callHost);
-    case 'shell/page':
-      if (!shell) throw Error('PowerShell tool is inactive');
-      return shell.page();
-    case 'shell/job-ui':
-      if (!shell) throw Error('PowerShell tool is inactive');
-      return shell.jobUi(args);
     case 'mcp/open': {
       if (mcp) throw Error('MCP tools are already active');
       const { createMcpHandlers } = await loadAdapter(args.adapter);
@@ -567,7 +426,7 @@ async function handle(operation, args, callHost) {
       const text = formatFetchOutput(value, DEFAULT_FETCH_MAX_OUTPUT_CHARS);
       return { content: [{ type: 'text', text }], meta: fetchMetaFromValue(value, DEFAULT_FETCH_MAX_OUTPUT_CHARS) };
     }
-    default: throw Error('unsupported executor operation');
+    default: return scoped.handle(operation, args, callHost);
   }
 }
 
@@ -584,27 +443,11 @@ function executorLane(operation) {
 await serveExecutor(handle, async () => {
   try {
     try {
-      try {
-        try {
-          try {
-            try {
-              await team?.handlers.dispose();
-            } finally {
-              await web?.dispose();
-            }
-          } finally {
-            await mcp?.dispose();
-          }
-        } finally {
-          await shell?.dispose();
-        }
-      } finally {
-        await skillTools?.dispose();
-      }
+      try { await team?.handlers.dispose(); } finally { await web?.dispose(); }
     } finally {
-      try { await office?.dispose(); } finally { await fileTools?.dispose(); }
+      await mcp?.dispose();
     }
   } finally {
-    await context.fiber.dispose();
+    try { await scoped.dispose(); } finally { await context.fiber.dispose(); }
   }
 }, executorLane);

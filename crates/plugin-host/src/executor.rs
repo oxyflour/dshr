@@ -20,6 +20,8 @@ const VERSION: u64 = 1;
 pub(crate) const MESSAGE_LIMIT: usize = 8 * 1024 * 1024;
 pub(crate) const PAYLOAD_CHUNK: usize = 512 * 1024;
 const NODE_SOURCE: &str = concat!(
+    include_str!("scoped-tools.mjs"),
+    "\n",
     include_str!("executor.mjs"),
     "\n",
     include_str!("executor-protocol.mjs"),
@@ -33,6 +35,7 @@ pub(crate) type Callback<'a> = dyn FnMut(&str, Value) -> io::Result<Value> + Sen
 pub struct ToolWorker {
     installation: PathBuf,
     desktop: Option<PathBuf>,
+    shared_home: Option<PathBuf>,
     timeout: Duration,
     title_key_env: Option<String>,
     managed_title_key: Option<String>,
@@ -44,6 +47,7 @@ impl ToolWorker {
         Self {
             installation: installation.into(),
             desktop: None,
+            shared_home: None,
             timeout,
             title_key_env: None,
             managed_title_key: None,
@@ -56,6 +60,15 @@ impl ToolWorker {
         Ok(Self {
             desktop: Some(executable.into()),
             ..Self::new(&installation, timeout)
+        })
+    }
+
+    /// One isolated tool scope on the application's shared Cordis runtime.
+    /// The home here is the official profile home, not the session store.
+    pub fn for_desktop_scope(executable: &Path, home: &Path, timeout: Duration) -> io::Result<Self> {
+        Ok(Self {
+            shared_home: Some(home.to_owned()),
+            ..Self::for_desktop(executable, timeout)?
         })
     }
 
@@ -106,6 +119,9 @@ impl ToolWorker {
         dependencies: &[&str],
     ) -> io::Result<Arc<Executor>> {
         let mut current = self.current.lock().await;
+        if self.shared_home.is_some() && !dependencies.is_empty() {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         if let Some(executor) = current.as_ref()
             && executor.is_alive().await
         {
@@ -119,6 +135,16 @@ impl ToolWorker {
                 return Err(error);
             }
             return Ok(executor.clone());
+        }
+        if let (Some(executable), Some(home)) = (&self.desktop, &self.shared_home) {
+            let scope = scope::Scope::open(executable, home).await?;
+            let executor = Arc::new(Executor {
+                pid: scope.pid()?,
+                connection: Connection::Scope(scope),
+                timeout: self.timeout,
+            });
+            *current = Some(executor.clone());
+            return Ok(executor);
         }
         let hello = if dependencies.is_empty() {
             Value::Null
@@ -160,7 +186,11 @@ pub(crate) struct Executor {
     pid: u32,
 }
 
+#[path = "executor-scope.rs"]
+mod scope;
+
 enum Connection {
+    Scope(scope::Scope),
     Serial(Mutex<Option<Link>>),
     Multiplexed(mux::Transport),
 }
@@ -350,6 +380,7 @@ impl Executor {
 
     pub(crate) async fn is_alive(&self) -> bool {
         let link = match &self.connection {
+            Connection::Scope(scope) => return scope.is_alive(),
             Connection::Serial(link) => link,
             Connection::Multiplexed(transport) => return transport.is_alive(),
         };
@@ -458,6 +489,7 @@ impl Executor {
     ) -> io::Result<Value> {
         let request = async {
             let serial = match &self.connection {
+                Connection::Scope(scope) => return scope.request(operation, args, callback, encoding).await,
                 Connection::Serial(serial) => serial,
                 Connection::Multiplexed(transport) => {
                     return transport.request(operation, args, callback, encoding).await;
@@ -493,6 +525,7 @@ impl Executor {
 
     pub(crate) async fn stop(&self) {
         let serial = match &self.connection {
+            Connection::Scope(scope) => return scope.close().await,
             Connection::Serial(serial) => serial,
             Connection::Multiplexed(transport) => return transport.stop().await,
         };

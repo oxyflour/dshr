@@ -56,3 +56,12 @@ request_presented_file 和 run_file_request 只访问 Core 已选中的文件或
 installed_native_file_registration_changes 单独运行 1 项通过。Windows Job 复跑退出码 0，依次创建测试程序 28412、conhost 36476、Node 模式的 DeepSeek Harness.exe 25412，按相反顺序退出。测试保持一份共享引用覆盖连续修改，未测独立点击的进程重启次数。两项上游行为对照另行运行，均会启动独立官方测试 Host。
 
 技能目录、输入命令、动态回合、侧栏、全局页面及 Cordis 仍有旧入口。按原审计约余 9 个工作单元，文件卡片只覆盖其中一部分。
+
+### 2026-12-12 桌面工具共享执行
+
+从原执行器提取 scoped-tools.mjs，CLI 与 Desktop 复用同一份处理逻辑。技能、工作区变更、依赖安装、Office 和 Shell 的调用方改为向同一个 DesktopShared 申请独立作用域。部分原包在私有 Cordis Context 注册同名服务，隔离文件访问回调、工具集合、任务所有者和分页状态。每个作用域串行执行，跨作用域可并行。取消时废弃该作用域，其他作用域继续工作。Rust 持有会话和回执。文件工具的 CLI 实现一并提取，未改全部桌面文件工具的路由。
+
+- installed_shared_desktop_services 复用同一进程，验证一个作用域超时退出后另一个仍能收齐大段多字节响应和执行后续请求。Windows Job 记录测试程序 40356、conhost 41200、共享 Node 22716。文件关联查询另有 powershell 15516、conhost 39020、csc 15744、cvtres 41540，全部退出。
+- 中间构建曾将普通发送的两个 Node 增至三个。临时调用追踪定位到 Web 和 Team、Shell、技能三组。改为 Shell 和技能共用运行时，删除追踪。最终 installed_core_controls_restore_without_host 使用本地脚本回合，Job 依次创建测试程序 33220、conhost 41300、Node 36600 和 27372，四者均退出。未计入真实联网模型。
+- 持久终端后连续跑空闲唤醒两次出现 Aborted，单跑唤醒正常。Job 观察到持久终端测试结束后仍有 Node 存活超过 60 秒，已核对并清理本次测试残留。桌面共享进程现于 IPC 输入关闭、请求和 Cordis 清理完成后显式退出。重跑 installed_minimal_preset_persists_powershell_between_turns，Job 在约 15.17 秒归零，共享进程 40816 在约 15.01 秒退出。此对照包含官方测试进程、Git、终端和 ACL 工具，不代表普通启动。
+- Web 的请求审计仍改写全局 fetch，Team 与 PTC 仍使用上游 agents 和 sessions。它们的共享执行器尚待接入 Core 服务。旧 Host 删除仍依赖动态目录、输入、侧栏、全局页面、第三方装配和恢复。约余 8 至 9 个工作单元，RT-04 另计。

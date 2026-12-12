@@ -143,10 +143,11 @@ impl DesktopOfficeWorkers {
             }
             if slot.is_none() {
                 let settings = json!({ "kit":kit, "schemas":schemas });
+                let profile = config.home.join("official-desktop");
                 let original = tokio::select! {
                     biased;
                     () = cancel.cancelled() => return Err(io::ErrorKind::Interrupted.into()),
-                    opened = OriginalOffice::open(&config.executable, settings) => opened?,
+                    opened = OriginalOffice::open(&config.executable, &profile, settings) => opened?,
                 };
                 *slot = Some(OfficeProcess {
                     executable: config.executable.clone(),

@@ -10,8 +10,46 @@ async function replyInChunks(value, callHost, signal) {
   return true;
 }
 
+const toolScopes = new Map();
+async function closeToolScope(token) {
+  const owner = toolScopes.get(token);
+  if (!owner) return;
+  toolScopes.delete(token);
+  await owner.tail;
+  await owner.tools.dispose();
+}
+
+function scopedRequest({ token, method, input, next }, signal, callHost) {
+  const owner = toolScopes.get(token);
+  if (!owner) throw Error('Expired tool scope');
+  const task = owner.tail.then(async () => {
+    signal.throwIfAborted();
+    const invoke = (op, args) => owner.tools.handle(op, args, callHost);
+    let result = await invoke(method, input);
+    if (!next) return result;
+    const parts = [];
+    for (;;) {
+      signal.throwIfAborted();
+      if (typeof result?.part !== 'string' || typeof result.more !== 'boolean') throw Error('Invalid tool page');
+      parts.push(result.part);
+      if (!result.more) return replyInChunks(JSON.parse(parts.join('')), callHost, signal);
+      result = await invoke(next, null);
+    }
+  });
+  owner.tail = task.catch(() => {});
+  return task;
+}
+
 await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'hello') return { dsh, cordis };
+  if (operation === 'scope/open') {
+    if (toolScopes.has(args.token)) throw Error('Duplicate tool owner');
+    const tools = createScopedTools(name => import(locked(name)), dsh);
+    toolScopes.set(args.token, { tools, tail: Promise.resolve() });
+    return true;
+  }
+  if (operation === 'scope/request') return scopedRequest(args, signal, callHost);
+  if (operation === 'scope/close') return closeToolScope(args.token);
   if (operation === 'profile/inspect') return inspectProfile(args.grants);
   if (operation === 'profile/acquire') return changeGraph(() => acquireProfile(args, signal));
   if (operation === 'profile/release') return changeGraph(() => releaseProfile(args.token));
@@ -52,7 +90,13 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'session/export') return exportSession(args, callHost, signal);
   throw Error('Unknown desktop Cordis operation');
 }, async () => {
+  await Promise.allSettled([...toolScopes.keys()].map(closeToolScope));
   for (const search of searches.values()) search.dispose();
   searches.clear();
   await root.fiber.dispose();
 });
+
+// EOF means Rust has released the last owner. All callbacks and Cordis
+// disposers above have settled. Native PTY handles can otherwise keep the
+// event loop alive and block admission of the next desktop profile.
+process.exit(process.exitCode ?? 0);

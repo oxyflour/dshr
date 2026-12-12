@@ -1,0 +1,155 @@
+import { dirname, join as joinToolPath } from 'node:path';
+import { isDeepStrictEqual as sameSchema } from 'node:util';
+
+// Only Rust-compiled adapter sources enter this factory. Each owner has
+// independent mutable handlers and paged results, without a session registry.
+const loadAdapter = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+function createScopedTools(loadDsh, release) {
+  let fileTools, skillTools, office, workspaceChanges, shell;
+  async function handle(operation, args, callHost) {
+    switch (operation) {
+      case 'workspace-changes/start': {
+        if (workspaceChanges) throw Error('Workspace recording is already active');
+        const { openWorkspaceChanges } = await loadAdapter(args.adapter);
+        const scope = new Context();
+        try {
+          workspaceChanges = await openWorkspaceChanges(scope, loadDsh, args.settings);
+        } catch (error) {
+          await scope.fiber.dispose();
+          throw error;
+        }
+        return null;
+      }
+      case 'workspace-changes/capture': {
+        if (!workspaceChanges) throw Error('Workspace recording is inactive');
+        await workspaceChanges.capture(args.path);
+        return null;
+      }
+      case 'workspace-changes/finish': {
+        if (!workspaceChanges) throw Error('Workspace recording is inactive');
+        const recorder = workspaceChanges;
+        workspaceChanges = undefined;
+        return recorder.finish(args);
+      }
+      case 'workspace-changes/close': {
+        const recorder = workspaceChanges;
+        workspaceChanges = undefined;
+        await recorder?.dispose();
+        return null;
+      }
+      case 'shell/open': {
+        if (shell) throw Error('PowerShell tool is already active');
+        const { createShellHandlers } = await loadAdapter(args.adapter);
+        const workflow = args.workflow ? (await loadAdapter(args.workflow)).createWorkflowActivation : undefined;
+        const handlers = createShellHandlers(Context, loadDsh, name => name === 'package.json' ?
+          resolve(process.argv[1], 'package.json') : require.resolve(name), workflow);
+        try {
+          const schema = await handlers.open(args.settings);
+          shell = handlers;
+          return schema;
+        } catch (error) {
+          await handlers.dispose();
+          throw error;
+        }
+      }
+      case 'shell/execute':
+        if (!shell) throw Error('PowerShell tool is inactive');
+        return shell.execute(args, callHost);
+      case 'shell/updates':
+      case 'shell/finish':
+        if (!shell) throw Error('PowerShell tool is inactive');
+        return shell.updates(args, operation === 'shell/finish', callHost);
+      case 'shell/pulse':
+        if (!shell) throw Error('PowerShell tool is inactive');
+        return shell.pulse(args, callHost);
+      case 'shell/page':
+        if (!shell) throw Error('PowerShell tool is inactive');
+        return shell.page();
+      case 'shell/job-ui':
+        if (!shell) throw Error('PowerShell tool is inactive');
+        return shell.jobUi(args);
+      case 'fs/activate': {
+        if (!fileTools) {
+          const { createFileToolHandlers } = await loadAdapter(args.adapter);
+          fileTools = createFileToolHandlers(new Context(), loadDsh);
+        }
+        return fileTools.handle(operation, args.settings, callHost);
+      }
+      case 'fs/execute':
+      case 'fs/part':
+        if (!fileTools) throw Error('filesystem tools are inactive');
+        return fileTools.handle(operation, args, callHost);
+      case 'skills/open': {
+        if (skillTools) throw Error('skill tools are already active');
+        const { createSkillHandlers } = await loadAdapter(args.adapter);
+        const packagedPreset = args.settings.packagedPreset === true
+          ? joinToolPath(dirname(require.resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills') : undefined;
+        const handlers = createSkillHandlers(new Context(), loadDsh, args.measureStartup, packagedPreset);
+        try {
+          const schema = await handlers.handle(operation, args.settings, callHost);
+          skillTools = handlers;
+          return schema;
+        } catch (error) {
+          await handlers.dispose();
+          throw error;
+        }
+      }
+      case 'skills/list':
+      case 'skills/compose':
+      case 'skills/execute':
+      case 'response-next':
+        if (!skillTools) throw Error('skill tools are inactive');
+        return skillTools.handle(operation, args, callHost);
+      case 'office/open': {
+        if (office) throw Error('Office tools are already active');
+        const { createOfficeHandlers } = await loadAdapter(args.adapter);
+        const handlers = createOfficeHandlers(new Context(), loadDsh);
+        try {
+          await handlers.open(args.settings);
+          office = handlers;
+          return true;
+        } catch (error) {
+          await handlers.dispose();
+          throw error;
+        }
+      }
+      case 'office/execute':
+        if (!office) throw Error('Office tools are inactive');
+        return office.execute(args, callHost);
+      case 'workspace-dependencies/execute': {
+        const scope = new Context();
+        try {
+          const upstream = await loadDsh('dsh-tool-workspace-dependencies');
+          if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== release) {
+            throw Error('the primary runtime does not match the locked Desktop');
+          }
+          for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-executor-native']) {
+            const pkg = await loadDsh(name);
+            await scope.plugin(pkg.default ?? pkg);
+          }
+          await scope.plugin(upstream, args.config);
+          const { schemas } = scope.tools.selectExecutor().describe(scope.tools.definitions());
+          if (schemas.length !== 1 || !sameSchema(JSON.parse(JSON.stringify(schemas[0])), args.schema)) {
+            throw Error('workspace dependency tool schema differs from the locked definition');
+          }
+          const { results, concluded, additionalContexts } = await scope.tools.execute({
+            calls: [{ type: 'tool-call', id: args.callId, name: 'load_workspace_dependencies', arguments: args.arguments }],
+            signal: new AbortController().signal,
+          });
+          if (results.length !== 1 || concluded || additionalContexts.length) throw Error('invalid workspace dependency result');
+          return results[0];
+        } finally {
+          await scope.fiber.dispose();
+        }
+      }
+      default: throw Error('unsupported scoped tool operation');
+    }
+  }
+  async function dispose() {
+    const settled = await Promise.allSettled([shell, workspaceChanges, skillTools, office, fileTools]
+      .map(async handler => handler?.dispose()));
+    const failure = settled.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+  }
+  return { handle, dispose };
+}

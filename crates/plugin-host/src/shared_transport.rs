@@ -112,7 +112,10 @@ pub(crate) struct SharedTransport {
 }
 
 impl SharedTransport {
-    #[cfg(test)]
+    pub(crate) fn is_alive(&self) -> bool {
+        self.routing.inner.lock().unwrap().failure.is_none()
+    }
+
     pub(crate) fn pid(&self) -> Option<u32> {
         self.child.id()
     }

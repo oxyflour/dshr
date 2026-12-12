@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline';
 const [installation, executable] = process.argv.slice(2);
 assert.ok(installation && executable, 'pass the locked DSH installation and release dshr.exe');
 const install = resolve(installation);
-const executorSource = (await Promise.all(['executor.mjs', 'files.mjs', 'executor-protocol.mjs'].map(name =>
+const executorSource = (await Promise.all(['scoped-tools.mjs', 'executor.mjs', 'executor-protocol.mjs'].map(name =>
   readFile(new URL('../../crates/plugin-host/src/' + name, import.meta.url), 'utf8')))).join('\n');
 const dependencies = ['sessions', 'sessionProjections', 'agents'];
 const prompt = 'Local fallback from upstream title service';

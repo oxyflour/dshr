@@ -5,9 +5,10 @@ import { resolve } from 'node:path';
 
 const [installation, output] = process.argv.slice(2);
 assert.ok(installation && output, 'pass the locked DSH installation and the output file');
-const source = ['executor.mjs', 'files.mjs', 'executor-protocol.mjs']
+const source = ['scoped-tools.mjs', 'executor.mjs', 'executor-protocol.mjs']
   .map(name => readFileSync(new URL('../../crates/plugin-host/src/' + name, import.meta.url), 'utf8'))
   .join('\n');
+const adapter = readFileSync(new URL('../../crates/plugin-host/src/files.mjs', import.meta.url), 'utf8');
 const mounts = [
   { id: 'system-prompt', config: { personaPrefix: '' } },
   ...['tools', 'tool-executor-native', 'timeout-policy'].map(id => ({ id, config: null })),
@@ -19,7 +20,7 @@ function activate(sampleOverCapGlobResults) {
     search: { sampleOverCapGlobResults, globMaxResults: 3456, grepMaxMatches: 4567 },
     file: { read: true, write: true, edit: true, readImage: false, applyPatch: false, readLimit: 5678 },
   };
-  const request = JSON.stringify({ protocol: 1, id: 1, operation: 'fs/activate', args }) + '\n';
+  const request = JSON.stringify({ protocol: 1, id: 1, operation: 'fs/activate', args: { adapter, settings: args } }) + '\n';
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', source, '--', resolve(installation)],
     { encoding: 'utf8', input: request, timeout: 15000 });
   assert.ifError(child.error);
