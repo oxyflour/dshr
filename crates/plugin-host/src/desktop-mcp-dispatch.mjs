@@ -55,7 +55,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
       await ctx.parallel('workspace/session-stop', { sessionId: session });
       return true;
     }
-    const inSelectedSession = selectedSession === undefined || selectedSession === (request.rootSession ?? session);
+    const inSelectedSession = request.onlySchedule !== true && (selectedSession === undefined || selectedSession === (request.rootSession ?? session));
     const scheduleEnabled = request.includeSchedule === true;
     const allowName = name => (inSelectedSession && isMcpTool(name)) || (scheduleEnabled && scheduleTools.has(name));
     if (!inSelectedSession && !scheduleEnabled) return null;

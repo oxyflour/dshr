@@ -4183,7 +4183,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 ),
             )
         };
-        let run = |host: Option<McpChannel>, expected| -> io::Result<()> {
+        let run = |host: Option<McpChannel>, expected, local_manager: Option<dshr_agent_core::DesktopMcp>| -> io::Result<()> {
             assert_eq!(
                 run_interactive_turn_with_preset(
                     InteractiveTurn {
@@ -4203,6 +4203,11 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                         allowed_tools: Default::default(),
                     },
                     |recorded, locked| {
+                        if let Some(manager) = local_manager.clone() {
+                            let mut preset = children.resolve_preset(home, &workspace, id, recorded, locked)?;
+                            preset.mcp = Some(manager);
+                            return Ok(preset);
+                        }
                         let preset = children.resolve_root_preset(
                             home,
                             &workspace,
@@ -4273,9 +4278,28 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 .to_string()
                 .contains("Use the fixture tool for addition.")
         );
-        run(Some(channel), true)?;
+        run(Some(channel), true, None)?;
         settings.close()?;
-        run(None, true)?;
+        run(None, true, None)?;
+        // Copy only the product profile. FixtureHost writes a separate test-only global overlay.
+        let local = tempfile::tempdir()?;
+        let profile = local.path().join("official-desktop/profiles/desktop");
+        fs::create_dir_all(&profile)?;
+        for file in ["cordis.yml", "cordis.patch.yml", "package.json"] {
+            fs::copy(home.join("official-desktop/profiles/desktop").join(file), profile.join(file))?;
+        }
+        fs::copy(&projection, local.path().join(crate::delegation_preferences::FILE))?;
+        let resolved = crate::stock_turn::profile(local.path(), Some("standard")).expect("manager-only profile");
+        assert!(resolved.mcp_patch.is_some());
+        let (send, requests) = async_channel::unbounded();
+        let source = crate::stock_turn::ToolSource(send);
+        let manager = crate::mcp::stock(local.path(), resolved, source, Some("standard"), &workspace, id, &cancel)?;
+        assert!(manager.is_some());
+        assert!(requests.is_empty());
+        run(None, true, manager.clone())?;
+        fs::write(profile.join("cordis.patch.yml"), "- id: mcp-manager\n  disabled: true\n")?;
+        run(None, true, manager)?;
+        assert!(requests.is_empty());
         let settings = FixtureHost::start_page(home, None, PluginsPage::Settings)?;
         let channel = settings.host.mcp_channel();
         let before = channel.request(
@@ -4299,18 +4323,18 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             stale.is_err(),
             "a disabled registration admitted a stale call"
         );
-        run(Some(channel), false)?;
+        run(Some(channel), false, None)?;
         settings.close()?;
-        run(None, false)?;
+        run(None, false, None)?;
         let log = store.committed_log(&workspace, id)?;
         let outcomes = log
             .events()
             .iter()
             .filter(|event| event["type"] == "tool/result")
             .collect::<Vec<_>>();
-        assert_eq!(outcomes.len(), 8, "{outcomes:?}");
+        assert_eq!(outcomes.len(), 12, "{outcomes:?}");
         assert!(
-            outcomes[..4].chunks_exact(2).all(|turn| {
+            outcomes[..6].chunks_exact(2).all(|turn| {
                 turn[0]["data"]["message"]["content"]
                     .to_string()
                     .contains("Fixture sum: 42")
@@ -4321,7 +4345,11 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             "{outcomes:?}"
         );
         assert!(
-            outcomes[4..]
+            outcomes[6..8].iter().all(|event| event.to_string().contains("MCP 配置已变化")),
+            "{outcomes:?}"
+        );
+        assert!(
+            outcomes[8..]
                 .iter()
                 .all(|event| event["data"]["error"]["code"] == "TOOL_NOT_FOUND"),
             "{outcomes:?}"

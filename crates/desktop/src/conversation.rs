@@ -1655,12 +1655,12 @@ impl Conversation {
                 let resolve = |recorded: Option<&str>, locked: bool| {
                     let (home, workspace, id) = &preset_scope;
                     if stock_candidate && let Some(source) = &tool_source
-                        && crate::stock_turn::eligible(home, recorded)
+                        && let Some(profile) = crate::stock_turn::profile(home, recorded)
                     {
                         let runtime = crate::delegation_preferences::stock_turn(home, recorded, locked)?;
                         let mut resolved = children.bind_runtime(workspace, id, runtime);
                         resolved.mcp = crate::mcp::stock(
-                            source.clone(), recorded.or(resolved.default_preset.as_deref()),
+                            home, profile, source.clone(), recorded.or(resolved.default_preset.as_deref()),
                             workspace, id, &worker_cancel,
                         )?;
                         return Ok(resolved);

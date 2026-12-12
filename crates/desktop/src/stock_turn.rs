@@ -60,7 +60,12 @@ fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
     Ok(true)
 }
 
-fn pristine(home: &Path) -> io::Result<bool> {
+#[derive(Clone, Debug)]
+pub(super) struct Profile {
+    pub(super) mcp_patch: Option<String>,
+}
+
+fn resolve(home: &Path) -> io::Result<Option<Profile>> {
     let desktop = home.join("official-desktop");
     let profile = desktop.join("profiles/desktop");
     if !only(
@@ -87,12 +92,30 @@ fn pristine(home: &Path) -> io::Result<bool> {
             ],
         )?
     {
-        return Ok(false);
+        return Ok(None);
     }
-    let stock: Value = serde_json::from_str(CATALOG)?;
+    let mut stock: Value = serde_json::from_str(CATALOG)?;
+    let patch = profile.join("cordis.patch.yml");
+    let mut mcp_patch = None;
+    match fs::read(&patch) {
+        Ok(bytes) => {
+            let digest = format!("{:x}", Sha256::digest(&bytes));
+            if stock["profile"][1] != digest {
+                let Some(enabled) =
+                    dshr_plugin_host::profile::desktop_mcp_only_patch(&patch, &bytes)?
+                else {
+                    return Ok(None);
+                };
+                stock["profile"][1] = json!(digest);
+                stock["mcpAvailable"] = json!(enabled);
+                mcp_patch = enabled.then_some(digest);
+            }
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
     for (file, hash) in [
         ("package.json", &stock["profile"][0]),
-        ("cordis.patch.yml", &stock["profile"][1]),
         (
             "cordis.yml",
             &json!("c300dcf2ebc5f02062d6591268d29d3db6fe45e0cb138f5467276fe2ba06076e"),
@@ -102,7 +125,7 @@ fn pristine(home: &Path) -> io::Result<bool> {
             Ok(bytes) if format!("{:x}", Sha256::digest(&bytes)) == *hash => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             _ => {
-                return Ok(false);
+                return Ok(None);
             }
         }
     }
@@ -111,7 +134,7 @@ fn pristine(home: &Path) -> io::Result<bool> {
         Ok(bytes) if serde_json::from_slice::<Value>(&bytes)? == stock => {}
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         _ => {
-            return Ok(false);
+            return Ok(None);
         }
     }
     let exe = desktop_installation()?;
@@ -120,14 +143,20 @@ fn pristine(home: &Path) -> io::Result<bool> {
         .ok_or(io::ErrorKind::NotFound)?
         .join("resources/app.asar");
     crate::react_archive::Archive::open(&archive)?;
-    Ok(true)
+    Ok(Some(Profile { mcp_patch }))
 }
 
-pub(super) fn eligible(home: &Path, preset: Option<&str>) -> bool {
+pub(super) fn profile(home: &Path, preset: Option<&str>) -> Option<Profile> {
     matches!(
         preset,
         None | Some("minimal" | "standard" | "ptc" | "cordis")
-    ) && pristine(home).unwrap_or(false)
+    )
+    .then(|| resolve(home).ok().flatten())
+    .flatten()
+}
+
+pub(super) fn eligible(home: &Path, preset: Option<&str>) -> bool {
+    profile(home, preset).is_some()
 }
 
 fn catalog(preset: Option<&str>) -> io::Result<Value> {
@@ -222,7 +251,7 @@ impl ToolSource {
         // tool and compare its full schema and instructions before dispatch.
         let channel = self.connect(cancel)?;
         let current = channel.request(
-            json!({"operation":"catalog","includeSchedule":true,"preset":preset,
+            json!({"operation":"catalog","includeSchedule":true,"onlySchedule":true,"preset":preset,
             "session":request["rootSession"],"workspace":request["workspace"]}),
             Some(Duration::from_secs(30)),
             cancel,

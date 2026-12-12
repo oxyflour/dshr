@@ -17,8 +17,37 @@ struct Request {
 
 enum Backend {
     Shared(McpChannel),
-    Schedule(crate::stock_turn::ToolSource),
+    Schedule {
+        source: crate::stock_turn::ToolSource,
+        manager: Option<Manager>,
+    },
     Plugin(tokio::sync::mpsc::UnboundedSender<Request>),
+}
+
+struct Manager {
+    home: std::path::PathBuf,
+    revision: String,
+    backend: Box<Backend>,
+}
+
+impl Manager {
+    fn request(
+        &self,
+        mut args: Value,
+        timeout: Option<Duration>,
+        signal: &Cancellation,
+    ) -> io::Result<Value> {
+        signal.check()?;
+        if crate::stock_turn::profile(&self.home, args["preset"].as_str())
+            .and_then(|profile| profile.mcp_patch)
+            .as_ref()
+            != Some(&self.revision)
+        {
+            return Err(io::Error::other("MCP 配置已变化，请重新发起回合。"));
+        }
+        args["includeSchedule"] = json!(false);
+        self.backend.request(args, timeout, signal)
+    }
 }
 
 impl Backend {
@@ -73,7 +102,7 @@ impl Backend {
     }
 
     fn includes_schedule(&self) -> bool {
-        matches!(self, Self::Schedule(..))
+        matches!(self, Self::Schedule { .. })
             || matches!(self,Self::Shared(channel) if channel.includes_schedule())
     }
 
@@ -83,7 +112,30 @@ impl Backend {
         timeout: Option<Duration>,
         signal: &Cancellation,
     ) -> io::Result<Value> {
-        if let Self::Schedule(source) = self {
+        if let Self::Schedule { source, manager } = self {
+            let Some(manager) = manager else {
+                return source.schedule(args, signal);
+            };
+            if args["operation"] == "catalog" {
+                let mut catalog = source.schedule(args.clone(), signal)?;
+                let mut live = manager.request(args, timeout, signal)?;
+                for field in ["definitions", "instructions"] {
+                    let rows = live[field]
+                        .as_array_mut()
+                        .ok_or(io::ErrorKind::InvalidData)?;
+                    catalog[field]
+                        .as_array_mut()
+                        .ok_or(io::ErrorKind::InvalidData)?
+                        .append(rows);
+                }
+                return Ok(catalog);
+            }
+            if args["name"]
+                .as_str()
+                .is_some_and(dshr_plugin_host::is_mcp_tool)
+            {
+                return manager.request(args, timeout, signal);
+            }
             return source.schedule(args, signal);
         }
         if let Self::Shared(channel) = self {
@@ -157,14 +209,26 @@ pub(super) fn desktop_mcp(
 }
 
 pub(super) fn stock(
+    home: &Path,
+    profile: crate::stock_turn::Profile,
     source: crate::stock_turn::ToolSource,
     preset: Option<&str>,
     workspace: &Path,
     id: &str,
     cancellation: &Cancellation,
 ) -> io::Result<Option<DesktopMcp>> {
+    let manager = profile
+        .mcp_patch
+        .map(|revision| -> io::Result<_> {
+            Ok(Manager {
+                home: home.to_owned(),
+                revision,
+                backend: Box::new(Backend::open(home, id)?),
+            })
+        })
+        .transpose()?;
     bind(
-        Backend::Schedule(source),
+        Backend::Schedule { source, manager },
         preset,
         workspace,
         id,

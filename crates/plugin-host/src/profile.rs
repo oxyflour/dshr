@@ -171,6 +171,36 @@ pub fn deepseek_api_key_env(adapter: &Value) -> io::Result<&str> {
     ))
 }
 
+/// Only accept the manager's literal server map. Any other profile edit
+/// requires resolving plugin activation and dependencies again.
+pub fn desktop_mcp_only_patch(path: &Path, bytes: &[u8]) -> io::Result<Option<bool>> {
+    let text = std::str::from_utf8(bytes).map_err(io::Error::other)?;
+    let patches = yaml::parse(path, text)?;
+    let [(patch, _)] = patches.as_slice() else { return Ok(None) };
+    let Some(servers) = patch["config"]["servers"].as_object() else { return Ok(None) };
+    if patch != &serde_json::json!({
+        "id":"mcp-manager", "name":"@deepseek-ai/dsh-mcp-manager",
+        "config":{"servers":servers}
+    }) || crate::tools::contains_expression(patch) {
+        return Ok(None);
+    }
+    Ok(Some(servers.values().any(|server| server["enabled"] != false)))
+}
+
+#[test]
+fn manager_only_patch_excludes_activation_and_other_plugins() -> io::Result<()> {
+    let path = Path::new("cordis.patch.yml");
+    let entry = "- id: mcp-manager\n  name: '@deepseek-ai/dsh-mcp-manager'\n  config:\n    servers:\n      local: {enabled: false}\n";
+    let parse = |text: &str| desktop_mcp_only_patch(path, text.as_bytes());
+    assert_eq!(parse(entry)?, Some(false));
+    assert_eq!(parse(&entry.replace("false", "true"))?, Some(true));
+    for suffix in ["  disabled: true\n", "- id: tool-schedule\n  disabled: true\n"] {
+        assert_eq!(parse(&format!("{entry}{suffix}"))?, None);
+    }
+    assert_eq!(parse(&entry.replace("false", "!!js process.platform"))?, None);
+    Ok(())
+}
+
 /// Apply the editable profile layer to the named built-ins with empty upstream configuration.
 pub fn local_builtin_overrides(path: &Path, builtins: &[(&str, &str)]) -> io::Result<Vec<Value>> {
     let entries: Vec<_> = builtins

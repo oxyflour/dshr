@@ -60,6 +60,8 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
         home.join("official-desktop/.credentials.yaml"),
         "version: 1\nrefs:\n  DEEPSEEK_API_KEY: test-only\n",
     )?;
+    // Keep the TempDir alive until GPUI drops the retained shell sessions.
+    let script = root.path().join("reply.json");
     let (done, outcome) = std::sync::mpsc::channel();
     gpui::Application::new()
         .with_assets(rok_ui::prelude::Assets)
@@ -167,7 +169,6 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                             assert_eq!(count()?, 1);
                         }
                     }
-                    let script = root.path().join("reply.json");
                     fs::write(&script, br#"[{"text":["Restored history."]}]"#)?;
                     run_interactive_turn(
                         InteractiveTurn {
