@@ -366,25 +366,10 @@ impl Conversation {
         let source = crate::stock_turn::ToolSource(send);
         cx.spawn(async move |view, cx| {
             while let Ok(request) = requests.recv().await {
-                let schedule = request.schedule;
-                request.resolve(|| view.update(cx, |this, cx| {
-                    if schedule { this.schedule_service(cx) } else { this.turn_tool_host(cx) }
-                }).ok().flatten());
+                request.resolve(|| view.update(cx, |this, cx| this.schedule_service(cx)).ok().flatten());
             }
         }).detach();
         source
-    }
-
-    pub(super) fn turn_tool_host(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> Option<crate::compatibility_host::McpChannel> {
-        if !self.ensure_desktop_host(cx) {
-            return None;
-        }
-        self.desktop_host
-            .as_ref()
-            .map(|host| host.mcp_channel().with_schedule())
     }
 
     pub(super) fn schedule_archive_host(

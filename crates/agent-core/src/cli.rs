@@ -1256,6 +1256,9 @@ fn run_interactive(
             let locked = agent_preset_locked(root.header(), root.events());
             let resolve = preset.expect("desktop child preset resolver");
             let mut resolved = resolve(recorded, locked)?;
+            if let Some(allowed) = &resolved.allowed_tools {
+                options.allow.retain(|name| allowed.contains(name));
+            }
             if resolved.ptc.is_some()
                 && descriptor["toolFilter"]["allow"]
                     .as_array()

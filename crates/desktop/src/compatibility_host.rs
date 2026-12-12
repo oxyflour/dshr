@@ -2755,13 +2755,13 @@ mod tests {
         }
         let (send, receive) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
-        let standard = source.schedule(json!({"operation":"catalog","preset":"standard"}), &cancel)?;
+        let standard = source.schedule(crate::delegation_preferences::ScheduleSchema::Bundled, json!({"operation":"catalog","preset":"standard"}), &cancel)?;
         assert_eq!(standard["definitions"].as_array().unwrap().len(), 4);
         assert!(receive.is_empty(), "reading schemas must not request a Host");
         let bridge = thread::spawn(move || {
             receive.recv_blocking().unwrap().resolve(|| Some(host));
         });
-        let refusal = source.schedule(json!({
+        let refusal = source.schedule(crate::delegation_preferences::ScheduleSchema::Bundled, json!({
             "operation": "execute", "includeSchedule": true, "preset": "standard",
             "session": "child-schedule", "rootSession": "parent-schedule", "parentSession": "parent-schedule",
             "delegationDepth": 1, "workspace": workspace, "name": "schedule_list", "arguments": "{}",
@@ -4312,11 +4312,12 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         run(Some(channel), true, None)?;
         settings.close()?;
         run(None, true, None)?;
-        let resolved = crate::stock_turn::profile(home, Some("standard")).expect("manager-only profile");
-        assert!(resolved.mcp_patch.is_some());
+        let resolved = crate::delegation_preferences::TurnCatalog::read(home, Some("standard"), true, &cancel)?;
+        assert!(resolved.services.manager && resolved.services.schedule.is_some());
         let (send, requests) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
-        let manager = crate::mcp::stock(home, resolved, source, Some("standard"), &workspace, id, &cancel)?;
+        let manager = crate::mcp::turn(home, resolved.services, None, Some(source), Some("standard"), &workspace, id, &cancel)?;
+        drop(resolved.lease);
         assert!(manager.is_some());
         assert!(requests.is_empty());
         run(None, true, manager.clone())?;

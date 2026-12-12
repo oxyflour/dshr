@@ -43,12 +43,7 @@ fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
     Ok(true)
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct Profile {
-    pub(super) mcp_patch: Option<String>,
-}
-
-fn resolve(home: &Path) -> io::Result<Option<Profile>> {
+fn resolve(home: &Path) -> io::Result<Option<()>> {
     let desktop = home.join("official-desktop");
     let profile = desktop.join("profiles/desktop");
     if !only(
@@ -79,7 +74,6 @@ fn resolve(home: &Path) -> io::Result<Option<Profile>> {
     }
     let mut stock: Value = serde_json::from_str(CATALOG)?;
     let patch = profile.join("cordis.patch.yml");
-    let mut mcp_patch = None;
     match fs::read(&patch) {
         Ok(bytes) => {
             let digest = format!("{:x}", Sha256::digest(&bytes));
@@ -91,7 +85,6 @@ fn resolve(home: &Path) -> io::Result<Option<Profile>> {
                 };
                 stock["profile"][1] = json!(digest);
                 stock["mcpAvailable"] = json!(enabled);
-                mcp_patch = enabled.then_some(digest);
             }
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
@@ -126,10 +119,10 @@ fn resolve(home: &Path) -> io::Result<Option<Profile>> {
         .ok_or(io::ErrorKind::NotFound)?
         .join("resources/app.asar");
     crate::react_archive::Archive::open(&archive)?;
-    Ok(Some(Profile { mcp_patch }))
+    Ok(Some(()))
 }
 
-pub(super) fn profile(home: &Path, preset: Option<&str>) -> Option<Profile> {
+fn profile(home: &Path, preset: Option<&str>) -> Option<()> {
     matches!(
         preset,
         None | Some("minimal" | "standard" | "ptc" | "cordis")
@@ -142,6 +135,7 @@ pub(super) fn eligible(home: &Path, preset: Option<&str>) -> bool {
     profile(home, preset).is_some()
 }
 
+#[cfg(test)]
 fn catalog(preset: Option<&str>) -> io::Result<Value> {
     if preset == Some("minimal") {
         return Ok(json!({"definitions":[],"instructions":[]}));
@@ -152,7 +146,12 @@ fn catalog(preset: Option<&str>) -> io::Result<Value> {
     Ok(serde_json::from_str(SCHEDULE)?)
 }
 
+#[cfg(test)]
 pub(super) fn verify_schedule(actual: &Value, preset: Option<&str>) -> io::Result<()> {
+    verify_schema(actual, catalog(preset)?)
+}
+
+fn verify_schema(actual: &Value, expected: Value) -> io::Result<()> {
     let mut normalized = actual.clone();
     if let Some(rows) = normalized["definitions"].as_array_mut() {
         for row in rows {
@@ -161,7 +160,7 @@ pub(super) fn verify_schedule(actual: &Value, preset: Option<&str>) -> io::Resul
             }
         }
     }
-    if normalized != catalog(preset)? {
+    if normalized != expected {
         return Err(io::Error::other("定时任务工具目录已变化，请重新发起回合。"));
     }
     Ok(())
@@ -171,7 +170,6 @@ pub(super) fn verify_schedule(actual: &Value, preset: Option<&str>) -> io::Resul
 pub(super) struct ToolSource(pub async_channel::Sender<PendingConnection>);
 
 pub(super) struct PendingConnection {
-    pub(super) schedule: bool,
     cancel: Cancellation,
     deadline: Instant,
     reply: std::sync::mpsc::Sender<Option<McpChannel>>,
@@ -186,18 +184,13 @@ impl PendingConnection {
 }
 
 impl ToolSource {
-    pub(super) fn connect(&self, cancel: &Cancellation) -> io::Result<McpChannel> {
-        self.connection(cancel, false)
-    }
-
-    fn connection(&self, cancel: &Cancellation, schedule: bool) -> io::Result<McpChannel> {
+    fn connection(&self, cancel: &Cancellation) -> io::Result<McpChannel> {
         cancel.check()?;
         let (reply, recv) = std::sync::mpsc::channel();
         let deadline = Instant::now() + Duration::from_secs(30);
         let closed = || io::Error::other("当前工具服务不可用。");
         self.0
             .try_send(PendingConnection {
-                schedule,
                 cancel: cancel.clone(),
                 deadline,
                 reply,
@@ -216,11 +209,26 @@ impl ToolSource {
         }
     }
 
-    pub(super) fn schedule(&self, mut request: Value, cancel: &Cancellation) -> io::Result<Value> {
+    pub(super) fn schedule(
+        &self,
+        schema: crate::delegation_preferences::ScheduleSchema,
+        mut request: Value,
+        cancel: &Cancellation,
+    ) -> io::Result<Value> {
         cancel.check()?;
         let preset = request["preset"].as_str();
+        if matches!(schema, crate::delegation_preferences::ScheduleSchema::Live) {
+            // Non-bundled scopes get their actual definitions and generations
+            // from the scheduler's validated lease, including custom presets.
+            request["onlySchedule"] = json!(true);
+            return self.connection(cancel)?.request(
+                request,
+                Some(Duration::from_secs(60)),
+                cancel,
+            );
+        }
         if request["operation"] == "catalog" {
-            let mut value = catalog(preset)?;
+            let mut value: Value = serde_json::from_str(SCHEDULE)?;
             for (index, row) in value["definitions"]
                 .as_array_mut()
                 .unwrap()
@@ -231,21 +239,19 @@ impl ToolSource {
             }
             return Ok(value);
         }
-        if request["operation"] != "execute"
-            || !matches!(preset, None | Some("standard" | "cordis" | "ptc"))
-        {
+        if request["operation"] != "execute" {
             return Err(io::Error::other("定时任务配置已变化，请重新发起回合。"));
         }
         // A menu row is never an execution capability. Resolve the current
         // tool and compare its full schema and instructions before dispatch.
-        let channel = self.connection(cancel, true)?;
+        let channel = self.connection(cancel)?;
         let current = channel.request(
             json!({"operation":"catalog","includeSchedule":true,"onlySchedule":true,"preset":preset,
             "session":request["rootSession"],"workspace":request["workspace"]}),
             Some(Duration::from_secs(30)),
             cancel,
         )?;
-        verify_schedule(&current, preset)?;
+        verify_schema(&current, serde_json::from_str(SCHEDULE)?)?;
         let row = current["definitions"]
             .as_array()
             .and_then(|rows| rows.iter().find(|row| row["name"] == request["name"]))
@@ -274,7 +280,6 @@ mod tests {
             }
             let (reply, recv) = std::sync::mpsc::channel();
             PendingConnection {
-                schedule: true,
                 cancel,
                 deadline,
                 reply,

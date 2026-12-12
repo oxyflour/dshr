@@ -33,6 +33,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("desktop-profile.mjs"),
     "\n",
+    include_str!("desktop-turn.mjs"),
+    "\n",
     include_str!("scoped-tools.mjs"),
     "\n",
     include_str!("desktop-shared.mjs")

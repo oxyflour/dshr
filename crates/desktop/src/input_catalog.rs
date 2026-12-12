@@ -132,7 +132,7 @@ impl Commands {
 const PACKAGED: &str = "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')";
 const PYTHON: &str = "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'";
 
-fn literal(value: &Value) -> bool {
+pub(crate) fn literal(value: &Value) -> bool {
     match value {
         Value::Array(rows) => rows.iter().all(literal),
         Value::Object(row) => !row.contains_key("__jsExpr") && row.values().all(literal),
@@ -140,7 +140,7 @@ fn literal(value: &Value) -> bool {
     }
 }
 
-fn providers(mut rows: Value, bundled_runtime: bool) -> io::Result<Value> {
+pub(crate) fn providers(mut rows: Value, bundled_runtime: bool) -> io::Result<Value> {
     if rows.get(REGISTRY).is_none() {
         return Err(io::ErrorKind::NotFound.into());
     }

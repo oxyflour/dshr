@@ -2,8 +2,6 @@ use std::{
     collections::{BTreeSet, HashMap},
     fs, io,
     path::Path,
-    thread,
-    time::{Duration, Instant},
 };
 
 use dshr_agent_core::{ChildModelRoute, InteractiveSubagentTools};
@@ -277,11 +275,13 @@ pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
     })
 }
 
+#[cfg(test)]
 pub(super) fn wait_for_catalog(
     home: &Path,
     host: &crate::compatibility_host::McpChannel,
     cancellation: &dshr_agent_core::Cancellation,
 ) -> io::Result<()> {
+    use std::{thread,time::{Duration,Instant}};
     let deadline = Instant::now() + Duration::from_secs(12);
     while !catalog_ready(home) && !host.is_closed() && Instant::now() < deadline {
         cancellation.check()?;
@@ -294,6 +294,7 @@ pub(super) fn wait_for_catalog(
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn catalog_ready(home: &Path) -> bool {
     load_snapshot(home).ok().flatten().is_some_and(|snapshot| {
         snapshot.preset_order.is_some()
@@ -317,6 +318,7 @@ pub(super) fn catalog_ready(home: &Path) -> bool {
     })
 }
 
+#[cfg(test)]
 pub(super) fn mcp_available(home: &Path) -> io::Result<bool> {
     Ok(load_snapshot(home)?.is_some_and(|snapshot| snapshot.mcp_available == Some(true)))
 }
@@ -411,6 +413,7 @@ impl Snapshot {
     }
 }
 
+#[cfg(test)]
 pub(super) fn resolve_turn(
     home: &Path,
     recorded: Option<&str>,
@@ -422,14 +425,10 @@ pub(super) fn resolve_turn(
     resolve_snapshot(home, recorded, locked, snapshot)
 }
 
-pub(super) fn stock_turn(
-    home: &Path,
-    recorded: Option<&str>,
-    locked: bool,
-) -> io::Result<PresetRuntime> {
-    resolve_snapshot(home, recorded, locked, serde_json::from_str(crate::stock_turn::CATALOG)?)
-}
+mod live;
+pub(super) use live::{Revision, ScheduleSchema, TurnCatalog, TurnServices};
 
+#[cfg(test)]
 fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot:Snapshot) -> io::Result<PresetRuntime> {
     let plan_section = snapshot
         .scoped_plan_section(recorded, locked)
@@ -455,6 +454,13 @@ fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot
         },
         Some(id) => snapshot.presets.remove(id).unwrap_or_default(),
     };
+    bind_scope(home, scope, default_preset, plan_section, snapshot.workspace_changes, snapshot.allowed_models)
+}
+
+fn bind_scope(
+    home: &Path, scope: PresetTools, default_preset: Option<String>,
+    plan_section: Option<String>, workspace_changes: Option<Value>, policy: Option<Vec<ChildModelRoute>>,
+) -> io::Result<PresetRuntime> {
     let ptc = scope
         .ptc
         .map(|settings| {
@@ -483,7 +489,7 @@ fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot
         plan_section,
         todo_parallel: scope.todo_parallel,
         present_max_files: scope.present_max_files,
-        workspace_changes: snapshot.workspace_changes.and_then(|config| {
+        workspace_changes: workspace_changes.and_then(|config| {
             Some(dshr_agent_core::DesktopWorkspaceChanges {
                 executable: crate::compatibility_host::desktop_installation().ok()?,
                 home: home.join("official-desktop"),
@@ -550,7 +556,7 @@ fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot
             })
             .transpose()?,
         tools: scope.tools,
-        policy: snapshot.allowed_models,
+        policy,
         ptc,
     })
 }

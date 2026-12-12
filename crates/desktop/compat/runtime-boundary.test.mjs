@@ -174,6 +174,21 @@ test('D-07 Core owns the runtime and command discovery has no Host connection', 
   assert.doesNotMatch(await read('react-embedded-input.mjs'), /catalogFallback|remoteCatalog|kind: 'connect'/);
 });
 
+test('D-07 turn admission does not start Host or consume its persisted grants', async () => {
+  const read = path => readFile(new URL('../src/' + path, import.meta.url), 'utf8');
+  const main = await read('conversation.rs');
+  const children = (await read('child_turns.rs')).split('fn deliver(')[1];
+  for (const code of [main, children]) {
+    assert.match(code, /TurnCatalog::read/);
+    assert.doesNotMatch(code, /wait_for_catalog|stock_candidate|resolve_root_preset\(|source\.connect\(/);
+  }
+  assert.doesNotMatch(await read('session_plugins.rs'), /turn_tool_host/);
+  const admission = (await read('delegation_preferences/live.rs')).split('#[cfg(test)]')[0];
+  assert.doesNotMatch(admission, /stock_turn|load_snapshot|desktop-subagents|wait_for_catalog/);
+  const inspect = await read('../../plugin-host/src/desktop-turn.mjs');
+  assert.doesNotMatch(inspect, /new Context|\.plugin\(|\.loader\.|eval\(|bootProfile/);
+});
+
 test('D-07 schedule recovery cannot start or restart Desktop Host for a custom profile', async () => {
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const plugins = await read('../src/session_plugins.rs');

@@ -1549,7 +1549,7 @@ impl Conversation {
         let preset_scope = (home.clone(), workspace.clone(), session_id.clone());
         let children = self.child_turns.clone();
         let desktop_image_runtime = crate::compatibility_host::desktop_installation().ok();
-        let stock_candidate = self.desktop_host.is_none();
+        let attached = self.desktop_host.as_ref().map(|host|host.mcp_channel());
         let tool_source = desktop_image_runtime.as_ref().map(|_| self.turn_tool_source(cx));
         let goal_only = armed_goal.is_some();
         let input = armed_goal.unwrap_or_default();
@@ -1576,7 +1576,6 @@ impl Conversation {
             scripted_model: env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from),
             allowed_tools: allowed_tools(),
         };
-        let needs_catalog = request.scripted_model.is_none() && request.desktop_image_runtime.is_some();
         let refresh_session = (
             request.data_dir.clone(),
             request.workspace.clone(),
@@ -1624,40 +1623,24 @@ impl Conversation {
                 let mut skill_batch = SkillInputBatch::default();
                 let mut notice_through = None;
                 let mut job_notices = HashMap::new();
+                // Keep the Core-owned runtime alive through execution so later
+                // tool scopes reuse the same process as profile discovery.
+                let mut registrations = None;
                 let resolve = |recorded: Option<&str>, locked: bool| {
                     let (home, workspace, id) = &preset_scope;
-                    if stock_candidate && let Some(source) = &tool_source
-                        && let Some(profile) = crate::stock_turn::profile(home, recorded)
-                    {
-                        let runtime = crate::delegation_preferences::stock_turn(home, recorded, locked)?;
-                        let mut resolved = children.bind_runtime(workspace, id, runtime);
-                        resolved.mcp = crate::mcp::stock(
-                            home, profile, source.clone(), recorded.or(resolved.default_preset.as_deref()),
-                            workspace, id, &worker_cancel,
-                        )?;
-                        return Ok(resolved);
-                    }
-                    let mcp_host = tool_source.as_ref().map(|source| source.connect(&worker_cancel)).transpose()?;
-                    if !locked || recorded.is_some() {
-                        if let Some(host) = &mcp_host {
-                            crate::delegation_preferences::wait_for_catalog(
-                                home,
-                                host,
-                                &worker_cancel,
-                            )?;
-                        } else if needs_catalog && !crate::delegation_preferences::catalog_ready(home) {
-                            return Err(io::Error::other("当前工具目录不可用。请重试。"));
-                        }
-                    }
-                    children.resolve_root_preset(
-                        home,
-                        workspace,
-                        id,
-                        recorded,
-                        locked,
-                        mcp_host.clone(),
-                        &worker_cancel,
-                    )
+                    let Some(source) = &tool_source else {
+                        return Ok(children.bind_runtime(workspace, id, Default::default()));
+                    };
+                    let catalog = crate::delegation_preferences::TurnCatalog::read(
+                        home, recorded, locked, &worker_cancel,
+                    )?;
+                    registrations = Some(catalog.lease);
+                    let mut resolved = children.bind_runtime(workspace, id, catalog.runtime);
+                    resolved.mcp = crate::mcp::turn(
+                        home, catalog.services, attached.clone(), Some(source.clone()),
+                        recorded.or(resolved.default_preset.as_deref()), workspace, id, &worker_cancel,
+                    )?;
+                    Ok(resolved)
                 };
                 let mut notify = |event: Notification<'_>| {
                     let update = match event {

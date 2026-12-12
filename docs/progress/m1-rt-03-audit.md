@@ -104,3 +104,13 @@ CLI 和 Desktop 进程内的 Rust Cordis 根改由 agent-core/src/runtime.rs 创
 - installed_scoped_schedule_delivery 在 Windows Job 中记录测试程序 17916、conhost 34992。已有会话、标准预设新会话、自定义预设新会话各投递一次，再重启检查去重。Node 19604、19004、38064、5532、28092、37292 逐个运行，前一个退出后才启动下一个。未见监督进程和完整 Host。此记录覆盖调度服务，不含后续模型回合。
 
 完整删除还需约 7 个工作单元，RT-04 另计。conversation.rs 的自定义回合仍经 source.connect、turn_tool_host 和 wait_for_catalog 等待旧 Host 生成 desktop-subagents.json。另有 JS 执行作用域、会话侧栏、全局页面、第三方授权、异常恢复和删除镜像与监督链等工作。
+
+### 2026-12-12 动态回合装配
+
+移除 conversation.rs 的 stock_candidate 分叉和 session_plugins.rs 的 turn_tool_host。回合通过 Core 持有的 DesktopRegistrations 读取当前组合，按锁定的实现元数据查询包的注入声明与配置字段。Core 所有的会话、Agent、持久化等只参与依赖判断，查询不加载这些 JS 实现，也不创建新会话。JS 不执行用户提供的表达式。Rust 从本次有效注册计算依赖，组装原有回合参数。未满足的依赖或循环依赖不能借用暖进程中另一作用域的服务。
+
+- installed_turn_bindings_without_host 逐项比较四个预设的原生文件、技能、Office、Web、Shell、提问、团队、计划、委派与 PTC 等参数。对照数据由独立上游测试核验。额外自定义预设只读、限时提问、缺失依赖、被替换实现和动态表达式用例通过。没有产生 desktop-subagents.json 或 sessions。
+- 撤销 MCP 配置后原包拒绝调用，第一次回归发现返回底层错误导致本地错误提示不匹配。增加 Rust 侧 package.json、cordis.yml、cordis.patch.yml 版本检查。原提示和过期调用断言均通过。验证发现版本不符后原引用不再恢复。
+- Windows Job 实测 installed_core_controls_restore_without_host 无脚本时仅有测试程序 33188 和 conhost 24460。脚本发送标准回合、执行命令、禁用 user-questions 再发送一轮。两个助手消息均已提交，未生成旧目录和兼容运行目录，窗口没有请求 Host。记录测试程序 4520、conhost 42512、Node 26488、35420、41912，后两个先后运行，峰值两个 Node，全部退出。测试程序的进程树不代替产品全路径验证。
+
+目前覆盖锁定包中已登记的回合实现。非空根覆盖、任意第三方注册和自定义注入尚未验证。随包保留 PTC 子代理接口描述和未改参数的定时工具描述，运行时按有效注册筛选，定时执行前核对实时定义。菜单等仍有旧快照读取。侧栏已启动时，MCP 和定时服务仍能借用已有连接，避免重复启动服务。Web 和 Team 所在旧执行器、会话侧栏和全局页面仍需迁移。另需处理第三方授权、恢复、删除监督和镜像链及端到端复核，剩余约 6 个工作单元，RT-04 另计。

@@ -169,6 +169,21 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                             assert_eq!(count()?, 1);
                         }
                     }
+                    if std::env::var_os("DSHR_DESKTOP_SCRIPT").is_some() {
+                        let profile = home.join("official-desktop/profiles/desktop");
+                        fs::create_dir_all(&profile)?;
+                        fs::write(profile.join("cordis.patch.yml"), "- id: user-questions\n  disabled: true\n")?;
+                        assert!(!crate::stock_turn::eligible(&home, Some("standard")));
+                        window.update(cx, |this, _, cx| {
+                            this.start_turn("Patched profile".into(), None, None, cx)
+                        }).unwrap()?;
+                        wait_for_main_window(window, cx, "patched profile turn", |this, _| {
+                            this.active_input.is_none()
+                        }).await?;
+                        assert_eq!(store.committed_log(&workspace,&id)?.events().iter()
+                            .filter(|event|event["type"]=="assistant/message").count(), 2);
+                        assert!(!home.join("desktop-subagents.json").exists());
+                    }
                     fs::write(&script, br#"[{"text":["Restored history."]}]"#)?;
                     run_interactive_turn(
                         InteractiveTurn {

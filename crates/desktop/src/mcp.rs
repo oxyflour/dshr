@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::compatibility_host::{McpChannel, desktop_installation};
+use crate::delegation_preferences::{Revision, ScheduleSchema, TurnServices};
 
 struct Request {
     args: Value,
@@ -19,16 +20,13 @@ enum Backend {
     Shared(McpChannel),
     Schedule {
         source: crate::stock_turn::ToolSource,
+        schema: ScheduleSchema,
         manager: Option<Manager>,
     },
     Plugin(tokio::sync::mpsc::UnboundedSender<Request>),
 }
 
-struct Manager {
-    home: std::path::PathBuf,
-    revision: String,
-    backend: Box<Backend>,
-}
+struct Manager(Box<Backend>);
 
 impl Manager {
     fn request(
@@ -37,16 +35,8 @@ impl Manager {
         timeout: Option<Duration>,
         signal: &Cancellation,
     ) -> io::Result<Value> {
-        signal.check()?;
-        if crate::stock_turn::profile(&self.home, args["preset"].as_str())
-            .and_then(|profile| profile.mcp_patch)
-            .as_ref()
-            != Some(&self.revision)
-        {
-            return Err(io::Error::other("MCP 配置已变化，请重新发起回合。"));
-        }
         args["includeSchedule"] = json!(false);
-        self.backend.request(args, timeout, signal)
+        self.0.request(args, timeout, signal)
     }
 }
 
@@ -112,12 +102,17 @@ impl Backend {
         timeout: Option<Duration>,
         signal: &Cancellation,
     ) -> io::Result<Value> {
-        if let Self::Schedule { source, manager } = self {
+        if let Self::Schedule {
+            source,
+            manager,
+            schema,
+        } = self
+        {
             let Some(manager) = manager else {
-                return source.schedule(args, signal);
+                return source.schedule(*schema, args, signal);
             };
             if args["operation"] == "catalog" {
-                let mut catalog = source.schedule(args.clone(), signal)?;
+                let mut catalog = source.schedule(*schema, args.clone(), signal)?;
                 let mut live = manager.request(args, timeout, signal)?;
                 for field in ["definitions", "instructions"] {
                     let rows = live[field]
@@ -136,7 +131,7 @@ impl Backend {
             {
                 return manager.request(args, timeout, signal);
             }
-            return source.schedule(args, signal);
+            return source.schedule(*schema, args, signal);
         }
         if let Self::Shared(channel) = self {
             return channel.request(args, timeout, signal);
@@ -192,6 +187,7 @@ const SCHEDULE_TOOLS: [&str; 4] = [
     "schedule_edit",
 ];
 
+#[cfg(test)]
 pub(super) fn desktop_mcp(
     home: &Path,
     host: Option<McpChannel>,
@@ -205,30 +201,49 @@ pub(super) fn desktop_mcp(
         None if crate::delegation_preferences::mcp_available(home)? => Backend::open(home, id)?,
         None => return Ok(None),
     };
-    bind(channel, preset, workspace, id, cancellation)
+    bind(channel, None, preset, workspace, id, cancellation)
 }
 
-pub(super) fn stock(
+pub(super) fn turn(
     home: &Path,
-    profile: crate::stock_turn::Profile,
-    source: crate::stock_turn::ToolSource,
+    services: TurnServices,
+    attached: Option<McpChannel>,
+    source: Option<crate::stock_turn::ToolSource>,
     preset: Option<&str>,
     workspace: &Path,
     id: &str,
     cancellation: &Cancellation,
 ) -> io::Result<Option<DesktopMcp>> {
-    let manager = profile
-        .mcp_patch
-        .map(|revision| -> io::Result<_> {
-            Ok(Manager {
-                home: home.to_owned(),
-                revision,
-                backend: Box::new(Backend::open(home, id)?),
-            })
+    services.revision.check()?;
+    let backend = if services.manager {
+        Some(match attached {
+            Some(channel) => Backend::Shared(channel),
+            None => Backend::open(home, id)?,
         })
-        .transpose()?;
+    } else {
+        None
+    };
+    let Some((source, schema)) = source.zip(services.schedule) else {
+        return match backend {
+            Some(channel) => bind(
+                channel,
+                Some(services.revision),
+                preset,
+                workspace,
+                id,
+                cancellation,
+            ),
+            None => Ok(None),
+        };
+    };
+    let manager = backend.map(|backend| Manager(Box::new(backend)));
     bind(
-        Backend::Schedule { source, manager },
+        Backend::Schedule {
+            source,
+            manager,
+            schema,
+        },
+        Some(services.revision),
         preset,
         workspace,
         id,
@@ -238,6 +253,7 @@ pub(super) fn stock(
 
 fn bind(
     channel: Backend,
+    revision: Option<Revision>,
     preset: Option<&str>,
     workspace: &Path,
     id: &str,
@@ -249,6 +265,9 @@ fn bind(
         Some(Duration::from_secs(30)),
         cancellation,
     )?)?;
+    if let Some(revision) = &revision {
+        revision.check()?;
+    }
     if catalog.definitions.is_empty() {
         return Ok(None);
     }
@@ -293,6 +312,9 @@ fn bind(
                     io::ErrorKind::PermissionDenied,
                     "官方工具请求超出当前会话",
                 ));
+            }
+            if let Some(revision) = &revision {
+                revision.check()?;
             }
             let generation = generations.get(&call.name).ok_or_else(|| {
                 io::Error::new(

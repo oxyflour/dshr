@@ -124,6 +124,7 @@ impl ChildTurns {
         self.bind_delegation(workspace, root, tools, new_session_model_policy)
     }
 
+    #[cfg(test)]
     pub(super) fn resolve_preset(
         &self,
         home: &Path,
@@ -167,6 +168,7 @@ impl ChildTurns {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn resolve_root_preset(
         &self,
         home: &Path,
@@ -404,19 +406,22 @@ impl ChildTurns {
         let task = thread::Builder::new()
             .name("dshr-child-turn".into())
             .spawn(move || {
+                let mut registrations = None;
                 let result = run_interactive_subagent(
                     turn,
                     &worker_root,
                     |recorded, locked| {
-                        runner.resolve_root_preset(
-                            &worker_home,
-                            &worker_workspace,
-                            &worker_root,
-                            recorded,
-                            locked,
-                            Some(mcp.clone()),
-                            &worker_cancel,
-                        )
+                        let catalog = crate::delegation_preferences::TurnCatalog::read(
+                            &worker_home, recorded, locked, &worker_cancel,
+                        )?;
+                        registrations = Some(catalog.lease);
+                        let mut resolved = runner.bind_runtime(&worker_workspace, &worker_root, catalog.runtime);
+                        resolved.mcp = crate::mcp::turn(
+                            &worker_home, catalog.services, Some(mcp.clone()), None,
+                            recorded.or(resolved.default_preset.as_deref()),
+                            &worker_workspace, &worker_root, &worker_cancel,
+                        )?;
+                        Ok(resolved)
                     },
                     &worker_cancel,
                     &mut |notification| {

@@ -1,0 +1,131 @@
+//! Inert declarations for implementations supported by the Core turn runner.
+//! These do not give JS a reference to a session or a live service.
+use crate::DesktopRegistrations;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io,
+};
+
+#[derive(Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    id: String,
+    scoped: bool,
+    inject: Vec<String>,
+    config: Value,
+    #[serde(default)]
+    raw: Value,
+}
+
+#[derive(PartialEq)]
+pub struct TurnBindings {
+    pub selected: Option<String>,
+    active: BTreeMap<String, Entry>,
+}
+
+impl TurnBindings {
+    fn resolve(selected: Option<String>, rows: Vec<Entry>, contracts: &Value) -> io::Result<Self> {
+        let mut active = BTreeMap::new();
+        let mut services = BTreeSet::new();
+        let mut pending = rows;
+        let mut ids = BTreeSet::new();
+        for entry in &pending {
+            if !ids.insert(&entry.id)
+                || contracts.get(&entry.id).is_none()
+                || !entry.config.is_object()
+                || (entry.scoped && selected.is_none())
+            {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+        }
+        // Resolve from this composition alone. Missing or cyclic providers
+        // cannot be satisfied by a parallel caller's registrations.
+        loop {
+            let (ready, rest): (Vec<_>, Vec<_>) = pending
+                .into_iter()
+                .partition(|row| row.inject.iter().all(|key| services.contains(key.as_str())));
+            if ready.is_empty() {
+                break;
+            }
+            for row in ready {
+                if let Some(service) = contracts[&row.id]["provides"].as_str() {
+                    if !services.insert(service) {
+                        return Err(io::ErrorKind::InvalidData.into());
+                    }
+                }
+                active.insert(row.id.clone(), row);
+            }
+            pending = rest;
+        }
+        Ok(Self { selected, active })
+    }
+
+    pub fn has(&self, id: &str) -> bool {
+        self.active.contains_key(id)
+    }
+
+    pub fn scoped(&self, id: &str) -> bool {
+        self.active.get(id).is_some_and(|row| row.scoped)
+    }
+
+    pub fn raw(&self, id: &str) -> Option<&Value> {
+        self.active.get(id).map(|row| &row.raw)
+    }
+
+    pub fn config(&self, id: &str) -> Option<&Value> {
+        self.active.get(id).map(|row| &row.config)
+    }
+}
+
+impl DesktopRegistrations {
+    pub async fn turn(&self, preset: Option<&str>, locked: bool) -> io::Result<TurnBindings> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Composition {
+            selected: Option<String>,
+            rows: Vec<Entry>,
+        }
+        let contracts: Value = serde_json::from_str(include_str!("turn-bindings.json"))?;
+        let result = self
+            .0
+            .request(
+                "profile/turn",
+                json!({"preset":preset,"locked":locked,"contracts":contracts}),
+            )
+            .await?;
+        let Composition { selected, rows } = serde_json::from_value(result)?;
+        if (locked || preset.is_some()) && preset != selected.as_deref() {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        TurnBindings::resolve(selected, rows, &contracts)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn resolve_only_locally_satisfied_dependencies() {
+        let rules = json!({"a":{"provides":"a"},"b":{"provides":"b"},"c":{}});
+        let row = |id: &str, deps: &[&str]| Entry {
+            id: id.into(),
+            inject: deps.iter().map(|s| s.to_string()).collect(),
+            scoped: false,
+            raw: Value::Null,
+            config: json!({}),
+        };
+        for deps in [&["b"][..], &["external"][..], &[][..]] {
+            let result = TurnBindings::resolve(
+                None,
+                vec![row("c", &["b"]), row("b", &["a"]), row("a", deps)],
+                &rules,
+            )
+            .unwrap();
+            assert_eq!(result.has("c"), deps.is_empty());
+        }
+        assert!(TurnBindings::resolve(None, vec![row("a", &[]), row("a", &[])], &rules).is_err());
+        assert!(TurnBindings::resolve(None, vec![row("other", &[])], &rules).is_err());
+    }
+}

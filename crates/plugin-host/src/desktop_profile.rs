@@ -40,7 +40,7 @@ impl Registration {
 
 /// A read-only lease on the same runtime used by active plugin scopes.
 /// Recompose on each check so disabled or substituted services lose access.
-pub struct DesktopRegistrations(Arc<DesktopShared>);
+pub struct DesktopRegistrations(pub(crate) Arc<DesktopShared>);
 
 impl DesktopRegistrations {
     pub async fn open(
