@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { inspectDesktopArchive } from '../../../tools/dsh/desktop-asar.mjs';
+import { inspectDesktopArchive, readLockedDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
+import { createHash } from 'node:crypto';
 import { browserComparisonBindings, bundleHostedClient } from './build-react-approval.mjs';
 import { withHeadlessBrowser } from './file-preview-browser.mjs';
 import { hostScenes } from './react-host-scenes.mjs';
@@ -14,8 +15,9 @@ const chrome = process.env.DSHR_TEST_CHROME;
 const executable = process.env.DSHR_DESKTOP_DSH || join(process.env.LOCALAPPDATA ?? '',
   'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe');
 
-async function bootOriginal({ evaluate, eventually }) {
+async function bootOriginal({ evaluate, eventually }, pilot) {
   const files = inspectDesktopArchive(join(dirname(executable), 'resources', 'app.asar'), archive => {
+    if (pilot) pilot.baseline = readLockedDesktopRelease(archive);
     const read = path => archive.readText('dsh/node_modules/@deepseek-ai/dsh-' + path);
     return {
       vendor: read('web-frontend/dist/assets/vendor-BUMdD3V7.js'),
@@ -25,6 +27,7 @@ async function bootOriginal({ evaluate, eventually }) {
       clients: ['goal', 'attachment', 'skill', 'permission-presets', 'jobs', 'sidebar', 'input-trigger', 'settings-general', 'plugin-manager', 'workspace', 'model-selection', 'approval', 'user-questions', 'conversation', 'plan'].map(name => read('client-ui-' + name + '/lib/client.js')),
     };
   });
+  if (pilot) pilot.assetsSha256 = createHash('sha256').update(JSON.stringify(files)).digest('hex');
   // Let the shipped frontend publish its own ReactDOM, runtime and primitives.
   // Keep its application mount pending and render only our isolated plugin scenes.
   await evaluate(`document.documentElement.dataset.platform = 'win32';
@@ -93,18 +96,19 @@ async function bootOriginal({ evaluate, eventually }) {
     }; void 0`);
 }
 
-export async function compareHost(t) {
+export async function compareHost(t, pilot = null) {
   assert.ok(chrome, 'DSHR_TEST_CHROME is required');
+  const started = performance.now();
   const samples = [];
   const root = await mkdtemp(join(tmpdir(), 'dshr-host-parity-'));
   t.after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
   const worker = join(root, 'worker.cjs');
   await bundleHostedClient('react-host-neighbors.fixture.mjs', worker);
   const fixture = startHostedWorker(t, undefined, worker);
-  const workspace = startHostedWorker(t, 'workspace');
-  const composer = startHostedWorker(t, 'composer');
-  const workers = { sessions: workspace, approval: startHostedWorker(t, 'approval'),
-    questions: startHostedWorker(t, 'questions'), todos: composer, queue: composer };
+  const composer = pilot ? null : startHostedWorker(t, 'composer');
+  const workers = pilot ? {} : { sessions: startHostedWorker(t, 'workspace'),
+    approval: startHostedWorker(t, 'approval'), questions: startHostedWorker(t, 'questions'),
+    todos: composer, queue: composer };
   const { send, next, find, close } = fixture;
   const snapshot = {
     canNavigate: true, selected: 'a', expanded: { root: true }, archivedFilter: 'default', statuses: [],
@@ -119,7 +123,15 @@ export async function compareHost(t) {
   };
   await withHeadlessBrowser(chrome, root, async browser => {
     const { evaluate, command, eventually } = browser;
-    await bootOriginal(browser);
+    if (pilot) {
+      pilot.viewport = [960, 640];
+      pilot.theme = 'light';
+      await command('Emulation.setDeviceMetricsOverride', {
+        width: pilot.viewport[0], height: pilot.viewport[1], deviceScaleFactor: pilot.scale, mobile: false,
+      });
+      pilot.browserScale = await evaluate('devicePixelRatio');
+    }
+    await bootOriginal(browser, pilot);
     // Measure the locked input bar CSS independently of the GPUI wrapper.
     const barInsets = await evaluate(`(() => {
       const bar = document.createElement('div');
@@ -139,14 +151,17 @@ export async function compareHost(t) {
       return { empty, populated, hero };
     })()`);
     assert.deepEqual(barInsets, { empty: [30, 4], populated: [32, 4], hero: 0 });
+    if (pilot) Object.assign(pilot, { barInsets, setupMs: Math.round(performance.now() - started) });
     let serial = 0;
     const compareScene = async (surface, dark, viewport) => {
+      const begin = performance.now();
       const { send, next: read } = workers[surface] ?? fixture;
       const next = async predicate => {
         let timer;
         try {
           return await Promise.race([read(predicate), new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error(title + ' missing Worker response: ' + predicate)), 5000);
+            timer = setTimeout(() => reject(new Error(title + ' missing Worker response: ' + predicate)),
+              pilot && serial === 1 ? 30000 : 5000);
           })]);
         } finally { clearTimeout(timer); }
       };
@@ -195,6 +210,7 @@ export async function compareHost(t) {
       await evaluate(`show('${surface}', ${dark}, ${JSON.stringify(message.snapshot)}, ${JSON.stringify(message)})`);
       send(message);
       const initial = await frame(tree => nodes(tree).some(n => n.role === 'button'));
+      if (pilot && serial === 1) pilot.firstFrameMs = Math.round(performance.now() - started);
       const all = nodes(initial.tree);
       const buttons = all.filter(n => n.role === 'button');
       const trigger = buttons[0];
@@ -488,7 +504,15 @@ export async function compareHost(t) {
         }
       }
       samples.push({ surface, dark, viewport, tree, probes, width });
+      if (pilot) pilot.sceneMs[surface] = Math.round(performance.now() - begin);
     };
+    if (pilot) {
+      for (const surface of ['sidebar', 'slash', 'permission']) {
+        await compareScene(surface, false, pilot.viewport);
+        assert.deepEqual(await evaluate('errors'), []);
+      }
+      return;
+    }
     for (const viewport of [[960, 640], [720, 560]]) {
       await command('Emulation.setDeviceMetricsOverride', {
         width: viewport[0], height: viewport[1], deviceScaleFactor: 1, mobile: false,
@@ -549,7 +573,7 @@ export async function compareHost(t) {
       }
       assert.deepEqual(await evaluate('errors'), []);
     }
-  });
+  }, undefined, pilot ? 90000 : undefined);
   for (const worker of new Set(Object.values(workers))) await worker.close();
   await close();
   return samples;

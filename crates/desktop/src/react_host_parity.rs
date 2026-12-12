@@ -50,14 +50,60 @@ impl Render for Scene {
 
 #[test]
 #[ignore = "uses the locked DSH installation, headless Chrome and a hidden GPUI window"]
-fn installed_react_host_matches_original_layout() -> io::Result<()> {
+fn installed_desktop_parity_pilot() -> io::Result<()> {
+    let start = std::time::Instant::now();
+    let (mut pilot, errors, measurements) = render_samples(None)?;
+    pilot["totalMs"] = json!(start.elapsed().as_millis());
+    pilot["components"] = json!(measurements);
+    pilot["geometryErrors"] = json!(errors);
+    pilot["wholeWindow"] = json!("UNVERIFIED");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.tmp/desktop-parity");
+    fs::create_dir_all(&dir)?;
+    let mut report = tempfile::Builder::new().prefix("pilot-").suffix(".json").tempfile_in(dir)?;
+    report.write_all(&serde_json::to_vec_pretty(&pilot)?)?;
+    let (_, path) = report.keep()?;
+    eprintln!("Desktop parity {:?} ms, report {}", start.elapsed().as_millis(), path.display());
+    assert!(errors.is_empty(), "{errors:?}");
+    Ok(())
+}
+
+fn pilot_reference(scale: f32, bytes: &[u8]) -> io::Result<(Value, Vec<Sample>)> {
+    #[derive(Deserialize)]
+    struct Pilot {
+        pilot: Value,
+        samples: Vec<Sample>,
+    }
+    let Pilot { pilot, samples } = serde_json::from_slice(bytes)?;
+    assert_eq!(pilot["browserScale"], json!(scale));
+    assert_eq!(samples.len(), 3);
+    for (sample, name) in samples.iter().zip(["sidebar", "slash", "permission"]) {
+        assert_eq!(sample.surface, name);
+        assert_eq!(sample.viewport, [960, 640]);
+        assert!(!sample.dark && sample.probes.len() >= 2);
+    }
+    Ok((pilot, samples))
+}
+
+fn collect_reference(script: &str, scale: Option<f32>) -> io::Result<Vec<u8>> {
     use std::os::windows::process::CommandExt;
-    let output = std::process::Command::new("node")
-        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/compat/react-host-parity.mjs"))
+    let mut child = std::process::Command::new("node")
+        .arg(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("compat").join(script))
         .creation_flags(0x08000000)
-        .output()?;
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let samples: Vec<Sample> = serde_json::from_slice(&output.stdout)?;
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    if let Some(scale) = scale {
+        write!(child.stdin.take().unwrap(), "{scale}")?;
+    }
+    let output = child.wait_with_output()?;
+    if !output.status.success() {
+        return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).into_owned()));
+    }
+    Ok(output.stdout)
+}
+
+#[test]
+#[ignore = "uses the locked DSH installation, headless Chrome and a hidden GPUI window"]
+fn installed_react_host_matches_original_layout() -> io::Result<()> {
+    let samples: Vec<Sample> = serde_json::from_slice(&collect_reference("react-host-parity.mjs", None)?)?;
     let surfaces = [
         "goal", "attachments", "slash", "reference", "sidebar", "permission",
         "skill", "jobs", "settings", "plugins", "sessions",
@@ -73,6 +119,23 @@ fn installed_react_host_matches_original_layout() -> io::Result<()> {
             }
         }
     }
+    let (_, errors, _) = render_samples(Some(samples))?;
+    assert!(errors.is_empty(), "{errors:?}");
+    Ok(())
+}
+
+fn outside_tolerance(actual: f32, expected: f32, scale: f32) -> bool {
+    !((actual - expected).abs() * scale <= 1.)
+}
+
+#[test]
+fn parity_detects_displaced_control() {
+    assert!(!outside_tolerance(31., 30., 1.));
+    assert!(outside_tolerance(32., 30., 1.));
+    assert!(outside_tolerance(31., 30., 1.75));
+}
+
+fn render_samples(samples: Option<Vec<Sample>>) -> io::Result<(Value, Vec<String>, Vec<Value>)> {
     let profile = tempfile::tempdir()?;
     let (send, received) = std::sync::mpsc::channel();
     gpui::Application::new().with_assets(rok_ui::prelude::Assets).run(move |app| {
@@ -88,8 +151,32 @@ fn installed_react_host_matches_original_layout() -> io::Result<()> {
             app.new(|_| Scene { owner, sample: None, markers: HashMap::new() })
         }).unwrap();
         let handle: gpui::AnyWindowHandle = scene.into();
+        let pilot = samples.is_none();
+        let scale = handle.update(app, |_, window, _| window.scale_factor()).unwrap();
         app.spawn(async move |cx| {
+            let (metadata, samples) = match samples {
+                Some(samples) => (Value::Null, samples),
+                None => {
+                    // Keep the hidden window responsive during the one cold Worker launch.
+                    let start = std::time::Instant::now();
+                    let bytes = cx.background_executor().spawn(async move {
+                        collect_reference("react-host-pilot.mjs", Some(scale))
+                    }).await;
+                    match bytes.and_then(|data| pilot_reference(scale, &data)) {
+                        Ok((mut metadata, samples)) => {
+                            metadata["referenceMs"] = json!(start.elapsed().as_millis());
+                            (metadata, samples)
+                        }
+                        Err(error) => {
+                            send.send(Err(error)).unwrap();
+                            cx.update(|app| app.quit()).unwrap();
+                            return;
+                        }
+                    }
+                }
+            };
             let mut mismatches = Vec::new();
+            let mut measurements = Vec::new();
             let mut previous = None;
             for sample in samples {
                 if previous != Some(sample.viewport) {
@@ -107,9 +194,10 @@ fn installed_react_host_matches_original_layout() -> io::Result<()> {
                         view.sample = Some(sample);
                         cx.notify();
                     }).unwrap();
-                    handle.update(app, |_, window, app| {
+                    let scale = handle.update(app, |_, window, app| {
                         assert!(!window.is_window_active());
                         window.draw(app).clear();
+                        window.scale_factor()
                     }).unwrap();
                     scene.update(app, |view, _, _| {
                         let sample = view.sample.as_ref().unwrap();
@@ -122,7 +210,13 @@ fn installed_react_host_matches_original_layout() -> io::Result<()> {
                                 ("width", rect.size.width, p.width), ("height", rect.size.height, p.height),
                                 ("x", offset.x, p.x - root.x), ("y", offset.y, p.y - root.y),
                             ] {
-                                if (f32::from(actual) - expected).abs() > 1. {
+                                if pilot {
+                                    measurements.push(json!({
+                                        "surface": sample.surface, "id": p.id, "field": name,
+                                        "original": expected, "gpui": f32::from(actual), "scale": scale,
+                                    }));
+                                }
+                                if outside_tolerance(actual.into(), expected, if pilot { scale } else { 1. }) {
                                     mismatches.push(format!("{} {:?} dark={} id={} {name}: {actual:?} vs {expected}",
                                         sample.surface, sample.viewport, sample.dark, p.id));
                                 }
@@ -132,12 +226,10 @@ fn installed_react_host_matches_original_layout() -> io::Result<()> {
                 }).unwrap();
             }
             cx.update(|app| {
-                send.send(mismatches).unwrap();
+                send.send(Ok((metadata, mismatches, measurements))).unwrap();
                 app.quit();
             }).unwrap();
         }).detach();
     });
-    let mismatches = received.recv().unwrap();
-    assert!(mismatches.is_empty(), "{mismatches:?}");
-    Ok(())
+    received.recv().map_err(io::Error::other)?
 }

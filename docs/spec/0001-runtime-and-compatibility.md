@@ -49,6 +49,8 @@ M0 以锁定 CLI 的 `headless` 默认 profile 为 Base 兼容参考。官方 CL
 
 ### M1 Desktop 插件验证
 
+2026-12-12 · [M1.2-PAR-01 组件对照证据](../progress/m1.md#m12-par-01-桌面组件快速对照) · 锁定版侧栏新会话、斜杠菜单与权限选择的 ReactDOM 和 Worker 行为，以及隐藏 GPUI 相对几何。整窗交互和图像仍待验证。
+
 Windows D-02 的原包 UI 共用 GPUI 主窗口中的一个 Kurogane 浏览器和常驻 Web Client。设置、自动化、会话插件、轨迹、变更审阅、子会话和反馈使用锁定版原包的视图和交互。宿主在切换入口和会话时沿用原版浏览器页面和 Desktop profile，并按所选会话绑定 Rust 状态。模式目录未就绪时，原版模式选择器绑定 GPUI 当前草稿，以原包注册表解析有效预设，Rust 将已选值记录到同一草稿。关闭面板保留仍打开的终端与正在运行的自动化。Release 安装版按入口验证仅一个浏览器、无 WebView2 子进程、A→B→A 的 Shell PID 和输出、配置恢复、任务投递及进程树内存。[P-0005](../proposal/0005-m1-desktop-kickoff.md) · [0.2.2 安装与原包验证](../progress/evidence/m1.4/windows-kurogane-only.json) · [模式、团队任务板与评分撤回](../progress/evidence/m1.4/windows-kurogane-remaining-entries.json)
 
 2026-12-06 复用同一份 Windows x64 Release MSI，对锁定版原包实测轨迹跳转、工作区审阅、回复及会话反馈提交、目标编辑、子智能体续接。前四项通过。原版侧栏可见子会话历史，发送续接消息仍失败。每次运行始终只有一个 Kurogane 子窗口和同一个页面。[0.2.2 安装版五项工作流实测](../progress/evidence/m1.3/windows-kurogane-workflows.json)

@@ -1,0 +1,311 @@
+{
+  "sceneMs": {
+    "sidebar": 98,
+    "slash": 207,
+    "permission": 122
+  },
+  "scale": 1.75,
+  "viewport": [
+    960,
+    640
+  ],
+  "theme": "light",
+  "browserScale": 1.75,
+  "baseline": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.2.2-rc.5"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.2.2-rc.5",
+      "hostProtocolVersion": 4,
+      "nodeVersion": "24.21.0",
+      "pnpmVersion": "11.28.5"
+    }
+  },
+  "assetsSha256": "a617e0a96435dac1a7ec670145ca0f3a5a69b113c37711eb9e4e1250fed7de35",
+  "barInsets": {
+    "empty": [
+      30,
+      4
+    ],
+    "populated": [
+      32,
+      4
+    ],
+    "hero": 0
+  },
+  "setupMs": 1323,
+  "firstFrameMs": 1379,
+  "referenceMs": 1984,
+  "totalMs": 2747,
+  "components": [
+    {
+      "surface": "sidebar",
+      "id": 11,
+      "field": "width",
+      "original": 226.0,
+      "gpui": 226.2857208251953,
+      "scale": 1.75
+    },
+    {
+      "surface": "sidebar",
+      "id": 11,
+      "field": "height",
+      "original": 38.0,
+      "gpui": 38.28571319580078,
+      "scale": 1.75
+    },
+    {
+      "surface": "sidebar",
+      "id": 11,
+      "field": "x",
+      "original": 0.0,
+      "gpui": 0.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "sidebar",
+      "id": 11,
+      "field": "y",
+      "original": 0.0,
+      "gpui": 0.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "sidebar",
+      "id": 6,
+      "field": "width",
+      "original": 14.0,
+      "gpui": 13.714285850524902,
+      "scale": 1.75
+    },
+    {
+      "surface": "sidebar",
+      "id": 6,
+      "field": "height",
+      "original": 14.0,
+      "gpui": 14.285714149475098,
+      "scale": 1.75
+    },
+    {
+      "surface": "sidebar",
+      "id": 6,
+      "field": "x",
+      "original": 82.0,
+      "gpui": 82.28571319580078,
+      "scale": 1.75
+    },
+    {
+      "surface": "sidebar",
+      "id": 6,
+      "field": "y",
+      "original": 12.0,
+      "gpui": 12.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 8,
+      "field": "width",
+      "original": 760.0,
+      "gpui": 760.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 8,
+      "field": "height",
+      "original": 76.0,
+      "gpui": 76.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 8,
+      "field": "x",
+      "original": 0.0,
+      "gpui": 0.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 8,
+      "field": "y",
+      "original": 0.0,
+      "gpui": 0.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 3,
+      "field": "width",
+      "original": 752.0,
+      "gpui": 752.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 3,
+      "field": "height",
+      "original": 34.0,
+      "gpui": 34.28571319580078,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 3,
+      "field": "x",
+      "original": 4.0,
+      "gpui": 4.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 3,
+      "field": "y",
+      "original": 4.0,
+      "gpui": 4.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 6,
+      "field": "width",
+      "original": 752.0,
+      "gpui": 752.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 6,
+      "field": "height",
+      "original": 34.0,
+      "gpui": 33.71428680419922,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 6,
+      "field": "x",
+      "original": 4.0,
+      "gpui": 4.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "slash",
+      "id": 6,
+      "field": "y",
+      "original": 38.0,
+      "gpui": 38.28571319580078,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 20,
+      "field": "width",
+      "original": 144.0,
+      "gpui": 144.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 20,
+      "field": "height",
+      "original": 76.0,
+      "gpui": 76.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 20,
+      "field": "x",
+      "original": 0.0,
+      "gpui": 0.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 20,
+      "field": "y",
+      "original": 0.0,
+      "gpui": 0.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 14,
+      "field": "width",
+      "original": 136.0,
+      "gpui": 136.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 14,
+      "field": "height",
+      "original": 34.0,
+      "gpui": 34.28571319580078,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 14,
+      "field": "x",
+      "original": 4.0,
+      "gpui": 4.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 14,
+      "field": "y",
+      "original": 4.0,
+      "gpui": 4.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 19,
+      "field": "width",
+      "original": 136.0,
+      "gpui": 136.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 19,
+      "field": "height",
+      "original": 34.0,
+      "gpui": 33.71428680419922,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 19,
+      "field": "x",
+      "original": 4.0,
+      "gpui": 4.0,
+      "scale": 1.75
+    },
+    {
+      "surface": "permission",
+      "id": 19,
+      "field": "y",
+      "original": 38.0,
+      "gpui": 38.28571319580078,
+      "scale": 1.75
+    }
+  ],
+  "geometryErrors": [],
+  "wholeWindow": "UNVERIFIED"
+}

@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export async function withHeadlessBrowser(chrome, fixtureRoot, run, windowSize) {
+export async function withHeadlessBrowser(chrome, fixtureRoot, run, windowSize, timeoutMs = 25_000) {
   const profile = await mkdtemp(join(fixtureRoot, 'file-preview-browser-'));
   const child = spawn(chrome, ['--headless', '--disable-background-networking', '--no-first-run',
     '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
@@ -13,7 +13,7 @@ export async function withHeadlessBrowser(chrome, fixtureRoot, run, windowSize) 
     { windowsHide: true, stdio: 'ignore' });
   const closed = once(child, 'exit').catch(() => {});
   let socket;
-  const deadline = AbortSignal.timeout(25_000);
+  const deadline = AbortSignal.timeout(timeoutMs);
   async function eventually(check, failure) {
     while (!deadline.aborted && child.exitCode === null) {
       const result = await check();
