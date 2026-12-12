@@ -14,6 +14,23 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'hello') return { dsh, cordis };
   if (operation === 'profile/acquire') return changeGraph(() => acquireProfile(args, signal));
   if (operation === 'profile/release') return changeGraph(() => releaseProfile(args.token));
+  if (operation === 'profile/subscribe') {
+    await changeGraph(() => acquireProfile(args, signal, ctx => provideDeliveryServices(ctx, callHost, signal)));
+    try {
+      await callHost('profile/ready', null);
+      signal.throwIfAborted();
+      await new Promise(done => signal.addEventListener('abort', done, { once: true }));
+    } finally {
+      await changeGraph(() => releaseProfile(args.token));
+    }
+    return;
+  }
+  if (operation === 'schedule/request') {
+    return withProfile(args.token, async owner => {
+      if (!owner.bridge || !owner.services.includes('schedule')) throw Error('Schedule subscription unavailable');
+      return replyInChunks(await scheduleRequest(owner, args.request, signal), callHost, signal);
+    });
+  }
   if (operation === 'tools/request') {
     return withProfile(args.token, async owner => {
       const request = args.request;
@@ -22,7 +39,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
         throw Error('Invalid tool request');
       }
       owner.dispatch ??= createMcpDispatch(root, args.root, {
-        scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'),
+        scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'), unscoped: true,
       });
       return replyInChunks(await owner.dispatch(request, signal), callHost, signal);
     });

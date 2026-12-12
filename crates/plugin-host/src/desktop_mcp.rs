@@ -10,19 +10,8 @@ pub struct DesktopMcp {
 impl DesktopMcp {
     pub async fn open(executable: &Path, home: &Path, root: &str) -> io::Result<Self> {
         let plugin = Registration::pinned;
-        let grants = [
-            plugin("system-prompt", "@deepseek-ai/dsh-system-prompt", true),
-            plugin("tools", "@deepseek-ai/dsh-tools", true),
-            plugin(
-                "tool-executor-native",
-                "@deepseek-ai/dsh-tool-executor-native",
-                true,
-            ),
-            plugin(
-                "timeout-policy",
-                "@deepseek-ai/dsh-tool-call-timeout-policy",
-                false,
-            ),
+        let mut grants = Registration::tool_services();
+        grants.extend([
             plugin("credentials", "@deepseek-ai/dsh-credentials-local", false),
             plugin(
                 "attachment-local",
@@ -38,7 +27,7 @@ impl DesktopMcp {
             ),
             plugin("mcp-resources", "@deepseek-ai/dsh-mcp-resources", false),
             plugin("mcp-manager", "@deepseek-ai/dsh-mcp-manager", true),
-        ];
+        ]);
         let profile = DesktopProfile::acquire(
             executable,
             home,

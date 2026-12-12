@@ -171,14 +171,15 @@ impl SharedTransport {
         deadline: Duration,
         callback: Option<&mut Callback<'_>>,
     ) -> io::Result<Value> {
-        self.dispatch(operation, args, deadline, callback).await
+        self.dispatch(operation, args, Some(deadline), callback)
+            .await
     }
 
     pub(crate) async fn dispatch<C: FnMut(&str, Value) -> io::Result<Value> + ?Sized>(
         &self,
         operation: &'static str,
         args: Value,
-        deadline: Duration,
+        deadline: Option<Duration>,
         callback: Option<&mut C>,
     ) -> io::Result<Value> {
         let (sender, receive) = mpsc::unbounded_channel();
@@ -216,7 +217,13 @@ impl SharedTransport {
             routing: &self.routing,
             finished: false,
         };
-        match timeout(deadline, self.receive(id, operation, receive, callback)).await {
+        let response = self.receive(id, operation, receive, callback);
+        let Some(deadline) = deadline else {
+            let result = response.await;
+            request.finished = true;
+            return result;
+        };
+        match timeout(deadline, response).await {
             Ok(result) => {
                 request.finished = true;
                 result

@@ -54,8 +54,11 @@ function containsExpression(value) {
 function selectEntries(entries, grants) {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const selected = [];
-  for (const { id, name, required, overrides } of grants) {
-    const entry = byId.get(id);
+  for (const { id, name, required, overrides, preset } of grants) {
+    const parent = preset && byId.get(preset);
+    const entry = !preset ? byId.get(id)
+      : parent?.name === '@deepseek-ai/dsh-agent-preset' && !parent.disabled
+        && parent.config?.plugins?.find(plugin => plugin.id === id);
     if (!entry || entry.disabled === true || entry.group === true || entry.name !== name) {
       if (required) throw Error('Required profile registration unavailable: ' + id);
       continue;
@@ -83,14 +86,19 @@ async function unloadEntries(ids) {
   if (ids.length) await root.loader.await();
 }
 
-async function acquireProfile({ token, grants, services }, signal) {
+async function acquireProfile({ token, grants, services }, signal, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
   const location = await profileLocation('desktop');
   const composition = desktopComposition(location);
   const selected = selectEntries(composition.entries, grants);
   await (loaderReady ??= prepareLoader(location, composition));
   const ids = [];
+  let bridge;
   try {
+    if (provide) {
+      if ([...profileUsers.values()].some(owner => owner.bridge)) throw Error('Core subscription already active');
+      bridge = await root.plugin({ name: 'core-services', apply: provide });
+    }
     for (const entry of selected) {
       signal.throwIfAborted();
       const existing = activeEntries.get(entry.id);
@@ -109,10 +117,10 @@ async function acquireProfile({ token, grants, services }, signal) {
     for (const name of services) {
       if (!root.get(name)) throw Error('Required Cordis service unavailable: ' + name);
     }
-    profileUsers.set(token, { ids, grants, selected, location, services, pending: new Set() });
+    profileUsers.set(token, { ids, grants, selected, location, services, bridge, pending: new Set() });
     return ids;
   } catch (error) {
-    await unloadEntries(ids);
+    try { await unloadEntries(ids); } finally { await bridge?.dispose(); }
     throw error;
   }
 }
@@ -122,7 +130,7 @@ async function releaseProfile(token) {
   if (!owner) return;
   profileUsers.delete(token);
   await Promise.allSettled(owner.pending);
-  await unloadEntries(owner.ids);
+  try { await unloadEntries(owner.ids); } finally { await owner.bridge?.dispose(); }
 }
 
 function withProfile(token, run) {

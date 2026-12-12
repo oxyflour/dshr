@@ -173,17 +173,6 @@ enum RequestEncoding<'a> {
 }
 
 impl Executor {
-    pub(crate) async fn open_desktop_plugin(
-        source: &str, executable: &Path, home: &Path, args: Value,
-    ) -> io::Result<Self> {
-        Self::open_with_hello(
-            desktop_node_command(executable, source),
-            &desktop_installation(executable)?,
-            Duration::from_secs(30),
-            args, &[("DSH_HOME", home)], true,
-        ).await
-    }
-
     pub(crate) async fn open_model_source(
         source: &str,
         runtime: &Path,

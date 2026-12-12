@@ -29,7 +29,7 @@ mod desktop_profile;
 mod desktop_mcp;
 pub use desktop_mcp::DesktopMcp;
 mod desktop_schedule;
-pub use desktop_schedule::DesktopScheduleWorker;
+pub use desktop_schedule::DesktopSchedule;
 mod model;
 mod persistence;
 pub mod profile;

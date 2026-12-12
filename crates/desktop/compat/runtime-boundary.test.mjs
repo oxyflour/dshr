@@ -89,8 +89,8 @@ test('D-07 desktop adapters reuse the shared Cordis transport', async () => {
     assert.doesNotMatch(await read('desktop-' + service + '.mjs'), /serveExecutor|new Context\(/);
   }
   for (const path of await readdir(src)) {
-    if (!path.endsWith('.rs') || path === 'desktop_schedule.rs') continue;
-    assert.doesNotMatch(await read(path), /::open_desktop_plugin\s*\(/, path);
+    if (!path.endsWith('.rs')) continue;
+    assert.doesNotMatch(await read(path), /\bopen_desktop_plugin\s*\(/, path);
   }
 });
 
@@ -107,6 +107,10 @@ test('D-07 shared desktop profile mounts only Core-selected registrations', asyn
     assert.doesNotMatch(await read(name + '.mjs'),
       /sessions\.(prepare|enter)|resolveAgent|dsh-desktop-host|serveExecutor|node:child_process/, name);
   }
+  const timer = await read('desktop_schedule.rs');
+  assert.match(timer, /DesktopProfile::reserve/);
+  assert.doesNotMatch(timer, /Executor::|include_str!|SharedTransport::|Command::/);
+  assert.doesNotMatch(await read('desktop-schedule.mjs'), /serveExecutor|new Context\(|root\.plugin\(/);
   const caller = await read('desktop_mcp.rs');
   assert.match(caller, /DesktopProfile::acquire/);
   assert.doesNotMatch(caller, /Executor::|include_str!|SharedTransport::|Command::/);

@@ -1,62 +1,65 @@
-use crate::executor::Executor;
+use crate::desktop_profile::{DesktopProfile, Registration};
 use serde_json::{Value, json};
 use std::{io, path::Path, time::Duration};
+use tokio::sync::watch;
 
-const SOURCE: &str = concat!(
-    include_str!("desktop-mcp-dispatch.mjs"),
-    "\n",
-    include_str!("profile-runtime.mjs"),
-    "\n",
-    include_str!("desktop-plugin.mjs"),
-    "\n",
-    include_str!("desktop-delivery.mjs"),
-    "\n",
-    include_str!("desktop-schedule.mjs"),
-    "\n",
-    include_str!("executor-protocol.mjs"),
-    "\n",
-    include_str!("executor-mux.mjs")
-);
+pub struct DesktopSchedule {
+    profile: DesktopProfile,
+    grants: Vec<Registration>,
+    ready: watch::Sender<bool>,
+}
 
-pub struct DesktopScheduleWorker(Executor);
-
-impl DesktopScheduleWorker {
+impl DesktopSchedule {
     pub async fn open(executable: &Path, home: &Path) -> io::Result<Self> {
-        let desktop = home.join("official-desktop");
-        Executor::open_desktop_plugin(
-            SOURCE,
-            executable,
-            &desktop,
-            json!({"storage":desktop.join("storages")}),
-        )
-        .await
-        .map(Self)
+        let plugin = Registration::pinned;
+        let mut grants = Registration::tool_services();
+        grants.extend([
+            plugin("storage", "@deepseek-ai/dsh-storage", true),
+            plugin("storage-json", "@deepseek-ai/dsh-storage-json", true)
+                .with_config(json!({"root":home.join("official-desktop/storages")})),
+            plugin("storage-domain", "@deepseek-ai/dsh-storage-domain", true),
+            plugin("schedule", "@deepseek-ai/dsh-schedule", true),
+            plugin("tool-schedule", "@deepseek-ai/dsh-tool-schedule", true)
+                .in_preset("preset-standard"),
+        ]);
+        Ok(Self {
+            profile: DesktopProfile::reserve(executable, home).await?,
+            grants,
+            ready: watch::channel(false).0,
+        })
     }
 
-    // Timer callbacks do not belong to a particular tool call. Keep their
-    // subscription on its own executor lane until Core releases the service.
     pub async fn listen(
         &self,
         callback: &mut impl FnMut(&str, Value) -> io::Result<Value>,
     ) -> io::Result<Value> {
-        self.0
-            .request_on_caller("schedule/listen", Value::Null, callback, None)
+        self.profile
+            .subscribe(&self.grants, &["schedule", "tools"], &mut |op, args| {
+                if op == "profile/ready" {
+                    self.ready.send_replace(true);
+                    return Ok(Value::Null);
+                }
+                callback(op, args)
+            })
             .await
     }
 
     pub async fn request(&self, args: Value) -> io::Result<Value> {
-        self.0
-            .request_adapter(
+        self.ready
+            .subscribe()
+            .wait_for(|ready| *ready)
+            .await
+            .map_err(|_| io::ErrorKind::BrokenPipe)?;
+        self.profile
+            .request(
                 "schedule/request",
-                "schedule/next",
-                args,
-                None,
+                json!({"request":args}),
                 Duration::from_secs(60),
             )
             .await
     }
 
-    pub async fn close(&self) {
-        self.0.stop().await
+    pub async fn close(self) -> io::Result<()> {
+        self.profile.close().await
     }
 }

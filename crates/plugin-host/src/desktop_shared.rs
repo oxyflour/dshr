@@ -27,6 +27,10 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("desktop-mcp-dispatch.mjs"),
     "\n",
+    include_str!("desktop-delivery.mjs"),
+    "\n",
+    include_str!("desktop-schedule.mjs"),
+    "\n",
     include_str!("desktop-profile.mjs"),
     "\n",
     include_str!("desktop-shared.mjs")
@@ -111,7 +115,7 @@ impl DesktopShared {
             .dispatch::<fn(&str, Value) -> io::Result<Value>>(
                 op,
                 args,
-                Duration::from_secs(30),
+                Some(Duration::from_secs(30)),
                 None,
             )
             .await
@@ -125,7 +129,17 @@ impl DesktopShared {
         callback: &mut crate::executor::Callback<'_>,
     ) -> io::Result<Value> {
         self.transport
-            .dispatch(op, args, deadline, Some(callback))
+            .dispatch(op, args, Some(deadline), Some(callback))
+            .await
+    }
+
+    pub(crate) async fn subscribe(
+        &self,
+        args: Value,
+        callback: &mut crate::shared_transport::Callback<'_>,
+    ) -> io::Result<Value> {
+        self.transport
+            .dispatch("profile/subscribe", args, None, Some(callback))
             .await
     }
 
@@ -210,6 +224,32 @@ mod tests {
             tools.close().await;
             let fresh = crate::DesktopMcp::open(&exe, &home, "one").await?;
             assert_eq!(fresh.request(request(), deadline).await?, catalog);
+            let timer = crate::DesktopSchedule::open(&exe, &home).await?;
+            let mut receive = |_: &str, _: Value| Ok(Value::Null);
+            tokio::select! {
+                result = timer.listen(&mut receive) => {
+                    return Err(result.err().unwrap_or_else(|| io::Error::other("subscription ended early")));
+                }
+                result = async {
+                    let (scheduled, managed) = tokio::join!(
+                        timer.request(json!({"operation":"catalog","includeSchedule":true,"preset":"standard"})),
+                        fresh.request(request(), deadline)
+                    );
+                    assert_eq!(scheduled?["definitions"].as_array().unwrap().len(), 4);
+                    assert_eq!(managed?, catalog);
+                    let duplicate = crate::DesktopSchedule::open(&exe, &home).await?;
+                    let failed = duplicate.listen(&mut |_, _| Ok(Value::Null)).await;
+                    assert!(failed.unwrap_err().to_string().contains("already active"));
+                    duplicate.close().await?;
+                    Ok::<_,io::Error>(())
+                } => result?,
+                _ = tokio::time::sleep(deadline) => panic!("shared service timeout"),
+            }
+            timer.close().await?;
+            assert_eq!(fresh.request(request(), deadline).await?, catalog);
+            for service in ["schedule", "agents", "sessions", "sessionController", "sessionPersistence"] {
+                assert!(DesktopProfile::acquire(&exe, &home, &[], &[service]).await.is_err());
+            }
             fresh.close().await;
             let other = DesktopFileSearch::open(
                 &exe,

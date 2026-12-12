@@ -1,6 +1,6 @@
 use crate::compatibility_host::{HostEvent, McpChannel, McpCommand, desktop_installation};
 use dshr_agent_core::Cancellation;
-use dshr_plugin_host::DesktopScheduleWorker;
+use dshr_plugin_host::DesktopSchedule;
 use serde_json::{Value, json};
 use std::{collections::VecDeque, io, path::Path, sync::mpsc, time::Duration};
 
@@ -59,7 +59,7 @@ async fn run(
     let executable = desktop_installation()?;
     let mut queue = VecDeque::new();
     loop {
-        let worker = DesktopScheduleWorker::open(&executable, home).await?;
+        let worker = DesktopSchedule::open(&executable, home).await?;
         let changed = tokio::sync::Notify::new();
         let mut callback = |op: &str, mut args: Value| {
             stop.check()?;
@@ -98,7 +98,7 @@ async fn run(
             result = worker.listen(&mut callback) => result.map(|_| false),
             idle = process_requests(&worker, &commands, &changed, &mut queue) => Ok(idle),
         };
-        worker.close().await;
+        worker.close().await?;
         if !result? {
             return Ok(());
         }
@@ -116,7 +116,7 @@ async fn run(
 }
 
 async fn process_requests(
-    worker: &DesktopScheduleWorker,
+    worker: &DesktopSchedule,
     commands: &async_channel::Receiver<McpCommand>,
     changed: &tokio::sync::Notify,
     queue: &mut VecDeque<McpCommand>,
