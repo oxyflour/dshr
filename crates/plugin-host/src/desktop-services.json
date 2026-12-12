@@ -7,6 +7,8 @@
   {"id":"tool-executor-native","name":"@deepseek-ai/dsh-tool-executor-native","extends":"tools"},
   {"id":"timeout-policy","name":"@deepseek-ai/dsh-tool-call-timeout-policy","extends":"tools","optional":true},
   {"id":"credentials","name":"@deepseek-ai/dsh-credentials-local","provides":"credentials"},
+  {"id":"authorization","name":"@deepseek-ai/dsh-authorization","provides":"authorization","requires":["credentials"]},
+  {"id":"deepseek-account","name":"@deepseek-ai/dsh-deepseek-account","provides":"deepseekAccount","requires":["credentials","authorization"],"desktopPlatform":true,"callback":{"method":"startSignIn","path":"/oauth/callback","index":1}},
   {"id":"settings-controller","name":"@deepseek-ai/dsh-api-settings-controller","symbol":"CredentialsController","provides":"credentialsController","requires":["credentials"]},
   {"id":"attachment-local","name":"@deepseek-ai/dsh-attachment-local","provides":"attachments","home":"dshHome","optional":true},
   {"id":"llm","name":"@deepseek-ai/dsh-llm","provides":"llm","optional":true},

@@ -381,7 +381,7 @@ async fn installed_settings_contributions_without_host() -> io::Result<()> {
     let request = |method: &str| panel.request(home, method.to_string(), json!({}));
     assert!(request("pluginInventory").await.is_err());
     let first = request("describe").await?;
-    assert_eq!(first["enabled"].as_array().unwrap().len(), 5);
+    assert_eq!(first["enabled"].as_array().unwrap().len(), 6);
     let data = request("pluginInventory").await?;
     let presets = data["value"]["agentPresets"].as_array().unwrap();
     assert_eq!(presets.iter().filter(|preset| preset["isDefault"] == true).count(), 1);
@@ -397,9 +397,110 @@ async fn installed_settings_contributions_without_host() -> io::Result<()> {
     fs::write(profile.join("cordis.patch.yml"), "- id: plugin-inventory\n  disabled: true\n- id: ui-settings-session-log\n  disabled: true\n")?;
     assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
     let next = request("describe").await?;
-    assert_eq!(next["enabled"].as_array().unwrap().len(), 3);
+    assert_eq!(next["enabled"].as_array().unwrap().len(), 4);
     assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
     Ok(())
+}
+
+#[tokio::test]
+#[ignore = "uses the locked Desktop account service against a temporary loopback platform"]
+async fn installed_account_flow_without_host() -> io::Result<()> {
+    use std::time::Duration;
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let profile = home.join("official-desktop/profiles/desktop");
+    fs::create_dir_all(&profile)?;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let origin = format!("http://{}", listener.local_addr()?);
+    let patch = profile.join("cordis.patch.yml");
+    fs::write(&patch, json!([{"id":"deepseek-account","config":{
+        "platformOrigin":origin,"harnessOrigin":origin,"inferenceOrigin":origin,"allowLoopbackHttp":true
+    }}]).to_string())?;
+    let (redirect, mut redirects) = tokio::sync::mpsc::channel(2);
+    let token = "synthetic-platform-test-only";
+    let platform = tokio::spawn(async move {
+        loop {
+            let (socket, _) = listener.accept().await?;
+            let mut input = BufReader::new(socket);
+            let mut line = String::new();
+            input.read_line(&mut line).await?;
+            let mut length = 0;
+            let mut grant = false;
+            loop {
+                let mut header = String::new();
+                if input.read_line(&mut header).await? == 0 || header == "\r\n" { break; }
+                if let Some((key, value)) = header.split_once(':') {
+                    if key.eq_ignore_ascii_case("content-length") { length = value.trim().parse().unwrap(); }
+                    if key.eq_ignore_ascii_case("x-dsh-auth-token") { grant = value.trim() == token; }
+                }
+            }
+            let mut bytes = vec![0; length];
+            input.read_exact(&mut bytes).await?;
+            let payload = if line.contains("/auth_init ") {
+                let args: Value = serde_json::from_slice(&bytes)?;
+                assert_eq!(args["login_source"], "desktop");
+                redirect.send(args).await.unwrap();
+                json!({"authorize_id":"local","authorize_url":format!("{origin}/dsh/authorize"),"expires_in":30})
+            } else if line.contains("/auth_exchange ") {
+                let args: Value = serde_json::from_slice(&bytes)?;
+                assert_eq!(args["code"], "test");
+                json!({"token":token,"authorized_url":format!("{origin}/dsh/authorized")})
+            } else {
+                assert!(line.contains("/auth_cancel ") || grant, "unexpected platform request");
+                json!({})
+            };
+            let body = json!({"code":0,"data":{"biz_code":0,"biz_data":payload}}).to_string();
+            input.get_mut().write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await?;
+            if grant { return Ok::<_,io::Error>(()); }
+        }
+    });
+    let panel = Settings::default();
+    let request = |args| panel.request(home, "account".into(), args);
+    let watch = || request(json!({"operation":"watch"}));
+    let client = json!({"locale":"zh","timezoneOffsetSeconds":28800});
+    let start = || request(json!({"operation":"startSignIn","client":client}));
+    let http = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(5)).build().map_err(io::Error::other)?;
+    tokio::time::timeout(Duration::from_secs(25), async {
+        assert!(watch().await.is_err());
+        panel.request(home, "describe".into(), json!({})).await?;
+        assert_eq!(watch().await?["value"]["state"]["status"], "signed-out");
+        for cancel in [true,false] {
+            assert_eq!(start().await?["ok"], true);
+            let attempt = loop {
+                let frame = watch().await?;
+                let attempt = &frame["value"]["state"]["attempt"];
+                if attempt["phase"] == "waiting-browser" { break attempt.clone(); }
+                assert_ne!(attempt["phase"], "failed", "{frame}");
+            };
+            let args = redirects.recv().await.unwrap();
+            let callback = args["redirect_uri"].as_str().unwrap();
+            assert!(callback.starts_with("http://127.0.0.1:") && callback.ends_with("/oauth/callback"));
+            assert_eq!(http.get(format!("{callback}?code=test&state=wrong")).send().await.map_err(io::Error::other)?.status(),400);
+            if cancel {
+                let reply = request(json!({"operation":"cancelSignIn","id":attempt["id"]})).await?;
+                assert_eq!(reply["value"]["attempt"]["phase"], "cancelled");
+            } else {
+                let reply = http.get(format!("{callback}?code=test&state={}",args["state"].as_str().unwrap())).send().await.map_err(io::Error::other)?;
+                assert_eq!(reply.status(),302);
+                loop {
+                    let frame = watch().await?;
+                    assert!(!frame.to_string().contains(token));
+                    if frame["value"]["state"]["status"] == "credential-stored" { break; }
+                }
+                assert_eq!(request(json!({"operation":"signOut","client":client})).await?["ok"],true);
+                while watch().await?["value"]["state"]["status"] != "signed-out" {}
+            }
+            assert!(http.get(callback).send().await.is_err());
+        }
+        platform.await??;
+        fs::write(&patch, "- id: ui-settings-account\n  disabled: true\n")?;
+        assert_eq!(start().await.unwrap_err().kind(),io::ErrorKind::WouldBlock);
+        panel.request(home, "describe".into(), json!({})).await?;
+        assert_eq!(start().await.unwrap_err().kind(),io::ErrorKind::PermissionDenied);
+        Ok(())
+    }).await.map_err(|_|io::ErrorKind::TimedOut)?
 }
 
 #[tokio::test]

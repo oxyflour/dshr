@@ -29,6 +29,7 @@ pub use desktop_reference::DesktopFileSearch;
 mod desktop_export;
 pub use desktop_export::export_desktop_session;
 mod desktop_profile;
+pub use desktop_shared::DesktopStream;
 pub use desktop_profile::{DesktopPackageChange, DesktopRegistrations, DesktopRemote};
 mod turn_bindings;
 pub use turn_bindings::TurnBindings;

@@ -341,3 +341,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 按导出名装配设置控制器
 
 [M1-RT-03 回归](m1.md#m1-rt-03-按导出名装配设置控制器)。Windows Job 跟踪 installed_settings_window_without_host 测试程序 25752、conhost 8672。两次进入进程内设置页，按需启动的 DeepSeek Harness.exe 42472 与 43324 顺序执行 dshr-node-executor.mjs，前者退出后才启动后者，全部回收。无官方 Host、监督进程或 React Worker。验证新配置直接显示的遮罩输入框和模型编辑入口。另用临时目录验证合成凭据写入、读取配置状态、删除、拒绝无关引用和过期配置。未进行真实外部模型发现或账号登录，普通设置入口和会话侧栏仍启动旧 Host。
+
+### 2026-12-13 共享服务订阅与账号授权回调
+
+[M1-RT-03 回归](m1.md#m1-rt-03-共享服务订阅与账号授权回调)。Windows Job 中 installed_account_flow_without_host 测试程序 43972、conhost 40660，读取设置触发 DeepSeek Harness.exe 27548 以 Node 执行 dshr-node-executor.mjs。全部退出，无官方 Host、监督进程或 React Worker。临时目录和本机模拟平台验证错误 state 拒绝、取消再登录、授权码交换、状态通知不含令牌、退出及回调关闭。共享服务专项另测单次与流式调用不能互换，取消订阅不影响后续请求，PID 43512 已回收。未使用真实账号，未覆盖浏览器交互。账号 Client 尚未接入进程内面板，普通设置按钮和会话侧栏仍会启动旧 Host。

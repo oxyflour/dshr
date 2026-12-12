@@ -113,6 +113,9 @@ await serveShared(async (operation, args, { signal, callHost }) => {
     await new Promise(done => signal.addEventListener('abort', done, { once: true }));
     return;
   }
+  if (operation === 'profile/stream') {
+    return withProfile(args.token, owner => streamRemote(owner, args, signal, callHost));
+  }
   if (operation === 'profile/call' || operation === 'profile/config') {
     return withProfile(args.token, async owner => {
       const run = operation === 'profile/call' ? callRemote : prepareConfig;

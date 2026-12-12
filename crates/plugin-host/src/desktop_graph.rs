@@ -24,8 +24,19 @@ struct Provider<'a> {
     #[serde(default)]
     direct: bool,
     home: Option<&'a str>,
+    #[serde(default, rename = "desktopPlatform")]
+    desktop_platform: bool,
+    callback: Option<Callback<'a>>,
     #[serde(default)]
     scoped: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Callback<'a> {
+    method: &'a str,
+    path: &'a str,
+    index: usize,
 }
 
 pub(crate) struct Graph {
@@ -163,6 +174,11 @@ impl Walk<'_> {
         }
         let mut grant = Registration::pinned(row.id, row.name, !row.optional);
         grant.symbol = row.symbol;
+        if let Some(callback) = &row.callback {
+            grant.callback = Some(json!({
+                "method": callback.method, "path": callback.path, "index": callback.index
+            }));
+        }
         grant.requires = row.requires.clone();
         grant.provides = row.provides;
         grant.extends = row.extends;
@@ -173,6 +189,14 @@ impl Walk<'_> {
             None => serde_json::Value::Null,
             _ => return Err(io::ErrorKind::InvalidData.into()),
         };
+        if row.desktop_platform {
+            // Resolve the shipped platform expression without evaluating profile JS.
+            grant.overrides["desktopPlatform"] = json!(match std::env::consts::OS {
+                "windows" => Some("win32"),
+                "macos" => Some("darwin"),
+                _ => None,
+            });
+        }
         self.plan.grants.push(grant);
         Ok(())
     }

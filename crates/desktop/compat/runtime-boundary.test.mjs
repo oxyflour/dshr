@@ -383,6 +383,35 @@ test('D-07 scoped backend tools share the Cordis transport and CLI implementatio
   }
 });
 
+test('D-07 callback listeners exist only for the granted operation and exact route', async t => {
+  const { callbackEndpoint } = await import('../../plugin-host/src/desktop-callback.mjs');
+  let dispose;
+  const endpoint = callbackEndpoint({ effect(run) { dispose = run(); } },
+    { method: 'begin', path: '/return', index: 1 });
+  t.after(() => dispose());
+  const route = { kind: 'exact', path: '/return', handler: (_req, res) => res.writeHead(204).end() };
+  assert.deepEqual(await endpoint.argumentsFor('status', []), []);
+  assert.throws(() => endpoint.service.register(route));
+  const args = await endpoint.argumentsFor('begin', ['client', 'desktop']);
+  const origin = args[1];
+  assert.deepEqual(args, ['client', origin, 'desktop']);
+  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.throws(() => endpoint.service.register({ ...route, path: '/' }));
+  const close = endpoint.service.register(route);
+  assert.throws(() => endpoint.service.register(route));
+  assert.equal((await fetch(origin)).status, 404);
+  assert.equal((await fetch(origin + '/return', { method: 'POST' })).status, 404);
+  assert.equal((await fetch(origin + '/return?state=test')).status, 204);
+  close();
+  await assert.rejects(fetch(origin));
+  const [, second] = await endpoint.argumentsFor('begin', ['client']);
+  endpoint.service.register(route);
+  close();
+  assert.equal((await fetch(second + '/return')).status, 204);
+  dispose();
+  await assert.rejects(fetch(second));
+});
+
 test('D-07 shared desktop profile mounts only Core-selected registrations', async () => {
   const src = new URL('../../plugin-host/src/', import.meta.url);
   const read = name => readFile(new URL(name, src), 'utf8');

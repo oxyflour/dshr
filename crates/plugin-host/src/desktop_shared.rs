@@ -39,6 +39,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("desktop-settings.mjs"),
     "\n",
+    include_str!("desktop-callback.mjs"),
+    "\n",
     include_str!("desktop-remote.mjs"),
     "\n",
     include_str!("desktop-profile.mjs"),
@@ -236,6 +238,32 @@ impl DesktopShared {
             .await
     }
 
+    pub(crate) fn stream(
+        self: &Arc<Self>,
+        lease: Arc<crate::DesktopRemote>,
+        args: Value,
+    ) -> io::Result<DesktopStream> {
+        let runtime = IO.as_ref().map_err(|e| io::Error::other(e.to_string()))?;
+        let host = self.clone();
+        let (send, items) = tokio::sync::mpsc::channel(32);
+        let task = runtime.spawn(async move {
+            let _lease = lease;
+            host.transport.dispatch(
+                "profile/stream", args, None,
+                Some(&mut |op: &str, data| {
+                    if op != "stream/item" {
+                        return Err(io::ErrorKind::PermissionDenied.into());
+                    }
+                    // Never block the shared IPC thread on a slow consumer.
+                    send.try_send(data).map_err(|_| io::Error::other("desktop stream overrun"))?;
+                    Ok(Value::Null)
+                }),
+            ).await?;
+            Ok(())
+        });
+        Ok(DesktopStream { items, task: Some(task) })
+    }
+
     pub(crate) async fn subscribe(
         &self,
         args: Value,
@@ -259,6 +287,36 @@ impl DesktopShared {
             runtime.spawn(async move {
                 let _ = self.request(op, args).await;
             });
+        }
+    }
+}
+
+/// The pump lives on the shared transport runtime even when a view receives
+/// consecutive items on different short-lived runtimes.
+pub struct DesktopStream {
+    items: tokio::sync::mpsc::Receiver<Value>,
+    task: Option<tokio::task::JoinHandle<io::Result<()>>>,
+}
+
+impl DesktopStream {
+    pub async fn next(&mut self) -> io::Result<Option<Value>> {
+        if let Some(value) = self.items.recv().await {
+            return Ok(Some(value));
+        }
+        if let Some(task) = self.task.as_mut() {
+            let outcome = task.await;
+            self.task = None;
+            outcome??;
+        }
+        Ok(None)
+    }
+}
+
+impl Drop for DesktopStream {
+    fn drop(&mut self) {
+        if let Some(task) = self.task.take() {
+            // Dropping the dispatch future sends cancellation for this id only.
+            task.abort();
         }
     }
 }
@@ -333,6 +391,30 @@ mod tests {
                 ));
             }
             models.close().await?;
+            let account = Arc::new(crate::DesktopRemote::open(
+                core.clone(), &exe, &home, &["deepseekAccount"], vec![],
+            ).await?);
+            let service = "deepseekAccount";
+            assert!(account.call(service, "watch", vec![]).await.is_err());
+            let mut wrong_mode = account.stream(service, "getState", vec![])?;
+            assert!(wrong_mode.next().await.is_err());
+            let mut updates = account.stream(service, "watch", vec![])?;
+            let first_update = tokio::time::timeout(Duration::from_secs(5), updates.next()).await
+                .map_err(|_| io::ErrorKind::TimedOut)??.unwrap();
+            let state = account.call(service, "getState", vec![]).await?;
+            assert_eq!(state["ok"], true);
+            assert_eq!(first_update["state"], state["value"]);
+            assert_eq!(first_update["type"], "snapshot");
+            assert_eq!(state["value"]["status"], "signed-out");
+            drop(updates);
+            assert_eq!(account.call(service, "getState", vec![]).await?, state);
+            drop(account);
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while a.request("profile/active", Value::Null).await? != activated {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                Ok::<_, io::Error>(())
+            }).await.map_err(|_| io::ErrorKind::TimedOut)??;
             // Two panel queries share this executor but never each other's
             // writable scratch profile or the tools owner's loader.
             let registrations = crate::DesktopRegistrations::open(core.clone(), &exe, &home).await?;

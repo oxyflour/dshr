@@ -1151,7 +1151,8 @@ impl Conversation {
         }
         let snapshot = self.workspace_sidebar_snapshot();
         let client = &mut self.react_workspace;
-        if reloading || snapshot["manager"] != client.snapshot["manager"] {
+        if reloading || snapshot["manager"] != client.snapshot["manager"]
+            || snapshot["settingsGeneration"] != client.snapshot["settingsGeneration"] {
             client.panel_reads.clear();
             client.profile_watch = None;
             client.manager = None;
@@ -1616,10 +1617,23 @@ impl Conversation {
                     return;
                 };
                 let receipt = self.react_workspace.receipt(request);
+                let stop = (method == "account" && input["operation"] == "watch").then(|| {
+                    let (cancel, stop) = tokio::sync::oneshot::channel();
+                    self.react_workspace.panel_reads.insert(request, cancel);
+                    stop
+                });
                 let work = cx.background_executor().spawn(async move {
                     let write = method == "mutate";
                     let result = tokio::runtime::Builder::new_current_thread().enable_all().build()
-                        .and_then(|runtime| runtime.block_on(settings.request(&home, method, input)))
+                        .and_then(|runtime| runtime.block_on(async {
+                            let task = settings.request(&home, method, input);
+                            let Some(stop) = stop else { return task.await; };
+                            tokio::select! {
+                                biased;
+                                _ = stop => Err(std::io::ErrorKind::Interrupted.into()),
+                                result = task => result,
+                            }
+                        }))
                         .unwrap_or_else(|error| {
                             let message = if error.kind() == std::io::ErrorKind::WouldBlock {
                                 "设置已变化，请重新检查后再保存。"
@@ -1637,7 +1651,10 @@ impl Conversation {
                             this.apply_ui_preferences(preferences, cx);
                         }
                         let current = this.settings_generation() == Some(generation);
-                        this.finish_workspace_request(receipt, |_| Some(if current { result } else { json!({"ok":false}) }));
+                        this.finish_workspace_request(receipt, |client| {
+                            client.panel_reads.remove(&request);
+                            Some(if current { result } else { json!({"ok":false}) })
+                        });
                     });
                 }).detach();
             }

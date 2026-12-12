@@ -17,17 +17,34 @@ function extensionRows(entries, extensions) {
   });
 }
 
-async function callRemote(owner, { service, method, params }) {
+async function remoteBinding(owner, { service, method }, stream) {
   if (!owner.services.includes(service)) throw Error('Unbound remote service');
   const target = owner.ctx.get(service);
   const { remoteMethods } = await import(locked('dsh-typert-protocol'));
   const binding = target && remoteMethods(target).find(row => (row.exportName ?? row.method) === method
-    && row.invocation.kind === 'direct' && row.mode !== 'stream');
+    && row.invocation.kind === 'direct' && (row.mode === 'stream') === stream);
   if (target?.typertRemote?.serviceKey !== service || !binding) {
     throw Error('Unregistered remote method');
   }
+  return target[binding.method].bind(target);
+}
+
+async function streamRemote(owner, args, signal, callHost) {
+  const open = await remoteBinding(owner, args, true);
+  signal.throwIfAborted();
+  for await (const value of open(...args.params, signal)) {
+    signal.throwIfAborted();
+    await validateOwner(owner);
+    await callHost('stream/item', value);
+  }
+}
+
+async function callRemote(owner, args) {
+  const invoke = await remoteBinding(owner, args, false);
   try {
-    return { ok: true, value: await target[binding.method](...params) };
+    const endpoint = owner.callbacks.get(args.service);
+    const params = endpoint ? await endpoint.argumentsFor(args.method, args.params) : args.params;
+    return { ok: true, value: await invoke(...params) };
   } catch (error) {
     return { ok: false, error: { code: error.code ?? 'unavailable', message: error.message } };
   }

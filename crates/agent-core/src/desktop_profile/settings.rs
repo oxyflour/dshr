@@ -8,6 +8,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+mod account;
+pub use account::{AccountRequest, DesktopAccount};
 mod models;
 pub use models::ModelSettings;
 
@@ -15,6 +17,7 @@ const INVENTORY: &str = "@deepseek-ai/dsh-host-plugin-inventory";
 const CONTRIBUTIONS: &[(&str, &str)] = &[
     ("plugin-inventory", INVENTORY),
     ("ui-settings-models", models::CLIENT),
+    ("ui-settings-account", account::CLIENT),
     (
         "ui-settings-plugins",
         "@deepseek-ai/dsh-client-ui-settings-plugins",
@@ -109,6 +112,7 @@ impl super::DesktopProfileSnapshot {
             grants,
             namespaces,
             enabled,
+            account: Default::default(),
         })
     }
 
@@ -133,6 +137,7 @@ impl super::DesktopProfileSnapshot {
 }
 
 pub struct DesktopSettings {
+    account: tokio::sync::OnceCell<std::sync::Arc<DesktopAccount>>,
     grants: Vec<Grant>,
     inputs: Inputs,
     registrations: DesktopRegistrations,
@@ -153,6 +158,7 @@ impl DesktopSettings {
             grants: SCHEMAS.to_vec(),
             namespaces,
             enabled,
+            account: Default::default(),
         })
     }
 

@@ -272,6 +272,7 @@ enum SettingsCommand {
     Describe {},
     PluginInventory {},
     Models(dshr_agent_core::ModelSettings),
+    Account(dshr_agent_core::AccountRequest),
     Mutate {
         ns: String,
         ops: Vec<dshr_agent_core::SettingsEdit>,
@@ -293,6 +294,12 @@ impl Settings {
                 let current = slot.as_ref().expect("loaded settings");
                 Ok(json!({"ok":true,"enabled":current.enabled(),
                     "value":{"writable":true, "namespaces":current.namespaces()}}))
+            }
+            SettingsCommand::Account(command) => {
+                let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+                let account = current.account(&crate::compatibility_host::desktop_installation()?).await?;
+                drop(slot);
+                account.request(command).await
             }
             SettingsCommand::Models(command) => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;

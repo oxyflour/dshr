@@ -172,7 +172,7 @@ function selectEntries(entries, grants, roster) {
   if (byId.size !== entries.length) throw Error('Duplicate Desktop registration');
   const selected = [];
   const enabled = new Set();
-  for (const { id, name, required, overrides, scoped, provides, symbol, extends: target } of grants) {
+  for (const { id, name, required, overrides, scoped, provides, symbol, callback, extends: target } of grants) {
     if (target && !enabled.has(target)) {
       if (required) throw Error('Missing extension target: ' + target);
       continue;
@@ -197,7 +197,7 @@ function selectEntries(entries, grants, roster) {
     if (containsExpression(config)) {
       throw Error('Unsupported profile expression: ' + id);
     }
-    selected.push({ id, name, config, ...(symbol && { symbol }), ...(entry.inject && { inject: entry.inject }) });
+    selected.push({ id, name, config, ...(symbol && { symbol }), ...(callback && { callback }), ...(entry.inject && { inject: entry.inject }) });
     if (provides) enabled.add(provides);
   }
   return selected;
@@ -276,7 +276,7 @@ async function acquireProfile({ token, grants, services, imports, roster, projec
   const events = projection ? Object.create(null) : profileEvents;
   const frame = callFrame(inputs, events);
   const owner = { ids: selected.map(item => item.id), grants, selected, extensions, location, services, roster,
-    pending: new Set(), frame, ctx: frame.ctx, bridge: !!provide, expired: true };
+    pending: new Set(), callbacks: new Map(), frame, ctx: frame.ctx, bridge: !!provide, expired: true };
   profileUsers.set(token, owner);
   if (projection) {
     owner.projection = projectLoader(owner, composition, rows, projection);
@@ -301,6 +301,10 @@ async function acquireProfile({ token, grants, services, imports, roster, projec
         deps.set(key, exportedService(id, key));
       }
       const handle = callFrame(deps, events);
+      if (entry.callback) {
+        handle.callback = callbackEndpoint(handle.ctx, entry.callback);
+        deps.set('webServer', handle.callback.service);
+      }
       executions.set(entry.id, handle);
       handle.fiber = await handle.run(plugins.get(entry.id), entry);
     }
@@ -309,6 +313,7 @@ async function acquireProfile({ token, grants, services, imports, roster, projec
       const value = exportedService(entry.id, key);
       if (inputs.has(key) || frame.outputs.has(key)) throw Error('Duplicate service: ' + key);
       inputs.set(key, value);
+      if (entry.callback) owner.callbacks.set(key, executions.get(entry.id).callback);
     }
   }
   signal.throwIfAborted();

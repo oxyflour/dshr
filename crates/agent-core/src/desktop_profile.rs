@@ -16,7 +16,7 @@ const PATCH: &str = "cordis.patch.yml";
 mod packages;
 mod services;
 mod settings;
-pub use settings::{DesktopSettings, ModelSettings, SettingsEdit};
+pub use settings::{AccountRequest, DesktopAccount, DesktopSettings, ModelSettings, SettingsEdit};
 pub(crate) use services::DesktopRegistry;
 pub use services::{DesktopLease, DesktopServices};
 
