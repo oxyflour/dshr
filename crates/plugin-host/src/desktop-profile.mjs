@@ -246,6 +246,12 @@ async function validateOwner(owner) {
   if (owner.expired) throw Error('Expired profile registration');
 }
 
+function exportedService(id, key) {
+  const value = executions.get(id)?.outputs.get(key);
+  if (value == null) throw Error('Missing registered service: ' + key);
+  return value;
+}
+
 async function acquireProfile({ token, grants, services, imports, roster, projection, extensions = [] }, signal, callHost, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
   if (!!provide !== !!imports.length) throw Error('Missing Core service channel');
@@ -285,16 +291,18 @@ async function acquireProfile({ token, grants, services, imports, roster, projec
     signal.throwIfAborted();
     if (mount.includes(entry.id)) {
       const { providers, native } = bindings[entry.id];
-      const deps = projection ? new Map() : new Map(base);
+      const deps = projection || bindings[entry.id].local ? new Map() : new Map(base);
       for (const name of native) deps.set(name, projection ? inputs.get(name) : frame.outputs.get(name));
-      for (const id of providers) {
-        for (const [key, value] of executions.get(id).outputs) deps.set(key, value);
+      for (const [key, id] of Object.entries(providers)) {
+        deps.set(key, exportedService(id, key));
       }
       const handle = callFrame(deps, events);
       executions.set(entry.id, handle);
       handle.fiber = await handle.run(plugins.get(entry.id), entry);
     }
-    for (const [key, value] of executions.get(entry.id).outputs) {
+    const key = bindings[entry.id].export;
+    if (key != null) {
+      const value = exportedService(entry.id, key);
       if (inputs.has(key) || frame.outputs.has(key)) throw Error('Duplicate service: ' + key);
       inputs.set(key, value);
     }

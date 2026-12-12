@@ -13,8 +13,8 @@
   {"id":"mcp-resources","name":"@deepseek-ai/dsh-mcp-resources","provides":"mcpResources","requires":["tools"],"optional":true},
   {"id":"mcp-manager","name":"@deepseek-ai/dsh-mcp-manager","provides":"mcpManager","requires":["tools","credentials","attachments","llm","mcpResources"]},
   {"id":"storage","name":"@deepseek-ai/dsh-storage","provides":"storage"},
-  {"id":"storage-json","name":"@deepseek-ai/dsh-storage-json","extends":"storage","home":"root"},
-  {"id":"storage-domain","name":"@deepseek-ai/dsh-storage-domain","provides":"storageDomain","requires":["storage"]},
+  {"id":"storage-json","name":"@deepseek-ai/dsh-storage-json","provides":"storage.backend.json","requires":["storage"],"home":"root"},
+  {"id":"storage-domain","name":"@deepseek-ai/dsh-storage-domain","provides":"storageDomain","requires":["storage","storage.backend.json"]},
   {"id":"schedule","name":"@deepseek-ai/dsh-schedule","provides":"schedule","requires":["agents","sessions","storageDomain","sessionPersistence","sessionController","sessionTitle","agentPresets"]},
   {"id":"tool-schedule","name":"@deepseek-ai/dsh-tool-schedule","extends":"schedule","requires":["tools","systemPrompt"],"scoped":true,"optional":true}
 ]

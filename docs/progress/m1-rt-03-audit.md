@@ -333,3 +333,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 兼容模型复用 Core 执行器
 
 [M1-RT-03 回归](m1.md#m1-rt-03-兼容模型复用 Core 执行器)。Windows Job 跟踪 installed_shared_model_scopes_without_host，测试进程 37880、conhost 2572、共享执行器 45040，全部退出。模型目录、两个模型及插件清单共用一个 dshr-node-executor.mjs，独立模型进程、监督程序、旧 Host、React Worker 均为零。最初共用一个地址时取消后收到空连接，改用两个独立回环地址并验证取消后首个连接关闭。两个模型使用同名不同值的合成凭据，另一个完成流式回复，关闭后清单仍可读取。未测在线账号。普通设置按钮和会话侧栏仍依赖旧 Host。
+
+### 2026-12-13 Core 按服务名绑定依赖
+
+[M1-RT-03 回归](m1.md#m1-rt-03-Core 按服务名绑定依赖)。Windows Job 跟踪扩展重选测试进程 31748、conhost 22644 和按需启动的 DeepSeek Harness.exe 42792。后者以 Node 执行 dshr-node-executor.mjs，两个本地扩展可同时注册同名私有服务。全部退出，无监督进程、官方 Host 或独立 React Worker。共享服务另测 PID 27048 已回收。此处验证依赖注入边界，不提供进程内不可信代码沙箱。普通设置按钮与会话侧栏仍可走旧 Host。

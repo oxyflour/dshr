@@ -90,13 +90,19 @@ impl Leases {
                 }
                 continue;
             };
-            if row.name != grant.name
+            if extension
+                && (grant.provides.is_some()
+                    || grant.extends.is_some()
+                    || !grant.requires.is_empty())
+                || row.name != grant.name
                 || row.inject.iter().any(|key| !available.contains(key))
                 || grant
                     .extends
                     .as_ref()
                     .is_some_and(|key| !available.contains(key))
-                || extension && !row.inject.iter().any(|key| services.contains(key))
+                || extension
+                    && (row.inject.is_empty()
+                        || row.inject.iter().any(|key| !services.contains(key)))
                 || grant
                     .provides
                     .as_ref()
@@ -119,17 +125,23 @@ impl Leases {
                     }
                 }
             }
-            let providers: Vec<_> = sources
+            // Extensions mutate an existing service. Only its registered owner
+            // can publish the handle, even when a child provides extra services.
+            let providers: BTreeMap<_, _> = sources
                 .iter()
                 .filter(|(key, _, _)| keys.contains(*key))
-                .map(|(_, id, _)| *id)
+                .map(|(key, id, _)| (*key, *id))
                 .collect();
             bindings.insert(
                 row.id.clone(),
-                json!({"providers":providers,"native":native}),
+                json!({"providers":providers,"native":native,"export":grant.provides,"local":extension}),
             );
-            if let Some(key) = grant.provides.as_ref().or(grant.extends.as_ref()) {
+            if let Some(key) = grant.provides.as_ref() {
                 sources.push((key, &row.id, keys));
+            } else if let Some(target) = &grant.extends {
+                if let Some((_, _, deps)) = sources.iter_mut().find(|(key, _, _)| *key == target) {
+                    deps.extend(keys);
+                }
             }
             let mut reuse = false;
             for lease in self.0.values() {
@@ -254,14 +266,43 @@ mod tests {
         input["imports"] = json!(["sessions", "agents"]);
         input["grants"][1]["requires"] = json!(["agents"]);
         let reply = leases.bind(&input, rows()).unwrap();
-        assert_eq!(reply["bindings"]["a"], json!({"providers":[],"native":[]}));
+        assert_eq!(
+            reply["bindings"]["a"],
+            json!({"providers":{},"native":[],"export":"base","local":false})
+        );
         assert_eq!(
             reply["bindings"]["b"],
-            json!({"providers":["a"],"native":["agents"]})
+            json!({"providers":{"base":"a"},"native":["agents"],"export":"api","local":false})
         );
         leases.ready("one").unwrap();
         assert!(leases.bind(&plan("two"), rows()).is_err());
         assert_eq!(leases.release("one"), json!(["b", "a"]));
+    }
+    #[test]
+    fn local_extensions_cannot_publish_or_import_transitive_services() {
+        let mut input = plan("one");
+        input["extensions"] = json!([{"id":"local","name":"file:ext"}]);
+        let mut metadata = rows();
+        metadata
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":"local","name":"file:ext","inject":["api","base"],"digest":"3"}));
+        let mut leases = Leases::default();
+        assert!(leases.bind(&input, metadata.clone()).is_err());
+        metadata[2]["inject"] = json!(["api"]);
+        input["extensions"][0]["provides"] = json!("sessions");
+        assert!(leases.bind(&input, metadata.clone()).is_err());
+        input["extensions"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("provides");
+        let bound = leases.bind(&input, metadata).unwrap();
+        assert_eq!(
+            bound["bindings"]["local"],
+            json!({
+                "providers":{"api":"b"},"native":[],"export":null,"local":true
+            })
+        );
     }
     #[test]
     fn failed_bind_never_borrows_another_owners_grants() {

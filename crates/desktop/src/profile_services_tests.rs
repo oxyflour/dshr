@@ -221,6 +221,11 @@ async fn installed_extension_reselection_without_host() -> io::Result<()> {
         export const inject = ['dynamicCordisRunner'];
         export function apply(ctx) {{
             const record = event => appendFileSync({}, event + '{version} ');
+            if (ctx.get('profileContext') || ctx.get('tools') || !ctx.get('dynamicCordisRunner')) {{
+                throw Error('Unexpected extension inputs');
+            }}
+            // Private children of two independent extensions may use the same key.
+            ctx.provide('privateChild', {{}});
             record('open');
             ctx.effect(() => () => record('close'));
         }}
@@ -250,7 +255,18 @@ async fn installed_extension_reselection_without_host() -> io::Result<()> {
     assert_eq!(next.call("inventory", vec![]).await?["ok"], true);
     select(false)?;
     services.acquire(home, &exe).await?;
-    assert_eq!(fs::read_to_string(marker)?, "open1 close1 open2 close2 ");
+    assert_eq!(fs::read_to_string(&marker)?, "open1 close1 open2 close2 ");
+    let peer = home.join("peer.mjs");
+    fs::copy(&file, &peer)?;
+    fs::write(&patch, json!([{"insert":[
+        {"id":"local-extension","name":name.as_str()},
+        {"id":"peer","name":url::Url::from_file_path(&peer).unwrap().as_str()}
+    ]}]).to_string())?;
+    let both = services.acquire(home, &exe).await?;
+    assert_eq!(both.call("inventory", vec![]).await?["ok"], true);
+    select(false)?;
+    services.acquire(home, &exe).await?;
+    assert_eq!(fs::read_to_string(marker)?, "open1 close1 open2 close2 open2 open2 close2 close2 ");
     Ok(())
 }
 
