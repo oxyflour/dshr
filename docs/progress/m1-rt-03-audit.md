@@ -271,3 +271,11 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 混合路径仍违例。installed_global_close_releases_mcp_before_next_turn 两次从设置切到插件管理，两次设置各启动一组 host.mjs 和官方 Host（34148、40600 及 25536、28336）。切换后旧连接释放，后续 Core 回合的 MCP 结果为 42。含测试进程、两个原包执行器、五次 MCP 夹具、一个工具 runner、两个 Git 和七个 conhost，共 22 次启动和退出。installed_schedule_manager_retains_owner_across_sidebar_start 保持回合存续，从设置切到插件管理再到定时，原调度服务保持。测试进程 42396、conhost 39236、原包执行器 30112、设置触发的 host.mjs 42576 和官方 Host 41324，全部退出。未验证真实设置交互。
 
 剩余约四组。设置和管理页兼容缺口，文件、会话和终端，活动页面 MCP 服务所有权，删除会话镜像、监督器及恢复入口。RT-04 另计。
+
+### 2026-12-13 设置声明与写入
+
+[M1-RT-03 回归](m1.md#m1-rt-03-设置声明与写入)。Windows Job 单跑 installed_settings_projection_without_host，测试进程 43544、conhost 43776、共享执行器 26660，全部退出。空目录读取 21 组设置，无用户清单或补丁写入。拒绝未知命名空间、错误版本、越界字号、非授权字段和表达式。主题字号由 14 改为 18 后验证基础值、显式覆盖和桌面实际偏好。合成搜索密钥写入临时补丁，读回描述及写入回执均不含明文。外部追加注释后旧快照写入被拒，注释保留。
+
+单跑 installed_shared_desktop_services，测试进程 16276、conhost 42416、共享执行器 10756。工具存续期间并发查询两份插件清单以及回合、MCP 和主题声明，执行器 PID 和在用注册集合不变。文件关联查询另触发 powershell 19992、conhost 36720、csc 19968、cvtres 41428。全部退出。两组均无官方 Host、监督器或独立 React Worker。
+
+仍需对接原版设置页，覆盖字段重置、嵌套编辑、凭据、模型和运行中服务刷新。未以声明读取证明插件已激活。仅测试声明投影和已有动态主题接口。剩余约四组，包含设置及管理页兼容缺口，文件、会话和终端，活动页面 MCP 所有权，删除镜像、监督器和恢复入口。RT-04 另计。

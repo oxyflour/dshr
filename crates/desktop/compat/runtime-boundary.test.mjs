@@ -454,3 +454,16 @@ test('D-07 plugin navigation cannot start or borrow the residual CEF host', asyn
   assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /fn open_page\(|PluginsPage::Manager/);
   assert.doesNotMatch(await read('sidebar-client.js'), /pluginNavigation|data-dshr-plugin-manager/);
 });
+
+test('D-07 settings schema inspection cannot start services or write a live profile', async () => {
+  const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+  const schema = await read('../../plugin-host/src/desktop-settings.mjs');
+  assert.match(schema, /redactSecrets\(form,/);
+  assert.match(schema, /selectEntries\(entries, grants\)/);
+  for (const file of [schema, await read('../../plugin-host/src/desktop-remote.mjs')]) {
+    assert.doesNotMatch(file, /\.plugin\(|\.mount\(|\.apply\(|callFrame\(|bootProfile\(|\.writeFile|\.rename\(|child_process/);
+  }
+  const core = await read('../../agent-core/src/desktop_profile/settings.rs');
+  assert.match(core, /revision != self\.revision/);
+  assert.match(core, /self\.inputs\.check\(\)\?;[^]*publish_settings\(/);
+});

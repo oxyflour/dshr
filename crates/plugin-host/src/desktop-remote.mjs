@@ -38,16 +38,19 @@ async function callRemote(owner, { service, method, params }) {
 async function prepareConfig(owner, { id, name, source, changes }) {
   const entries = inspectComposition(owner.location).entries;
   const [row] = selectEntries(entries, [{ id, name, required: true }]);
-  const { Config } = await import(locked(name.slice('@deepseek-ai/'.length)));
-  function validate(config) {
-    return Object.fromEntries(Object.entries(Config(structuredClone(config)))
-      .map(([key, value]) => [key, typeof value?.get === 'function' ? value.get() : value]));
-  }
-  const current = validate(row.config);
+  return prepareSettingsChange(row, { id, name, changes, source });
+}
+
+async function prepareSettingsChange(row, { id, name, changes, source }) {
+  const form = await settingsForm(row);
+  const current = form.project(row.config, true).value;
   if (!Object.keys(changes).length) return { ok: true, value: current };
+  if (containsExpression(changes) || !Object.keys(changes).every(form.accepts)) {
+    return { ok: false, section: current, error: { code: 'invalid' } };
+  }
   let value;
-  try { value = validate({ ...row.config, ...changes }); }
-  catch (error) { return { ok: false, section: current, error: { code: 'invalid', message: error.message } }; }
+  try { value = form.project({ ...row.config, ...changes }, true).value; }
+  catch { return { ok: false, section: current, error: { code: 'invalid' } }; }
   const yaml = require('yaml');
   const doc = yaml.parseDocument(source.trim() || '[]');
   if (doc.errors.length || !yaml.isSeq(doc.contents)) throw Error('Invalid profile patch');

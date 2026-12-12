@@ -68,6 +68,37 @@ impl DesktopRegistrations {
         self.transaction(operation, None).await
     }
 
+    fn conditions(&self) -> Value {
+        json!({
+            "!ctx.get('profileContext')": false,
+            "ctx.get('profileContext')?.name !== 'desktop'": false,
+            "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME":
+                !self.0.has_primary_runtime(),
+            "process.platform === 'win32'": cfg!(windows),
+            "process.platform !== 'win32'": !cfg!(windows),
+        })
+    }
+
+    pub async fn settings(
+        &self,
+        schemas: &[(&'static str, &'static str)],
+        edit: Option<(&str, &str, &Value)>,
+    ) -> io::Result<Value> {
+        if schemas.iter().any(|(_, name)| !name.strip_prefix("@deepseek-ai/dsh-").is_some_and(|suffix|
+            !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        )) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let grants: Vec<_> = schemas.iter()
+            .map(|&(id, name)| Registration::pinned(id, name, false))
+            .collect();
+        let edit = edit.map(|(id, source, changes)| {
+            let (_, name) = schemas.iter().find(|(ns, _)| *ns == id).ok_or(io::ErrorKind::PermissionDenied)?;
+            Ok::<_, io::Error>(json!({"id":id,"name":name,"source":source,"changes":changes}))
+        }).transpose()?;
+        self.0.chunks("profile/settings", json!({"grants": grants, "edit": edit, "conditions": self.conditions()}), Duration::from_secs(30)).await
+    }
+
     pub async fn registries(&self) -> io::Result<Value> {
         self.transaction(Value::Null, Some(("registries", json!([])))).await
     }
@@ -130,14 +161,7 @@ impl DesktopRegistrations {
                 "runtime":query.as_ref().map(|_| self.0.package_runtime()).transpose()?,
                 "activation":operation.get("activation").and_then(|data| data.get("source")),
                 "bundle":operation.get("bundle").is_some(),
-                "conditions": {
-                    "!ctx.get('profileContext')": false,
-                    "ctx.get('profileContext')?.name !== 'desktop'": false,
-                    "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME":
-                        !self.0.has_primary_runtime(),
-                    "process.platform === 'win32'": cfg!(windows),
-                    "process.platform !== 'win32'": !cfg!(windows),
-                }
+                "conditions": self.conditions()
             }
         });
         let profile = DesktopProfile { host: self.0.clone(), token, plan, roster: None };
@@ -396,9 +420,14 @@ impl DesktopProfile {
         timeout: Duration,
     ) -> io::Result<Value> {
         args["token"] = json!(self.token);
+        self.host.chunks(operation, args, timeout).await
+    }
+}
+
+impl DesktopShared {
+    async fn chunks(&self, operation: &'static str, args: Value, timeout: Duration) -> io::Result<Value> {
         let mut text = String::new();
         let complete = self
-            .host
             .request_with_callback(operation, args, timeout, &mut |op, part| {
                 let chunk = part
                     .as_str()
@@ -413,7 +442,9 @@ impl DesktopProfile {
         }
         Ok(serde_json::from_str(&text)?)
     }
+}
 
+impl DesktopProfile {
     pub(crate) async fn close(mut self) -> io::Result<()> {
         self.host.clone().unmount(std::mem::take(&mut self.token))?.await??;
         Ok(())

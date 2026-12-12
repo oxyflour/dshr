@@ -15,6 +15,8 @@ const PATCH: &str = "cordis.patch.yml";
 
 mod packages;
 mod services;
+mod settings;
+pub use settings::DesktopSettings;
 pub(crate) use services::DesktopRegistry;
 pub use services::{DesktopLease, DesktopServices};
 
@@ -352,10 +354,22 @@ async fn configure_desktop_plugin(
     changes: Value,
 ) -> io::Result<Value> {
     let inputs = Inputs::capture(home)?;
-    let path = &home.join(DIR).join(PATCH);
     let original = inputs.patch.as_deref().unwrap_or("");
-    let mut result = remote.prepare_config(id, name, original, &changes).await?;
-    if result["ok"] != true || changes == json!({}) {
+    let result = remote.prepare_config(id, name, original, &changes).await?;
+    publish_settings(&inputs, id, name, &changes, result)
+}
+
+fn publish_settings(
+    inputs: &Inputs,
+    id: &str,
+    name: &str,
+    changes: &Value,
+    mut result: Value,
+) -> io::Result<Value> {
+    inputs.check()?;
+    let path = &inputs.home.join(DIR).join(PATCH);
+    let original = inputs.patch.as_deref().unwrap_or("");
+    if result["ok"] != true || changes == &json!({}) {
         return Ok(result);
     }
     let patch = result

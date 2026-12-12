@@ -33,6 +33,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("desktop-schedule.mjs"),
     "\n",
+    include_str!("desktop-settings.mjs"),
+    "\n",
     include_str!("desktop-remote.mjs"),
     "\n",
     include_str!("desktop-profile.mjs"),
@@ -317,7 +319,18 @@ mod tests {
             // writable scratch profile or the tools owner's loader.
             let registrations = crate::DesktopRegistrations::open(core.clone(), &exe, &home).await?;
             assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &["pluginManager"]).await.is_err());
-            let (inventory, other) = tokio::join!(registrations.inventory(), registrations.inventory());
+            let (inventory, other, forms) = tokio::join!(
+                registrations.inventory(),
+                registrations.inventory(),
+                registrations.settings(&[
+                    ("agent-loop", "@deepseek-ai/dsh-agent-loop"),
+                    ("mcp-manager", "@deepseek-ai/dsh-mcp-manager"),
+                    ("ui-theme", "@deepseek-ai/dsh-client-ui-theme"),
+                ], None),
+            );
+            let forms = forms?;
+            assert_eq!(forms.as_array().unwrap().len(), 3);
+            assert_eq!(forms[2]["value"]["fontSize"], 14);
             let inventory = inventory?;
             assert_eq!(inventory["selection"], other?["selection"]);
             assert!(registrations.prepare_activation("missing", "missing", false, "").await.is_err());

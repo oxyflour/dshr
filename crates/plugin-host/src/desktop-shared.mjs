@@ -54,6 +54,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
     return withProfile(args.token, async owner =>
       replyInChunks(await readProfileMetadata(owner, args), callHost, signal));
   }
+  if (operation === 'profile/settings') return replyInChunks(await profileSettings(args), callHost, signal);
   if (operation === 'profile/inspect') return inspectProfile(args.grants);
   if (operation === 'profile/active') return changeGraph(() =>
     [...executions.keys()]);

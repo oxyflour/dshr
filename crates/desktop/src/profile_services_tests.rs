@@ -253,3 +253,57 @@ async fn installed_extension_reselection_without_host() -> io::Result<()> {
     assert_eq!(fs::read_to_string(marker)?, "open1 close1 open2 close2 ");
     Ok(())
 }
+
+#[tokio::test]
+#[ignore = "uses the locked Desktop settings schemas"]
+async fn installed_settings_projection_without_host() -> io::Result<()> {
+    use dshr_agent_core::DesktopSettings;
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let profile = home.join("official-desktop/profiles/desktop");
+    let patch = profile.join("cordis.patch.yml");
+    let exe = crate::compatibility_host::desktop_installation()?;
+    let load = || DesktopSettings::load(home, &exe);
+    let first = load().await?;
+    assert!(!patch.exists() && !profile.join("package.json").exists());
+    let section = |settings: &DesktopSettings, ns: &str| settings.namespaces().iter()
+        .find(|row| row["ns"] == ns).unwrap_or_else(|| panic!("missing {ns}")).clone();
+    assert_eq!(first.namespaces().len(), 21);
+    let theme = section(&first, "ui-theme");
+    let rev = theme["revision"].as_u64().unwrap();
+    assert_eq!(theme["value"]["fontSize"], 14);
+    assert!(first.set("ui-theme", rev + 1, json!({"fontSize":18})).await.is_err());
+    assert!(first.set("settings", rev, json!({"enabled":true})).await.is_err());
+    for change in [json!({"fontSize":200}), json!({"defaultPreset":"read-only"}),
+                   json!({"fontSize":{"__jsExpr":"10"}})] {
+        assert_eq!(first.set("ui-theme", rev, change).await?["ok"], false);
+    }
+    assert!(!patch.exists());
+    let changed = first.set("ui-theme", rev, json!({"fontSize":18,"preference":"dark"})).await?;
+    assert_eq!(changed["ok"], true);
+    assert!(changed.get("patch").is_none());
+    assert!(first.set("ui-theme", rev, json!({"fontSize":12})).await.is_err());
+    let current = load().await?;
+    let theme = section(&current, "ui-theme");
+    assert_eq!(theme["base"]["fontSize"], 14);
+    assert_eq!(theme["user"]["fontSize"], 18);
+    assert_eq!(crate::ui_preferences::UiPreferences::load(home)?.conversation_font_size, 18);
+    let search = section(&current, "web-search-deepseek");
+    let key = "synthetic-rt03-write-only-value";
+    let saved = current.set("web-search-deepseek", search["revision"].as_u64().unwrap(),
+        json!({"apiKey":key})).await?;
+    assert_eq!(saved["ok"], true);
+    assert!(!saved.to_string().contains(key));
+    let after = load().await?;
+    assert!(!json!(after.namespaces()).to_string().contains(key));
+    assert!(section(&after, "web-search-deepseek")["secrets"].as_array().unwrap()
+        .iter().any(|s| s["path"] == json!(["apiKey"]) && s["set"] == true));
+    let original = fs::read_to_string(&patch)?;
+    assert!(original.contains(key));
+    fs::write(&patch, format!("{original}\n# concurrent edit\n"))?;
+    let chat = section(&after, "ui-chat");
+    let result = after.set("ui-chat", chat["revision"].as_u64().unwrap(), json!({"performanceUsage":"compact"})).await;
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    assert!(fs::read_to_string(&patch)?.contains("# concurrent edit"));
+    Ok(())
+}
