@@ -181,6 +181,7 @@ async fn installed_profile_inventory_without_host() -> io::Result<()> {
 // and never reconstruct a write grant from a Client-provided package name.
 #[derive(Clone, Default)]
 pub(super) struct Manager {
+    install: Arc<std::sync::Mutex<Option<Install>>>,
     snapshot: Arc<tokio::sync::Mutex<Option<dshr_agent_core::DesktopProfileSnapshot>>>,
     images: Arc<std::sync::Mutex<std::collections::HashMap<String, Arc<gpui::RenderImage>>>>,
 }
@@ -197,12 +198,94 @@ enum Command {
     Registries {},
     Inspect { spec: String, registry: Option<String> },
     ListVersions { name: String },
+    InstallBundle { spec: String, options: InstallOptions },
+    UpdateBundle { name: String, version: String, options: UpdateOptions },
+    RemoveBundle { name: String },
+    WaitForInstall { id: String },
+    CancelInstall { id: String },
     ReadBundleDetail { name: String, language: String },
     SetPluginEnabled { id: String, enabled: bool },
     SetBundleEnabled { name: String, enabled: bool },
 }
 
+struct Install {
+    id: String,
+    cancel: dshr_agent_core::Cancellation,
+    completion: tokio::sync::watch::Receiver<Option<Value>>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct InstallOptions {
+    request_id: String,
+    registry: Option<String>,
+    enabled: bool,
+    #[serde(default)]
+    save_exact: bool,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct UpdateOptions {
+    request_id: String,
+    registry: Option<String>,
+}
+
 impl Manager {
+    async fn observe_install(&self, id: &str, stop: bool) -> io::Result<Value> {
+        // The original request holds the snapshot lock. Control messages must
+        // reach its cancellation token without trying to take that lock.
+        let mut result = {
+            let slot = self.install.lock().unwrap();
+            let Some(job) = slot.as_ref().filter(|job| job.id == id) else {
+                return Ok(if stop {
+                    json!({"ok":true,"value":{"status":"not-running"}})
+                } else {
+                    json!({"ok":true,"value":null})
+                });
+            };
+            if stop {
+                job.cancel.cancel();
+            }
+            job.completion.clone()
+        };
+        let answer = result.wait_for(Option::is_some).await
+            .map_err(|_| io::ErrorKind::BrokenPipe)?.clone().unwrap();
+        if !stop {
+            return Ok(answer);
+        }
+        let status = if answer["value"]["application"] == "cancelled" { "cancelled" } else { "too-late" };
+        Ok(json!({"ok":true,"value":{"status":status}}))
+    }
+
+    async fn install(
+        &self,
+        snapshot: &dshr_agent_core::DesktopProfileSnapshot,
+        spec: &str,
+        options: InstallOptions,
+    ) -> io::Result<Value> {
+        if options.enabled || options.request_id.is_empty() || options.request_id.len() > 128 {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let cancel = dshr_agent_core::Cancellation::default();
+        let (finish, completion) = tokio::sync::watch::channel(None);
+        *self.install.lock().unwrap() = Some(Install {
+            id: options.request_id.clone(), cancel: cancel.clone(), completion,
+        });
+        let outcome = snapshot.install_package(spec, options.registry.as_deref(), options.save_exact,
+            &options.request_id, &cancel).await;
+        let answer = match outcome {
+            Ok(answer) => answer,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted =>
+                json!({"ok":true,"value":{"application":"cancelled","stage":"install","changed":false,"target":spec}}),
+            Err(err) => json!({"ok":true,"value":{"application":"failed","stage":"install","changed":false,"target":spec,
+                "error":{"code":"operation-error","diagnostic":err.to_string()}}}),
+        };
+        finish.send_replace(Some(answer.clone()));
+        self.install.lock().unwrap().take();
+        Ok(answer)
+    }
+
     async fn detail(
         &self,
         snapshot: &dshr_agent_core::DesktopProfileSnapshot,
@@ -271,6 +354,11 @@ impl Manager {
         input: Value,
     ) -> io::Result<Value> {
         let command: Command = serde_json::from_value(json!({"method": method, "input": input}))?;
+        match &command {
+            Command::CancelInstall { id } => return self.observe_install(id, true).await,
+            Command::WaitForInstall { id } => return self.observe_install(id, false).await,
+            _ => {}
+        }
         let mut current = self.snapshot.lock().await;
         if matches!(command, Command::Inventory {}) {
             let executable = crate::compatibility_host::desktop_installation()?;
@@ -294,7 +382,12 @@ impl Manager {
             Command::SetBundleEnabled { name, enabled } => {
                 snapshot.set_bundle_enabled(&name, enabled).await
             }
-            Command::Inventory {} => unreachable!(),
+            Command::InstallBundle { spec, options } => self.install(snapshot, &spec, options).await,
+            Command::UpdateBundle { name, version, options } => {
+                snapshot.update_package(&name, &version, options.registry.as_deref(), &options.request_id).await
+            }
+            Command::RemoveBundle { name } => snapshot.remove_package(&name).await,
+            Command::Inventory {} | Command::CancelInstall { .. } | Command::WaitForInstall { .. } => unreachable!(),
         }
     }
 }
@@ -376,4 +469,40 @@ impl Lease {
         let _guard = self.writes.lock().await;
         dshr_agent_core::configure_desktop_plugin(&self.home, &self.remote, id, name, changes).await
     }
+}
+
+#[cfg(test)]
+#[tokio::test]
+#[ignore = "requires the locked Windows Desktop install and loopback access"]
+async fn installed_manager_cancels_only_the_requested_install() -> io::Result<()> {
+    use std::time::Duration;
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}/", listener.local_addr()?);
+    let manager = Manager::default();
+    let call = |method: &str, input| manager.request(home, method.to_owned(), input);
+    call("inventory", json!({})).await?;
+    let install = call("installBundle", json!({"spec":"dshr-held-install@1.0.0",
+        "options":{"enabled":false,"registry":url,"requestId":"active"}}));
+    let control = async {
+        let (_socket, _) = listener.accept().await?;
+        let wrong = call("cancelInstall", json!({"id":"other"})).await?;
+        assert_eq!(wrong["value"]["status"], "not-running");
+        let (wait, stop) = tokio::join!(
+            call("waitForInstall", json!({"id":"active"})),
+            call("cancelInstall", json!({"id":"active"})),
+        );
+        assert_eq!(stop?["value"]["status"], "cancelled");
+        wait
+    };
+    let (installed, waited) = tokio::time::timeout(Duration::from_secs(20), async {
+        tokio::join!(install, control)
+    }).await.expect("manager control waited for the snapshot lock");
+    let answer = installed?;
+    assert_eq!(answer["value"]["application"], "cancelled");
+    assert_eq!(answer, waited?);
+    assert_eq!(call("waitForInstall", json!({"id":"active"})).await?["value"], Value::Null);
+    assert!(!home.join("official-desktop/profiles/desktop/package.json").exists());
+    Ok(())
 }

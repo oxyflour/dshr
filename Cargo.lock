@@ -1523,6 +1523,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sse-stream",
+ "tempfile",
  "tokio",
  "tokio-util",
  "windows-sys 0.61.2",

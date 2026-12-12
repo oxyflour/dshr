@@ -797,19 +797,25 @@ async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
 #[test]
 #[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
 fn installed_schedule_manager_without_host() -> io::Result<()> {
-    exercise_main_panel(false, false)
+    exercise_main_panel(false, false, false)
 }
 
 #[test]
 #[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
 fn installed_plugin_manager_main_slot_without_host() -> io::Result<()> {
-    exercise_main_panel(true, false)
+    exercise_main_panel(true, false, false)
+}
+
+#[test]
+#[ignore = "requires the locked Desktop, loopback registry and a hidden GPUI window"]
+fn installed_manager_window_installs_without_host() -> io::Result<()> {
+    exercise_main_panel(true, false, true)
 }
 
 #[test]
 #[ignore = "uses the locked residual sidebar and a hidden Windows GPUI window"]
 fn installed_schedule_manager_retains_owner_across_sidebar_start() -> io::Result<()> {
-    exercise_main_panel(false, true)
+    exercise_main_panel(false, true, false)
 }
 
 #[test]
@@ -913,7 +919,7 @@ fn installed_global_close_releases_mcp_before_next_turn() -> io::Result<()> {
     outcome.recv().map_err(io::Error::other)?
 }
 
-fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
+fn exercise_main_panel(manager: bool, sidebar: bool, install: bool) -> io::Result<()> {
     use super::PluginsPage;
     const PAGE: &str = "workspace.main";
     let root = tempfile::tempdir()?;
@@ -926,6 +932,7 @@ fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
     store.save_draft(&workspace, FIRST)?;
     store.rename(&workspace, FIRST, FIRST_TITLE, 180)?;
     let manifest = home.join("official-desktop/profiles/desktop/package.json");
+    let registry = install.then(|| crate::compatibility_host::BundleRegistry::start(&home)).transpose()?;
     let path = storage.join("schedule.json");
     let task = json!({
         "record":{"id":"schedule-owner","kind":"after","title":"Read the report","prompt":"Read the fixture report","afterSeconds":60,
@@ -1012,6 +1019,41 @@ fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
                             this.react_workspace.panel_reads.is_empty()
                         })
                     }).await?;
+                    if let Some(registry) = registry {
+                        const SPEC: &str = "dshr-fixture-bundle@1.0.0";
+                        let field = |this: &Conversation| seat(this, PAGE)?.find(|node|
+                            node.label.as_deref() == Some("包名或地址")).map(|node| node.id);
+                        window.update(cx, |this, _, _| {
+                            let reply = this.react_workspace.registry_reply.as_ref().unwrap();
+                            assert_eq!(reply["value"]["registry"], registry.url);
+                            this.react_workspace.event(field(this).unwrap(), "change", json!({"value":SPEC}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "package name", |this, _| {
+                            seat(this, PAGE).is_some_and(|page| page.find(|node|
+                                node.input.as_ref().is_some_and(|field| field.value == SPEC)).is_some())
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            this.react_workspace.event(field(this).unwrap(), "key", json!({"key":"Enter"}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "installed package and activation prompt", |this, _| {
+                            manifest.parent().unwrap().join("node_modules/dshr-fixture-bundle/package.json").is_file()
+                                && seat(this, PAGE).is_some_and(|page| page.find(|node|
+                                    node.text.as_deref() == Some("立即启用") || node.label.as_deref() == Some("立即启用")).is_some())
+                        }).await.inspect_err(|_| {
+                            let _ = window.update(cx, |this, _, _| {
+                                if let Some(page) = seat(this, PAGE) {
+                                    page.visit(&mut |node| {
+                                        if let Some(text) = &node.text { eprintln!("{text}"); }
+                                    });
+                                }
+                            });
+                        })?;
+                        let profile: Value = serde_json::from_slice(&fs::read(&manifest)?)?;
+                        assert!(profile["dependencies"]["dshr-fixture-bundle"].is_string());
+                        assert!(!profile["dsh"]["profile"]["bundles"].as_array().unwrap()
+                            .iter().any(|item| item == "dshr-fixture-bundle"));
+                        registry.close()?;
+                    }
                     window.update(cx, |this, _, cx| {
                         assert!(this.desktop_host.is_none() && this.plugins.is_none());
                         this.dismiss_plugin_panel(cx);

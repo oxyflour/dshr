@@ -191,6 +191,11 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
           registries: () => request('pluginManager', 'registries'),
           inspect: (spec, options, signal) => request('pluginManager', 'inspect', { spec, registry: options?.registry }, signal),
           listVersions: (name, _options, signal) => request('pluginManager', 'listVersions', { name }, signal),
+          installBundle: (spec, options) => request('pluginManager', 'installBundle', { spec, options }),
+          cancelInstall: id => request('pluginManager', 'cancelInstall', { id }),
+          waitForInstall: id => request('pluginManager', 'waitForInstall', { id }),
+          updateBundle: (name, version, options) => request('pluginManager', 'updateBundle', { name, version, options }),
+          removeBundle: name => request('pluginManager', 'removeBundle', { name }),
           listBundles: () => read('bundles'),
           listPlugins: () => read('plugins'),
           // The original controller refreshes its inventory after each change.

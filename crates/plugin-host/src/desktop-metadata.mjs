@@ -12,7 +12,7 @@ function projectedEntries(entries, projection) {
 }
 
 // Only expose entries, without discovery, loading, mutation or HMR.
-function projectLoader(owner, composition, rows, { conditions, activation, bundle, runtime }) {
+function projectLoader(owner, composition, rows, { conditions, activation, bundle, runtime, stage }) {
   const { boot, dir } = owner.location;
   const { entries, profileContext } = composition;
   const parent = { tree: { ctx: { baseUrl: pathToFileURL(installAnchor).href, fiber: { entry: { id: 'include' } } } } };
@@ -22,7 +22,12 @@ function projectLoader(owner, composition, rows, { conditions, activation, bundl
       fiber: fiber?.entry?.options.name === options.name ? { state: fiber.state } : undefined };
   });
   const edit = activation != null;
-  if (edit || bundle || !existsSync(join(dir, 'package.json'))) {
+  if (stage) {
+    if (edit || bundle || !runtime) throw Error('Invalid package transaction');
+    boot.initProfile(stage, profileContext.startedBundles);
+    profileContext.dir = stage;
+    profileContext.patchPath = join(stage, boot.PROFILE_PATCH_FILENAME);
+  } else if (edit || bundle || !existsSync(join(dir, 'package.json'))) {
     const scratch = mkdtempSync(join(tmpdir(), 'dshr-inventory-'));
     owner.cleanup = () => rmSync(scratch, { recursive: true, force: true });
     boot.initProfile(scratch, profileContext.startedBundles);

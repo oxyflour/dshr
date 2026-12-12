@@ -13,6 +13,8 @@ use std::{
 const DIR: &str = "official-desktop/profiles/desktop";
 const PATCH: &str = "cordis.patch.yml";
 
+mod packages;
+
 #[derive(PartialEq)]
 struct Inputs {
     home: PathBuf,
@@ -108,6 +110,15 @@ impl DesktopProfileSnapshot {
         spec: &str,
         registry: Option<&str>,
     ) -> io::Result<Value> {
+        self.inspect_with_cancel(spec, registry, std::future::pending()).await
+    }
+
+    async fn inspect_with_cancel(
+        &self,
+        spec: &str,
+        registry: Option<&str>,
+        cancel: impl Future<Output = ()>,
+    ) -> io::Result<Value> {
         if spec.len() > 8192 || spec.contains('\0') {
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -122,7 +133,7 @@ impl DesktopProfileSnapshot {
                 return Err(io::ErrorKind::PermissionDenied.into());
             }
         }
-        self.package_query(self.registrations.inspect_package(spec, registry)).await
+        self.package_query(self.registrations.inspect_package(spec, registry, cancel)).await
     }
 
     pub async fn package_versions(&self, name: &str) -> io::Result<Value> {
@@ -169,6 +180,10 @@ impl DesktopProfileSnapshot {
 
     pub async fn set_bundle_enabled(&self, name: &str, enabled: bool) -> io::Result<Value> {
         self.inputs.check()?;
+        if self.inventory["bundles"].as_array().is_some_and(|rows| rows.iter()
+            .any(|row| row["name"] == name && row["availability"] == "profile")) {
+            return self.select_package(name, enabled).await;
+        }
         let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
         let rows = self.inventory["bundles"].as_array().ok_or_else(denied)?;
         let mut matching = rows.iter().filter(|row| row["name"] == name);

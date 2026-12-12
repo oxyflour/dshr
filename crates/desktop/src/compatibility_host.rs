@@ -2343,6 +2343,9 @@ pub(super) fn stop_child(child: &mut Child) {
 }
 
 #[cfg(test)]
+pub(crate) use tests::BundleRegistry;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::ui_preferences::Appearance;
@@ -2389,9 +2392,9 @@ mod tests {
         files: Arc<TempDir>,
     }
 
-    struct BundleRegistry {
+    pub(crate) struct BundleRegistry {
         process: Child,
-        url: String,
+        pub(crate) url: String,
     }
 
     struct DesktopFixture(Child);
@@ -2403,7 +2406,7 @@ mod tests {
     }
 
     impl BundleRegistry {
-        fn start(home: &Path) -> io::Result<Self> {
+        pub(crate) fn start(home: &Path) -> io::Result<Self> {
             let script = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../tools/m1.1/desktop-bundle-registry.mjs");
             let process = Command::new(desktop_installation()?)
@@ -2430,7 +2433,7 @@ mod tests {
             Ok(registry)
         }
 
-        fn close(mut self) -> io::Result<()> {
+        pub(crate) fn close(mut self) -> io::Result<()> {
             drop(self.process.stdin.take());
             if !self.process.wait()?.success() {
                 return Err(io::Error::other(
@@ -16373,6 +16376,65 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         assert!(mirror.history(&workspace, "other").is_err());
         assert!(store.history(&workspace, "selected")?.through_seq > initial);
         fixture.close()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the locked Windows Desktop install and loopback access"]
+    async fn installed_package_lifecycle_without_host() -> io::Result<()> {
+        use dshr_agent_core::{Cancellation, DesktopProfileSnapshot, new_id};
+        let root = tempfile::tempdir()?;
+        let home = root.path();
+        let registry = BundleRegistry::start(home)?;
+        let exe = desktop_installation()?;
+        let dir = home.join("official-desktop/profiles/desktop");
+        let name = "dshr-fixture-bundle";
+        let package = dir.join("node_modules").join(name);
+        let version = || -> io::Result<Value> {
+            Ok(serde_json::from_slice::<Value>(&fs::read(package.join("package.json"))?)?["version"].clone())
+        };
+        let load = || DesktopProfileSnapshot::load(home, &exe);
+        let initial = load().await?;
+        let spec = format!("{name}@1.0.0");
+        let installed = initial.install_package(&spec, Some(&registry.url), true, &new_id()?, &Cancellation::default()).await?;
+        assert_eq!(installed["value"]["application"], "restart-required", "{installed}");
+        assert_eq!(version()?, "1.0.0");
+        let log = installed["value"]["packageResult"]["logPath"].as_str().expect("retained pnpm output");
+        assert!(Path::new(log).starts_with(dir.join(".plugin-manager/logs")) && Path::new(log).is_file());
+        assert!(initial.registries().await.is_err());
+        eprintln!("package 1.0.0 installed");
+        let one = load().await?;
+        let enabled = one.set_bundle_enabled(name, true).await?;
+        assert_eq!(enabled["value"]["enabled"], true, "{enabled}");
+        let active = load().await?;
+        assert!(active.inventory()["selection"].as_array().unwrap().iter().any(|item| item == name));
+        let disabled = active.set_bundle_enabled(name, false).await?;
+        assert_eq!(disabled["value"]["enabled"], false, "{disabled}");
+        eprintln!("package selection toggled");
+        let upgrade = load().await?.update_package(name, "2.0.0", Some(&registry.url), &new_id()?).await?;
+        assert_eq!(upgrade["value"]["result"]["application"], "restart-required", "{upgrade}");
+        assert_eq!(version()?, "2.0.0");
+        eprintln!("package 2.0.0 installed");
+        let two = load().await?;
+        let manifest = fs::read(dir.join("package.json"))?;
+        let lock = fs::read(dir.join("pnpm-lock.yaml"))?;
+        let broken = two.update_package(name, "3.0.0", Some(&registry.url), &new_id()?).await?;
+        assert_eq!(broken["value"]["result"]["application"], "failed", "{broken}");
+        assert_eq!(broken["value"]["result"]["changed"], false);
+        assert_eq!(manifest, fs::read(dir.join("package.json"))?);
+        assert_eq!(lock, fs::read(dir.join("pnpm-lock.yaml"))?);
+        assert_eq!(version()?, "2.0.0");
+        eprintln!("rejected broken 3.0.0");
+        let removed = two.remove_package(name).await?;
+        assert_eq!(removed["value"]["application"], "restart-required", "{removed}");
+        assert!(!package.exists());
+        assert!(!load().await?.inventory()["bundles"].as_array().unwrap().iter().any(|row| row["name"] == name));
+        assert!(!dir.join("bundle-lifecycle.txt").exists());
+        registry.close()?;
+        let requests: Vec<String> = serde_json::from_slice(&fs::read(home.join("registry-requests.json"))?)?;
+        for version in ["1.0.0", "2.0.0", "3.0.0"] {
+            assert!(requests.iter().any(|line| line.ends_with(&format!("-{version}.tgz"))), "{requests:?}");
+        }
+        Ok(())
     }
 
     #[tokio::test]

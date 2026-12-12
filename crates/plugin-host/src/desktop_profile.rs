@@ -40,6 +40,14 @@ impl Registration {
     }
 }
 
+/// The package manager may mutate only the Core-created working copy.
+pub enum DesktopPackageChange<'a> {
+    Install { spec: &'a str, options: Value },
+    Update { name: &'a str, version: &'a str, options: Value },
+    Remove { name: &'a str },
+    Enable { name: &'a str, enabled: bool },
+}
+
 /// A read-only lease on the same runtime used by active plugin scopes.
 /// Recompose on each check so disabled or substituted services lose access.
 pub struct DesktopRegistrations(pub(crate) Arc<DesktopShared>);
@@ -64,8 +72,15 @@ impl DesktopRegistrations {
         self.transaction(Value::Null, Some(("registries", json!([])))).await
     }
 
-    pub async fn inspect_package(&self, spec: &str, registry: Option<&str>) -> io::Result<Value> {
-        self.transaction(Value::Null, Some(("inspect", json!([spec, {"registry":registry}])))).await
+    pub async fn inspect_package(
+        &self,
+        spec: &str,
+        registry: Option<&str>,
+        cancel: impl Future<Output = ()>,
+    ) -> io::Result<Value> {
+        self.run_transaction(
+            Value::Null, Some(("inspect", json!([spec, {"registry":registry}]))), None, cancel,
+        ).await
     }
 
     pub async fn package_versions(&self, name: &str) -> io::Result<Value> {
@@ -77,6 +92,31 @@ impl DesktopRegistrations {
         operation: Value,
         query: Option<(&'static str, Value)>,
     ) -> io::Result<Value> {
+        self.run_transaction(operation, query, None, std::future::pending()).await
+    }
+
+    pub async fn prepare_package(
+        &self,
+        stage: &Path,
+        change: DesktopPackageChange<'_>,
+        cancel: impl Future<Output = ()>,
+    ) -> io::Result<Value> {
+        let (method, params) = match change {
+            DesktopPackageChange::Install { spec, options } => ("installBundle", json!([spec, options])),
+            DesktopPackageChange::Update { name, version, options } => ("updateBundle", json!([name, version, options])),
+            DesktopPackageChange::Remove { name } => ("removeBundle", json!([name])),
+            DesktopPackageChange::Enable { name, enabled } => ("setBundleEnabled", json!([name, enabled])),
+        };
+        self.run_transaction(Value::Null, Some((method, params)), Some(stage), cancel).await
+    }
+
+    async fn run_transaction(
+        &self,
+        operation: Value,
+        query: Option<(&'static str, Value)>,
+        stage: Option<&Path>,
+        cancel: impl Future<Output = ()>,
+    ) -> io::Result<Value> {
         // Keep each disposable profile private until its effects have drained.
         let _exclusive = self.0.projection.lock().await;
         let home = self.0.profile_dir().parent().ok_or(io::ErrorKind::InvalidInput)?;
@@ -86,6 +126,7 @@ impl DesktopRegistrations {
             "token":token, "grants":selection.grants, "services":["pluginManager"],
             "imports":[], "projected":selection.imports,
             "projection":{
+                "stage":stage,
                 "runtime":query.as_ref().map(|_| self.0.package_runtime()).transpose()?,
                 "activation":operation.get("activation").and_then(|data| data.get("source")),
                 "bundle":operation.get("bundle").is_some(),
@@ -102,10 +143,27 @@ impl DesktopRegistrations {
         let profile = DesktopProfile { host: self.0.clone(), token, plan, roster: None };
         profile.host.mount(&profile.plan).await?;
         let result = if let Some((method, params)) = query {
-            profile.request("profile/call", json!({
+            let request = profile.request("profile/call", json!({
                 "service":"pluginManager", "method":method, "params":params,
                 "withSignal":matches!(method, "inspect" | "listVersions"),
-            }), Duration::from_secs(90)).await
+            }), Duration::from_secs(if stage.is_some() { 3600 } else { 90 }));
+            tokio::pin!(request);
+            tokio::select! {
+                biased;
+                answer = &mut request => answer,
+                _ = cancel => if method != "installBundle" {
+                    Err(io::ErrorKind::Interrupted.into())
+                } else {
+                    // Use the same manager instance. Wait for the original
+                    // result before releasing its lease and working copy.
+                    let stop = profile.request("profile/call", json!({
+                        "service":"pluginManager", "method":"cancelInstall",
+                        "params":[params[1]["requestId"]]
+                    }), Duration::from_secs(90)).await;
+                    let answer = request.await;
+                    stop.and(answer)
+                }
+            }
         } else {
             profile.request("profile/metadata", json!({
                 "activation": operation.get("activation"),

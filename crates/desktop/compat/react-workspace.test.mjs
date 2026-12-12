@@ -1460,7 +1460,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   await close();
 });
 
-test('main slot cancels registry inspection when its manager closes', { timeout: 12000 }, async t => {
+async function inspectFixturePackage(t) {
   const { send, next, reply, event, locate, close } = startHostedWorker(t, 'workspace');
   const request = method => next(message => message.operation === 'panelRequest' && message.method === method);
   send({ kind: 'show', snapshot: workspaceSnapshot({ manager: 51 }) });
@@ -1479,6 +1479,29 @@ test('main slot cancels registry inspection when its manager closes', { timeout:
   assert.equal(inspection.service, 'pluginManager');
   assert.equal(inspection.generation, 51);
   assert.equal(inspection.input.spec, spec);
+  return { send, next, reply, request, close, inspection, spec, registry };
+}
+
+test('main slot uses the inspected package and recovers by the same install id', { timeout: 12000 }, async t => {
+  const { reply, request, close, inspection, spec, registry } = await inspectFixturePackage(t);
+  const name = 'dshr-fixture-bundle';
+  reply(inspection, { ok: true, value: { status: 'accepted', kind: 'registry', bundle: true,
+    registry, name, version: '1.0.0' } });
+  const install = await request('installBundle');
+  const { requestId } = install.input.options;
+  assert.ok(requestId);
+  assert.deepEqual(install.input, { spec, options: { enabled: false, requestId, registry } });
+  reply(install, { ok: false, error: { message: 'reply lost' } });
+  const resume = await request('waitForInstall');
+  assert.deepEqual(resume.input, { id: requestId });
+  reply(resume, { ok: true, value: { application: 'restart-required', changed: true,
+    stage: 'enable', enabled: false, target: name, bundle: name, version: '1.0.0' } });
+  assert.equal((await request('inventory')).generation, 51);
+  await close();
+});
+
+test('main slot cancels registry inspection when its manager closes', { timeout: 12000 }, async t => {
+  const { send, next, reply, close, inspection } = await inspectFixturePackage(t);
   send({ kind: 'update', snapshot: workspaceSnapshot({ manager: null }) });
   const cancel = await next(message => message.kind === 'cancelPanelRequest');
   assert.equal(cancel.request, inspection.request);
