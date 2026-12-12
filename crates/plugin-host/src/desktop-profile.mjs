@@ -1,0 +1,141 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
+
+// Only the Rust selection crosses the activation boundary. Never hand the
+// desktop root include, executable expressions or user module URLs to Loader.
+const activeEntries = new Map();
+const profileUsers = new Map();
+let graphTail = Promise.resolve();
+let loaderReady;
+
+function changeGraph(change) {
+  const task = graphTail.then(change);
+  graphTail = task.catch(() => {});
+  return task;
+}
+
+let defaultProfile;
+function desktopComposition(location) {
+  const { boot, dir } = location;
+  const args = { name: 'desktop', overlays: [] };
+  if (existsSync(join(dir, 'package.json'))) return composeProfile(location, args);
+  // Resolve the shipped template once, without changing a fresh user profile.
+  if (!defaultProfile) {
+    const scratch = mkdtempSync(join(tmpdir(), 'dshr-profile-'));
+    try {
+      boot.initProfile(scratch, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']);
+      defaultProfile = boot.loadProfileDirectory('dsh', scratch, installAnchor);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }
+  const patchPath = join(dir, boot.PROFILE_PATCH_FILENAME);
+  const patches = existsSync(patchPath) ? boot.loadOverlayPatches('dsh', patchPath) : [];
+  return composeProfile(location, args, { ...defaultProfile, name: args.name, dir, patchPath, patches });
+}
+
+async function prepareLoader({ boot }, { profile, profileContext }) {
+  const { default: Loader } = await import(locked('cordis-plugin-loader', '1.1.0'));
+  const environment = await import(locked('dsh-launch-environment'));
+  const resolution = await boot.createRuntimeResolution({ installAnchor, profile });
+  root.baseUrl = new URL('./', pathToFileURL(installAnchor)).href;
+  root.provide('profileContext', profileContext);
+  root.provide(environment.DSH_LAUNCH_ENVIRONMENT_KEY, environment.createLaunchEnvironmentSnapshot([]));
+  await root.plugin(Loader);
+  await root.plugin(boot.PluginPackages, { resolution });
+}
+
+function containsExpression(value) {
+  return value && typeof value === 'object' &&
+    (Object.hasOwn(value, '__jsExpr') || Object.values(value).some(containsExpression));
+}
+
+function selectEntries(entries, grants) {
+  const byId = new Map(entries.map(entry => [entry.id, entry]));
+  const selected = [];
+  for (const { id, name, required, overrides } of grants) {
+    const entry = byId.get(id);
+    if (!entry || entry.disabled === true || entry.group === true || entry.name !== name) {
+      if (required) throw Error('Required profile registration unavailable: ' + id);
+      continue;
+    }
+    if (entry.disabled != null && entry.disabled !== false) throw Error('Invalid activation rule: ' + id);
+    if (entry.config != null && (Array.isArray(entry.config) || typeof entry.config !== 'object')) {
+      throw Error('Invalid profile configuration: ' + id);
+    }
+    const config = { ...entry.config, ...overrides };
+    if (containsExpression(config)) {
+      throw Error('Unsupported profile expression: ' + id);
+    }
+    selected.push({ id, name, config });
+  }
+  return selected;
+}
+
+async function unloadEntries(ids) {
+  for (const id of ids.toReversed()) {
+    const live = activeEntries.get(id);
+    if (--live.users > 0) continue;
+    activeEntries.delete(id);
+    root.loader.remove(id);
+  }
+  if (ids.length) await root.loader.await();
+}
+
+async function acquireProfile({ token, grants, services }, signal) {
+  if (profileUsers.has(token)) throw Error('Duplicate profile owner');
+  const location = await profileLocation('desktop');
+  const composition = desktopComposition(location);
+  const selected = selectEntries(composition.entries, grants);
+  await (loaderReady ??= prepareLoader(location, composition));
+  const ids = [];
+  try {
+    for (const entry of selected) {
+      signal.throwIfAborted();
+      const existing = activeEntries.get(entry.id);
+      if (existing) {
+        if (!isDeepStrictEqual(existing.entry, entry)) throw Error('Profile registration changed: ' + entry.id);
+        existing.users++;
+      } else {
+        locked(entry.name.slice('@deepseek-ai/'.length));
+        await root.loader.create(structuredClone(entry));
+        activeEntries.set(entry.id, { users: 1, entry });
+      }
+      ids.push(entry.id);
+    }
+    await root.loader.await();
+    signal.throwIfAborted();
+    for (const name of services) {
+      if (!root.get(name)) throw Error('Required Cordis service unavailable: ' + name);
+    }
+    profileUsers.set(token, { ids, grants, selected, location, services, pending: new Set() });
+    return ids;
+  } catch (error) {
+    await unloadEntries(ids);
+    throw error;
+  }
+}
+
+async function releaseProfile(token) {
+  const owner = profileUsers.get(token);
+  if (!owner) return;
+  profileUsers.delete(token);
+  await Promise.allSettled(owner.pending);
+  await unloadEntries(owner.ids);
+}
+
+function withProfile(token, run) {
+  const owner = profileUsers.get(token);
+  if (!owner || owner.expired) throw Error('Expired profile registration');
+  try {
+    const current = selectEntries(desktopComposition(owner.location).entries, owner.grants);
+    if (!isDeepStrictEqual(current, owner.selected)) throw Error('Desktop profile changed');
+  } catch (error) {
+    owner.expired = true;
+    throw error;
+  }
+  const task = Promise.resolve().then(() => run(owner));
+  owner.pending.add(task);
+  return task.finally(() => owner.pending.delete(task));
+}

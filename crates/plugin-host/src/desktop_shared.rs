@@ -13,6 +13,8 @@ use tokio::{
 };
 
 const SOURCE: &str = concat!(
+    include_str!("profile-runtime.mjs"),
+    "\n",
     include_str!("desktop-plugin.mjs"),
     "\n",
     include_str!("shared-transport.mjs"),
@@ -22,6 +24,10 @@ const SOURCE: &str = concat!(
     include_str!("desktop-applications.mjs"),
     "\n",
     include_str!("desktop-export.mjs"),
+    "\n",
+    include_str!("desktop-mcp-dispatch.mjs"),
+    "\n",
+    include_str!("desktop-profile.mjs"),
     "\n",
     include_str!("desktop-shared.mjs")
 );
@@ -143,7 +149,14 @@ mod tests {
     fn installed_shared_desktop_services() -> io::Result<()> {
         let exe = PathBuf::from(std::env::var_os("DSHR_LOCKED_DESKTOP_TEST").unwrap());
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let home = std::env::temp_dir().join(format!("dshr-shared-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!(
+            "dshr-shared-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
         let profile = home.join("official-desktop");
         let runtime = || {
             tokio::runtime::Builder::new_current_thread()
@@ -161,6 +174,43 @@ mod tests {
             let pid = a.transport.pid().unwrap();
             eprintln!("Desktop shared child PID {pid}");
             assert!(DesktopShared::acquire(&exe, &root).await.is_err());
+            // A tool scope shares the process with the file service. Load
+            // overlapping graphs, then check the actual DI service lifetime.
+            use crate::desktop_profile::{DesktopProfile, Registration};
+            let grants = [
+                Registration::pinned("system-prompt", "@deepseek-ai/dsh-system-prompt", true),
+                Registration::pinned("tools", "@deepseek-ai/dsh-tools", true),
+                Registration::pinned("tool-executor-native", "@deepseek-ai/dsh-tool-executor-native", true),
+            ];
+            assert!(DesktopProfile::acquire(&exe, &home, &grants[1..], &["tools"]).await.is_err());
+            let owner = DesktopProfile::acquire(&exe, &home, &grants, &["tools"]).await?;
+            let peer = DesktopProfile::acquire(&exe, &home, &grants, &["tools"]).await?;
+            owner.close().await?;
+            DesktopProfile::acquire(&exe, &home, &[], &["tools"]).await?.close().await?;
+            for forbidden in ["agents", "sessions", "sessionController", "sessionPersistence"] {
+                assert!(DesktopProfile::acquire(&exe, &home, &[], &[forbidden]).await.is_err());
+            }
+            peer.close().await?;
+            assert!(DesktopProfile::acquire(&exe, &home, &[], &["tools"]).await.is_err());
+            assert!(!profile.exists());
+            // A revoked registration cannot be revived by restoring the file.
+            // Fresh callers can load it after the old owner has released it.
+            let request = || json!({"session":"one","operation":"catalog","workspace":root});
+            let deadline = Duration::from_secs(10);
+            let tools = crate::DesktopMcp::open(&exe, &home, "one").await?;
+            let catalog = tools.request(request(), deadline).await?;
+            assert_eq!(catalog["definitions"], json!([]));
+            std::fs::create_dir_all(&profile)?;
+            let patch = profile.join("cordis.patch.yml");
+            std::fs::write(&patch, "- id: mcp-manager\n  disabled: true\n")?;
+            assert!(tools.request(request(), deadline).await.is_err());
+            assert!(crate::DesktopMcp::open(&exe, &home, "two").await.is_err());
+            std::fs::remove_file(patch)?;
+            assert!(tools.request(request(), deadline).await.is_err());
+            tools.close().await;
+            let fresh = crate::DesktopMcp::open(&exe, &home, "one").await?;
+            assert_eq!(fresh.request(request(), deadline).await?, catalog);
+            fresh.close().await;
             let other = DesktopFileSearch::open(
                 &exe,
                 &profile,

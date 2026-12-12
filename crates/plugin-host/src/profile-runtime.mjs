@@ -22,13 +22,18 @@ async function profileLocation(name) {
   return { boot, cmdline, home, dir, root: join(dir, 'cordis.yml') };
 }
 
-async function bootProfile({ boot, cmdline, home, dir, root }, args, suppressed, verifyHost) {
-  const profile = boot.loadProfileDirectory('dsh', dir, installAnchor);
+function composeProfile({ boot, home, dir }, args, profile = boot.loadProfileDirectory('dsh', dir, installAnchor)) {
   const profileContext = { name: args.name, dir, home, cwd: args.workspace ?? process.cwd(), patchPath: profile.patchPath,
     installAnchor, startedBundles: profile.layers.map(layer => layer.packageName),
     overlays: args.overlays.flatMap(file => boot.loadOverlayPatches('dsh', file)), telemetryDisabledEnv: '1' };
   const initial = boot.readProfilePatches('dsh', profileContext, profile);
-  for (const entry of boot.composeEntries([initial])) {
+  return { profile, profileContext, entries: boot.composeEntries([initial]) };
+}
+
+async function bootProfile(location, args, suppressed, verifyHost) {
+  const { boot, cmdline, root } = location;
+  const { profile, profileContext, entries } = composeProfile(location, args);
+  for (const entry of entries) {
     if (suppressed.has(entry.name)) profileContext.overlays.push({ id: entry.id, disabled: true });
   }
   const resolution = await boot.createRuntimeResolution({ installAnchor, profile });

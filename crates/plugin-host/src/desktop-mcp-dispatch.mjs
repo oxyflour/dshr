@@ -11,7 +11,7 @@ export function hasMcpServers(ctx) {
 
 export function createMcpDispatch(ctx, selectedSession, modules) {
   const versions = new WeakMap();
-  const ownedSessions = new Map();
+
   let versionsCount = 0;
 
   function generation(tool) {
@@ -19,31 +19,12 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     return versions.get(tool);
   }
 
-  function acquireSession(id, workspace, delegation) {
-    if (modules) {
-      // The plugin receives immutable call metadata only. No Session service,
-      // Agent or persistence plugin is installed in the standalone worker.
-      return { live: Object.freeze({ id, header: Object.freeze({ id, cwd: workspace, ...delegation }) }), release() {} };
-    }
-    let entry = ownedSessions.get(id);
-    if (!entry) {
-      const current = ctx.sessions.get(id);
-      if (current) return current.header.cwd === workspace ? { live: current, release() {} } : undefined;
-      // Rust owns the durable checkpoints. No creation event or writes are
-      // published for this temporary, read-only session in the original store.
-      const live = ctx.sessions.prepare(id, { meta: { cwd: workspace, ...delegation } });
-      entry = { live, detach: ctx.sessions.enter(live), count: 0 };
-      ownedSessions.set(id, entry);
-    }
-    if (entry.live.header.cwd !== workspace) return undefined;
-    entry.count++;
-    return { live: entry.live, release() {
-      if (--entry.count === 0) {
-        ownedSessions.delete(id);
-        entry.detach();
-      }
-    } };
-  }
+  // Only the legacy upstream bridge supplies its own session binding.
+  // Core-backed tools receive a read-only projection for this call.
+  const acquireSession = modules.acquireSession ?? ((id, workspace, delegation) => ({
+    live: Object.freeze({ id, header: Object.freeze({ id, cwd: workspace, ...delegation }) }),
+    release() {},
+  }));
 
   async function handle(request, signal) {
     const { operation, preset, session, workspace } = request;
@@ -60,7 +41,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     const allowName = name => (inSelectedSession && isMcpTool(name)) || (scheduleEnabled && scheduleTools.has(name));
     if (!inSelectedSession && !scheduleEnabled) return null;
     if (operation === 'catalog' && !scheduleEnabled && !hasMcpServers(ctx)) return { definitions: [], instructions: [] };
-    const registry = modules?.unscoped ? undefined : ctx.get('agentPresets');
+    const registry = modules.unscoped ? undefined : ctx.get('agentPresets');
     await using scope = preset == null && !scheduleEnabled ? undefined : await registry?.acquireScope(preset ?? undefined);
     signal.throwIfAborted();
     const key = scope?.key;
@@ -95,7 +76,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     const options = { ...request.modelSelection };
     if (schedule && request.rootSession !== session) options.subagentDepth = 1;
     const agent = { id: session, options };
-    const { createScope, bindScopeParent } = await import(modules?.scope ?? process.env.DSHR_COMPAT_SCOPE_MODULE);
+    const { createScope, bindScopeParent } = await import(modules.scope);
     const callerScope = schedule ? createScope(ctx, agent, { parent: key }) : undefined;
     await using caller = callerScope && { [Symbol.asyncDispose]: callerScope.dispose };
     if (callerScope) {
@@ -113,7 +94,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     agent.session = acquired.live;
     try {
       if (typeof rootCallId === 'string') {
-        const { ToolExecutionPipeline } = await import(modules?.pipeline ?? process.env.DSHR_COMPAT_MCP_PIPELINE_MODULE);
+        const { ToolExecutionPipeline } = await import(modules.pipeline);
         const pipeline = new ToolExecutionPipeline(ctx, {
           get: (requested, scope) => requested === name && tools.executable(name, scope) === tool ? tool : undefined,
         });

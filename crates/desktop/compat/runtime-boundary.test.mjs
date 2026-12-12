@@ -67,7 +67,7 @@ test('feedback and export use Core logs without bootstrapping a session Host', a
     const source = await readFile(new URL('../src/' + name + '.rs', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /selected_session_host|desktop_host_connection|Host::attach/, name);
   }
-  for (const name of ['desktop-plugin', 'desktop-export', 'desktop-mcp', 'desktop-reference', 'desktop-applications']) {
+  for (const name of ['desktop-plugin', 'desktop-export', 'desktop-profile', 'desktop-reference', 'desktop-applications']) {
     const source = await readFile(new URL('../../plugin-host/src/' + name + '.mjs', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /dsh-desktop-host|sessionController|resolveAgent|child_process/, name);
   }
@@ -89,7 +89,25 @@ test('D-07 desktop adapters reuse the shared Cordis transport', async () => {
     assert.doesNotMatch(await read('desktop-' + service + '.mjs'), /serveExecutor|new Context\(/);
   }
   for (const path of await readdir(src)) {
-    if (!path.endsWith('.rs') || ['desktop_mcp.rs', 'desktop_schedule.rs'].includes(path)) continue;
+    if (!path.endsWith('.rs') || path === 'desktop_schedule.rs') continue;
     assert.doesNotMatch(await read(path), /::open_desktop_plugin\s*\(/, path);
   }
+});
+
+test('D-07 shared desktop profile mounts only Core-selected registrations', async () => {
+  const src = new URL('../../plugin-host/src/', import.meta.url);
+  const read = name => readFile(new URL(name, src), 'utf8');
+  const loader = await read('desktop-profile.mjs');
+  assert.match(loader, /composeProfile\(location,/);
+  assert.match(loader, /root\.loader\.create\(/);
+  assert.match(loader, /root\.loader\.remove\(/);
+  assert.match(loader, /entry\.name !== name/);
+  assert.doesNotMatch(loader, /boot\.boot\(|mountRootInclude|bootProfile\(/);
+  for (const name of ['desktop-profile', 'desktop-shared', 'desktop-mcp-dispatch']) {
+    assert.doesNotMatch(await read(name + '.mjs'),
+      /sessions\.(prepare|enter)|resolveAgent|dsh-desktop-host|serveExecutor|node:child_process/, name);
+  }
+  const caller = await read('desktop_mcp.rs');
+  assert.match(caller, /DesktopProfile::acquire/);
+  assert.doesNotMatch(caller, /Executor::|include_str!|SharedTransport::|Command::/);
 });

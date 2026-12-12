@@ -63,7 +63,7 @@ impl Backend {
             .name("dshr-mcp".into())
             .spawn(move || runtime.block_on(async move {
                 let Some(first) = requests.recv().await else { return };
-                let open = dshr_plugin_host::DesktopMcpWorker::open(&executable, &home, &root);
+                let open = dshr_plugin_host::DesktopMcp::open(&executable, &home, &root);
                 let worker = tokio::select! {
                     () = first.signal.cancelled() => return,
                     result = tokio::time::timeout_at(first.deadline.into(), open) => {

@@ -3,7 +3,33 @@ export { hasMcpServers } from '../../plugin-host/src/desktop-mcp-dispatch.mjs';
 
 export function mountMcp(ctx, lifetime, selectedSession) {
   const pending = new Map();
-  const handle = createMcpDispatch(ctx, selectedSession);
+  const ownedSessions = new Map();
+  function acquireSession(id, workspace, delegation) {
+    let entry = ownedSessions.get(id);
+    if (!entry) {
+      const current = ctx.sessions.get(id);
+      if (current) return current.header.cwd === workspace ? { live: current, release() {} } : undefined;
+      // Rust owns the durable checkpoints. No creation event or writes are
+      // published for this temporary, read-only session in the original store.
+      const live = ctx.sessions.prepare(id, { meta: { cwd: workspace, ...delegation } });
+      entry = { live, detach: ctx.sessions.enter(live), count: 0 };
+      ownedSessions.set(id, entry);
+    }
+    if (entry.live.header.cwd !== workspace) return undefined;
+    entry.count++;
+    return { live: entry.live, release() {
+      if (--entry.count === 0) {
+        ownedSessions.delete(id);
+        entry.detach();
+      }
+    } };
+  }
+
+  const handle = createMcpDispatch(ctx, selectedSession, {
+    scope: process.env.DSHR_COMPAT_SCOPE_MODULE,
+    pipeline: process.env.DSHR_COMPAT_MCP_PIPELINE_MODULE,
+    acquireSession,
+  });
   function receive(message) {
     const { type, id, request } = message ?? {};
     if (type === 'dshr:mcp-cancel') {
