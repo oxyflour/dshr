@@ -8,13 +8,12 @@ test('D-07 desktop process launch sites can only shrink', async () => {
   const src = new URL('../src/', import.meta.url);
   const legacy = new Map([
     ['compatibility_host.rs', ['Command::new']],
-    ['sidebar_host.rs', ['desktop_node']],
+    ['sidebar_host.rs', ['desktop_node', 'SidebarHost::start']],
     ['session_plugins.rs', ['SidebarHost::start']],
     // Explicit directory open only. Discovery has no process launcher.
     ['workspace_apps.rs', ['Command::new']],
     // Standalone comparison and session fixtures.
     ['react_host_parity.rs', ['Command::new']],
-    ['session_cordis.rs', ['SidebarHost::start']],
   ]);
   for (const path of await readdir(src, { recursive: true })) {
     if (!path.endsWith('.rs')) continue;
@@ -23,6 +22,9 @@ test('D-07 desktop process launch sites can only shrink', async () => {
     const source = path === 'compatibility_host.rs' ? code.replace(/^#\[cfg\(test\)\]\nfn (run|prepare)\([\s\S]*?^}$/gm, '') : code;
     if (path === 'compatibility_host.rs') {
       assert.doesNotMatch(source, /include_str!\(".*host\.mjs"\)|\.spawn\(\)\?;/);
+    }
+    if (path === 'sidebar_host.rs') {
+      assert.match(source, /#\[cfg\(test\)\]\s+pub\(crate\) fn comparison\([^}]+SidebarHost::start\(/);
     }
     const budget = legacy.get(path) ?? [];
     for (const match of source.matchAll(/(?<!fn )\b(Command::new|desktop_node|open_legacy_process|(?:Sidebar)?Host::start|start_worker)\s*(?:::<[^>]+>)?\s*\(/g)) {
@@ -66,6 +68,51 @@ test('D-07 opening a browser page or selecting a session cannot launch a supervi
     assert.ok(start >= 0 && end > start);
     assert.doesNotMatch(sessions.slice(0, start) + sessions.slice(end), /SidebarHost::start/);
     assert.match(sessions.slice(start, end), /SidebarHost::start\(&home, previous\)/);
+  }
+});
+
+test('D-07 the sidebar cannot copy a session tree or create replacement sessions', async () => {
+  const sidebar = await readFile(new URL('sidebar-host.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(sidebar, /node:fs|seedSessions|copyFile|controller\.create\(|process\.env\.DSH_HOME/);
+});
+
+test('D-07 attachment and ordinary history selection never resume an Agent', async () => {
+  const { apply } = await import('./sidebar-host.mjs');
+  const cleanup = [];
+  const sessionId = 'selected';
+  const workspace = 'C:/test';
+  let reads = 0, released = 0, resumes = 0, changed;
+  const context = {
+    on() {}, plugin() { return { dispose() {} }; },
+    inject(_, mount) { mount(this); },
+    effect(mount) { cleanup.push(mount()); },
+    sessions: { get() {} },
+    sessionController: { async resolveAgent(id) {
+      resumes++;
+      return { agent: { id, session: { header: { cwd: workspace } } } };
+    } },
+    workingDirectory: { get: () => workspace, set: (_, path) => { changed = path; } },
+    sessionQuery: { async observeSession(id) {
+      reads++;
+      return { header: { id, cwd: workspace }, projections: { values: { workingDirectory: workspace } },
+        [Symbol.dispose]() { released++; } };
+    } },
+  };
+  const listeners = new Set(process.listeners('message'));
+  await apply(context, { shared: true });
+  try {
+    const receive = process.listeners('message').find(fn => !listeners.has(fn));
+    const choose = { type: 'dshr:sidebar-activate', id: 'view', sessionId, workspace, workingDirectory: workspace };
+    receive({ type: 'dshr:compat-attach', id: 'owner', config: { sessionId, workspace } });
+    receive(choose);
+    receive({ ...choose, sessionId: 'other' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual([reads, released, resumes], [1, 1, 0]);
+    receive({ ...choose, workingDirectory: workspace + '/sub' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual([reads, released, resumes, changed], [2, 2, 1, workspace + '/sub']);
+  } finally {
+    for (const dispose of cleanup.reverse()) dispose?.();
   }
 });
 

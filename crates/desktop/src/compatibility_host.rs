@@ -463,6 +463,25 @@ impl Host {
             );
             let snapshot = prepare_snapshot(files.path(), session.as_ref())?;
             shutdown.check()?;
+            if let Some(snapshot) = &snapshot {
+                // Only the selected terminal/files owner still requires legacy persistence.
+                // Descendant histories are available exclusively through the journal.
+                let path = &snapshot.selected_artifact;
+                let directory = path.parent().ok_or(io::ErrorKind::InvalidData)?;
+                let name = path.file_name().ok_or(io::ErrorKind::InvalidData)?;
+                let target = dshr_agent_core::win_file::relative::Parent::open(
+                    &shared.scratch().canonicalize()?,
+                    &Path::new("dsh/sessions").join(directory),
+                    true,
+                )?;
+                if target.version(name)?.is_none() {
+                    let mut source = fs::File::open(files.path().join("host-sessions").join(path))?;
+                    let mut stage = target.stage()?;
+                    io::copy(&mut source, &mut stage.file)?;
+                    shutdown.check()?;
+                    stage.publish(name, false)?;
+                }
+            }
             let config = session.as_ref().map(|active| json!({
                 "workspace": active.workspace,
                 "sessionId": active.id,
@@ -4037,6 +4056,16 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
     #[test]
     #[ignore = "uses the locked official Desktop installation"]
     fn installed_subagent_panel_reads_the_selected_session_tree() -> io::Result<()> {
+        check_selected_tree(false)
+    }
+
+    #[test]
+    #[ignore = "uses the locked Windows sidebar and loopback test client"]
+    fn installed_sidebar_keeps_descendants_out_of_writable_sessions() -> io::Result<()> {
+        check_selected_tree(true)
+    }
+
+    fn check_selected_tree(sidebar: bool) -> io::Result<()> {
         let root = tempfile::tempdir()?;
         let home = root.path();
         let workspace = home.join("workspace");
@@ -4122,16 +4151,70 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
 
         let store = InteractiveSessions::open(&data)?;
         let before = store.committed_log(&workspace, "one-shot")?;
-        for _ in 0..2 {
-            let fixture = FixtureHost::start(
-                home,
-                Some(ActiveSession {
-                    store: store.clone(),
-                    workspace: workspace.clone(),
-                    id: "selected".into(),
-                }),
+        let sidebar = sidebar.then(|| crate::sidebar_host::SidebarHost::comparison(home)).transpose()?;
+        let global = if let Some((sidebar, _, _)) = &sidebar {
+            let (host, updates) = Host::attach(
+                sidebar.shared.clone(), home.to_owned(), None, ChildTurns::default(),
             )?;
-            fixture.exercise("subagent-tree", Some("selected"))?;
+            // The session list requests scheduled targets from the global lane.
+            // No scheduled targets should supplement this fixture's own list.
+            let responder = thread::spawn(move || {
+                while let Ok(event) = updates.recv_blocking() {
+                    if let HostEvent::Schedule { request, reply, .. } = event {
+                        use crate::compatibility_turns::{ScheduleRequest, ScheduleCatalog};
+                        assert!(matches!(request, ScheduleRequest::Catalog));
+                        let _ = reply.send(ActionResult::ScheduleCatalog(ScheduleCatalog {
+                            items: vec![], archived_session_ids: vec![],
+                        }));
+                    }
+                }
+            });
+            Some((host, responder))
+        } else {
+            None
+        };
+        for _ in 0..2 {
+            let active = ActiveSession {
+                store: store.clone(),
+                workspace: workspace.clone(),
+                id: "selected".into(),
+            };
+            let fixture = if let Some((sidebar, events, _)) = &sidebar {
+                use crate::sidebar_host::{SidebarHostEvent, SidebarSelection};
+                // In the UI the selection can reach the queue before the
+                // background snapshot is ready, even for the same session id.
+                let request = dshr_agent_core::new_id()?;
+                sidebar.select(request.clone(), SidebarSelection {
+                    id: "selected".into(), workspace: workspace.clone(),
+                    directory: workspace.clone(), attach_blank_workspace: false,
+                })?;
+                let (host, updates) = Host::attach(
+                    sidebar.shared.clone(), home.to_owned(), Some(active), ChildTurns::default(),
+                )?;
+                let deadline = Instant::now() + Duration::from_secs(30);
+                loop {
+                    match events.try_recv() {
+                        Ok(SidebarHostEvent::Activated { id, session_id, error }) => {
+                            assert_eq!(id, request);
+                            assert_eq!(session_id, "selected");
+                            assert_eq!(error, None);
+                            break;
+                        }
+                        Ok(SidebarHostEvent::Failed(error)) => return Err(io::Error::other(error)),
+                        Err(async_channel::TryRecvError::Closed) => return Err(io::ErrorKind::BrokenPipe.into()),
+                        _ if Instant::now() >= deadline => return Err(io::ErrorKind::TimedOut.into()),
+                        _ => thread::sleep(Duration::from_millis(20)),
+                    }
+                }
+                match updates.recv_blocking().map_err(io::Error::other)? {
+                    HostEvent::Ready { url, files } => FixtureHost { host, updates, url, files },
+                    HostEvent::Closed(Err(error)) => return Err(error),
+                    _ => return Err(io::Error::other("sidebar did not become ready")),
+                }
+            } else {
+                FixtureHost::start(home, Some(active))?
+            };
+            fixture.exercise_with_endpoint("subagent-tree", Some("selected"), sidebar.as_ref().map(|_| "sidebar"))?;
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
             let projections = runtime.block_on(crate::conversation::read_subagent_projections(&fixture.url, "selected"))?;
             let local = crate::conversation::catalog_projections(&store, &workspace, "selected", &Cancellation::default())?;
@@ -4154,7 +4237,23 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             assert_eq!(log.header(), before.header());
             assert_eq!(log.events(), before.events());
             assert_eq!(mirror.list()?.len(), 4);
+            if let Some((sidebar, _, _)) = &sidebar {
+                let writable = SessionPersistence::new(
+                    &sidebar.shared.scratch().join("dsh/sessions"), Encoding::Zstandard,
+                )?;
+                let entries = writable.list()?;
+                assert_eq!(entries.len(), 1);
+                assert_eq!(entries[0].header["id"], "selected");
+            }
             fixture.close()?;
+        }
+        if let Some((host, responder)) = global {
+            drop(host);
+            responder.join().expect("global schedule catalog");
+        }
+        if let Some((sidebar, _, _)) = sidebar {
+            sidebar.stop();
+            let _ = sidebar.finished.recv_blocking();
         }
         assert_eq!(
             store.committed_log(&workspace, "one-shot")?.events(),

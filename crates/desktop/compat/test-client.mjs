@@ -21,13 +21,20 @@ async function bootPage() {
   const page = await fetch(redirect, { headers: { cookie }, signal });
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.ok(html.includes(`"__DSHR_SELECTED_SESSION__"] = ${JSON.stringify(fixture.sessionId ?? null)}`));
+  if (fixture.phase === 'subagent-tree' && fixture.endpoint === 'sidebar') {
+    assert.ok(html.includes('"__DSHR_SHARED_DESKTOP__"] = true'));
+    assert.ok(!html.includes('"__DSHR_SELECTED_SESSION__"]'));
+    assert.ok(desktopBootEntries(html).some(({ id }) => id === 'dshr-sidebar'));
+  } else {
+    assert.ok(html.includes(`"__DSHR_SELECTED_SESSION__"] = ${JSON.stringify(fixture.sessionId ?? null)}`));
+  }
   return html;
 }
 
 async function bootEntries() {
   const entries = desktopBootEntries(await bootPage());
-  assert.ok(entries.some(({ id }) => id === 'dshr-desktop-compat'));
+  const bridge = fixture.phase === 'subagent-tree' && fixture.endpoint === 'sidebar' ? 'dshr-sidebar' : 'dshr-desktop-compat';
+  assert.ok(entries.some(({ id }) => id === bridge));
   return entries;
 }
 
@@ -791,6 +798,15 @@ switch (fixture.phase) {
       const result = await call('session/projections', { request: { sessionId: id } });
       assert.equal(result.ok, true, JSON.stringify(result.error));
       return result.value?.values;
+    }
+    if (fixture.endpoint === 'sidebar') {
+      const sessions = await call('session/list', { _request: {} });
+      const selected = sessions.value.items.find(row => row.sessionId === fixture.sessionId);
+      assert.ok(selected?.cwd);
+      const environment = await call('terminal/environment', { agentId: fixture.sessionId });
+      assert.equal(environment.value?.cwd, selected.cwd, JSON.stringify(environment));
+      const listing = await call('workspaceFiles/list', { workspaceFileScopeId: fixture.sessionId, path: '.' });
+      assert.equal(listing.ok, true, JSON.stringify(listing.error));
     }
     const parent = await projections(fixture.sessionId);
     assert.deepEqual(parent.subagentCatalog.map(({ id }) => id).sort(), ['named', 'one-shot']);

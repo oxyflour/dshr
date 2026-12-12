@@ -1,22 +1,3 @@
-import { copyFile, mkdir, readdir } from 'node:fs/promises';
-import { constants } from 'node:fs';
-import { join } from 'node:path';
-
-async function seedSessions(snapshotRoot) {
-  for (const workspace of await readdir(snapshotRoot, { withFileTypes: true })) {
-    if (!workspace.isDirectory()) continue;
-    const source = join(snapshotRoot, workspace.name);
-    for (const item of await readdir(source, { withFileTypes: true })) {
-      if (!item.isDirectory()) continue;
-      const destination = join(process.env.DSH_HOME, 'sessions', workspace.name, item.name);
-      await mkdir(destination, { recursive: true });
-      const filename = 'session.v4.jsonl.zstd';
-      await copyFile(join(source, item.name, filename), join(destination, filename), constants.COPYFILE_EXCL)
-        .catch(error => { if (error.code !== 'EEXIST') throw error; });
-    }
-  }
-}
-
 // A DSHR composition plugin. The locked Session service registers its own
 // agents and the locked terminal controller owns its own processes.
 export async function apply(ctx, config) {
@@ -45,32 +26,41 @@ export async function apply(ctx, config) {
     });
   }
   let sessions;
-  ctx.inject(['sessionController', 'workingDirectory'], scope => scope.effect(() => {
-    sessions = { controller: scope.sessionController, directory: scope.workingDirectory };
+  ctx.inject(['sessionController', 'workingDirectory', 'sessionQuery', 'sessions'], scope => scope.effect(() => {
+    sessions = { controller: scope.sessionController, directory: scope.workingDirectory,
+      query: scope.sessionQuery, store: scope.sessions };
     return () => { sessions = undefined; };
   }, 'DSHR binds the original sidebar Session services'));
   ctx.effect(() => {
     let alive = true;
     let admission = Promise.resolve();
     let attached;
-    const workspaces = new Map();
-    async function bindSession(sessionId, workspace) {
+    async function selectDirectory(sessionId, workspace, requested) {
       if (!sessions) throw new Error('请在插件管理中启用侧栏所需的会话和工作目录服务。');
-      if (workspace !== undefined) {
-        const known = workspaces.get(sessionId);
-        if (known !== undefined && known !== workspace) throw new Error('侧栏会话已归属于另一个工作区。');
-        if (known === undefined) {
-          let result = compatibility && await sessions.controller.resolveAgent(sessionId);
-          if (!result || result.error) {
-            const created = await sessions.controller.create({ sessionId, cwd: workspace });
-            if (created.sessionId !== sessionId) throw new Error('官方侧栏无法保留所选会话的身份。');
-          }
-          workspaces.set(sessionId, workspace);
+      const { controller, directory, query, store } = sessions;
+      if (compatibility) {
+        if (attached?.sessionId !== sessionId || attached.workspace !== workspace) {
+          throw new Error('侧栏会话与当前工作区不匹配。');
         }
+        // Opening history does not need a live Agent. The terminal gateway
+        // resolves its own owner if a terminal is actually requested.
+        using view = await query.observeSession(sessionId);
+        if (view.header.id !== sessionId || view.header.cwd !== workspace) {
+          throw new Error('侧栏会话与当前工作区不匹配。');
+        }
+        const live = store.get(sessionId);
+        const current = live ? directory.get(live) : view.projections?.values.workingDirectory;
+        if (requested === undefined || requested === current) return;
       }
-      const result = await sessions.controller.resolveAgent(sessionId);
+      const result = await controller.resolveAgent(sessionId);
       if (result.error) throw result.error;
-      return result.agent;
+      const { agent } = result;
+      if (agent.id !== sessionId || (workspace !== undefined && agent.session.header.cwd !== workspace)) {
+        throw new Error('侧栏会话与当前工作区不匹配。');
+      }
+      if (requested !== undefined && requested !== directory.get(agent.session)) {
+        await directory.set(agent, requested);
+      }
     }
     const activate = message => {
       if (compatibility && ['dshr:compat-attach', 'dshr:compat-detach'].includes(message?.type)) {
@@ -83,12 +73,10 @@ export async function apply(ctx, config) {
             await previous.fiber.dispose();
           }
           if (type === 'dshr:compat-detach') return;
-          await seedSessions(config.snapshotRoot);
-          await bindSession(config.sessionId, config.workspace);
           const fiber = ctx.plugin(sessionBridge, {
             ...config, selectedWindow: true, sessionOnly: true, page: 'session', sharedScope: id,
           });
-          attached = { id, fiber };
+          attached = { id, fiber, sessionId: config.sessionId, workspace: config.workspace };
           await fiber;
           if (alive && process.connected) process.send({ type: 'dshr:compat-attached', id }, () => {});
         }).catch(error => {
@@ -107,17 +95,13 @@ export async function apply(ctx, config) {
       };
       admission = admission.then(async () => {
         if (!alive) return;
-        const agent = await bindSession(sessionId, workspace);
+        await selectDirectory(sessionId, workspace, workingDirectory);
         if (attachBlankWorkspace === true) {
           // The workspace picker otherwise creates a different draft for the original mode selector.
           const registry = ctx.get('workspaceRegistry');
           if (!registry) throw new Error('请在插件管理中启用工作区服务。');
           const owner = await registry.resolveByPath(workspace) ?? await registry.create(workspace);
           await owner.attachSession(sessionId);
-        }
-        const { directory } = sessions;
-        if (workingDirectory !== undefined && workingDirectory !== directory.get(agent.session)) {
-          await directory.set(agent, workingDirectory);
         }
         reply();
       }).catch(error => reply(String(error.message ?? error)));

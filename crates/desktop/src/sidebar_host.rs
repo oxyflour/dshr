@@ -158,6 +158,11 @@ struct Lane {
 }
 
 impl SidebarHost {
+    #[cfg(test)]
+    pub(crate) fn comparison(home: &Path) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
+        SidebarHost::start(home, None)
+    }
+
     pub(crate) fn start(
         data_home: &Path,
         previous_scheduler: Option<Receiver<()>>,
@@ -320,7 +325,9 @@ fn run(
         let mut pending = None;
         let mut preferences = UiPreferences::load(data_home).ok();
         let mut lanes = HashMap::<String, Lane>::new();
-        let mut active_session = None;
+        // A session id can be selected again before its previous lane finishes closing.
+        // Only an acknowledgement for this attachment can release a pending selection.
+        let mut active_lane: Option<String> = None;
         let mut global = None;
         let mut schedule_active = None;
         let mut starting_schedules = VecDeque::new();
@@ -356,7 +363,9 @@ fn run(
                             });
                         }
                         Frame::BridgeAttached { id, error } => {
-                            if let Some(lane) = lanes.get_mut(&id) {
+                            if active_lane.as_ref() == Some(&id)
+                                && let Some(lane) = lanes.get_mut(&id)
+                            {
                                 if let Some(error) = error {
                                     if let Some((request, selection)) = pending.take_if(
                                         |(_, selection): &mut (String, SidebarSelection)| {
@@ -373,7 +382,6 @@ fn run(
                                 } else if let Some(url) = &ready {
                                     if !lane.cancellation.is_cancelled() {
                                         lane.ready = true;
-                                        active_session = lane.session.clone();
                                         let _ = lane.send.send(Ok(HostFrame::Ready {
                                             url: url.to_string(),
                                         }));
@@ -450,7 +458,7 @@ fn run(
                             .and_then(|config| config["sessionId"].as_str())
                             .map(str::to_owned);
                         if config.is_some() {
-                            active_session = None;
+                            active_lane = Some(id.clone());
                         } else {
                             global = Some(id.clone());
                         }
@@ -464,6 +472,9 @@ fn run(
                         lanes.insert(id, lane);
                     }
                     Command::Detach(id) => {
+                        if active_lane.as_ref() == Some(&id) {
+                            active_lane = None;
+                        }
                         if lanes.remove(&id).is_some_and(|lane| lane.session.is_some()) {
                             send_frame(&mut input, &json!({"type":"dshr:compat-detach", "id":id}))?;
                         }
@@ -483,15 +494,15 @@ fn run(
                     announced = true;
                     let _ = events.try_send(SidebarHostEvent::Ready(url.clone()));
                 }
-                for (id, lane) in &mut lanes {
-                    if !lane.cancellation.is_cancelled()
-                        && let Some(config) = lane.config.take()
-                    {
-                        send_frame(
-                            &mut input,
-                            &json!({"type":"dshr:compat-attach", "id":id, "config":config}),
-                        )?;
-                    }
+                if let Some(id) = &active_lane
+                    && let Some(lane) = lanes.get_mut(id)
+                    && !lane.cancellation.is_cancelled()
+                    && let Some(config) = lane.config.take()
+                {
+                    send_frame(
+                        &mut input,
+                        &json!({"type":"dshr:compat-attach", "id":id, "config":config}),
+                    )?;
                 }
                 if let Some(lane) = global
                     .as_ref()
@@ -511,10 +522,11 @@ fn run(
                             .send(serde_json::from_value(frame).map_err(io::Error::from));
                     }
                 }
-                if !pending
-                    .as_ref()
-                    .is_some_and(|(_, selection)| active_session.as_ref() == Some(&selection.id))
-                {
+                let selected = active_lane.as_ref()
+                    .and_then(|id| lanes.get(id))
+                    .filter(|lane| lane.ready && !lane.cancellation.is_cancelled())
+                    .and_then(|lane| lane.session.as_ref());
+                if !pending.as_ref().is_some_and(|(_, selection)| selected == Some(&selection.id)) {
                     continue;
                 }
                 if let Some((id, session)) = pending.take() {

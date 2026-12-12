@@ -433,7 +433,7 @@ export function apply(ctx, config) {
   }
   const ownedKeys = new Set(config.selectedWindow === true ? ['permissions', 'modelSelection', 'title'] : ['permissions']);
   ctx.effect(() => {
-    const { follow, control, observeEvent, observeProjections, list, fork, attachment } = controller;
+    const { follow, control, observeEvent, observeProjections, projections: readProjections, list, fork, attachment } = controller;
     controller.list = async function (request, signal) {
       const result = await list.call(this, request, signal);
       const activeJournal = journal;
@@ -469,6 +469,17 @@ export function apply(ctx, config) {
     controller.observeEvent = function (request, signal) {
       const addressed = journal?.forAddress(request.address);
       return addressed ? addressed.observeEvents(request.address, signal) : observeEvent.call(this, request, signal);
+    };
+    // The upstream fast path reads a live Agent before consulting sessionQuery.
+    // The same Core journal must supply both the first read and later updates.
+    if (config.sessionOnly) controller.projections = async function (request, signal) {
+      const id = request?.sessionId;
+      const selected = journal?.forId(id);
+      if (!selected) return readProjections.call(this, request, signal);
+      if (!this.ctx.remoteAccess.allows({ kind: 'session', id })) return null;
+      await selected.ready;
+      const { asOfSeq, values } = selected.currentProjections(signal);
+      return { kind: 'sequenced', asOfSeq, values };
     };
     controller.observeProjections = function (request, signal) {
       const addressed = journal?.forId(request.sessionId);
@@ -506,6 +517,7 @@ export function apply(ctx, config) {
       controller.follow = follow;
       controller.control = control;
       controller.observeEvent = observeEvent;
+      if (config.sessionOnly) controller.projections = readProjections;
       controller.observeProjections = observeProjections;
       controller.fork = fork;
       controller.attachment = attachment;

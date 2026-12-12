@@ -45,6 +45,7 @@ pub enum SessionFork {
 }
 
 pub struct CompatibilitySnapshot {
+    pub selected_artifact: PathBuf,
     pub event_count: usize,
     pub subagent_catalogs: HashMap<String, Vec<Value>>,
     pub subagents: HashMap<String, CompatibilityChildCursor>,
@@ -722,6 +723,7 @@ impl InteractiveSessions {
         host_store: &Path,
     ) -> io::Result<CompatibilitySnapshot> {
         let log = self.location(workspace, id)?.read()?;
+        let selected_artifact = artifact_path(Path::new(""), log.header(), Encoding::Zstandard)?;
         write_snapshot(&log, host_store)?;
         let mut subagent_catalogs: HashMap<String, Vec<Value>> = HashMap::new();
         let mut subagents = HashMap::new();
@@ -749,6 +751,7 @@ impl InteractiveSessions {
             );
         }
         Ok(CompatibilitySnapshot {
+            selected_artifact,
             event_count: log.events().len(),
             subagent_catalogs,
             subagents,
