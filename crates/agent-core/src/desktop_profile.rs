@@ -89,6 +89,51 @@ impl DesktopProfileSnapshot {
         &self.inventory
     }
 
+    async fn package_query(
+        &self,
+        query: impl Future<Output = io::Result<Value>>,
+    ) -> io::Result<Value> {
+        self.inputs.check()?;
+        let answer = query.await?;
+        self.inputs.check()?;
+        Ok(answer)
+    }
+
+    pub async fn registries(&self) -> io::Result<Value> {
+        self.package_query(self.registrations.registries()).await
+    }
+
+    pub async fn inspect_package(
+        &self,
+        spec: &str,
+        registry: Option<&str>,
+    ) -> io::Result<Value> {
+        if spec.len() > 8192 || spec.contains('\0') {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        if let Some(registry) = registry {
+            let url = reqwest::Url::parse(registry).map_err(|_| io::ErrorKind::InvalidInput)?;
+            if !matches!(url.scheme(), "http" | "https")
+                || !url.username().is_empty()
+                || url.password().is_some()
+                || url.query().is_some()
+                || url.fragment().is_some()
+            {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+        }
+        self.package_query(self.registrations.inspect_package(spec, registry)).await
+    }
+
+    pub async fn package_versions(&self, name: &str) -> io::Result<Value> {
+        if !self.inventory["bundles"].as_array().is_some_and(|rows| {
+            rows.iter().filter(|row| row["name"] == name).count() == 1
+        }) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        self.package_query(self.registrations.package_versions(name)).await
+    }
+
     pub async fn bundle_detail(
         &self,
         name: &str,

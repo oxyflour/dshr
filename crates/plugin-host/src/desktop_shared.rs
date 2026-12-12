@@ -145,6 +145,17 @@ impl DesktopShared {
         &self.profile
     }
 
+    // Derive both paths from the locked executable. Neither the Client nor
+    // profile settings can substitute another program or a shell command.
+    pub(crate) fn package_runtime(&self) -> io::Result<Value> {
+        let root = self.executable.parent().ok_or(io::ErrorKind::InvalidInput)?.join("resources/runtime");
+        let pnpm = root.join("primary-runtime/dependencies/pnpm/bin/pnpm.mjs");
+        if !pnpm.is_file() {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        Ok(serde_json::json!({"pnpm":pnpm, "bin":root.join("bin")}))
+    }
+
     pub(crate) fn has_primary_runtime(&self) -> bool {
         self.executable.parent().is_some_and(|root| {
             root.join("resources/runtime/primary-runtime").is_dir()

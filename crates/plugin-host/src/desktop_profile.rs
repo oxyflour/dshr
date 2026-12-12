@@ -57,6 +57,26 @@ impl DesktopRegistrations {
     }
 
     async fn metadata(&self, operation: Value) -> io::Result<Value> {
+        self.transaction(operation, None).await
+    }
+
+    pub async fn registries(&self) -> io::Result<Value> {
+        self.transaction(Value::Null, Some(("registries", json!([])))).await
+    }
+
+    pub async fn inspect_package(&self, spec: &str, registry: Option<&str>) -> io::Result<Value> {
+        self.transaction(Value::Null, Some(("inspect", json!([spec, {"registry":registry}])))).await
+    }
+
+    pub async fn package_versions(&self, name: &str) -> io::Result<Value> {
+        self.transaction(Value::Null, Some(("listVersions", json!([name, {}])))).await
+    }
+
+    async fn transaction(
+        &self,
+        operation: Value,
+        query: Option<(&'static str, Value)>,
+    ) -> io::Result<Value> {
         // Keep each disposable profile private until its effects have drained.
         let _exclusive = self.0.projection.lock().await;
         let home = self.0.profile_dir().parent().ok_or(io::ErrorKind::InvalidInput)?;
@@ -66,6 +86,7 @@ impl DesktopRegistrations {
             "token":token, "grants":selection.grants, "services":["pluginManager"],
             "imports":[], "projected":selection.imports,
             "projection":{
+                "runtime":query.as_ref().map(|_| self.0.package_runtime()).transpose()?,
                 "activation":operation.get("activation").and_then(|data| data.get("source")),
                 "bundle":operation.get("bundle").is_some(),
                 "conditions": {
@@ -80,13 +101,20 @@ impl DesktopRegistrations {
         });
         let profile = DesktopProfile { host: self.0.clone(), token, plan, roster: None };
         profile.host.mount(&profile.plan).await?;
-        let result = profile.request("profile/metadata", json!({
-            "activation": operation.get("activation"),
-            "bundle": operation.get("bundle"),
-            "detail": operation.get("detail"),
-            "service": "pluginManager",
-            "queries": {"plugins":"listPlugins", "bundles":"listBundles"}
-        }), Duration::from_secs(30)).await;
+        let result = if let Some((method, params)) = query {
+            profile.request("profile/call", json!({
+                "service":"pluginManager", "method":method, "params":params,
+                "withSignal":matches!(method, "inspect" | "listVersions"),
+            }), Duration::from_secs(90)).await
+        } else {
+            profile.request("profile/metadata", json!({
+                "activation": operation.get("activation"),
+                "bundle": operation.get("bundle"),
+                "detail": operation.get("detail"),
+                "service": "pluginManager",
+                "queries": {"plugins":"listPlugins", "bundles":"listBundles"}
+            }), Duration::from_secs(30)).await
+        };
         profile.close().await?;
         result
     }

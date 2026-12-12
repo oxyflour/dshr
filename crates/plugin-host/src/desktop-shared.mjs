@@ -72,6 +72,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'profile/call' || operation === 'profile/config') {
     return withProfile(args.token, async owner => {
       const run = operation === 'profile/call' ? callRemote : prepareConfig;
+      if (operation === 'profile/call' && args.withSignal) args.params.push(signal);
       return replyInChunks(await run(owner, args), callHost, signal);
     });
   }

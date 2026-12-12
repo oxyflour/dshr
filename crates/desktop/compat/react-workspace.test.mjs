@@ -1459,3 +1459,33 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   assert.equal(toggle(frame)?.selected, false);
   await close();
 });
+
+test('main slot cancels registry inspection when its manager closes', { timeout: 12000 }, async t => {
+  const { send, next, reply, event, locate, close } = startHostedWorker(t, 'workspace');
+  const request = method => next(message => message.operation === 'panelRequest' && message.method === method);
+  send({ kind: 'show', snapshot: workspaceSnapshot({ manager: 51 }) });
+  reply(await request('inventory'), { ok: true, value: { capabilities: { managementAvailable: true },
+    plugins: [], bundles: [] } });
+  event(await locate(node => node.tag === 'button' && node.label === '添加插件' && !node.disabled), 'click');
+  const sources = await request('registries');
+  assert.equal(sources.generation, 51);
+  const registry = 'https://registry.npmjs.org/';
+  reply(sources, { ok: true, value: { registry, resolved: registry, fallbackRegistries: [] } });
+  const input = node => node.label === '包名或地址';
+  const spec = 'dshr-fixture-bundle@1.0.0';
+  event(await locate(input), 'change', { value: spec });
+  event(await locate(node => input(node) && node.input?.value === spec), 'key', { key: 'Enter' });
+  const inspection = await request('inspect');
+  assert.equal(inspection.service, 'pluginManager');
+  assert.equal(inspection.generation, 51);
+  assert.equal(inspection.input.spec, spec);
+  send({ kind: 'update', snapshot: workspaceSnapshot({ manager: null }) });
+  const cancel = await next(message => message.kind === 'cancelPanelRequest');
+  assert.equal(cancel.request, inspection.request);
+  reply(inspection, { ok: true, value: { status: 'accepted' } });
+  send({ kind: 'update', snapshot: workspaceSnapshot({ manager: 52 }) });
+  const reopened = await next(message => message.operation === 'panelRequest');
+  assert.equal(reopened.generation, 52);
+  assert.equal(reopened.method, 'inventory');
+  await close();
+});

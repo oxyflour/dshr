@@ -161,6 +161,10 @@ enum Frame {
         request: u64,
         query: String,
     },
+    CancelPanelRequest {
+        serial: u64,
+        request: u64,
+    },
     CancelSearch {
         serial: u64,
         request: u64,
@@ -286,6 +290,9 @@ pub(super) struct ReactWorkspace {
     subagent_request: Option<(TurnScope, RequestReceipt, Cancellation)>,
     job_streams: HashMap<String, TurnScope>,
     manager: Option<super::profile_services::Manager>,
+    panel_reads: HashMap<u64, tokio::sync::oneshot::Sender<()>>,
+    #[cfg(test)]
+    registry_reply: Option<Value>,
     schedule_read: Option<RequestReceipt>,
     schedule_records: Vec<Value>,
     restore_dialog_focus: bool,
@@ -381,6 +388,9 @@ impl ReactWorkspace {
             subagent_request: None,
             job_streams: HashMap::new(),
             manager: None,
+            panel_reads: HashMap::new(),
+            #[cfg(test)]
+            registry_reply: None,
             schedule_read: None,
             schedule_records: Vec::new(),
             restore_dialog_focus: false,
@@ -1134,6 +1144,7 @@ impl Conversation {
         let snapshot = self.workspace_sidebar_snapshot();
         let client = &mut self.react_workspace;
         if reloading || snapshot["manager"] != client.snapshot["manager"] {
+            client.panel_reads.clear();
             client.manager = None;
         }
         if let Some(drag) = client.drag.take_if(|_| !cx.has_active_drag()) {
@@ -1292,6 +1303,7 @@ impl Conversation {
             | Frame::Search { serial, .. }
             | Frame::CanvasAsset { serial, .. }
             | Frame::CanvasFrame { serial, .. }
+            | Frame::CancelPanelRequest { serial, .. }
             | Frame::CancelSearch { serial, .. } => *serial,
             Frame::Error { serial, .. } => serial.unwrap_or(self.react_workspace.serial),
         };
@@ -1448,6 +1460,9 @@ impl Conversation {
                 })
                 .detach();
             }
+            Frame::CancelPanelRequest { request, .. } => {
+                client.panel_reads.remove(&request);
+            }
             Frame::CancelSearch { request, .. } => {
                 if client.search.as_ref().is_some_and(|(id, _)| *id == request) {
                     client.cancel_search();
@@ -1594,16 +1609,40 @@ impl Conversation {
                 let client = &mut self.react_workspace;
                 let receipt = client.receipt(request);
                 let manager = client.manager.get_or_insert_default().clone();
+                // Drop only reads. A configuration commit already admitted by
+                // Core must finish even if the panel disappears.
+                #[cfg(test)]
+                let registry = method == "registries";
+                let stop = matches!(method.as_str(), "registries" | "inspect" | "listVersions").then(|| {
+                    let (cancel, stop) = tokio::sync::oneshot::channel();
+                    client.panel_reads.insert(request, cancel);
+                    stop
+                });
                 let work = cx.background_executor().spawn(async move {
                     tokio::runtime::Builder::new_current_thread().enable_all().build()
-                        .and_then(|runtime| runtime.block_on(manager.request(&home, method, input)))
+                        .and_then(|runtime| runtime.block_on(async {
+                            let task = manager.request(&home, method, input);
+                            let Some(stop) = stop else { return task.await; };
+                            tokio::select! {
+                                biased;
+                                _ = stop => Err(std::io::ErrorKind::Interrupted.into()),
+                                result = task => result,
+                            }
+                        }))
                         .unwrap_or_else(|error| json!({"ok":false,"error":{"code":"unavailable","message":error.to_string()}}))
                 });
                 cx.spawn(async move |owner, cx| {
                     let result = work.await;
                     let _ = owner.update(cx, |this, _| {
                         let current = this.manager_panel_open() && generation == this.panel_generation;
-                        this.finish_workspace_request(receipt, |_| Some(if current { result } else { json!({"ok":false}) }));
+                        this.finish_workspace_request(receipt, |client| {
+                            client.panel_reads.remove(&request);
+                            #[cfg(test)]
+                            if current && registry {
+                                client.registry_reply = Some(result.clone());
+                            }
+                            Some(if current { result } else { json!({"ok":false}) })
+                        });
                     });
                 }).detach();
             }

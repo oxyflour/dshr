@@ -12,7 +12,7 @@ function projectedEntries(entries, projection) {
 }
 
 // Only expose entries, without discovery, loading, mutation or HMR.
-function projectLoader(owner, composition, rows, { conditions, activation, bundle }) {
+function projectLoader(owner, composition, rows, { conditions, activation, bundle, runtime }) {
   const { boot, dir } = owner.location;
   const { entries, profileContext } = composition;
   const parent = { tree: { ctx: { baseUrl: pathToFileURL(installAnchor).href, fiber: { entry: { id: 'include' } } } } };
@@ -42,6 +42,17 @@ function projectLoader(owner, composition, rows, { conditions, activation, bundl
       profileContext.patchPath = join(scratch, boot.PROFILE_PATCH_FILENAME);
       require('node:fs').writeFileSync(profileContext.patchPath, activation || '[]\n');
     }
+  }
+  if (runtime) {
+    profileContext.packageManager = {
+      command: process.execPath,
+      args: ['--expose-internals', runtime.pnpm],
+      env: {
+        ELECTRON_RUN_AS_NODE: '1',
+        DSH_DESKTOP_NODE_EXECUTABLE: process.execPath,
+        PATH: runtime.bin + require('node:path').delimiter + (process.env.PATH ?? ''),
+      },
+    };
   }
   const inputs = new Map([
     ['profileContext', profileContext],

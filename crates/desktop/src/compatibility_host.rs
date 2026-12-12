@@ -16375,6 +16375,80 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         fixture.close()
     }
 
+    #[tokio::test]
+    #[ignore = "requires the locked Windows Desktop install and loopback access"]
+    async fn installed_package_queries_without_host() -> io::Result<()> {
+        use dshr_agent_core::DesktopProfileSnapshot;
+        let root = tempfile::tempdir()?;
+        let home = root.path();
+        let registry = BundleRegistry::start(home)?;
+        let exe = desktop_installation()?;
+        let dir = home.join("official-desktop/profiles/desktop");
+        let manifest = dir.join("package.json");
+        let before = fs::read(&manifest)?;
+        let name = "dshr-fixture-bundle";
+        let initial = DesktopProfileSnapshot::load(home, &exe).await?;
+        assert!(initial.package_versions(name).await.is_err());
+        assert!(initial.inspect_package(name, Some("file:///tmp/")).await.is_err());
+        let sources = initial.registries().await?;
+        assert_eq!(sources["value"]["registry"], registry.url, "{sources}");
+        assert_eq!(sources["value"]["resolved"], registry.url, "{sources}");
+        let bad = initial.inspect_package(" ", None).await?;
+        assert_eq!(bad["value"]["problem"], "invalid-spec", "{bad}");
+        // Accept a real package lookup without replying. Dropping the
+        // request must stop pnpm, release the lease and allow another query.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let pending = format!("http://{}/", listener.local_addr()?);
+        let mut socket = tokio::select! {
+            result = initial.inspect_package("dshr-held-query", Some(&pending)) =>
+                panic!("lookup completed before cancellation: {result:?}"),
+            result = tokio::time::timeout(Duration::from_secs(15), listener.accept()) =>
+                result.map_err(|_| io::ErrorKind::TimedOut)??.0,
+        };
+        let stopped = tokio::time::timeout(Duration::from_secs(8), async {
+            let mut buffer = [0; 1024];
+            loop {
+                match tokio::io::AsyncReadExt::read(&mut socket, &mut buffer).await {
+                    Ok(0) => return Ok(()),
+                    Ok(_) => continue,
+                    Err(error) if error.kind() == io::ErrorKind::ConnectionReset => return Ok(()),
+                    Err(error) => return Err(error),
+                }
+            }
+        }).await;
+        stopped.expect("cancelled package lookup kept the connection open")?;
+        let spec = format!("{name}@1.0.0");
+        let info = initial.inspect_package(&spec, Some(&registry.url)).await?;
+        assert_eq!(info["value"]["status"], "accepted", "{info}");
+        assert_eq!(info["value"]["name"], name);
+        assert_eq!(info["value"]["version"], "1.0.0");
+        assert_eq!(before, fs::read(&manifest)?);
+        assert!(!dir.join("node_modules").join(name).exists());
+
+        // Seed a disabled registry dependency using only the fixture's
+        // manifest and patch. No install, startup or lifecycle scripts.
+        let package = dir.join("node_modules").join(name);
+        fs::create_dir_all(&package)?;
+        for file in ["package.json", "cordis.patch.yml"] {
+            fs::copy(home.join("tarballs/1.0.0/package").join(file), package.join(file))?;
+        }
+        let mut document: Value = serde_json::from_slice(&before)?;
+        document["dependencies"][name] = json!("1.0.0");
+        fs::write(&manifest, serde_json::to_vec(&document)?)?;
+        assert!(initial.inspect_package(&spec, Some(&registry.url)).await.is_err());
+        let snapshot = DesktopProfileSnapshot::load(home, &exe).await?;
+        let versions = snapshot.package_versions(name).await?;
+        assert_eq!(versions["value"]["status"], "listed", "{versions}");
+        let newer = versions["value"]["versions"].as_array().unwrap();
+        assert_eq!(newer.iter().map(|item| &item["version"]).collect::<Vec<_>>(), ["3.0.0", "2.0.0"]);
+        assert!(!dir.join("bundle-lifecycle.txt").exists());
+        registry.close()?;
+        let requests: Vec<String> = serde_json::from_slice(&fs::read(home.join("registry-requests.json"))?)?;
+        assert!(requests.iter().any(|line| line == "GET /dshr-fixture-bundle"), "{requests:?}");
+        assert!(!requests.iter().any(|line| line.ends_with(".tgz")), "{requests:?}");
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires the locked official Windows Desktop install and loopback access"]
     fn installed_plugin_bundle_lifecycle_uses_the_official_manager() -> io::Result<()> {

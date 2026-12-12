@@ -165,11 +165,13 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     const instance = React.useMemo(() => {
       const slots = createSlots(['main']);
       const panelInfo = createSnapshotStore({ activePanelId: 'plugins' });
-      const current = () => host.current?.state.getSnapshot().manager === generation;
-      const request = async (service, method, input = {}) => {
+      const lifetime = new AbortController();
+      const current = () => !lifetime.signal.aborted && host.current?.state.getSnapshot().manager === generation;
+      const request = async (service, method, input = {}, signal) => {
         const denied = { ok: false, error: { code: 'unavailable' } };
         if (!current()) return denied;
-        const result = await host.requestAction(host.current, 'panelRequest', { generation, service, method, input });
+        const result = await host.requestAction(host.current, 'panelRequest', { generation, service, method, input },
+          { signal: signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal, cancelKind: 'cancelPanelRequest' });
         return current() && result ? result : denied;
       };
       // The original controller reads capability and both lists in sequence.
@@ -186,6 +188,9 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         } },
         pluginManager: {
           readBundleDetail: (name, language) => request('pluginManager', 'readBundleDetail', { name, language }),
+          registries: () => request('pluginManager', 'registries'),
+          inspect: (spec, options, signal) => request('pluginManager', 'inspect', { spec, registry: options?.registry }, signal),
+          listVersions: (name, _options, signal) => request('pluginManager', 'listVersions', { name }, signal),
           listBundles: () => read('bundles'),
           listPlugins: () => read('plugins'),
           // The original controller refreshes its inventory after each change.
@@ -204,7 +209,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       const entry = slots.get('main', 'plugins');
       const { hooks, ...actions } = entry.descriptor.inject();
       const store = entry.descriptor.store.create();
-      return { ...entry, dispose: context.dispose, props: { ...actions, ...bindClientHooks(hooks),
+      return { ...entry, dispose() { lifetime.abort(); context.dispose(); }, props: { ...actions, ...bindClientHooks(hooks),
         // GPUI lays out the header directly. No cloned DOM measurement tree.
         createHeaderRef: () => null,
         ...createSlotRenderer(jsx, slots, { locale }), t: locale.bind(entry.descriptor.locale),

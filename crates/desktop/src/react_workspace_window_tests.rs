@@ -1000,6 +1000,18 @@ fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
                     wait_for_main_window(window, cx, "bundle disabled", |this, _| {
                         !selected() && toggle(this, false).is_some()
                     }).await?;
+                    press(cx, "添加插件");
+                    wait_for_main_window(window, cx, "package source dialog", |this, _| {
+                        seat(this, PAGE).is_some_and(|page| page.find(|node|
+                            node.label.as_deref() == Some("包名或地址")).is_some())
+                    }).await?;
+                    wait_for_main_window(window, cx, "package source lookup finished", |this, _| {
+                        this.react_workspace.registry_reply.as_ref().is_some_and(|answer| {
+                            assert_eq!(answer["ok"], true, "{answer}");
+                            assert!(answer["value"]["fallbackRegistries"].is_array());
+                            this.react_workspace.panel_reads.is_empty()
+                        })
+                    }).await?;
                     window.update(cx, |this, _, cx| {
                         assert!(this.desktop_host.is_none() && this.plugins.is_none());
                         this.dismiss_plugin_panel(cx);

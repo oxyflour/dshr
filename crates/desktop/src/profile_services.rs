@@ -194,6 +194,9 @@ pub(super) struct Manager {
 )]
 enum Command {
     Inventory {},
+    Registries {},
+    Inspect { spec: String, registry: Option<String> },
+    ListVersions { name: String },
     ReadBundleDetail { name: String, language: String },
     SetPluginEnabled { id: String, enabled: bool },
     SetBundleEnabled { name: String, enabled: bool },
@@ -279,6 +282,11 @@ impl Manager {
         }
         let snapshot = current.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
         match command {
+            Command::Registries {} => snapshot.registries().await,
+            Command::Inspect { spec, registry } => {
+                snapshot.inspect_package(&spec, registry.as_deref()).await
+            }
+            Command::ListVersions { name } => snapshot.package_versions(&name).await,
             Command::ReadBundleDetail { name, language } => {
                 self.detail(snapshot, &name, &language).await
             }

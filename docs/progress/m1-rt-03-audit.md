@@ -237,3 +237,11 @@ Windows Job 单跑 installed_global_close_releases_mcp_before_next_turn，测试
 Windows Job 单跑 installed_shared_desktop_services，测试进程 26208 和一个原包执行器 14284。测试先在工具服务存续期间并发读取两次清单，拒绝不存在的启停目标后重读，确认原有服务集合不变。定时订阅与 MCP 共存时再次读取并检查工具目录。文件关联枚举还触发 powershell.exe 42236、csc.exe 38628、cvtres.exe 40256，另有两个 conhost。所有进程退出。直接运行时 Windows Shell 关联枚举返回 E_FAIL，此分支仅覆盖失败隔离。没有官方 Host、监督器或独立 React Worker。
 
 Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进程 40560、conhost 37288、原包执行器 42008，全部退出。直接打开 GPUI 原版管理器，检查列表、详情图片、返回、包启停和关闭。未经过普通菜单。开发版二进制中同时存在新的 projectLoader 和旧的 dsh-desktop-host 入口。剩余约四组，含全局设置与包生命周期、文件和会话及终端、活动页面 MCP 服务所有权、删除镜像和监督及恢复入口。RT-04 另计。
+
+### 2026-12-13 包来源与版本查询
+
+[M1-RT-03 回归](m1.md#m1-rt-03-包来源与版本查询)。直接打开 GPUI 插件管理主面板，添加插件弹窗通过原版控制器查询注册表。原先只看输入框是否出现时，即便旧客户端产物完全没有发出查询也会通过。现已重建客户端并要求原包返回成功且带 fallbackRegistries。Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试程序 8688、conhost 36440、共享执行器 31312、读取注册表配置的 pnpm.mjs 26060，均已退出。
+
+单跑 installed_package_queries_without_host，测试程序 36400、共享执行器 5844、pnpm.mjs 共九次（查询配置、检查、取消和版本枚举，最后两次并发）。本地注册表夹具 21224 和三个 tar.exe 仅用于准备对照数据，另有四个 conhost，全部退出。取消检查后挂起的本地 TCP 连接断开，下一次检查返回 1.0.0，清单无修改。手动放入未启用的 1.0.0 测试包元数据，旧快照拒绝查询，新快照列出 3.0.0 和 2.0.0。服务未下载压缩包或运行测试包入口。上述两次均未观察到监督器、完整官方 Host 或独立 React Worker。客户端取消事件与后端断连分开验证，未在真实窗口执行安装。
+
+剩余约四组。包安装、更新、回滚、卸载和市场以及全局设置仍需迁移。文件、会话和终端，活动页面的 MCP 服务所有权，删除会话镜像、监督和恢复路径仍未完成。普通菜单仍启动旧进程。RT-04 另计。
