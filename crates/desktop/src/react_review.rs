@@ -1,0 +1,548 @@
+//! Docked reviews and files use the transcript's Client and selection lifetime.
+//! Only the visible file subscribes to updates. Inactive tabs retain their
+//! validated file coordinates and are reopened through the same read checks.
+use super::*;
+use rok_ui::prelude::Button;
+
+#[derive(Default)]
+pub(super) struct Dock {
+    pub(super) pending: Option<(u64, Cancellation)>,
+    pub(super) file: Option<DocumentPreview>,
+    pub(super) tabs: Vec<FilePreview>,
+    fullscreen: bool,
+}
+
+impl Dock {
+    fn cancel(&mut self) {
+        if let Some((_, cancel)) = self.pending.take() {
+            cancel.cancel();
+        }
+    }
+}
+
+impl Drop for Dock {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+pub(super) struct Pane {
+    pub(super) source: String,
+    pub(super) ticket: u64,
+    pub(super) card: Option<Card>,
+    seq: u64,
+    turn: u64,
+}
+
+impl Conversation {
+    pub(super) fn show_review(&mut self, source: String, seq: u64, turn: u64, index: usize, cx: &mut Context<Self>) {
+        if !self.can_open_session_plugins()
+            || self.embedded_plugin_page.is_some()
+            || self
+                .selected_scope()
+                .is_none_or(|(_, id)| self.workspace_state.flags(&id).archived)
+        {
+            return;
+        }
+        let client = &mut self.react_tool_cards;
+        client.review_ticket += 1;
+        let ticket = client.review_ticket;
+        if !client.send(json!({"kind":"showReview","serial":client.serial,"card":source,
+            "ticket":ticket,"seq":seq,"turn":turn,"index":index}))
+        {
+            return;
+        }
+        client.review = Some(Pane {
+            source,
+            ticket,
+            seq,
+            turn,
+            card: None,
+        });
+        self.hide_docked_file();
+        self.embedded_sidebar.update(cx, |view, _| view.hide(false));
+        cx.notify();
+    }
+
+    pub(in crate::conversation) fn close_review(&mut self, cx: &mut Context<Self>) {
+        let client = &mut self.react_tool_cards;
+        if client.review.take().is_some() {
+            client.send(json!({"kind":"closeReview","serial":client.serial}));
+            cx.notify();
+        }
+    }
+
+    pub(super) fn active_review(&self, ticket: u64, seq: u64) -> bool {
+        self.embedded_plugin_page.is_none()
+            && self.react_tool_cards.dock.file.is_none()
+            && self
+                .react_tool_cards
+                .review
+                .as_ref()
+                .is_some_and(|pane| pane.ticket == ticket && pane.seq == seq)
+    }
+
+    pub(super) fn visible_review_card(&self) -> Option<&Card> {
+        (self.embedded_plugin_page.is_none() && self.react_tool_cards.dock.file.is_none()).then_some(())?;
+        self.react_tool_cards.review.as_ref()?.card.as_ref()
+    }
+
+    pub(in crate::conversation) fn document_fullscreen(&self) -> Option<bool> {
+        let client = &self.react_tool_cards;
+        (client.review.is_some() || client.dock.file.is_some()).then_some(client.dock.fullscreen)
+    }
+
+    pub(in crate::conversation) fn open_docked_file(
+        &mut self,
+        scope: &TurnScope,
+        file: &FilePreview,
+        cx: &mut Context<Self>,
+    ) {
+        if self.workspace_state.flags(&scope.1).archived || self.embedded_plugin_page.is_some() {
+            return;
+        }
+        let base = self.working_directory.as_ref().unwrap_or(&scope.0);
+        let path = base.join(&file.path);
+        let relative = path.strip_prefix(&scope.0).unwrap_or(&path);
+        let Some(path) = relative.to_str() else {
+            return;
+        };
+        self.select_document(scope, path, file.line, cx);
+    }
+
+    fn select_document(&mut self, scope: &TurnScope, path: &str, line: Option<u64>, cx: &mut Context<Self>) {
+        use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+        const SEGMENT: &percent_encoding::AsciiSet =
+            &NON_ALPHANUMERIC.remove(b'.').remove(b'-').remove(b'_').remove(b':');
+        let encode = |value: &str| utf8_percent_encode(value, SEGMENT).to_string();
+        let address = format!(
+            "dsh-resource://file/session/{}/{}",
+            encode(&scope.1),
+            path.split(['/', '\\']).map(encode).collect::<Vec<_>>().join("/")
+        );
+        self.open_selected_preview(scope.clone(), self.react_tool_cards.serial, address, line, true, cx);
+    }
+
+    fn hide_docked_file(&mut self) {
+        let client = &mut self.react_tool_cards;
+        client.dock.cancel();
+        if client.dock.file.take().is_some() {
+            client.send(json!({"kind":"closeFilePreview","docked":true,"serial":client.serial}));
+        }
+    }
+
+    pub(in crate::conversation) fn close_documents(&mut self, cx: &mut Context<Self>) {
+        self.hide_docked_file();
+        self.react_tool_cards.dock = Dock::default();
+        self.close_review(cx);
+    }
+
+    pub(super) fn close_docked_file(&mut self, cx: &mut Context<Self>) {
+        self.hide_docked_file();
+        self.react_tool_cards.dock.tabs.pop();
+        if self.react_tool_cards.review.is_none() {
+            if let Some(file) = self.react_tool_cards.dock.tabs.last().cloned()
+                && let Some(scope) = self.selected_scope()
+            {
+                self.select_document(&scope, &file.path, file.line, cx);
+            } else {
+                self.dismiss_plugin_panel(cx);
+            }
+        }
+        cx.notify();
+    }
+
+    pub(in crate::conversation) fn document_panel(&self, cx: &Context<Self>) -> Option<gpui::Div> {
+        let fullscreen = self.document_fullscreen()?;
+        let client = &self.react_tool_cards;
+        let scope = self.selected_scope()?;
+        let serial = client.serial;
+        let colors = &cx.theme().colors;
+        let mut tabs = div().id("document-tabs").flex().flex_1().min_w_0().overflow_x_scroll();
+        if let Some(review) = &client.review {
+            let ticket = review.ticket;
+            tabs = tabs.child(
+                Button::new("review-tab")
+                    .ghost()
+                    .small()
+                    .label(format!("第 {} 轮变更", review.turn))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this
+                            .react_tool_cards
+                            .review
+                            .as_ref()
+                            .is_some_and(|pane| pane.ticket == ticket)
+                        {
+                            this.hide_docked_file();
+                            cx.notify();
+                        }
+                    })),
+            );
+        }
+        for (index, file) in client.dock.tabs.iter().enumerate().rev() {
+            let file = file.clone();
+            let scope = scope.clone();
+            let name = file.path.rsplit('/').next().unwrap_or(&file.path).to_owned();
+            tabs = tabs.child(
+                Button::new(("document-tab", index))
+                    .ghost()
+                    .small()
+                    .label(name)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.is_turn_scope(&scope) && this.react_tool_cards.serial == serial {
+                            this.select_document(&scope, &file.path, file.line, cx);
+                        }
+                    })),
+            );
+        }
+        let body = if let Some(preview) = &client.dock.file {
+            preview.card.as_ref().and_then(|card| {
+                let root = card.tree.children.first()?;
+                self.render_document(preview, card, root, None, cx)
+            })
+        } else {
+            self.visible_review_card()
+                .map(|card| render_node(card, &card.tree, false, self, &cx.entity(), cx, None))
+        };
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .min_h_0()
+                .min_w_0()
+                .overflow_hidden()
+                .when(fullscreen, |root| root.flex_1())
+                .when(!fullscreen, |root| root.w(px(480.)).flex_shrink_0())
+                .border_l_1()
+                .border_color(colors.border)
+                .bg(colors.background)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .p_1()
+                        .child(tabs)
+                        .child(
+                            Button::new("document-size")
+                                .ghost()
+                                .small()
+                                .label(if fullscreen { "还原" } else { "全屏" })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if this.react_tool_cards.serial == serial {
+                                        this.react_tool_cards.dock.fullscreen = !fullscreen;
+                                        cx.notify();
+                                    }
+                                })),
+                        )
+                        .child(
+                            Button::new("document-close")
+                                .ghost()
+                                .small()
+                                .label("关闭")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if this.react_tool_cards.serial == serial {
+                                        this.close_documents(cx);
+                                        this.dismiss_plugin_panel(cx);
+                                    }
+                                })),
+                        ),
+                )
+                .children(body),
+        )
+    }
+
+    pub(super) fn open_review_resource(
+        &mut self,
+        scope: TurnScope,
+        ticket: u64,
+        seq: u64,
+        index: usize,
+        address: String,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.active_review(ticket, seq) || !self.can_open_session_plugins() {
+            return;
+        }
+        let Ok(home) = self.data_home.as_ref().cloned() else {
+            return;
+        };
+        let Some(file) = FilePreview::session_resource(&address, &scope.1) else {
+            return;
+        };
+        let target = scope.clone();
+        let client = &mut self.react_tool_cards;
+        let request = client.file_menu.next_request();
+        let cancel = Cancellation::default();
+        client.dock.cancel();
+        client.dock.pending = Some((request, cancel.clone()));
+        let read = cx.background_executor().spawn(async move {
+            use super::super::react_file_menu::workspace_read::{Access, authorize};
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .ok()?;
+            let _lease = runtime.block_on(authorize(&home, Access::Changes, &cancel)).ok()?;
+            cancel.check().ok()?;
+            super::super::react_presented_files::changed_path(&home, &target, seq, index)
+                .ok()
+                .flatten()
+        });
+        cx.spawn(async move |owner, cx| {
+            let path = read.await;
+            let _ = owner.update(cx, |this, cx| {
+                if this
+                    .react_tool_cards
+                    .dock
+                    .pending
+                    .take_if(|(id, _)| *id == request)
+                    .is_none()
+                    || !this.is_turn_scope(&scope)
+                    || !this.active_review(ticket, seq)
+                    || !this.can_open_session_plugins()
+                {
+                    return;
+                }
+                if !path.is_some_and(|path| scope.0.join(path) == scope.0.join(&file.path)) {
+                    this.status = Some("未找到该变更文件。".into());
+                    cx.notify();
+                    return;
+                }
+                if file.uses_browser_preview() {
+                    this.open_workspace_sidebar(&scope, SidebarItem::File(file), PluginsPage::WorkspaceFiles, cx);
+                } else {
+                    this.open_selected_preview(scope, this.react_tool_cards.serial, address, None, true, cx);
+                }
+            });
+        })
+        .detach();
+    }
+}
+
+#[test]
+#[ignore = "uses a locked Desktop installation and hidden GPUI window"]
+fn installed_changes_review_without_host() -> std::io::Result<()> {
+    use crate::conversation::{code_highlights::CodeHighlights, react_host::hidden_window_size};
+    use dshr_agent_core::{InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn_with_preset};
+    use gpui::{Bounds, WindowOptions, point, size};
+    use std::{fs, io};
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    fs::create_dir_all(&workspace)?;
+    let store = InteractiveSessions::open(&home.join("sessions"))?;
+    let id = "review-fixture";
+    store.set_agent_preset(&workspace, id, "standard", false)?;
+    store.set_permission(&workspace, id, "workspace-write")?;
+    let script = home.join("review.json");
+    fs::write(
+        &script,
+        serde_json::to_vec(&json!([
+            {"calls":[{"name":"write","arguments":{"file_path":"result.txt","content":"review fixture text\n"}}]},
+            {"text":["Done."]}
+        ]))?,
+    )?;
+    let cancel = Cancellation::default();
+    let children = crate::child_turns::ChildTurns::default();
+    let mut lease = None;
+    let outcome = run_interactive_turn_with_preset(
+        InteractiveTurn {
+            data_dir: home.join("sessions"),
+            dsh_home: home.clone(),
+            workspace: workspace.clone(),
+            session_id: id.into(),
+            prompt: "Create result.txt".into(),
+            model: None,
+            default_model: None,
+            default_permission: None,
+            input: None,
+            submitted_prompt: None,
+            managed_provider_home: None,
+            desktop_image_runtime: None,
+            scripted_model: Some(script),
+            allowed_tools: ["write".to_owned()].into(),
+        },
+        |recorded, locked| {
+            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, locked, &cancel)?;
+            lease = Some(catalog.lease);
+            Ok(children.bind_runtime(&workspace, id, catalog.runtime))
+        },
+        &cancel,
+        &mut |_| Ok(()),
+        None,
+    )?;
+    assert_eq!(outcome, TurnOutcome::Completed);
+    drop(lease);
+    let log = store.committed_log(&workspace, id)?;
+    let seq = log
+        .events()
+        .iter()
+        .find(|row| row["type"] == "workspace/changes")
+        .expect("committed workspace review")["seq"]
+        .as_u64()
+        .unwrap();
+    let key = workspace_review_key(seq);
+    fs::create_dir_all(workspace.join("nested"))?;
+    fs::write(
+        workspace.join("nested").join("笔记 #5.txt"),
+        "first line\nsecond line\n",
+    )?;
+    let history = store.history(&workspace, id)?;
+    let sessions = store.list()?;
+    let (send, result) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            CodeHighlights::install(app);
+            let bounds = Bounds::new(point(px(24.), px(24.)), size(px(1180.), px(780.)));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |window, app| {
+                        app.new(|cx| {
+                            let mut view = Conversation::with_location(Ok(home), Ok(workspace.clone()), cx);
+                            view.main_window = Some(window.window_handle());
+                            view.sessions = sessions;
+                            view.restore(workspace, id.into(), history, cx);
+                            view
+                        })
+                    },
+                )
+                .unwrap();
+            let resize = window
+                .update(app, |_, window, _| hidden_window_size(window, bounds.size))
+                .unwrap();
+            app.spawn(async move |cx| {
+                let checked = async {
+                    resize()?;
+                    let button = |tree: &Node, label: &str| {
+                        tree.find(|n| n.handles("click") && n.label.as_deref().is_some_and(|text| text.contains(label)))
+                            .map(|n| n.id)
+                    };
+                    let opener =
+                        |this: &Conversation| button(&this.react_tool_cards.cards.get(&key)?.tree, "result.txt");
+                    for _ in 0..2 {
+                        wait_for_main_window(window, cx, "committed changed file", |this, _| opener(this).is_some())
+                            .await?;
+                        window
+                            .update(cx, |this, _, _| {
+                                this.react_tool_cards
+                                    .card_event(opener(this).unwrap(), "click", json!({}))
+                            })
+                            .unwrap();
+                        wait_for_main_window(window, cx, "review diff", |this, _| {
+                            this.visible_review_card().is_some_and(|card| {
+                                card.tree
+                                    .find(|n| n.text.as_deref().is_some_and(|t| t.contains("review fixture text")))
+                                    .is_some()
+                            })
+                        })
+                        .await?;
+                        let (open, probe) = window
+                            .update(cx, |this, _, cx| {
+                                assert!(
+                                    this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none()
+                                );
+                                let card = this.visible_review_card().unwrap();
+                                let open = button(&card.tree, "在侧边栏打开").unwrap();
+                                let probe = this.react_tool_cards.layout_probes.entry(open).or_default().clone();
+                                cx.notify();
+                                (open, probe)
+                            })
+                            .unwrap();
+                        wait_for_main_window(window, cx, "visible review controls", |_, _| {
+                            probe.get().is_some_and(|bounds| {
+                                bounds.size.width > px(0.)
+                                    && bounds.left() >= px(690.)
+                                    && bounds.right() <= px(1180.)
+                                    && bounds.bottom() <= px(780.)
+                            })
+                        })
+                        .await?;
+                        window
+                            .update(cx, |this, _, _| {
+                                this.react_tool_cards.card_event(open, "click", json!({}))
+                            })
+                            .unwrap();
+                        wait_for_main_window(window, cx, "review file preview", |this, _| {
+                            this.react_tool_cards
+                                .dock
+                                .file
+                                .as_ref()
+                                .and_then(|file| file.card.as_ref())
+                                .is_some_and(|card| {
+                                    card.tree
+                                        .find(|n| n.text.as_deref().is_some_and(|t| t.contains("review fixture text")))
+                                        .is_some()
+                                })
+                        })
+                        .await?;
+                        window
+                            .update(cx, |this, _, cx| {
+                                assert!(
+                                    this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none()
+                                );
+                                this.close_docked_file(cx);
+                                assert!(this.visible_review_card().is_some());
+                                this.close_review(cx);
+                                assert!(this.visible_review_card().is_none());
+                            })
+                            .unwrap();
+                    }
+                    window
+                        .update(cx, |this, _, cx| {
+                            let scope = this.selected_scope().unwrap();
+                            this.working_directory = Some(scope.0.join("nested"));
+                            let file = FilePreview::new("笔记 #5.txt".into(), Some(2)).unwrap();
+                            this.open_workspace_sidebar(
+                                &scope,
+                                SidebarItem::File(file),
+                                PluginsPage::WorkspaceFiles,
+                                cx,
+                            );
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "docked document and line", |this, _| {
+                        this.react_tool_cards.dock.file.as_ref().is_some_and(|file| {
+                            file.file.line == Some(2)
+                                && file.card.as_ref().is_some_and(|card| {
+                                    card.tree
+                                        .find(|n| n.text.as_deref().is_some_and(|t| t.contains("second line")))
+                                        .is_some()
+                                })
+                        })
+                    })
+                    .await?;
+                    window
+                        .update(cx, |this, _, cx| {
+                            assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
+                            assert!(!this.floating_file_visible());
+                            let docked = this.react_tool_cards.dock.file.as_ref().unwrap().id;
+                            this.open_plugins(PluginsPage::Manager, cx);
+                            assert!(this.manager_panel_open());
+                            this.dismiss_plugin_panel(cx);
+                            assert_eq!(this.react_tool_cards.dock.file.as_ref().unwrap().id, docked);
+                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            this.new_session(cx);
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "document released on session switch", |this, _| {
+                        this.document_fullscreen().is_none() && this.react_tool_cards.dock.tabs.is_empty()
+                    })
+                    .await?;
+                    Ok::<_, io::Error>(())
+                }
+                .await;
+                let _ = send.send(checked);
+                cx.update(|app| app.quit()).unwrap();
+            })
+            .detach();
+        });
+    result.recv().map_err(io::Error::other)?
+}

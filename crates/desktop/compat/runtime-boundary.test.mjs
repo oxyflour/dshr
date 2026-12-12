@@ -288,6 +288,13 @@ test('D-07 file and review cards cannot acquire a session host', async () => {
   const cards = await readFile(new URL('react_tool_cards.rs', src), 'utf8');
   assert.doesNotMatch(cards, /selected_session_host|run_selected_host_request|authenticated_host/);
   assert.match(cards, /input_catalog::skills\(/);
+  const routes = await readFile(new URL('session_plugins.rs', src), 'utf8');
+  const dock = await readFile(new URL('react_review.rs', src), 'utf8');
+  assert.doesNotMatch(routes + cards, /SidebarItem::Review/);
+  assert.match(routes, /SidebarItem::File\(ref file\) if !file\.uses_browser_preview\(\) => \{\s*self\.open_docked_file\(scope, file, cx\);\s*return;/);
+  assert.doesNotMatch(dock, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar/);
+  assert.match(dock, /if file\.uses_browser_preview\(\) \{\s*this\.open_workspace_sidebar/);
+  assert.match(cards, /self\.show_review\(card, seq, turn, index, cx\)/);
   assert.match(await readFile(new URL('react_input_services.rs', src), 'utf8'), /input_catalog::skills\(/);
   for (const name of ['request_presented_file', 'run_file_request']) {
     const start = cards.indexOf('    fn ' + name + '(');

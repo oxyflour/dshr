@@ -37,8 +37,12 @@ use crate::{
     ui_preferences::TranscriptView,
 };
 
+#[path = "react_review.rs"]
+mod review;
+
 const CARD_CACHE: usize = 128;
 const QUOTE_SEAT: &str = "transcript-quote";
+const DOCKED_SEAT: &str = "docked-file-preview:";
 const PREVIEW_SEAT: &str = "floating-file-preview:";
 const FILE_DRAG_SEAT: &str = "transcript-file-drag";
 const FEEDBACK_SEAT: &str = "feedback";
@@ -71,6 +75,7 @@ enum Frame {
         request: u64,
     },
     FileMenuTarget { serial: u64, card: String, path: String, line: Option<u64> },
+    ReviewResource { serial: u64, ticket: u64, seq: u64, index: usize, address: String },
     OpenChangesReview { serial: u64, card: String, seq: u64, turn: u64, index: usize },
     ScheduleCatalogRequest { serial: u64, request: u64 },
     CordisInventoryRequest { serial: u64, request: u64 },
@@ -528,6 +533,8 @@ pub(super) struct ReactToolCards {
     schedule_revision: Option<u64>,
     navigation: Option<Card>,
     navigation_snapshot: RefCell<Option<NavigationSnapshot>>,
+    review: Option<review::Pane>,
+    review_ticket: u64,
     presented_requests: HashMap<u64, Cancellation>,
     cordis_session_status: CordisSessionStatus,
     cordis_prompt_scope: Option<TurnScope>,
@@ -535,7 +542,8 @@ pub(super) struct ReactToolCards {
     cordis_client_requests: HashMap<u64, Sender<Value>>,
     file_menu: FileMenu,
     file_menu_card: Option<Card>,
-    file_preview: Option<FloatingFilePreview>,
+    dock: review::Dock,
+    file_preview: Option<DocumentPreview>,
     skill_preview: Option<(u64, Cancellation)>,
     file_drag_card: Option<Card>,
     drag_ticket: u64,
@@ -556,7 +564,7 @@ pub(super) struct ReactToolCards {
     layout_probes: HashMap<u32, PopupAnchor>,
 }
 
-struct FloatingFilePreview {
+struct DocumentPreview {
     id: u64,
     file: FilePreview,
     absolute: PathBuf,
@@ -614,7 +622,7 @@ struct DocumentGeometry {
     viewport_height: f32,
 }
 
-impl Drop for FloatingFilePreview {
+impl Drop for DocumentPreview {
     fn drop(&mut self) {
         self.cancel.cancel();
     }
@@ -658,6 +666,14 @@ impl TranscriptScope {
 }
 
 impl ReactToolCards {
+    fn previews(&self) -> impl Iterator<Item = &DocumentPreview> {
+        self.file_preview.iter().chain(self.dock.file.iter())
+    }
+
+    fn preview_mut(&mut self, id: u64) -> Option<&mut DocumentPreview> {
+        self.file_preview.iter_mut().chain(self.dock.file.iter_mut()).find(|preview| preview.id == id)
+    }
+
     pub(super) fn note_session_prompt(&mut self, scope: TurnScope) {
         self.cordis_prompt_scope = Some(scope);
     }
@@ -833,7 +849,8 @@ impl ReactToolCards {
             let candidates = requests
                 .cards
                 .iter()
-                .filter(|(key, _)| key.starts_with("step-process:") == step_process);
+                .filter(|(key, _)| key.starts_with("step-process:") == step_process)
+                .filter(|(key, _)| !self.review.as_ref().is_some_and(|pane| pane.source == **key));
             if candidates.clone().count() >= CARD_CACHE
                 && let Some((key, _)) = candidates.min_by_key(|(_, request)| request.touched)
             {
@@ -1136,6 +1153,8 @@ impl Conversation {
             client.navigation_snapshot.get_mut().take();
             client.file_menu.close();
             client.file_menu_card = None;
+            client.dock = Default::default();
+            client.review = None;
             client.file_preview = None;
             if let Some((_, cancel)) = client.skill_preview.take() { cancel.cancel(); }
             client.file_drag_card = None;
@@ -1254,6 +1273,7 @@ impl Conversation {
             Frame::Card { serial, .. }
             | Frame::File { serial, .. }
             | Frame::PresentedFile { serial, .. }
+            | Frame::ReviewResource { serial, .. }
             | Frame::OpenChangesReview { serial, .. }
             | Frame::ScheduleCatalogRequest { serial, .. }
             | Frame::CordisInventoryRequest { serial, .. }
@@ -1345,9 +1365,19 @@ impl Conversation {
                 *card = (!tree.children.is_empty()).then(|| Card::update(tree, card.take(), cx));
                 cx.notify();
             }
-            Frame::Card { key, tree, .. } if key.starts_with(PREVIEW_SEAT) => {
-                if let Some(preview) = self.react_tool_cards.file_preview.as_mut()
-                    && key[PREVIEW_SEAT.len()..].parse::<u64>() == Ok(preview.id)
+            Frame::Card { key, tree, .. } if key.starts_with("changes-review:") => {
+                if let Some(pane) = self.react_tool_cards.review.as_mut()
+                    && key == format!("changes-review:{}", pane.ticket)
+                {
+                    pane.card = Some(Card::update(tree, pane.card.take(), cx));
+                    cx.notify();
+                }
+            }
+            Frame::Card { key, tree, .. } if key.starts_with(PREVIEW_SEAT) || key.starts_with(DOCKED_SEAT) => {
+                let client = &mut self.react_tool_cards;
+                let slot = if key.starts_with(DOCKED_SEAT) { &mut client.dock.file } else { &mut client.file_preview };
+                if let Some(preview) = slot
+                    && key.split_once(':').and_then(|(_, id)| id.parse().ok()) == Some(preview.id)
                 {
                     preview.card = Some(Card::update(tree, preview.card.take(), cx));
                     cx.notify();
@@ -1441,7 +1471,7 @@ impl Conversation {
             } => {
                 let file = match self.hosted_row(&card) {
                     Some(Row::Tool(tool))
-                        if card.strip_prefix("tool:") == Some(tool.id.as_str()) =>
+                        if card.strip_prefix("tool:") == Some(tool.id.as_str()) && tool.has_file_target(&scope.0, &path) =>
                     {
                         FilePreview::new(path, line)
                     }
@@ -1469,8 +1499,11 @@ impl Conversation {
                 if let Some(Row::WorkspaceReview { seq: recorded, turn: owner }) = self.hosted_row(&card)
                     && *recorded == seq && *owner == turn && card == workspace_review_key(seq)
                 {
-                    self.open_workspace_sidebar(&scope, SidebarItem::Review { seq, turn, index }, PluginsPage::Session, cx);
+                    self.show_review(card, seq, turn, index, cx);
                 }
+            }
+            Frame::ReviewResource { ticket, seq, index, address, .. } => {
+                self.open_review_resource(scope, ticket, seq, index, address, cx);
             }
             Frame::CancelPresentedFile { request, .. } => {
                 if let Some(cancel) = self.react_tool_cards.presented_requests.remove(&request) {
@@ -1478,7 +1511,7 @@ impl Conversation {
                 }
             }
             Frame::FileMenuTarget { card, path, line, .. } => {
-                let own_preview = self.react_tool_cards.file_preview.as_ref().is_some_and(|preview| {
+                let own_preview = self.react_tool_cards.previews().any(|preview| {
                     card.strip_prefix("preview:").and_then(|id| id.parse::<u64>().ok()) == Some(preview.id)
                         && Path::new(&path) == preview.absolute
                         && line == preview.file.line
@@ -1500,12 +1533,11 @@ impl Conversation {
                 }
             }
             Frame::PreviewImageMenuTarget { card, url, media_type, .. } => {
-                if let Some(preview) = self.react_tool_cards.file_preview.as_ref().filter(|preview| {
+                let target = self.react_tool_cards.previews().find(|preview| {
                     card.strip_prefix("preview:").and_then(|id| id.parse::<u64>().ok()) == Some(preview.id)
                         && preview.images.iter().any(|image| image.source == url)
-                }) {
-                    let file = preview.file.clone();
-                    let absolute = preview.absolute.clone();
+                }).map(|preview| (preview.file.clone(), preview.absolute.clone()));
+                if let Some((file, absolute)) = target {
                     if let Some(menu) = self.open_transcript_menu(&scope, MenuSource::Workspace(file.clone()), None, cx) {
                         let client = &mut self.react_tool_cards;
                         if let Some(target) = client.file_menu.target.as_mut() { target.absolute = Some(absolute); }
@@ -1524,11 +1556,13 @@ impl Conversation {
                     (None, true) => Some(FileRequest::ReadPreviewImage),
                     _ => None,
                 };
-                self.request_floating_file(&scope, serial, preview, request, action, cx);
+                self.request_preview_file(&scope, serial, preview, request, action, cx);
             }
             Frame::FilePreviewClose { preview, .. } => {
                 if self.react_tool_cards.file_preview.as_ref().is_some_and(|active| active.id == preview) {
                     self.close_floating_file(cx);
+                } else if self.react_tool_cards.dock.file.as_ref().is_some_and(|active| active.id == preview) {
+                    self.close_docked_file(cx);
                 }
             }
             Frame::StartImageDrag { ticket, source, .. } => {
@@ -1556,7 +1590,7 @@ impl Conversation {
                 }
             }
             Frame::SkillResource { address, .. } if self.ui_preferences.skill_client => {
-                self.open_skill_preview(scope, serial, address, cx);
+                self.open_selected_preview(scope, serial, address, None, false, cx);
             }
             Frame::SkillResource { .. } => {}
             Frame::Child { card, .. } => {
@@ -1704,8 +1738,8 @@ impl Conversation {
                 }
             }
             Frame::Scroll { id, horizontal, .. } => {
-                if let Some(preview) = self.react_tool_cards.file_preview.as_ref()
-                    && preview.card.as_ref().is_some_and(|card| card.tree.find(|node| node.id == id && node.zoom_scroll).is_some())
+                if let Some(preview) = self.react_tool_cards.previews().find(|preview|
+                    preview.card.as_ref().is_some_and(|card| card.tree.find(|node| node.id == id && node.zoom_scroll).is_some()))
                     && let Some(request) = &horizontal
                 {
                     let offset = request.document_offset(preview.scroll.offset());
@@ -1718,6 +1752,7 @@ impl Conversation {
                         .react_tool_cards
                         .cards
                         .values()
+                        .chain(self.visible_review_card())
                         .find_map(|card| card.horizontal.get(&id))
                 {
                     scroll.request(request);
@@ -1747,6 +1782,7 @@ impl Conversation {
             let valid = match self.hosted_row(card) {
                 Some(Row::WorkspaceReview { seq: recorded, .. }) => {
                     action.is_review() && *recorded == seq && card == workspace_review_key(seq)
+                        && action.review_ticket().is_none_or(|ticket| self.active_review(ticket, seq))
                 }
                 Some(Row::Deliverables { turn, files }) => {
                     !action.is_review() && card == deliverables_key(*turn)
@@ -1827,9 +1863,9 @@ impl Conversation {
 
     fn draggable_image(&self, card: &str, node: u32) -> Option<&str> {
         let client = &self.react_tool_cards;
-        let tree = if card.starts_with(PREVIEW_SEAT) {
-            &client.file_preview.as_ref()?.card.as_ref()
-                .filter(|active| active.tree.seat.as_deref() == Some(card))?.tree
+        let tree = if card.starts_with(PREVIEW_SEAT) || card.starts_with(DOCKED_SEAT) {
+            &client.previews().find_map(|preview| preview.card.as_ref()
+                .filter(|active| active.tree.seat.as_deref() == Some(card)))?.tree
         } else if card == RUNNING_STATUS_SEAT {
             client.running_status.as_ref()?.tree.children.iter()
                 .find(|row| self.renders_echo(row) && row.find(|entry| entry.id == node).is_some())?
@@ -1896,8 +1932,8 @@ impl Conversation {
         if let Some(attachment) = source.strip_prefix("dshr-tool-image:") {
             return self.transcript_image_target(&gesture.card, attachment).map(ImageDragSource::Attachment);
         }
-        let preview = self.react_tool_cards.file_preview.as_ref()?;
-        let image = preview.images.iter().find(|image| image.source == source)?;
+        let (preview, image) = self.react_tool_cards.previews().find_map(|preview| preview.images.iter()
+            .find(|image| image.source == source).map(|image| (preview, image)))?;
         Some(ImageDragSource::Preview { name: preview.absolute.file_name()?.to_string_lossy().into_owned(),
             bytes: image.original.clone() })
     }
@@ -2027,7 +2063,7 @@ impl Conversation {
                 let version = target.version.clone();
                 let opened = match (source, absolute) {
                     (MenuSource::Workspace(file), Some(absolute)) => {
-                        self.open_floating_file(&scope, menu, file, absolute, version, address, line, cx)
+                        self.mount_preview(&scope, menu, file, absolute, version, address, line, false, cx)
                     }
                     _ => false,
                 };
@@ -2192,40 +2228,45 @@ impl Conversation {
         }).detach();
     }
 
-    fn open_skill_preview(&mut self, scope: TurnScope, serial: u64, address: String, cx: &mut Context<Self>) {
-        let Some(file) = FilePreview::session_resource(&address, &scope.1) else { return; };
+    fn open_selected_preview(
+        &mut self, scope: TurnScope, serial: u64, address: String, line: Option<u64>, docked: bool, cx: &mut Context<Self>,
+    ) {
+        let Some(mut file) = FilePreview::session_resource(&address, &scope.1) else { return; };
         if file.uses_browser_preview() { return; }
+        file.line = line;
         let cancel = Cancellation::default();
         let Some(task) = self.run_file_request(scope.1.clone(), file.clone(), None, cancel.clone(), FileRequest::Stat, cx)
         else { return; };
         let client = &mut self.react_tool_cards;
         let ticket = client.file_menu.next_request();
-        if let Some((_, previous)) = client.skill_preview.replace((ticket, cancel)) { previous.cancel(); }
+        let pending = if docked { &mut client.dock.pending } else { &mut client.skill_preview };
+        if let Some((_, previous)) = pending.replace((ticket, cancel)) { previous.cancel(); }
         cx.spawn(async move |owner, cx| {
             let result = task.await;
             let _ = owner.update(cx, |this, cx| {
-                if !this.is_turn_scope(&scope) || !this.ui_preferences.skill_client { return; }
+                if !this.is_turn_scope(&scope) || this.react_tool_cards.serial != serial { return; }
                 let client = &mut this.react_tool_cards;
-                if client.serial != serial || client.skill_preview.as_ref().map(|(id, _)| *id) != Some(ticket) {
-                    return;
-                }
-                client.skill_preview = None;
+                let pending = if docked { &mut client.dock.pending } else { &mut client.skill_preview };
+                if pending.take_if(|(id, _)| *id == ticket).is_none() { return; }
+                if docked {
+                    if !this.can_open_session_plugins() || this.embedded_plugin_page.is_some()
+                        || this.workspace_state.flags(&scope.1).archived { return; }
+                } else if !this.ui_preferences.skill_client { return; }
                 if let Some(FileReply::Result(value)) = result && value["ok"] == true
                     && let Some(absolute) = value["value"]["absolutePath"].as_str().map(PathBuf::from).filter(|path| path.is_absolute())
                 {
                     let version = value["value"]["version"].as_str().map(str::to_owned);
-                    this.open_floating_file(&scope, ticket, file, absolute, version, address, None, cx);
-                } else {
-                    this.status = Some("无法打开技能说明。".into());
-                    cx.notify();
+                    if this.mount_preview(&scope, ticket, file, absolute, version, address, line, docked, cx) { return; }
                 }
+                this.status = Some(if docked { "无法打开该文件。" } else { "无法打开技能说明。" }.into());
+                cx.notify();
             });
         }).detach();
     }
 
-    fn open_floating_file(
+    fn mount_preview(
         &mut self, scope: &TurnScope, id: u64, file: FilePreview, absolute: PathBuf, version: Option<String>,
-        address: String, line: Option<u64>, cx: &mut Context<Self>,
+        address: String, line: Option<u64>, docked: bool, cx: &mut Context<Self>,
     ) -> bool {
         let Some(target) = FilePreview::session_resource(&address, &scope.1) else { return false; };
         let target = scope.0.join(target.path);
@@ -2238,13 +2279,19 @@ impl Conversation {
             return true;
         }
         let client = &mut self.react_tool_cards;
-        if let Some((_, cancel)) = client.skill_preview.take() { cancel.cancel(); }
-        if !client.send(json!({"kind":"showFilePreview", "serial":client.serial, "preview":id,
+        if !docked && let Some((_, cancel)) = client.skill_preview.take() { cancel.cancel(); }
+        if !client.send(json!({"kind":"showFilePreview", "serial":client.serial, "preview":id, "docked":docked,
             "file":file, "address":address, "absolute":absolute, "version":version}))
         {
             return false;
         }
-        client.file_preview = Some(FloatingFilePreview { id, file, absolute, cancel: Cancellation::default(),
+        let target = if docked {
+            self.embedded_sidebar.update(cx, |view, _| view.hide(false));
+            client.dock.tabs.retain(|tab| tab.path != file.path);
+            client.dock.tabs.push(file.clone());
+            &mut client.dock.file
+        } else { &mut client.file_preview };
+        *target = Some(DocumentPreview { id, file, absolute, cancel: Cancellation::default(),
             focus: cx.focus_handle(), focus_pending: Rc::new(Cell::new(true)),
             card: None, images: Vec::new(), panel: FloatingPanel::default(), scroll: ScrollHandle::new(), scroll_geometry: Rc::default(),
             line_bounds: PopupAnchor::default(), line_located: Rc::default() });
@@ -2261,14 +2308,15 @@ impl Conversation {
         }
     }
 
-    fn request_floating_file(
+    fn request_preview_file(
         &mut self, scope: &TurnScope, serial: u64, preview: u64, request: u64, action: Option<FileRequest>, cx: &mut Context<Self>,
     ) {
+        let docked = self.react_tool_cards.dock.file.as_ref().is_some_and(|file| file.id == preview);
         let send = move |client: &ReactToolCards, result: Value| {
-            client.send(json!({"kind":"filePreviewResult", "serial":serial, "request":request, "result":result}));
+            client.send(json!({"kind":"filePreviewResult", "serial":serial, "request":request, "docked":docked, "result":result}));
         };
         let client = &self.react_tool_cards;
-        let Some(target) = client.file_preview.as_ref().filter(|target| target.id == preview) else { return; };
+        let Some(target) = client.previews().find(|target| target.id == preview) else { return; };
         let (file, absolute, cancel) = (target.file.clone(), target.absolute.clone(), target.cancel.clone());
         let Some(action) = action else { send(client, Value::Null); return; };
         let task = self.run_file_request(scope.1.clone(), file, Some(absolute), cancel, action, cx);
@@ -2280,7 +2328,7 @@ impl Conversation {
             let result = task.await;
             let _ = owner.update(cx, |this, _| {
                 let client = &mut this.react_tool_cards;
-                if client.serial == serial && let Some(active) = client.file_preview.as_mut().filter(|active| active.id == preview) {
+                if client.serial == serial && let Some(active) = client.preview_mut(preview) {
                     let response = match result {
                         Some(FileReply::Result(result)) => result,
                         Some(FileReply::PreviewImage { mut result, image }) => {
@@ -2396,6 +2444,7 @@ impl Conversation {
         client
             .cards
             .values()
+            .chain(self.visible_review_card())
             .chain(client.running_status.iter())
             .chain(client.statistics.iter())
             .chain(client.quote_card.iter())
@@ -2422,7 +2471,7 @@ impl Conversation {
                         &owner,
                         anchor,
                         render_node(card, portal, true, self, &owner, cx, None),
-                        if name.starts_with("presented-apps:") || name == react_file_menu::SEAT {
+                        if name.starts_with("presented-apps:") || name == "review-selector" || name == react_file_menu::SEAT {
                             PortalPlacement::Below
                         } else {
                             PortalPlacement::Above
@@ -2494,18 +2543,24 @@ impl Conversation {
         let preview = self.react_tool_cards.file_preview.as_ref()?;
         let card = preview.card.as_ref()?;
         let portal = card.tree.find(|node| node.portal)?;
-        let bounds = preview.panel.bounds(viewport);
+        self.render_document(preview, card, portal, Some(viewport), cx)
+    }
+
+    fn render_document(
+        &self, preview: &DocumentPreview, card: &Card, body: &Node, viewport: Option<Size<Pixels>>, cx: &Context<Self>,
+    ) -> Option<AnyElement> {
         let panel = div()
-            .id(("floating-file-preview", preview.id as usize))
-            .absolute()
-            .top(bounds.origin.y)
-            .left(bounds.origin.x)
-            .w(bounds.size.width)
-            .h(bounds.size.height)
+            .id(("document-preview", preview.id as usize))
+            .when_some(viewport, |panel, size| {
+                let bounds = preview.panel.bounds(size);
+                panel.absolute().top(bounds.origin.y).left(bounds.origin.x)
+                    .w(bounds.size.width).h(bounds.size.height)
+            })
+            .when(viewport.is_none(), |panel| panel.relative().flex_1().min_h_0().overflow_hidden())
             .occlude()
             .track_focus(&preview.focus)
-            .child(render_node(card, portal, true, self, &cx.entity(), cx, None))
-            .child(preview.panel.track_drag());
+            .child(render_node(card, body, viewport.is_some(), self, &cx.entity(), cx, None))
+            .when(viewport.is_some(), |panel| panel.child(preview.panel.track_drag()));
         let panel = if preview.focus_pending.get() {
             let focus = preview.focus.clone();
             let pending = preview.focus_pending.clone();
@@ -2516,8 +2571,8 @@ impl Conversation {
                     let focus = focus.clone();
                     let owner = owner.clone();
                     window.on_next_frame(move |window, cx| {
-                        if owner.read_with(cx, |view, _| view.react_tool_cards.file_preview.as_ref()
-                            .is_some_and(|preview| preview.id == id)).unwrap_or(false)
+                        if owner.read_with(cx, |view, _| view.react_tool_cards.previews()
+                            .any(|preview| preview.id == id)).unwrap_or(false)
                         {
                             FloatingPanel::focus(window, &focus);
                         }
@@ -2569,7 +2624,8 @@ impl Conversation {
         } else {
             panel
         };
-        Some(deferred(panel).with_priority(3).into_any_element())
+        Some(if viewport.is_some() { deferred(panel).with_priority(3).into_any_element() }
+            else { panel.into_any_element() })
     }
 
     pub(super) fn react_tool_keyboard(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -2592,6 +2648,7 @@ impl Conversation {
         }
         let Some(dialog) = client.file_menu_card.iter()
             .chain(client.cards.values())
+            .chain(self.visible_review_card())
             .chain(client.statistics.iter())
             .find_map(|card| card.tree.find(|node| node.portal))
         else {
@@ -3613,8 +3670,11 @@ fn render_node(
         .seat
         .as_ref()
         .is_some_and(|key| key.starts_with("assistant:"));
-    let preview = card.tree.seat.as_deref().filter(|key| key.starts_with(PREVIEW_SEAT))
-        .and(client.file_preview.as_ref());
+    let preview = match card.tree.seat.as_deref() {
+        Some(key) if key.starts_with(PREVIEW_SEAT) => client.file_preview.as_ref(),
+        Some(key) if key.starts_with(DOCKED_SEAT) => client.dock.file.as_ref(),
+        _ => None,
+    };
     let feedback_input = (seat.as_deref() == Some(FEEDBACK_SEAT)).then(|| client.feedback_input.as_ref()).flatten();
     let zoomable = preview.is_some() && card.tree.find(|node| node.zoom_scroll).is_some();
     let resources = assistant

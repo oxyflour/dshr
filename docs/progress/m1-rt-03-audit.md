@@ -317,3 +317,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 管理页复用 Core 配置表单
 
 [M1-RT-03 回归](m1.md#m1-rt-03-管理页复用 Core 配置表单)。Windows Job 跟踪 installed_plugin_manager_main_slot_without_host，隐藏 GPUI 窗口从侧栏打开插件管理页。测试程序 43900、conhost 23824、共享 Node 执行器 34592，查询包源另启动 pnpm.mjs 26000。全部退出。未见完整 Host、监督进程、独立 React Worker 或终端进程。核对的是配置保存和读取，未覆盖真实回合并发上限和实际终端超时。普通设置、会话侧栏仍走旧链路，管理页其他配置和热更新未完成。
+
+### 2026-12-13 变更审阅与停靠文件预览
+
+[M1-RT-03 回归](m1.md#m1-rt-03-变更审阅与停靠文件预览)。Windows Job 跟踪 installed_changes_review_without_host。隐藏 GPUI 测试进程 42448，脚本回合和管理页共出现两个 dshr-node-executor.mjs 执行器 30796、38896，原包 runner.js 40080，git 2、PowerShell 2、csc 2、cvtres 2、conhost 4。全部退出。完整 Host、监督程序、独立 React Worker 均为零。验证历史审阅、文件读取、中文及 # 路径、指定行、管理页往返和切换会话。显示文件位置仅验证请求，未实际启动外部应用。后台标签恢复文件和行号，未验证缩放和滚动位置。普通设置、会话文件树、终端、子代理及 PDF 和 Office 预览仍依赖旧链路。

@@ -1081,7 +1081,7 @@ impl Conversation {
             "sidebarCorner":self.sidebar_corner_scope().map(|(_, session)| json!({
                 "session":session,
                 "enabled":self.can_open_session_plugins(),
-                "expanded":self.embedded_sidebar_tab.is_some(),
+                "expanded":self.embedded_sidebar_tab.is_some() || self.document_fullscreen().is_some(),
             })),
             "sessionTitle":selected.as_ref().filter(|_| !self.is_blank_conversation()).map(|(_, session)| json!({
                 "session":session, "title":self.display_title(session), "rename":self.can_rename_title(),

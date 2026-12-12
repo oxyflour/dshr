@@ -561,6 +561,8 @@ test('stock changed-files card folds, previews and opens the selected review coo
   const read = await next(frame => frame.kind === 'presentedFile' && frame.operation === 'changesSummary');
   assert.equal(read.card, key);
   assert.equal(read.seq, 71);
+  const info = await next(frame => frame.kind === 'presentedFile' && frame.operation === 'host');
+  result(info, { name: 'Windows', available: true, fileManager: 'explorer' });
   result(read, summary);
   const folded = await card(1);
   assert(!button(folded, 'file-4.txt'));
@@ -581,6 +583,44 @@ test('stock changed-files card folds, previews and opens the selected review coo
   event(button(preview, 'file-4.txt'), 'click');
   const open = await next(frame => frame.kind === 'openChangesReview');
   assert.deepEqual(open, { kind: 'openChangesReview', serial: 1, card: key, seq: 71, turn: 4, index: 4 });
+  send({ ...open, kind: 'showReview', ticket: 3 });
+  const pane = frame => frame.key === 'changes-review:3';
+  const apps = await next(frame => frame.kind === 'presentedFile' && frame.operation === 'applications');
+  assert.deepEqual(apps, { kind: 'presentedFile', serial: 1, request: apps.request, operation: 'applications',
+    card: key, seq: 71, index: 4, review: 3 });
+  result(apps, [{ id: 'editor', name: 'Review Editor', default: true }]);
+  const ready = await next(frame => pane(frame) && button(frame, '显示文件位置'));
+  event(button(ready, '显示文件位置'), 'click');
+  const launch = await next(frame => frame.kind === 'presentedFile' && frame.operation === 'launch');
+  assert.equal(launch.review, 3);
+  assert.equal(launch.action, 'reveal');
+  assert.equal(launch.seq, 71);
+  assert.equal(launch.index, 4);
+  send({ kind: 'presentedFileResult', request: launch.request, status: 204, body: null });
+  const review = await next(frame => pane(frame) && has(frame, 'new fixture') && button(frame, '显示文件位置')?.disabled === false);
+  event(button(review, '左右对比'), 'click');
+  const unified = await next(frame => pane(frame) && has(frame, 'new fixture'));
+  event(button(unified, '自动换行'), 'click');
+  const wrapped = await next(frame => pane(frame) && has(frame, 'new fixture'));
+  event(button(wrapped, '在侧边栏打开'), 'click');
+  const request = await next(frame => frame.kind === 'reviewResource');
+  assert.equal(request.seq, 71);
+  assert.equal(request.index, 4);
+  assert.equal(request.ticket, 3);
+  event(button(wrapped, '选择要查看的文件'), 'click');
+  const choices = await next(frame => pane(frame) && has(frame, 'file-1.txt'));
+  const pick = nodes(choices).find(n => n.tag === 'button' && has({ tree: n }, 'file-1.txt'));
+  event(pick, 'click');
+  const selected = await next(frame => frame.kind === 'presentedFile' && frame.operation === 'changesDiff');
+  assert.equal(selected.index, 1);
+  result(selected, { kind: 'text', path: files[1].path, display: files[1].display, before: false, after: true, coarse: false,
+    hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 201, lines: Array.from({length:201}, (_,i) => '+fixture line ' + i) }] });
+  const first = await next(frame => pane(frame) && has(frame, 'fixture line 0'));
+  assert(!has(first, 'fixture line 160'));
+  event(button(first, '下一页'), 'click');
+  const second = await next(frame => pane(frame) && has(frame, 'fixture line 80'));
+  assert(!has(second, 'fixture line 0'));
+  send({ kind: 'closeReview', serial: 1 });
 
   send({ kind: 'show', serial: 2, session: 'neighbor', workspace: 'C:/neighbor' });
   event(button(preview, 'file-4.txt'), 'click');
@@ -1872,5 +1912,37 @@ test('stock sent message cards display files and images and route copy, branch a
   send({ kind: 'showFeedback', serial: 2 });
   frame = await next(frame => frame.key === 'feedback' && frame.serial === 2 && nodes(frame).some(node => node.input));
   assert.equal(nodes(frame).find(node => node.input).input.value, '');
+  await close();
+});
+
+test('docked and floating document replies stay with their own tab and session', { timeout: 12000 }, async t => {
+  const { next, nodes, send, close, event, has } = startTranscriptWorker(t);
+  send({ kind: 'show', session: 'owner', workspace: 'C:/fixture' });
+  const open = async (preview, docked, path) => {
+    send({ kind: 'showFilePreview', preview, docked, file: { path }, absolute: 'C:/fixture/' + path,
+      address: 'dsh-resource://file/session/owner/' + encodeURIComponent(path) });
+    return next(row => row.kind === 'filePreviewRequest' && row.preview === preview && row.offset === 1);
+  };
+  const result = ({ request }, docked, text) => send({ kind: 'filePreviewResult', request, docked,
+    result: { ok: true, value: { offset: 1, lines: 1, text, eof: true, version: 'v1' } } });
+  const floating = await open(8, false, 'floating.txt');
+  const dock = await open(9, true, 'docked.txt');
+  result(dock, true, 'docked body');
+  const page = await next(row => row.key === 'docked-file-preview:9' && has(row, 'docked body'));
+  assert(!nodes(page).some(n => n.portal));
+  result(floating, false, 'floating body');
+  const popup = await next(row => row.key === 'floating-file-preview:8' && has(row, 'floating body'));
+  assert(nodes(popup).some(n => n.portal));
+  event(nodes(page).find(n => n.label === '关闭文件'), 'click');
+  assert.equal((await next(row => row.kind === 'filePreviewClose')).preview, 9);
+  const old = await open(10, true, 'retired.txt');
+  const current = await open(11, true, 'selected.txt');
+  result(old, true, 'retired body');
+  result(current, true, 'selected body');
+  const selected = await next(row => has(row, 'retired body') || has(row, 'selected body'));
+  assert.equal(selected.key, 'docked-file-preview:11');
+  assert(!has(selected, 'retired body'));
+  event(nodes(popup).find(n => n.label === '关闭浮窗'), 'click');
+  assert.equal((await next(row => row.kind === 'filePreviewClose')).preview, 8);
   await close();
 });

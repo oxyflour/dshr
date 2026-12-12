@@ -438,6 +438,7 @@ export function readControlIcons(frontend) {
     IconGoalOutlineRegular: vector('goal-outline'),
     IconGlobeOutlineRegular: vector('globe-outline'),
     IconInfoOutlineRegular: vector('info-outline'),
+    IconCompareSplitOutlineRegular: vector('compare-split-outline'),
     IconInspectOutlineRegular: vector('inspect-outline'),
     IconNewChatOutlineRegular: vector('new-chat-outline'),
     IconLayersOutlineRegular: vector('layers-outline'),

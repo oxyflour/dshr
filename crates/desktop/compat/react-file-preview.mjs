@@ -17,7 +17,7 @@ function clonePreviewState(state) {
     [id, { ...structuredClone(tab), ...(complete && { complete: { ...complete } }) }])) };
 }
 
-export function createFilePreview(host, fileMenu, fileDrag) {
+export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
   const { jsx, primitives, token } = host;
   const slots = createSlots([tabSlot, `${tabSlot}.title`, bodySlot]);
   const locale = createLocale();
@@ -152,7 +152,7 @@ export function createFilePreview(host, fileMenu, fileDrag) {
     const tab = React.useMemo(() => ({ id, title: owner.title, contentId: owner.address,
       navigation: { revision: 1, params: owner.file.line == null ? {} : { line: owner.file.line } },
       visible: true, signal: owner.controller.signal, actions: { bindCommands: unsubscribe } }), [owner]);
-    const useTabInfo = () => ({ tab, panel: { id, isFloating: true } });
+    const useTabInfo = () => ({ tab, panel: { id, isFloating: !docked } });
     const face = React.useMemo(() => entry.descriptor.inject(view.session, owner.store.actions), [owner, view]);
     React.useEffect(() => {
       let checking = false;
@@ -188,23 +188,23 @@ export function createFilePreview(host, fileMenu, fileDrag) {
       }
       return { ...services, useTabInfo, useResource: resource, useContextMenu, sessionId: view.session };
     } });
-    return jsx('div', { 'data-dshr-portal': true, 'aria-label': owner.title,
+    return jsx('div', { 'data-dshr-portal': !docked, 'aria-label': owner.title,
       style: { position: 'relative', fullWidth: true, heightFraction: 1, flexDirection: 'column', radius: 8,
         borderColor: token('--dsw-alias-border-l1'), backgroundColor: token('--dsw-alias-bg-layer-1'), clip: true },
       children: [jsx('div', { style: { fullWidth: true, flexNone: true, flexDirection: 'row', alignItems: 'center',
         justifyContent: 'space-between', padding: [0, 10, 0, 0], gap: 8,
         backgroundColor: token('--dsw-alias-bg-layer-2') }, children: [
-        jsx('div', { 'data-dshr-native-slot': 'file-preview-title-grip',
+        jsx('div', { 'data-dshr-native-slot': docked ? undefined : 'file-preview-title-grip',
           style: { flexDirection: 'row', flexGrow: true, minWidth: 0, minHeight: 38,
             padding: [6, 0, 6, 10], gap: 5, alignItems: 'center', clip: true },
           children: jsx(titleEntry.component, { useTabInfo }) }, 'title'),
-        jsx(primitives.Button, { onClick: close, 'aria-label': '关闭浮窗',
+        jsx(primitives.Button, { onClick: close, 'aria-label': docked ? '关闭文件' : '关闭浮窗',
           icon: jsx(primitives.IconCloseOutlineRegular, {}) }, 'close'),
       ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, minHeight: 0, clip: true }, children:
         jsx(entry.component, { ...face, ...owner.store, useTabInfo, useResource: resource,
           useDocumentPreviews: select => select(definitions), renderSlot, renderFactorySlot: noop,
           useContextMenu, sessionId: view.session, t: locale.bind(entry.descriptor.locale) }) }, 'body'),
-      jsx('div', { 'data-dshr-native-slot': 'file-preview-corner-grip',
+      !docked && jsx('div', { 'data-dshr-native-slot': 'file-preview-corner-grip',
         style: { position: 'absolute', bottom: 0, right: 0, width: 18, height: 18 }, children:
           jsx('div', { style: { position: 'absolute', bottom: 3, right: 3, width: 8, height: 8,
             borderColor: token('--dsw-alias-border-l2'), radius: 2 } }) }, 'resize')],
@@ -213,7 +213,7 @@ export function createFilePreview(host, fileMenu, fileDrag) {
 
   function Portal({ view }) {
     const owner = React.useSyncExternalStore(shown.subscribe, shown.getSnapshot);
-    return jsx('div', { 'data-dshr-seat': owner ? `${previewSeat}:${owner.id}` : undefined,
+    return jsx('div', { 'data-dshr-seat': owner ? `${docked ? 'docked-file-preview' : previewSeat}:${owner.id}` : undefined,
       children: owner && jsx(Preview, { view, owner }, owner.id) });
   }
 

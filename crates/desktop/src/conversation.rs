@@ -3316,7 +3316,7 @@ impl Render for Conversation {
                     .when(
                         self.embedded_plugin_page == Some(PluginsPage::Settings)
                             || self.current_schedule_task().is_some()
-                            || (!self.embedded_sidebar_fullscreen
+                            || (!self.document_fullscreen().unwrap_or(self.embedded_sidebar_fullscreen)
                                 && self.embedded_plugin_page.is_none()),
                         |frame| {
                             frame.child(

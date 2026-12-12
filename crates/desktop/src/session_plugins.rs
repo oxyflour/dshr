@@ -111,11 +111,15 @@ impl Conversation {
             return;
         }
         let opened = match item {
+            SidebarItem::File(ref file) if !file.uses_browser_preview() => {
+                self.open_docked_file(scope, file, cx);
+                return;
+            }
             SidebarItem::File(_) => self.open_embedded_sidebar(SidebarTab::Files, cx),
             SidebarItem::Subagent { open_in_conversation: true, .. } => {
                 self.show_session_panel(Some(PluginsPage::Session), SidebarTab::Current, cx)
             }
-            SidebarItem::Review { .. } | SidebarItem::Subagent { .. } => {
+            SidebarItem::Subagent { .. } => {
                 self.open_embedded_sidebar(SidebarTab::Current, cx)
             }
         };
@@ -229,6 +233,7 @@ impl Conversation {
         if !self.ensure_session_host(cx) {
             return false;
         }
+        self.close_documents(cx);
         if page.is_none() {
             self.embedded_sidebar_tab = Some(tab);
         }
@@ -284,6 +289,12 @@ impl Conversation {
     pub(super) fn dismiss_plugin_panel(&mut self, cx: &mut Context<Self>) {
         self.embedded_plugin_page = None;
         self.react_workspace.settings = None;
+        if self.document_fullscreen().is_some() {
+            self.embedded_sidebar.update(cx, |view, _| view.hide(false));
+            self.release_idle_sidebar(cx);
+            cx.notify();
+            return;
+        }
         if self
             .embedded_sidebar_tab
             .is_some_and(|tab| self.open_embedded_sidebar(tab, cx))
@@ -318,6 +329,9 @@ impl Conversation {
     }
 
     pub(super) fn render_embedded_sidebar(&self, cx: &Context<Self>) -> Option<Div> {
+        if self.embedded_plugin_page.is_none() && let Some(review) = self.document_panel(cx) {
+            return Some(review);
+        }
         if self.embedded_plugin_page == Some(PluginsPage::Settings)
             || (self.embedded_plugin_page.is_none() && self.embedded_sidebar_tab.is_none())
         {
@@ -602,6 +616,7 @@ impl Conversation {
     }
 
     pub(super) fn close_session_plugins(&mut self, cx: &mut Context<Self>) {
+        self.close_documents(cx);
         self.close_plugins(cx);
     }
 

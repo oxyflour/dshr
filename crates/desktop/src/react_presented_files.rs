@@ -29,11 +29,13 @@ pub(super) enum PresentedRequest {
         index: usize,
     },
     Applications {
+        review: Option<u64>,
         card: String,
         seq: u64,
         index: usize,
     },
     Launch {
+        review: Option<u64>,
         card: String,
         seq: u64,
         index: usize,
@@ -55,14 +57,25 @@ impl PresentedRequest {
             Self::Host => None,
             Self::ChangesSummary { card, seq } => Some((card, *seq, None)),
             Self::ChangesDiff { card, seq, index }
-            | Self::Applications { card, seq, index }
+            | Self::Applications { card, seq, index, .. }
             | Self::Launch {
                 card, seq, index, ..
             } => Some((card, *seq, Some(*index))),
         }
     }
 
+    pub(super) fn review_ticket(&self) -> Option<u64> {
+        match self {
+            Self::Applications { review, .. } | Self::Launch { review, .. } => *review,
+            _ => None,
+        }
+    }
+
     pub(super) fn is_review(&self) -> bool {
+        self.review_ticket().is_some() || self.reads_archive()
+    }
+
+    fn reads_archive(&self) -> bool {
         matches!(self, Self::ChangesSummary { .. } | Self::ChangesDiff { .. })
     }
 
@@ -77,7 +90,7 @@ impl PresentedRequest {
             ComputerNameDnsHostname, GetComputerNameExW,
         };
         use super::react_file_menu::workspace_read::{Access, authorize};
-        let access = if self.is_review() { Access::Changes } else { Access::Application };
+        let access = if self.reads_archive() { Access::Changes } else { Access::Application };
         let _lease = authorize(home, access, cancel).await?;
         cancel.check()?;
         if matches!(self, Self::Host) {
@@ -95,7 +108,7 @@ impl PresentedRequest {
                 Some(serde_json::json!({"name":name,"fileManager":"explorer","available":true})),
             ));
         }
-        if self.is_review() {
+        if self.reads_archive() {
             let (_, seq, index) = self.coordinates().ok_or(io::ErrorKind::InvalidInput)?;
             return match review(home, scope, seq, index) {
                 Ok(value) => Ok((200, Some(value))),
@@ -106,14 +119,20 @@ impl PresentedRequest {
         let Some((_, seq, Some(index))) = self.coordinates() else {
             return Ok((400, None));
         };
-        let log = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?
-            .committed_log(&scope.0, &scope.1)?;
-        let Some(path) = log
-            .events()
-            .iter()
-            .find(|e| e["seq"] == seq && e["type"] == "deliverables/presented")
-            .and_then(|event| event["data"]["files"][index]["path"].as_str())
-        else {
+        let _changes;
+        let path = if self.review_ticket().is_some() {
+            _changes = authorize(home, Access::Changes, cancel).await?;
+            cancel.check()?;
+            changed_path(home, scope, seq, index)?
+        } else {
+            let log = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?
+                .committed_log(&scope.0, &scope.1)?;
+            log.events().iter()
+                .find(|e| e["seq"] == seq && e["type"] == "deliverables/presented")
+                .and_then(|event| event["data"]["files"][index]["path"].as_str())
+                .map(str::to_owned)
+        };
+        let Some(path) = path else {
             return Ok((404, None));
         };
         let list = matches!(self, Self::Applications { .. });
@@ -131,7 +150,7 @@ impl PresentedRequest {
             _ => return Ok((400, None)),
         };
         match super::react_file_menu::workspace_read::application(
-            op, home, &scope.0, path, None, cancel,
+            op, home, &scope.0, &path, None, cancel,
         )
         .await
         {
@@ -155,6 +174,7 @@ impl PresentedRequest {
             Self::Host => ("/api/present.host", MAX_CATALOG),
             Self::ChangesSummary { .. } => ("/api/changes.summary", MAX_CHANGES_RESPONSE),
             Self::ChangesDiff { .. } => ("/api/changes.diff", MAX_CHANGES_RESPONSE),
+            Self::Applications { .. } | Self::Launch { .. } if self.review_ticket().is_some() => ("/api/changes.open", MAX_CATALOG),
             Self::Applications { .. } | Self::Launch { .. } => ("/api/present.open", MAX_CATALOG),
         };
         let mut url = host.join(path).map_err(io::Error::other)?;
@@ -216,6 +236,13 @@ impl PresentedRequest {
         let value = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
         Ok((status.as_u16(), Some(value)))
     }
+}
+
+pub(super) fn changed_path(
+    home: &std::path::Path, scope: &super::TurnScope, seq: u64, index: usize,
+) -> io::Result<Option<String>> {
+    let summary = review(home, scope, seq, None)?;
+    Ok(summary["files"][index]["path"].as_str().map(str::to_owned))
 }
 
 // An archive name is accepted only from a committed workspace/changes event.
@@ -292,6 +319,7 @@ pub(crate) fn assert_presented_actions(
         let request = || match index {
             None => PresentedRequest::Host,
             Some(index) => PresentedRequest::Applications {
+                review: None,
                 card: String::new(),
                 seq,
                 index,

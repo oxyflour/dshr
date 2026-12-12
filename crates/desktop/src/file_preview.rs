@@ -26,11 +26,6 @@ pub(super) struct SidebarRequest {
 #[serde(untagged)]
 pub(super) enum SidebarItem {
     File(FilePreview),
-    Review {
-        seq: u64,
-        turn: u64,
-        index: usize,
-    },
     Subagent {
         #[serde(rename = "childSessionId")]
         child_session_id: String,

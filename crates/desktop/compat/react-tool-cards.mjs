@@ -3,6 +3,7 @@ import { createSlots, createSnapshotStore } from './react-host.mjs';
 import { createUserTextClient } from './react-user-text.mjs';
 import { createTurnNavigation } from './react-turn-navigation.mjs';
 import { createProcessGroups } from './react-process-groups.mjs';
+import { createReview, reviewControls } from './react-review.mjs';
 import { createPresentedFiles } from './react-presented-files.mjs';
 import { createFileMenu, fileMenuSeat } from './react-file-menu.mjs';
 import { createMessageQuote, quoteSeat } from './react-message-quote.mjs';
@@ -41,14 +42,20 @@ const commonLabels = {
 export function createToolCardClient(host, archive) {
   const { jsx } = host;
   const slots = createSlots([chatSeat, commandView, toolSeat, turnTail, reasoningBody, composerDock,
-    'deliverables.file.actions', 'contextMenu.icon', 'conversation.view', runningFlowSeat, markdownFenceSeat, ...imageSlots]);
+    'sidebar.right.pane.tab', 'deliverables.review.file.actions', 'deliverables.file.actions', 'contextMenu.icon', 'conversation.view', runningFlowSeat, markdownFenceSeat, ...imageSlots]);
   const { locale } = registerConversationClient(host, slots, archive);
   const cordis = registerCordisCards(host, locale, archive);
   const fences = createMarkdownFences(host, slots, locale);
   const fileMenu = createFileMenu(host, slots);
   const fileDrag = createFileDrag(host, locale);
   const quote = createMessageQuote(host);
-  const filePreview = createFilePreview(host, fileMenu, fileDrag.actions);
+  // A floating preview can stay open while a different document is docked.
+  // Only instantiate each slot owner on the first request for that surface.
+  const previews = new Map();
+  function Preview({ view, docked }) {
+    const owner = React.useSyncExternalStore(view.previews.subscribe, view.previews.getSnapshot).get(docked);
+    return owner ? jsx(owner.Portal, { view }) : null;
+  }
   const feedback = createFeedbackClient(host);
   const navigation = createTurnNavigation(host);
   const groups = createProcessGroups(host, navigation.services);
@@ -130,8 +137,9 @@ export function createToolCardClient(host, archive) {
   const fileContext = { ...ctx, inject: (_, run) => { run(fileContext); return noop; } };
   fileMenu.install(fileContext);
   host.load({ deliverables: '73936b6ee9c51bf8c525a3fc75c7f352988522d1b4c8a312d12cbf0325212318' },
-    { globals: { fetch: presentedFiles.fetch }, services: groups.services, components: { DiffBlock, diffTotals } })
+    { globals: { fetch: presentedFiles.fetch }, services: groups.services, components: { DiffBlock, diffTotals, ...reviewControls(host) } })
     .get('deliverables').apply(ctx);
+  const Review = createReview(host, slots, locale, presentedFiles.render);
   packages.get('attachment').apply(ctx);
   const entry = slots.get(chatSeat, 'tool-call');
   const assistant = slots.get(chatSeat, 'assistant-step');
@@ -421,6 +429,7 @@ export function createToolCardClient(host, archive) {
 
   function Transcript({ view }) {
     const cards = React.useSyncExternalStore(view.store.subscribe, view.store.getSnapshot);
+    const target = React.useSyncExternalStore(view.review.subscribe, view.review.getSnapshot);
     return jsx('div', { children: [...cards.values()].map(card => {
       const component = card.latestControl ? LatestControl : card.runningStatus || card.pendingInputs?.length ? ChatTail
         : card.statistics ? Statistics : card.assistant ? Assistant : card.reply ? Reply
@@ -430,7 +439,9 @@ export function createToolCardClient(host, archive) {
           : card.files || card.changes ? Deliverables : card.block ? Card : User;
       return jsx(component, { view, card }, card.key);
     }).concat(jsx(fileMenu.Portal, {}, 'file-menu'), jsx(quote.Portal, { view }, 'quote'),
-      jsx(filePreview.Portal, { view }, 'file-preview'), jsx(fileDrag.Portal, {}, 'file-drag'),
+      jsx(Preview, { view, docked: true }, 'docked-file'),
+      jsx(Preview, { view, docked: false }, 'file-preview'), jsx(fileDrag.Portal, {}, 'file-drag'),
+      target && jsx(Review, { view, target }, 'review:' + target.ticket),
       jsx(view.feedback.Portal, {}, 'feedback')) });
   }
 
@@ -440,7 +451,8 @@ export function createToolCardClient(host, archive) {
       chatSettings.set({ value: message.chatPreferences ?? { transcriptView: 'standard' } });
       const store = createSnapshotStore(new Map());
       const frames = new Map();
-      const view = host.open(message, { store, fileDrag: fileDrag.actions, performanceUsage: message.performanceUsage ?? 'compact',
+      const view = host.open(message, { store, review: createSnapshotStore(null), previews: createSnapshotStore(new Map(previews)),
+        fileDrag: fileDrag.actions, performanceUsage: message.performanceUsage ?? 'compact',
         navigationViewport: navigation.viewport(), chatLocale: assistantText, emit(tree) {
         const active = new Set();
         for (const child of tree?.children ?? []) {
@@ -457,7 +469,7 @@ export function createToolCardClient(host, archive) {
       view.disposers.push(presentedFiles.clear);
       view.disposers.push(fileMenu.clear);
       view.disposers.push(quote.clear);
-      view.disposers.push(filePreview.clear);
+      view.disposers.push(() => { for (const preview of previews.values()) preview.clear(); });
       view.disposers.push(fileDrag.clear);
       view.feedback = feedback.mount(view);
       for (const reset of connectionResets) reset();
@@ -483,10 +495,23 @@ export function createToolCardClient(host, archive) {
     if (message.kind === 'presentedFileResult') return presentedFiles.result(message);
     if (message.kind === 'showFileMenu') return fileMenu.show(view, message);
     if (message.kind === 'fileMenuResult') return fileMenu.reply(message);
-    if (message.kind === 'showFilePreview') return filePreview.show(view, message);
-    if (message.kind === 'filePreviewResult') return filePreview.reply(message);
+    if (message.kind === 'showReview') {
+      const card = view.store.getSnapshot().get(message.card);
+      if (card?.changes?.seq === message.seq && card.changes.turn === message.turn) view.review.set(message);
+      return;
+    }
+    if (message.kind === 'closeReview') return view.review.set(null);
+    const docked = message.docked === true;
+    if (message.kind === 'showFilePreview') {
+      if (!previews.has(docked)) {
+        previews.set(docked, createFilePreview(host, fileMenu, fileDrag.actions, docked));
+        view.previews.set(new Map(previews));
+      }
+      return previews.get(docked).show(view, message);
+    }
+    if (message.kind === 'filePreviewResult') return previews.get(docked)?.reply(message);
     if (message.kind === 'imageDragResult') return fileDrag.reply(message.ticket, message.started);
-    if (message.kind === 'closeFilePreview') return filePreview.clear();
+    if (message.kind === 'closeFilePreview') return previews.get(docked)?.clear();
     if (message.kind === 'showFeedback') return view.feedback.show();
     if (message.kind === 'showMessageFeedback') return view.feedback.message(message.messageId, message.rating);
     if (message.kind === 'feedbackRefresh') return view.feedback.refresh();

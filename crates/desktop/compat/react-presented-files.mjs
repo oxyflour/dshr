@@ -19,8 +19,9 @@ export function createPresentedFiles(host, ctx, globals) {
     let fields;
     if (route.pathname === '/api/present.host' && method === 'GET') {
       fields = { operation: 'host' };
-    } else if (['/api/present.open', '/api/changes.summary', '/api/changes.diff'].includes(route.pathname)
+    } else if (['/api/present.open', '/api/changes.open', '/api/changes.summary', '/api/changes.diff'].includes(route.pathname)
       && route.searchParams.get('sessionId') === view.session) {
+      const changed = route.pathname === '/api/changes.open';
       const summary = route.pathname === '/api/changes.summary';
       const diff = route.pathname === '/api/changes.diff';
       const rawSeq = route.searchParams.get('seq');
@@ -30,9 +31,9 @@ export function createPresentedFiles(host, ctx, globals) {
       const index = Number(rawIndex);
       if (!Number.isSafeInteger(seq) || !Number.isSafeInteger(index)) return failure();
       const card = [...view.store.getSnapshot().values()]
-        .find(row => summary || diff ? row.changes?.seq === seq
+        .find(row => summary || diff || changed ? row.changes?.seq === seq
           : row.files?.some(file => file.seq === seq && file.index === index))?.key;
-      if (!card) return failure();
+      if (!card || (changed && view.review.getSnapshot()?.seq !== seq)) return failure();
       if (summary || diff) {
         if (method !== 'GET') return failure();
         fields = summary ? { operation: 'changesSummary', card, seq }
@@ -44,6 +45,7 @@ export function createPresentedFiles(host, ctx, globals) {
         if (action !== 'reveal' && action !== 'open') return failure();
         fields = { operation: 'launch', card, seq, index, action, application: route.searchParams.get('application') };
       } else return failure();
+      if (changed) fields.review = view.review.getSnapshot().ticket;
     } else return failure();
 
     const id = ++request;
@@ -70,18 +72,19 @@ export function createPresentedFiles(host, ctx, globals) {
     } },
   });
   libraries.get('open-in-app').apply(ctx);
-  const entry = ctx.slots.get(actionSeat);
-  const props = entry.descriptor.inject();
-  const t = ctx.locale.bind(entry.descriptor.locale);
-
-  function Action({ input }) {
+  function Action({ entry, input }) {
+    const props = React.useMemo(() => entry.descriptor.inject(), [entry]);
+    const t = ctx.locale.bind(entry.descriptor.locale);
     return jsx(anchor.Provider, { value: 'presented-apps:' + input.actionUrl,
       children: jsx(entry.component, { ...props, ...input, t }) });
   }
 
   return {
     fetch,
-    render: (name, input) => name === actionSeat ? jsx(Action, { input }) : null,
+    render(name, input) {
+      const entry = (name === actionSeat || name === 'deliverables.review.file.actions') && ctx.slots.get(name);
+      return entry ? jsx(Action, { entry, input }) : null;
+    },
     result({ request, status, body }) {
       const done = pending.get(request);
       pending.delete(request);
