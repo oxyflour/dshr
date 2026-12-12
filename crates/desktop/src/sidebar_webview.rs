@@ -1,5 +1,5 @@
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::Duration,
 };
 
@@ -137,46 +137,32 @@ impl SidebarWebView {
             ..Self::default()
         }
     }
-    fn ensure_host(&mut self, data_home: &Path, previous_scheduler: Option<Receiver<()>>, cx: &mut Context<Self>) -> std::io::Result<()> {
-        if self.host.is_none() {
-            let (host, events, profile) = SidebarHost::start(data_home, previous_scheduler)?;
-            self.profile = Some(profile);
-            self.data_home = Some(data_home.to_owned());
-            self.host = Some(host);
-            cx.spawn(async move |view, cx| {
-                while let Ok(event) = events.recv().await {
-                    if view
-                        .update(cx, |this, cx| this.host_event(event, cx))
-                        .is_err()
-                    {
-                        break;
-                    }
+    pub(crate) fn bind(
+        &mut self,
+        (host, events, profile): (SidebarHost, Receiver<SidebarHostEvent>, PathBuf),
+        data_home: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        self.profile = Some(profile);
+        self.data_home = Some(data_home);
+        self.host = Some(host);
+        cx.spawn(async move |view, cx| {
+            while let Ok(event) = events.recv().await {
+                if view.update(cx, |this, cx| this.host_event(event, cx)).is_err() {
+                    break;
                 }
-            })
-            .detach();
-        }
-        Ok(())
+            }
+        })
+        .detach();
     }
 
-    pub(crate) fn shared_host(
-        &mut self,
-        previous_scheduler: Option<Receiver<()>>,
-        data_home: &Path,
-        cx: &mut Context<Self>,
-    ) -> std::io::Result<crate::sidebar_host::SharedHost> {
-        self.ensure_host(data_home, previous_scheduler, cx)?;
-        Ok(self
-            .host
-            .as_ref()
-            .expect("desktop Host started")
-            .shared
-            .clone())
+    pub(crate) fn connection(&self) -> Option<crate::sidebar_host::SharedHost> {
+        self.host.as_ref().map(|host| host.shared.clone())
     }
 
     pub(crate) fn open_page(
         &mut self,
         page: PluginsPage,
-        data_home: &Path,
         cx: &mut Context<Self>,
     ) {
         if self.closing {
@@ -184,10 +170,7 @@ impl SidebarWebView {
         }
         self.page = Some(page);
         self.visible = true;
-        self.error = self
-            .ensure_host(data_home, None, cx)
-            .err()
-            .map(|error| error.to_string());
+        self.error = None;
         if page == PluginsPage::Settings {
             self.settings_revision += 1;
             self.settings_ready = false;
@@ -217,7 +200,6 @@ impl SidebarWebView {
         session: SidebarSelection,
         tab: SidebarTab,
         page: Option<PluginsPage>,
-        data_home: &Path,
         cx: &mut Context<Self>,
     ) {
         if self.closing {
@@ -234,12 +216,11 @@ impl SidebarWebView {
             self.resources.clear();
         }
         let result = (|| -> std::io::Result<()> {
-            self.ensure_host(data_home, None, cx)?;
             let request_id = dshr_agent_core::new_id()?;
             let session_id = session.id.clone();
             self.host
                 .as_ref()
-                .expect("sidebar Host started")
+                .ok_or_else(|| std::io::Error::other("会话侧栏未连接"))?
                 .select(request_id.clone(), session)?;
             self.selection = Some(PendingSelection {
                 request_id,

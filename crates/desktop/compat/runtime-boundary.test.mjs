@@ -9,7 +9,7 @@ test('D-07 desktop process launch sites can only shrink', async () => {
   const legacy = new Map([
     ['compatibility_host.rs', ['Command::new']],
     ['sidebar_host.rs', ['desktop_node']],
-    ['sidebar_webview.rs', ['SidebarHost::start']],
+    ['session_plugins.rs', ['SidebarHost::start']],
     // Explicit directory open only. Discovery has no process launcher.
     ['workspace_apps.rs', ['Command::new']],
     // Standalone comparison and session fixtures.
@@ -52,6 +52,20 @@ test('D-07 desktop process launch sites can only shrink', async () => {
       if (path === 'react_workspace_window_tests.rs' && call[1] === 'Workspace') continue;
       assert(owner && path === 'react_' + owner + '.rs', 'D-07: unexpected React client in ' + path);
     }
+  }
+});
+
+test('D-07 opening a browser page or selecting a session cannot launch a supervisor', async () => {
+  const read = path => readFile(new URL('../src/' + path + '.rs', import.meta.url), 'utf8');
+  const view = await read('sidebar_webview');
+  assert.doesNotMatch(view, /SidebarHost::|ensure_host|shared_host|desktop_node|Host::attach/);
+  const sessions = await read('session_plugins');
+  const start = sessions.indexOf('    fn ensure_desktop_host(');
+  const end = sessions.indexOf('    fn ensure_session_host(');
+  if (sessions.includes('SidebarHost::start')) {
+    assert.ok(start >= 0 && end > start);
+    assert.doesNotMatch(sessions.slice(0, start) + sessions.slice(end), /SidebarHost::start/);
+    assert.match(sessions.slice(start, end), /SidebarHost::start\(&home, previous\)/);
   }
 });
 

@@ -170,12 +170,10 @@ impl Conversation {
             self.open_main_panel(page, None, cx);
             return;
         }
-        if self.ensure_desktop_host(cx)
-            && let Ok(home) = &self.data_home
-        {
+        if self.ensure_desktop_host(cx) {
             self.embedded_plugin_page = Some(page);
             self.embedded_sidebar
-                .update(cx, |view, cx| view.open_page(page, home, cx));
+                .update(cx, |view, cx| view.open_page(page, cx));
             cx.notify();
         }
     }
@@ -234,9 +232,6 @@ impl Conversation {
         if !self.ensure_session_host(cx) {
             return false;
         }
-        let Ok(home) = &self.data_home else {
-            return false;
-        };
         if page.is_none() {
             self.embedded_sidebar_tab = Some(tab);
         }
@@ -252,7 +247,7 @@ impl Conversation {
             workspace,
         };
         self.embedded_sidebar
-            .update(cx, |view, cx| view.open(selection, tab, page, home, cx));
+            .update(cx, |view, cx| view.open(selection, tab, page, cx));
         cx.notify();
         true
     }
@@ -471,11 +466,17 @@ impl Conversation {
         }
         let opened = (|| {
             let home = self.data_home.as_ref().map_err(copy_io_error)?.clone();
-            let previous = self.scheduler.as_ref().map(|service| service.finished.clone());
-            let shared = self
-                .embedded_sidebar
-                .update(cx, |view, cx| view.shared_host(previous, &home, cx))?;
-            self.scheduler.take();
+            let shared = match self.embedded_sidebar.read(cx).connection() {
+                Some(shared) => shared,
+                None => {
+                    let previous = self.scheduler.as_ref().map(|service| service.finished.clone());
+                    let binding = crate::sidebar_host::SidebarHost::start(&home, previous)?;
+                    let shared = binding.0.shared.clone();
+                    self.embedded_sidebar.update(cx, |view, cx| view.bind(binding, home.clone(), cx));
+                    self.scheduler.take();
+                    shared
+                }
+            };
             Host::attach(shared, home, None, self.child_turns.clone())
         })();
         let (host, updates) = match opened {
@@ -565,7 +566,9 @@ impl Conversation {
                 .ok_or_else(|| std::io::Error::other("没有选中的会话"))?;
             let shared = self
                 .embedded_sidebar
-                .update(cx, |view, cx| view.shared_host(None, &home, cx))?;
+                .read(cx)
+                .connection()
+                .ok_or_else(|| std::io::Error::other("会话侧栏未连接"))?;
             let active = ActiveSession {
                 store: self.store()?,
                 workspace: workspace.clone(),
