@@ -26,6 +26,7 @@ pub use desktop_reference::DesktopFileSearch;
 mod desktop_export;
 pub use desktop_export::export_desktop_session;
 mod desktop_profile;
+pub use desktop_profile::DesktopRegistrations;
 mod desktop_mcp;
 pub use desktop_mcp::DesktopMcp;
 mod desktop_schedule;

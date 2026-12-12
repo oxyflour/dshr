@@ -12,6 +12,7 @@ async function replyInChunks(value, callHost, signal) {
 
 await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'hello') return { dsh, cordis };
+  if (operation === 'profile/inspect') return inspectProfile(args.grants);
   if (operation === 'profile/acquire') return changeGraph(() => acquireProfile(args, signal));
   if (operation === 'profile/release') return changeGraph(() => releaseProfile(args.token));
   if (operation === 'profile/subscribe') {

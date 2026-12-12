@@ -15,6 +15,49 @@ const PAGE_BYTES: usize = 2 * 1024 * 1024;
 const PAGE_LINES: u64 = 5000;
 const FILE_BYTES: u64 = 32 * 1024 * 1024;
 
+pub(crate) enum Access {
+    File,
+    Application,
+    Changes,
+}
+
+// The file or event itself must still be authorized by the caller. Keep the
+// shared runtime leased through dispatch, including any native application call.
+pub(crate) async fn authorize(
+    home: &Path,
+    access: Access,
+    cancel: &Cancellation,
+) -> io::Result<Option<dshr_plugin_host::DesktopRegistrations>> {
+    cancel.check()?;
+    if crate::stock_turn::eligible(home, None) {
+        return Ok(None);
+    }
+    let executable = crate::compatibility_host::desktop_installation()?;
+    let mut services = vec![("workspace", "@deepseek-ai/dsh-workspace")];
+    match access {
+        Access::File => services.push(("workspace-files", "@deepseek-ai/dsh-api-workspace-files")),
+        Access::Application => services.extend([
+            (
+                "session-controller",
+                "@deepseek-ai/dsh-api-session-controller",
+            ),
+            ("open-in-app", "@deepseek-ai/dsh-host-open-in-app"),
+        ]),
+        Access::Changes => {
+            services.push(("workspace-changes", "@deepseek-ai/dsh-workspace-changes"))
+        }
+    }
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => Err(io::ErrorKind::Interrupted.into()),
+        result = async {
+            let lease = dshr_plugin_host::DesktopRegistrations::open(&executable, home).await?;
+            lease.require(&services).await?;
+            Ok(Some(lease))
+        } => result,
+    }
+}
+
 fn target(root: &Path, path: &str) -> Option<PathBuf> {
     let base = win_file::unprefixed(root).ok()?;
     let full = win_file::resolve_file_path(&base, Path::new(path)).ok()?;
@@ -247,6 +290,18 @@ pub(crate) fn execute(
 ) -> io::Result<FileReply> {
     use dshr_plugin_host::DesktopFileAction;
     cancel.check()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let access = match &action {
+        FileRequest::CanOpen
+        | FileRequest::Applications { .. }
+        | FileRequest::Open { .. }
+        | FileRequest::Reveal { .. } => Access::Application,
+        _ => Access::File,
+    };
+    let _lease = runtime.block_on(authorize(home, access, cancel))?;
+    cancel.check()?;
     let (base, selected) = selected_file(workspace, path)?;
     let workspace = base.as_path();
     let path = selected.as_str();
@@ -260,9 +315,6 @@ pub(crate) fn execute(
         _ => return read(action, workspace, path, expected, cancel),
     };
     let claimed = expected.ok_or(io::ErrorKind::PermissionDenied)?;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()?;
     let value = runtime.block_on(application(
         operation,
         home,
@@ -272,6 +324,76 @@ pub(crate) fn execute(
         cancel,
     ))?;
     Ok(FileReply::Result(json!({"ok":true,"value":value})))
+}
+
+#[test]
+#[ignore = "requires pinned Windows Desktop"]
+fn installed_native_file_registration_changes() -> io::Result<()> {
+    use std::fs;
+    let dir = tempfile::tempdir()?;
+    let home = dir.path().canonicalize()?;
+    let desktop = home.join("official-desktop");
+    let profile = desktop.join("profiles/desktop");
+    fs::create_dir_all(&profile)?;
+    let patch = profile.join("cordis.patch.yml");
+    fs::write(profile.join("cordis.yml"), "# empty root\n[]\n")?;
+    fs::write(&patch, "- id: mcp-manager\n  disabled: true\n")?;
+    let cancel = Cancellation::default();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let check = |access| runtime.block_on(authorize(&home, access, &cancel));
+    let lease = check(Access::File)?.expect("custom profile must be inspected");
+    check(Access::Changes)?;
+    check(Access::Application)?;
+    fs::write(home.join("file.txt"), "first\nsecond\n")?;
+    let stat = || execute(FileRequest::Stat, &home, &home, "file.txt", None, &cancel);
+    let FileReply::Result(metadata) = stat()? else {
+        panic!()
+    };
+    let path = Path::new(metadata["value"]["absolutePath"].as_str().unwrap());
+    let read = || {
+        execute(
+            FileRequest::Read,
+            &home,
+            &home,
+            "file.txt",
+            Some(path),
+            &cancel,
+        )
+    };
+    assert!(matches!(read()?, FileReply::Bytes(_)));
+    fs::write(&patch, "- id: workspace-files\n  disabled: true\n")?;
+    assert!(read().is_err());
+    check(Access::Changes)?;
+    fs::write(&patch, "- id: workspace-files\n  name: other-package\n")?;
+    // Official composeEntries ignores patches whose name mismatches the
+    // existing ID. Only the original package may satisfy a registration.
+    assert!(stat().is_ok());
+    assert!(
+        runtime
+            .block_on(lease.require(&[("workspace-files", "other-package")]))
+            .is_err()
+    );
+    fs::write(
+        &patch,
+        "- id: workspace-files\n  intercept:\n    fs: other\n",
+    )?;
+    assert!(stat().is_err());
+    fs::write(&patch, "- id: workspace-changes\n  disabled: true\n")?;
+    assert!(check(Access::Changes).is_err());
+    assert!(matches!(read()?, FileReply::Bytes(_)));
+    fs::write(
+        desktop.join("cordis.patch.yml"),
+        "- id: open-in-app\n  disabled: true\n",
+    )?;
+    assert!(check(Access::Application).is_err());
+    fs::write(
+        profile.join("cordis.yml"),
+        "- id: workspace-files\n  disabled: true\n",
+    )?;
+    assert!(stat().is_err());
+    Ok(())
 }
 
 #[test]

@@ -7,16 +7,22 @@ use std::{
 use dshr_agent_core::Cancellation;
 use gpui::{Bounds, Image, Pixels, Point, RenderImage, size};
 use image::{DynamicImage, ImageFormat, ImageReader};
+#[cfg(test)]
 use reqwest::header;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(test)]
+use serde_json::json;
 use sha2::{Digest, Sha256};
+#[cfg(test)]
 use url::Url;
 
 use super::{
     composer_attachments::thumbnail_path, markdown_images,
-    react_host::PopupAnchor, session_export::authenticated_host,
+    react_host::PopupAnchor,
 };
+#[cfg(test)]
+use super::session_export::authenticated_host;
 use crate::file_preview::FilePreview;
 #[path = "workspace_read.rs"]
 pub(super) mod workspace_read;
@@ -163,6 +169,7 @@ impl FileRequest {
         }
     }
 
+    #[cfg(test)]
     pub(super) async fn execute(
         self,
         host: &Url,
@@ -280,6 +287,7 @@ pub(super) fn clipboard_png(bytes: Vec<u8>) -> io::Result<Vec<u8>> {
     Ok(png.into_inner())
 }
 
+#[cfg(test)]
 fn multipart_boundary(content_type: &str) -> Option<&str> {
     let mut fields = content_type.split(';').map(str::trim);
     if !fields.next()?.eq_ignore_ascii_case("multipart/form-data") {
@@ -293,6 +301,7 @@ fn multipart_boundary(content_type: &str) -> Option<&str> {
     .then_some(boundary)
 }
 
+#[cfg(test)]
 fn read_attachment<'a>(body: &'a [u8], boundary: &str, path: &Path) -> io::Result<(Value, &'a [u8])> {
     fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         haystack

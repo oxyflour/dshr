@@ -1755,10 +1755,7 @@ impl Conversation {
                 return;
             }
         }
-        let local = self.data_home.as_ref().ok()
-            .filter(|home| crate::stock_turn::eligible(home,self.command_preset()))
-            .cloned();
-        let connection = if local.is_some() { None } else { self.selected_session_host(cx) };
+        let home = self.data_home.as_ref().ok().cloned();
         let cancel = Cancellation::default();
         if let Some(old) = self.react_tool_cards.presented_requests.insert(request, cancel.clone()) {
             old.cancel();
@@ -1766,21 +1763,7 @@ impl Conversation {
         let work = cancel.clone();
         let task = cx.background_executor().spawn(async move {
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-            runtime.block_on(async move {
-                if let Some(home) = local {
-                    return action.local(&home, &scope, &work).await.ok();
-                }
-                let (mut ready,host_cancellation)=connection?;
-                tokio::select! {
-                    biased;
-                    () = work.cancelled() => None,
-                    () = host_cancellation.cancelled() => None,
-                    reply = async {
-                        let url = ready.wait_for(Option::is_some).await.ok()?.as_ref()?.url.clone();
-                        action.execute(&url, &scope.1).await.ok()
-                    } => reply,
-                }
-            })
+            runtime.block_on(action.local(&home?, &scope, &work)).ok()
         });
         cx.spawn(async move |owner, cx| {
             let (status, body) = task.await.unwrap_or((503, None));
@@ -2170,16 +2153,10 @@ impl Conversation {
         use super::react_file_menu::workspace_read;
         let (workspace, selected) = self.selected_scope()?;
         if session != selected || self.closing { return None; }
-        if let Ok(home) = self.data_home.as_ref().cloned()
-            && crate::stock_turn::eligible(&home,self.command_preset())
-        {
-            return Some(cx.background_executor().spawn(async move {
-                workspace_read::execute(action,&home,&workspace,&file.path,absolute.as_deref(),&cancel).ok()
-            }));
-        }
-        self.run_selected_host_request(cancel, |url| async move {
-            action.execute(&url, &session, &file, absolute.as_deref()).await.ok()
-        }, cx)
+        let home = self.data_home.as_ref().ok()?.clone();
+        Some(cx.background_executor().spawn(async move {
+            workspace_read::execute(action, &home, &workspace, &file.path, absolute.as_deref(), &cancel).ok()
+        }))
     }
 
     fn run_selected_host_request<T, F>(

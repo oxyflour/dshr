@@ -73,6 +73,22 @@ test('feedback and export use Core logs without bootstrapping a session Host', a
   }
 });
 
+test('D-07 file and review cards cannot acquire a session host', async () => {
+  const src = new URL('../src/', import.meta.url);
+  const cards = await readFile(new URL('react_tool_cards.rs', src), 'utf8');
+  for (const name of ['request_presented_file', 'run_file_request']) {
+    const start = cards.indexOf('    fn ' + name + '(');
+    assert.ok(start >= 0);
+    const body = cards.slice(start, cards.indexOf('\n    }', start));
+    assert.doesNotMatch(body, /selected_session_host|run_selected_host_request|authenticated_host/);
+    assert.match(body, /action\.local\(|workspace_read::execute\(/);
+  }
+  for (const file of ['react_file_menu.rs', 'react_presented_files.rs']) {
+    const source = await readFile(new URL(file, src), 'utf8');
+    assert.match(source, /#\[cfg\(test\)\]\s+pub\(super\) async fn execute\(/);
+  }
+});
+
 test('D-07 desktop adapters reuse the shared Cordis transport', async () => {
   const src = new URL('../../plugin-host/src/', import.meta.url);
   const read = name => readFile(new URL(name, src), 'utf8');

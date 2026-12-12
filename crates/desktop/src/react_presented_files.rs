@@ -2,11 +2,14 @@ use std::{io, sync::Arc};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use gpui::{Image, ImageFormat};
+#[cfg(test)]
 use reqwest::{Method, header};
 use serde::Deserialize;
 use serde_json::Value;
+#[cfg(test)]
 use url::Url;
 
+#[cfg(test)]
 use super::session_export::authenticated_host;
 
 const MAX_CATALOG: usize = 192 * 1024;
@@ -73,6 +76,9 @@ impl PresentedRequest {
         use windows_sys::Win32::System::SystemInformation::{
             ComputerNameDnsHostname, GetComputerNameExW,
         };
+        use super::react_file_menu::workspace_read::{Access, authorize};
+        let access = if self.is_review() { Access::Changes } else { Access::Application };
+        let _lease = authorize(home, access, cancel).await?;
         cancel.check()?;
         if matches!(self, Self::Host) {
             let mut name = [0u16; 256];
@@ -139,6 +145,7 @@ impl PresentedRequest {
         }
     }
 
+    #[cfg(test)]
     pub(super) async fn execute(
         self,
         host: &Url,

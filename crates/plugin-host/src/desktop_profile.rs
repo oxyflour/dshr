@@ -62,6 +62,45 @@ impl Registration {
     }
 }
 
+/// A read-only lease on the same runtime used by active plugin scopes.
+/// Recompose on each check so disabled or substituted services lose access.
+pub struct DesktopRegistrations(Arc<DesktopShared>);
+
+impl DesktopRegistrations {
+    pub async fn open(executable: &Path, home: &Path) -> io::Result<Self> {
+        DesktopShared::acquire(executable, &home.join("official-desktop"))
+            .await
+            .map(Self)
+    }
+
+    pub async fn require(
+        &self,
+        services: &[(&'static str, &'static str)],
+    ) -> io::Result<Vec<Value>> {
+        let grants: Vec<_> = services
+            .iter()
+            .map(|&(id, name)| Registration::pinned(id, name, true))
+            .collect();
+        let rows = self
+            .0
+            .request("profile/inspect", json!({"grants": grants}))
+            .await?;
+        let rows = rows
+            .as_array()
+            .filter(|r| r.len() == services.len())
+            .ok_or(io::ErrorKind::InvalidData)?;
+        rows.iter()
+            .zip(services)
+            .map(|(row, &(id, name))| {
+                if row["id"] != id || row["name"] != name || !row["config"].is_object() {
+                    return Err(io::ErrorKind::PermissionDenied.into());
+                }
+                Ok(row["config"].clone())
+            })
+            .collect()
+    }
+}
+
 pub(crate) struct DesktopProfile {
     host: Arc<DesktopShared>,
     token: String,

@@ -51,6 +51,23 @@ function containsExpression(value) {
     (Object.hasOwn(value, '__jsExpr') || Object.values(value).some(containsExpression));
 }
 
+// Read only the registrations requested by Core. This operation never mounts
+// a plugin, even when a patch substitutes a package or adds a new entry.
+async function inspectProfile(grants) {
+  const location = await profileLocation('desktop');
+  if (existsSync(location.root) && location.boot.loadOverlayPatches('dsh', location.root).length) {
+    throw Error('Cannot resolve root overrides for native services');
+  }
+  const { entries } = desktopComposition(location);
+  for (const { id } of grants) {
+    const matches = entries.filter(entry => entry.id === id);
+    if (matches.length !== 1 || ['inject', 'intercept', 'isolate'].some(key => matches[0][key] != null)) {
+      throw Error('Unsupported native registration: ' + id);
+    }
+  }
+  return selectEntries(entries, grants);
+}
+
 function selectEntries(entries, grants) {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const selected = [];
