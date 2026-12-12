@@ -206,3 +206,9 @@ Windows Job 独立测 installed_mcp_image_projection_without_host，测试程序
 同 ID 重开复现前一次连接已关闭但选择请求被提前放行。按挂接标识核对就绪、取消与关闭后，连续五轮通过。随后将测试中的选择提前到后台挂接之前，且只转发最新挂接请求。Windows Job 单跑 installed_sidebar_keeps_descendants_out_of_writable_sessions，测试程序 21192、conhost 40740、host.mjs 监督器 25020、官方 Host 12452、两个先后运行的 test-client.mjs 18392 和 42932 均退出。该用例经过旧路径，不能作为零 Host 证据。
 
 剩余约四至五组。全局页面及包管理，文件、终端和会话页面，调度及 MCP 所有权，选中会话与日志镜像、监督器及恢复入口删除。RT-04 另计。
+
+### 2026-12-13 移除历史读取镜像
+
+[M1-RT-03 回归](m1.md#m1-rt-03-移除历史读取镜像)。Windows Job 单跑 installed_sidebar_keeps_descendants_out_of_writable_sessions，测试程序 38348、conhost 42140、host.mjs 42336、官方 Host 37336、两个先后运行的 test-client.mjs 33632 和 40532 均退出。选中会话仍写入临时 dsh/sessions，原版终端和文件服务仍可恢复 Agent。旧 Host 仍在，不能作为 D-07 零进程证据。
+
+剩余约四组。全局页面及包管理，文件、终端和会话页面，调度及 MCP 服务所有权，移除选中会话副本和监督器启动及恢复路径。RT-04 另计。

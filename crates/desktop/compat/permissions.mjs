@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mountAttachments } from './attachments.mjs';
+export { HistoryBatch } from './journal.mjs';
 import { mountJournal } from './journal.mjs';
 import { mountJobs } from './jobs.mjs';
 import { hasMcpServers, mountMcp } from './mcp.mjs';
@@ -54,7 +55,7 @@ function compactPolicy(ctx, global, scoped, key) {
     imageOffload: active('image-offload', '@deepseek-ai/dsh-compaction-image-offload') !== undefined };
 }
 
-export function apply(ctx, config) {
+export function apply(ctx, config, history) {
   const pending = new Map();
   const projections = new Map();
   const projectionListeners = new Set();
@@ -263,8 +264,8 @@ export function apply(ctx, config) {
       scope.effect(() => {
         const catalogs = config.subagentCatalogsPath
           ? new Map(Object.entries(JSON.parse(readFileSync(config.subagentCatalogsPath, 'utf8'))))
-          : new Map();
-        const mounted = mountJournal(scope, sessionId, pluginLifetime.signal, catalogs, config.snapshotRoot);
+          : new Map(Object.entries(config.subagentCatalogs ?? {}));
+        const mounted = mountJournal(scope, sessionId, pluginLifetime.signal, catalogs, history);
         journal = mounted;
         const disposeExport = mountSessionExport(scope, sessionId, mounted,
           (id, signal) => mutate('dshr:export-sync', { sessionId: id }, signal), pluginLifetime.signal);

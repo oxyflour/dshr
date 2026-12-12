@@ -1,7 +1,6 @@
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, OpenOptions};
-use std::io::{self, BufWriter, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use dshr_session_log::{Encoding, SessionLog, SessionPersistence, SessionSnapshot, artifact_path};
@@ -45,6 +44,7 @@ pub enum SessionFork {
 }
 
 pub struct CompatibilitySnapshot {
+    pub logs: Vec<std::sync::Arc<SessionLog>>,
     pub selected_artifact: PathBuf,
     pub event_count: usize,
     pub subagent_catalogs: HashMap<String, Vec<Value>>,
@@ -714,17 +714,16 @@ impl InteractiveSessions {
         Ok(permission_value(&state, &config))
     }
 
-    /// Seed an empty compatibility store with the selected log and its workspace-local
+    /// Read a parent-first view of the selected log and its workspace-local
     /// subagents. Catalog hints cover old children without a durable parent catalog record.
-    pub fn write_compatibility_snapshot(
+    pub fn compatibility_snapshot(
         &self,
         workspace: &Path,
         id: &str,
-        host_store: &Path,
     ) -> io::Result<CompatibilitySnapshot> {
         let log = self.location(workspace, id)?.read()?;
         let selected_artifact = artifact_path(Path::new(""), log.header(), Encoding::Zstandard)?;
-        write_snapshot(&log, host_store)?;
+        let mut logs = vec![log.clone()];
         let mut subagent_catalogs: HashMap<String, Vec<Value>> = HashMap::new();
         let mut subagents = HashMap::new();
         for entry in self.compatibility_children(workspace, id)? {
@@ -737,7 +736,7 @@ impl InteractiveSessions {
             let Some(child) = self.compatibility_child_log(workspace, header)? else {
                 continue;
             };
-            write_snapshot(&child, host_store)?;
+            logs.push(child.clone());
             subagent_catalogs
                 .entry(parent.to_owned())
                 .or_default()
@@ -751,6 +750,7 @@ impl InteractiveSessions {
             );
         }
         Ok(CompatibilitySnapshot {
+            logs,
             selected_artifact,
             event_count: log.events().len(),
             subagent_catalogs,
@@ -1432,21 +1432,6 @@ pub(crate) fn commit_agent_preset(
         json!({"type":"agent-preset/selected","data":{"agentPreset":preset}}),
     ])?;
     Ok(events.first().cloned())
-}
-
-fn write_snapshot(log: &SessionLog, store: &Path) -> io::Result<()> {
-    let artifact = artifact_path(store, log.header(), Encoding::Zstandard)?;
-    let directory = artifact
-        .parent()
-        .ok_or_else(|| invalid("missing snapshot directory"))?;
-    fs::create_dir_all(directory)?;
-    let file = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(artifact)?;
-    let mut output = BufWriter::new(file);
-    log.write(&mut output, Encoding::Zstandard)?;
-    output.flush()
 }
 
 /// Recover a catalog entry for older logs without an explicit parent record.

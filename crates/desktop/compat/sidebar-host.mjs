@@ -34,7 +34,7 @@ export async function apply(ctx, config) {
   ctx.effect(() => {
     let alive = true;
     let admission = Promise.resolve();
-    let attached;
+    let attached, pending;
     async function selectDirectory(sessionId, workspace, requested) {
       if (!sessions) throw new Error('请在插件管理中启用侧栏所需的会话和工作目录服务。');
       const { controller, directory, query, store } = sessions;
@@ -65,6 +65,13 @@ export async function apply(ctx, config) {
     const activate = message => {
       if (compatibility && ['dshr:compat-attach', 'dshr:compat-detach'].includes(message?.type)) {
         const { type, id, config } = message;
+        if (type === 'dshr:compat-attach' && message.seed) {
+          if (pending?.id !== id) pending = { id, batch: new compatibility.HistoryBatch() };
+          pending.batch.push(message);
+          return;
+        }
+        const batch = pending?.id === id ? pending.batch : undefined;
+        if (batch) pending = undefined;
         admission = admission.then(async () => {
           if (!alive) return;
           if (attached && (type === 'dshr:compat-attach' || id === attached.id)) {
@@ -73,7 +80,11 @@ export async function apply(ctx, config) {
             await previous.fiber.dispose();
           }
           if (type === 'dshr:compat-detach') return;
-          const fiber = ctx.plugin(sessionBridge, {
+          if (!batch) throw new Error('缺少当前会话历史。');
+          const history = batch.finish(config.sessionId, config.workspace, config.subagentCatalogs);
+          const fiber = ctx.plugin({
+            ...sessionBridge, apply: (scope, options) => compatibility.apply(scope, options, history),
+          }, {
             ...config, selectedWindow: true, sessionOnly: true, page: 'session', sharedScope: id,
           });
           attached = { id, fiber, sessionId: config.sessionId, workspace: config.workspace };

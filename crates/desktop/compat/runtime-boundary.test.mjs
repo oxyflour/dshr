@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { HistoryBatch } from './journal.mjs';
+
+test('D-07 history admission requires a complete, ordered, workspace-local tree', () => {
+  const root = { sessionId: 'root', seed: {
+    header: { id: 'root', cwd: 'here' }, count: 1, inheritedEventCount: 0,
+  } };
+  const child = { sessionId: 'child', seed: {
+    header: { id: 'child', cwd: 'here', parentSession: 'root' }, count: 0, inheritedEventCount: 0,
+  } };
+  const event = { sessionId: 'root', seed: { event: { seq: 0, type: 'session/start' } } };
+  const tree = { root: [{ id: 'child' }] };
+  function read(frames, workspace = 'here', catalogs = tree) {
+    const batch = new HistoryBatch();
+    for (const frame of frames) batch.push(frame);
+    return batch.finish('root', workspace, catalogs);
+  }
+  assert.throws(() => read([root, child]));
+  assert.throws(() => read([root, event]));
+  assert.throws(() => read([event, root, child]));
+  assert.throws(() => read([root, event, event, child]));
+  assert.throws(() => read([child, root, event]));
+  assert.throws(() => read([root, event, child], 'elsewhere'));
+  assert.throws(() => read([root, event, child], 'here', {}));
+  assert.deepEqual(read([root, event, child]).get('root').events, [event.seed.event]);
+});
 
 // Migration inventory only. The process-tree acceptance test in D-07.4 must
 // eventually observe zero launches, including transient and fallback processes.
@@ -103,6 +128,8 @@ test('D-07 attachment and ordinary history selection never resume an Agent', asy
   try {
     const receive = process.listeners('message').find(fn => !listeners.has(fn));
     const choose = { type: 'dshr:sidebar-activate', id: 'view', sessionId, workspace, workingDirectory: workspace };
+    receive({ type: 'dshr:compat-attach', id: 'owner', sessionId,
+      seed: { header: { id: sessionId, cwd: workspace }, count: 0, inheritedEventCount: 0 } });
     receive({ type: 'dshr:compat-attach', id: 'owner', config: { sessionId, workspace } });
     receive(choose);
     receive({ ...choose, sessionId: 'other' });

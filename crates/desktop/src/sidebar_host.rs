@@ -78,6 +78,7 @@ enum Command {
     Attach(
         String,
         Option<Value>,
+        Vec<Arc<dshr_session_log::SessionLog>>,
         mpsc::Sender<io::Result<HostFrame>>,
         Cancellation,
     ),
@@ -106,10 +107,17 @@ impl SharedHost {
         &self,
         scope: String,
         config: Option<Value>,
+        history: Vec<Arc<dshr_session_log::SessionLog>>,
         cancellation: Cancellation,
     ) -> io::Result<(mpsc::Receiver<io::Result<HostFrame>>, SharedWriter)> {
         let (send, frames) = mpsc::channel();
-        self.send(Command::Attach(scope.clone(), config, send, cancellation))?;
+        self.send(Command::Attach(
+            scope.clone(),
+            config,
+            history,
+            send,
+            cancellation,
+        ))?;
         Ok((
             frames,
             SharedWriter {
@@ -155,6 +163,7 @@ struct Lane {
     session: Option<String>,
     ready: bool,
     config: Option<Value>,
+    history: Vec<Arc<dshr_session_log::SessionLog>>,
 }
 
 impl SidebarHost {
@@ -449,7 +458,7 @@ fn run(
             for request in requests.try_iter() {
                 match request {
                     Command::Select(id, session) => pending = Some((id, session)),
-                    Command::Attach(id, config, send, cancellation) => {
+                    Command::Attach(id, config, history, send, cancellation) => {
                         if cancellation.is_cancelled() {
                             continue;
                         }
@@ -468,6 +477,7 @@ fn run(
                             session,
                             ready: false,
                             config,
+                            history,
                         };
                         lanes.insert(id, lane);
                     }
@@ -499,6 +509,23 @@ fn run(
                     && !lane.cancellation.is_cancelled()
                     && let Some(config) = lane.config.take()
                 {
+                    let mut output = io::BufWriter::new(&mut input);
+                    for log in std::mem::take(&mut lane.history) {
+                        if lane.cancellation.is_cancelled() {
+                            break;
+                        }
+                        super::compatibility_host::send_history(
+                            &mut output,
+                            "dshr:compat-attach",
+                            id,
+                            &log,
+                        )?;
+                    }
+                    output.flush()?;
+                    drop(output);
+                    if lane.cancellation.is_cancelled() {
+                        continue;
+                    }
                     send_frame(
                         &mut input,
                         &json!({"type":"dshr:compat-attach", "id":id, "config":config}),

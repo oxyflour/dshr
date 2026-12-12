@@ -461,7 +461,7 @@ impl Host {
                     .prefix("session-")
                     .tempdir_in(shared.scratch())?,
             );
-            let snapshot = prepare_snapshot(files.path(), session.as_ref())?;
+            let mut snapshot = session.as_ref().map(selected_snapshot).transpose()?;
             shutdown.check()?;
             if let Some(snapshot) = &snapshot {
                 // Only the selected terminal/files owner still requires legacy persistence.
@@ -475,9 +475,13 @@ impl Host {
                     true,
                 )?;
                 if target.version(name)?.is_none() {
-                    let mut source = fs::File::open(files.path().join("host-sessions").join(path))?;
                     let mut stage = target.stage()?;
-                    io::copy(&mut source, &mut stage.file)?;
+                    {
+                        let mut output = io::BufWriter::new(&mut stage.file);
+                        snapshot.logs[0]
+                            .write(&mut output, dshr_session_log::Encoding::Zstandard)?;
+                        output.flush()?;
+                    }
                     shutdown.check()?;
                     stage.publish(name, false)?;
                 }
@@ -485,17 +489,22 @@ impl Host {
             let config = session.as_ref().map(|active| json!({
                 "workspace": active.workspace,
                 "sessionId": active.id,
-                "snapshotRoot": files.path().join("host-sessions"),
-                "subagentCatalogsPath": files.path().join("subagent-catalogs.json"),
+                "subagentCatalogs": snapshot.as_ref().map(|view| &view.subagent_catalogs),
                 "workspaceFlags": WorkspaceState::load(&home).map(|state| state.flags(&active.id)).unwrap_or_default(),
                 "workspaceChangesRoot": home.join("workspace-changes"),
                 "modelCatalog": native_model_catalog(&model_preferences::load(&home).unwrap_or_else(|_| SessionModel::native_default())),
             }));
-            let (frames, mut writer) = shared.attach(scope, config, shutdown.clone())?;
+            let history = snapshot
+                .as_mut()
+                .map(|view| std::mem::take(&mut view.logs))
+                .unwrap_or_default();
+            let (frames, mut writer) = shared.attach(scope, config, history, shutdown.clone())?;
             serve(
                 frames,
                 &mut writer,
                 (files, snapshot),
+                #[cfg(test)]
+                false,
                 session.as_ref(),
                 &home,
                 shutdown,
@@ -727,6 +736,7 @@ fn run(
                 frames,
                 &mut stdin,
                 (files.clone(), snapshot),
+                true,
                 session,
                 home,
                 shutdown,
@@ -796,33 +806,48 @@ fn prepare(
     Ok((supervisor, snapshot))
 }
 
+fn selected_snapshot(session: &ActiveSession) -> io::Result<CompatibilitySnapshot> {
+    let read = || {
+        session
+            .store
+            .compatibility_snapshot(&session.workspace, &session.id)
+    };
+    match read() {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            session.store.save_draft(&session.workspace, &session.id)?;
+            read()
+        }
+        result => result,
+    }
+}
+
+#[cfg(test)]
+fn write_snapshot(log: &dshr_session_log::SessionLog, store: &Path) -> io::Result<()> {
+    use dshr_session_log::{Encoding, artifact_path};
+    let artifact = artifact_path(store, log.header(), Encoding::Zstandard)?;
+    fs::create_dir_all(artifact.parent().ok_or(io::ErrorKind::InvalidData)?)?;
+    let mut output = io::BufWriter::new(fs::File::create_new(artifact)?);
+    log.write(&mut output, Encoding::Zstandard)?;
+    output.flush()
+}
+
+#[cfg(test)]
 fn prepare_snapshot(
     scratch: &Path,
     session: Option<&ActiveSession>,
 ) -> io::Result<Option<CompatibilitySnapshot>> {
     let mirror = scratch.join("host-sessions");
     fs::create_dir(&mirror)?;
-    let snapshot = if let Some(session) = session {
-        let snapshot = || {
-            session
-                .store
-                .write_compatibility_snapshot(&session.workspace, &session.id, &mirror)
-        };
-        let snapshot = match snapshot() {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                session.store.save_draft(&session.workspace, &session.id)?;
-                snapshot()?
-            }
-            result => result?,
-        };
+    let mut snapshot = session.map(selected_snapshot).transpose()?;
+    if let Some(view) = &mut snapshot {
+        for log in view.logs.drain(..) {
+            write_snapshot(&log, &mirror)?;
+        }
         fs::write(
             scratch.join("subagent-catalogs.json"),
-            serde_json::to_vec(&snapshot.subagent_catalogs)?,
+            serde_json::to_vec(&view.subagent_catalogs)?,
         )?;
-        Some(snapshot)
-    } else {
-        None
-    };
+    }
     Ok(snapshot)
 }
 
@@ -973,6 +998,7 @@ fn serve(
     frames: mpsc::Receiver<io::Result<HostFrame>>,
     stdin: &mut dyn Write,
     snapshot: (Arc<TempDir>, Option<CompatibilitySnapshot>),
+    #[cfg(test)] comparison: bool,
     session: Option<&ActiveSession>,
     home: &Path,
     shutdown: &Cancellation,
@@ -1655,12 +1681,13 @@ fn serve(
                     ) {
                         Ok(SessionFork::Created(child)) => {
                             created = true;
-                            if let Ok(snapshot) = active.store.write_compatibility_snapshot(
-                                &active.workspace,
-                                &child,
-                                &files.path().join("host-sessions"),
-                            ) {
-                                forks.insert(child.clone(), snapshot.event_count);
+                            if let Ok(log) = active.store.committed_log(&active.workspace, &child) {
+                                #[cfg(test)]
+                                if comparison {
+                                    write_snapshot(&log, &files.path().join("host-sessions"))?;
+                                }
+                                forks.insert(child.clone(), log.events().len());
+                                send_history(stdin, "dshr:fork-open", &child, &log)?;
                                 write_frame(
                                     stdin,
                                     &json!({"type":"dshr:fork-open", "sessionId":child}),
@@ -2260,6 +2287,29 @@ fn write_reply(
     reply: Option<Value>,
 ) -> io::Result<()> {
     write_frame(stdin, &json!({"type": kind, "id": id, "result": reply}))
+}
+
+pub(super) fn send_history(
+    stdin: &mut dyn Write,
+    kind: &str,
+    id: &str,
+    log: &dshr_session_log::SessionLog,
+) -> io::Result<()> {
+    let session = &log.header()["id"];
+    write_frame(
+        stdin,
+        &json!({"type":kind, "id":id, "sessionId":session,
+        "seed":{"header":log.header(), "count":log.events().len(),
+            "inheritedEventCount":log.inherited_event_count()?}}),
+    )?;
+    for event in log.events() {
+        write_frame(
+            stdin,
+            &json!({"type":kind, "id":id, "sessionId":session,
+            "seed":{"event":event}}),
+        )?;
+    }
+    Ok(())
 }
 
 fn write_frame(stdin: &mut dyn Write, frame: &Value) -> io::Result<()> {
@@ -4229,17 +4279,21 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             assert!(projections.get("nested").is_some());
             assert!(projections.get("sibling").is_none());
             assert!(projections.get("outside").is_none());
-            let mirror = SessionPersistence::new(
-                &fixture.files.path().join("host-sessions"),
-                Encoding::Zstandard,
-            )?;
-            let log = mirror.read("one-shot", None)?;
-            assert_eq!(log.header(), before.header());
-            assert_eq!(log.events(), before.events());
-            assert_eq!(mirror.list()?.len(), 4);
-            if let Some((sidebar, _, _)) = &sidebar {
+            if sidebar.is_none() {
+                let mirror = SessionPersistence::new(
+                    &fixture.files.path().join("host-sessions"),
+                    Encoding::Zstandard,
+                )?;
+                let log = mirror.read("one-shot", None)?;
+                assert_eq!(log.header(), before.header());
+                assert_eq!(log.events(), before.events());
+                assert_eq!(mirror.list()?.len(), 4);
+            } else if let Some((sidebar, _, _)) = &sidebar {
+                assert!(!fixture.files.path().join("host-sessions").exists());
+                assert!(!fixture.files.path().join("subagent-catalogs.json").exists());
                 let writable = SessionPersistence::new(
-                    &sidebar.shared.scratch().join("dsh/sessions"), Encoding::Zstandard,
+                    &sidebar.shared.scratch().join("dsh/sessions"),
+                    Encoding::Zstandard,
                 )?;
                 let entries = writable.list()?;
                 assert_eq!(entries.len(), 1);

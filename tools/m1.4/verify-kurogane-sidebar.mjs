@@ -8,7 +8,24 @@ import { createInterface } from 'node:readline';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inspectDesktopArchive, readLockedDesktopRelease } from '../dsh/desktop-asar.mjs';
-import { decodeV4Snapshot } from '../../crates/desktop/compat/journal.mjs';
+import { zstdDecompressSync } from 'node:zlib';
+
+function decodeV4Snapshot(bytes) {
+  const frames = [];
+  let offset = 0;
+  // The v4 header and every flush are separate Zstandard frames. Node's
+  // convenience API returns one frame, with bytesWritten reporting input consumed.
+  while (offset < bytes.length) {
+    const { buffer, engine } = zstdDecompressSync(bytes.subarray(offset), { info: true });
+    const consumed = engine.bytesWritten;
+    if (!Number.isSafeInteger(consumed) || consumed < 1 || offset + consumed > bytes.length) {
+      throw new Error('会话快照包含无效的 Zstandard 帧。');
+    }
+    frames.push(buffer);
+    offset += consumed;
+  }
+  return Buffer.concat(frames);
+}
 
 const exe = resolve(process.argv[2] ?? 'target/debug/examples/kurogane_sidebar.exe');
 const official = resolve(process.argv[3] ?? join(process.env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe'));
