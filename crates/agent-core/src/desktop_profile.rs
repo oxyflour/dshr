@@ -14,6 +14,9 @@ const DIR: &str = "official-desktop/profiles/desktop";
 const PATCH: &str = "cordis.patch.yml";
 
 mod packages;
+mod services;
+pub(crate) use services::DesktopRegistry;
+pub use services::{DesktopLease, DesktopServices};
 
 #[derive(PartialEq)]
 struct Inputs {
@@ -341,7 +344,7 @@ fn validate_activation(
     Ok(())
 }
 
-pub async fn configure_desktop_plugin(
+async fn configure_desktop_plugin(
     home: &Path,
     remote: &DesktopRemote,
     id: &'static str,

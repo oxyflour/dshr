@@ -433,6 +433,10 @@ impl Drop for DesktopProfile {
 pub struct DesktopRemote(DesktopProfile);
 
 impl DesktopRemote {
+    pub async fn close(self) -> io::Result<()> {
+        self.0.close().await
+    }
+
     pub async fn open(
         owner: crate::PluginRuntime,
         executable: &Path,

@@ -28,6 +28,9 @@ static ROOT: LazyLock<Context> = LazyLock::new(|| {
     let _publication = root
         .provide(Arc::new(Compatibility(runtime)))
         .expect("fresh Core root must accept its plugin runtime");
+    let _desktop = root
+        .provide(Arc::new(crate::desktop_profile::DesktopRegistry::default()))
+        .expect("fresh Core root must accept its desktop registry");
     root
 });
 

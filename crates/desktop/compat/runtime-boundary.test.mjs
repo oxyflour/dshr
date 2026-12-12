@@ -418,7 +418,7 @@ test('D-07 profile edits stay in Core without a supervisor or a client writer', 
   for (const code of [core, client, metadata]) {
     assert.doesNotMatch(code, /dsh-desktop-host|authenticated_host|SidebarHost|Host::attach|child_process|Command::new|boot\.boot\(/);
   }
-  assert.doesNotMatch(client.split('impl Lease {').at(-1), /fs::write|\.persist\(|\.write_all\(/);
+  assert.doesNotMatch(client, /fs::write|\.persist\(|\.write_all\(/);
   assert.match(core, /validate_activation\([^]*?self\.inputs\.publish\(/);
   assert.doesNotMatch(metadata, /callFrame\(|\.run\(|import\(/);
   const registrations = await read('../../plugin-host/src/desktop_profile.rs');
@@ -430,6 +430,12 @@ test('dynamic desktop clients cannot attach a second session or start the legacy
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const entry = (await read('../src/session_cordis.rs')).split('impl Conversation {').at(-1);
   assert.match(entry, /services\.acquire/);
+  const registry = await read('../../agent-core/src/desktop_profile/services.rs');
+  assert.match(registry, /try_service::<DesktopRegistry>/);
+  assert.match(registry, /remote\.close\(\)\.await/);
+  for (const view of [entry, await read('../src/profile_services.rs')]) {
+    assert.doesNotMatch(view, /ProfilePlan::desktop_builtins|DesktopRemote::open|fn extensions\(/);
+  }
   for (const code of [entry, await read('../src/profile_services.rs'), await read('../src/session_plugins.rs')]) {
     assert.doesNotMatch(code, /selected_session_host|desktop_host_connection/);
   }

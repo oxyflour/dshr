@@ -55,7 +55,7 @@ async fn call_cordis(runner: &Runner, action: &'static str, args: Value) -> io::
             json!({"id":value})
         } else { value.clone() });
     }
-    lease.remote.call("dynamicCordisRunner", action, params).await
+    lease.call(action, params).await
 }
 
 #[cfg(test)]
@@ -657,7 +657,7 @@ export async function apply(ctx) {
         let services = super::profile_services::Services::default();
         let url = match &initial_host {
             Some((_, address, _)) => Runner::Upstream(address.clone()),
-            None => Runner::Local(services.acquire(home).await?, None),
+            None => Runner::Local(services.acquire(home, &crate::compatibility_host::desktop_installation()?).await?, None),
         };
         let edit = |field: &str, value: Value| json!({"op":"set","path":[field],"value":value});
         let baseline = hosted_cordis_theme(&url, vec![]).await?;
@@ -707,7 +707,7 @@ export async function apply(ctx) {
                 assert_eq!(address, &initial_host.as_ref().unwrap().1);
                 Runner::Upstream(address.clone())
             }
-            None => Runner::Local(services.acquire(home).await?, Some("selected".into())),
+            None => Runner::Local(services.acquire(home, &crate::compatibility_host::desktop_installation()?).await?, Some("selected".into())),
         };
         for (index, mode) in [(0, CordisRunMode::Run), (1, CordisRunMode::Update)] {
             let result = hosted_cordis_panel(&url, run(index, mode)).await?;
@@ -769,7 +769,7 @@ export async function apply(ctx) {
         let request_id = review["latestRun"]["approvalRequestId"].as_str().expect("pending approval ID");
         let url = match &neighbor_host {
             Some((_, address, _)) => Runner::Upstream(address.clone()),
-            None => Runner::Local(services.acquire(home).await?, Some("neighbor".into())),
+            None => Runner::Local(services.acquire(home, &crate::compatibility_host::desktop_installation()?).await?, Some("neighbor".into())),
         };
         let (approved, _, _) = load_fixture(&url, "neighbor", CordisPanelCommand::Approve {
             request_id: request_id.into(), approve_future_versions: true,
@@ -790,8 +790,7 @@ export async function apply(ctx) {
         assert_eq!(updated["currentPackageId"], review["packages"][1]["packageId"]);
         assert_eq!(updated["latestRun"]["client"]["status"], "running");
         if let Runner::Local(lease, _) = &url {
-            assert!(lease.remote.call("dynamicCordisRunner", "define", vec![]).await.is_err());
-            assert!(lease.remote.call("agents", "inventory", vec![]).await.is_err());
+            assert!(lease.call("define", vec![]).await.is_err());
             let file = fixture.to_file_path().unwrap();
             let source = fs::read(&file)?;
             fs::write(&file, "export function apply() {}")?;
@@ -829,11 +828,7 @@ impl Conversation {
     }
 
     fn empty_runner(&self) -> bool {
-        self.profile_services.unopened() && self.data_home.as_ref().is_ok_and(|home| {
-            dshr_plugin_host::profile::ProfilePlan::desktop_builtins(
-                &home.join("official-desktop"), Vec::new(),
-            ).is_ok_and(|plan| plan.entries.iter().all(|entry| entry["disabled"] == true))
-        })
+        self.data_home.as_ref().is_ok_and(|home| self.profile_services.empty(home))
     }
 
     pub(super) fn request_cordis_inventory(&mut self, session: String, cx: &mut Context<Self>)
@@ -880,7 +875,7 @@ impl Conversation {
         Some(cx.background_executor().spawn(async move {
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
             let result = runtime.block_on(async move {
-                let lease = services.acquire(&home).await?;
+                let lease = services.acquire(&home, &crate::compatibility_host::desktop_installation()?).await?;
                 run(Runner::Local(lease, owner)).await
             });
             Some(result.unwrap_or_else(|error| cordis_unavailable(&error.to_string())))

@@ -255,3 +255,11 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 连续回归曾在取消后切换目录时报告原 profile 仍在使用。把取消移入租约范围，等待卸载后再回执，三项连续回归通过。仅在注册表预检挂起时实测取消。复制 hoisted 安装树有额外开销，拒绝重解析点，多文件提交出错可回滚，尚未证明进程被强制结束时可恢复。
 
 剩余约四组。全局设置和插件管理仍缺 Git、本地来源、构建审批、市场和活动插件热装卸。另需迁移文件、会话及终端，收回活动页面的 MCP 服务所有权，删除镜像、监督及恢复入口。RT-04 另计。
+
+### 2026-12-13 动态插件注册与撤销
+
+[M1-RT-03 回归](m1.md#m1-rt-03-动态插件注册与撤销)。Windows Job 单跑 installed_extension_reselection_without_host，测试进程 41904、conhost 10832、共享执行器 37052。两个独立的视图服务句柄取得同一租约。覆盖同路径替换字节后拒绝调用，停用后旧句柄返回 BrokenPipe，重新启用后加载新代码。另一个消费者全程持有执行器，事件严格依次为 open1 close1 open2 close2。
+
+单跑 installed_local_runner_without_desktop_host，测试进程 39708、conhost 24420、共享执行器 27372。验证原版动态插件的主题、审批、运行和后续版本恢复。两组均全部退出。DeepSeek Harness.exe 用作 Node，入口均为 dshr-node-executor.mjs，无官方 Host、监督器或独立 React Worker。
+
+范围限本地 profile 的 file URL 与 ESM 入口，未验证 CommonJS、传递依赖热替换或运行中第三方包的升级。注册变化在下次获取时检测，未引入文件监听。普通设置、插件管理和会话侧栏仍能经 ensure_desktop_host 进入旧服务。剩余约四组，含全局设置、包管理和普通菜单，文件、会话和终端，活动页面 MCP 服务所有权，移除会话镜像、监督器及恢复入口。RT-04 另计。

@@ -209,7 +209,10 @@ async function declarations(selected, extensions, plugins) {
   const rows = [];
   for (const entry of selected) {
     const extension = extensions.find(row => row.id === entry.id && row.name === entry.name);
-    const module = await import(extension ? entry.name : locked(entry.name.slice('@deepseek-ai/'.length)));
+    // The executor can outlive a registration. Key ESM instances by the
+    // authorized bytes so a re-enabled entry cannot reuse the prior version.
+    const module = await import(extension ? entry.name + '?sha256=' + extension.digest
+      : locked(entry.name.slice('@deepseek-ai/'.length)));
     plugins.set(entry.id, module.default ?? module);
     const inject = (module.default ?? module).inject ?? [];
     if (!Array.isArray(inject)) throw Error('Unsupported injection declaration: ' + entry.id);

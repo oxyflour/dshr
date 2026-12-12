@@ -1,0 +1,255 @@
+use std::fs;
+
+#[tokio::test]
+#[ignore = "uses the locked Desktop profile and plugin manager"]
+async fn installed_profile_inventory_without_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let registrations = dshr_plugin_host::DesktopRegistrations::open(
+        dshr_agent_core::plugin_runtime(),
+        &crate::compatibility_host::desktop_installation()?,
+        root.path(),
+    )
+    .await?;
+    let profile = root.path().join("official-desktop/profiles/desktop");
+    let inventory = registrations.inventory().await?;
+    assert!(!profile.join("package.json").exists());
+    let report: Value = serde_json::from_str(include_str!(
+        "../../../docs/progress/evidence/m1.1/windows-desktop-effective-plugins.json"
+    ))?;
+    let expected = &report["pluginGraph"];
+    let plugins = inventory["plugins"].as_array().unwrap();
+    assert_eq!(
+        plugins.len() + 3,
+        expected["host"].as_array().unwrap().len()
+    );
+    for row in expected["host"].as_array().unwrap() {
+        let name = row["moduleName"].as_str().unwrap();
+        if matches!(
+            name,
+            "cordis:include"
+                | "@deepseek-ai/dsh-client-ui-directory-picker-native"
+                | "@deepseek-ai/dsh-host-directory-picker-native"
+        ) {
+            assert!(!plugins.iter().any(|p| p["moduleName"] == name));
+            continue;
+        }
+        let matches: Vec<_> = plugins
+            .iter()
+            .filter(|p| p["moduleName"] == name && p["patchId"] == row["patchId"])
+            .collect();
+        assert_eq!(matches.len(), 1, "{name}");
+        let actual = matches[0];
+        assert_eq!(actual["readOnlyReason"], row["readOnlyReason"], "{name}");
+        // The Core profile always composes with telemetry disabled.
+        assert_eq!(
+            actual["enabled"],
+            row["enabled"] == true && row["patchId"] != "session-telemetry-otel",
+            "{name}"
+        );
+        assert!(actual["fiberPhase"].is_null());
+    }
+    let bundles = inventory["bundles"].as_array().unwrap();
+    assert_eq!(bundles.len(), expected["bundles"].as_array().unwrap().len());
+    for row in expected["bundles"].as_array().unwrap() {
+        let actual = bundles.iter().find(|b| b["name"] == row["name"]).unwrap();
+        for key in [
+            "version",
+            "official",
+            "availability",
+            "optional",
+            "enabled",
+            "listedByDefault",
+        ] {
+            assert_eq!(actual[key], row[key], "{} {key}", row["name"]);
+        }
+        assert_eq!(actual["installTarget"]["version"], row["installTarget"]);
+        assert_eq!(actual["error"]["code"], row["error"]);
+        let entries: Vec<_> = actual["rows"].as_array().unwrap().iter().map(|r| json!({
+            "rowId":r["rowId"], "moduleName":r["moduleName"], "inProfile":r.get("entryId").is_some()
+        })).collect();
+        assert_eq!(row["rows"], json!(entries));
+    }
+    let patch = profile.join("cordis.patch.yml");
+    let exe = crate::compatibility_host::desktop_installation()?;
+    let load = || dshr_agent_core::DesktopProfileSnapshot::load(root.path(), &exe);
+    let initial = load().await?;
+    for bundle in [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "file:unknown",
+    ] {
+        assert!(initial.set_bundle_enabled(bundle, false).await.is_err());
+    }
+    assert!(!profile.join("package.json").exists());
+    let bundle = "@deepseek-ai/dsh-experimental-auto-review";
+    assert!(
+        initial
+            .bundle_detail("file:unknown", "zh", None)
+            .await
+            .is_err()
+    );
+    for illegal in [
+        "../package.json",
+        "C:/other",
+        "https://example.org/pic.svg",
+        "%2e%2e/image",
+    ] {
+        assert!(
+            initial
+                .bundle_detail(bundle, "zh", Some(illegal))
+                .await
+                .is_err()
+        );
+    }
+    let target = "include:command-feedback";
+    let enabled = |snapshot: &dshr_agent_core::DesktopProfileSnapshot| {
+        snapshot.inventory()["plugins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["entryId"] == target)
+            .unwrap()["enabled"]
+            == true
+    };
+    assert!(enabled(&initial));
+    for id in ["include:plugin-manager", "include:missing"] {
+        assert!(initial.set_enabled(id, false).await.is_err());
+    }
+    assert_eq!(
+        initial.set_enabled(target, true).await?["value"]["changed"],
+        false
+    );
+    assert!(!patch.exists());
+    let result = initial.set_enabled(target, false).await?;
+    assert_eq!(result["value"]["application"], "restart-required");
+    assert_eq!(result["value"]["changed"], true);
+    assert!(initial.set_enabled(target, true).await.is_err());
+    let disabled = load().await?;
+    assert!(!enabled(&disabled));
+    assert_eq!(
+        disabled.set_enabled(target, true).await?["value"]["changed"],
+        true
+    );
+    assert!(enabled(&load().await?));
+    assert_eq!(fs::read_to_string(&patch)?.trim(), "[]");
+    let external = "# preserve this\n- id: command-feedback\n  config: {}\n";
+    fs::write(&patch, external)?;
+    assert!(disabled.set_enabled(target, false).await.is_err());
+    assert_eq!(fs::read_to_string(&patch)?, external);
+    load().await?.set_enabled(target, false).await?;
+    let saved = fs::read_to_string(&patch)?;
+    assert!(saved.contains("# preserve this") && saved.contains("config: {}"));
+    assert!(!enabled(&load().await?));
+    let manifest = profile.join("package.json");
+    let mut document = json!({"name":"local", "private":true, "dependencies":{}, "custom":{"key":1},
+        "dsh":{"profile":{"bundles":["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]}}});
+    fs::write(&manifest, serde_json::to_vec(&document)?)?;
+    let bundle = "@deepseek-ai/dsh-experimental-auto-review";
+    let snapshot = load().await?;
+    assert_eq!(
+        snapshot.set_bundle_enabled(bundle, true).await?["value"]["changed"],
+        true
+    );
+    assert!(snapshot.set_bundle_enabled(bundle, false).await.is_err());
+    document["dsh"]["profile"]["bundles"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(bundle));
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(&manifest)?)?,
+        document
+    );
+    assert_eq!(fs::read_to_string(&patch)?, saved);
+    fs::write(&patch, "- id: tool-goal\n  disabled: !!js 1 === 1\n")?;
+    assert!(registrations.inventory().await.is_err());
+    fs::write(&patch, "- id: plugin-manager\n  disabled: true\n")?;
+    assert!(registrations.inventory().await.is_err());
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires the locked Windows Desktop install and loopback access"]
+async fn installed_manager_cancels_only_the_requested_install() -> io::Result<()> {
+    use std::time::Duration;
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let url = format!("http://{}/", listener.local_addr()?);
+    let manager = Manager::default();
+    let call = |method: &str, input| manager.request(home, method.to_owned(), input);
+    call("inventory", json!({})).await?;
+    let install = call("installBundle", json!({"spec":"dshr-held-install@1.0.0",
+        "options":{"enabled":false,"registry":url,"requestId":"active"}}));
+    let control = async {
+        let (_socket, _) = listener.accept().await?;
+        let wrong = call("cancelInstall", json!({"id":"other"})).await?;
+        assert_eq!(wrong["value"]["status"], "not-running");
+        let (wait, stop) = tokio::join!(
+            call("waitForInstall", json!({"id":"active"})),
+            call("cancelInstall", json!({"id":"active"})),
+        );
+        assert_eq!(stop?["value"]["status"], "cancelled");
+        wait
+    };
+    let (installed, waited) = tokio::time::timeout(Duration::from_secs(20), async {
+        tokio::join!(install, control)
+    }).await.expect("manager control waited for the snapshot lock");
+    let answer = installed?;
+    assert_eq!(answer["value"]["application"], "cancelled");
+    assert_eq!(answer, waited?);
+    assert_eq!(call("waitForInstall", json!({"id":"active"})).await?["value"], Value::Null);
+    assert!(!home.join("official-desktop/profiles/desktop/package.json").exists());
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "uses the locked Desktop runner on a warm executor"]
+async fn installed_extension_reselection_without_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let profile = home.join("official-desktop/profiles/desktop");
+    fs::create_dir_all(&profile)?;
+    let patch = profile.join("cordis.patch.yml");
+    let file = home.join("extension.mjs");
+    let name = url::Url::from_file_path(&file).unwrap();
+    let marker = home.join("events.txt");
+    let select = |enabled: bool| fs::write(&patch, json!([{"insert":[{
+        "id":"local-extension","name":name.as_str(),"disabled":!enabled
+    }]}]).to_string());
+    let install = |version: &str| fs::write(&file, format!(r#"
+        import {{ appendFileSync }} from 'node:fs';
+        export const inject = ['dynamicCordisRunner'];
+        export function apply(ctx) {{
+            const record = event => appendFileSync({}, event + '{version} ');
+            record('open');
+            ctx.effect(() => () => record('close'));
+        }}
+    "#, json!(marker)));
+    let exe = crate::compatibility_host::desktop_installation()?;
+    // Hold a second consumer so Node's module cache survives all releases.
+    let _consumer = dshr_plugin_host::DesktopRegistrations::open(
+        dshr_agent_core::plugin_runtime(), &exe, home,
+    ).await?;
+    let services = Services::default();
+    install("1")?;
+    select(true)?;
+    let first = services.acquire(home, &exe).await?;
+    let second_view = Services::default();
+    assert!(Arc::ptr_eq(&first, &second_view.acquire(home, &exe).await?));
+    assert_eq!(fs::read_to_string(&marker)?, "open1 ");
+    install("2")?;
+    assert!(first.call("inventory", vec![]).await.is_err());
+    assert!(services.acquire(home, &exe).await?.call("inventory", vec![]).await.is_err());
+    select(false)?;
+    let disabled = second_view.acquire(home, &exe).await?;
+    assert_eq!(fs::read_to_string(&marker)?, "open1 close1 ");
+    assert_eq!(first.call("inventory", vec![]).await.unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+    select(true)?;
+    let next = services.acquire(home, &exe).await?;
+    assert!(disabled.call("inventory", vec![]).await.is_err());
+    assert_eq!(next.call("inventory", vec![]).await?["ok"], true);
+    select(false)?;
+    services.acquire(home, &exe).await?;
+    assert_eq!(fs::read_to_string(marker)?, "open1 close1 open2 close2 ");
+    Ok(())
+}
