@@ -152,6 +152,7 @@ enum Frame {
         #[serde(flatten)]
         action: SidebarAction,
     },
+    External { serial: u64, url: String },
     Copy {
         serial: u64,
         text: String,
@@ -293,6 +294,7 @@ pub(super) struct ReactWorkspace {
     profile_watch: Option<gpui::Task<()>>,
     profile_revision: u64,
     pub(super) settings: Option<(u64, super::profile_services::Settings)>,
+    login_generation: Option<u64>,
     panel_reads: HashMap<u64, tokio::sync::oneshot::Sender<()>>,
     #[cfg(test)]
     registry_reply: Option<Value>,
@@ -394,6 +396,7 @@ impl ReactWorkspace {
             profile_watch: None,
             profile_revision: 0,
             settings: None,
+            login_generation: None,
             panel_reads: HashMap::new(),
             #[cfg(test)]
             registry_reply: None,
@@ -1149,11 +1152,13 @@ impl Conversation {
         if self.react_workspace.tree.is_some() {
             self.prepare_workspace_applications(cx);
         }
-        let snapshot = self.workspace_sidebar_snapshot();
+        let mut snapshot = self.workspace_sidebar_snapshot();
+        snapshot["dark"] = json!(dark);
         let client = &mut self.react_workspace;
         if reloading || snapshot["manager"] != client.snapshot["manager"]
             || snapshot["settingsGeneration"] != client.snapshot["settingsGeneration"] {
             client.panel_reads.clear();
+            client.login_generation = None;
             client.profile_watch = None;
             client.manager = None;
         }
@@ -1309,6 +1314,7 @@ impl Conversation {
             | Frame::ShortcutBindings { serial, .. }
             | Frame::Scroll { serial, .. }
             | Frame::Action { serial, .. }
+            | Frame::External { serial, .. }
             | Frame::Copy { serial, .. }
             | Frame::Search { serial, .. }
             | Frame::CanvasAsset { serial, .. }
@@ -1507,6 +1513,11 @@ impl Conversation {
                 }
             }
             Frame::Action { action, .. } => self.run_workspace_sidebar_action(action, cx),
+            Frame::External { url, .. } => {
+                if let Some(link) = super::markdown_view::external_link(&url) {
+                    cx.open_url(link.as_str());
+                }
+            }
             Frame::Copy { text, .. } => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Frame::Error { text, .. } => self.workspace_client_failed(text, cx),
         }
@@ -1616,8 +1627,20 @@ impl Conversation {
                     self.react_workspace.reply(request, json!({"ok":false,"error":{"message":"设置页面已关闭。"}}));
                     return;
                 };
+                if method == "accountTasks" {
+                    // Unknown background and delegated providers warrant a sign-out warning.
+                    let active = (self.turn_completion.is_some() && self.current_model().provider == "deepseek-account")
+                        || !self.background_turns.is_empty() || self.child_turns.has_running_children();
+                    self.react_workspace.reply(request, json!({"ok":true, "value":active}));
+                    return;
+                }
+                let watch = method == "account" && input["operation"] == "watch";
+                if method == "account" && input["operation"] == "startSignIn" {
+                    self.react_workspace.login_generation = Some(generation);
+                }
+                let initialize = method == "initializeDefaultModel";
                 let receipt = self.react_workspace.receipt(request);
-                let stop = (method == "account" && input["operation"] == "watch").then(|| {
+                let stop = watch.then(|| {
                     let (cancel, stop) = tokio::sync::oneshot::channel();
                     self.react_workspace.panel_reads.insert(request, cancel);
                     stop
@@ -1645,12 +1668,33 @@ impl Conversation {
                     (result, preferences)
                 });
                 cx.spawn(async move |owner, cx| {
-                    let (result, preferences) = work.await;
+                    let (mut result, preferences) = work.await;
                     let _ = owner.update(cx, |this, cx| {
                         if let Some(preferences) = preferences {
                             this.apply_ui_preferences(preferences, cx);
                         }
                         let current = this.settings_generation() == Some(generation);
+                        if current && watch && this.react_workspace.login_generation == Some(generation) {
+                            let attempt = &result["value"]["state"]["attempt"];
+                            if attempt["phase"] == "waiting-browser"
+                                && let Some(url) = attempt["authorizeUrl"].as_str().and_then(super::markdown_view::external_link)
+                                && url.scheme() == "https" && url.path() == "/dsh/authorize"
+                            {
+                                this.react_workspace.login_generation = None;
+                                cx.open_url(url.as_str());
+                            }
+                        }
+                        if current && initialize && result["ok"] == true
+                            && let Ok(model) = serde_json::from_value::<dshr_agent_core::SessionModel>(result["value"].clone())
+                            && let Ok(home) = &this.data_home
+                        {
+                            if crate::model_preferences::remember(home, &model).is_ok() {
+                                this.default_model = model;
+                                cx.notify();
+                            } else {
+                                result = json!({"ok":false,"error":{"message":"无法保存默认模型。"}});
+                            }
+                        }
                         this.finish_workspace_request(receipt, |client| {
                             client.panel_reads.remove(&request);
                             Some(if current { result } else { json!({"ok":false}) })

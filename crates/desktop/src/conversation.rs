@@ -752,7 +752,7 @@ pub struct Conversation {
     loading: bool,
     status: Option<String>,
     _composer_changed: Subscription,
-    _embedded_sidebar_subscriptions: [Subscription; 3],
+    _embedded_sidebar_subscriptions: [Subscription; 2],
     _release: Subscription,
 }
 
@@ -812,7 +812,7 @@ impl Conversation {
         conversation
     }
 
-    fn new_sidebar(cx: &mut Context<Self>) -> (Entity<crate::web_compat::SidebarWebView>, [Subscription; 3]) {
+    fn new_sidebar(cx: &mut Context<Self>) -> (Entity<crate::web_compat::SidebarWebView>, [Subscription; 2]) {
         let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
         let embedded_sidebar_chrome = cx.subscribe(&embedded_sidebar, |this, _, chrome, cx| {
             this.update_embedded_sidebar_chrome(*chrome, cx);
@@ -823,15 +823,7 @@ impl Conversation {
                 this.apply_ui_preferences(*preferences, cx);
             },
         );
-        let settings_closed = cx.subscribe(
-            &embedded_sidebar,
-            |this, _, _: &crate::web_compat::sidebar::SettingsClosed, cx| {
-                if this.embedded_plugin_page == Some(PluginsPage::Settings) {
-                    this.close_hosted_desktop_settings(cx);
-                }
-            },
-        );
-        (embedded_sidebar, [embedded_sidebar_chrome, embedded_sidebar_preferences, settings_closed])
+        (embedded_sidebar, [embedded_sidebar_chrome, embedded_sidebar_preferences])
     }
 
     fn with_location(

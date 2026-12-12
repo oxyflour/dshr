@@ -345,3 +345,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 共享服务订阅与账号授权回调
 
 [M1-RT-03 回归](m1.md#m1-rt-03-共享服务订阅与账号授权回调)。Windows Job 中 installed_account_flow_without_host 测试程序 43972、conhost 40660，读取设置触发 DeepSeek Harness.exe 27548 以 Node 执行 dshr-node-executor.mjs。全部退出，无官方 Host、监督进程或 React Worker。临时目录和本机模拟平台验证错误 state 拒绝、取消再登录、授权码交换、状态通知不含令牌、退出及回调关闭。共享服务专项另测单次与流式调用不能互换，取消订阅不影响后续请求，PID 43512 已回收。未使用真实账号，未覆盖浏览器交互。账号 Client 尚未接入进程内面板，普通设置按钮和会话侧栏仍会启动旧 Host。
+
+### 2026-12-13 普通设置入口移出旧宿主
+
+[M1-RT-03 回归](m1.md#m1-rt-03-普通设置入口移出旧宿主)。Windows Job 跟踪 installed_settings_window_without_host 测试程序 43108、conhost 41936。两次进入普通设置触发 DeepSeek Harness.exe 43480、26208 先后执行 dshr-node-executor.mjs，全部退出。未见监督进程、官方 Host 或独立 React Worker。账号回归使用本地模拟授权，未登录真实账号。外观、快捷键等通用设置贡献尚未全部覆盖。会话侧栏仍经 show_session_panel、ensure_session_host、SidebarHost::start 到 compat/host.mjs 显式 fork 官方服务，须解除会话绑定并验证恢复和回退。

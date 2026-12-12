@@ -50,6 +50,87 @@ pub enum AccountRequest {
 }
 
 impl DesktopSettings {
+    /// A completed sign-in can supply a default for new sessions only when
+    /// no configured provider already has a key. Never return a key to React.
+    pub async fn account_default(&self, exe: &Path) -> io::Result<Option<crate::SessionModel>> {
+        let account = self.account(exe).await?;
+        let state = account.remote.call(SERVICE, "getState", vec![]).await?;
+        if state["value"]["status"] != "credential-stored"
+            || state["value"]["attempt"]["phase"] != "succeeded"
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let remote = DesktopRemote::open(
+            crate::plugin_runtime(),
+            exe,
+            &self.inputs.home,
+            &["llm", "credentialsController"],
+            vec![],
+        )
+        .await?;
+        let directory = remote
+            .call("llm", "listConfigurableProviders", vec![])
+            .await?;
+        let mut refs = std::collections::BTreeSet::new();
+        for row in directory["value"]
+            .as_array()
+            .ok_or(io::ErrorKind::InvalidData)?
+        {
+            if row["provider"] == "deepseek-account" {
+                continue;
+            }
+            let Some(section) = self
+                .namespaces()
+                .iter()
+                .find(|s| s["ns"] == row["settingsNs"])
+            else {
+                continue;
+            };
+            let mut value = &section["value"];
+            for key in row["settingsPath"]
+                .as_array()
+                .ok_or(io::ErrorKind::InvalidData)?
+            {
+                value = &value[key.as_str().ok_or(io::ErrorKind::InvalidData)?];
+            }
+            if let Some(key) = value["apiKeyEnv"].as_str().filter(|key| !key.is_empty()) {
+                refs.insert(key);
+            }
+        }
+        for batch in refs.into_iter().collect::<Vec<_>>().chunks(64) {
+            let info = remote
+                .call("credentialsController", "describe", vec![json!(batch)])
+                .await?;
+            for key in batch {
+                if info["value"][*key]["configured"]
+                    .as_bool()
+                    .ok_or(io::ErrorKind::InvalidData)?
+                {
+                    remote.close().await?;
+                    return Ok(None);
+                }
+            }
+        }
+        remote.close().await?;
+        let profile = self.inputs.home.join("official-desktop");
+        let groups = crate::compat_model::DesktopCompatModels::load(&profile)?
+            .catalog(exe, &profile)
+            .await?;
+        self.inputs.check()?;
+        let model = groups
+            .into_iter()
+            .find(|group| group.id == "deepseek-account")
+            .and_then(|group| group.models.into_iter().next())
+            .ok_or(io::ErrorKind::NotFound)?;
+        crate::SessionModel {
+            provider: "deepseek-account".into(),
+            model: model.id,
+            reasoning_effort: model.reasoning.and_then(|r| r.default_effort),
+        }
+        .checked()
+        .map(Some)
+    }
+
     pub async fn account(&self, exe: &Path) -> io::Result<Arc<DesktopAccount>> {
         self.inputs.check()?;
         if !self.enabled.contains(&CLIENT) || self.namespaces.is_empty() {

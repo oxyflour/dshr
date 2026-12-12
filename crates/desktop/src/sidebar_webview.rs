@@ -44,12 +44,9 @@ pub(crate) enum SidebarChrome {
 enum PageEvent {
     Ready,
     Chrome(SidebarChrome),
-    SettingsReady(u64),
-    SettingsClosed(u64),
     Draft(DraftUpdate),
 }
 
-pub(crate) struct SettingsClosed;
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -82,8 +79,6 @@ pub(crate) struct SidebarWebView {
     visible: bool,
     occluded: bool,
     page: Option<PluginsPage>,
-    settings_revision: u64,
-    settings_ready: bool,
     closing: bool,
     selection: Option<PendingSelection>,
     resources: Vec<SidebarRequest>,
@@ -92,7 +87,6 @@ pub(crate) struct SidebarWebView {
 
 impl EventEmitter<SidebarChrome> for SidebarWebView {}
 impl EventEmitter<UiPreferences> for SidebarWebView {}
-impl EventEmitter<SettingsClosed> for SidebarWebView {}
 
 impl SidebarWebView {
     pub(super) fn probe(url: Url, profile: PathBuf) -> Self {
@@ -135,35 +129,6 @@ impl SidebarWebView {
 
     pub(crate) fn connection(&self) -> Option<crate::sidebar_host::SharedHost> {
         self.host.as_ref().map(|host| host.shared.clone())
-    }
-
-    pub(crate) fn open_settings(&mut self, cx: &mut Context<Self>) {
-        if self.closing {
-            return;
-        }
-        self.page = Some(PluginsPage::Settings);
-        self.visible = true;
-        self.error = None;
-        self.settings_revision += 1;
-        self.settings_ready = false;
-        let revision = self.settings_revision;
-        let timer = cx.background_executor().timer(Duration::from_secs(30));
-        cx.spawn(async move |view, cx| {
-            timer.await;
-            let _ = view.update(cx, |this, cx| {
-                if this.is_current_settings(revision)
-                    && !this.settings_ready
-                    && this.error.is_none()
-                {
-                    this.error = Some("设置加载超时，请关闭后重新打开。".into());
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-        self.update_browser_visibility();
-        self.flush();
-        cx.notify();
     }
 
     pub(crate) fn open(
@@ -279,21 +244,10 @@ impl SidebarWebView {
         let visible = self.visible
             && !self.occluded
             && !self.closing
-            && self.error.is_none()
-            && !self.settings_loading();
+            && self.error.is_none();
         if let Some(browser) = &mut self.browser {
             browser.set_visible(visible);
         }
-    }
-
-    fn settings_loading(&self) -> bool {
-        self.page == Some(PluginsPage::Settings) && !self.settings_ready
-    }
-
-    fn is_current_settings(&self, revision: u64) -> bool {
-        self.visible
-            && self.page == Some(PluginsPage::Settings)
-            && self.settings_revision == revision
     }
 
     pub(crate) fn detach_session(&mut self) {
@@ -309,9 +263,7 @@ impl SidebarWebView {
         if !self.loaded || !self.visible {
             return;
         }
-        let request = if self.page == Some(PluginsPage::Settings) {
-            json!({ "page": "settings", "settingsRevision": self.settings_revision })
-        } else {
+        let request = {
             let Some(selected) = self
                 .selection
                 .as_mut()
@@ -389,19 +341,9 @@ impl SidebarWebView {
                             |app| {
                                 let origin = kurogane::Origin::from_url(url.as_str());
                                 let ready = send.clone();
-                                let settings_ready = send.clone();
-                                let settings_closed = send.clone();
                                 let drafts = send.clone();
                                 app.command("dshr.sidebar.ready", move |(): (), _| {
                                     let _ = ready.try_send(PageEvent::Ready);
-                                    Ok(())
-                                })
-                                .command("dshr.sidebar.settings-ready", move |revision: u64, _| {
-                                    let _ = settings_ready.try_send(PageEvent::SettingsReady(revision));
-                                    Ok(())
-                                })
-                                .command("dshr.sidebar.settings-closed", move |revision: u64, _| {
-                                    let _ = settings_closed.try_send(PageEvent::SettingsClosed(revision));
                                     Ok(())
                                 })
                                 .command("dshr.sidebar.chrome", move |mode: String, _| {
@@ -421,8 +363,6 @@ impl SidebarWebView {
                                     Ok(())
                                 })
                                 .permit("dshr.sidebar.ready", [origin.clone()])
-                                .permit("dshr.sidebar.settings-ready", [origin.clone()])
-                                .permit("dshr.sidebar.settings-closed", [origin.clone()])
                                 .permit("dshr.sidebar.question-draft", [origin.clone()])
                                 .permit("dshr.sidebar.chrome", [origin])
                             },
@@ -463,18 +403,6 @@ impl SidebarWebView {
                                 cx.notify();
                             }
                             PageEvent::Chrome(chrome) => cx.emit(chrome),
-                            PageEvent::SettingsReady(revision) => {
-                                if this.is_current_settings(revision) && this.error.is_none() {
-                                    this.settings_ready = true;
-                                    this.update_browser_visibility();
-                                    cx.notify();
-                                }
-                            }
-                            PageEvent::SettingsClosed(revision) => {
-                                if this.is_current_settings(revision) {
-                                    cx.emit(SettingsClosed);
-                                }
-                            }
                             PageEvent::Draft(update) => {
                                 if let Some(home) = &this.data_home
                                     && this.selection.as_ref().is_some_and(|selected| selected.session_id == update.session_id)
@@ -545,17 +473,13 @@ impl Render for SidebarWebView {
                 .inset_0(),
             )
             .when(
-                !self.loaded || self.settings_loading() || self.error.is_some(),
+                !self.loaded || self.error.is_some(),
                 |surface| {
                     surface
                         .p_3()
                         .text_sm()
                         .child(self.error.clone().unwrap_or_else(|| {
-                            if self.page == Some(PluginsPage::Settings) {
-                                "正在打开设置…".into()
-                            } else {
-                                "正在打开官方插件…".into()
-                            }
+                            "正在打开官方插件…".into()
                         }))
                 },
             )

@@ -594,8 +594,9 @@ test('D-07 plugin navigation cannot start or borrow the residual CEF host', asyn
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const routes = await read('../src/session_plugins.rs');
   const menu = routes.slice(routes.indexOf('fn open_plugins('), routes.indexOf('fn show_session_panel('));
-  assert.match(menu, /PluginsPage::Schedules \| PluginsPage::Manager\) \{\s*self\.open_main_panel\(page, None, cx\);\s*return;/);
-  assert.match(menu, /page == PluginsPage::Settings && self\.ensure_desktop_host\(cx\)/);
+  assert.match(menu, /self\.open_main_panel\(page, None, cx\);/);
+  assert.doesNotMatch(menu, /ensure_desktop_host|\.open_settings\(/);
+  assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /PluginsPage::Settings|settings-ready|settings-closed/);
   assert.doesNotMatch(menu, /self\.desktop_host\b|\.open_page\(/);
   assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /fn open_page\(|PluginsPage::Manager/);
   assert.doesNotMatch(await read('sidebar-client.js'), /pluginNavigation|data-dshr-plugin-manager/);

@@ -908,8 +908,14 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                         update(cx, |this, cx| this.open_plugins(PluginsPage::Settings, cx));
                     }
                     while !cx.update(|app| {
-                        let sidebar = desktop.read(app).embedded_sidebar.read(app);
-                        sidebar.connected() && (!session || sidebar.activated())
+                        let view = desktop.read(app);
+                        let sidebar = view.embedded_sidebar.read(app);
+                        if session {
+                            sidebar.connected() && sidebar.activated()
+                        } else {
+                            assert!(sidebar.connection().is_none());
+                            view.settings_generation().is_some()
+                        }
                     }).unwrap() {
                         if std::time::Instant::now() >= deadline {
                             return Err(io::Error::other("sidebar did not become ready"));
@@ -946,7 +952,8 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                         });
                     } else {
                         update(cx, |this, cx| {
-                            assert!(this.embedded_sidebar.read(cx).connection().is_some());
+                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            assert!(this.settings_generation().is_some());
                             this.open_plugins(PluginsPage::Manager, cx);
                             assert!(this.manager_panel_open());
                             assert!(this.embedded_sidebar.read(cx).connection().is_none());
@@ -1052,10 +1059,13 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     let patch = manifest.with_file_name("cordis.patch.yml");
                     for expected in [true, false] {
                         window.update(cx, |this, _, cx| {
-                            this.open_main_panel(PluginsPage::Settings, None, cx);
+                            this.open_hosted_desktop_settings(cx);
+                            assert!(this.settings_generation().is_some());
+                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
                         }).unwrap();
                         wait_for_main_window(window, cx, "settings form ready", |this, _| {
-                            control(this, "显示代码工作视图").is_some_and(|(_, value)| value == expected)
+                            control(this, "登录 DeepSeek").is_some()
+                                && control(this, "显示代码工作视图").is_some_and(|(_, value)| value == expected)
                         }).await?;
                         if expected {
                             window.update(cx, |this, _, cx| {
@@ -1298,10 +1308,11 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                 let original = window.update(cx, |this, _, cx| {
                     let original = this.schedule_service(cx).expect("Core scheduler");
                     if sidebar {
-                        // Hold a turn open while the global surface is dismissed before CEF layout.
+                        // Keep a turn active across global panel changes.
                         this.turn_completion = Some(active);
                         this.open_plugins(PluginsPage::Settings, cx);
-                        assert!(this.embedded_sidebar.read(cx).connection().is_some());
+                        assert!(this.settings_generation().is_some());
+                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
                         this.open_plugins(PluginsPage::Manager, cx);
                         assert!(this.manager_panel_open());
                     }
@@ -1309,19 +1320,11 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     original
                 }).unwrap();
                 if sidebar {
-                    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(25);
-                    let stopped = window.update(cx, |this, _, cx| {
+                    window.update(cx, |this, _, cx| {
                         assert!(this.turn_completion.is_some());
                         assert!(this.embedded_sidebar.read(cx).connection().is_none());
-                        this.closing_hosts.clone()
+                        assert!(this.closing_hosts.is_empty());
                     }).unwrap();
-                    assert!(!stopped.is_empty());
-                    while !stopped.iter().all(async_channel::Receiver::is_closed) {
-                        if std::time::Instant::now() >= deadline {
-                            return Err(io::Error::other("settings Host retained by an unrelated turn"));
-                        }
-                        cx.background_executor().timer(std::time::Duration::from_millis(30)).await;
-                    }
                 }
                 let button = |this: &Conversation, label: &str| seat(this, PAGE)?.find(|node|
                     node.handles("click") && (node.label.as_deref() == Some(label)

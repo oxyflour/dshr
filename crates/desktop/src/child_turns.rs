@@ -562,6 +562,10 @@ impl ChildTurns {
         Ok(())
     }
 
+    pub(super) fn has_running_children(&self) -> bool {
+        !self.lock().children.is_empty()
+    }
+
     pub(super) fn running_count<'a>(
         &self,
         workspace: &Path,

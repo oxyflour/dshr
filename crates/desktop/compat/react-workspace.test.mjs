@@ -1546,6 +1546,52 @@ test('locked settings form loads and edits through the active Core snapshot', { 
   await close();
 });
 
+test('locked account Client follows the settings lifetime', { timeout: 15000 }, async t => {
+  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
+  const action = op => next(frame => frame.kind === 'action' && frame.input?.operation === op);
+  const button = (frame, label) => find(frame, row => row.tag === 'button' &&
+    (row.label === label || nodes(row).some(n => n.text === label)));
+  send({ kind: 'show', snapshot: show(47) });
+  reply(await next(frame => frame.method === 'describe'), { ok: true,
+    enabled: ['@deepseek-ai/dsh-client-ui-settings-account'], value: { writable: true, namespaces: [] } });
+  const snapshot = (request, attempt, status = 'signed-out') => reply(request, { ok: true,
+    value: { type: 'snapshot', state: { status, attempt, links: { usageUrl: 'https://example.test/usage', topUpUrl: 'https://example.test/top_up' } } } });
+  snapshot(await action('watch'), null);
+  const watch = await action('watch');
+  event(button(await next(frame => button(frame, '登录 DeepSeek')), '登录 DeepSeek'), 'click');
+  const start = await action('startSignIn');
+  assert.equal(start.input.client.locale, 'zh');
+  const attempt = { id: 'one', phase: 'waiting-browser' };
+  reply(start, { ok: true, value: { attempt } });
+  snapshot(watch, attempt);
+  const waiting = await action('watch');
+  event(button(await next(frame => button(frame, '取消登录')), '取消登录'), 'click');
+  const cancel = await action('cancelSignIn');
+  assert.equal(cancel.input.id, 'one');
+  reply(cancel, { ok: true });
+  snapshot(waiting, null, 'credential-stored');
+  const pending = new Set(['getProfile', 'getBalance', 'watch']);
+  let subscription;
+  while (pending.size) {
+    const req = await next(frame => pending.has(frame.input?.operation));
+    pending.delete(req.input.operation);
+    if (req.input.operation === 'watch') subscription = req;
+    else reply(req, { ok: true, value: null });
+  }
+  const account = await next(frame => button(frame, '通用设置') && button(frame, '账号与余额'));
+  event(button(account, '通用设置'), 'click');
+  const signedIn = await next(frame => button(frame, '退出登录'));
+  event(button(signedIn, '退出登录'), 'click');
+  reply(await next(frame => frame.method === 'accountTasks'), { ok: true, value: true });
+  const confirming = await next(frame => button(frame, '确认退出'));
+  event(button(confirming, '确认退出'), 'click');
+  reply(await action('signOut'), { ok: true });
+  send({ kind: 'update', snapshot: show(null) });
+  await next(frame => frame.kind === 'cancelPanelRequest' && frame.request === subscription.request);
+  await close();
+});
+
 test('locked settings contributions follow the profile and release the inventory tab', { timeout: 15000 }, async t => {
   const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
   const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });

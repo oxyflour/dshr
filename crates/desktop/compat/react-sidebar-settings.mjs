@@ -7,6 +7,7 @@ export const sidebarSettingsSeat = 'sidebar.settings';
 const noop = () => {};
 const empty = [];
 const contributions = {
+  'settings-account': 'ba2a2d682590f51053bbc8c26a169f1e1805cf4d5b824201b83e2df489467920',
   'settings-models': '990317f75a4b8ce3d6b78d137b4f62718c63b9e539a48085355741b02ca60e63',
   'settings-session-log': 'b51aa371df474b44420ee186c3221a01d05e1010b5e1c801cf30ce9971960270',
   'settings-plugins': 'bcd748d0533a158bdc13d22601f82d6688d6272d83e009584a9e5d72c5d0cc95',
@@ -49,6 +50,41 @@ export function registerSidebarSettings(host, locale) {
         JSON.stringify([key, rows.length, rows[0].key, rows.at(-1).key]));
     }
     return jsx(tag, props, key);
+  }
+
+  // The account Client owns its snapshot, commands and conditional account section.
+  // The window supplies the launcher's controls alongside the other general items.
+  function AccountActions({ useAccount, start, cancel, signOut, hasRunningAccountTasks }) {
+    const account = useAccount(value => value);
+    const [confirm, setConfirm] = React.useState(false);
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const attempt = account.view?.attempt;
+    const signedIn = account.view?.status === 'credential-stored';
+    const pending = ['initializing', 'waiting-browser', 'exchanging', 'committing'].includes(attempt?.phase);
+    const run = action => async () => {
+      setError('');
+      setBusy(true);
+      try { await action(); } catch { setError('账号操作失败，请重试。'); }
+      finally { setBusy(false); }
+    };
+    const button = (label, action) => jsx(host.primitives.Button, {
+      'aria-label': label, disabled: busy, onClick: run(action), children: label,
+    }, label);
+    const leave = async () => {
+      if (!confirm && await hasRunningAccountTasks()) { setConfirm(true); return; }
+      await signOut();
+      setConfirm(false);
+    };
+    const status = error || (account.failed ? '无法读取账号状态' : !account.view ? '正在读取账号…'
+      : signedIn ? confirm ? '仍有任务正在运行，退出可能中断任务。' : 'DeepSeek 账号已登录'
+      : pending ? '请在浏览器中完成登录' : account.loginFailed || ['expired', 'failed'].includes(attempt?.phase)
+        ? '登录未完成，请重试。' : 'DeepSeek 账号');
+    return jsx('div', { style: { fullWidth: true, flexDirection: 'row', alignItems: 'center', gap: 10, padding: [12, 0] },
+      children: [jsx('span', { style: { flexGrow: true }, children: status }),
+        signedIn && confirm && button('取消', () => setConfirm(false)),
+        !account.view ? null : signedIn ? button(confirm ? '确认退出' : '退出登录', leave)
+          : pending ? button('取消登录', () => cancel(attempt.id)) : button('登录 DeepSeek', start)] });
   }
 
   function SettingsTrigger({ original }) {
@@ -127,11 +163,11 @@ export function registerSidebarSettings(host, locale) {
     const instance = React.useMemo(() => {
       const active = () => view.state.getSnapshot().settingsGeneration === generation;
       const lifetime = new AbortController();
-      const request = async (method, input = {}) => {
+      const request = async (method, input = {}, signal = lifetime.signal) => {
         const unavailable = { ok: false, error: { code: 'unavailable', message: '设置页面已关闭。' } };
         if (!active() || lifetime.signal.aborted) return unavailable;
         const result = await host.requestAction(view, 'panelRequest', { generation, service: 'settings', method, input },
-          { signal: lifetime.signal, cancelKind: 'cancelPanelRequest' });
+          { signal, cancelKind: 'cancelPanelRequest' });
         return active() && !lifetime.signal.aborted && result ? result : unavailable;
       };
       const remote = { $host: { isLoopback: false }, settings: {
@@ -158,11 +194,32 @@ export function registerSidebarSettings(host, locale) {
                 unset: ref => changeKey('unset', ref),
               },
             };
+            if (enabled.includes('@deepseek-ai/dsh-client-ui-settings-account')) {
+              const call = (operation, fields = {}) => request('account', { operation, ...fields });
+              const clientCall = operation => ({ locale, timezoneOffsetSeconds }) =>
+                call(operation, { client: { locale, timezoneOffsetSeconds } });
+              endpoints.account = {
+                getProfile: clientCall('getProfile'), getBalance: clientCall('getBalance'),
+                startSignIn: clientCall('startSignIn'), signOut: clientCall('signOut'),
+                cancelSignIn: id => call('cancelSignIn', { id }),
+                hasRunningAccountTasks: () => request('accountTasks'),
+                async *watch(signal) {
+                  while (!signal.aborted) {
+                    const result = await request('account', { operation: 'watch' }, signal);
+                    if (signal.aborted) return;
+                    if (!result.ok) throw Error('Account subscription ended');
+                    yield result.value;
+                  }
+                },
+              };
+              endpoints.session.initializeDefaultModel = () => request('initializeDefaultModel');
+            }
             if (enabled.includes('@deepseek-ai/dsh-host-plugin-inventory')) {
               endpoints.pluginInventory = { list: () => request('pluginInventory') };
             }
             await mount(enabled, { slots, locale: context.locale, configForms: context.configForms,
-              settingsSchema: context.settingsSchema, remote: endpoints });
+              settingsSchema: context.settingsSchema, remote: endpoints,
+              theme: { getTheme: () => theme }, access: endpoints.account ? ['account/watch'] : [] });
           }
           return result;
         },
@@ -172,7 +229,8 @@ export function registerSidebarSettings(host, locale) {
           return result;
         },
       } };
-      const slots = createSlots([sidebarSettingsSeat, 'settings.section', 'settings.header',
+      const theme = { active: { colorScheme: view.state.getSnapshot().dark ? 'dark' : 'light' } };
+      const slots = createSlots([sidebarSettingsSeat, 'settings.section', 'settings.header', 'settings.launcher',
         'settings.close', 'settings.general.item', 'settings.plugins.tab',
         'settings.models.provider-card', 'settings.models.footer']);
       const context = createClientContext({ slots, connection, remote, shortcuts: { catalog, register: () => noop },
@@ -180,8 +238,28 @@ export function registerSidebarSettings(host, locale) {
         remoteAccess: { whenAccess: (action, run) => action === 'settings/describe' ? run() : noop },
       });
       remote.$on = context.on;
+      remote.$stream = ({ open, ended, carrierFailed }) => {
+        const controller = new AbortController();
+        const signal = AbortSignal.any([controller.signal, lifetime.signal]);
+        return {
+          dispose() { controller.abort(); },
+          async *[Symbol.asyncIterator]() {
+            let accepted = false;
+            try {
+              for await (const value of open(signal)) {
+                if (signal.aborted) return;
+                yield { value, generation, accept() { accepted = true; } };
+              }
+              if (!signal.aborted) throw ended(accepted);
+            } catch (error) {
+              if (!signal.aborted) carrierFailed(error);
+            }
+          },
+        };
+      };
       const mount = createClientGroup(context, contributions, packages => host.load(packages, {
-        globals: { structuredClone },
+        globals: { structuredClone, ...(packages['settings-account'] && { dshDesktop: {} }) },
+        windowGlobals: { location: { origin: host.document.baseURI } },
         services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderContribution, jsxs: renderContribution } },
       }));
       installConfigForms(host, context);
@@ -205,9 +283,12 @@ export function registerSidebarSettings(host, locale) {
       }
       function Slot({ name, props, options }) {
         React.useSyncExternalStore(listener => slots.subscribe(name, listener), () => slots.getVersion(name));
-        if (name === 'settings.general.item' || name === 'settings.models.footer') return slots.entriesOfSlot(name)
-          .sort((a, b) => a.descriptor.order - b.descriptor.order)
-          .map(row => jsx(SlotEntry, { row, props }, row.descriptor.id));
+        if (name === 'settings.general.item' || name === 'settings.models.footer') {
+          const rows = slots.entriesOfSlot(name).sort((a, b) => a.descriptor.order - b.descriptor.order);
+          const launcher = name === 'settings.general.item' && slots.get('settings.launcher');
+          if (launcher) rows.unshift({ descriptor: { ...launcher.descriptor, id: 'account-actions' }, component: AccountActions });
+          return rows.map(row => jsx(SlotEntry, { row, props }, row.descriptor.id));
+        }
         const row = slots.get(name, options?.entryKey ?? options?.only);
         return row ? jsx(SlotEntry, { row, props }, row.descriptor.id) : options?.fallback ?? null;
       }

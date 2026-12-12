@@ -19,9 +19,7 @@ window.__ModuleLoader__.load({
           const style = document.createElement('style');
           style.textContent = `
             html, body { overflow: hidden; }
-            html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]),
-            html[data-dshr-surface="settings"] #root:not([inert]),
-            html[data-dshr-surface="settings"] body:has([data-shortcut-modal="settings"]) #root { visibility: hidden; }
+            html[data-dshr-surface]:not([data-dshr-surface="session"]) #root:not([inert]) { visibility: hidden; }
             /* DSH-ADAPT[embedded-shell] 共享宿主已有原生左栏。锁定版 AppFrame 依次渲染左栏、中心列、右栏。
                移除整个左栏及抽屉遮罩，避免后代的 visibility:visible 在悬浮或窄屏时恢复原版导航。 */
             html[data-dshr-surface] #root div:has(> [data-shell-bottom]) > :is(
@@ -101,7 +99,7 @@ window.__ModuleLoader__.load({
           };
           const select = () => {
             const request = globalThis.__DSHR_SIDEBAR_REQUEST__;
-            if (['settings', 'hidden'].includes(request?.page)) {
+            if (request?.page === 'hidden') {
               selected = undefined;
               requested = undefined;
               return;

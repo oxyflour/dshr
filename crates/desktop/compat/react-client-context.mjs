@@ -106,6 +106,17 @@ export function createClientContext(services, view) {
       }
     },
   };
+  if (services.access) ctx.remoteAccess = {
+    whenAccess(action, run) {
+      if (!services.access.includes(action)) return () => {};
+      return effect(() => {
+        const result = run();
+        if (typeof result?.next !== 'function') return result;
+        const disposers = Array.from(result).filter(value => typeof value === 'function').reverse();
+        return () => { for (const dispose of disposers) dispose(); };
+      });
+    },
+  };
   if (services.slots?.scope) ctx.slots = services.slots.scope(effect);
   view?.disposers.push(dispose);
   return ctx;

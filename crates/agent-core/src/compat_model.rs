@@ -41,6 +41,8 @@ pub struct DesktopModelOption {
 
 #[derive(Deserialize, serde::Serialize)]
 pub struct DesktopModelReasoning {
+    #[serde(default, rename="defaultEffort", skip_serializing_if="Option::is_none")]
+    pub default_effort: Option<String>,
     pub efforts: Vec<DesktopModelEffort>,
 }
 

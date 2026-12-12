@@ -158,16 +158,7 @@ impl Conversation {
         if !self.can_change_selection() {
             return;
         }
-        if matches!(page, PluginsPage::Schedules | PluginsPage::Manager) {
-            self.open_main_panel(page, None, cx);
-            return;
-        }
-        if page == PluginsPage::Settings && self.ensure_desktop_host(cx) {
-            self.embedded_plugin_page = Some(page);
-            self.embedded_sidebar
-                .update(cx, |view, cx| view.open_settings(cx));
-            cx.notify();
-        }
+        self.open_main_panel(page, None, cx);
     }
 
     pub(super) fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
@@ -260,12 +251,11 @@ impl Conversation {
         self.dismiss_plugin_panel(cx);
     }
 
-    // A settings page must not pin an invisible Host for later
-    // turns. Session windows may own terminals even while their tab is hidden.
+    // Session windows may own terminals even while their tab is hidden.
     pub(super) fn release_idle_sidebar(&mut self, cx: &mut Context<Self>) {
         if self.closing || self.embedded_sidebar.read(cx).connection().is_none() || self.plugins.is_some()
             || self.embedded_sidebar_tab.is_some()
-            || self.embedded_plugin_page.is_some_and(|page| !matches!(page, PluginsPage::Schedules | PluginsPage::Manager))
+            || self.embedded_plugin_page.is_some_and(|page| page.has_session())
         {
             return;
         }
@@ -385,18 +375,13 @@ impl Conversation {
             return None;
         }
         let overlay = div().id("desktop-settings-overlay");
-        let content = if self.settings_generation().is_some() {
-            div().size_full().flex().items_center().justify_center()
+        let content = div().size_full().flex().items_center().justify_center()
                 .bg(gpui::rgba(0x00000055)).p_4()
                 .child(div().id("core-settings-panel").occlude().size_full()
                     .max_w(px(880.)).max_h(px(640.)).rounded_xl().overflow_hidden()
                     .bg(cx.theme().colors.background)
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .children(self.react_settings_panel(cx)))
-                .into_any_element()
-        } else {
-            self.embedded_sidebar.clone().into_any_element()
-        };
+                    .children(self.react_settings_panel(cx)));
         Some(
             rok_ui::components::interaction::trap_focus(overlay, &self.settings_focus)
                 .track_focus(&self.settings_focus)

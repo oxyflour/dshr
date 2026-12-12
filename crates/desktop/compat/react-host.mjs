@@ -854,7 +854,14 @@ export function createReactHost(archivePath, output) {
       } },
       '@deepseek-ai/cordis': {},
       '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel },
-      '@deepseek-ai/dsh-client-store': { createSnapshotStore, defineStore: definition => ({ ...definition, create: () => bindStore(definition) }),
+      '@deepseek-ai/dsh-client-store': { createSnapshotStore,
+        shallowEqual(a, b) {
+          if (Object.is(a, b)) return true;
+          if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+          const keys = Object.keys(a);
+          return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && Object.is(a[k], b[k]));
+        },
+        defineStore: definition => ({ ...definition, create: () => bindStore(definition) }),
         notifySubscribers(listeners, label) {
           for (const listener of [...listeners]) {
             try { listener(); } catch (error) { console.error(label, error); }
