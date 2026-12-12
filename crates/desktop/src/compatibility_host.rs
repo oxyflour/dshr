@@ -61,7 +61,6 @@ struct HostEvents {
     children: ChildTurns,
     preset_catalog: Sender<()>,
     mcp: async_channel::Receiver<McpCommand>,
-    mcp_channel: McpChannel,
 }
 
 #[derive(Clone)]
@@ -452,9 +451,12 @@ impl Host {
         page: PluginsPage,
         children: ChildTurns,
     ) -> io::Result<(Self, Receiver<HostEvent>)> {
-        Self::spawn(children, move |shutdown, events| {
+        let owners = children.mcp.clone();
+        let (host, updates) = Self::spawn(children, move |shutdown, events| {
             run(&home, session.as_ref(), page, shutdown, events)
-        })
+        })?;
+        owners.publish(Some(host.mcp_channel()));
+        Ok((host, updates))
     }
 
     pub(super) fn attach(
@@ -539,7 +541,6 @@ impl Host {
             shutdown: cancellation.clone(),
             schedule: false,
         };
-        let mcp_channel = mcp.clone();
         let session_detached = Cancellation::default();
         let host_session_detached = session_detached.clone();
         thread::Builder::new()
@@ -553,7 +554,6 @@ impl Host {
                     children,
                     preset_catalog: preset_catalog_events,
                     mcp: mcp_commands,
-                    mcp_channel,
                 };
                 let result = start(&shutdown, &events);
                 shutdown.cancel();
@@ -1991,7 +1991,6 @@ fn serve(
                             submitted,
                             placement,
                             reply,
-                            events.mcp_channel.clone(),
                         );
                         true
                     }) {
@@ -4481,7 +4480,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         assert!(resolved.services.manager && resolved.services.schedule.is_some());
         let (send, requests) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
-        let manager = crate::mcp::turn(home, resolved.services, None, Some(source), Some("standard"), &workspace, id, &cancel)?;
+        let manager = crate::mcp::turn(home, resolved.services, &Default::default(), Some(source), Some("standard"), &workspace, id, &cancel)?;
         drop(resolved.lease);
         assert!(manager.is_some());
         assert!(requests.is_empty());

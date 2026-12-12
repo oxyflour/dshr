@@ -1,5 +1,7 @@
 use std::io;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
+use tokio::sync::{OwnedRwLockReadGuard, RwLock};
 use std::time::{Duration, Instant};
 
 use dshr_agent_core::{Cancellation, DesktopMcp, ToolDefinition};
@@ -8,6 +10,73 @@ use serde_json::{Value, json};
 
 use crate::compatibility_host::{McpChannel, desktop_installation};
 use crate::delegation_preferences::{Revision, ScheduleSchema, TurnServices};
+
+/// The residual settings surface still starts a server fleet. Keep it exclusive
+/// with Core leases until the subprocess has actually exited, including on reopen.
+#[derive(Clone, Default)]
+pub(super) struct Owners {
+    fleet: Arc<RwLock<()>>,
+    current: Arc<Mutex<Option<McpChannel>>>,
+}
+
+enum Owner {
+    Core(OwnedRwLockReadGuard<()>),
+    Attached(McpChannel),
+}
+
+impl Owners {
+    pub(super) fn publish(&self, channel: Option<McpChannel>) {
+        *self.current.lock().expect("MCP owner") = channel;
+    }
+
+    pub(super) fn enter_sidebar(&self, stop: &Cancellation) -> io::Result<tokio::sync::OwnedRwLockWriteGuard<()>> {
+        loop {
+            stop.check()?;
+            if let Ok(exclusive) = self.fleet.clone().try_write_owned() {
+                return Ok(exclusive);
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn acquire(&self, signal: &Cancellation) -> io::Result<Owner> {
+        loop {
+            signal.check()?;
+            {
+                let current = self.current.lock().expect("MCP owner");
+                if let Some(channel) = current.as_ref() {
+                    if channel.is_closed() {
+                        return Err(io::ErrorKind::BrokenPipe.into());
+                    }
+                    return Ok(Owner::Attached(channel.clone()));
+                }
+                if let Ok(lease) = self.fleet.clone().try_read_owned() {
+                    return Ok(Owner::Core(lease));
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[test]
+fn fleet_handover_waits_for_last_user_and_supports_cancellation() -> io::Result<()> {
+    let owners = Owners::default();
+    let live = Cancellation::default();
+    let first = owners.acquire(&live)?;
+    let second = owners.acquire(&live)?;
+    assert!(matches!((&first, &second), (Owner::Core(_), Owner::Core(_))));
+    drop(first);
+    let timeout = || Cancellation::with_timeout(Duration::from_millis(10));
+    assert!(owners.enter_sidebar(&timeout()?).is_err());
+    drop(second);
+    let sidebar = owners.enter_sidebar(&live)?;
+    assert!(owners.acquire(&timeout()?).is_err());
+    assert!(owners.enter_sidebar(&timeout()?).is_err());
+    drop(sidebar);
+    assert!(matches!(owners.acquire(&live)?, Owner::Core(_)));
+    Ok(())
+}
 
 struct Request {
     args: Value,
@@ -41,7 +110,7 @@ impl Manager {
 }
 
 impl Backend {
-    fn open(home: &Path, root: &str) -> io::Result<Self> {
+    fn open(home: &Path, root: &str, lease: OwnedRwLockReadGuard<()>) -> io::Result<Self> {
         let (sender, mut requests) = tokio::sync::mpsc::unbounded_channel::<Request>();
         let executable = desktop_installation()?;
         let home = home.to_owned();
@@ -52,6 +121,7 @@ impl Backend {
         std::thread::Builder::new()
             .name("dshr-mcp".into())
             .spawn(move || runtime.block_on(async move {
+                let _lease = lease;
                 let Some(first) = requests.recv().await else { return };
                 let open = dshr_plugin_host::DesktopMcp::open(dshr_agent_core::plugin_runtime(), &executable, &home, &root);
                 let worker = tokio::select! {
@@ -198,7 +268,12 @@ pub(super) fn desktop_mcp(
 ) -> io::Result<Option<DesktopMcp>> {
     let channel = match host.filter(|channel| !channel.is_closed()) {
         Some(host) => Backend::Shared(host),
-        None if crate::delegation_preferences::mcp_available(home)? => Backend::open(home, id)?,
+        None if crate::delegation_preferences::mcp_available(home)? => {
+            let Owner::Core(lease) = Owners::default().acquire(cancellation)? else {
+                unreachable!()
+            };
+            Backend::open(home, id, lease)?
+        }
         None => return Ok(None),
     };
     bind(channel, None, preset, workspace, id, cancellation)
@@ -207,7 +282,7 @@ pub(super) fn desktop_mcp(
 pub(super) fn turn(
     home: &Path,
     services: TurnServices,
-    attached: Option<McpChannel>,
+    owners: &Owners,
     source: Option<crate::stock_turn::ToolSource>,
     preset: Option<&str>,
     workspace: &Path,
@@ -216,9 +291,9 @@ pub(super) fn turn(
 ) -> io::Result<Option<DesktopMcp>> {
     services.revision.check()?;
     let backend = if services.manager {
-        Some(match attached {
-            Some(channel) => Backend::Shared(channel),
-            None => Backend::open(home, id)?,
+        Some(match owners.acquire(cancellation)? {
+            Owner::Core(lease) => Backend::open(home, id, lease)?,
+            Owner::Attached(channel) => Backend::Shared(channel),
         })
     } else {
         None

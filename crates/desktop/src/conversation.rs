@@ -753,7 +753,7 @@ pub struct Conversation {
     loading: bool,
     status: Option<String>,
     _composer_changed: Subscription,
-    _embedded_sidebar_subscriptions: [Subscription; 2],
+    _embedded_sidebar_subscriptions: [Subscription; 3],
     _release: Subscription,
 }
 
@@ -813,6 +813,28 @@ impl Conversation {
         conversation
     }
 
+    fn new_sidebar(cx: &mut Context<Self>) -> (Entity<crate::web_compat::SidebarWebView>, [Subscription; 3]) {
+        let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
+        let embedded_sidebar_chrome = cx.subscribe(&embedded_sidebar, |this, _, chrome, cx| {
+            this.update_embedded_sidebar_chrome(*chrome, cx);
+        });
+        let embedded_sidebar_preferences = cx.subscribe(
+            &embedded_sidebar,
+            |this, _, preferences: &UiPreferences, cx| {
+                this.apply_ui_preferences(*preferences, cx);
+            },
+        );
+        let settings_closed = cx.subscribe(
+            &embedded_sidebar,
+            |this, _, _: &crate::web_compat::sidebar::SettingsClosed, cx| {
+                if this.embedded_plugin_page == Some(PluginsPage::Settings) {
+                    this.close_hosted_desktop_settings(cx);
+                }
+            },
+        );
+        (embedded_sidebar, [embedded_sidebar_chrome, embedded_sidebar_preferences, settings_closed])
+    }
+
     fn with_location(
         data_home: io::Result<PathBuf>,
         workspace: io::Result<PathBuf>,
@@ -825,25 +847,7 @@ impl Conversation {
                 .with_placeholder(COMPOSER_PLACEHOLDER)
         });
         let composer_changed = cx.observe(&composer, |this, _, cx| this.composer_changed(cx));
-        let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
-        let embedded_sidebar_chrome = cx.subscribe(&embedded_sidebar, |this, _, chrome, cx| {
-            this.update_embedded_sidebar_chrome(*chrome, cx);
-        });
-        let embedded_sidebar_preferences = cx.subscribe(
-            &embedded_sidebar,
-            |this, _, preferences: &UiPreferences, cx| {
-                this.apply_ui_preferences(*preferences, cx);
-            },
-        );
-        cx.subscribe(
-            &embedded_sidebar,
-            |this, _, _: &crate::web_compat::sidebar::SettingsClosed, cx| {
-                if this.embedded_plugin_page == Some(PluginsPage::Settings) {
-                    this.close_hosted_desktop_settings(cx);
-                }
-            },
-        )
-        .detach();
+        let (embedded_sidebar, subscriptions) = Self::new_sidebar(cx);
         let transcript = ListState::new(0, ListAlignment::Top, px(600.));
         let weak = cx.weak_entity();
         transcript.set_scroll_handler(move |event, _, cx| {
@@ -950,10 +954,7 @@ impl Conversation {
             loading: false,
             status: None,
             _composer_changed: composer_changed,
-            _embedded_sidebar_subscriptions: [
-                embedded_sidebar_chrome,
-                embedded_sidebar_preferences,
-            ],
+            _embedded_sidebar_subscriptions: subscriptions,
             _release: release,
         };
         cx.spawn(async move |view, cx| {
@@ -1061,6 +1062,7 @@ impl Conversation {
                 self.embedded_sidebar_tab = None;
                 self.embedded_sidebar_fullscreen = false;
                 self.embedded_plugin_page = None;
+                self.release_idle_sidebar(cx);
                 self.suspend_selected_turn(cx);
                 self.markdown_image_preview = None;
                 self.statistics_panel = None;
@@ -1548,7 +1550,6 @@ impl Conversation {
         let preset_scope = (home.clone(), workspace.clone(), session_id.clone());
         let children = self.child_turns.clone();
         let desktop_image_runtime = crate::compatibility_host::desktop_installation().ok();
-        let attached = self.desktop_host.as_ref().map(|host|host.mcp_channel());
         let tool_source = desktop_image_runtime.as_ref().map(|_| self.turn_tool_source(cx));
         let goal_only = armed_goal.is_some();
         let input = armed_goal.unwrap_or_default();
@@ -1636,7 +1637,7 @@ impl Conversation {
                     registrations = Some(catalog.lease);
                     let mut resolved = children.bind_runtime(workspace, id, catalog.runtime);
                     resolved.mcp = crate::mcp::turn(
-                        home, catalog.services, attached.clone(), Some(source.clone()),
+                        home, catalog.services, &children.mcp, Some(source.clone()),
                         recorded.or(resolved.default_preset.as_deref()), workspace, id, &worker_cancel,
                     )?;
                     Ok(resolved)
@@ -2116,6 +2117,7 @@ impl Conversation {
                 self.turn_journal = None;
                 self.publish_session_turn(false, result.is_err());
                 self.turn_completion = None;
+                self.release_idle_sidebar(cx);
                 drop(self.take_approval());
                 self.retryable_failure = recorded
                     .as_ref()

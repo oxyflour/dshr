@@ -175,6 +175,7 @@ impl Conversation {
         self.panel_generation += 1;
         self.schedule_task = task;
         self.embedded_plugin_page = Some(page);
+        self.release_idle_sidebar(cx);
         cx.notify();
     }
 
@@ -256,6 +257,36 @@ impl Conversation {
         self.dismiss_plugin_panel(cx);
     }
 
+    // A settings or management page must not pin an invisible Host for later
+    // turns. Session windows may own terminals even while their tab is hidden.
+    pub(super) fn release_idle_sidebar(&mut self, cx: &mut Context<Self>) {
+        if self.closing || self.desktop_host.is_none() || self.plugins.is_some()
+            || self.embedded_sidebar_tab.is_some()
+            || self.embedded_plugin_page.is_some_and(|page| page != PluginsPage::Schedules)
+            || !self.embedded_sidebar.read(cx).global_only()
+            || self.turn_completion.is_some() || !self.background_turns.is_empty()
+        {
+            return;
+        }
+        self.child_turns.mcp.publish(None);
+        self.closing_hosts.retain(|host| !host.is_closed());
+        if let Some(host) = self.desktop_host.take() {
+            self.closing_hosts.push(host.completion());
+        }
+        // Replace the entity and all subscriptions together. Late page events
+        // from the closing CEF instance cannot reach a newly opened page.
+        let old = self.embedded_sidebar.clone();
+        (self.embedded_sidebar, self._embedded_sidebar_subscriptions) = Self::new_sidebar(cx);
+        if let Some(done) = old.update(cx, |view, cx| view.shutdown(cx)) {
+            self.closing_hosts.push(done.clone());
+            cx.spawn(async move |_, _| {
+                let _ = done.recv().await;
+                drop(old);
+            }).detach();
+        }
+        self.refresh_preset_menu();
+    }
+
     pub(super) fn dismiss_plugin_panel(&mut self, cx: &mut Context<Self>) {
         self.embedded_plugin_page = None;
         if self
@@ -267,6 +298,7 @@ impl Conversation {
         self.embedded_sidebar_tab = None;
         self.embedded_sidebar_fullscreen = false;
         self.embedded_sidebar.update(cx, |view, _| view.hide(true));
+        self.release_idle_sidebar(cx);
         cx.notify();
     }
 
@@ -457,7 +489,7 @@ impl Conversation {
             let shared = match self.embedded_sidebar.read(cx).connection() {
                 Some(shared) => shared,
                 None => {
-                    let binding = crate::sidebar_host::SidebarHost::start(&home)?;
+                    let binding = crate::sidebar_host::SidebarHost::start(&home, self.child_turns.mcp.clone())?;
                     let shared = binding.0.shared.clone();
                     self.embedded_sidebar.update(cx, |view, cx| view.bind(binding, home.clone(), cx));
                     shared
@@ -474,6 +506,7 @@ impl Conversation {
             }
         };
         let changes = host.preset_catalog_changes();
+        self.child_turns.mcp.publish(Some(host.mcp_channel()));
         self.desktop_host = Some(host);
         cx.spawn(async move |view, cx| {
             while changes.recv().await.is_ok() {
@@ -745,6 +778,7 @@ impl Conversation {
         if let Some(service) = self.scheduler.take() {
             self.closing_hosts.push(service.finished.clone());
         }
+        self.child_turns.mcp.publish(None);
         if let Some(host) = self.desktop_host.take() {
             self.closing_hosts.push(host.completion());
         }

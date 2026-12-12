@@ -812,6 +812,107 @@ fn installed_schedule_manager_retains_owner_across_sidebar_start() -> io::Result
     exercise_main_panel(false, true)
 }
 
+#[test]
+#[ignore = "requires the locked desktop and a local stdio MCP fixture"]
+fn installed_global_close_releases_mcp_before_next_turn() -> io::Result<()> {
+    use super::PluginsPage;
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    let profile = home.join("official-desktop/profiles/desktop");
+    fs::create_dir_all(&profile)?;
+    fs::create_dir_all(&workspace)?;
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("compat/test-mcp-server.mjs");
+    fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
+        {"id":"mcp-manager","config":{"servers":{"fixture":{
+            "transport":"stdio","command":"node","args":[script],"enabled":true
+        }}}}
+    ]))?)?;
+    let (done, outcome) = std::sync::mpsc::channel();
+    gpui::Application::headless().run(move |app| {
+        rok_ui::init(app);
+        let desktop = app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+        app.spawn(async move |cx| {
+            let checked = async {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+                let update = |cx: &mut AsyncApp, op: fn(&mut Conversation, &mut gpui::Context<Conversation>)| {
+                    cx.update(|app| desktop.update(app, op)).unwrap()
+                };
+                update(cx, |this, cx| this.open_plugins(PluginsPage::Settings, cx));
+                for pass in 0..2 {
+                    while !cx.update(|app| desktop.read(app).embedded_sidebar.read(app).connected()).unwrap() {
+                        if std::time::Instant::now() >= deadline {
+                            return Err(io::Error::other("global page did not connect"));
+                        }
+                        cx.background_executor().timer(std::time::Duration::from_millis(25)).await;
+                    }
+                    update(cx, |this, cx| {
+                        assert!(this.desktop_host.is_some());
+                        this.dismiss_plugin_panel(cx);
+                        assert!(this.desktop_host.is_none());
+                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                    });
+                    if pass == 0 {
+                        update(cx, |this, cx| this.open_plugins(PluginsPage::Manager, cx));
+                    }
+                }
+                let (children, closing) = cx.update(|app| {
+                    let view = desktop.read(app);
+                    (view.child_turns.clone(), view.closing_hosts.clone())
+                }).unwrap();
+                cx.background_executor().spawn(async move {
+                    let cancel = Cancellation::with_timeout(std::time::Duration::from_secs(25))?;
+                    let id = "after-close";
+                    let data = home.join("sessions");
+                    let store = InteractiveSessions::open(&data)?;
+                    store.set_agent_preset(&workspace, id, "standard", false)?;
+                    let script = home.join("fixture-turn.json");
+                    fs::write(&script, serde_json::to_vec(&json!([
+                        {"calls":[{"name":"mcp__fixture__add","arguments":{"a":19,"b":23}}]},
+                        {"text":["Done."]}
+                    ]))?)?;
+                    let mut lease = None;
+                    let outcome = dshr_agent_core::run_interactive_turn_with_preset(
+                        InteractiveTurn {
+                            data_dir: data, dsh_home: home.clone(), workspace: workspace.clone(),
+                            session_id: id.into(), prompt: "Use the configured addition tool.".into(),
+                            model: None, default_model: None, default_permission: None,
+                            input: Some(dshr_agent_core::InteractiveInput::default()), submitted_prompt: None,
+                            managed_provider_home: None, desktop_image_runtime: None,
+                            scripted_model: Some(script), allowed_tools: Default::default(),
+                        },
+                        |recorded, locked| {
+                            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, locked, &cancel)?;
+                            lease = Some(catalog.lease);
+                            let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
+                            preset.mcp = crate::mcp::turn(&home, catalog.services, &children.mcp, None, recorded,
+                                &workspace, id, &cancel)?;
+                            assert!(preset.mcp.is_some());
+                            assert!(closing.iter().all(async_channel::Receiver::is_closed));
+                            Ok(preset)
+                        },
+                        &cancel, &mut |_| Ok(()), None,
+                    )?;
+                    assert_eq!(outcome, TurnOutcome::Completed);
+                    let log = store.committed_log(&workspace, id)?;
+                    assert!(log.events().iter().any(|event| event["type"] == "tool/result"
+                        && event["data"]["message"]["content"].to_string().contains("Fixture sum: 42")));
+                    drop(children.mcp.enter_sidebar(&cancel)?);
+                    Ok::<_, io::Error>(())
+                }).await?;
+                update(cx, |this, cx| {
+                    assert!(this.desktop_host.is_none());
+                    assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                });
+                Ok::<_, io::Error>(())
+            }.await;
+            let _ = done.send(checked);
+            cx.update(|app| app.quit()).unwrap();
+        }).detach();
+    });
+    outcome.recv().map_err(io::Error::other)?
+}
+
 fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
     use super::PluginsPage;
     const PAGE: &str = "workspace.main";
@@ -908,10 +1009,12 @@ fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
                     }).await?;
                     return Ok(());
                 }
+                let (finish, active) = async_channel::bounded(1);
                 let original = window.update(cx, |this, _, cx| {
                     let original = this.schedule_service(cx).expect("Core scheduler");
                     if sidebar {
-                        // Open and dismiss before layout. This starts the real backend without mounting CEF.
+                        // Hold a turn open while the global surface is dismissed before CEF layout.
+                        this.turn_completion = Some(active);
                         this.open_plugins(PluginsPage::Settings, cx);
                         assert!(this.desktop_host.is_some());
                         this.dismiss_plugin_panel(cx);
@@ -955,11 +1058,16 @@ fn exercise_main_panel(manager: bool, sidebar: bool) -> io::Result<()> {
                     this.dismiss_plugin_panel(cx);
                 }).unwrap();
                 if sidebar {
+                    drop(finish);
                     let stopped = window.update(cx, |this, _, cx| {
-                        this.desktop_host.take();
-                        this.embedded_sidebar.update(cx, |view, cx| view.shutdown(cx)).unwrap()
+                        this.turn_completion = None;
+                        this.release_idle_sidebar(cx);
+                        assert!(this.desktop_host.is_none());
+                        this.closing_hosts.clone()
                     }).unwrap();
-                    let _ = stopped.recv().await;
+                    for done in stopped {
+                        let _ = done.recv().await;
+                    }
                     assert!(!original.is_closed());
                 }
                 wait_for_main_window(window, cx, "editor cleanup", |this, _| {

@@ -18,6 +18,7 @@ use crate::workspace_state::WorkspaceState;
 
 #[derive(Clone, Default)]
 pub(super) struct ChildTurns {
+    pub(super) mcp: crate::mcp::Owners,
     state: Arc<Mutex<ChildTurnsState>>,
     script: Option<PathBuf>,
     shells: Arc<dshr_agent_core::DesktopShellSessions>,
@@ -322,9 +323,8 @@ impl ChildTurns {
         prompt: SubmittedPrompt,
         placement: InputPlacement,
         reply: ActionReply,
-        mcp: crate::compatibility_host::McpChannel,
     ) {
-        let result = self.deliver(home, scope, child, prompt, placement, &reply, mcp);
+        let result = self.deliver(home, scope, child, prompt, placement, &reply);
         if let Some(result) = result {
             let _ = reply.send(result);
         }
@@ -338,7 +338,6 @@ impl ChildTurns {
         prompt: SubmittedPrompt,
         placement: InputPlacement,
         reply: &ActionReply,
-        mcp: crate::compatibility_host::McpChannel,
     ) -> Option<ActionResult> {
         let mut state = self.lock();
         if state.closed {
@@ -417,7 +416,7 @@ impl ChildTurns {
                         registrations = Some(catalog.lease);
                         let mut resolved = runner.bind_runtime(&worker_workspace, &worker_root, catalog.runtime);
                         resolved.mcp = crate::mcp::turn(
-                            &worker_home, catalog.services, Some(mcp.clone()), None,
+                            &worker_home, catalog.services, &runner.mcp, None,
                             recorded.or(resolved.default_preset.as_deref()),
                             &worker_workspace, &worker_root, &worker_cancel,
                         )?;

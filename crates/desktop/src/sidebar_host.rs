@@ -169,11 +169,12 @@ struct Lane {
 impl SidebarHost {
     #[cfg(test)]
     pub(crate) fn comparison(home: &Path) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
-        SidebarHost::start(home)
+        SidebarHost::start(home, Default::default())
     }
 
     pub(crate) fn start(
         data_home: &Path,
+        owners: crate::mcp::Owners,
     ) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
         let scratch = data_home.join("compat-runtime");
         fs::create_dir_all(&scratch)?;
@@ -196,7 +197,10 @@ impl SidebarHost {
         thread::Builder::new()
             .name("dshr-sidebar-host".into())
             .spawn(move || {
-                if !stop.is_cancelled() && let Err(error) = run(&files, &data_home, pending, &send, &stop)
+                let result = owners.enter_sidebar(&stop).and_then(|_exclusive| {
+                    run(&files, &data_home, pending, &send, &stop)
+                });
+                if let Err(error) = result
                     && !stop.is_cancelled()
                 {
                     let _ = send.try_send(SidebarHostEvent::Failed(error.to_string()));
