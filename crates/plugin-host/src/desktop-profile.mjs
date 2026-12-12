@@ -4,7 +4,6 @@ import { isDeepStrictEqual } from 'node:util';
 
 // Only the Rust selection crosses the activation boundary. Never hand the
 // desktop root include, executable expressions or ungranted URLs to Loader.
-const activeEntries = new Map();
 const profileUsers = new Map();
 let graphTail = Promise.resolve();
 let loaderReady;
@@ -202,42 +201,20 @@ function selectEntries(entries, grants, roster) {
   return selected;
 }
 
-async function unloadEntries(ids) {
-  for (const id of ids.toReversed()) {
-    const live = activeEntries.get(id);
-    if (--live.users > 0) continue;
-    activeEntries.delete(id);
-    root.loader.remove(id);
-  }
-  if (ids.length) await root.loader.await();
-}
-
-// Verify the complete lease before mutating Loader. Never satisfy a missing
-// dependency from another caller's registrations, even on a warm runtime.
-async function verifyBindings(selected, grants, imports, services, extensions) {
-  const available = new Set(imports);
-  const bindings = new Map(grants.map(row => [row.id, row]));
+// Report metadata only. Core checks the package, injection order and grant
+// against this lease, including on a warm executor. Never send configuration
+// secrets to the registration table.
+async function declarations(selected, extensions) {
+  const rows = [];
   for (const entry of selected) {
-    const extension = extensions.some(row => row.id === entry.id && row.name === entry.name);
+    const extension = extensions.find(row => row.id === entry.id && row.name === entry.name);
     const module = await import(extension ? entry.name : locked(entry.name.slice('@deepseek-ai/'.length)));
     const inject = (module.default ?? module).inject ?? [];
     if (!Array.isArray(inject)) throw Error('Unsupported injection declaration: ' + entry.id);
-    for (const key of [...inject, ...(entry.inject ?? [])]) {
-      if (!available.has(key)) throw Error('Unbound service for ' + entry.id + ': ' + key);
-    }
-    if (extension) {
-      if (!inject.some(key => services.includes(key))) throw Error('Extension lacks a granted target');
-      continue;
-    }
-    const key = bindings.get(entry.id).provides;
-    if (!key) continue;
-    if (available.has(key)) throw Error('Duplicate service owner: ' + key);
-    available.add(key);
+    rows.push({ id: entry.id, name: entry.name, inject: [...inject, ...(entry.inject ?? [])],
+      digest: contentHash('sha256').update(JSON.stringify([entry, extension?.digest])).digest('hex') });
   }
-  for (const key of services) {
-    if (!available.has(key) || imports.includes(key)) throw Error('Missing service binding: ' + key);
-  }
-  return available;
+  return rows;
 }
 
 async function checkRoster(entries, grants, roster) {
@@ -262,7 +239,7 @@ async function validateOwner(owner) {
   if (owner.expired) throw Error('Expired profile registration');
 }
 
-async function acquireProfile({ token, grants, services, imports, roster, extensions = [] }, signal, provide) {
+async function acquireProfile({ token, grants, services, imports, roster, extensions = [] }, signal, callHost, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
   if (!!provide !== !!imports.length) throw Error('Missing Core service channel');
   const location = await profileLocation('desktop');
@@ -270,7 +247,7 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
   await checkRoster(composition.entries, grants, roster);
   const selected = selectEntries(composition.entries, grants, roster);
   selected.push(...extensionRows(composition.entries, extensions));
-  const available = await verifyBindings(selected, grants, imports, services, extensions);
+  const { mount, verify } = await callHost('profile/bind', await declarations(selected, extensions));
   signal.throwIfAborted();
   await (loaderReady ??= prepareLoader(location, composition));
   const ids = [];
@@ -278,7 +255,6 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
   let bridge;
   try {
     if (provide) {
-      if ([...profileUsers.values()].some(owner => owner.bridge)) throw Error('Core subscription already active');
       bridge = await root.plugin({ name: 'core-services', apply: ctx => provide(ctx, async id => {
         signal.throwIfAborted();
         await validateOwner(owner);
@@ -292,14 +268,7 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
     }
     for (const entry of selected) {
       signal.throwIfAborted();
-      const existing = activeEntries.get(entry.id);
-      if (existing) {
-        if (!isDeepStrictEqual(existing.entry, entry)) throw Error('Profile registration changed: ' + entry.id);
-        existing.users++;
-      } else {
-        await root.loader.create(structuredClone(entry));
-        activeEntries.set(entry.id, { users: 1, entry });
-      }
+      if (mount.includes(entry.id)) await root.loader.create(structuredClone(entry));
       ids.push(entry.id);
     }
     await root.loader.await();
@@ -309,24 +278,36 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
     for (const id of ids) {
       if (!active.has(id)) throw Error('Inactive Cordis registration: ' + id);
     }
-    for (const name of available) {
+    for (const name of verify) {
       if (!root.get(name)) throw Error('Required Cordis service unavailable: ' + name);
     }
     owner.bridge = bridge;
     profileUsers.set(token, owner);
+    await callHost('profile/mounted', null);
     return ids;
   } catch (error) {
-    try { await unloadEntries(ids); } finally { await bridge?.dispose(); }
+    // Keep partial mounts reachable for the Core's ordered release, even
+    // when cancellation closed the original callback channel.
+    owner.expired = true;
+    owner.bridge = bridge;
+    profileUsers.set(token, owner);
     throw error;
   }
 }
 
-async function releaseProfile(token) {
+async function releaseProfile(token, callHost) {
   const owner = profileUsers.get(token);
-  if (!owner) return;
   profileUsers.delete(token);
-  await Promise.allSettled(owner.pending);
-  try { await unloadEntries(owner.ids); } finally { await owner.bridge?.dispose(); }
+  if (owner) await Promise.allSettled(owner.pending);
+  const unload = await callHost('profile/unmount', null);
+  try {
+    if (!unload.length || !root.loader) return;
+    const installed = new Set([...root.loader.entries()].map(row => row.options.id));
+    for (const id of unload) if (installed.has(id)) root.loader.remove(id);
+    await root.loader.await();
+  } finally {
+    await owner?.bridge?.dispose();
+  }
 }
 
 function withProfile(token, run) {

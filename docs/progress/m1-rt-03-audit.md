@@ -136,3 +136,9 @@ Windows Job 实测主题窗口，测试程序 41496，conhost 34016，DeepSeek H
 旧路径仍由 session_plugins.rs 的 ensure_desktop_host 经 sidebar_webview.rs 调用 SidebarHost::start，sidebar_host.rs 写出并启动 host.mjs，后者以 dsh-base 和 dsh-web-app 初始化 profile 并 fork 官方 Host。设置、插件管理和会话侧栏可触发此路径，已打开时任务表仍随旧服务。desktop-plugin.mjs 和 executor.mjs 仍创建 JS Cordis Context。Rust 只有一个根不能证明全应用只有一个根。
 
 RT-03 仍有约五组工作。统一 Core 注册与 JS 调用边界，替换全局页面服务连接，替换会话侧栏和镜像，清除任务表交接与旧执行器依赖，删除监督器和 Host 并验证故障恢复及防回归。RT-04 单独验收。
+
+### 2026-12-12 注册由 Rust 决定
+
+[M1-RT-03 验证](m1.md#m1-rt-03-注册生命周期)。Windows Job 下 installed_shared_desktop_services 记录测试程序 2872，conhost 39276，原包 Node 22572，文件关联查询期间另见 PowerShell 32616、conhost 42172、csc 28620、cvtres 2820，全部退出。Node 命令行包含 dshr-node-executor.mjs，未见监督器或官方 Host。本轮没有重测产品冷启动或全路径进程。
+
+锁定版仅解析 Base 得到 99 项，叠加 dsh-web-app 后有 202 项，新增项包含桌面预设、任务、MCP、插件管理和前端。解析这些声明无需启动 webserver。Rust 已接管桌面 profile 注册的租用和释放，JS 仍使用官方 Loader 的 Context 执行原包，其他工具执行链也仍有独立 Context。此项不证明全应用唯一 Cordis。剩余约五组工作与上一条一致，首组仍需替换 JS 根及独立工具上下文。RT-04 未开始。

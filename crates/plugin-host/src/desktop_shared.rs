@@ -64,6 +64,7 @@ struct Slot {
 }
 
 pub(crate) struct DesktopShared {
+    leases: std::sync::Mutex<crate::desktop_leases::Leases>,
     executable: PathBuf,
     profile: PathBuf,
     pub(crate) transport: Arc<SharedTransport>,
@@ -105,6 +106,7 @@ impl PluginRuntime {
         let (release, released) = oneshot::channel();
         let (done, stopped) = oneshot::channel();
         let host = Arc::new(DesktopShared {
+            leases: Default::default(),
             executable: executable.to_owned(),
             profile: profile.to_owned(),
             transport: transport.clone(),
@@ -131,6 +133,51 @@ impl PluginRuntime {
 }
 
 impl DesktopShared {
+    fn registration(&self, plan: &Value, op: &str, args: Value) -> io::Result<Value> {
+        let token = plan["token"].as_str().ok_or(io::ErrorKind::InvalidInput)?;
+        let mut leases = self.leases.lock().map_err(|_| io::ErrorKind::BrokenPipe)?;
+        match op {
+            "profile/bind" => leases.bind(plan, args),
+            "profile/mounted" => leases.ready(token),
+            "profile/unmount" => Ok(leases.release(token)),
+            _ => Err(io::ErrorKind::PermissionDenied.into()),
+        }
+    }
+
+    pub(crate) async fn mount(&self, plan: &Value) -> io::Result<Value> {
+        self.request_with_callback(
+            "profile/acquire",
+            plan.clone(),
+            Duration::from_secs(30),
+            &mut |op, args| match op {
+                "profile/bind" | "profile/mounted" => self.registration(plan, op, args),
+                _ => Err(io::ErrorKind::PermissionDenied.into()),
+            },
+        )
+        .await
+    }
+
+    // Once begun, release must finish even if the caller cancels close().
+    pub(crate) fn unmount(
+        self: Arc<Self>,
+        token: String,
+    ) -> io::Result<tokio::task::JoinHandle<io::Result<Value>>> {
+        let runtime = IO.as_ref().map_err(|e| io::Error::other(e.to_string()))?;
+        Ok(runtime.spawn(async move {
+            let plan = serde_json::json!({"token":token});
+            self.request_with_callback(
+                "profile/release",
+                plan.clone(),
+                Duration::from_secs(30),
+                &mut |op, args| match op {
+                    "profile/unmount" => self.registration(&plan, op, args),
+                    _ => Err(io::ErrorKind::PermissionDenied.into()),
+                },
+            )
+            .await
+        }))
+    }
+
     pub(crate) async fn request(&self, op: &'static str, args: Value) -> io::Result<Value> {
         self.transport
             .dispatch::<fn(&str, Value) -> io::Result<Value>>(
@@ -160,7 +207,15 @@ impl DesktopShared {
         callback: &mut crate::shared_transport::Callback<'_>,
     ) -> io::Result<Value> {
         self.transport
-            .dispatch("profile/subscribe", args, None, Some(callback))
+            .dispatch(
+                "profile/subscribe",
+                args.clone(),
+                None,
+                Some(&mut |op: &str, data| match op {
+                    "profile/bind" | "profile/mounted" => self.registration(&args, op, data),
+                    _ => callback(op, data),
+                }),
+            )
             .await
     }
 
@@ -218,15 +273,20 @@ mod tests {
             use crate::desktop_profile::DesktopProfile;
             let missing = json!({"token":"missing","services":["tools"],"imports":[],
                 "grants":[{"id":"tools","name":"@deepseek-ai/dsh-tools","provides":"tools","required":true}]});
-            assert!(a.request("profile/acquire", missing.clone()).await.is_err());
+            assert!(a.mount(&missing).await.is_err());
             let owner = DesktopProfile::acquire(core.clone(), &exe, &home, &["tools"]).await?;
             let peer = DesktopProfile::acquire(core.clone(), &exe, &home, &["tools"]).await?;
+            // The executor cannot decide to mount without a Core callback.
+            assert!(a.request("profile/acquire", json!({
+                "token":"ungranted","services":["tools"],"imports":[],
+                "grants":core.graph.resolve(&home,&["tools"])?.grants
+            })).await.is_err());
             owner.close().await?;
             let activated = a.request("profile/active", Value::Null).await?;
             assert_eq!(activated, json!(["system-prompt","tools","tool-executor-native","timeout-policy"]));
             // Another owner's live dependency must not make an incomplete plan valid.
-            assert!(a.request("profile/acquire", missing).await.is_err());
-            assert!(a.request("profile/acquire", json!({"token":"empty","grants":[],"services":["tools"],"imports":[]})).await.is_err());
+            assert!(a.mount(&missing).await.is_err());
+            assert!(a.mount(&json!({"token":"empty","grants":[],"services":["tools"],"imports":[]})).await.is_err());
             for forbidden in ["agents", "sessions", "sessionController", "sessionPersistence"] {
                 assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[forbidden]).await.is_err());
             }

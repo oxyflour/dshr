@@ -56,17 +56,13 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'profile/project') return projectProfile(args);
   if (operation === 'profile/turn') return inspectTurn(args);
   if (operation === 'profile/bindings') return scopedBindings(await inspectEntries(), args.grants);
-  if (operation === 'profile/acquire') return changeGraph(() => acquireProfile(args, signal));
-  if (operation === 'profile/release') return changeGraph(() => releaseProfile(args.token));
+  if (operation === 'profile/acquire') return changeGraph(() => acquireProfile(args, signal, callHost));
+  if (operation === 'profile/release') return changeGraph(() => releaseProfile(args.token, callHost));
   if (operation === 'profile/subscribe') {
-    await changeGraph(() => acquireProfile(args, signal, (ctx, resolve) => provideDeliveryServices(ctx, callHost, signal, resolve)));
-    try {
-      await callHost('profile/ready', null);
-      signal.throwIfAborted();
-      await new Promise(done => signal.addEventListener('abort', done, { once: true }));
-    } finally {
-      await changeGraph(() => releaseProfile(args.token));
-    }
+    await changeGraph(() => acquireProfile(args, signal, callHost, (ctx, resolve) => provideDeliveryServices(ctx, callHost, signal, resolve)));
+    await callHost('profile/ready', null);
+    signal.throwIfAborted();
+    await new Promise(done => signal.addEventListener('abort', done, { once: true }));
     return;
   }
   if (operation === 'profile/call' || operation === 'profile/config') {

@@ -19,6 +19,7 @@ mod human_commands;
 mod instructions;
 mod mcp;
 mod desktop_graph;
+mod desktop_leases;
 mod desktop_shared;
 pub use desktop_shared::PluginRuntime;
 mod desktop_applications;

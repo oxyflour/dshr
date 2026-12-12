@@ -226,7 +226,7 @@ impl DesktopProfile {
         }
         profile
             .host
-            .request("profile/acquire", profile.plan.clone())
+            .mount(&profile.plan)
             .await?;
         Ok(profile)
     }
@@ -256,10 +256,7 @@ impl DesktopProfile {
     }
 
     pub(crate) async fn close(mut self) -> io::Result<()> {
-        self.host
-            .request("profile/release", json!({"token":self.token}))
-            .await?;
-        self.token.clear();
+        self.host.clone().unmount(std::mem::take(&mut self.token))?.await??;
         Ok(())
     }
 }
@@ -267,9 +264,7 @@ impl DesktopProfile {
 impl Drop for DesktopProfile {
     fn drop(&mut self) {
         if !self.token.is_empty() {
-            self.host
-                .clone()
-                .dispose("profile/release", json!({"token":self.token}));
+            drop(self.host.clone().unmount(std::mem::take(&mut self.token)));
         }
     }
 }
@@ -291,7 +286,7 @@ impl DesktopRemote {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         profile.plan["extensions"] = Value::Array(extensions);
-        profile.host.request("profile/acquire", profile.plan.clone()).await?;
+        profile.host.mount(&profile.plan).await?;
         Ok(Self(profile))
     }
 

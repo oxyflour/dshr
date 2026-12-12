@@ -1,0 +1,202 @@
+//! The Core plugin runtime owns registration lifetimes per executor.
+//! The executor reports declarations, never its own service grants.
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io,
+};
+
+#[derive(Deserialize, PartialEq)]
+struct Entry {
+    id: String,
+    name: String,
+    inject: Vec<String>,
+    digest: String,
+}
+#[derive(Deserialize)]
+struct Grant {
+    id: String,
+    name: String,
+    #[serde(default)]
+    required: bool,
+    provides: Option<String>,
+    extends: Option<String>,
+}
+#[derive(Deserialize)]
+struct Plan {
+    token: String,
+    grants: Vec<Grant>,
+    #[serde(default)]
+    extensions: Vec<Grant>,
+    imports: BTreeSet<String>,
+    services: BTreeSet<String>,
+}
+struct Lease {
+    entries: Vec<Entry>,
+    ready: bool,
+    bridge: bool,
+}
+#[derive(Default)]
+pub(crate) struct Leases(BTreeMap<String, Lease>);
+impl Leases {
+    // Synchronous decisions only. Never hold a lock across IPC or disposal.
+    pub fn bind(&mut self, plan: &Value, metadata: Value) -> io::Result<Value> {
+        let Plan {
+            token,
+            grants,
+            extensions,
+            imports,
+            services,
+        } = serde_json::from_value(plan.clone())?;
+        let entries: Vec<Entry> = serde_json::from_value(metadata)?;
+        let denied = io::ErrorKind::PermissionDenied;
+        let bridge = !imports.is_empty();
+        if bridge && self.0.values().any(|lease| lease.bridge) {
+            return Err(io::Error::other("Core subscription already active"));
+        }
+        if self.0.contains_key(&token) || !services.is_disjoint(&imports) {
+            return Err(denied.into());
+        }
+        let mut available = imports;
+        let mut rows = entries.iter().peekable();
+        let mut seen = BTreeSet::new();
+        let mut mount = vec![];
+        for (grant, extension) in grants
+            .iter()
+            .map(|g| (g, false))
+            .chain(extensions.iter().map(|g| (g, true)))
+        {
+            if !seen.insert(&grant.id) {
+                return Err(denied.into());
+            }
+            let Some(row) = rows.next_if(|row| row.id == grant.id) else {
+                if grant.required || extension {
+                    return Err(denied.into());
+                }
+                continue;
+            };
+            if row.name != grant.name
+                || row.inject.iter().any(|key| !available.contains(key))
+                || grant
+                    .extends
+                    .as_ref()
+                    .is_some_and(|key| !available.contains(key))
+                || extension && !row.inject.iter().any(|key| services.contains(key))
+                || grant
+                    .provides
+                    .as_ref()
+                    .is_some_and(|key| !available.insert(key.clone()))
+            {
+                return Err(denied.into());
+            }
+            let mut reuse = false;
+            for lease in self.0.values() {
+                if let Some(old) = lease.entries.iter().find(|old| old.id == row.id) {
+                    if !lease.ready || old != row {
+                        return Err(io::Error::other(format!(
+                            "registration changed or pending: {}",
+                            row.id
+                        )));
+                    }
+                    reuse = true;
+                }
+            }
+            if !reuse {
+                mount.push(&row.id);
+            }
+        }
+        if rows.next().is_some() || !services.is_subset(&available) {
+            return Err(denied.into());
+        }
+        let result = json!({"mount":mount,"verify":available});
+        self.0.insert(
+            token,
+            Lease {
+                entries,
+                ready: false,
+                bridge,
+            },
+        );
+        Ok(result)
+    }
+    pub fn ready(&mut self, token: &str) -> io::Result<Value> {
+        let lease = self
+            .0
+            .get_mut(token)
+            .filter(|lease| !lease.ready)
+            .ok_or(io::ErrorKind::PermissionDenied)?;
+        lease.ready = true;
+        Ok(Value::Null)
+    }
+    pub fn release(&mut self, token: &str) -> Value {
+        let Some(lease) = self.0.remove(token) else {
+            return json!([]);
+        };
+        let unload: Vec<_> = lease
+            .entries
+            .into_iter()
+            .rev()
+            .filter(|row| {
+                !self
+                    .0
+                    .values()
+                    .any(|other| other.entries.iter().any(|live| live.id == row.id))
+            })
+            .map(|row| row.id)
+            .collect();
+        json!(unload)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn plan(token: &str) -> Value {
+        json!({"token":token,"imports":[],"services":["api"],"grants":[
+            {"id":"a","name":"first","provides":"base","required":true},
+            {"id":"b","name":"second","provides":"api","required":true},
+            {"id":"c","name":"extra","extends":"api"}]})
+    }
+    fn rows() -> Value {
+        json!([{"id":"a","name":"first","inject":[],"digest":"1"},
+            {"id":"b","name":"second","inject":["base"],"digest":"2"}])
+    }
+    #[test]
+    fn only_the_last_owner_unloads_in_reverse_order() {
+        let mut leases = Leases::default();
+        assert_eq!(
+            leases.bind(&plan("one"), rows()).unwrap()["mount"],
+            json!(["a", "b"])
+        );
+        assert!(leases.bind(&plan("two"), rows()).is_err());
+        leases.ready("one").unwrap();
+        assert_eq!(
+            leases.bind(&plan("two"), rows()).unwrap()["mount"],
+            json!([])
+        );
+        leases.ready("two").unwrap();
+        assert_eq!(leases.release("one"), json!([]));
+        assert_eq!(leases.release("two"), json!(["b", "a"]));
+        assert_eq!(leases.release("two"), json!([]));
+    }
+    #[test]
+    fn failed_bind_never_borrows_another_owners_grants() {
+        let mut leases = Leases::default();
+        leases.bind(&plan("one"), rows()).unwrap();
+        leases.ready("one").unwrap();
+        for (field, value) in [
+            ("digest", json!("changed")),
+            ("name", json!("other")),
+            ("inject", json!(["sessions"])),
+        ] {
+            let mut changed = rows();
+            changed[1][field] = value;
+            assert!(leases.bind(&plan("two"), changed).is_err());
+        }
+        let mut missing = plan("two");
+        missing["grants"].as_array_mut().unwrap().remove(0);
+        assert!(leases.bind(&missing, json!([rows()[1]])).is_err());
+        assert_eq!(leases.release("one"), json!(["b", "a"]));
+    }
+}

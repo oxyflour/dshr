@@ -137,8 +137,11 @@ test('D-07 shared desktop profile mounts only Core-selected registrations', asyn
   const read = name => readFile(new URL(name, src), 'utf8');
   const loader = await read('desktop-profile.mjs');
   assert.match(loader, /composeProfile\(location,/);
-  assert.match(loader, /root\.loader\.create\(/);
-  assert.match(loader, /root\.loader\.remove\(/);
+  assert.match(loader, /await callHost\('profile\/bind', await declarations\(/);
+  assert.match(loader, /if \(mount\.includes\(entry\.id\)\) await root\.loader\.create\(/);
+  assert.match(loader, /const unload = await callHost\('profile\/unmount'/);
+  assert.match(loader, /for \(const id of unload\).*root\.loader\.remove\(id\)/);
+  assert.doesNotMatch(loader, /activeEntries|\.users(?:\+\+|--)|verifyBindings/);
   assert.match(loader, /entry\.name !== name/);
   assert.doesNotMatch(loader, /boot\.boot\(|mountRootInclude|bootProfile\(/);
   for (const name of ['desktop-profile', 'desktop-shared', 'desktop-mcp-dispatch']) {
