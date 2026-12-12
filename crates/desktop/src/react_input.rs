@@ -224,10 +224,11 @@ impl ReactInput {
         self.projection = None;
     }
 
-    fn show(&self, height: f32, preferred: &SessionModel, presets: Value) {
+    fn show(&self, height: f32, preferred: &SessionModel, presets: Value, home: Option<&PathBuf>) {
         if let Some(selection) = &self.selection {
             self.send(json!({
                 "kind": "show", "serial": self.serial, "session": selection.scope.1,
+                "referenceScope":{"home":home,"workspace":selection.scope.0,"current":selection.directory},
                 "dark": selection.dark,
                 "teamClient": selection.team_client, "presets": presets,
                 "catalog": crate::compatibility_host::native_model_catalog(preferred),
@@ -360,7 +361,7 @@ impl Conversation {
         let presets = menu.options.iter().map(|(id, name)| json!({
             "id":id, "name":name, "isDefault":menu.default_preset.as_ref() == Some(id),
         })).collect();
-        self.react_input.show(height, &self.default_model, Value::Array(presets));
+        self.react_input.show(height, &self.default_model, Value::Array(presets), self.data_home.as_ref().ok());
     }
 
     fn connect_input_services(&mut self, cx: &mut Context<Self>) {
@@ -1003,6 +1004,9 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
                 async move {
                     loop {
                         let frame = frames.recv().await.map_err(io::Error::other)??;
+                        if frame["kind"] == "connect" && frame["serial"] == serial && revision <= 1 {
+                            return Err(io::Error::other("reference requested a session Host"));
+                        }
                         if frame["kind"] == "control" && frame["serial"] == serial {
                             let value = input_core::fixture_commit(home, workspace, &frame)?;
                             send(json!({"kind":"reply","serial":serial,"id":frame["id"],"result":{"ok":true,"value":value}}))?;
@@ -1015,6 +1019,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
             };
             for (serial, dark) in [(1, false), (2, true)] {
                 send(json!({"kind":"show","serial":serial,"session":"selected","height":320,
+                    "referenceScope":{"home":home,"workspace":workspace},
                     "catalog":crate::compatibility_host::native_model_catalog(&SessionModel::native_default()),
                     "dark":dark,"commands":true,"references":true,"files":true,"sessions":false,
                     "models":true,"permissions":true,"controls":{"model":dshr_agent_core::SessionModel::native_default(),
@@ -1024,7 +1029,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
                     let frame = next(serial, 0).await?;
                     if !frame["model"].is_null() && !frame["permission"].is_null() { break frame; }
                 };
-                // Commit a real menu selection before connecting slash and reference services.
+                // Commit a real menu selection before connecting slash services.
                 if dark {
                     let trigger = sample("permission", dark, &local["permission"], true)?;
                     let id = trigger.rows[0];
@@ -1046,8 +1051,10 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
                         if portal(&frame["permission"]).is_none() && frame["permission"].to_string().contains("仅可查看") { break; }
                     }
                 }
-                send(json!({"kind":"connection","serial":serial,"url":url}))?;
-                for (revision, draft, name) in [(1, "/", "slash"), (2, "@", "reference")] {
+                for (revision, draft, name) in [(1, "@", "reference"), (2, "/", "slash")] {
+                    if draft == "/" {
+                        send(json!({"kind":"connection","serial":serial,"url":url}))?;
+                    }
                     send(json!({"kind":"track","serial":serial,"revision":revision,"draft":draft,"caret":1,"children":[]}))?;
                     last_frame = format!("{name}, dark={dark}");
                     loop {

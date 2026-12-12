@@ -202,7 +202,7 @@ pub(super) mod session_statistics;
 #[path = "session_subagents.rs"]
 mod session_subagents;
 #[cfg(test)]
-pub(crate) use session_subagents::read_subagent_projections;
+pub(crate) use session_subagents::{catalog_projections, read_subagent_projections};
 #[cfg(test)]
 #[path = "session_terminal.rs"]
 mod session_terminal;

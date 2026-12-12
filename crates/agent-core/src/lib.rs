@@ -146,7 +146,7 @@ pub use interactive_sessions::{
     CompatibilityChildCursor, CompatibilitySnapshot, InteractivePermissionPreset,
     InteractiveSessions, ModelSelectionOutcome, PermissionCommandOutcome, SessionEntry,
     SessionFork, SessionHistory, SessionModel, SessionPermission, SessionReferenceEntry,
-    SessionTitle, SessionToolSubcall, SkillInputBatch,
+    SessionTitle, SessionToolSubcall, SkillInputBatch, child_catalog_hint,
 };
 pub use message_feedback::{DesktopFeedbackWrite, MessageFeedbackResult};
 pub use model::{

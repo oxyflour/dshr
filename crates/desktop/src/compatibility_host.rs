@@ -2198,7 +2198,7 @@ pub(super) fn permission_receipt(result: &PermissionCommandOutcome) -> Value {
         "currentValue": result.permission.current_value, "permissionSeq": result.permission_seq})
 }
 
-fn reference_candidates(
+pub(crate) fn reference_candidates(
     active: &ActiveSession,
     entries: &[SessionReferenceEntry],
     query: &str,
@@ -4080,6 +4080,14 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             fixture.exercise("subagent-tree", Some("selected"))?;
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
             let projections = runtime.block_on(crate::conversation::read_subagent_projections(&fixture.url, "selected"))?;
+            let local = crate::conversation::catalog_projections(&store, &workspace, "selected", &Cancellation::default())?;
+            assert_eq!(local.as_object().unwrap().len(), projections.as_object().unwrap().len());
+            for id in ["selected", "one-shot", "nested", "named"] {
+                if projections[id]["values"]["subagentCatalog"].is_array() {
+                    assert_eq!(local[id]["values"]["subagentCatalog"], projections[id]["values"]["subagentCatalog"], "{id}");
+                }
+                assert!(local.get(id).is_some());
+            }
             assert_eq!(projections["one-shot"]["values"]["subagentCatalog"][0]["id"], "nested");
             assert!(projections.get("nested").is_some());
             assert!(projections.get("sibling").is_none());

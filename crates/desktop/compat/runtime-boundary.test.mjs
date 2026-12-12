@@ -63,11 +63,11 @@ test('D-07 shared React runtime has no process transport or Host discovery', asy
 });
 
 test('feedback and export use Core logs without bootstrapping a session Host', async () => {
-  for (const name of ['session_export', 'session_feedback', 'feedback_core', 'export_core']) {
+  for (const name of ['session_export', 'session_feedback', 'feedback_core', 'export_core', 'react_workspace', 'session_subagents']) {
     const source = await readFile(new URL('../src/' + name + '.rs', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /selected_session_host|desktop_host_connection|Host::attach/, name);
   }
-  for (const name of ['desktop-plugin', 'desktop-export', 'desktop-mcp']) {
+  for (const name of ['desktop-plugin', 'desktop-export', 'desktop-mcp', 'desktop-reference']) {
     const source = await readFile(new URL('../../plugin-host/src/' + name + '.mjs', import.meta.url), 'utf8');
     assert.doesNotMatch(source, /dsh-desktop-host|sessionController|resolveAgent|child_process/, name);
   }

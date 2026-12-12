@@ -30,6 +30,7 @@ export function embeddedInput(host) {
       }
       const core = (method === 'commands/execute' && /^\/permission(?:\s|$)/.test(args.line))
         || ['session/selectModel', 'agentTeams/setEnabled', 'agentPresets/select'].includes(method);
+      const reference = method === 'fileReferences/list' || method === 'sessionReferenceResolver/candidates';
       const id = ++sequence;
       return new Promise((resolve, reject) => {
         const finish = result => {
@@ -40,17 +41,19 @@ export function embeddedInput(host) {
         };
         const abort = () => {
           pending.delete(id);
-          if (!core && view.connected) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
+          if (!core && (view.connected || reference)) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
           reject(scope.reason);
         };
         scope.addEventListener('abort', abort, { once: true });
         const send = () => {
-          if (core) return;
+          if (core || reference) return;
           if (view.connected) dshrEmit(JSON.stringify({ kind: 'service', serial: view.serial, id, method, args }));
           else if (view.failed) finish({ ok: false, error: { message: '当前会话服务不可用。' } });
         };
         pending.set(id, { finish, send });
-        if (core) {
+        if (reference) {
+          dshrEmit(JSON.stringify({ kind: 'service', serial: view.serial, id, method, args }));
+        } else if (core) {
           dshrEmit(JSON.stringify({ kind: 'control', serial: view.serial, id, method, args }));
         } else {
           // The command plugin prefetches when mounted. Resolve that request
@@ -80,7 +83,7 @@ export function embeddedInput(host) {
       return;
     }
     if (current && message.serial === current.serial && (message.kind === 'toggleCommands'
-        || (message.kind === 'track' && !message.frozen && /[/@]/.test(message.draft)))) {
+        || (message.kind === 'track' && !message.frozen && /(?:^|\s)\//.test(message.draft)))) {
       current.commandsRequested = true;
       if (current.deferredCommands) connect(current);
     }

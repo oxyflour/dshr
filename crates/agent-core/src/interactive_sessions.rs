@@ -1414,7 +1414,8 @@ fn write_snapshot(log: &SessionLog, store: &Path) -> io::Result<()> {
     output.flush()
 }
 
-fn child_catalog_hint(log: &SessionLog) -> io::Result<Value> {
+/// Recover a catalog entry for older logs without an explicit parent record.
+pub fn child_catalog_hint(log: &SessionLog) -> io::Result<Value> {
     let own = &log.events()[log.inherited_event_count()?..];
     let descriptor = own
         .iter()

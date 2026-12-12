@@ -1,14 +1,18 @@
-use std::{collections::HashSet, io};
+use dshr_agent_core::{Cancellation, InteractiveSessions, SessionTitle, child_catalog_hint};
+use std::{
+    collections::{HashMap, HashSet},
+    io,
+    path::Path,
+};
 
 use gpui::Context;
+#[cfg(test)]
 use reqwest::header;
 use serde_json::{Value, json};
+#[cfg(test)]
 use url::Url;
 
-use super::{
-    Conversation, TurnScope,
-    session_export::authenticated_host,
-};
+use super::{Conversation, TurnScope};
 use crate::{compatibility_host::PluginsPage, file_preview::SidebarItem};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -159,9 +163,91 @@ impl Conversation {
     }
 }
 
+/// Project only the catalog and titles consumed by the embedded panel.
+/// The live team board and running flags come from Conversation.
+pub(crate) fn catalog_projections(
+    store: &InteractiveSessions,
+    workspace: &Path,
+    root: &str,
+    cancel: &Cancellation,
+) -> io::Result<Value> {
+    cancel.check()?;
+    // Release each potentially large transcript before reading the next one.
+    let project = |log: &dshr_session_log::SessionLog| -> io::Result<_> {
+        let own = &log.events()[log.inherited_event_count()?..];
+        let mut seen = HashSet::new();
+        let rows = own
+            .iter()
+            .filter(|event| event["type"] == "subagent/catalog")
+            .filter_map(|event| SubagentEntry::recorded(&event["data"]))
+            .filter(|child| seen.insert(child.id.clone()))
+            .map(|entry| {
+                let mut row = entry.catalog_row();
+                row.as_object_mut()
+                    .unwrap()
+                    .retain(|_, value| !value.is_null());
+                row
+            })
+            .collect::<Vec<_>>();
+        let title = log.events().iter().rev().find_map(SessionTitle::from_event);
+        Ok((rows, seen, title))
+    };
+    let mut catalogs = HashMap::new();
+    catalogs.insert(
+        root.to_owned(),
+        project(store.committed_log(workspace, root)?.as_ref())?,
+    );
+    let mut hints: HashMap<String, Vec<Value>> = HashMap::new();
+    for entry in store.compatibility_children(workspace, root)? {
+        cancel.check()?;
+        let Some(parent) = entry.header["parentSession"]
+            .as_str()
+            .filter(|id| catalogs.contains_key(*id))
+        else {
+            continue;
+        };
+        let Some(child) = store.compatibility_child_log(workspace, &entry.header)? else {
+            continue;
+        };
+        let hint = child_catalog_hint(&child)?;
+        let id = hint["id"]
+            .as_str()
+            .ok_or_else(|| io::Error::other("子会话缺少标识。"))?;
+        catalogs.insert(id.to_owned(), project(&child)?);
+        hints.entry(parent.into()).or_default().push(hint);
+    }
+    let mut projections = serde_json::Map::new();
+    for (id, (mut catalog, seen, title)) in catalogs {
+        cancel.check()?;
+        if let Some(mut missing) = hints.remove(&id) {
+            missing.retain(|row| {
+                row["id"]
+                    .as_str()
+                    .is_some_and(|child| !seen.contains(child))
+            });
+            missing.sort_by(|a, b| {
+                a["createdAt"]
+                    .as_u64()
+                    .cmp(&b["createdAt"].as_u64())
+                    .then_with(|| a["id"].as_str().cmp(&b["id"].as_str()))
+            });
+            catalog.extend(missing);
+        }
+        let mut values = json!({"subagentCatalog":catalog});
+        if let Some(title) = title {
+            values["title"] = json!(title.title);
+        }
+        projections.insert(id, json!({"values":values}));
+    }
+    Ok(Value::Object(projections))
+}
+
+#[cfg(test)]
 pub(crate) async fn read_subagent_projections(url: &Url, root: &str) -> io::Result<Value> {
-    let (client, cookie) = authenticated_host(url).await?;
-    let address = url.join("/api/session/projections").map_err(io::Error::other)?;
+    let (client, cookie) = super::session_export::authenticated_host(url).await?;
+    let address = url
+        .join("/api/session/projections")
+        .map_err(io::Error::other)?;
     let mut pending = vec![root.to_owned()];
     let mut visited = HashSet::new();
     let mut projections = serde_json::Map::new();
@@ -190,8 +276,12 @@ pub(crate) async fn read_subagent_projections(url: &Url, root: &str) -> io::Resu
             continue;
         }
         if let Some(children) = snapshot["values"]["subagentCatalog"].as_array() {
-            pending.extend(children.iter().filter(|child| child["mode"] != "external")
-                .filter_map(|child| child["id"].as_str().map(str::to_owned)));
+            pending.extend(
+                children
+                    .iter()
+                    .filter(|child| child["mode"] != "external")
+                    .filter_map(|child| child["id"].as_str().map(str::to_owned)),
+            );
         }
         projections.insert(session_id, snapshot.clone());
     }

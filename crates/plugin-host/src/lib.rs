@@ -18,6 +18,8 @@ mod files;
 mod human_commands;
 mod instructions;
 mod mcp;
+mod desktop_reference;
+pub use desktop_reference::DesktopFileSearch;
 mod desktop_export;
 pub use desktop_export::export_desktop_session;
 mod desktop_mcp;

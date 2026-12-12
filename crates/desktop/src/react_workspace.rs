@@ -28,7 +28,7 @@ use super::{
     same_workspace,
     session_cordis::{CordisPanelCommand, cordis_unavailable},
     session_export::SessionHeaderAction,
-    session_subagents::read_subagent_projections,
+    session_subagents::catalog_projections,
     session_schedule::schedule_task_involves,
     workspace_navigation::ArchiveReply,
 };
@@ -1774,7 +1774,7 @@ impl Conversation {
             self.react_workspace.reply(request, Value::Bool(false));
             return;
         };
-        let Some((mut ready, host_cancel)) = self.selected_session_host(cx) else {
+        let Ok(store) = self.store() else {
             self.react_workspace.reply(request, Value::Bool(false));
             return;
         };
@@ -1784,19 +1784,9 @@ impl Conversation {
             previous.cancel();
             self.finish_workspace_request(replaced, |_| Some(Value::Bool(false)));
         }
-        let root = scope.1.clone();
+        let target = scope.clone();
         let work = cx.background_executor().spawn(async move {
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-            runtime.block_on(async move {
-                tokio::select! {
-                    () = cancel.cancelled() => None,
-                    () = host_cancel.cancelled() => None,
-                    result = tokio::time::timeout(std::time::Duration::from_secs(25), async {
-                        let url = ready.wait_for(Option::is_some).await.ok()?.as_ref()?.url.clone();
-                        read_subagent_projections(&url, &root).await.ok()
-                    }) => result.ok().flatten(),
-                }
-            })
+            catalog_projections(&store, &target.0, &target.1, &cancel).ok()
         });
         cx.spawn(async move |owner, cx| {
             let projections = work.await;
