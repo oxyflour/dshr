@@ -1123,6 +1123,35 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             && node.label.as_deref() == Some(label)).expect("detail navigation").id;
                         this.react_workspace.event(button, "click", json!({}));
                     }).unwrap();
+                    let patch = manifest.with_file_name("cordis.patch.yml");
+                    let card = |this: &Conversation, name: &str| seat(this, PAGE)?.find(|node|
+                        node.handles("click") && !node.disabled && node.label.as_deref() == Some(name)).map(|node| node.id);
+                    wait_for_main_window(window, cx, "built-in plugin configuration cards", |this, _| {
+                        card(this, "查看 Agent 循环").is_some() && card(this, "查看 终端").is_some()
+                    }).await?;
+                    press(cx, "查看 Agent 循环");
+                    let field = |this: &Conversation| seat(this, PAGE)?.find(|node| node.input.is_some()).map(|node| node.id);
+                    wait_for_main_window(window, cx, "numeric plugin setting", |this, _| field(this).is_some()).await?;
+                    window.update(cx, |this, _, _| {
+                        let id = field(this).unwrap();
+                        assert!(this.react_workspace.panel_inputs.contains_key(&id));
+                        this.react_workspace.event(id, "change", json!({"value":"3"}));
+                    }).unwrap();
+                    wait_for_main_window(window, cx, "configuration edit", |this, _| card(this, "保存").is_some()).await?;
+                    press(cx, "保存");
+                    wait_for_main_window(window, cx, "committed plugin setting", |this, _| {
+                        card(this, "恢复默认").is_some() && card(this, "保存").is_none()
+                            && fs::read_to_string(&patch).is_ok_and(|text| text.contains("maxParallelToolCalls"))
+                    }).await?;
+                    press(cx, "返回插件");
+                    wait_for_main_window(window, cx, "configuration list", |this, _| card(this, "查看 终端").is_some()).await?;
+                    press(cx, "查看 终端");
+                    wait_for_main_window(window, cx, "shell configuration", |this, _| {
+                        seat(this, PAGE).is_some_and(|page| page.find(|node| node.text.as_deref() == Some("命令超时（毫秒）")).is_some())
+                            && field(this).is_some()
+                    }).await?;
+                    press(cx, "返回插件");
+                    wait_for_main_window(window, cx, "back to installed packages", |this, _| toggle(this, false).is_some()).await?;
                     press(cx, "查看 自动授权审查");
                     wait_for_main_window(window, cx, "bundled detail and decoded preview", |this, _| {
                         this.react_workspace.panel_documents.values().any(|(text, document)| {

@@ -798,6 +798,31 @@ export function createReactHost(archivePath, output) {
     },
   };
 
+  // The pinned Client primitives own staging, validation, reset and revision
+  // checks. Give the isolated definitions only React and presentation bindings.
+  const formStyles = {
+    form: { flexDirection: 'column', gap: 16, fullWidth: true },
+    field: { flexDirection: 'column', gap: 6, fullWidth: true },
+    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    badges: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
+    hint: { fontSize: 12, color: token('--dsw-alias-label-secondary') },
+    invalid: { color: token('--dsw-alias-state-error-label') },
+    input: { fullWidth: true, height: 32, padding: [0, 8], radius: 6,
+      borderWidth: 1, borderColor: token('--dsw-alias-border-l3') },
+  };
+  const formClasses = Object.fromEntries([...Object.keys(formStyles), 'save', 'reset'].map(key => [key, key]));
+  const formNode = (tag, { className, ...props }, key) => {
+    if (tag === 'button') return jsx(primitives.Button, { ...props,
+      variant: className === 'save' ? 'primary' : 'outline', 'aria-label': props['aria-label'] ?? props.children }, key);
+    return jsx(tag, { ...props, style: formStyles[className] }, key);
+  };
+  Object.assign(primitives, runInNewContext(source('function VZ(', 'const qZ=[lC,cC,uC]')
+    + ';({SettingsForm:VZ,SettingsValueField:HZ,SettingsFormModel:KZ,settingsNumberField:BZ,settingsTextField:WZ})', {
+    x: React, m: { jsx: formNode, jsxs: formNode }, kp: createSnapshotStore,
+    Oo: formClasses, Mt: formClasses, Yw: controls.IconQuestionOutlineRegular, Ep: controls.Tag,
+  }));
+
   // The release frontend owns the zoom control's steps, menu and imperative label.
   Object.assign(primitives, runInNewContext(source('const ar={minimum:', 'function jp(')
     + ';({DOCUMENT_ZOOM:ar,ZoomControls:zH})', {

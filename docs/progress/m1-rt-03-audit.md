@@ -313,3 +313,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 进程内设置分区和插件清单
 
 [M1-RT-03 回归](m1.md#m1-rt-03-进程内设置分区和插件清单)。Windows Job 跟踪 installed_settings_window_without_host，测试程序 40580、conhost 41228。两次打开设置分别按需启动 Node 执行器 35756 和 38764，前一个退出后再启动下一个，均为 DeepSeek Harness.exe 执行 dshr-node-executor.mjs。监督进程、完整 Host、独立 React Worker 均为零。测试直接进入进程内设置页。普通设置按钮和会话侧栏仍通过 session_plugins.rs 启动 host.mjs 和完整 Host，尚未通过 D-07。
+
+### 2026-12-13 管理页复用 Core 配置表单
+
+[M1-RT-03 回归](m1.md#m1-rt-03-管理页复用 Core 配置表单)。Windows Job 跟踪 installed_plugin_manager_main_slot_without_host，隐藏 GPUI 窗口从侧栏打开插件管理页。测试程序 43900、conhost 23824、共享 Node 执行器 34592，查询包源另启动 pnpm.mjs 26000。全部退出。未见完整 Host、监督进程、独立 React Worker 或终端进程。核对的是配置保存和读取，未覆盖真实回合并发上限和实际终端超时。普通设置、会话侧栏仍走旧链路，管理页其他配置和热更新未完成。

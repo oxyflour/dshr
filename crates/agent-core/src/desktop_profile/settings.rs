@@ -73,7 +73,63 @@ const SCHEMAS: &[(&str, &str)] = &[
     ),
 ];
 
+// Each built-in configuration card can reach only its own selected namespaces.
+type Grant = (&'static str, &'static str);
+const CARDS: &[(Grant, &[Grant])] = &[
+    (
+        ("ui-settings-agent-loop", "@deepseek-ai/dsh-client-ui-settings-agent-loop"),
+        &[("agent-loop", "@deepseek-ai/dsh-agent-loop")],
+    ),
+    (
+        ("ui-settings-shell", "@deepseek-ai/dsh-client-ui-settings-shell"),
+        &[
+            ("bash-sandbox", "@deepseek-ai/dsh-bash-sandbox"),
+            ("pwsh-sandbox", "@deepseek-ai/dsh-pwsh-sandbox"),
+        ],
+    ),
+];
+
+impl super::DesktopProfileSnapshot {
+    pub async fn cards(&self) -> io::Result<DesktopSettings> {
+        self.inputs.check()?;
+        let clients: Vec<_> = CARDS.iter().map(|&(client, _)| client).collect();
+        let enabled = self.registrations.enabled(&clients).await?;
+        let grants: Vec<_> = CARDS.iter()
+            .filter(|((_, name), _)| enabled.contains(name))
+            .flat_map(|(_, rows)| rows.iter().copied())
+            .collect();
+        let namespaces = DesktopSettings::describe(&self.inputs, &self.registrations, &grants).await?;
+        Ok(DesktopSettings {
+            inputs: self.inputs.clone(),
+            registrations: self.registrations.clone(),
+            grants,
+            namespaces,
+            enabled,
+        })
+    }
+
+    pub async fn edit_card(
+        &mut self,
+        cards: &mut DesktopSettings,
+        ns: &str,
+        revision: u64,
+        ops: Vec<SettingsEdit>,
+    ) -> io::Result<Value> {
+        if cards.inputs != self.inputs || !CARDS.iter().any(|((_, name), rows)| {
+            cards.enabled.contains(name) && rows.iter().any(|(id, _)| *id == ns)
+        }) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let result = cards.mutate(ns, revision, ops).await?;
+        if result["ok"] == true {
+            self.inputs.patch.clone_from(&cards.inputs.patch);
+        }
+        Ok(result)
+    }
+}
+
 pub struct DesktopSettings {
+    grants: Vec<Grant>,
     inputs: Inputs,
     registrations: DesktopRegistrations,
     namespaces: Vec<Value>,
@@ -90,6 +146,7 @@ impl DesktopSettings {
         Ok(Self {
             inputs,
             registrations,
+            grants: SCHEMAS.to_vec(),
             namespaces,
             enabled,
         })
@@ -174,7 +231,7 @@ impl DesktopSettings {
         let mut previous = std::mem::take(&mut self.namespaces);
         // The patch verifier admits exactly one namespace. Rebuilding every
         // form would also allocate fresh schema ids for untouched sections.
-        let grant = SCHEMAS
+        let grant = self.grants
             .iter()
             .find(|(id, _)| *id == ns)
             .ok_or(io::ErrorKind::PermissionDenied)?;
@@ -215,7 +272,7 @@ impl DesktopSettings {
         if section["revision"].as_u64() != Some(revision) {
             return Err(io::ErrorKind::WouldBlock.into());
         }
-        let (_, name) = SCHEMAS
+        let (_, name) = self.grants
             .iter()
             .find(|(id, _)| *id == ns)
             .ok_or(io::ErrorKind::PermissionDenied)?;
@@ -241,7 +298,7 @@ impl DesktopSettings {
         let (changes, unset) = plan(section, raw, ops)?;
         let result = self
             .registrations
-            .settings(SCHEMAS, Some((ns, source, &changes, &unset)))
+            .settings(&self.grants, Some((ns, source, &changes, &unset)))
             .await?;
         let patch = result["patch"].as_str().map(str::to_owned);
         let result = publish_settings(&self.inputs, ns, name, &changes, &unset, result)?;

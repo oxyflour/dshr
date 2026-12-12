@@ -1588,3 +1588,42 @@ test('locked settings contributions follow the profile and release the inventory
   assert(!button(reopened, label));
   await close();
 });
+
+test('plugin configuration cards edit through the current inventory', { timeout: 10000 }, async t => {
+  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const panel = frame => find(frame, node => node.seat === 'workspace.main');
+  const section = { ns: 'agent-loop', revision: 7, value: { maxParallelToolCalls: 4 }, user: {}, base: {}, secrets: [],
+    schema: { uid: 2, refs: { 1: { type: 'number', meta: {} }, 2: { type: 'object', meta: {}, dict: { maxParallelToolCalls: 1 } } } } };
+  send({ kind: 'show', snapshot: workspaceSnapshot({ manager: 62 }) });
+  const inventory = await next(frame => frame.method === 'inventory');
+  reply(inventory, { ok: true, value: { capabilities: { managementAvailable: true }, plugins: [], bundles: [] },
+    forms: { ok: true, enabled: ['@deepseek-ai/dsh-client-ui-settings-agent-loop'], value: { writable: true, namespaces: [section] } } });
+  const card = frame => nodes(panel(frame)).find(node => node.label?.includes('Agent 循环'));
+  event(card(await next(card)), 'click');
+  const field = frame => nodes(panel(frame)).find(n => n.input);
+  const save = frame => nodes(panel(frame)).find(n => n.label === '保存' && !n.disabled);
+  const page = await next(field);
+  assert.equal(field(page).input.value, '4');
+  event(field(page), 'change', { value: 'abc' });
+  const invalid = await next(frame => nodes(panel(frame)).some(n => n.text?.startsWith('请填数字')));
+  assert(!save(invalid));
+  event(field(invalid), 'change', { value: '3' });
+  event(save(await next(save)), 'click');
+  const write = await next(frame => frame.method === 'mutate');
+  assert.equal(write.generation, 62);
+  assert.equal(write.service, 'pluginManager');
+  assert.deepEqual(write.input, { ns: 'agent-loop', expectedRevision: 7,
+    ops: [{ op: 'set', path: ['maxParallelToolCalls'], value: 3 }] });
+  const value = { maxParallelToolCalls: 3 };
+  reply(write, { ok: true, value: { ...section, revision: 8, value, user: value } });
+  const reset = frame => nodes(panel(frame)).find(n => n.label === '恢复默认');
+  const updated = await next(frame => reset(frame) && !save(frame) && nodes(panel(frame)).some(n => n.label === '保存'));
+  event(reset(updated), 'click');
+  event(save(await next(save)), 'click');
+  const clear = await next(frame => frame.method === 'mutate');
+  assert.deepEqual(clear.input, { ns: 'agent-loop', expectedRevision: 8,
+    ops: [{ op: 'unset', path: ['maxParallelToolCalls'] }] });
+  reply(clear, { ok: false, error: { message: 'conflict' } });
+  await next(frame => nodes(panel(frame)).some(n => n.text?.startsWith('本部署没有接受')));
+  await close();
+});

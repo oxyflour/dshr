@@ -309,6 +309,36 @@ async fn installed_settings_projection_without_host() -> io::Result<()> {
 }
 
 #[tokio::test]
+#[ignore = "uses locked profile grants and original plugin configuration schemas"]
+async fn installed_manager_cards_without_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let manager = Manager::default();
+    let call = |method: &str, input| manager.request(home, method.to_string(), input);
+    let read = || call("inventory", json!({}));
+    let first = read().await?;
+    let forms = &first["forms"];
+    let sections = forms["value"]["namespaces"].as_array().expect("card schemas");
+    assert!(sections.iter().all(|row| matches!(row["ns"].as_str(), Some("agent-loop" | "pwsh-sandbox" | "bash-sandbox"))));
+    assert!(sections.iter().any(|row| row["ns"] == "pwsh-sandbox" || row["ns"] == "bash-sandbox"));
+    let agent = sections.iter().find(|row| row["ns"] == "agent-loop").unwrap();
+    let edit = |ns: &str| call("mutate", json!({"ns":ns,"expectedRevision":agent["revision"],
+        "ops":[{"op":"set","path":["maxParallelToolCalls"],"value":3}]}));
+    assert_eq!(edit("ui-settings").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(edit("agent-loop").await?["value"]["value"]["maxParallelToolCalls"], 3);
+    assert_eq!(edit("agent-loop").await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    call("setPluginEnabled", json!({"id":"include:command-feedback","enabled":false})).await?;
+    let file = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
+    let patch = fs::read_to_string(&file)?;
+    assert!(patch.contains("maxParallelToolCalls"));
+    fs::write(file, "- id: ui-settings-agent-loop\n  disabled: true\n")?;
+    let disabled = read().await?;
+    assert!(disabled["forms"]["value"]["namespaces"].as_array().unwrap().iter().all(|row| row["ns"] != "agent-loop"));
+    assert_eq!(edit("agent-loop").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    Ok(())
+}
+
+#[tokio::test]
 #[ignore = "uses the locked Desktop settings Clients and inventory gateway"]
 async fn installed_settings_contributions_without_host() -> io::Result<()> {
     let root = tempfile::tempdir()?;

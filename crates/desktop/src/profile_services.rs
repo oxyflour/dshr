@@ -12,8 +12,13 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Default)]
 pub(super) struct Manager {
     install: Arc<std::sync::Mutex<Option<Install>>>,
-    snapshot: Arc<tokio::sync::Mutex<Option<dshr_agent_core::DesktopProfileSnapshot>>>,
+    snapshot: Arc<tokio::sync::Mutex<Option<ManagerSnapshot>>>,
     images: Arc<std::sync::Mutex<std::collections::HashMap<String, Arc<gpui::RenderImage>>>>,
+}
+
+struct ManagerSnapshot {
+    profile: dshr_agent_core::DesktopProfileSnapshot,
+    cards: Option<dshr_agent_core::DesktopSettings>,
 }
 
 #[derive(serde::Deserialize)]
@@ -25,6 +30,12 @@ pub(super) struct Manager {
 )]
 enum Command {
     Inventory {},
+    Mutate {
+        ns: String,
+        ops: Vec<dshr_agent_core::SettingsEdit>,
+        #[serde(rename = "expectedRevision")]
+        revision: u64,
+    },
     Registries {},
     Inspect { spec: String, registry: Option<String> },
     ListVersions { name: String },
@@ -195,11 +206,19 @@ impl Manager {
             let loaded = dshr_agent_core::DesktopProfileSnapshot::load(home, &executable).await?;
             let mut inventory = loaded.inventory().clone();
             inventory["capabilities"] = json!({"managementAvailable":true});
-            *current = Some(loaded);
-            return Ok(json!({"ok":true,"value":inventory}));
+            // A damaged optional form must not prevent managing its package.
+            let cards = loaded.cards().await.ok();
+            let forms = cards.as_ref().map(|data| json!({"ok":true, "enabled":data.enabled(),
+                "value":{"writable":true, "namespaces":data.namespaces()}}));
+            *current = Some(ManagerSnapshot { profile: loaded, cards });
+            return Ok(json!({"ok":true,"value":inventory,"forms":forms}));
         }
-        let snapshot = current.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+        let ManagerSnapshot { profile: snapshot, cards } = current.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
         match command {
+            Command::Mutate { ns, revision, ops } => {
+                let cards = cards.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
+                snapshot.edit_card(cards, &ns, revision, ops).await
+            }
             Command::Registries {} => snapshot.registries().await,
             Command::Inspect { spec, registry } => {
                 snapshot.inspect_package(&spec, registry.as_deref()).await

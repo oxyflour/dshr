@@ -50,6 +50,7 @@ pub enum DesktopPackageChange<'a> {
 
 /// A read-only lease on the same runtime used by active plugin scopes.
 /// Recompose on each check so disabled or substituted services lose access.
+#[derive(Clone)]
 pub struct DesktopRegistrations(pub(crate) Arc<DesktopShared>);
 
 impl DesktopRegistrations {

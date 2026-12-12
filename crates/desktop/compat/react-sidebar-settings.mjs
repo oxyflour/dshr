@@ -12,6 +12,12 @@ const contributions = {
   'settings-plugin-inventory': 'f102f6c46bf1066850d8f1027a8bbd748b76df88cf11702c3c7e1c18318eb234',
 };
 
+export function installConfigForms(host, context) {
+  context.plugin(host.load({
+    settings: 'ebf76f56c79225a3bf484345305ee042f89ed13edd73cc76f8b16766628a17e6',
+  }, { services: { '@deepseek-ai/cordis': { Service } }, globals: { structuredClone } }).get('settings'));
+}
+
 export function registerSidebarSettings(host, locale) {
   const { jsx } = host;
   const slots = createSlots([sidebarSettingsSeat]);
@@ -158,10 +164,7 @@ export function registerSidebarSettings(host, locale) {
         globals: { structuredClone },
         services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderContribution, jsxs: renderContribution } },
       }));
-      const forms = host.load({
-        settings: 'ebf76f56c79225a3bf484345305ee042f89ed13edd73cc76f8b16766628a17e6',
-      }, { services: { '@deepseek-ai/cordis': { Service } }, globals: { structuredClone } }).get('settings');
-      context.plugin(forms);
+      installConfigForms(host, context);
       context.plugin(client);
       const entry = slots.get(sidebarSettingsSeat);
       const store = entry.descriptor.store.create();

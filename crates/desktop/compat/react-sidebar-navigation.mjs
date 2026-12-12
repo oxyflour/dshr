@@ -1,5 +1,6 @@
 import { platform } from './react-assets.mjs';
-import { createClientContext } from './react-client-context.mjs';
+import { installConfigForms } from './react-sidebar-settings.mjs';
+import { createClientGroup, createClientContext } from './react-client-context.mjs';
 import { bindClientHooks, createSnapshotStore } from './react-state.mjs';
 import { createSlotRenderer, projectRegions } from './react-slots.mjs';
 import * as React from 'react';
@@ -163,7 +164,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
   const t = locale.bind(sidebar.descriptor.locale);
   function Main({ generation }) {
     const instance = React.useMemo(() => {
-      const slots = createSlots(['main']);
+      const slots = createSlots(['main', 'plugins.item']);
       const panelInfo = createSnapshotStore({ activePanelId: 'plugins' });
       const lifetime = new AbortController();
       const current = () => !lifetime.signal.aborted && host.current?.state.getSnapshot().manager === generation;
@@ -176,7 +177,9 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       };
       // The original controller reads capability and both lists in sequence.
       // All three must refer to one Core snapshot.
-      let snapshot;
+      let snapshot, initial;
+      const first = new Promise(resolve => { initial = resolve; });
+      let forms = first;
       const read = async key => {
         const response = await snapshot;
         return response?.ok ? { ok: true, value: response.value[key] } : { ok: false };
@@ -184,6 +187,11 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       const remote = {
         pluginInventory: { list() {
           snapshot = request('pluginManager', 'inventory');
+          forms = snapshot.then(response => response?.forms);
+          if (initial) {
+            initial(forms);
+            initial = undefined;
+          } else context.emit('settings/document-updated');
           return read('capabilities');
         } },
         pluginManager: {
@@ -205,11 +213,35 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       };
       const language = createSnapshotStore({ active: 'zh', revision: 0 });
       const context = createClientContext({
-        slots, locale: { ...locale, ...language }, remote, configForms: ctx.configForms,
+        slots, locale: { ...locale, ...language }, remote,
         layout: { ...ctx.layout, panelInfo }, remoteAccess: ctx.remoteAccess,
       });
       context.reflect = { provide: context.provide };
       remote.$on = context.on;
+      const mount = createClientGroup(context, {
+        'settings-agent-loop': '28058c03ce09e23b1781b6a4b465f36ee54bbe1b1092b9184493709fae424dba',
+        'settings-shell': '1c3af2d234db3d42f6c6b1db42404351a2e7bf9944d0dc8d4aacf6f3b1a83abc',
+      }, pins => host.load(pins));
+      remote.settings = {
+        async describe() {
+          const response = await forms;
+          if (!current()) return { ok: false, error: { message: '插件页面已关闭。' } };
+          await mount(response?.enabled ?? [], { slots, locale: context.locale, configForms: context.configForms });
+          return response ?? { ok: false, error: { message: '无法读取插件设置。' } };
+        },
+        async mutate(ns, ops, expectedRevision) {
+          const previous = forms;
+          const result = await request('pluginManager', 'mutate', { ns, ops, expectedRevision });
+          if (result.ok && previous === forms) {
+            const data = await previous;
+            forms = Promise.resolve({ ...data, value: { ...data.value,
+              namespaces: data.value.namespaces.map(row => row.ns === ns ? result.value : row) } });
+            context.emit('settings/document-updated', ns);
+          }
+          return result;
+        },
+      };
+      installConfigForms(host, context);
       context.plugin(clients.get('plugin-manager'));
       const entry = slots.get('main', 'plugins');
       const { hooks, ...actions } = entry.descriptor.inject();
@@ -217,7 +249,10 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       return { ...entry, dispose() { lifetime.abort(); context.dispose(); }, props: { ...actions, ...bindClientHooks(hooks),
         // GPUI lays out the header directly. No cloned DOM measurement tree.
         createHeaderRef: () => null,
-        ...createSlotRenderer(jsx, slots, { locale }), t: locale.bind(entry.descriptor.locale),
+        ...createSlotRenderer(jsx, slots, { locale, bind: ({ descriptor }) => {
+          const { hooks, ...props } = descriptor.inject?.() ?? {};
+          return { ...props, ...bindClientHooks(hooks) };
+        } }), t: locale.bind(entry.descriptor.locale),
         useStore: store.useStore, actions: store.actions } };
     }, [generation]);
     React.useEffect(() => instance.dispose, [instance]);

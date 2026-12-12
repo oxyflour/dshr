@@ -20,7 +20,7 @@ pub use settings::{DesktopSettings, SettingsEdit};
 pub(crate) use services::DesktopRegistry;
 pub use services::{DesktopLease, DesktopServices};
 
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Inputs {
     home: PathBuf,
     patch: Option<String>,
