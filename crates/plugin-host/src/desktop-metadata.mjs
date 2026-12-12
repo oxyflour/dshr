@@ -7,7 +7,7 @@ function profileDisabled(row, conditions) {
 }
 
 // Only expose entries, without discovery, loading, mutation or HMR.
-async function readProfileMetadata({ grant, conditions, service, queries }) {
+async function readProfileMetadata({ grant, conditions, service, queries, activation }) {
   const location = await profileLocation('desktop');
   const { boot, dir } = location;
   const { entries, profileContext } = inspectComposition(location);
@@ -22,10 +22,16 @@ async function readProfileMetadata({ grant, conditions, service, queries }) {
   });
   let scratch;
   try {
-    if (!existsSync(join(dir, 'package.json'))) {
+    if (activation || !existsSync(join(dir, 'package.json'))) {
       scratch = mkdtempSync(join(tmpdir(), 'dshr-inventory-'));
       boot.initProfile(scratch, profileContext.startedBundles);
       profileContext.dir = scratch;
+      if (activation) {
+        // Only the private copy receives a write. The package owns YAML
+        // formatting and default elision. Core validates and publishes it.
+        profileContext.patchPath = join(scratch, boot.PROFILE_PATCH_FILENAME);
+        require('node:fs').writeFileSync(profileContext.patchPath, activation.source || '[]\n');
+      }
     }
     const frame = callFrame(new Map([
       ['profileContext', profileContext],
@@ -36,6 +42,19 @@ async function readProfileMetadata({ grant, conditions, service, queries }) {
       const plugin = await import(locked(entry.name.slice('@deepseek-ai/'.length)));
       await frame.run(plugin.default, entry);
       const owner = { ctx: frame.ctx, services: [service] };
+      if (activation) {
+        const { id, enabled } = activation;
+        const row = snapshot.find(item => item.id === id);
+        if (!row || row.options.name !== activation.name) throw Error('Changed activation target');
+        const result = await callRemote(owner, { service, method: 'setPluginEnabled', params: [id, enabled] });
+        if (!result.ok || result.value.application === 'failed') return { result };
+        const after = boot.composeEntries([boot.readProfilePatches('dsh', profileContext)]);
+        const target = after.find(item => item.id === row.options.id);
+        if (target?.name !== row.options.name || profileDisabled(target, conditions) === enabled) {
+          throw Error('Overridden activation');
+        }
+        return { result, patch: readExtension(profileContext.patchPath, 'utf8') };
+      }
       const results = Object.create(null);
       for (const [key, method] of Object.entries(queries)) {
         const result = await callRemote(owner, { service, method, params: [] });

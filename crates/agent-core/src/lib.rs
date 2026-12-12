@@ -11,6 +11,8 @@ mod compaction;
 #[doc(hidden)]
 pub mod compat_model;
 mod deepseek;
+mod desktop_profile;
+pub use desktop_profile::{DesktopProfileSnapshot, configure_desktop_plugin};
 #[cfg(feature = "agent-phase-timings")]
 #[doc(hidden)]
 pub mod diagnostics;

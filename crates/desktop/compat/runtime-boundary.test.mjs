@@ -254,6 +254,19 @@ test('embedded projection reads have no Host connection or network capability', 
   }
 });
 
+test('D-07 profile edits stay in Core without a supervisor or a client writer', async () => {
+  const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+  const core = await read('../../agent-core/src/desktop_profile.rs');
+  const client = await read('../src/profile_services.rs');
+  const metadata = await read('../../plugin-host/src/desktop-metadata.mjs');
+  for (const code of [core, client, metadata]) {
+    assert.doesNotMatch(code, /dsh-desktop-host|authenticated_host|SidebarHost|Host::attach|child_process|Command::new|boot\.boot\(/);
+  }
+  assert.doesNotMatch(client.split('impl Lease {').at(-1), /fs::write|\.persist\(|\.write_all\(/);
+  assert.match(core, /validate_activation\([^]*?self\.inputs\.publish\(/);
+  assert.match(metadata, /profileContext\.patchPath = join\(scratch,[^]*?method: 'setPluginEnabled'/);
+});
+
 test('dynamic desktop clients cannot attach a second session or start the legacy supervisor', async () => {
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const entry = (await read('../src/session_cordis.rs')).split('impl Conversation {').at(-1);

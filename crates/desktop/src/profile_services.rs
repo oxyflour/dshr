@@ -1,14 +1,10 @@
 use std::{
-    fs,
-    io::{self, Write},
+    fs, io,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
-use dshr_plugin_host::{
-    DesktopRemote,
-    profile::{ProfilePlan, parse_yaml_document},
-};
+use dshr_plugin_host::{DesktopRemote, profile::ProfilePlan};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use url::Url;
@@ -83,17 +79,49 @@ async fn installed_profile_inventory_without_host() -> io::Result<()> {
         })).collect();
         assert_eq!(row["rows"], json!(entries));
     }
-    fs::create_dir_all(&profile)?;
     let patch = profile.join("cordis.patch.yml");
-    fs::write(&patch, "- id: tool-goal\n  disabled: true\n")?;
-    let updated = registrations.inventory().await?;
-    assert!(
-        updated["plugins"]
+    let exe = crate::compatibility_host::desktop_installation()?;
+    let load = || dshr_agent_core::DesktopProfileSnapshot::load(root.path(), &exe);
+    let initial = load().await?;
+    let target = "include:command-feedback";
+    let enabled = |snapshot: &dshr_agent_core::DesktopProfileSnapshot| {
+        snapshot.inventory()["plugins"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|row| row["patchId"] == "tool-goal" && row["enabled"] == false)
+            .find(|row| row["entryId"] == target)
+            .unwrap()["enabled"]
+            == true
+    };
+    assert!(enabled(&initial));
+    for id in ["include:plugin-manager", "include:missing"] {
+        assert!(initial.set_enabled(id, false).await.is_err());
+    }
+    assert_eq!(
+        initial.set_enabled(target, true).await?["value"]["changed"],
+        false
     );
+    assert!(!patch.exists());
+    let result = initial.set_enabled(target, false).await?;
+    assert_eq!(result["value"]["application"], "restart-required");
+    assert_eq!(result["value"]["changed"], true);
+    assert!(initial.set_enabled(target, true).await.is_err());
+    let disabled = load().await?;
+    assert!(!enabled(&disabled));
+    assert_eq!(
+        disabled.set_enabled(target, true).await?["value"]["changed"],
+        true
+    );
+    assert!(enabled(&load().await?));
+    assert_eq!(fs::read_to_string(&patch)?.trim(), "[]");
+    let external = "# preserve this\n- id: command-feedback\n  config: {}\n";
+    fs::write(&patch, external)?;
+    assert!(disabled.set_enabled(target, false).await.is_err());
+    assert_eq!(fs::read_to_string(&patch)?, external);
+    load().await?.set_enabled(target, false).await?;
+    let saved = fs::read_to_string(&patch)?;
+    assert!(saved.contains("# preserve this") && saved.contains("config: {}"));
+    assert!(!enabled(&load().await?));
     fs::write(&patch, "- id: tool-goal\n  disabled: !!js 1 === 1\n")?;
     assert!(registrations.inventory().await.is_err());
     fs::write(&patch, "- id: plugin-manager\n  disabled: true\n")?;
@@ -106,7 +134,7 @@ pub(super) struct Services(Arc<tokio::sync::OnceCell<Arc<Lease>>>);
 
 pub(super) struct Lease {
     pub(super) remote: DesktopRemote,
-    patch: PathBuf,
+    home: PathBuf,
     writes: tokio::sync::Mutex<()>,
 }
 
@@ -159,19 +187,12 @@ impl Services {
                 .await?;
                 Ok(Arc::new(Lease {
                     remote,
-                    patch: home.join("official-desktop/profiles/desktop/cordis.patch.yml"),
+                    home: home.to_owned(),
                     writes: Default::default(),
                 }))
             })
             .await
             .cloned()
-    }
-}
-
-fn source(path: &Path) -> io::Result<String> {
-    match fs::read_to_string(path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
-        result => result,
     }
 }
 
@@ -183,57 +204,6 @@ impl Lease {
         changes: Value,
     ) -> io::Result<Value> {
         let _guard = self.writes.lock().await;
-        let path = &self.patch;
-        let original = source(path)?;
-        let mut result = self
-            .remote
-            .prepare_config(id, name, &original, &changes)
-            .await?;
-        if result["ok"] != true || changes == json!({}) {
-            return Ok(result);
-        }
-        let patch = result
-            .as_object_mut()
-            .and_then(|row| row.remove("patch"))
-            .ok_or(io::ErrorKind::InvalidData)?;
-        let patch = patch.as_str().ok_or(io::ErrorKind::InvalidData)?;
-        // The JS schema can propose formatting, never additional mutations.
-        let mut expected = if original.trim().is_empty() {
-            json!([])
-        } else {
-            parse_yaml_document(path, &original)?
-        };
-        let rows = expected.as_array_mut().ok_or(io::ErrorKind::InvalidData)?;
-        let index = rows
-            .iter()
-            .rposition(|row| {
-                row["id"] == id && row.get("insert").is_none() && row.get("config").is_some()
-            })
-            .unwrap_or_else(|| {
-                rows.push(json!({"id":id,"name":name,"config":{}}));
-                rows.len() - 1
-            });
-        let config = rows[index]["config"]
-            .as_object_mut()
-            .ok_or(io::ErrorKind::InvalidData)?;
-        config.extend(
-            changes
-                .as_object()
-                .ok_or(io::ErrorKind::InvalidData)?
-                .clone(),
-        );
-        if parse_yaml_document(path, patch)? != expected {
-            return Err(io::ErrorKind::PermissionDenied.into());
-        }
-        let parent = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
-        fs::create_dir_all(parent)?;
-        let mut temp = tempfile::NamedTempFile::new_in(parent)?;
-        temp.write_all(patch.as_bytes())?;
-        temp.as_file().sync_all()?;
-        if source(path)? != original {
-            return Err(io::ErrorKind::WouldBlock.into());
-        }
-        temp.persist(path).map_err(|error| error.error)?;
-        Ok(result)
+        dshr_agent_core::configure_desktop_plugin(&self.home, &self.remote, id, name, changes).await
     }
 }

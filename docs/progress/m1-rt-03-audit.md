@@ -164,3 +164,9 @@ plugin-host 源码已无直接构造 JS Context 的调用。profile-boot.mjs 仍
 对照 [Windows 清单](evidence/m1.1/windows-desktop-effective-plugins.json)，24 个包及其行归属一致。202 个 profile 声明的模块、patchId、保护原因一致，session-telemetry-otel 遵循 Core 既有禁用设置。旧 Host 注入的 cordis:include 和两个目录选择器未作为 profile 行返回。空租约未报告活动插件。
 
 清单接口尚未接到产品页面。旧侧栏仍在打开时接管调度器，切换时直接跳过等待会导致两个写入者。剩余约四至五组工作，包括全局页面与配置写入、会话侧栏、回合及调度器所有权、删除主机与镜像、异常恢复和全流程核验。RT-04 另计。
+
+### 2026-12-12 Core 提交插件配置
+
+[M1-RT-03 验证](m1.md#m1-rt-03-core-提交插件配置)。Windows Job 单跑 installed_profile_inventory_without_host，测试程序 41276、conhost 35344、DeepSeek Harness.exe 26168，命令行含 dshr-node-executor.mjs，三者退出。无监督器及官方 Host。测试多次读取和启停时共用执行进程。
+
+原包无 HMR 时返回 restart-required。尚未验证本地安装包在临时目录的解析、热更新和管理页面交互。产品页面仍能启动旧 Host。剩余约四至五组，含全局页面与包管理、会话侧栏、调度与回合所有权、移除监督和镜像、异常恢复与全流程验证。RT-04 另计。

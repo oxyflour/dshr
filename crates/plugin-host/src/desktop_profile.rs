@@ -56,11 +56,10 @@ impl DesktopRegistrations {
             .map(Self)
     }
 
-    /// Read the installed profile with a short-lived, read-only service grant.
-    /// Neither the client nor a profile patch can select another RPC method.
-    pub async fn inventory(&self) -> io::Result<Value> {
+    async fn metadata(&self, activation: Value) -> io::Result<Value> {
         let grant = Registration::pinned("plugin-manager", "@deepseek-ai/dsh-plugin-manager", true);
-        let result = self.0.request("profile/metadata", json!({
+        self.0.request("profile/metadata", json!({
+            "activation": activation,
             "grant": grant,
             "service": "pluginManager",
             "queries": {"plugins":"listPlugins", "bundles":"listBundles"},
@@ -72,7 +71,23 @@ impl DesktopRegistrations {
                 "process.platform === 'win32'": cfg!(windows),
                 "process.platform !== 'win32'": !cfg!(windows),
             }
-        })).await?;
+        })).await
+    }
+
+    /// Only run the pinned mutation on a disposable copy. Core is the writer.
+    pub async fn prepare_activation(
+        &self,
+        id: &str,
+        name: &str,
+        enabled: bool,
+        source: &str,
+    ) -> io::Result<Value> {
+        self.metadata(json!({"id":id, "name":name, "enabled":enabled, "source":source})).await
+    }
+
+    /// Neither the client nor a profile patch can select another RPC method.
+    pub async fn inventory(&self) -> io::Result<Value> {
+        let result = self.metadata(Value::Null).await?;
         if !result["plugins"].as_array().is_some_and(|rows| rows.iter().all(|row| {
             row["entryId"].is_string() && row["moduleName"].is_string() && row["enabled"].is_boolean()
         })) || !result["bundles"].as_array().is_some_and(|rows| rows.iter().all(|row| {

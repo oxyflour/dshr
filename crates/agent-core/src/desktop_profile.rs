@@ -1,0 +1,252 @@
+//! Versioned changes to the desktop profile. Only Core can publish the
+//! reviewed document. Plugin execution receives no destination to commit to.
+use crate::win_file::relative::Parent;
+use dshr_plugin_host::{DesktopRegistrations, DesktopRemote, profile::parse_yaml_document};
+use serde_json::{Value, json};
+use std::{
+    ffi::OsStr,
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
+
+const DIR: &str = "official-desktop/profiles/desktop";
+const PATCH: &str = "cordis.patch.yml";
+
+#[derive(PartialEq)]
+struct Inputs {
+    home: PathBuf,
+    patch: Option<String>,
+    manifest: Option<String>,
+    root: Option<String>,
+    overlay: Option<String>,
+}
+
+fn read(path: &Path) -> io::Result<Option<String>> {
+    match fs::read_to_string(path) {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+impl Inputs {
+    fn capture(home: &Path) -> io::Result<Self> {
+        let dir = home.join(DIR);
+        Ok(Self {
+            home: home.to_owned(),
+            manifest: read(&dir.join("package.json"))?,
+            root: read(&dir.join("cordis.yml"))?,
+            overlay: read(&home.join("official-desktop").join(PATCH))?,
+            patch: read(&dir.join(PATCH))?,
+        })
+    }
+
+    fn check(&self) -> io::Result<()> {
+        if *self != Self::capture(&self.home)? {
+            return Err(io::ErrorKind::WouldBlock.into());
+        }
+        Ok(())
+    }
+
+    fn publish(&self, patch: &str) -> io::Result<()> {
+        let root = self.home.canonicalize()?;
+        let parent = Parent::open(&root, Path::new(DIR), true)?;
+        let _writer = parent.lease()?;
+        let mut stage = parent.stage()?;
+        stage.file.write_all(patch.as_bytes())?;
+        stage.file.sync_all()?;
+        self.check()?;
+        stage.publish(OsStr::new(PATCH), self.patch.is_some())
+    }
+}
+
+pub struct DesktopProfileSnapshot {
+    inputs: Inputs,
+    registrations: DesktopRegistrations,
+    inventory: Value,
+}
+
+impl DesktopProfileSnapshot {
+    pub async fn load(home: &Path, executable: &Path) -> io::Result<Self> {
+        let inputs = Inputs::capture(home)?;
+        let registrations =
+            DesktopRegistrations::open(crate::plugin_runtime(), executable, home).await?;
+        let inventory = registrations.inventory().await?;
+        inputs.check()?;
+        Ok(Self {
+            inputs,
+            registrations,
+            inventory,
+        })
+    }
+
+    pub fn inventory(&self) -> &Value {
+        &self.inventory
+    }
+
+    pub async fn set_enabled(&self, entry_id: &str, enabled: bool) -> io::Result<Value> {
+        self.inputs.check()?;
+        let denied = || io::Error::from(io::ErrorKind::PermissionDenied);
+        let mut rows = self.inventory["plugins"]
+            .as_array()
+            .ok_or_else(denied)?
+            .iter()
+            .filter(|row| row["entryId"] == entry_id);
+        let row = rows.next().ok_or_else(denied)?;
+        if rows.next().is_some() || row.get("readOnlyReason").is_some() {
+            return Err(denied());
+        }
+        let id = row["patchId"].as_str().ok_or_else(denied)?;
+        let name = row["moduleName"].as_str().ok_or_else(denied)?;
+        let source = self.inputs.patch.as_deref().unwrap_or("");
+        let mut proposal = self
+            .registrations
+            .prepare_activation(entry_id, name, enabled, source)
+            .await?;
+        let result = proposal["result"].take();
+        self.inputs.check()?;
+        if result["ok"] != true || result["value"]["application"] == "failed" {
+            return Ok(result);
+        }
+        let value = &result["value"];
+        if value["target"] != entry_id
+            || value["enabled"] != enabled
+            || value["application"] != "restart-required"
+            || !value["changed"].is_boolean()
+        {
+            return Err(denied());
+        }
+        if value["changed"] == true {
+            let patch = proposal["patch"].as_str().ok_or_else(denied)?;
+            validate_activation(
+                &self.inputs.home.join(DIR).join(PATCH),
+                source,
+                patch,
+                id,
+                name,
+                enabled,
+            )?;
+            self.inputs.publish(patch)?;
+        } else if row["enabled"] != enabled {
+            return Err(denied());
+        }
+        Ok(result)
+    }
+}
+
+// The pinned manager may edit a matching rule, append a minimal override,
+// or remove a redundant override when the bundle already supplies the value.
+fn validate_activation(
+    path: &Path,
+    source: &str,
+    patch: &str,
+    id: &str,
+    name: &str,
+    enabled: bool,
+) -> io::Result<()> {
+    let mut expected = parse_yaml_document(
+        path,
+        if source.trim().is_empty() {
+            "[]"
+        } else {
+            source
+        },
+    )?;
+    let candidate = parse_yaml_document(path, patch)?;
+    let rows = expected.as_array_mut().ok_or(io::ErrorKind::InvalidData)?;
+    let index = rows.iter().rposition(|row| {
+        row["id"] == id
+            && row.get("insert").is_none()
+            && (row.get("name").is_none() || row["name"] == name)
+    });
+    if let Some(index) = index {
+        if candidate
+            .as_array()
+            .is_some_and(|next| next.len() + 1 == rows.len())
+            && rows[index]
+                .as_object()
+                .is_some_and(|row| row.keys().all(|k| matches!(k.as_str(), "id" | "disabled")))
+        {
+            rows.remove(index);
+        } else {
+            rows[index]["disabled"] = json!(!enabled);
+        }
+    } else {
+        rows.push(json!({"id":id,"disabled":!enabled}));
+    }
+    if expected != candidate {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(())
+}
+
+pub async fn configure_desktop_plugin(
+    home: &Path,
+    remote: &DesktopRemote,
+    id: &'static str,
+    name: &'static str,
+    changes: Value,
+) -> io::Result<Value> {
+    let inputs = Inputs::capture(home)?;
+    let path = &home.join(DIR).join(PATCH);
+    let original = inputs.patch.as_deref().unwrap_or("");
+    let mut result = remote.prepare_config(id, name, original, &changes).await?;
+    if result["ok"] != true || changes == json!({}) {
+        return Ok(result);
+    }
+    let patch = result
+        .as_object_mut()
+        .and_then(|row| row.remove("patch"))
+        .ok_or(io::ErrorKind::InvalidData)?;
+    let patch = patch.as_str().ok_or(io::ErrorKind::InvalidData)?;
+    // The JS schema can propose formatting, never additional mutations.
+    let mut expected = if original.trim().is_empty() {
+        json!([])
+    } else {
+        parse_yaml_document(path, original)?
+    };
+    let rows = expected.as_array_mut().ok_or(io::ErrorKind::InvalidData)?;
+    let index = rows
+        .iter()
+        .rposition(|row| {
+            row["id"] == id && row.get("insert").is_none() && row.get("config").is_some()
+        })
+        .unwrap_or_else(|| {
+            rows.push(json!({"id":id,"name":name,"config":{}}));
+            rows.len() - 1
+        });
+    let config = rows[index]["config"]
+        .as_object_mut()
+        .ok_or(io::ErrorKind::InvalidData)?;
+    config.extend(
+        changes
+            .as_object()
+            .ok_or(io::ErrorKind::InvalidData)?
+            .clone(),
+    );
+    if parse_yaml_document(path, patch)? != expected {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+
+    inputs.publish(patch)?;
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn activation_may_not_change_config_or_another_registration() {
+        let check = |before, after| {
+            validate_activation(Path::new(PATCH), before, after, "demo", "demo-package", false)
+        };
+        let source = "- id: demo\n  config: { value: 1 }\n";
+        assert!(check(source, "[]").is_err());
+        assert!(check(source, "- id: demo\n  disabled: true\n  config: { value: 2 }\n").is_err());
+        assert!(check("", "- id: demo\n  disabled: true\n- id: other\n  disabled: true\n").is_err());
+        assert!(check("", "- id: demo\n  disabled: false\n").is_err());
+        assert!(check(source, "- id: demo\n  config: { value: 1 }\n  disabled: true\n").is_ok());
+    }
+}
