@@ -32,6 +32,8 @@ struct Plan {
     #[serde(default)]
     extensions: Vec<Grant>,
     imports: BTreeSet<String>,
+    #[serde(default)]
+    projected: BTreeSet<String>,
     services: BTreeSet<String>,
 }
 struct Lease {
@@ -39,6 +41,7 @@ struct Lease {
     bindings: BTreeMap<String, Value>,
     ready: bool,
     bridge: bool,
+    private: bool,
 }
 #[derive(Default)]
 pub(crate) struct Leases(BTreeMap<String, Lease>);
@@ -49,12 +52,18 @@ impl Leases {
             token,
             grants,
             extensions,
-            imports,
+            mut imports,
+            projected,
             services,
         } = serde_json::from_value(plan.clone())?;
         let entries: Vec<Entry> = serde_json::from_value(metadata)?;
         let denied = io::ErrorKind::PermissionDenied;
         let bridge = !imports.is_empty();
+        if !projected.is_empty() && (bridge || !extensions.is_empty()) {
+            return Err(denied.into());
+        }
+        let private = !projected.is_empty();
+        imports.extend(projected);
         if bridge && self.0.values().any(|lease| lease.bridge) {
             return Err(io::Error::other("Core subscription already active"));
         }
@@ -125,7 +134,12 @@ impl Leases {
             let mut reuse = false;
             for lease in self.0.values() {
                 if let Some(old) = lease.entries.iter().find(|old| old.id == row.id) {
-                    if !lease.ready || old != row || lease.bindings[&row.id] != bindings[&row.id] {
+                    if private
+                        || lease.private
+                        || !lease.ready
+                        || old != row
+                        || lease.bindings[&row.id] != bindings[&row.id]
+                    {
                         return Err(io::Error::other(format!(
                             "registration changed or pending: {}",
                             row.id
@@ -149,6 +163,7 @@ impl Leases {
                 bindings,
                 ready: false,
                 bridge,
+                private,
             },
         );
         Ok(result)
@@ -195,6 +210,25 @@ mod tests {
         json!([{"id":"a","name":"first","inject":[],"digest":"1"},
             {"id":"b","name":"second","inject":["base"],"digest":"2"}])
     }
+    #[test]
+    fn private_inputs_cannot_cross_leases_or_claim_the_callback_channel() {
+        let mut leases = Leases::default();
+        let mut view = plan("one");
+        view["projected"] = json!(["loader"]);
+        leases.bind(&view, rows()).unwrap();
+        leases.ready("one").unwrap();
+        assert!(leases.bind(&plan("two"), rows()).is_err());
+        let mut bridge = plan("bridge");
+        bridge["grants"] = json!([]);
+        bridge["imports"] = json!(["sessions"]);
+        bridge["services"] = json!([]);
+        leases.bind(&bridge, json!([])).unwrap();
+        assert_eq!(leases.release("one"), json!(["b", "a"]));
+        view["imports"] = json!(["sessions"]);
+        leases.release("bridge");
+        assert!(leases.bind(&view, rows()).is_err());
+    }
+
     #[test]
     fn only_the_last_owner_unloads_in_reverse_order() {
         let mut leases = Leases::default();

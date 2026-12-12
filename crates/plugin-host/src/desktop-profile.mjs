@@ -230,8 +230,9 @@ async function validateOwner(owner) {
   if (owner.expired) throw Error('Expired profile registration');
   try {
     const entries = inspectComposition(owner.location).entries;
+    if (owner.projection && !isDeepStrictEqual(entries, owner.projection.entries)) throw Error('Changed loader projection');
     await checkRoster(entries, owner.grants, owner.roster);
-    const current = selectEntries(entries, owner.grants, owner.roster);
+    const current = selectEntries(projectedEntries(entries, owner.projection), owner.grants, owner.roster);
     current.push(...extensionRows(entries, owner.extensions));
     if (!isDeepStrictEqual(current, owner.selected)) throw Error('Desktop profile changed');
   } catch (error) {
@@ -241,14 +242,16 @@ async function validateOwner(owner) {
   if (owner.expired) throw Error('Expired profile registration');
 }
 
-async function acquireProfile({ token, grants, services, imports, roster, extensions = [] }, signal, callHost, provide) {
+async function acquireProfile({ token, grants, services, imports, roster, projection, extensions = [] }, signal, callHost, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
   if (!!provide !== !!imports.length) throw Error('Missing Core service channel');
   const location = await profileLocation('desktop');
   const composition = inspectComposition(location);
   await checkRoster(composition.entries, grants, roster);
-  const selected = selectEntries(composition.entries, grants, roster);
+  const rows = projectedEntries(composition.entries, projection);
+  const selected = selectEntries(rows, grants, roster);
   selected.push(...extensionRows(composition.entries, extensions));
+  if (projection && selected.some(row => row.inject != null)) throw Error('Unexpected inventory dependencies');
   const plugins = new Map();
   const { mount, verify, bindings } = await callHost('profile/bind', await declarations(selected, extensions, plugins));
   signal.throwIfAborted();
@@ -256,10 +259,15 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
   const base = new Map([['profileContext', composition.profileContext],
     [environment.DSH_LAUNCH_ENVIRONMENT_KEY, environment.createLaunchEnvironmentSnapshot([])]]);
   const inputs = new Map();
-  const frame = callFrame(inputs, profileEvents);
+  const events = projection ? Object.create(null) : profileEvents;
+  const frame = callFrame(inputs, events);
   const owner = { ids: selected.map(item => item.id), grants, selected, extensions, location, services, roster,
     pending: new Set(), frame, ctx: frame.ctx, bridge: !!provide, expired: true };
   profileUsers.set(token, owner);
+  if (projection) {
+    owner.projection = projectLoader(owner, composition, rows, projection);
+    for (const [key, value] of owner.projection.inputs) inputs.set(key, value);
+  }
   if (provide) {
     provide(frame.ctx, async id => {
       signal.throwIfAborted();
@@ -273,12 +281,12 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
     signal.throwIfAborted();
     if (mount.includes(entry.id)) {
       const { providers, native } = bindings[entry.id];
-      const deps = new Map(base);
-      for (const name of native) deps.set(name, frame.outputs.get(name));
+      const deps = projection ? new Map() : new Map(base);
+      for (const name of native) deps.set(name, projection ? inputs.get(name) : frame.outputs.get(name));
       for (const id of providers) {
         for (const [key, value] of executions.get(id).outputs) deps.set(key, value);
       }
-      const handle = callFrame(deps, profileEvents);
+      const handle = callFrame(deps, events);
       executions.set(entry.id, handle);
       handle.fiber = await handle.run(plugins.get(entry.id), entry);
     }
@@ -304,7 +312,7 @@ async function releaseProfile(token, callHost) {
     const unload = await callHost('profile/unmount', null);
     await disposeExecutions(unload);
   } finally {
-    await owner?.frame.dispose();
+    try { await owner?.frame.dispose(); } finally { owner?.cleanup?.(); }
   }
 }
 

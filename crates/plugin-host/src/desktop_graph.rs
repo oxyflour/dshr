@@ -71,8 +71,28 @@ impl Graph {
     }
 
     pub(crate) fn resolve(&self, home: &Path, services: &[&'static str]) -> io::Result<Plan> {
+        self.resolve_with(home, services, &[])
+    }
+
+    // Only private profile transactions have a loader projection. In particular,
+    // a normal remote lease must never grant unrestricted package mutations.
+    pub(crate) fn inventory(&self, home: &Path) -> io::Result<Plan> {
+        self.resolve_with(
+            home,
+            &["pluginManager"],
+            &["loader", "profileContext", "pluginPackages"],
+        )
+    }
+
+    fn resolve_with(
+        &self,
+        home: &Path,
+        services: &[&'static str],
+        projected: &[&'static str],
+    ) -> io::Result<Plan> {
         let mut walk = Walk {
             graph: self,
+            projected,
             home,
             visiting: BTreeSet::new(),
             ready: BTreeSet::new(),
@@ -93,6 +113,7 @@ impl Graph {
 
 struct Walk<'a> {
     graph: &'a Graph,
+    projected: &'a [&'static str],
     home: &'a Path,
     visiting: BTreeSet<&'static str>,
     ready: BTreeSet<&'static str>,
@@ -101,7 +122,7 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn visit(&mut self, key: &'static str) -> io::Result<()> {
-        if self.graph.native.contains(key) {
+        if self.graph.native.contains(key) || self.projected.contains(&key) {
             self.plan.imports.insert(key);
             return Ok(());
         }
@@ -148,6 +169,19 @@ impl Walk<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn package_management_requires_the_private_loader_projection() {
+        let graph = Graph::bundled(&[]).unwrap();
+        let home = Path::new(".");
+        assert!(graph.resolve(home, &["pluginManager"]).is_err());
+        let plan = graph.inventory(home).unwrap();
+        assert_eq!(plan.grants.len(), 1);
+        assert_eq!(
+            plan.imports,
+            BTreeSet::from(["loader", "profileContext", "pluginPackages"])
+        );
+    }
 
     #[test]
     fn reject_duplicate_native_missing_and_cyclic_services() {

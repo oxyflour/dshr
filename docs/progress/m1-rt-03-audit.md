@@ -229,3 +229,11 @@ Windows Job 独立测 installed_mcp_image_projection_without_host，测试程序
 Windows Job 单跑 installed_global_close_releases_mcp_before_next_turn，测试程序 22448。在无窗口 GPUI 下使用菜单分发函数打开设置，监督器 9564、官方 Host 17916、stdio 测试服务器 21972。关闭并立即打开插件管理，前一组退出后才出现监督器 10756 和官方 Host 26208，测试服务器 34684 和 30324 先后退出。第二次关闭期间原包执行器 2244 已开始读取注册信息，第二组旧进程退出后才出现 Core 路径的测试服务器 21280 和 5416，二者先后退出。另有原包执行器 9240、dsh-subprocess-local 的 runner.js 41676、两个 git.exe 和 conhost。全部退出。后续脚本模型回合通过真实 stdio 工具计算，Core 日志记录 Fixture sum: 42。未观察到回合重启旧 Host。观察到的两个原包执行器仍需单独核对，不属于单进程验收。
 
 本次未挂载 CEF，未验证真实设置页面的全部交互、热更新和长回合中打开页面的等待时长。旧进程仍由设置、插件管理或会话侧栏触发。尚有约四组，含全局页面与包管理、文件及会话和终端、活动页面的 MCP 连接、删除会话副本与监督及恢复入口。RT-04 另计。
+
+### 2026-12-13 管理器装配归入 Core
+
+[M1-RT-03 回归](m1.md#m1-rt-03-管理器装配归入-core)。旧的清单查询在 desktop-metadata.mjs 单独导入管理器并构造执行环境，绕开 Rust 的注册表。现在原包使用 desktop-services.json 里的声明，和普通服务共用声明检查、依赖绑定、挂载和逆序卸载。仅限 Core 生成的清单操作可以获得 loader 条目快照、profileContext、pluginPackages。普通远程调用不能申请该服务。临时写入副本不跨请求复用，不占用定时投递的订阅通道。插件启用条件按同一组已知表达式在挂载和调用前复核，未知条件拒绝。
+
+Windows Job 单跑 installed_shared_desktop_services，测试进程 26208 和一个原包执行器 14284。测试先在工具服务存续期间并发读取两次清单，拒绝不存在的启停目标后重读，确认原有服务集合不变。定时订阅与 MCP 共存时再次读取并检查工具目录。文件关联枚举还触发 powershell.exe 42236、csc.exe 38628、cvtres.exe 40256，另有两个 conhost。所有进程退出。直接运行时 Windows Shell 关联枚举返回 E_FAIL，此分支仅覆盖失败隔离。没有官方 Host、监督器或独立 React Worker。
+
+Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进程 40560、conhost 37288、原包执行器 42008，全部退出。直接打开 GPUI 原版管理器，检查列表、详情图片、返回、包启停和关闭。未经过普通菜单。开发版二进制中同时存在新的 projectLoader 和旧的 dsh-desktop-host 入口。剩余约四组，含全局设置与包生命周期、文件和会话及终端、活动页面 MCP 服务所有权、删除镜像和监督及恢复入口。RT-04 另计。

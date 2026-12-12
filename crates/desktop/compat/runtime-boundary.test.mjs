@@ -420,6 +420,9 @@ test('D-07 profile edits stay in Core without a supervisor or a client writer', 
   }
   assert.doesNotMatch(client.split('impl Lease {').at(-1), /fs::write|\.persist\(|\.write_all\(/);
   assert.match(core, /validate_activation\([^]*?self\.inputs\.publish\(/);
+  assert.doesNotMatch(metadata, /callFrame\(|\.run\(|import\(/);
+  const registrations = await read('../../plugin-host/src/desktop_profile.rs');
+  assert.match(registrations, /graph\.inventory\(home\)[^]*?\.mount\(&profile\.plan\)[^]*?profile\.close\(\)/);
   assert.match(metadata, /profileContext\.patchPath = join\(scratch,[^]*?method: 'setPluginEnabled'/);
 });
 

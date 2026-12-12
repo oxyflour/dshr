@@ -57,23 +57,38 @@ impl DesktopRegistrations {
     }
 
     async fn metadata(&self, operation: Value) -> io::Result<Value> {
-        let grant = Registration::pinned("plugin-manager", "@deepseek-ai/dsh-plugin-manager", true);
-        self.0.request("profile/metadata", json!({
+        // Keep each disposable profile private until its effects have drained.
+        let _exclusive = self.0.projection.lock().await;
+        let home = self.0.profile_dir().parent().ok_or(io::ErrorKind::InvalidInput)?;
+        let selection = self.0.graph.inventory(home)?;
+        let token = next_token();
+        let plan = json!({
+            "token":token, "grants":selection.grants, "services":["pluginManager"],
+            "imports":[], "projected":selection.imports,
+            "projection":{
+                "activation":operation.get("activation").and_then(|data| data.get("source")),
+                "bundle":operation.get("bundle").is_some(),
+                "conditions": {
+                    "!ctx.get('profileContext')": false,
+                    "ctx.get('profileContext')?.name !== 'desktop'": false,
+                    "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME":
+                        !self.0.has_primary_runtime(),
+                    "process.platform === 'win32'": cfg!(windows),
+                    "process.platform !== 'win32'": !cfg!(windows),
+                }
+            }
+        });
+        let profile = DesktopProfile { host: self.0.clone(), token, plan, roster: None };
+        profile.host.mount(&profile.plan).await?;
+        let result = profile.request("profile/metadata", json!({
             "activation": operation.get("activation"),
             "bundle": operation.get("bundle"),
             "detail": operation.get("detail"),
-            "grant": grant,
             "service": "pluginManager",
-            "queries": {"plugins":"listPlugins", "bundles":"listBundles"},
-            "conditions": {
-                "!ctx.get('profileContext')": false,
-                "ctx.get('profileContext')?.name !== 'desktop'": false,
-                "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME":
-                    !self.0.has_primary_runtime(),
-                "process.platform === 'win32'": cfg!(windows),
-                "process.platform !== 'win32'": !cfg!(windows),
-            }
-        })).await
+            "queries": {"plugins":"listPlugins", "bundles":"listBundles"}
+        }), Duration::from_secs(30)).await;
+        profile.close().await?;
+        result
     }
 
     /// Only run the pinned mutation on a disposable copy. Core is the writer.
@@ -213,6 +228,11 @@ pub(crate) struct DesktopProfile {
     roster: Option<Roster>,
 }
 
+fn next_token() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed).to_string()
+}
+
 impl DesktopProfile {
     pub(crate) async fn reserve(
         owner: crate::PluginRuntime,
@@ -220,9 +240,8 @@ impl DesktopProfile {
         home: &Path,
         services: &[&'static str],
     ) -> io::Result<Self> {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
         let plan = owner.graph.resolve(home, services)?;
-        let token = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
+        let token = next_token();
         let host = owner
             .acquire(executable, &home.join("official-desktop"))
             .await?;

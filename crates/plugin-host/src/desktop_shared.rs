@@ -68,6 +68,8 @@ struct Slot {
 }
 
 pub(crate) struct DesktopShared {
+    pub(crate) graph: Arc<crate::desktop_graph::Graph>,
+    pub(crate) projection: Mutex<()>,
     leases: std::sync::Mutex<crate::desktop_leases::Leases>,
     executable: PathBuf,
     profile: PathBuf,
@@ -110,6 +112,8 @@ impl PluginRuntime {
         let (release, released) = oneshot::channel();
         let (done, stopped) = oneshot::channel();
         let host = Arc::new(DesktopShared {
+            graph: self.graph.clone(),
+            projection: Mutex::new(()),
             leases: Default::default(),
             executable: executable.to_owned(),
             profile: profile.to_owned(),
@@ -137,6 +141,10 @@ impl PluginRuntime {
 }
 
 impl DesktopShared {
+    pub(crate) fn profile_dir(&self) -> &Path {
+        &self.profile
+    }
+
     pub(crate) fn has_primary_runtime(&self) -> bool {
         self.executable.parent().is_some_and(|root| {
             root.join("resources/runtime/primary-runtime").is_dir()
@@ -294,6 +302,18 @@ mod tests {
             owner.close().await?;
             let activated = a.request("profile/active", Value::Null).await?;
             assert_eq!(activated, json!(["system-prompt","tools","tool-executor-native","timeout-policy"]));
+            // Two panel queries share this executor but never each other's
+            // writable scratch profile or the tools owner's loader.
+            let registrations = crate::DesktopRegistrations::open(core.clone(), &exe, &home).await?;
+            assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &["pluginManager"]).await.is_err());
+            let (inventory, other) = tokio::join!(registrations.inventory(), registrations.inventory());
+            let inventory = inventory?;
+            assert_eq!(inventory["selection"], other?["selection"]);
+            assert!(registrations.prepare_activation("missing", "missing", false, "").await.is_err());
+            assert_eq!(inventory["selection"], registrations.inventory().await?["selection"]);
+            assert_eq!(a.request("profile/active", Value::Null).await?, activated);
+            assert_eq!(a.transport.pid(), Some(pid));
+            drop(registrations);
             // Another owner's live dependency must not make an incomplete plan valid.
             assert!(a.mount(&missing).await.is_err());
             assert!(a.mount(&json!({"token":"empty","grants":[],"services":["tools"],"imports":[]})).await.is_err());
@@ -393,6 +413,9 @@ mod tests {
                     );
                     assert_eq!(scheduled?["definitions"].as_array().unwrap().len(), 4);
                     assert_eq!(managed?, catalog);
+                    let view = crate::DesktopRegistrations::open(core.clone(), &exe, &home).await?;
+                    assert!(view.inventory().await?["plugins"].is_array());
+                    assert_eq!(fresh.request(request(), deadline).await?, catalog);
                     let lookup = |preset: Option<&str>| timer.request(json!({
                         "operation":"catalog","includeSchedule":true,"preset":preset
                     }));

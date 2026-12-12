@@ -50,7 +50,10 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   }
   if (operation === 'scope/request') return scopedRequest(args, signal, callHost);
   if (operation === 'scope/close') return closeToolScope(args.token);
-  if (operation === 'profile/metadata') return changeGraph(() => readProfileMetadata(args));
+  if (operation === 'profile/metadata') {
+    return withProfile(args.token, async owner =>
+      replyInChunks(await readProfileMetadata(owner, args), callHost, signal));
+  }
   if (operation === 'profile/inspect') return inspectProfile(args.grants);
   if (operation === 'profile/active') return changeGraph(() =>
     [...executions.keys()]);
