@@ -37,6 +37,10 @@ impl DesktopSchedule {
     }
 
     pub async fn request(&self, mut args: Value) -> io::Result<Value> {
+        if args["operation"] == "panel" && (!args["input"].is_object() ||
+            !matches!(args["method"].as_str(), Some("create" | "edit" | "history" | "run" | "deliveryLimits" | "deleteInactive"))) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let catalog = args["operation"] == "catalog";
         if catalog || args["operation"] == "execute" {
             let preset: Option<String> = serde_json::from_value(args["preset"].clone())?;

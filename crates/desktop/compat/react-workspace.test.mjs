@@ -1372,3 +1372,45 @@ test('locked Workspace browser moves whole groups and orders sessions with its o
     assert(nodes(cancelled.tree).indexOf(row(cancelled, 'Session b')) < nodes(cancelled.tree).indexOf(row(cancelled, 'Session a')));
     await reopened.close();
   });
+
+test('locked main slot searches, opens the schedule editor, and scopes task tab updates', { timeout: 15000 }, async t => {
+  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const page = f => find(f, node => node.seat === 'workspace.main');
+  const fields = f => nodes(page(f)).filter(n => n.input);
+  const button = (f, name) => nodes(page(f)).find(n => n.tag === 'button'
+    && (n.label === name || nodes(n).some(m => m.text === name)));
+  const task = { id: 'schedule-fixture', status: 'active', title: 'Task alpha', prompt: 'Read tomorrow', kind: 'after',
+    afterSeconds: 60, scheduledAt: '2099-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+    target: { kind: 'session', sessionId: 'a' }, involvedSessionIds: ['a'] };
+  const snapshot = (main, task) => workspaceSnapshot({ schedule: { revision: 1, main, task } });
+  send({ kind: 'show', snapshot: snapshot(1) });
+  reply(await next(f => f.operation === 'readScheduleCatalog'), { ok: true, value: [task] });
+  let f = await next(f => button(f, task.title));
+  event(fields(f)[0], 'change', { value: 'absent task' });
+  f = await next(f => fields(f)[0]?.input.value === 'absent task' && !button(f, task.title));
+  event(fields(f)[0], 'change', { value: '' });
+  f = await next(f => button(f, task.title));
+  event(button(f, '选择创建方式'), 'click');
+  f = await next(f => button(f, '手动创建'));
+  event(button(f, '手动创建'), 'click');
+  f = await next(f => fields(f).some(n => n.input.multiline));
+  assert(button(f, '关闭创建页'));
+  const selected = { ...task, id: 'selected-task', title: 'Task beta' };
+  send({ kind: 'update', snapshot: snapshot(2, { id: selected.id, sessionId: 'a' }) });
+  // The tab first renders the previous catalog before its own subscription mounts.
+  reply(await next(f => f.operation === 'readScheduleCatalog'), { ok: true, value: [selected] });
+  f = await next(f => fields(f)[0]?.input.value === selected.title && button(f, '暂停任务') && !button(f, '暂停任务').disabled);
+  assert.equal(fields(f).length, 2);
+  event(button(f, '暂停任务'), 'click');
+  const edit = await next(f => {
+    if (f.operation === 'readScheduleCatalog') reply(f, { ok: true, value: [selected] });
+    return f.operation === 'panelRequest' && f.method === 'edit';
+  });
+  assert.equal(edit.generation, 2);
+  assert.equal(edit.service, 'schedule');
+  assert.deepEqual(edit.input, { id: selected.id, action: 'update', patch: { active: false }, expectedUpdatedAt: selected.updatedAt });
+  send({ kind: 'update', snapshot: snapshot(null) });
+  await next(f => f.kind === 'frame' && !page(f));
+  reply(edit, { ok: false });
+  await close();
+});

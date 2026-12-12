@@ -168,7 +168,7 @@ export function createWorkspaceClient(host, archive) {
     selectWorkspaces: select => selectStore(workspaces, select), selectSessions: select => selectStore(sessions, select),
     brandFrame: brand.component,
   });
-  const schedules = registerScheduleCatalog(host, locale);
+  const schedules = registerScheduleCatalog(host, locale, { sessions, workspaces, notify });
   const renderNavigation = registerSidebarNavigation(host, locale, notify, schedules.panel, shortcutReference.catalog);
   // DSH-ADAPT[workspace-gap] 工作区挂在侧栏根节点之外，显式恢复图文间距、行内边距和绘制缩进。
   // 升级时核对原版侧栏根类 wtg9ga_root 与下列三个变量。
@@ -332,6 +332,7 @@ export function createWorkspaceClient(host, archive) {
       view.headerMenu.render(snapshot.sessionHeaderMenu),
       subagents.render(view, snapshot.subagentCatalog),
       jobs.render(view, snapshot.jobSession),
+      snapshot.schedule?.main && schedules.main(snapshot.schedule),
       schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
       notice && jsx(WorkspaceNotice, { view, notice }, `archive:${notice.seq}`), jsx(quota.QuotaNotice, {}, 'quota-notice'),
       shortcutReference.render(),

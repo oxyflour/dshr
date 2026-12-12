@@ -12,7 +12,7 @@ const toast = 'shell.overlay';
 const navbar = 'sidebar.panellist';
 const noop = () => {};
 
-export function registerScheduleCatalog(host, locale, { transcript = false } = {}) {
+export function registerScheduleCatalog(host, locale, { transcript = false, sessions, workspaces, notify } = {}) {
   const { jsx } = host;
   const menu = host.anchoredMenuAdapter({ seat: headerSeat,
     isTrigger: props => props['data-schedule-reminder-entry'] !== undefined, iconOnly: true });
@@ -23,10 +23,28 @@ export function registerScheduleCatalog(host, locale, { transcript = false } = {
     await host.requestAction(view, operation, fields) ?? { ok: false }
   );
 
-  const slots = createSlots([header, rowLeading, rowHover, toast, navbar, turnTail]);
+  const slots = createSlots([header, rowLeading, rowHover, toast, navbar, turnTail, ...(!transcript ? ['main', 'sidebar.right.pane.tab'] : [])]);
   let turnDefinition;
+  const selection = () => host.current?.state?.getSnapshot().schedule?.main;
+  const call = async (method, input = {}) => {
+    const generation = selection();
+    const unavailable = { ok: false, error: { code: 'unavailable' } };
+    if (!generation) return unavailable;
+    const result = await request(host.current, 'panelRequest', { generation, service: 'schedule', method, input });
+    if (selection() !== generation || (!result.ok && !result.error)) return unavailable;
+    return result;
+  };
   const ctx = createClientContext({
     slots, locale,
+    sessions: { list: sessions }, workspaces: { list: workspaces },
+    uiWorkspace: {
+      openSession: id => notify('openScheduledSession', { id, generation: selection() }),
+      startSession: (_, { prompt }) => notify('startScheduleConversation', { prompt, generation: selection() }),
+    },
+    sidebarRight: { tabsIn: id => {
+      const task = host.current?.state?.getSnapshot().schedule?.task;
+      return task?.sessionId === id ? [task] : [];
+    } },
     sidebarRightTabs: { register: noop }, uiConversation: { events: { register(definition) {
       if (definition.kind === 'schedule-created') turnDefinition = definition;
     } } },
@@ -35,12 +53,16 @@ export function registerScheduleCatalog(host, locale, { transcript = false } = {
     } },
     remote: {
       schedule: {
+        ...Object.fromEntries(['create', 'run', 'deliveryLimits', 'history', 'deleteInactive']
+          .map(name => [name, input => call(name, input)])),
         async catalog() {
           if (!transcript) return request(host.current, 'readScheduleCatalog');
           return await host.request(host.current, 'scheduleCatalogRequest', {}) ?? { ok: false };
         },
-        edit: ({ id, action }) => {
+        edit: input => {
+          const { id, action } = input;
           const owner = deleting.get(id);
+          if (!owner && !transcript && selection()) return call('edit', input);
           return action === 'delete' && owner ? request(owner.view, 'deleteScheduleTask', { task: id, session: owner.session })
             : Promise.resolve({ ok: false });
         },
@@ -62,6 +84,18 @@ export function registerScheduleCatalog(host, locale, { transcript = false } = {
   const { useCatalog, useToast } = bindClientHooks({ catalog: read.hooks.catalog, toast: toastSource });
   const useAccess = () => true;
   const useSession = select => select({ openState: 'open' });
+
+  function Main({ task, generation }) {
+    const entry = task ? slots.get('sidebar.right.pane.tab') : slots.get('main', 'schedules');
+    const tab = task && { id: task.id, kind: 'scheduleTask', contentId: task.id,
+      navigation: { params: task, revision: 1 }, actions: { close: () => notify('closePanel', { id: task.id, generation }) } };
+    const store = React.useMemo(() => entry.descriptor.store.create(), []);
+    const { hooks, ...actions } = React.useMemo(() => entry.descriptor.inject(), []);
+    return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { fullWidth: true, flexGrow: true, minHeight: 0 },
+      children: jsx(entry.component, { ...actions, ...bindClientHooks({ ...hooks, sessions, workspaces }),
+        sessionId: task?.sessionId, useTabInfo: () => ({ tab }),
+        t: locale.bind(entry.descriptor.locale), useStore: store.useStore, actions: store.actions }) });
+  }
 
   function Header({ view, session }) {
     const openTaskDetail = task => host.emit(view, 'action', { operation: 'openScheduleTask', task, session });
@@ -95,6 +129,7 @@ export function registerScheduleCatalog(host, locale, { transcript = false } = {
   }
 
   return {
+    main: ({ task, main }) => jsx(Main, { task, generation: main }, String(main)),
     panel: slots.get(navbar, 'schedules'),
     Created,
     render(view, schedule) { return menu.mount(Header, view, schedule?.session); },

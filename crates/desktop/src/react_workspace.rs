@@ -199,6 +199,10 @@ enum SidebarAction {
     OpenCatalogChild { session: String, parent: String, child: String, mode: String, aside: bool },
     JobCommand { session: String, request: u64, command: DesktopJobCommand },
     ReadScheduleCatalog { request: u64 },
+    PanelRequest { request: u64, generation: u64, service: String, method: String, input: Value },
+    OpenScheduledSession { generation: u64, id: String },
+    StartScheduleConversation { generation: u64, prompt: String },
+    ClosePanel { generation: u64, id: String },
     DeleteScheduleTask { request: u64, session: String, task: String },
     OpenScheduleTask { session: String, task: String },
     ExpandGroup { id: String, expanded: bool },
@@ -238,6 +242,8 @@ pub(super) struct ReactWorkspace {
     input: TextField,
     rename_input: TextField,
     shortcut_input: TextField,
+    panel_inputs: HashMap<u32, TextField>,
+    panel_scrolls: HashMap<u32, ScrollHandle>,
     shortcut_origin: Option<FocusHandle>,
     shortcut_scope: FocusHandle,
     shortcut_keys: ShortcutInput,
@@ -328,6 +334,8 @@ impl ReactWorkspace {
             input,
             rename_input,
             shortcut_input,
+            panel_inputs: Default::default(),
+            panel_scrolls: Default::default(),
             shortcut_origin: None,
             shortcut_scope: cx.focus_handle(),
             shortcut_keys: ShortcutInput::default(),
@@ -391,7 +399,7 @@ impl ReactWorkspace {
     }
 
     fn dialog(&self) -> Option<&Node> {
-        ["workspace-dialog", COMPOSER_WORKSPACE_SEAT, SHORTCUT_REFERENCE_SEAT]
+        ["workspace-dialog", COMPOSER_WORKSPACE_SEAT, SHORTCUT_REFERENCE_SEAT, "workspace.main"]
             .into_iter().find_map(|seat| self.portal_dialog(seat))
     }
 
@@ -969,6 +977,8 @@ impl Conversation {
         json!({"canNavigate":self.can_change_selection(), "selected":selected.as_ref().map(|scope| &scope.1),
             "schedule":{
                 "revision":self.schedule_revision,
+                "main":self.schedule_panel_open().then_some(self.panel_generation),
+                "task":self.current_schedule_task().map(|id| json!({"sessionId":selected.as_ref().map(|scope| &scope.1),"id":id})),
                 "session":selected.as_ref().filter(|_| !self.is_blank_conversation() && !self.is_archived()).map(|scope| &scope.1),
             },
             "jobSession":selected.as_ref().filter(|_|self.turn_started || self.messages.len() > 0).map(|scope| &scope.1),
@@ -1087,6 +1097,8 @@ impl Conversation {
             let rename = client.rename_input.id == Some(id);
             let focus = if rename {
                 Some(client.rename_input.state.read(cx).focus_handle_ref().clone())
+            } else if let Some(field) = client.panel_inputs.get(&id) {
+                Some(field.state.read(cx).focus_handle_ref().clone())
             } else if client.shortcut_input.id == Some(id) {
                 Some(client.shortcut_input.state.read(cx).focus_handle_ref().clone())
             } else if client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some_and(|dialog| dialog.id == id) {
@@ -1251,6 +1263,33 @@ impl Conversation {
                 client.menu_scrolls.bind(tree.as_ref(), &client.anchors);
                 client.tree = tree;
                 client.flush_quota_notice();
+                let mut fields = std::mem::take(&mut client.panel_inputs);
+                let mut scrolls = std::mem::take(&mut client.panel_scrolls);
+                if let Some(panel) = client.tree.as_ref().and_then(|root| root.find(|node| node.seat.as_deref() == Some("workspace.main"))) {
+                    panel.visit(&mut |node| {
+                        let id = node.id;
+                        if node.style.scroll {
+                            client.panel_scrolls.insert(id, scrolls.remove(&id).unwrap_or_default());
+                        }
+                        let Some(input) = &node.input else { return };
+                        let mut field = fields.remove(&id).unwrap_or_else(|| {
+                            let field = TextField::new(input.multiline, cx);
+                            cx.subscribe(&field.state, move |this, _, event, _| {
+                                let client = &mut this.react_workspace;
+                                if let InputEvent::Changed(value) = event
+                                    && let Some(id) = client.panel_inputs.get_mut(&id).and_then(|field| field.edited(value))
+                                {
+                                    client.event(id, "change", json!({"value":value.as_ref()}));
+                                }
+                            }).detach();
+                            field
+                        });
+                        if field.bind(Some((id, input)), cx).is_some() {
+                            client.requested_focus = Some(id);
+                        }
+                        client.panel_inputs.insert(id, field);
+                    });
+                }
                 if client.canvas_id() != previous_canvas {
                     client.canvas.clear();
                 }
@@ -1258,6 +1297,7 @@ impl Conversation {
                     .tree
                     .as_ref()
                     .and_then(|root| root.find(|node| node.input.is_some()
+                        && !client.panel_inputs.contains_key(&node.id)
                         && !matches!(node.native_slot.as_deref(), Some("session-rename" | SHORTCUT_SEARCH))))
                     .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
                 if let Some(id) = client.input.bind(field, cx) {
@@ -1458,6 +1498,39 @@ impl Conversation {
                 self.open_catalog_child(&session, parent, child, &mode, aside, cx);
             }
             SidebarAction::JobCommand { session, request, command } => self.run_hosted_job_command(&session, request, command, cx),
+            SidebarAction::PanelRequest { request, generation, service, method, input } => {
+                let allowed = self.schedule_panel_open() && generation == self.panel_generation && service == "schedule"
+                    && (self.schedule_task.is_none() || self.current_schedule_task().is_some_and(|task| {
+                        method == "deliveryLimits" || matches!(method.as_str(), "edit" | "run" | "history") && input["id"] == task
+                    }));
+                let Some(channel) = allowed.then(|| self.schedule_service(cx)).flatten() else {
+                    self.react_workspace.reply(request, json!({"ok":false}));
+                    return;
+                };
+                let receipt = self.react_workspace.receipt(request);
+                let work = cx.background_executor().spawn(async move {
+                    channel.request(json!({"operation":"panel","method":method,"input":input}),
+                        Some(std::time::Duration::from_secs(30)), &Cancellation::default())
+                });
+                cx.spawn(async move |owner, cx| {
+                    let result = work.await.unwrap_or_else(|_| json!({"ok":false}));
+                    let _ = owner.update(cx, |this, _| {
+                        let current = this.schedule_panel_open() && generation == this.panel_generation;
+                        this.finish_workspace_request(receipt, |_| Some(if current { result } else { json!({"ok":false}) }));
+                    });
+                }).detach();
+            }
+            SidebarAction::OpenScheduledSession { id, generation }
+                if self.schedule_panel_open() && generation == self.panel_generation =>
+                self.open_scheduled_session("desktop", id, cx),
+            SidebarAction::StartScheduleConversation { prompt, generation }
+                if self.schedule_panel_open() && generation == self.panel_generation => {
+                self.start_schedule_conversation("desktop", prompt, cx);
+                if self.schedule_panel_open() { self.dismiss_plugin_panel(cx); }
+            }
+            SidebarAction::ClosePanel { id, generation }
+                if generation == self.panel_generation && self.current_schedule_task() == Some(id.as_str()) =>
+                self.dismiss_plugin_panel(cx),
             SidebarAction::ReadScheduleCatalog { request } => self.run_hosted_schedule_request(request, None, cx),
             SidebarAction::CordisPanel { request, selection, command } => {
                 self.run_cordis_panel_request(request, selection, command, cx);
@@ -2229,6 +2302,11 @@ impl Conversation {
         Some(self.render_workspace_node(node, false, cx))
     }
 
+    pub(super) fn react_main_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("workspace.main"))?;
+        Some(self.render_workspace_node(node, false, cx))
+    }
+
     pub(super) fn react_schedule_catalog(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("schedule.header"))?;
         Some(self.render_workspace_node(node, false, cx))
@@ -2382,14 +2460,14 @@ impl Conversation {
                     viewport,
                     bubble_mouse_down: true,
                     row_drag: (!portal && node.row_drag.as_ref().is_some_and(|row| row.source)).then_some(serial),
-                    input: [&client.input, &client.rename_input, &client.shortcut_input].into_iter()
+                    input: client.panel_inputs.get(&node.id).into_iter().chain([&client.input, &client.rename_input, &client.shortcut_input])
                         .find(|input| input.id == Some(node.id)).map(|input| &input.state),
                     image: node.image.as_ref().and_then(|image| self.workspace_open.app_icon(&image.source)),
                     anchor,
                     #[cfg(test)]
                     hover_probe: client.hover_probes.get(&node.id).cloned(),
                     scroll: node.style.scroll.then_some(Scroll {
-                        handle: if portal { client.menu_scrolls.handle(node.id) } else { Some(&client.scroller) },
+                        handle: if portal { client.menu_scrolls.handle(node.id) } else { client.panel_scrolls.get(&node.id).or(Some(&client.scroller)) },
                         max_height: None,
                         shrink: true,
                     }),

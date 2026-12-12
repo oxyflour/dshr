@@ -114,6 +114,12 @@ impl Conversation {
         if !self.is_turn_scope(scope) || !self.can_open_session_plugins() {
             return;
         }
+        if let SidebarItem::ScheduleTask { task_id } = &item
+            && self.desktop_host.is_none()
+        {
+            self.open_schedule_panel(Some((scope.clone(), task_id.clone())), cx);
+            return;
+        }
         let opened = match item {
             SidebarItem::File(_) => self.open_embedded_sidebar(SidebarTab::Files, cx),
             SidebarItem::Subagent { open_in_conversation: true, .. } => {
@@ -158,6 +164,12 @@ impl Conversation {
         if !self.can_change_selection() {
             return;
         }
+        // While an existing sidebar still owns the table, its page must stay
+        // with that writer. A cold page never hands the scheduler to CEF.
+        if page == PluginsPage::Schedules && self.desktop_host.is_none() {
+            self.open_schedule_panel(None, cx);
+            return;
+        }
         if self.ensure_desktop_host(cx)
             && let Ok(home) = &self.data_home
         {
@@ -166,6 +178,22 @@ impl Conversation {
                 .update(cx, |view, cx| view.open_page(page, home, cx));
             cx.notify();
         }
+    }
+
+    fn open_schedule_panel(&mut self, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
+        self.panel_generation += 1;
+        self.schedule_task = task;
+        self.embedded_plugin_page = Some(PluginsPage::Schedules);
+        cx.notify();
+    }
+
+    pub(super) fn schedule_panel_open(&self) -> bool {
+        self.embedded_plugin_page == Some(PluginsPage::Schedules) && self.desktop_host.is_none()
+    }
+
+    pub(super) fn current_schedule_task(&self) -> Option<&str> {
+        self.schedule_task.as_ref().filter(|(scope, _)| self.schedule_panel_open() && self.is_turn_scope(scope))
+            .map(|(_, id)| id.as_str())
     }
 
     pub(super) fn open_embedded_sidebar(
@@ -276,7 +304,8 @@ impl Conversation {
         {
             return None;
         }
-        let full_width = self.embedded_plugin_page.is_some() || self.embedded_sidebar_fullscreen;
+        let full_width = self.current_schedule_task().is_none() &&
+            (self.embedded_plugin_page.is_some() || self.embedded_sidebar_fullscreen);
         let colors = &cx.theme().colors;
         Some(
             div()
@@ -312,7 +341,9 @@ impl Conversation {
                     div()
                         .flex_1()
                         .min_h_0()
-                        .child(self.embedded_sidebar.clone()),
+                        .flex().flex_col()
+                        .when(self.schedule_panel_open(), |panel| panel.children(self.react_main_panel(cx)))
+                        .when(!self.schedule_panel_open(), |panel| panel.child(self.embedded_sidebar.clone())),
                 ),
         )
     }

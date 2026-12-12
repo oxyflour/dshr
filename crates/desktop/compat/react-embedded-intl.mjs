@@ -65,7 +65,11 @@ class DateTimeFormat {
     return parts;
   }
 }
-globalThis.Intl = { DateTimeFormat, Segmenter, NumberFormat,
+// ECMA-402 permits both call and construct for these two formatters.
+function callable(Formatter) {
+  return new Proxy(Formatter, { apply: (target, _, args) => Reflect.construct(target, args) });
+}
+globalThis.Intl = { DateTimeFormat: callable(DateTimeFormat), Segmenter, NumberFormat: callable(NumberFormat),
   supportedValuesOf: key => key === 'timeZone' ? JSON.parse(dshrZones()) : [] };
 Date.prototype.toLocaleTimeString = function(locale, options) {
   return new DateTimeFormat(locale, options ?? {hour: '2-digit', minute: '2-digit', second: '2-digit'}).format(this);

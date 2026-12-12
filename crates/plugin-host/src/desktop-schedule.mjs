@@ -36,6 +36,8 @@ async function scheduleRequest(owner, args, signal) {
     scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'), unscoped: true,
   });
   switch (args.operation) {
+    case 'panel':
+      return callRemote(owner, { service: 'schedule', method: args.method, params: [args.input, signal] });
     case 'active': return (await root.schedule.catalog()).some(task => task.status === 'active' || task.executionActive === true);
     case 'tasks': return { ok: true, value: await root.schedule.catalog() };
     case 'view': return { ok: true, value: await root.schedule.view({ id: args.id }) };

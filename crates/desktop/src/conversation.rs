@@ -742,6 +742,8 @@ pub struct Conversation {
     embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
     embedded_sidebar_fullscreen: bool,
     embedded_plugin_page: Option<PluginsPage>,
+    schedule_task: Option<(TurnScope, String)>,
+    panel_generation: u64,
     settings_focus: FocusHandle,
     child_turns: ChildTurns,
     background_turns: HashMap<TurnScope, BackgroundTurn>,
@@ -937,6 +939,8 @@ impl Conversation {
             embedded_sidebar_tab: None,
             embedded_sidebar_fullscreen: false,
             embedded_plugin_page: None,
+            schedule_task: None,
+            panel_generation: 0,
             settings_focus: cx.focus_handle(),
             scheduler: None,
             profile_services: Default::default(),
@@ -3316,6 +3320,7 @@ impl Render for Conversation {
                     .when(!sidebar_collapsed, |layout| layout.child(self.sidebar(window, cx)))
                     .when(
                         self.embedded_plugin_page == Some(PluginsPage::Settings)
+                            || self.current_schedule_task().is_some()
                             || (!self.embedded_sidebar_fullscreen
                                 && self.embedded_plugin_page.is_none()),
                         |frame| {

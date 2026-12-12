@@ -226,6 +226,17 @@ mod tests {
             let value: Value =
                 serde_json::from_str(result["content"][0]["text"].as_str().unwrap())?;
             assert_eq!(value["code"], "subagent_session");
+            let panel = |method: &str, input: Value| request(json!({
+                "operation":"panel", "method":method, "input":input
+            }));
+            assert!(panel("resolveTarget", json!({})).is_err());
+            assert_eq!(panel("deliveryLimits", json!({}))?["ok"], true);
+            let history = panel("history", json!({"id":"schedule-owned","limit":10}))?;
+            assert_eq!(history["ok"], true, "{history}");
+            let paused = panel("edit", json!({"id":"schedule-owned","action":"update",
+                "patch":{"active":false},"expectedUpdatedAt":"2026-01-01T00:00:00.000Z"}))?;
+            assert_eq!(paused["ok"], true, "{paused}");
+            assert_eq!(request(json!({"operation":"view","id":"schedule-owned"}))?["value"]["status"], "paused");
             assert_eq!(tasks(channel, None)?["value"].as_array().unwrap().len(), 2);
             assert_eq!(
                 tasks(channel, Some(("own".into(), "schedule-foreign".into())))?["ok"],

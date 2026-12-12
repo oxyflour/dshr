@@ -128,3 +128,11 @@ Windows Job 实测动态主题窗口，测试程序 27280、conhost 39976，第�
 Windows Job 实测主题窗口，测试程序 41496，conhost 34016，DeepSeek Harness.exe 32328。后者命令行含 dshr-node-executor.mjs，无监督器或 dsh-desktop-host 标记，全部退出。上轮同用例是两个 DeepSeek Harness.exe。独立上游对照仍允许旧 Host。本轮没有重测普通回合。
 
 本轮只验证数据目录内由 profile 显式注册的本地文件扩展。摘要用于检测变动，不能证明模块可信。任意来源、扩展增删后的重新装配、进程故障恢复、运行通知回写及其与旧页面同时打开的行为仍需验证。当前仅授予会话标识，原包查找活动 Agent 后注入消息的行为尚未接入。剩余约五至六个工作单元，含共享执行器与扩展授权、侧栏、全局页面、恢复、删除监督与镜像、全路径回归，RT-04 另计。
+
+### 2026-12-12 自动化页与旧启动入口
+
+[M1-RT-03 行为证据](m1.md#m1-rt-03-自动化主页面)。Windows Job 记录测试程序 34808、conhost 33084、原包 Node 执行器 23528，命令行含 dshr-node-executor.mjs，监督器与官方 Host 均为零，全部退出。仅代表冷开任务页。普通回合未重测。
+
+旧路径仍由 session_plugins.rs 的 ensure_desktop_host 经 sidebar_webview.rs 调用 SidebarHost::start，sidebar_host.rs 写出并启动 host.mjs，后者以 dsh-base 和 dsh-web-app 初始化 profile 并 fork 官方 Host。设置、插件管理和会话侧栏可触发此路径，已打开时任务表仍随旧服务。desktop-plugin.mjs 和 executor.mjs 仍创建 JS Cordis Context。Rust 只有一个根不能证明全应用只有一个根。
+
+RT-03 仍有约五组工作。统一 Core 注册与 JS 调用边界，替换全局页面服务连接，替换会话侧栏和镜像，清除任务表交接与旧执行器依赖，删除监督器和 Host 并验证故障恢复及防回归。RT-04 单独验收。

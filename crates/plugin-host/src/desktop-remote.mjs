@@ -21,12 +21,13 @@ async function callRemote(owner, { service, method, params }) {
   if (!owner.services.includes(service)) throw Error('Unbound remote service');
   const target = root.get(service);
   const { remoteMethods } = await import(locked('dsh-typert-protocol'));
-  if (target?.typertRemote?.serviceKey !== service ||
-      !remoteMethods(target).some(row => row.method === method && row.invocation.kind === 'direct')) {
+  const binding = target && remoteMethods(target).find(row => (row.exportName ?? row.method) === method
+    && row.invocation.kind === 'direct' && row.mode !== 'stream');
+  if (target?.typertRemote?.serviceKey !== service || !binding) {
     throw Error('Unregistered remote method');
   }
   try {
-    return { ok: true, value: await target[method](...params) };
+    return { ok: true, value: await target[binding.method](...params) };
   } catch (error) {
     return { ok: false, error: { code: error.code ?? 'unavailable', message: error.message } };
   }

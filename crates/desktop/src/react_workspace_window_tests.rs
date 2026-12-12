@@ -793,3 +793,82 @@ async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
     }).await?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires locked Desktop packages and a hidden Windows GPUI window"]
+fn installed_schedule_manager_without_host() -> io::Result<()> {
+    use super::PluginsPage;
+    const PAGE: &str = "workspace.main";
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("desktop");
+    let workspace = root.path().join("workspace");
+    let storage = home.join("official-desktop/storages");
+    fs::create_dir_all(&workspace)?;
+    fs::create_dir_all(&storage)?;
+    let store = InteractiveSessions::open(&home.join("sessions"))?;
+    store.save_draft(&workspace, FIRST)?;
+    store.rename(&workspace, FIRST, FIRST_TITLE, 180)?;
+    let path = storage.join("schedule.json");
+    let task = json!({
+        "record":{"id":"schedule-owner","kind":"after","title":"Read the report","prompt":"Read the fixture report","afterSeconds":60,
+            "scheduledAt":"2099-01-01T00:00:00.000Z"},
+        "involvedSessionIds":[FIRST],"status":"active","target":{"kind":"session","sessionId":FIRST},
+        "createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z",
+    });
+    fs::write(&path, serde_json::to_vec(&json!({"unit":{"name":"schedule","version":2},"global":null,
+        "tables":{"tasks":{"schedule-owner":task}}}))?)?;
+    let sessions = store.list()?;
+    let (done, outcome) = std::sync::mpsc::channel();
+    gpui::Application::new().with_assets(rok_ui::prelude::Assets).run(move |app| {
+        rok_ui::init(app);
+        CodeHighlights::install(app);
+        let bounds = Bounds::new(point(px(24.), px(24.)), size(px(1170.), px(780.)));
+        let window = app.open_window(WindowOptions {
+            window_bounds: Some(gpui::WindowBounds::Windowed(bounds)), show: false, focus: false, ..Default::default()
+        }, |window, app| app.new(|cx| {
+            let mut view = Conversation::with_location(Ok(home), Ok(workspace), cx);
+            view.main_window = Some(window.window_handle());
+            view.session = Ok(FIRST.into());
+            view.sessions = sessions;
+            view.agent_preset_locked = true;
+            view
+        })).unwrap();
+        let resize = window.update(app, |_, window, _| hidden_window_size(window, bounds.size)).unwrap();
+        app.spawn(async move |cx| {
+            let checked = async {
+                resize()?;
+                window.update(cx, |this, _, cx| this.open_plugins(PluginsPage::Schedules, cx)).unwrap();
+                let button = |this: &Conversation, label: &str| seat(this, PAGE)?.find(|node|
+                    node.handles("click") && (node.label.as_deref() == Some(label)
+                        || node.find(|part| part.text.as_deref() == Some(label)).is_some())).map(|node| node.id);
+                wait_for_main_window(window, cx, "schedule manager task row", |this, _| {
+                    button(this, "Read the report").is_some() && this.react_workspace.panel_inputs.len() == 1
+                }).await?;
+                let press = |cx: &mut AsyncApp, label| window.update(cx, |this, _, _| {
+                    let id = button(this, label).expect("loaded manager button");
+                    this.react_workspace.event(id, "click", json!({}));
+                }).unwrap();
+                press(cx, "Read the report");
+                wait_for_main_window(window, cx, "editable schedule detail", |this, _| {
+                    button(this, "暂停任务").is_some() && this.react_workspace.panel_inputs.len() >= 3
+                }).await?;
+                press(cx, "暂停任务");
+                wait_for_main_window(window, cx, "schedule pause committed", |_, _| {
+                    fs::read(&path).ok().and_then(|data| serde_json::from_slice::<Value>(&data).ok())
+                        .is_some_and(|value| value["tables"]["tasks"]["schedule-owner"]["status"] == "paused")
+                }).await?;
+                window.update(cx, |this, _, cx| {
+                    assert!(this.desktop_host.is_none() && this.plugins.is_none());
+                    this.dismiss_plugin_panel(cx);
+                }).unwrap();
+                wait_for_main_window(window, cx, "editor cleanup", |this, _| {
+                    seat(this, PAGE).is_none() && this.react_workspace.panel_inputs.is_empty()
+                }).await?;
+                Ok::<_, io::Error>(())
+            }.await;
+            let _ = done.send(checked);
+            cx.update(|app| app.quit()).unwrap();
+        }).detach();
+    });
+    outcome.recv().map_err(io::Error::other)?
+}
