@@ -151,10 +151,15 @@ impl DesktopRegistrations {
         // Keep each disposable profile private until its effects have drained.
         let _exclusive = self.0.projection.lock().await;
         let home = self.0.profile_dir().parent().ok_or(io::ErrorKind::InvalidInput)?;
-        let selection = self.0.graph.inventory(home)?;
+        let read_only = operation.get("readInventory") == Some(&Value::Bool(true));
+        let (service, selection) = if read_only {
+            ("pluginInventory", self.0.graph.read_inventory(home)?)
+        } else {
+            ("pluginManager", self.0.graph.inventory(home)?)
+        };
         let token = next_token();
         let plan = json!({
-            "token":token, "grants":selection.grants, "services":["pluginManager"],
+            "token":token, "grants":selection.grants, "services":[service],
             "imports":[], "projected":selection.imports,
             "projection":{
                 "stage":stage,
@@ -166,7 +171,11 @@ impl DesktopRegistrations {
         });
         let profile = DesktopProfile { host: self.0.clone(), token, plan, roster: None };
         profile.host.mount(&profile.plan).await?;
-        let result = if let Some((method, params)) = query {
+        let result = if read_only {
+            profile.request("profile/metadata", json!({
+                "service":service, "queries":{"inventory":"list"}
+            }), Duration::from_secs(30)).await
+        } else if let Some((method, params)) = query {
             let request = profile.request("profile/call", json!({
                 "service":"pluginManager", "method":method, "params":params,
                 "withSignal":matches!(method, "inspect" | "listVersions"),
@@ -267,6 +276,32 @@ impl DesktopRegistrations {
             return Err(io::ErrorKind::InvalidData.into());
         }
         Ok(configs)
+    }
+
+    pub async fn plugin_inventory(&self) -> io::Result<Value> {
+        let mut result = self.metadata(json!({"readInventory":true})).await?;
+        let inventory = result["inventory"].take();
+        let metadata = |row: &Value| row["moduleName"].is_string() && row.get("config").is_none();
+        if !inventory["entries"].as_array().is_some_and(|rows|
+            rows.iter().all(|row| metadata(row) && row["entryId"].is_string() && row["enabled"].is_boolean()))
+            || !inventory["agentPresets"].as_array().is_some_and(|presets| presets.iter().all(|preset|
+                preset["id"].is_string() && preset["rows"].as_array().is_some_and(|rows| rows.iter().all(metadata))))
+        {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(inventory)
+    }
+
+    /// Return names only. Neither a disabled entry nor a replacement inherits a grant.
+    pub async fn enabled(
+        &self, entries: &[(&'static str, &'static str)],
+    ) -> io::Result<Vec<&'static str>> {
+        let grants: Vec<_> = entries.iter().map(|&(id, name)| Registration::pinned(id, name, false)).collect();
+        let rows = self.0.request("profile/inspect", json!({"grants":grants})).await?;
+        rows.as_array().ok_or(io::ErrorKind::InvalidData)?.iter().map(|row| {
+            entries.iter().find(|&&(id, name)| row["id"] == id && row["name"] == name)
+                .map(|&(_,name)| name).ok_or_else(||io::ErrorKind::PermissionDenied.into())
+        }).collect()
     }
 
     pub async fn require(

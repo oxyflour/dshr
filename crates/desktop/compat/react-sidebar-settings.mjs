@@ -1,17 +1,48 @@
 import * as React from 'react';
-import { createClientContext, Service } from './react-client-context.mjs';
+import { createClientContext, createClientGroup, Service } from './react-client-context.mjs';
 import { bindClientHooks } from './react-state.mjs';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 
 export const sidebarSettingsSeat = 'sidebar.settings';
 const noop = () => {};
 const empty = [];
+const contributions = {
+  'settings-session-log': 'b51aa371df474b44420ee186c3221a01d05e1010b5e1c801cf30ce9971960270',
+  'settings-plugins': 'bcd748d0533a158bdc13d22601f82d6688d6272d83e009584a9e5d72c5d0cc95',
+  'settings-plugin-inventory': 'f102f6c46bf1066850d8f1027a8bbd748b76df88cf11702c3c7e1c18318eb234',
+};
 
 export function registerSidebarSettings(host, locale) {
   const { jsx } = host;
   const slots = createSlots([sidebarSettingsSeat]);
   const settings = React.createContext(null);
   const catalog = createSnapshotStore(empty);
+
+  // Bound the native tree after the Client has searched and sorted its full
+  // collection. Page boundaries never truncate the service response.
+  const pageSize = 24;
+  function PagedList({ rows, list }) {
+    const [page, setPage] = React.useState(0);
+    const total = Math.ceil(rows.length / pageSize);
+    const move = (label, target) => jsx(host.primitives.Button, { 'aria-label': label,
+      disabled: target < 0 || target >= total, onClick: () => setPage(target), children: label }, label);
+    return jsx('div', { style: { fullWidth: true, flexDirection: 'column', flexNone: true, gap: 8 },
+      children: [
+        jsx('div', { style: { fullWidth: true, flexDirection: 'row', alignItems: 'center', gap: 12 },
+          children: [move('上一页', page - 1), jsx('span', { children: (page + 1) + ' / ' + total }),
+            move('下一页', page + 1)] }),
+        jsx('ul', { ...list, children: rows.slice(page * pageSize, (page + 1) * pageSize) }),
+      ] });
+  }
+
+  function renderContribution(tag, props, key) {
+    if (tag === 'ul') {
+      const rows = React.Children.toArray(props.children);
+      if (rows.length > pageSize) return jsx(PagedList, { rows, list: props },
+        JSON.stringify([key, rows.length, rows[0].key, rows.at(-1).key]));
+    }
+    return jsx(tag, props, key);
+  }
 
   function SettingsTrigger({ original }) {
     const { enabled, open } = React.useContext(settings);
@@ -97,7 +128,19 @@ export function registerSidebarSettings(host, locale) {
         return active() && !lifetime.signal.aborted && result ? result : unavailable;
       };
       const remote = { $host: { isLoopback: false }, settings: {
-        describe: () => request('describe'),
+        async describe() {
+          const result = await request('describe');
+          if (result.ok && active() && !lifetime.signal.aborted) {
+            const enabled = result.enabled ?? [];
+            const endpoints = { ...remote };
+            if (enabled.includes('@deepseek-ai/dsh-host-plugin-inventory')) {
+              endpoints.pluginInventory = { list: () => request('pluginInventory') };
+            }
+            await mount(enabled, { slots, locale: context.locale, configForms: context.configForms,
+              settingsSchema: context.settingsSchema, remote: endpoints });
+          }
+          return result;
+        },
         async mutate(ns, ops, expectedRevision) {
           const result = await request('mutate', { ns, ops, expectedRevision });
           if (result.ok) context.emit('settings/document-updated', ns);
@@ -105,12 +148,16 @@ export function registerSidebarSettings(host, locale) {
         },
       } };
       const slots = createSlots([sidebarSettingsSeat, 'settings.section', 'settings.header',
-        'settings.close', 'settings.general.item']);
+        'settings.close', 'settings.general.item', 'settings.plugins.tab']);
       const context = createClientContext({ slots, connection, remote, shortcuts: { catalog, register: () => noop },
         locale: { ...locale, ...createSnapshotStore({ active: 'zh', revision: 0 }) },
         remoteAccess: { whenAccess: (action, run) => action === 'settings/describe' ? run() : noop },
       });
       remote.$on = context.on;
+      const mount = createClientGroup(context, contributions, packages => host.load(packages, {
+        globals: { structuredClone },
+        services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderContribution, jsxs: renderContribution } },
+      }));
       const forms = host.load({
         settings: 'ebf76f56c79225a3bf484345305ee042f89ed13edd73cc76f8b16766628a17e6',
       }, { services: { '@deepseek-ai/cordis': { Service } }, globals: { structuredClone } }).get('settings');
@@ -123,17 +170,26 @@ export function registerSidebarSettings(host, locale) {
       const close = () => {
         if (active()) host.emit(view, 'action', { operation: 'closePanel', id: 'settings', generation });
       };
-      function renderEntry({ descriptor, component }, props) {
-        const { hooks, ...injected } = descriptor.inject?.() ?? {};
-        return jsx(component, { ...props, ...injected, ...bindClientHooks(hooks), renderSlot,
-          t: locale.bind(descriptor.locale) }, descriptor.id);
+      function SlotEntry({ row, props }) {
+        const { descriptor, component } = row;
+        const bindings = React.useMemo(() => {
+          const store = descriptor.store?.create();
+          const { hooks, ...injected } = descriptor.inject?.(store?.actions) ?? {};
+          return { ...injected, ...bindClientHooks(hooks), renderSlot, t: locale.bind(descriptor.locale),
+            ...(store && { useStore: store.useStore, actions: store.actions }) };
+        }, [row]);
+        return jsx(component, { ...props, ...bindings });
+      }
+      function Slot({ name, props, options }) {
+        React.useSyncExternalStore(listener => slots.subscribe(name, listener), () => slots.getVersion(name));
+        if (name === 'settings.general.item') return slots.entriesOfSlot(name)
+          .sort((a, b) => a.descriptor.order - b.descriptor.order)
+          .map(row => jsx(SlotEntry, { row, props }, row.descriptor.id));
+        const row = slots.get(name, options?.entryKey ?? options?.only);
+        return row ? jsx(SlotEntry, { row, props }, row.descriptor.id) : options?.fallback ?? null;
       }
       function renderSlot(name, props, options) {
-        if (name === 'settings.launcher') return null;
-        if (name === 'settings.general.item') return slots.entriesOfSlot(name)
-          .sort((a, b) => a.descriptor.order - b.descriptor.order).map(row => renderEntry(row, props));
-        const row = slots.get(name, options?.only);
-        return row ? renderEntry(row, props) : options?.fallback ?? null;
+        return name === 'settings.launcher' ? null : jsx(Slot, { name, props, options }, name);
       }
       return { entry, mirror: context.configForms.describe(),
         dispose() { lifetime.abort(); context.dispose(); },

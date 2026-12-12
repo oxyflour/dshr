@@ -8,6 +8,23 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+const INVENTORY: &str = "@deepseek-ai/dsh-host-plugin-inventory";
+const CONTRIBUTIONS: &[(&str, &str)] = &[
+    ("plugin-inventory", INVENTORY),
+    (
+        "ui-settings-plugins",
+        "@deepseek-ai/dsh-client-ui-settings-plugins",
+    ),
+    (
+        "ui-settings-plugin-inventory",
+        "@deepseek-ai/dsh-client-ui-settings-plugin-inventory",
+    ),
+    (
+        "ui-settings-session-log",
+        "@deepseek-ai/dsh-client-ui-settings-session-log",
+    ),
+];
+
 const SCHEMAS: &[(&str, &str)] = &[
     (
         "agent-default-model",
@@ -60,6 +77,7 @@ pub struct DesktopSettings {
     inputs: Inputs,
     registrations: DesktopRegistrations,
     namespaces: Vec<Value>,
+    enabled: Vec<&'static str>,
 }
 
 impl DesktopSettings {
@@ -67,11 +85,13 @@ impl DesktopSettings {
         let inputs = Inputs::capture(home)?;
         let registrations =
             DesktopRegistrations::open(crate::plugin_runtime(), executable, home).await?;
+        let enabled = registrations.enabled(CONTRIBUTIONS).await?;
         let namespaces = Self::describe(&inputs, &registrations, SCHEMAS).await?;
         Ok(Self {
             inputs,
             registrations,
             namespaces,
+            enabled,
         })
     }
 
@@ -98,6 +118,24 @@ impl DesktopSettings {
             section["revision"] = json!(revision);
         }
         Ok(namespaces)
+    }
+
+    pub fn enabled(&self) -> &[&'static str] {
+        &self.enabled
+    }
+
+    pub async fn plugin_inventory(&self) -> io::Result<Value> {
+        self.inputs.check()?;
+        if !self.enabled.contains(&INVENTORY)
+            || !self
+                .enabled
+                .contains(&"@deepseek-ai/dsh-client-ui-settings-plugin-inventory")
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let inventory = self.registrations.plugin_inventory().await?;
+        self.inputs.check()?;
+        Ok(inventory)
     }
 
     pub fn namespaces(&self) -> &[Value] {

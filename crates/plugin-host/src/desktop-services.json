@@ -1,4 +1,5 @@
 [
+  {"id":"plugin-inventory","name":"@deepseek-ai/dsh-host-plugin-inventory","provides":"pluginInventory","requires":["loader","pluginPackages"]},
   {"id":"plugin-manager","name":"@deepseek-ai/dsh-plugin-manager","provides":"pluginManager","requires":["loader","profileContext","pluginPackages"]},
   {"id":"system-prompt","name":"@deepseek-ai/dsh-system-prompt","provides":"systemPrompt"},
   {"id":"tools","name":"@deepseek-ai/dsh-tools","provides":"tools","requires":["systemPrompt"]},

@@ -84,6 +84,10 @@ impl Graph {
         )
     }
 
+    pub(crate) fn read_inventory(&self, home: &Path) -> io::Result<Plan> {
+        self.resolve_with(home, &["pluginInventory"], &["loader", "pluginPackages"])
+    }
+
     fn resolve_with(
         &self,
         home: &Path,
@@ -175,6 +179,10 @@ mod tests {
         let graph = Graph::bundled(&[]).unwrap();
         let home = Path::new(".");
         assert!(graph.resolve(home, &["pluginManager"]).is_err());
+        assert!(graph.resolve(home, &["pluginInventory"]).is_err());
+        let read = graph.read_inventory(home).unwrap();
+        assert_eq!(read.grants.len(), 1);
+        assert_eq!(read.imports, BTreeSet::from(["loader", "pluginPackages"]));
         let plan = graph.inventory(home).unwrap();
         assert_eq!(plan.grants.len(), 1);
         assert_eq!(

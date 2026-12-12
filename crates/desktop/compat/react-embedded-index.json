@@ -801,6 +801,21 @@
       "size": 89937,
       "sha256": "fedff90d17d58c0b9deff2f24cbf891e2f133e3da7fbc134fc067fd602dd299a"
     },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-settings-plugin-inventory/lib/client.js": {
+      "offset": 43483148,
+      "size": 42738,
+      "sha256": "f102f6c46bf1066850d8f1027a8bbd748b76df88cf11702c3c7e1c18318eb234"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-settings-plugins/lib/client.js": {
+      "offset": 43593272,
+      "size": 8499,
+      "sha256": "bcd748d0533a158bdc13d22601f82d6688d6272d83e009584a9e5d72c5d0cc95"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-settings-session-log/lib/client.js": {
+      "offset": 43627086,
+      "size": 5629,
+      "sha256": "b51aa371df474b44420ee186c3221a01d05e1010b5e1c801cf30ce9971960270"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-client-ui-shortcuts/lib/client.js": {
       "offset": 44094613,
       "size": 69356,

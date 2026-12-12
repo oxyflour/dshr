@@ -231,6 +231,7 @@ pub(super) struct Settings(Arc<tokio::sync::Mutex<Option<dshr_agent_core::Deskto
 #[serde(tag = "method", content = "input", rename_all = "camelCase", deny_unknown_fields)]
 enum SettingsCommand {
     Describe {},
+    PluginInventory {},
     Mutate {
         ns: String,
         ops: Vec<dshr_agent_core::SettingsEdit>,
@@ -249,8 +250,13 @@ impl Settings {
                     let exe = crate::compatibility_host::desktop_installation()?;
                     *slot = Some(dshr_agent_core::DesktopSettings::load(home, &exe).await?);
                 }
-                let rows = slot.as_ref().expect("loaded settings").namespaces();
-                Ok(json!({"ok":true,"value":{"writable":true, "namespaces":rows}}))
+                let current = slot.as_ref().expect("loaded settings");
+                Ok(json!({"ok":true,"enabled":current.enabled(),
+                    "value":{"writable":true, "namespaces":current.namespaces()}}))
+            }
+            SettingsCommand::PluginInventory {} => {
+                let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+                Ok(json!({"ok":true,"value":current.plugin_inventory().await?}))
             }
             SettingsCommand::Mutate { ns, ops, revision } => {
                 let current = slot.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;

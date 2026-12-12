@@ -1545,3 +1545,46 @@ test('locked settings form loads and edits through the active Core snapshot', { 
   await next(frame => frame.tree && !panel(frame));
   await close();
 });
+
+test('locked settings contributions follow the profile and release the inventory tab', { timeout: 15000 }, async t => {
+  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
+  const action = method => next(frame => frame.kind === 'action' && frame.method === method);
+  const panel = frame => find(frame, node => node.seat === 'workspace.settings');
+  const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
+    (row.label === label || nodes(row).some(n => n.text === label)));
+  const enabled = ['host-plugin-inventory', 'client-ui-settings-session-log', 'client-ui-settings-plugins',
+    'client-ui-settings-plugin-inventory'].map(key => '@deepseek-ai/dsh-' + key);
+  const section = ns => ({ ns, revision: 4, value: { enabled: false }, user: {}, base: {}, secrets: [],
+    schema: { uid: 2, refs: { 1: { type: 'boolean', meta: {} }, 2: { type: 'object', meta: {}, dict: { enabled: 1 } } } } });
+  const value = { writable: true, namespaces: [section('ui-settings'), section('session-log-deepseek')] };
+  const label = '在使用官方模型 API 时上传 Session Log';
+  send({ kind: 'show', snapshot: show(31) });
+  reply(await action('describe'), { ok: true, value, enabled });
+  const rendered = await next(frame => button(frame, '内置插件') && button(frame, label));
+  event(button(rendered, '内置插件'), 'click');
+  const inventory = await action('pluginInventory');
+  assert.equal(inventory.generation, 31);
+  reply(inventory, { ok: true, value: { entries: Array.from({ length: 60 }, (_, i) => ({
+    entryId: 'include:test' + i, moduleName: '@test/listed' + i, enabled: true, fiberPhase: null,
+  })) } });
+  const loaded = await next(frame => button(frame, '全局插件'));
+  event(button(loaded, '全局插件'), 'click');
+  const contains = (frame, i) => nodes(panel(frame)).some(n => n.label?.startsWith('listed' + i + ','));
+  const page = await next(frame => contains(frame, 0));
+  assert(!contains(page, 59));
+  event(button(page, '下一页'), 'click');
+  const second = await next(frame => contains(frame, 24));
+  assert(!contains(second, 0));
+  event(nodes(panel(second)).find(n => n.input), 'change', { value: 'listed59' });
+  const result = await next(frame => contains(frame, 59));
+  assert(!button(result, '下一页'));
+  send({ kind: 'update', snapshot: show(null) });
+  await next(frame => frame.tree && !panel(frame));
+  send({ kind: 'update', snapshot: show(32) });
+  reply(await action('describe'), { ok: true, value, enabled: [] });
+  const reopened = await next(frame => button(frame, '显示代码工作视图'));
+  assert(!button(reopened, '内置插件'));
+  assert(!button(reopened, label));
+  await close();
+});

@@ -1,4 +1,5 @@
 import { injectServices } from './react-services.mjs';
+import { createSnapshotStore } from './react-snapshot.mjs';
 // One registration scope per mounted desktop Client group. Package loading
 // and digest checks remain in host.load, before any Client gets services.
 export class Service {
@@ -121,5 +122,56 @@ export function createClientInstaller(ctx, clients, enabled) {
       installed.add(key);
     }
     return true;
+  };
+}
+
+// Each optional Client owns its registrations. A failed module must not
+// dispose the shell, or another Client's slots, when rolling back its effects.
+export function createClientGroup(owner, pins, load) {
+  const state = createSnapshotStore({ syncing: false, failures: [] });
+  const mounted = new Map();
+  let selection, closed = false;
+  const retry = async () => {
+    if (closed || !selection) return;
+    const { enabled, services } = selection;
+    const failures = [];
+    state.set({ syncing: true, failures: [] });
+    for (const [key, digest] of Object.entries(pins)) {
+      const id = '@deepseek-ai/dsh-client-ui-' + key;
+      if (mounted.has(id) || !enabled.has(id)) continue;
+      const ctx = createClientContext({ ...services, modules: { entries }, logger: console });
+      try {
+        const client = load({ [key]: digest }).get(key);
+        const installed = injectServices(ctx, client.inject, () => {
+          ctx.plugin(client);
+          return true;
+        });
+        if (installed) mounted.set(id, ctx);
+        else ctx.dispose();
+      } catch (error) {
+        ctx.dispose();
+        failures.push({ id, message: String(error.message ?? error) });
+      }
+    }
+    state.set({ syncing: false, failures });
+  };
+  const entries = { state, retry };
+  function clear() {
+    const previous = [...mounted.values()].reverse();
+    mounted.clear();
+    const failures = [];
+    for (const scope of previous) {
+      try { scope.dispose(); } catch (error) { failures.push(error); }
+    }
+    if (failures.length) throw new AggregateError(failures, 'Desktop Client group cleanup failed');
+  }
+  owner.effect(() => () => { closed = true; selection = undefined; clear(); });
+  return async (enabled, services) => {
+    if (closed) return;
+    const next = new Set(enabled);
+    if (selection && next.size === selection.enabled.size && [...next].every(id => selection.enabled.has(id))) return;
+    clear();
+    selection = { enabled: next, services };
+    await retry();
   };
 }

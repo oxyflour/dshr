@@ -309,6 +309,37 @@ async fn installed_settings_projection_without_host() -> io::Result<()> {
 }
 
 #[tokio::test]
+#[ignore = "uses the locked Desktop settings Clients and inventory gateway"]
+async fn installed_settings_contributions_without_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let profile = home.join("official-desktop/profiles/desktop");
+    let panel = Settings::default();
+    let request = |method: &str| panel.request(home, method.to_string(), json!({}));
+    assert!(request("pluginInventory").await.is_err());
+    let first = request("describe").await?;
+    assert_eq!(first["enabled"].as_array().unwrap().len(), 4);
+    let data = request("pluginInventory").await?;
+    let presets = data["value"]["agentPresets"].as_array().unwrap();
+    assert_eq!(presets.iter().filter(|preset| preset["isDefault"] == true).count(), 1);
+    let standard = presets.iter().find(|preset| preset["id"] == "standard").unwrap();
+    let members = standard["rows"].as_array().unwrap();
+    assert!(!members.is_empty());
+    assert!(members.iter().all(|row| row.get("config").is_none() && row["fiberPhase"].is_null()));
+    let rows = data["value"]["entries"].as_array().unwrap();
+    assert!(rows.iter().any(|row| row["moduleName"] == "@deepseek-ai/dsh-client-ui-settings-general"));
+    assert!(rows.iter().all(|row| row.get("config").is_none()));
+    assert!(!profile.join("package.json").exists());
+    fs::create_dir_all(&profile)?;
+    fs::write(profile.join("cordis.patch.yml"), "- id: plugin-inventory\n  disabled: true\n- id: ui-settings-session-log\n  disabled: true\n")?;
+    assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    let next = request("describe").await?;
+    assert_eq!(next["enabled"].as_array().unwrap().len(), 2);
+    assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    Ok(())
+}
+
+#[tokio::test]
 #[ignore = "uses the locked Desktop settings and MCP schemas"]
 async fn installed_settings_mutations_without_host() -> io::Result<()> {
     let root = tempfile::tempdir()?;

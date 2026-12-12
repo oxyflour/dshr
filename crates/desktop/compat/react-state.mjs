@@ -41,8 +41,10 @@ export function bindClientHooks(stores) {
   const hooks = {};
   for (const [name, store] of Object.entries(stores ?? {})) {
     if (!name || typeof store?.subscribe !== 'function' || typeof store.getSnapshot !== 'function') continue;
+    const subscribe = store.subscribe.bind(store);
+    const snapshot = store.getSnapshot.bind(store);
     hooks['use' + name[0].toUpperCase() + name.slice(1)] = (select = value => value) =>
-      select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
+      select(React.useSyncExternalStore(subscribe, snapshot));
   }
   return hooks;
 }

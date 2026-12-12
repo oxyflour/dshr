@@ -27,7 +27,7 @@ function projectLoader(owner, composition, rows, { conditions, activation, bundl
     boot.initProfile(stage, profileContext.startedBundles);
     profileContext.dir = stage;
     profileContext.patchPath = join(stage, boot.PROFILE_PATCH_FILENAME);
-  } else if (edit || bundle || !existsSync(join(dir, 'package.json'))) {
+  } else if (edit || bundle || (owner.services.includes('pluginManager') && !existsSync(join(dir, 'package.json')))) {
     const scratch = mkdtempSync(join(tmpdir(), 'dshr-inventory-'));
     owner.cleanup = () => rmSync(scratch, { recursive: true, force: true });
     boot.initProfile(scratch, profileContext.startedBundles);
@@ -65,6 +65,28 @@ function projectLoader(owner, composition, rows, { conditions, activation, bundl
     ['pluginPackages', { metaOf: boot.readPluginMeta }],
   ]);
   return { inputs, snapshot, profileContext, conditions, entries, edit, bundle };
+}
+
+// Preset declarations are inspected before activation. Do not fabricate fiber
+// states, evaluate profile expressions or copy plugin configuration to the UI.
+async function declaredCompositions(entries, boot) {
+  const { preferred, presets } = await presetDefinitions(entries);
+  const display = new Map(entries.filter(entry => entry.name === '@deepseek-ai/dsh-agent-preset'
+    && entry.disabled !== true).map(entry => [entry.config.id, entry.config]));
+  function flatten(children, ancestor = true) {
+    return children.flatMap(row => {
+      const enabled = !ancestor || row.disabled === true ? false
+        : ancestor === 'conditional' || row.disabled?.__jsExpr != null ? 'conditional' : true;
+      if (row.group) return flatten(row.config, enabled);
+      const meta = /^@deepseek-ai\/dsh-[a-z0-9-]+$/.test(row.name)
+        ? boot.readPluginMeta(row.name, pathToFileURL(installAnchor).href) : undefined;
+      return [{ entryId: row.id || null, moduleName: row.name, enabled, meta, fiberPhase: null }];
+    });
+  }
+  return [...presets].map(([id, children]) => {
+    const { name, description } = display.get(id);
+    return { id, name, description, isDefault: id === preferred, rows: flatten(children) };
+  });
 }
 
 async function readProfileMetadata(owner, { service, queries, activation, bundle, detail }) {
@@ -108,6 +130,9 @@ async function readProfileMetadata(owner, { service, queries, activation, bundle
     const result = await callRemote(owner, { service, method, params: [] });
     if (!result.ok) throw Error(result.error.message);
     results[key] = result.value;
+  }
+  if (service === 'pluginInventory') {
+    results.inventory.agentPresets = await declaredCompositions(owner.projection.entries, boot);
   }
   return results;
 }

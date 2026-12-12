@@ -1051,7 +1051,49 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                                     && fs::read_to_string(&patch).is_ok_and(|text| text.contains("enabled: false"))
                             }).await?;
                         }
+                        let find_group = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
+                            node.handles("click") && !node.disabled && node.find(|text|
+                                text.text.as_deref() == Some(label)).is_some()).map(|node| node.id);
                         window.update(cx, |this, _, _| {
+                            assert!(control(this, "在使用官方模型 API 时上传 Session Log").is_some());
+                            let id = find_group(this, "内置插件").expect("built-in plugin section");
+                            this.react_workspace.event(id, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "settings plugin inventory", |this, _| {
+                            find_group(this, "全局插件").is_some() && find_group(this, "会话插件").is_some()
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            let id = find_group(this, "会话插件").unwrap();
+                            this.react_workspace.event(id, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "collapsed session inventory", |this, _| {
+                            find_group(this, "全局插件").is_some() && control(this, "下一页").is_none()
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            let id = find_group(this, "全局插件").unwrap();
+                            this.react_workspace.event(id, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "paged global inventory", |this, _| {
+                            control(this, "下一页").is_some()
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            let next = control(this, "下一页").unwrap().0;
+                            this.react_workspace.event(next, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "next page", |this, _| {
+                            control(this, "上一页").is_some()
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            let field = seat(this, SEAT).unwrap().find(|node| node.input.is_some()).unwrap().id;
+                            assert!(this.react_workspace.panel_inputs.contains_key(&field));
+                            this.react_workspace.event(field, "change", json!({"value":"ui-settings-general"}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "original inventory entries", |this, _| {
+                            seat(this, SEAT).is_some_and(|panel| panel.find(|node| node.label.as_deref()
+                                .is_some_and(|label| label.contains("ui-settings-general"))).is_some())
+                        }).await?;
+                        window.update(cx, |this, _, cx| {
+                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
                             let id = control(this, "关闭").unwrap().0;
                             this.react_workspace.event(id, "click", json!({}));
                         }).unwrap();

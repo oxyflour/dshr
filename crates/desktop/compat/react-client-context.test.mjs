@@ -86,3 +86,34 @@ test('approval and question handlers retain the request owner and detach on clos
   ctx.dispose();
   assert.throws(() => ctx.request('request', {}), /closed/);
 });
+
+test('profile Clients check dependencies and roll back only their own registrations', async () => {
+  const { createClientGroup } = await import('./react-client-context.mjs');
+  const parent = createClientContext({});
+  const calls = [];
+  let failed = true, entries;
+  const load = pins => {
+    const key = Object.keys(pins)[0];
+    return new Map([[key, {
+      inject: key === 'optional' ? ['remote.missing'] : ['modules'],
+      apply(ctx) {
+        entries = ctx.modules.entries;
+        calls.push(key);
+        ctx.effect(() => () => calls.push('-' + key));
+        if (failed && key === 'second') throw Error('failed');
+      },
+    }]]);
+  };
+  const mount = createClientGroup(parent, { first: 'a', second: 'b', optional: 'c' }, load);
+  const enabled = ['first', 'second', 'optional'].map(key => '@deepseek-ai/dsh-client-ui-' + key);
+  await mount(enabled, {});
+  assert.deepEqual(calls, ['first', 'second', '-second']);
+  assert.equal(entries.state.getSnapshot().failures[0].id, enabled[1]);
+  failed = false;
+  await entries.retry();
+  await mount(enabled, {});
+  assert.deepEqual(calls, ['first', 'second', '-second', 'second']);
+  parent.dispose();
+  await entries.retry();
+  assert.deepEqual(calls.slice(-2), ['-second', '-first']);
+});

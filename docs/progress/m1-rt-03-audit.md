@@ -309,3 +309,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 [M1-RT-03 回归](m1.md#m1-rt-03-Core 设置路径编辑与分区版本)。Windows Job 单跑 installed_settings_mutations_without_host，测试进程 38864、conhost 43516 和 dshr-node-executor.mjs 31180 全部退出。官方 Host、监督器、独立 React Worker 和 MCP 测试服务器均为零。测试以禁用的服务器定义检查配置，不执行其命令。核对了权限重置、分区版本、MCP 服务增删、无效传输、数组删除和追加、外部编辑冲突。独立上游对照运行原版权限重置与重开。
 
 编辑只处理已授权声明，同一分区有多条 config 覆盖时拒绝写入。普通设置按钮和会话侧栏仍启动旧链路。剩余四组为设置与管理页、会话及文件和终端、活动页面 MCP 所有权、删除监督器与 Host 及历史帧和恢复路径。RT-04 另计。
+
+### 2026-12-13 进程内设置分区和插件清单
+
+[M1-RT-03 回归](m1.md#m1-rt-03-进程内设置分区和插件清单)。Windows Job 跟踪 installed_settings_window_without_host，测试程序 40580、conhost 41228。两次打开设置分别按需启动 Node 执行器 35756 和 38764，前一个退出后再启动下一个，均为 DeepSeek Harness.exe 执行 dshr-node-executor.mjs。监督进程、完整 Host、独立 React Worker 均为零。测试直接进入进程内设置页。普通设置按钮和会话侧栏仍通过 session_plugins.rs 启动 host.mjs 和完整 Host，尚未通过 D-07。

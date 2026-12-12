@@ -394,6 +394,9 @@ export function readControlIcons(frontend) {
   const outline = node => ({ svg: svgMarkup(node), size: 16 });
   return {
     IconAgentPresetOutlineRegular: vector('agent-preset-outline'),
+    IconAgentPresetOutlineMedium: vector('agent-preset-outline', 1.3),
+    IconPersonalizationOutlineMedium: vector('personalization-outline', 1.3),
+    IconArchiveOutlineMedium: vector('archive-outline', 1.3),
     IconAppsAddOutlineRegular: vector('apps-add-outline'),
     IconArchiveCheckOutlineRegular: vector('archive-check-outline'),
     IconArchiveOffOutlineRegular: vector('archive-off-outline'),
