@@ -56,6 +56,33 @@ impl DesktopRegistrations {
             .map(Self)
     }
 
+    /// Read the installed profile with a short-lived, read-only service grant.
+    /// Neither the client nor a profile patch can select another RPC method.
+    pub async fn inventory(&self) -> io::Result<Value> {
+        let grant = Registration::pinned("plugin-manager", "@deepseek-ai/dsh-plugin-manager", true);
+        let result = self.0.request("profile/metadata", json!({
+            "grant": grant,
+            "service": "pluginManager",
+            "queries": {"plugins":"listPlugins", "bundles":"listBundles"},
+            "conditions": {
+                "!ctx.get('profileContext')": false,
+                "ctx.get('profileContext')?.name !== 'desktop'": false,
+                "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME":
+                    !self.0.has_primary_runtime(),
+                "process.platform === 'win32'": cfg!(windows),
+                "process.platform !== 'win32'": !cfg!(windows),
+            }
+        })).await?;
+        if !result["plugins"].as_array().is_some_and(|rows| rows.iter().all(|row| {
+            row["entryId"].is_string() && row["moduleName"].is_string() && row["enabled"].is_boolean()
+        })) || !result["bundles"].as_array().is_some_and(|rows| rows.iter().all(|row| {
+            row["name"].is_string() && row["rows"].is_array()
+        })) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        Ok(result)
+    }
+
     /// Project inert configuration for a Core-selected set of packages.
     /// Callers must validate literals before passing them to a service.
     pub async fn project(

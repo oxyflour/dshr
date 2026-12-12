@@ -37,6 +37,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("desktop-profile.mjs"),
     "\n",
+    include_str!("desktop-metadata.mjs"),
+    "\n",
     include_str!("desktop-turn.mjs"),
     "\n",
     include_str!("scoped-tools.mjs"),
@@ -135,6 +137,12 @@ impl PluginRuntime {
 }
 
 impl DesktopShared {
+    pub(crate) fn has_primary_runtime(&self) -> bool {
+        self.executable.parent().is_some_and(|root| {
+            root.join("resources/runtime/primary-runtime").is_dir()
+        })
+    }
+
     fn registration(&self, plan: &Value, op: &str, args: Value) -> io::Result<Value> {
         let token = plan["token"].as_str().ok_or(io::ErrorKind::InvalidInput)?;
         let mut leases = self.leases.lock().map_err(|_| io::ErrorKind::BrokenPipe)?;

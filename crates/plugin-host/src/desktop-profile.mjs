@@ -280,7 +280,7 @@ async function acquireProfile({ token, grants, services, imports, roster, extens
       }
       const handle = callFrame(deps, profileEvents);
       executions.set(entry.id, handle);
-      await handle.run(plugins.get(entry.id), entry);
+      handle.fiber = await handle.run(plugins.get(entry.id), entry);
     }
     for (const [key, value] of executions.get(entry.id).outputs) {
       if (inputs.has(key) || frame.outputs.has(key)) throw Error('Duplicate service: ' + key);

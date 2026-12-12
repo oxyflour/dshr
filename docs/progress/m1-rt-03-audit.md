@@ -157,8 +157,10 @@ RT-03 剩余约五组。通用 executor.mjs、model、persistence、session-quer
 
 plugin-host 源码已无直接构造 JS Context 的调用。profile-boot.mjs 仍由 CLI 管理及 Headless 路径调用完整 boot，通用工具仍有 sessions、agents 服务和临时会话，尚不能证明整个应用只有一套 Cordis 与会话。原生侧栏替换仍需配置与插件清单的授权投影、全局和会话页面迁移、服务与任务表交接清理，以及删除监督器和官方 Host 并验证失败路径。RT-03 剩余约四至五组，RT-04 单独验收。
 
-### 2026-12-12 后端调用上下文
+### 2026-12-12 原包清单只读查询
 
-[M1-RT-03 验证](m1.md#m1-rt-03-后端调用上下文)。Windows Job 下 installed_core_controls_restore_without_host 不设脚本时仅测试程序 38988、conhost 18252。使用脚本模型执行标准回合、四个本地命令、变更 profile 后的第二回合及恢复，记录测试程序 42964、conhost 35216 和 Node 41676、35664、32548，后两者先后运行。三个命令行均有 dshr-node-executor.mjs，最多同时两个，未见监督器或官方 Host，全部退出。单测附件暂存、取消与提交时为测试程序 34132、conhost 42212 和短时 DeepSeek Harness.exe 34936，后者退出过快未采集到完整参数。
+[M1-RT-03 验证](m1.md#m1-rt-03-原包清单只读查询)。Windows Job 单跑 installed_profile_inventory_without_host，记录测试程序 2212、conhost 34188 和 DeepSeek Harness.exe 26104，命令行含 dshr-node-executor.mjs，三者均退出。未出现监督器和官方 Host。
 
-plugin-host 脚本已无直接创建 JS Context 的调用。CLI 管理与 Headless 的 profile-boot.mjs 仍调用完整 boot，通用工具仍有 sessions、agents 服务和临时会话。本轮不证明全应用唯一 Cordis 或会话。RT-03 剩余约四至五组，包括清单和配置授权投影、全局页面、会话侧栏与镜像、任务表及旧执行器服务交接、删除监督器与 Host 并验证恢复。RT-04 另计。
+对照 [Windows 清单](evidence/m1.1/windows-desktop-effective-plugins.json)，24 个包及其行归属一致。202 个 profile 声明的模块、patchId、保护原因一致，session-telemetry-otel 遵循 Core 既有禁用设置。旧 Host 注入的 cordis:include 和两个目录选择器未作为 profile 行返回。空租约未报告活动插件。
+
+清单接口尚未接到产品页面。旧侧栏仍在打开时接管调度器，切换时直接跳过等待会导致两个写入者。剩余约四至五组工作，包括全局页面与配置写入、会话侧栏、回合及调度器所有权、删除主机与镜像、异常恢复和全流程核验。RT-04 另计。
