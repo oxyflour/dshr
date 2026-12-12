@@ -59,18 +59,18 @@ struct HostEvents {
     activity: mpsc::Receiver<TurnActivity>,
     children: ChildTurns,
     preset_catalog: Sender<()>,
-    mcp: mpsc::Receiver<McpCommand>,
+    mcp: async_channel::Receiver<McpCommand>,
     mcp_channel: McpChannel,
 }
 
 #[derive(Clone)]
 pub(super) struct McpChannel {
-    commands: mpsc::Sender<McpCommand>,
-    shutdown: Cancellation,
-    schedule: bool,
+    pub(super) commands: async_channel::Sender<McpCommand>,
+    pub(super) shutdown: Cancellation,
+    pub(super) schedule: bool,
 }
 
-enum McpCommand {
+pub(super) enum McpCommand {
     Request {
         id: String,
         request: Value,
@@ -112,7 +112,7 @@ impl McpChannel {
         }
         let unavailable = || io::Error::new(io::ErrorKind::BrokenPipe, "官方 MCP Host 已断开");
         self.commands
-            .send(McpCommand::Request {
+            .try_send(McpCommand::Request {
                 id: id.clone(),
                 request,
                 reply,
@@ -123,7 +123,7 @@ impl McpChannel {
             if cancellation.is_cancelled()
                 || timeout.is_some_and(|limit| started.elapsed() >= limit)
             {
-                let _ = self.commands.send(McpCommand::Cancel(id));
+                let _ = self.commands.try_send(McpCommand::Cancel(id));
                 cancellation.check()?;
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
@@ -496,7 +496,7 @@ impl Host {
         let (journal, journal_events) = compatibility_journal::channel();
         let (activity, activity_events) = mpsc::channel();
         let (preset_catalog_events, preset_catalog) = async_channel::bounded(1);
-        let (mcp, mcp_commands) = mpsc::channel();
+        let (mcp, mcp_commands) = async_channel::unbounded();
         let mcp = McpChannel {
             commands: mcp,
             shutdown: cancellation.clone(),
@@ -835,8 +835,15 @@ pub(super) fn prepare_bridge(bridge: &Path) -> io::Result<()> {
     )?;
     fs::write(bridge.join("jobs.mjs"), include_str!("../compat/jobs.mjs"))?;
     fs::write(
+        bridge.join("desktop-delivery.mjs"),
+        include_str!("../../plugin-host/src/desktop-delivery.mjs"),
+    )?;
+    fs::write(
         bridge.join("schedule.mjs"),
-        include_str!("../compat/schedule.mjs"),
+        include_str!("../compat/schedule.mjs").replace(
+            "../../plugin-host/src/desktop-delivery.mjs",
+            "./desktop-delivery.mjs",
+        ),
     )?;
     fs::write(
         bridge.join("desktop-mcp-dispatch.mjs"),
@@ -988,7 +995,7 @@ fn serve(
             }
         }
         if ready {
-            for command in events.mcp.try_iter() {
+            while let Ok(command) = events.mcp.try_recv() {
                 match command {
                     McpCommand::Request { id, request, reply } => {
                         write_frame(

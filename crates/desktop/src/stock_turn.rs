@@ -97,7 +97,7 @@ fn resolve(home: &Path) -> io::Result<Option<Profile>> {
     )? || !only(&desktop.join("agents"), &["skills"])?
         || !only(
             &desktop.join("storages"),
-            &["session_projcache", "workspace.json"],
+            &["session_projcache", "workspace.json", "schedule.json"],
         )?
         || !only(
             &profile,
@@ -205,6 +205,7 @@ pub(super) fn verify_schedule(actual: &Value, preset: Option<&str>) -> io::Resul
 pub(super) struct ToolSource(pub async_channel::Sender<PendingConnection>);
 
 pub(super) struct PendingConnection {
+    pub(super) schedule: bool,
     cancel: Cancellation,
     deadline: Instant,
     reply: std::sync::mpsc::Sender<Option<McpChannel>>,
@@ -220,12 +221,17 @@ impl PendingConnection {
 
 impl ToolSource {
     pub(super) fn connect(&self, cancel: &Cancellation) -> io::Result<McpChannel> {
+        self.connection(cancel, false)
+    }
+
+    fn connection(&self, cancel: &Cancellation, schedule: bool) -> io::Result<McpChannel> {
         cancel.check()?;
         let (reply, recv) = std::sync::mpsc::channel();
         let deadline = Instant::now() + Duration::from_secs(30);
         let closed = || io::Error::other("当前工具服务不可用。");
         self.0
             .try_send(PendingConnection {
+                schedule,
                 cancel: cancel.clone(),
                 deadline,
                 reply,
@@ -266,7 +272,7 @@ impl ToolSource {
         }
         // A menu row is never an execution capability. Resolve the current
         // tool and compare its full schema and instructions before dispatch.
-        let channel = self.connect(cancel)?;
+        let channel = self.connection(cancel, true)?;
         let current = channel.request(
             json!({"operation":"catalog","includeSchedule":true,"onlySchedule":true,"preset":preset,
             "session":request["rootSession"],"workspace":request["workspace"]}),
@@ -302,6 +308,7 @@ mod tests {
             }
             let (reply, recv) = std::sync::mpsc::channel();
             PendingConnection {
+                schedule: true,
                 cancel,
                 deadline,
                 reply,

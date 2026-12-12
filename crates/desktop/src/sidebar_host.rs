@@ -160,6 +160,7 @@ struct Lane {
 impl SidebarHost {
     pub(crate) fn start(
         data_home: &Path,
+        previous_scheduler: Option<Receiver<()>>,
     ) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
         let scratch = data_home.join("compat-runtime");
         fs::create_dir_all(&scratch)?;
@@ -182,7 +183,11 @@ impl SidebarHost {
         thread::Builder::new()
             .name("dshr-sidebar-host".into())
             .spawn(move || {
-                if let Err(error) = run(&files, &data_home, pending, &send, &stop)
+                // Never open the same task table with two independent timers.
+                if let Some(done) = previous_scheduler {
+                    let _ = done.recv_blocking();
+                }
+                if !stop.is_cancelled() && let Err(error) = run(&files, &data_home, pending, &send, &stop)
                     && !stop.is_cancelled()
                 {
                     let _ = send.try_send(SidebarHostEvent::Failed(error.to_string()));

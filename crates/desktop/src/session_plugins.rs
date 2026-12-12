@@ -366,7 +366,10 @@ impl Conversation {
         let source = crate::stock_turn::ToolSource(send);
         cx.spawn(async move |view, cx| {
             while let Ok(request) = requests.recv().await {
-                request.resolve(|| view.update(cx, |this, cx| this.turn_tool_host(cx)).ok().flatten());
+                let schedule = request.schedule;
+                request.resolve(|| view.update(cx, |this, cx| {
+                    if schedule { this.schedule_service(cx) } else { this.turn_tool_host(cx) }
+                }).ok().flatten());
             }
         }).detach();
         source
@@ -388,15 +391,61 @@ impl Conversation {
         &mut self,
         cx: &mut Context<Self>,
     ) -> Option<crate::compatibility_host::McpChannel> {
-        if self.desktop_host.is_some()
+        if self.scheduler.is_some() || self.desktop_host.is_some()
             || self
                 .data_home
                 .as_ref()
                 .is_ok_and(|home| super::session_schedule::has_saved_schedule_work(home))
         {
-            return self.turn_tool_host(cx);
+            return self.schedule_service(cx);
         }
         None
+    }
+
+    pub(super) fn schedule_service(&mut self, cx: &mut Context<Self>) -> Option<crate::compatibility_host::McpChannel> {
+        if self.closing {
+            return None;
+        }
+        let home = self.data_home.as_ref().ok()?;
+        if self.desktop_host.is_some() || !crate::stock_turn::eligible(home, None) {
+            return self.turn_tool_host(cx);
+        }
+        if let Some(service) = &self.scheduler {
+            if !service.finished.is_closed() {
+                return Some(service.channel.clone());
+            }
+        }
+        let (service, updates) = match crate::schedule_worker::Scheduler::start(home) {
+            Ok(value) => value,
+            Err(error) => {
+                self.status = Some(error.to_string());
+                cx.notify();
+                return None;
+            }
+        };
+        let channel = service.channel.clone();
+        self.scheduler = Some(service);
+        cx.spawn(async move |view, cx| {
+            while let Ok(event) = updates.recv().await {
+                if view.update(cx, |this, cx| match event {
+                    HostEvent::Schedule { session_id, request, reply } => {
+                        this.accept_schedule_request(session_id, request, reply, cx);
+                    }
+                    HostEvent::ScheduleChanged => {
+                        this.schedule_revision += 1;
+                        cx.notify();
+                    }
+                    HostEvent::Closed(Err(error)) => {
+                        this.status = Some(error.to_string());
+                        cx.notify();
+                    }
+                    _ => {}
+                }).is_err() {
+                    break;
+                }
+            }
+        }).detach();
+        Some(channel)
     }
 
     fn ensure_desktop_host(&mut self, cx: &mut Context<Self>) -> bool {
@@ -412,9 +461,11 @@ impl Conversation {
         }
         let opened = (|| {
             let home = self.data_home.as_ref().map_err(copy_io_error)?.clone();
+            let previous = self.scheduler.as_ref().map(|service| service.finished.clone());
             let shared = self
                 .embedded_sidebar
-                .update(cx, |view, cx| view.shared_host(&home, cx))?;
+                .update(cx, |view, cx| view.shared_host(previous, &home, cx))?;
+            self.scheduler.take();
             Host::attach(shared, home, None, self.child_turns.clone())
         })();
         let (host, updates) = match opened {
@@ -511,7 +562,7 @@ impl Conversation {
                 .ok_or_else(|| std::io::Error::other("没有选中的会话"))?;
             let shared = self
                 .embedded_sidebar
-                .update(cx, |view, cx| view.shared_host(&home, cx))?;
+                .update(cx, |view, cx| view.shared_host(None, &home, cx))?;
             let active = ActiveSession {
                 store: self.store()?,
                 workspace: workspace.clone(),
@@ -590,7 +641,7 @@ impl Conversation {
     }
 
     pub(super) fn keep_scheduler_running(&mut self, cx: &mut Context<Self>) {
-        self.ensure_desktop_host(cx);
+        self.schedule_service(cx);
     }
 
     fn current_session_plugins(&self) -> Option<&SessionPlugins> {
@@ -735,6 +786,9 @@ impl Conversation {
             self.closing_hosts.push(finished);
         }
         self.close_plugins(cx);
+        if let Some(service) = self.scheduler.take() {
+            self.closing_hosts.push(service.finished.clone());
+        }
         if let Some(host) = self.desktop_host.take() {
             self.closing_hosts.push(host.completion());
         }

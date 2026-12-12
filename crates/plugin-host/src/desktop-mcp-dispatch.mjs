@@ -60,7 +60,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     const allowName = name => (inSelectedSession && isMcpTool(name)) || (scheduleEnabled && scheduleTools.has(name));
     if (!inSelectedSession && !scheduleEnabled) return null;
     if (operation === 'catalog' && !scheduleEnabled && !hasMcpServers(ctx)) return { definitions: [], instructions: [] };
-    const registry = ctx.get('agentPresets');
+    const registry = modules?.unscoped ? undefined : ctx.get('agentPresets');
     await using scope = preset == null && !scheduleEnabled ? undefined : await registry?.acquireScope(preset ?? undefined);
     signal.throwIfAborted();
     const key = scope?.key;

@@ -20,6 +20,7 @@ mod mcp;
 mod react_archive;
 #[cfg(windows)]
 mod stock_turn;
+mod schedule_worker;
 #[cfg(windows)]
 mod model_preferences;
 #[cfg(windows)]

@@ -26,6 +26,8 @@ mod desktop_export;
 pub use desktop_export::export_desktop_session;
 mod desktop_mcp;
 pub use desktop_mcp::DesktopMcpWorker;
+mod desktop_schedule;
+pub use desktop_schedule::DesktopScheduleWorker;
 mod model;
 mod persistence;
 pub mod profile;

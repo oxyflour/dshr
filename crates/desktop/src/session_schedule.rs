@@ -43,7 +43,7 @@ async fn call_schedule(client: &Client, url: &Url, cookie: &header::HeaderValue,
     Ok(response["result"].take())
 }
 
-pub(super) fn schedule_task_involves(task: &Value, session: &str) -> bool {
+pub(crate) fn schedule_task_involves(task: &Value, session: &str) -> bool {
     let target = if task["target"]["kind"] == "new" { &task["lastDelivery"]["targetSessionId"] }
     else { &task["target"]["sessionId"] };
     target == session || task["involvedSessionIds"].as_array().is_some_and(|ids| ids.iter().any(|id| id == session))
@@ -55,11 +55,17 @@ impl Conversation {
         deletion: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) -> Option<Task<Option<Value>>> {
-        if deletion.is_none() && self.desktop_host.is_none()
+        if deletion.is_none() && self.scheduler.is_none() && self.desktop_host.is_none()
             && let Ok(home) = &self.data_home
             && saved_schedule(home).is_ok_and(|tasks| tasks.is_empty())
         {
             return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
+        }
+        let channel = self.schedule_service(cx)?;
+        if self.desktop_host.is_none() {
+            return Some(cx.background_executor().spawn(async move {
+                crate::schedule_worker::tasks(&channel, deletion).ok()
+            }));
         }
         let (mut ready, host_cancel) = self.desktop_host_connection(cx)?;
         Some(cx.background_executor().spawn(async move {

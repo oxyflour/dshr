@@ -195,6 +195,7 @@ mod session_plugins;
 mod session_questions;
 #[path = "session_schedule.rs"]
 mod session_schedule;
+pub(crate) use session_schedule::schedule_task_involves;
 #[cfg(test)]
 pub(crate) use session_schedule::hosted_schedule_rpc;
 #[path = "session_search.rs"]
@@ -730,6 +731,7 @@ pub struct Conversation {
     react_trajectory: react_trajectory::ReactTrajectory,
     react_workspace: react_workspace::ReactWorkspace,
     plugins: Option<SessionPlugins>,
+    scheduler: Option<crate::schedule_worker::Scheduler>,
     desktop_host: Option<crate::compatibility_host::Host>,
     desktop_host_ready: tokio::sync::watch::Sender<Option<session_plugins::ReadyPluginHost>>,
     schedule_revision: u64,
@@ -933,6 +935,7 @@ impl Conversation {
             embedded_sidebar_fullscreen: false,
             embedded_plugin_page: None,
             settings_focus: cx.focus_handle(),
+            scheduler: None,
             desktop_host: None,
             desktop_host_ready: tokio::sync::watch::channel(None).0,
             schedule_revision: 0,

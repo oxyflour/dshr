@@ -545,7 +545,7 @@ export async function apply(ctx) {
     fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
         {"insert":[{"id":"cordis-fixture", "name":fixture.as_str()}]},
     ]))?)?;
-    let (sidebar, _, _) = SidebarHost::start(home)?;
+    let (sidebar, _, _) = SidebarHost::start(home, None)?;
     let attach = |id: Option<&str>| -> io::Result<_> {
         let (host, updates) = Host::attach(sidebar.shared.clone(), home.to_owned(), id.map(|id| ActiveSession {
             store: store.clone(), workspace: workspace.clone(), id: id.into(),

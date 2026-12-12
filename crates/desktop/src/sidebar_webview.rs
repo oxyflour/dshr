@@ -137,9 +137,9 @@ impl SidebarWebView {
             ..Self::default()
         }
     }
-    fn ensure_host(&mut self, data_home: &Path, cx: &mut Context<Self>) -> std::io::Result<()> {
+    fn ensure_host(&mut self, data_home: &Path, previous_scheduler: Option<Receiver<()>>, cx: &mut Context<Self>) -> std::io::Result<()> {
         if self.host.is_none() {
-            let (host, events, profile) = SidebarHost::start(data_home)?;
+            let (host, events, profile) = SidebarHost::start(data_home, previous_scheduler)?;
             self.profile = Some(profile);
             self.data_home = Some(data_home.to_owned());
             self.host = Some(host);
@@ -160,10 +160,11 @@ impl SidebarWebView {
 
     pub(crate) fn shared_host(
         &mut self,
+        previous_scheduler: Option<Receiver<()>>,
         data_home: &Path,
         cx: &mut Context<Self>,
     ) -> std::io::Result<crate::sidebar_host::SharedHost> {
-        self.ensure_host(data_home, cx)?;
+        self.ensure_host(data_home, previous_scheduler, cx)?;
         Ok(self
             .host
             .as_ref()
@@ -184,7 +185,7 @@ impl SidebarWebView {
         self.page = Some(page);
         self.visible = true;
         self.error = self
-            .ensure_host(data_home, cx)
+            .ensure_host(data_home, None, cx)
             .err()
             .map(|error| error.to_string());
         if page == PluginsPage::Settings {
@@ -233,7 +234,7 @@ impl SidebarWebView {
             self.resources.clear();
         }
         let result = (|| -> std::io::Result<()> {
-            self.ensure_host(data_home, cx)?;
+            self.ensure_host(data_home, None, cx)?;
             let request_id = dshr_agent_core::new_id()?;
             let session_id = session.id.clone();
             self.host
