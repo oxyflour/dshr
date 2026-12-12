@@ -407,8 +407,10 @@ impl Conversation {
             return None;
         }
         let home = self.data_home.as_ref().ok()?;
-        if self.desktop_host.is_some() || !crate::stock_turn::eligible(home, None) {
-            return self.turn_tool_host(cx);
+        // During sidebar migration an already attached host owns the storage
+        // writer. A profile change must never start (or restart) that host.
+        if let Some(host) = &self.desktop_host {
+            return (!host.cancellation().is_cancelled()).then(|| host.mcp_channel().with_schedule());
         }
         if let Some(service) = &self.scheduler {
             if !service.finished.is_closed() {

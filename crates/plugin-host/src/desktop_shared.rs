@@ -292,6 +292,20 @@ mod tests {
             std::fs::remove_file(&patch)?;
             let fresh = crate::DesktopMcp::open(core.clone(), &exe, &home, "one").await?;
             assert_eq!(fresh.request(request(), deadline).await?, catalog);
+            let custom = r#"
+- id: agent-preset-registry
+  config: { default: custom }
+- insert:
+    - id: custom-entry
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: custom
+        plugins:
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+            disabled: false
+"#;
+            std::fs::write(&patch, custom)?;
             let timer = crate::DesktopSchedule::open(core.clone(), &exe, &home).await?;
             let mut receive = |_: &str, _: Value| Ok(Value::Null);
             tokio::select! {
@@ -305,15 +319,29 @@ mod tests {
                     );
                     assert_eq!(scheduled?["definitions"].as_array().unwrap().len(), 4);
                     assert_eq!(managed?, catalog);
+                    let lookup = |preset: Option<&str>| timer.request(json!({
+                        "operation":"catalog","includeSchedule":true,"preset":preset
+                    }));
+                    for preset in [None, Some("custom")] {
+                        assert_eq!(lookup(preset).await?["definitions"].as_array().unwrap().len(), 4);
+                    }
+                    for preset in ["minimal", "unknown"] {
+                        assert_eq!(lookup(Some(preset)).await?["definitions"], json!([]));
+                    }
                     let duplicate = crate::DesktopSchedule::open(core.clone(), &exe, &home).await?;
                     let failed = duplicate.listen(&mut |_, _| Ok(Value::Null)).await;
                     assert!(failed.unwrap_err().to_string().contains("already active"));
                     duplicate.close().await?;
+                    std::fs::write(&patch, custom.replace("disabled: false", "disabled: true"))?;
+                    assert!(lookup(Some("custom")).await.is_err());
+                    std::fs::write(&patch, custom)?;
+                    assert!(lookup(Some("custom")).await.is_err());
                     Ok::<_,io::Error>(())
                 } => result?,
                 _ = tokio::time::sleep(deadline) => panic!("shared service timeout"),
             }
             timer.close().await?;
+            std::fs::remove_file(&patch)?;
             assert_eq!(fresh.request(request(), deadline).await?, catalog);
             for service in ["schedule", "agents", "sessions", "sessionController", "sessionPersistence"] {
                 assert!(DesktopProfile::acquire(core.clone(), &exe, &home, &[service]).await.is_err());

@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 const callerPreset = new AsyncLocalStorage();
 
-function provideDeliveryServices(ctx, call, signal) {
+function provideDeliveryServices(ctx, call, signal, resolve) {
   const request = (sessionId, request) => call('schedule', { sessionId, request });
   // No live JS Agent or Session. Only the private delivery handles from
   // mountSchedule can acknowledge a flush, title change or reservation.
@@ -13,9 +13,7 @@ function provideDeliveryServices(ctx, call, signal) {
   ctx.provide('sessionTitle', { get: unsupported, rename: unsupported, config: { maxTitleBytes: 80 } });
   ctx.provide('agentPresets', {
     composedPreset: () => callerPreset.getStore(),
-    resolve(id = 'standard') {
-      return ['standard', 'minimal', 'cordis', 'ptc'].includes(id) ? { id } : { broken: 'Unknown schedule preset' };
-    },
+    resolve,
   });
   ctx.provide('sessionPersistence', {
     async stat(id, { signal } = {}) {
@@ -46,8 +44,11 @@ async function scheduleRequest(owner, args, signal) {
     case 'schedule-archive-stop': return dispatch(args, signal);
     case 'catalog':
     case 'execute':
-      if (!args.includeSchedule || !['standard', 'cordis', 'ptc'].includes(args.preset ?? 'standard')) break;
-      return callerPreset.run(args.preset ?? 'standard', () => dispatch({ ...args, onlySchedule: true }, signal));
+      if (!args.includeSchedule) break;
+      const preset = args.preset;
+      const binding = owner.roster.bindings.find(row => row.id === 'tool-schedule');
+      if (!owner.ids.includes(binding?.id) || !binding.members.includes(preset)) break;
+      return callerPreset.run(preset, () => dispatch({ ...args, onlySchedule: true }, signal));
   }
   throw Error('Invalid schedule request');
 }

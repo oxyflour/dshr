@@ -55,21 +55,77 @@ function containsExpression(value) {
 
 // Read only the registrations requested by Core. This operation never mounts
 // a plugin, even when a patch substitutes a package or adds a new entry.
-async function inspectEntries() {
-  const location = await profileLocation('desktop');
+function inspectComposition(location) {
   if (existsSync(location.root) && location.boot.loadOverlayPatches('dsh', location.root).length) {
     throw Error('Cannot resolve root overrides for native services');
   }
-  return desktopComposition(location).entries;
+  return desktopComposition(location);
+}
+
+async function inspectEntries() {
+  return inspectComposition(await profileLocation('desktop')).entries;
+}
+
+// Parse the same definitions for read-only consumers and live leases. Never
+// register a preset with DSH: its registry would eagerly mount the whole tree.
+async function presetDefinitions(entries) {
+  const registry = entries.filter(row => row.name === '@deepseek-ai/dsh-agent-preset-registry' &&
+    row.disabled !== true);
+  const presets = new Map();
+  if (!registry.length) return { presets };
+  const plain = row => (row.disabled == null || row.disabled === false) &&
+    row.inject == null && row.intercept == null && row.isolate == null && !row.group;
+  if (registry.length !== 1 || registry[0].id !== 'agent-preset-registry' || !plain(registry[0])) {
+    throw Error('Ambiguous preset registry');
+  }
+  const preferred = registry[0].config?.default;
+  if (typeof preferred !== 'string') throw Error('Invalid default preset');
+  const [{ default: Preset }, { entryListProblem }] = await Promise.all([
+    import(locked('dsh-agent-preset')), import(locked('dsh-agent-preset-registry')),
+  ]);
+  for (const row of entries) {
+    if (row.name !== '@deepseek-ai/dsh-agent-preset' || row.disabled === true) continue;
+    if (!plain(row)) throw Error('Unsupported preset bindings: ' + row.id);
+    const definition = Preset.Config(structuredClone(row.config));
+    if (!definition.id || presets.has(definition.id)) throw Error('Ambiguous preset: ' + definition.id);
+    const problem = entryListProblem(definition.plugins);
+    if (problem) throw Error(problem);
+    presets.set(definition.id, definition.plugins);
+  }
+  return { preferred, presets };
+}
+
+// Only opaque membership crosses the boundary, never arbitrary plugin
+// configuration. Distinct configurations cannot share one live registration.
+async function scopedBindings(entries, grants) {
+  const { preferred, presets } = await presetDefinitions(entries);
+  const bindings = [];
+  for (const { scoped, id, name } of grants) {
+    if (!scoped) continue;
+    let source;
+    const members = [];
+    for (const [preset, plugins] of presets) {
+      const matches = plugins.filter(row => row.id === id);
+      if (matches.length > 1) throw Error('Duplicate preset registration: ' + id);
+      const row = matches[0];
+      if (!row || row.name !== name || row.disabled === true || row.group) continue;
+      if (row.disabled != null && row.disabled !== false) throw Error('Invalid activation rule: ' + id);
+      const active = { ...row, disabled: false };
+      if (source && !isDeepStrictEqual(active, source)) throw Error('Conflicting preset registrations: ' + id);
+      source = active;
+      members.push(preset);
+    }
+    bindings.push({ id, members });
+  }
+  return { preferred: preferred ?? null, presets: [...presets.keys()], bindings };
 }
 
 // Metadata only. Keep executable expressions inert and expose only the package
 // identities selected by Core. Scoped registrations override global defaults.
 async function projectProfile({ preset, locked: pinned, packages, global = [], isolated = [] }) {
   const entries = await inspectEntries();
-  const registry = entries.find(row => row.id === 'agent-preset-registry' &&
-    row.name === '@deepseek-ai/dsh-agent-preset-registry' && !row.disabled);
-  const selected = preset ?? (pinned ? undefined : registry?.config?.default);
+  const { preferred, presets } = await presetDefinitions(entries);
+  const selected = preset ?? (pinned ? undefined : preferred);
   const rows = new Map();
   function collect(entries, scoped, inherited = false) {
     for (const row of entries) {
@@ -89,13 +145,8 @@ async function projectProfile({ preset, locked: pinned, packages, global = [], i
   }
   collect(entries, false);
   if (selected != null) {
-    const matches = entries.filter(row => row.name === '@deepseek-ai/dsh-agent-preset' &&
-      !row.disabled && row.config?.id === selected);
-    if (!registry || matches.length !== 1) throw Error('Unavailable preset: ' + selected);
-    const plugins = matches[0].config.plugins;
-    const { entryListProblem } = await import(locked('dsh-agent-preset-registry'));
-    const problem = entryListProblem(plugins);
-    if (problem) throw Error(problem);
+    const plugins = presets.get(selected);
+    if (!plugins) throw Error('Unavailable preset: ' + selected);
     const global = new Map(rows);
     rows.clear();
     collect(plugins, true);
@@ -115,24 +166,20 @@ async function inspectProfile(grants) {
   return selectEntries(entries, grants);
 }
 
-function selectEntries(entries, grants) {
+function selectEntries(entries, grants, roster) {
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   if (byId.size !== entries.length) throw Error('Duplicate Desktop registration');
   const selected = [];
   const enabled = new Set();
-  for (const { id, name, required, overrides, preset, provides, extends: target } of grants) {
+  for (const { id, name, required, overrides, scoped, provides, extends: target } of grants) {
     if (target && !enabled.has(target)) {
       if (required) throw Error('Missing extension target: ' + target);
       continue;
     }
-    const parent = preset && byId.get(preset);
-    if (parent && (parent.inject != null || parent.intercept != null || parent.isolate != null)) {
-      throw Error('Unsupported preset bindings: ' + preset);
-    }
-    const local = parent?.config?.plugins?.filter(plugin => plugin.id === id);
-    if (local?.length > 1) throw Error('Duplicate preset registration: ' + id);
-    const entry = !preset ? byId.get(id)
-      : parent?.name === '@deepseek-ai/dsh-agent-preset' && !parent.disabled && local?.[0];
+    const member = scoped && roster.bindings.find(binding => binding.id === id)?.members[0];
+    const entry = !scoped ? byId.get(id) : member && entries.find(row =>
+      row.name === '@deepseek-ai/dsh-agent-preset' && row.disabled !== true &&
+      row.config?.id === member)?.config.plugins.find(plugin => plugin.id === id);
     if (!entry || entry.disabled === true || entry.group === true || entry.name !== name) {
       if (required) throw Error('Required profile registration unavailable: ' + id);
       continue;
@@ -188,21 +235,50 @@ async function verifyBindings(selected, grants, imports, services) {
   return available;
 }
 
-async function acquireProfile({ token, grants, services, imports }, signal, provide) {
+async function checkRoster(entries, grants, roster) {
+  if (grants.some(row => row.scoped) &&
+      !isDeepStrictEqual(await scopedBindings(entries, grants), roster)) {
+    throw Error('Preset bindings changed');
+  }
+}
+
+async function validateOwner(owner) {
+  if (owner.expired) throw Error('Expired profile registration');
+  try {
+    const entries = inspectComposition(owner.location).entries;
+    await checkRoster(entries, owner.grants, owner.roster);
+    const current = selectEntries(entries, owner.grants, owner.roster);
+    if (!isDeepStrictEqual(current, owner.selected)) throw Error('Desktop profile changed');
+  } catch (error) {
+    owner.expired = true;
+    throw error;
+  }
+  if (owner.expired) throw Error('Expired profile registration');
+}
+
+async function acquireProfile({ token, grants, services, imports, roster }, signal, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
   if (!!provide !== !!imports.length) throw Error('Missing Core service channel');
   const location = await profileLocation('desktop');
-  const composition = desktopComposition(location);
-  const selected = selectEntries(composition.entries, grants);
+  const composition = inspectComposition(location);
+  await checkRoster(composition.entries, grants, roster);
+  const selected = selectEntries(composition.entries, grants, roster);
   const available = await verifyBindings(selected, grants, imports, services);
   signal.throwIfAborted();
   await (loaderReady ??= prepareLoader(location, composition));
   const ids = [];
+  const owner = { ids, grants, selected, location, services, roster, pending: new Set() };
   let bridge;
   try {
     if (provide) {
       if ([...profileUsers.values()].some(owner => owner.bridge)) throw Error('Core subscription already active');
-      bridge = await root.plugin({ name: 'core-services', apply: provide });
+      bridge = await root.plugin({ name: 'core-services', apply: ctx => provide(ctx, async id => {
+        signal.throwIfAborted();
+        await validateOwner(owner);
+        const preset = id ?? roster.preferred;
+        if (!roster.presets.includes(preset)) throw Error('Unavailable preset: ' + preset);
+        return { id: preset };
+      }) });
       for (const key of imports) {
         if (!root.get(key)) throw Error('Missing Core service: ' + key);
       }
@@ -229,7 +305,8 @@ async function acquireProfile({ token, grants, services, imports }, signal, prov
     for (const name of available) {
       if (!root.get(name)) throw Error('Required Cordis service unavailable: ' + name);
     }
-    profileUsers.set(token, { ids, grants, selected, location, services, bridge, pending: new Set() });
+    owner.bridge = bridge;
+    profileUsers.set(token, owner);
     return ids;
   } catch (error) {
     try { await unloadEntries(ids); } finally { await bridge?.dispose(); }
@@ -248,14 +325,7 @@ async function releaseProfile(token) {
 function withProfile(token, run) {
   const owner = profileUsers.get(token);
   if (!owner || owner.expired) throw Error('Expired profile registration');
-  try {
-    const current = selectEntries(desktopComposition(owner.location).entries, owner.grants);
-    if (!isDeepStrictEqual(current, owner.selected)) throw Error('Desktop profile changed');
-  } catch (error) {
-    owner.expired = true;
-    throw error;
-  }
-  const task = Promise.resolve().then(() => run(owner));
+  const task = validateOwner(owner).then(() => run(owner));
   owner.pending.add(task);
   return task.finally(() => owner.pending.delete(task));
 }

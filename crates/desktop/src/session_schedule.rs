@@ -67,7 +67,8 @@ impl Conversation {
                 crate::schedule_worker::tasks(&channel, deletion).ok()
             }));
         }
-        let (mut ready, host_cancel) = self.desktop_host_connection(cx)?;
+        let host_cancel = self.desktop_host.as_ref()?.cancellation();
+        let mut ready = self.desktop_host_ready.subscribe();
         Some(cx.background_executor().spawn(async move {
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
             runtime.block_on(async move {

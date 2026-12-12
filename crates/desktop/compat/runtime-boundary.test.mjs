@@ -174,6 +174,18 @@ test('D-07 Core owns the runtime and command discovery has no Host connection', 
   assert.doesNotMatch(await read('react-embedded-input.mjs'), /catalogFallback|remoteCatalog|kind: 'connect'/);
 });
 
+test('D-07 schedule recovery cannot start or restart Desktop Host for a custom profile', async () => {
+  const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+  const plugins = await read('../src/session_plugins.rs');
+  const recovery = plugins.slice(plugins.indexOf('fn schedule_archive_host('), plugins.indexOf('fn ensure_desktop_host('));
+  assert.match(recovery, /Scheduler::start/);
+  assert.doesNotMatch(recovery, /turn_tool_host|ensure_desktop_host|stock_turn::/);
+  assert.doesNotMatch(await read('../src/session_schedule.rs'), /desktop_host_connection|ensure_desktop_host/);
+  for (const path of ['desktop-profile.mjs', 'desktop-schedule.mjs', 'desktop-services.json']) {
+    assert.doesNotMatch(await read('../../plugin-host/src/' + path), /preset-standard|['"]standard['"]/);
+  }
+});
+
 test('D-07 the desktop loader cannot boot an application or choose provider packages', async () => {
   const read = name => readFile(new URL('../../plugin-host/src/' + name, import.meta.url), 'utf8');
   const source = (await read('desktop_shared.rs')).split('const SOURCE:')[1].split(');')[0];

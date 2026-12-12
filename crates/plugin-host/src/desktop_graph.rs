@@ -21,7 +21,8 @@ struct Provider<'a> {
     #[serde(default)]
     optional: bool,
     home: Option<&'a str>,
-    preset: Option<&'a str>,
+    #[serde(default)]
+    scoped: bool,
 }
 
 pub(crate) struct Graph {
@@ -131,7 +132,7 @@ impl Walk<'_> {
         let mut grant = Registration::pinned(row.id, row.name, !row.optional);
         grant.provides = row.provides;
         grant.extends = row.extends;
-        grant.preset = row.preset;
+        grant.scoped = row.scoped;
         grant.overrides = match row.home {
             Some("root") => json!({"root":self.home.join("official-desktop/storages")}),
             Some("dshHome") => json!({"dshHome":self.home}),

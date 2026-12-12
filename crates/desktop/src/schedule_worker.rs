@@ -264,11 +264,12 @@ mod tests {
     #[test]
     #[ignore = "requires locked Desktop plugins"]
     fn installed_scoped_schedule_delivery() -> io::Result<()> {
-        delivery(false)?;
-        delivery(true)
+        delivery(false, "standard")?;
+        delivery(true, "standard")?;
+        delivery(true, "custom")
     }
 
-    fn delivery(create_new: bool) -> io::Result<()> {
+    fn delivery(create_new: bool, preset: &str) -> io::Result<()> {
         use crate::compatibility_turns::{ActionResult, ScheduleRequest};
         use dshr_agent_core::InteractiveSessions;
         let root = tempfile::tempdir()?;
@@ -278,7 +279,7 @@ mod tests {
         let workspace = root.path().join("work");
         let id = "session-fixture";
         let target = if create_new {
-            json!({"kind":"new_once","sessionId":id,"create":{"agentPreset":"standard","cwd":workspace}})
+            json!({"kind":"new_once","sessionId":id,"create":{"agentPreset":preset,"cwd":workspace}})
         } else {
             store.create_scheduled_session(&workspace, id, Some("standard"))?;
             json!({"kind":"session","sessionId":id})
@@ -291,6 +292,17 @@ mod tests {
         let file = storage.join("schedule.json");
         fs::write(&file, serde_json::to_vec(&table)?)?;
         assert!(crate::stock_turn::eligible(root.path(), Some("standard")));
+        if preset == "custom" {
+            let profile = root.path().join("official-desktop/profiles/desktop");
+            fs::create_dir_all(&profile)?;
+            fs::write(profile.join("cordis.patch.yml"), r#"
+- insert:
+    - id: preset-custom
+      name: '@deepseek-ai/dsh-agent-preset'
+      config: { id: custom, plugins: [] }
+"#)?;
+            assert!(!crate::stock_turn::eligible(root.path(), None));
+        }
         let (service, updates) = Scheduler::start(root.path())?;
         let start = std::time::Instant::now();
         let mut count = 0;
@@ -313,7 +325,7 @@ mod tests {
                         } => {
                             assert!(create_new);
                             assert_eq!(cwd.as_ref(), Some(&workspace));
-                            assert_eq!(agent_preset.as_deref(), Some("standard"));
+                            assert_eq!(agent_preset.as_deref(), Some(preset));
                             if let Some(value) = create {
                                 assert_eq!(value.preset, agent_preset);
                                 store.create_scheduled_session(

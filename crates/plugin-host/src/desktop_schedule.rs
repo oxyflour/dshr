@@ -36,7 +36,16 @@ impl DesktopSchedule {
             .await
     }
 
-    pub async fn request(&self, args: Value) -> io::Result<Value> {
+    pub async fn request(&self, mut args: Value) -> io::Result<Value> {
+        let catalog = args["operation"] == "catalog";
+        if catalog || args["operation"] == "execute" {
+            let preset: Option<String> = serde_json::from_value(args["preset"].clone())?;
+            match self.profile.binding("tool-schedule", preset.as_deref()) {
+                Some(id) => args["preset"] = json!(id),
+                None if catalog => return Ok(json!({"definitions":[],"instructions":[]})),
+                None => return Err(io::ErrorKind::PermissionDenied.into()),
+            }
+        }
         self.ready
             .subscribe()
             .wait_for(|ready| *ready)

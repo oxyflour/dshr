@@ -54,10 +54,11 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation === 'profile/active') return changeGraph(() =>
     [...root.loader.entries()].filter(row => row.fiber?.uid != null).map(row => row.options.id));
   if (operation === 'profile/project') return projectProfile(args);
+  if (operation === 'profile/bindings') return scopedBindings(await inspectEntries(), args.grants);
   if (operation === 'profile/acquire') return changeGraph(() => acquireProfile(args, signal));
   if (operation === 'profile/release') return changeGraph(() => releaseProfile(args.token));
   if (operation === 'profile/subscribe') {
-    await changeGraph(() => acquireProfile(args, signal, ctx => provideDeliveryServices(ctx, callHost, signal)));
+    await changeGraph(() => acquireProfile(args, signal, (ctx, resolve) => provideDeliveryServices(ctx, callHost, signal, resolve)));
     try {
       await callHost('profile/ready', null);
       signal.throwIfAborted();

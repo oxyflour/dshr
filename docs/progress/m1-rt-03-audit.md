@@ -93,3 +93,14 @@ CLI 和 Desktop 进程内的 Rust Cordis 根改由 agent-core/src/runtime.rs 创
 - installed_mcp_manager_tools_run_in_the_native_standard_turn 复现同一回合混用两份配置。将独立上游对照目录和产品目录分开，产品内全部服务使用同一路径，重跑通过，保留实际工具结果、失效调用和禁用后工具缺失断言。运行中切换 profile 的拒绝规则不变。
 
 当前清单覆盖工具、MCP、调度及其依赖。未接入的回合执行器、第三方装配、自定义回合目录和旧侧栏仍有独立入口。ensure_desktop_host 可经 sidebar_host.rs 启动 compat/host.mjs 和官方后端。需接通统一服务投影、动态目录和回执，迁移侧栏及全局页面，验证恢复与权限，再删除主机和镜像链。剩余约 7 个工作单元，RT-04 另计。
+
+### 2026-12-12 预设作用域与恢复
+
+锁定版 AgentPresetRegistry.register 会提前装载预设树。桌面使用官方 composeEntries、Preset.Config 和 entryListProblem 获取声明，不调用该注册函数。Rust 服务图显式标记受预设约束的扩展，检查注册标识和所属预设。相同实现和配置可共享装载。配置冲突直接报错，不能让第一个预设替其他预设选择配置。声明校验不能证明整个预设已成功激活。
+
+定时恢复、归档检查和目录查询不再因配置变化创建或重建旧 Host。已打开旧侧栏时仍使用原写入者，目录仍走其 HTTP 接口。撤销后需要重新取得服务，已失效引用不能复活。非空根覆盖和不同配置的同名扩展仍需处理。没有新增用户配置。
+
+- installed_shared_desktop_services 使用 Node 40624，释放后确认退出。验证新增 custom 为默认、显式选择、未授权预设、运行中禁用和恢复文件后的旧引用拒绝。Windows 文件关联枚举不可用，验证错误隔离。
+- installed_scoped_schedule_delivery 在 Windows Job 中记录测试程序 17916、conhost 34992。已有会话、标准预设新会话、自定义预设新会话各投递一次，再重启检查去重。Node 19604、19004、38064、5532、28092、37292 逐个运行，前一个退出后才启动下一个。未见监督进程和完整 Host。此记录覆盖调度服务，不含后续模型回合。
+
+完整删除还需约 7 个工作单元，RT-04 另计。conversation.rs 的自定义回合仍经 source.connect、turn_tool_host 和 wait_for_catalog 等待旧 Host 生成 desktop-subagents.json。另有 JS 执行作用域、会话侧栏、全局页面、第三方授权、异常恢复和删除镜像与监督链等工作。

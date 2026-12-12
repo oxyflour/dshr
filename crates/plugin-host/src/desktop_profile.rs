@@ -1,5 +1,5 @@
 use crate::desktop_shared::DesktopShared;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     io,
@@ -21,7 +21,7 @@ pub(crate) struct Registration {
     pub(super) overrides: Value,
     pub(super) provides: Option<&'static str>,
     pub(super) extends: Option<&'static str>,
-    pub(super) preset: Option<&'static str>,
+    pub(super) scoped: bool,
 }
 
 impl Registration {
@@ -31,7 +31,7 @@ impl Registration {
             name,
             required,
             overrides: Value::Null,
-            preset: None,
+            scoped: false,
             provides: None,
             extends: None,
         }
@@ -118,10 +118,45 @@ impl DesktopRegistrations {
     }
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Roster {
+    preferred: Option<String>,
+    presets: Vec<String>,
+    bindings: Vec<Binding>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Binding {
+    id: String,
+    members: Vec<String>,
+}
+
+impl Roster {
+    fn validate(&self, grants: &[Registration]) -> io::Result<()> {
+        let ids: std::collections::BTreeSet<_> = self.presets.iter().collect();
+        let scoped = grants.iter().filter(|grant| grant.scoped);
+        if ids.len() != self.presets.len()
+            || ids.iter().any(|id| id.is_empty())
+            || scoped.clone().count() != self.bindings.len()
+            || scoped.zip(&self.bindings).any(|(grant, binding)| {
+                grant.id != binding.id
+                    || (grant.required && binding.members.is_empty())
+                    || binding.members.iter().any(|id| !ids.contains(id))
+            })
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Ok(())
+    }
+}
+
 pub(crate) struct DesktopProfile {
     host: Arc<DesktopShared>,
     token: String,
     plan: Value,
+    roster: Option<Roster>,
 }
 
 impl DesktopProfile {
@@ -134,15 +169,39 @@ impl DesktopProfile {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let plan = owner.graph.resolve(home, services)?;
         let token = NEXT.fetch_add(1, Ordering::Relaxed).to_string();
-        let plan =
-            json!({"token":token,"grants":plan.grants,"services":services,"imports":plan.imports});
+        let host = owner
+            .acquire(executable, &home.join("official-desktop"))
+            .await?;
+        let roster = if plan.grants.iter().any(|grant| grant.scoped) {
+            let roster: Roster = serde_json::from_value(
+                host.request("profile/bindings", json!({"grants":plan.grants}))
+                    .await?,
+            )?;
+            roster.validate(&plan.grants)?;
+            Some(roster)
+        } else {
+            None
+        };
+        let plan = json!({"token":token,"grants":plan.grants,"services":services,
+                          "imports":plan.imports,"roster":roster});
         Ok(Self {
-            host: owner
-                .acquire(executable, &home.join("official-desktop"))
-                .await?,
+            host,
             token,
             plan,
+            roster,
         })
+    }
+
+    /// An unbound preset never acquires a registration from another owner.
+    pub(crate) fn binding(&self, registration: &str, preset: Option<&str>) -> Option<&str> {
+        let roster = self.roster.as_ref()?;
+        let selected = preset.or(roster.preferred.as_deref())?;
+        let binding = roster.bindings.iter().find(|row| row.id == registration)?;
+        binding
+            .members
+            .iter()
+            .find(|id| *id == selected)
+            .map(String::as_str)
     }
 
     pub(crate) async fn subscribe(
