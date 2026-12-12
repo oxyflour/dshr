@@ -184,9 +184,6 @@ impl Conversation {
                 this.cancellation = None;
                 this.turn_completion = None;
                 this.status = None;
-                if let Some(journal) = this.current_session_journal() {
-                    journal.refresh();
-                }
                 match done {
                     Ok((value, events)) => {
                         if let Some(message) =

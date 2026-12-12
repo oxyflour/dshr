@@ -113,6 +113,14 @@ await serveShared(async (operation, args, { signal, callHost }) => {
     await new Promise(done => signal.addEventListener('abort', done, { once: true }));
     return;
   }
+  if (operation === 'profile/input') {
+    return withProfile(args.token, owner => {
+      const channel = owner.scope?.channels.get(args.channel);
+      if (!channel) throw Error('Closed remote stream');
+      channel.push(args.item);
+      return true;
+    });
+  }
   if (operation === 'profile/stream') {
     return withProfile(args.token, owner => streamRemote(owner, args, signal, callHost));
   }

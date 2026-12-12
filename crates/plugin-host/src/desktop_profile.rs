@@ -505,6 +505,9 @@ impl Drop for DesktopProfile {
 /// or a method name supplied by the guest.
 pub struct DesktopRemote(DesktopProfile);
 
+#[path = "session_remote.rs"]
+pub mod session_remote;
+
 impl DesktopRemote {
     pub async fn close(self) -> io::Result<()> {
         self.0.close().await

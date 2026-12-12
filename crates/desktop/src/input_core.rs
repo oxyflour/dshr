@@ -431,13 +431,9 @@ impl Conversation {
         };
         self.control_pending = true;
         let children = self.child_turns.clone();
-        let journal = self.current_session_journal();
         let target = scope.clone();
         let task = cx.background_executor().spawn(async move {
             let saved = change.commit(&home, &target, &children)?;
-            if let Some(journal) = journal {
-                journal.refresh();
-            }
             Ok::<_, io::Error>(saved)
         });
         cx.spawn(async move |view, cx| {

@@ -1,4 +1,7 @@
 [
+  {"id":"typert","name":"@deepseek-ai/dsh-typert-registry","provides":"typert"},
+  {"id":"subprocess","name":"@deepseek-ai/dsh-subprocess-local","provides":"subprocess"},
+  {"id":"terminal-controller","name":"@deepseek-ai/dsh-api-terminal-controller","provides":"terminalController","requires":["typert","subprocess","workingDirectory","sandboxPolicy"]},
   {"id":"plugin-inventory","name":"@deepseek-ai/dsh-host-plugin-inventory","provides":"pluginInventory","requires":["loader","pluginPackages"]},
   {"id":"plugin-manager","name":"@deepseek-ai/dsh-plugin-manager","provides":"pluginManager","requires":["loader","profileContext","pluginPackages"]},
   {"id":"system-prompt","name":"@deepseek-ai/dsh-system-prompt","provides":"systemPrompt"},

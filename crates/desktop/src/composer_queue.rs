@@ -4,7 +4,9 @@ use dshr_agent_core::{
 use gpui::Context;
 use serde_json::{Value, json};
 
-use crate::compatibility_turns::{ActionReply, ActionResult};
+#[cfg(test)]
+use crate::compatibility_turns::ActionReply;
+use crate::compatibility_turns::ActionResult;
 
 use super::Conversation;
 use super::composer_attachments::NativeDraft;
@@ -188,6 +190,7 @@ mod tests {
 }
 
 impl Conversation {
+    #[cfg(test)]
     pub(super) fn update_queued(
         &mut self,
         item: &str,
@@ -256,9 +259,6 @@ impl Conversation {
                 let action_result = match result {
                     Ok((outcome, rows)) => {
                         this.queue.replace(rows);
-                        if let Some(journal) = this.current_session_journal() {
-                            journal.refresh();
-                        }
                         ActionResult::from(outcome)
                     }
                     Err(error) => {

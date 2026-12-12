@@ -1,21 +1,10 @@
 use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button};
 
-use crate::child_turns::ActiveSession;
-use crate::compatibility_host::{Host, HostEvent, PluginsPage};
-use crate::compatibility_turns::{ActionResult, ApprovalNotice, TurnAction};
+use crate::compatibility_host::PluginsPage;
 use crate::file_preview::FilePreview;
-use crate::web_compat::SidebarChrome;
 use crate::schedule_worker::ScheduleEvent;
-use crate::workspace_state::WorkspaceAction;
-
-use super::{ApprovalPrompt, Conversation, TurnScope, copy_io_error};
-
-pub(super) struct SessionPlugins {
-    scope: String,
-    session_scope: TurnScope,
-    host: Host,
-}
+use super::{Conversation, TurnScope};
 
 #[derive(Clone)]
 pub(super) struct SessionResourceTarget {
@@ -40,12 +29,6 @@ impl SessionResourceTarget {
     pub(super) fn file_menu(&self, file: FilePreview, position: gpui::Point<gpui::Pixels>, cx: &mut App) {
         let _ = self.view.update(cx, |this, cx| {
             this.show_transcript_file_menu(&self.scope, file, Some(position), cx)
-        });
-    }
-
-    pub(super) fn open_subagent(&self, id: &str, cx: &mut App) {
-        let _ = self.view.update(cx, |this, cx| {
-            this.open_subagent_sidebar(&self.scope, id, cx)
         });
     }
 
@@ -124,7 +107,7 @@ impl Conversation {
             return;
         }
         if page.has_session() {
-            self.show_session_panel(Some(page), cx);
+            self.show_session_catalog(cx);
             return;
         }
         if !self.can_change_selection() {
@@ -140,7 +123,6 @@ impl Conversation {
             .then(|| (self.panel_generation, Default::default()));
         self.schedule_task = task;
         self.embedded_plugin_page = Some(page);
-        self.release_idle_sidebar(cx);
         cx.notify();
     }
 
@@ -163,80 +145,21 @@ impl Conversation {
     }
 
     pub(super) fn open_embedded_sidebar(&mut self, cx: &mut Context<Self>) -> bool {
-        self.show_session_panel(None, cx)
-    }
-
-    fn show_session_panel(&mut self, page: Option<PluginsPage>, cx: &mut Context<Self>) -> bool {
-        let Some((workspace, id)) = self.selected_scope() else {
-            return false;
-        };
-        if !self.can_open_session_plugins() || self.workspace_state.flags(&id).archived {
+        let Some(scope) = self.selected_scope() else { return false };
+        if !self.can_open_session_plugins() || self.workspace_state.flags(&scope.1).archived ||
+            (!self.turn_started && !self.sessions.iter().any(|s|s.id==scope.1 && s.workspace==scope.0)) {
             return false;
         }
-        if page.is_none()
-            && !self.turn_started
-            && !self
-                .sessions
-                .iter()
-                .any(|entry| entry.id == id && entry.workspace == workspace)
-        {
-            self.status = Some("当前会话尚未保存。打开已有会话即可使用官方会话插件。".into());
-            cx.notify();
-            return false;
+        if !self.workspace_panel.as_ref().is_some_and(|p|p.scope==scope) {
+            self.show_folder(scope, Default::default(), cx);
         }
-        if !self.ensure_session_host(cx) {
-            return false;
-        }
-        self.child_panel = None;
-        self.close_documents(cx);
-        if page.is_none() {
-            self.embedded_sidebar_open = true;
-        }
-        self.embedded_plugin_page = page;
-        let selection = crate::sidebar_host::SidebarSelection {
-            id,
-            attach_blank_workspace: page == Some(PluginsPage::Session) && !self.turn_started,
-            workspace,
-        };
-        self.embedded_sidebar
-            .update(cx, |view, cx| view.open(selection, page, cx));
         cx.notify();
-        true
+        self.workspace_panel.is_some()
     }
 
     pub(super) fn restore_embedded_sidebar(&mut self, cx: &mut Context<Self>) {
         self.child_panel = None;
-        if let Some(page) = self.embedded_plugin_page.take() {
-            if page == PluginsPage::Session
-                && self.show_session_panel(Some(page), cx)
-            {
-                return;
-            }
-        }
         self.dismiss_plugin_panel(cx);
-    }
-
-    // Session windows may own terminals even while their tab is hidden.
-    pub(super) fn release_idle_sidebar(&mut self, cx: &mut Context<Self>) {
-        if self.closing || self.embedded_sidebar.read(cx).connection().is_none() || self.plugins.is_some()
-            || self.embedded_sidebar_open
-            || self.embedded_plugin_page.is_some_and(|page| page.has_session())
-        {
-            return;
-        }
-        self.closing_hosts.retain(|host| !host.is_closed());
-        // Replace the entity and all subscriptions together. Late page events
-        // from the closing CEF instance cannot reach a newly opened page.
-        let old = self.embedded_sidebar.clone();
-        (self.embedded_sidebar, self._embedded_sidebar_subscriptions) = Self::new_sidebar(cx);
-        if let Some(done) = old.update(cx, |view, cx| view.shutdown(cx)) {
-            self.closing_hosts.push(done.clone());
-            cx.spawn(async move |_, _| {
-                let _ = done.recv().await;
-                drop(old);
-            }).detach();
-        }
-        self.refresh_preset_menu();
     }
 
     pub(super) fn dismiss_plugin_panel(&mut self, cx: &mut Context<Self>) {
@@ -244,37 +167,14 @@ impl Conversation {
         self.react_workspace.settings = None;
         if self.child_panel.is_some() || self.document_fullscreen().is_some() {
             self.embedded_sidebar.update(cx, |view, _| view.hide(false));
-            self.release_idle_sidebar(cx);
             cx.notify();
             return;
         }
         if self.embedded_sidebar_open && self.open_embedded_sidebar(cx) {
             return;
         }
-        self.embedded_sidebar_open = false;
-        self.embedded_sidebar_fullscreen = false;
+        self.hide_workspace_panel();
         self.embedded_sidebar.update(cx, |view, _| view.hide(true));
-        self.release_idle_sidebar(cx);
-        cx.notify();
-    }
-
-    pub(super) fn update_embedded_sidebar_chrome(
-        &mut self,
-        chrome: SidebarChrome,
-        cx: &mut Context<Self>,
-    ) {
-        if self.embedded_plugin_page.is_some() || !self.embedded_sidebar_open {
-            return;
-        }
-        match chrome {
-            SidebarChrome::Collapsed => {
-                self.embedded_sidebar_open = false;
-                self.embedded_sidebar_fullscreen = false;
-                self.embedded_sidebar.update(cx, |view, _| view.hide(true));
-            }
-            SidebarChrome::Docked => self.embedded_sidebar_fullscreen = false,
-            SidebarChrome::Fullscreen => self.embedded_sidebar_fullscreen = true,
-        }
         cx.notify();
     }
 
@@ -285,12 +185,13 @@ impl Conversation {
         if self.embedded_plugin_page.is_none() && let Some(review) = self.document_panel(cx) {
             return Some(review);
         }
-        if self.embedded_plugin_page == Some(PluginsPage::Settings)
-            || (self.embedded_plugin_page.is_none() && !self.embedded_sidebar_open)
-        {
+        if self.embedded_plugin_page.is_none() {
+            return self.workspace_view(cx);
+        }
+        if self.embedded_plugin_page == Some(PluginsPage::Settings) {
             return None;
         }
-        let main = self.schedule_panel_open() || self.manager_panel_open();
+
         let full_width = self.current_schedule_task().is_none() &&
             (self.embedded_plugin_page.is_some() || self.embedded_sidebar_fullscreen);
         let colors = &cx.theme().colors;
@@ -329,8 +230,7 @@ impl Conversation {
                         .flex_1()
                         .min_h_0()
                         .flex().flex_col()
-                        .when(main, |panel| panel.children(self.react_main_panel(cx)))
-                        .when(!main, |panel| panel.child(self.embedded_sidebar.clone())),
+                        .children(self.react_main_panel(cx)),
                 ),
         )
     }
@@ -442,252 +342,19 @@ impl Conversation {
         Some(channel)
     }
 
-    fn ensure_desktop_host(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.closing {
-            return false;
-        }
-        if self.embedded_sidebar.read(cx).connection().is_some() {
-            return true;
-        }
-        let opened = (|| {
-            let home = self.data_home.as_ref().map_err(copy_io_error)?.clone();
-            let binding = crate::sidebar_host::SidebarHost::start(&home, self.closing_hosts.clone())?;
-            Ok::<_, std::io::Error>((home, binding))
-        })();
-        let (home, binding) = match opened {
-            Ok(opened) => opened,
-            Err(error) => {
-                self.status = Some(error.to_string());
-                cx.notify();
-                return false;
-            }
-        };
-        let changes = binding.0.preset_changes.clone();
-        self.embedded_sidebar.update(cx, |view, cx| view.bind(binding, home, cx));
-        cx.spawn(async move |view, cx| {
-            while changes.recv().await.is_ok() {
-                if view
-                    .update(cx, |this, cx| {
-                        this.refresh_preset_menu();
-                        cx.notify();
-                    })
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        })
-        .detach();
-        true
-    }
-
-    fn ensure_session_host(&mut self, cx: &mut Context<Self>) -> bool {
-        if self
-            .current_session_plugins()
-            .is_some_and(|plugins| !plugins.host.cancellation().is_cancelled())
-        {
-            return true;
-        }
-        if !self.ensure_desktop_host(cx) {
-            return false;
-        }
-        let opened = (|| {
-            let home = self.data_home.as_ref().map_err(copy_io_error)?.clone();
-            let (workspace, id) = self
-                .selected_scope()
-                .ok_or_else(|| std::io::Error::other("没有选中的会话"))?;
-            let shared = self
-                .embedded_sidebar
-                .read(cx)
-                .connection()
-                .ok_or_else(|| std::io::Error::other("会话侧栏未连接"))?;
-            let active = ActiveSession {
-                store: self.store()?,
-                workspace: workspace.clone(),
-                id: id.clone(),
-            };
-            let (host, updates) =
-                Host::attach(shared, home, active, self.child_turns.clone())?;
-            Ok::<_, std::io::Error>((
-                SessionPlugins {
-                    scope: dshr_agent_core::new_id()?,
-                    session_scope: (workspace, id),
-                    host,
-                },
-                updates,
-            ))
-        })();
-        let (plugins, updates) = match opened {
-            Ok(opened) => opened,
-            Err(error) => {
-                self.status = Some(error.to_string());
-                cx.notify();
-                return false;
-            }
-        };
-        let scope = plugins.scope.clone();
-        self.close_plugins(cx);
-        self.plugins = Some(plugins);
-        self.reflect_goal_activation();
-        if let Some(journal) = &self.turn_journal {
-            journal.bind(self.current_session_journal());
-            self.publish_session_turn(true, false);
-        }
-        if let Some(prompt) = &self.approval {
-            self.publish_session_approval(prompt);
-        }
-        if let Some(review) = &self.plan_review {
-            self.publish_plan_review(review.request.clone());
-        }
-        for panel in &self.questions {
-            if let Some(reply) = &panel.reply {
-                self.publish_question(panel.request.clone(), reply.clone());
-            }
-        }
-        cx.spawn(async move |view, cx| {
-            while let Ok(event) = updates.recv().await {
-                if !view
-                    .update(cx, |this, cx| this.handle_plugin_event(&scope, event, cx))
-                    .unwrap_or(false)
-                {
-                    break;
-                }
-            }
-        })
-        .detach();
-        true
-    }
-
     pub(super) fn is_schedule_window(&self, scope: &str) -> bool {
         scope == "desktop" && self.embedded_plugin_page == Some(PluginsPage::Schedules)
     }
 
     pub(super) fn close_session_plugins(&mut self, cx: &mut Context<Self>) {
+        self.embedded_sidebar.update(cx,|v,_|v.hide(false));
+        self.hide_workspace_panel();
         self.child_panel = None;
         self.close_documents(cx);
-        self.close_plugins(cx);
     }
 
     pub(super) fn keep_scheduler_running(&mut self, cx: &mut Context<Self>) {
         self.schedule_service(cx);
-    }
-
-    fn current_session_plugins(&self) -> Option<&SessionPlugins> {
-        self.plugins.as_ref().filter(|plugins| {
-            self.is_turn_scope(&plugins.session_scope)
-        })
-    }
-
-    pub(super) fn detach_session_plugins(&self) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.detach_session();
-            if let Some(journal) = &self.turn_journal {
-                journal.bind(None);
-            }
-        }
-    }
-
-    pub(super) fn publish_workspace_flags(
-        &self,
-        workspace: &std::path::Path,
-        id: &str,
-        flags: crate::workspace_state::SessionFlags,
-    ) {
-        if let Some(plugins) = &self.plugins
-            && plugins.session_scope.0 == workspace
-            && plugins.session_scope.1 == id
-        {
-            plugins.host.workspace_flags(flags);
-        }
-    }
-
-    pub(super) fn publish_goal_activation(&self, goal: Option<serde_json::Value>) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.goal_activation(goal);
-        }
-    }
-
-    pub(super) fn publish_plan_review(&self, request: dshr_agent_core::PlanReviewRequest) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.plan_review(request);
-        }
-    }
-
-    pub(super) fn publish_plan_review_closed(&self, id: &str) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.plan_review_closed(id);
-        }
-    }
-
-    pub(super) fn publish_question(
-        &self,
-        request: dshr_agent_core::QuestionRequest,
-        reply: dshr_agent_core::QuestionResponder,
-    ) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.question(request, reply);
-        }
-    }
-
-    pub(super) fn publish_question_closed(&self, id: &str) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.question_closed(id);
-        }
-    }
-
-    pub(super) fn current_session_journal(
-        &self,
-    ) -> Option<crate::compatibility_journal::JournalSender> {
-        self.current_session_plugins()
-            .map(|plugins| plugins.host.journal())
-    }
-
-    pub(super) fn publish_session_turn(&self, running: bool, failed: bool) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.turn_activity(running, failed);
-        }
-    }
-
-    pub(super) fn publish_session_approval(&self, prompt: &ApprovalPrompt) {
-        if let Some(plugins) = self.current_session_plugins() {
-            let mut reason = format!(
-                "{} · {}\n{}",
-                prompt.mode,
-                prompt.path.display(),
-                prompt.justification
-            );
-            if let Some(command) = &prompt.command {
-                reason.push_str("\n\n");
-                reason.push_str(command);
-            }
-            plugins.host.approval(ApprovalNotice {
-                id: prompt.id.clone(),
-                tool_name: prompt.tool.clone(),
-                call_id: prompt.call_id.clone(),
-                reason,
-            });
-        }
-    }
-
-    pub(super) fn close_session_approval(&self, id: &str) {
-        if let Some(plugins) = self.current_session_plugins() {
-            plugins.host.approval_closed(id);
-        }
-    }
-
-    pub(super) fn close_plugins(&mut self, _cx: &mut App) -> bool {
-        let Some(plugins) = self.plugins.take() else {
-            return false;
-        };
-        if self.is_turn_scope(&plugins.session_scope)
-            && let Some(journal) = &self.turn_journal
-        {
-            journal.bind(None);
-        }
-        self.closing_hosts.retain(|host| !host.is_closed());
-        self.closing_hosts.push(plugins.host.completion());
-        drop(plugins);
-        true
     }
 
     pub(in crate::conversation) fn request_close(
@@ -699,13 +366,17 @@ impl Conversation {
             return false;
         }
         self.save_pending_question_drafts(cx);
+        self.embedded_sidebar.update(cx,|v,_|v.hide(false));
+        self.hide_workspace_panel();
+        if let Some(service) = self.terminal_service.take() {
+            self.closing_hosts.push(service.finished);
+        }
         if let Some(finished) = self
             .embedded_sidebar
             .update(cx, |view, cx| view.shutdown(cx))
         {
             self.closing_hosts.push(finished);
         }
-        self.close_plugins(cx);
         if let Some(service) = self.scheduler.take() {
             self.closing_hosts.push(service.finished.clone());
         }
@@ -745,108 +416,5 @@ impl Conversation {
         })
         .detach();
         false
-    }
-
-    fn handle_plugin_event(
-        &mut self,
-        scope: &str,
-        event: HostEvent,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(plugins) = self
-            .plugins
-            .as_ref()
-            .filter(|plugins| plugins.scope == scope)
-        else {
-            return false;
-        };
-        if !self.is_turn_scope(&plugins.session_scope) {
-            return self.handle_detached_plugin_event(plugins.session_scope.clone(), event, cx);
-        }
-        match event {
-            HostEvent::Ready { .. } => {}
-            HostEvent::Permission(permission) => {
-                self.permission = Some(permission);
-                self.inherits_default_permission = false;
-            }
-            HostEvent::UiPreferences(settings) => self.apply_ui_preferences(settings, cx),
-            HostEvent::AgentPreset(preset) => {
-                self.restore_agent_preset(Some(preset));
-                self.refresh_sessions(false, cx);
-            }
-            HostEvent::TeamMode(enabled) => self.messages.set_team_enabled(enabled),
-            HostEvent::FeedbackChanged => self.refresh_feedback(cx),
-            HostEvent::Title(title) => {
-                if let Ok(id) = &self.session {
-                    self.record_title(&id.clone(), Some(title));
-                }
-            }
-            HostEvent::ForkTitle { session, title } => self.record_title(&session, Some(title)),
-            HostEvent::ForkCreated => self.refresh_sessions(false, cx),
-            HostEvent::OpenFork(id) => {
-                if self.cancellation.is_some() {
-                    self.pending_fork = Some(id);
-                    self.status = Some("当前回合结束后打开分叉。".into());
-                } else if let Ok(workspace) = &self.workspace {
-                    self.open_session(workspace.clone(), id, cx);
-                }
-            }
-            HostEvent::Model {
-                selected,
-                preference_error,
-            } => {
-                self.apply_model_choice(selected, preference_error);
-            }
-            HostEvent::TurnAction { action, reply } => {
-                self.accept_remote_action(action, reply, cx);
-            }
-            HostEvent::Closed(result) => {
-                self.close_plugins(cx);
-                self.status = result.err().map(|error| error.to_string());
-                cx.notify();
-                return false;
-            }
-            #[cfg(test)]
-            HostEvent::Schedule { .. } | HostEvent::ScheduleActive(_) | HostEvent::ScheduleChanged => (),
-        }
-        cx.notify();
-        true
-    }
-
-    fn handle_detached_plugin_event(
-        &mut self,
-        session: TurnScope,
-        event: HostEvent,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        match event {
-            HostEvent::TurnAction { action, reply } => {
-                let result = match action {
-                    TurnAction::Workspace {
-                        action: WorkspaceAction::Unarchive,
-                        ..
-                    } => self.update_workspace_session(
-                        &session.0,
-                        &session.1,
-                        WorkspaceAction::Unarchive,
-                        false,
-                        cx,
-                    ),
-                    _ if self.workspace_state.flags(&session.1).archived => {
-                        ActionResult::WorkspaceArchived
-                    }
-                    _ => ActionResult::Unavailable,
-                };
-                let _ = reply.send(result);
-            }
-            HostEvent::UiPreferences(preferences) => self.apply_ui_preferences(preferences, cx),
-            HostEvent::Closed(_) => {
-                self.close_plugins(cx);
-                cx.notify();
-                return false;
-            }
-            _ => (),
-        }
-        true
     }
 }

@@ -2824,7 +2824,7 @@ fn native_transcript_publishes_only_its_current_session_status() -> std::io::Res
             let (_finish, completion) = async_channel::bounded(1);
             this.activate_worker(TurnWorker {
                 cancellation: Cancellation::default(), input: InteractiveInput::default(),
-                journal: TurnJournal::new(None), completion,
+                journal: TurnJournal::new(), completion,
             }, true);
             this.react_tool_cards.note_session_prompt(this.selected_scope().unwrap());
             this.sync_tool_cards(cx);
@@ -2968,7 +2968,7 @@ fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> 
             this.activate_worker(TurnWorker {
                 cancellation: Cancellation::default(),
                 input: mailbox.clone(),
-                journal: TurnJournal::new(None),
+                journal: TurnJournal::new(),
                 completion,
             }, true);
             let stage = |this: &mut Conversation, text: &str, cx: &mut Context<Conversation>| {
@@ -3050,7 +3050,7 @@ fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_d
             let (_finished, completion) = async_channel::bounded(1);
             this.activate_worker(TurnWorker {
                 cancellation: Cancellation::default(), input: InteractiveInput::default(),
-                journal: TurnJournal::new(None), completion,
+                journal: TurnJournal::new(), completion,
             }, true);
             const DRAFT: &str = "First line\nSecond line";
             let submit = |this: &mut Conversation, id: &str, text: &str, cx: &mut Context<Conversation>| {
@@ -3311,7 +3311,7 @@ fn running_chat_tail_belongs_to_the_selected_live_turn() -> std::io::Result<()> 
             let (_finished, completion) = async_channel::bounded(1);
             this.activate_worker(TurnWorker {
                 cancellation: cancel.clone(), input: InteractiveInput::default(),
-                journal: TurnJournal::new(None), completion,
+                journal: TurnJournal::new(), completion,
             }, true);
             let project = |event| TurnUpdate::Outline(TurnOutlineEvent::capture(&event).unwrap());
             this.apply(project(json!({"type":"turn/start", "seq":1, "time":1000, "data":{"turn":1}})), cx);
@@ -3410,7 +3410,7 @@ fn installed_main_window_keeps_live_docks_and_tools_with_their_sessions() -> std
         let (_, completion) = async_channel::bounded(1);
         this.activate_worker(TurnWorker {
             cancellation: Cancellation::default(), input: InteractiveInput::default(),
-            journal: TurnJournal::new(None), completion,
+            journal: TurnJournal::new(), completion,
         }, true);
         let scope = this.selected_scope().unwrap();
         let start = json!({"type":"turn/start", "seq":1, "time":1000, "data":{"turn":1}});

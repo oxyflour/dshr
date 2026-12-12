@@ -314,7 +314,7 @@ impl ChildTurns {
             ));
         }
         let (completion, finished) = async_channel::bounded(1);
-        let journal = TurnJournal::new(None);
+        let journal = TurnJournal::new();
         state.children.insert(
             id.into(),
             ActiveChild {
@@ -400,7 +400,7 @@ impl ChildTurns {
         let request_id = prompt.request_id.clone();
         let root = scope.id.clone();
         let input = InteractiveInput::default();
-        let journal = TurnJournal::new(None);
+        let journal = TurnJournal::new();
         let cancellation = Cancellation::default();
         let (completion, finished) = async_channel::bounded(1);
         let turn = InteractiveTurn {
@@ -562,6 +562,7 @@ impl ChildTurns {
             .collect()
     }
 
+    #[cfg(test)]
     pub(super) fn submit_message_feedback(
         &self,
         scope: &ActiveSession,

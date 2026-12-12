@@ -3,7 +3,7 @@
 // Use the release's own schema, tracing, events and effect implementations.
 
 let nextFrame = 0;
-function callFrame(inputs = new Map(), events = Object.create(null)) {
+function callFrame(inputs = new Map(), events = Object.create(null), invocation) {
   const outputs = new Map();
   const lookup = key => outputs.get(key) ?? inputs.get(key);
   function frame(parent, plugin, config, entry) {
@@ -28,6 +28,7 @@ function callFrame(inputs = new Map(), events = Object.create(null)) {
       [abi.symbols.isolate]: Object.create(null),
       [abi.symbols.intercept]: Object.create(null),
     };
+    if (invocation) Object.defineProperty(api, 'invocation', { get: invocation });
     const ctx = new Proxy(api, {
       get(target, key, receiver) {
         return Reflect.has(target, key) ? Reflect.get(target, key, receiver) : typeof key === 'string' ? receiver.get(key) : undefined;

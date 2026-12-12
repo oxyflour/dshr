@@ -642,7 +642,7 @@ mod tests {
                 let (_finish, completion) = async_channel::bounded(1);
                 this.background_turns.insert(scope.clone(), BackgroundTurn::waiting_for_history(TurnWorker {
                     cancellation: Cancellation::default(), input: InteractiveInput::default(),
-                    journal: TurnJournal::new(None), completion,
+                    journal: TurnJournal::new(), completion,
                 }));
                 this.receive_turn_update(&scope, TurnUpdate::Activity(event), cx);
                 assert!(receive.is_empty());

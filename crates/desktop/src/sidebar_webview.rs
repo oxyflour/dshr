@@ -1,197 +1,84 @@
-use std::{
-    path::PathBuf,
-    time::Duration,
-};
+use std::{path::PathBuf, time::Duration};
 
+use crate::sidebar_browser::{SidebarBrowser, physical_bounds};
 use async_channel::Receiver;
-use gpui::{Bounds, Context, EventEmitter, Pixels, Window, canvas, div, prelude::*};
+use gpui::{Bounds, Context, Pixels, Window, canvas, div, prelude::*};
 use kurogane::BrowserBounds;
 use raw_window_handle::HasWindowHandle;
-use serde_json::json;
 use url::Url;
 
-use crate::{
-    compat_question_drafts::CompatQuestionDrafts,
-    compatibility_host::PluginsPage,
-    sidebar_browser::{SidebarBrowser, physical_bounds},
-    sidebar_host::{SidebarHost, SidebarHostEvent, SidebarSelection},
-    ui_preferences::UiPreferences,
-};
-
-#[derive(Clone, Copy)]
-pub(crate) enum SidebarChrome {
-    Collapsed,
-    Docked,
-    Fullscreen,
-}
-
-enum PageEvent {
-    Ready,
-    Chrome(SidebarChrome),
-    Draft(DraftUpdate),
-}
-
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct DraftUpdate {
-    session_id: String,
-    body: String,
-}
-
-struct PendingSelection {
-    request_id: String,
-    session_id: String,
-    activated: bool,
-    page: Option<PluginsPage>,
-}
-
-/// Owns the desktop-lifetime DSH sidebar Host and its single Chromium browser.
-/// Selecting a Session updates the original Client in place.
+/// Unprivileged third-party documents only. No desktop commands are registered.
 #[derive(Default)]
 pub(crate) struct SidebarWebView {
-    host: Option<SidebarHost>,
     browser: Option<SidebarBrowser>,
     url: Option<Url>,
     profile: Option<PathBuf>,
-    data_home: Option<PathBuf>,
-    initialized_drafts: Option<String>,
+    storage: Option<tempfile::TempDir>,
     bounds: Option<BrowserBounds>,
     mounting: bool,
     loaded: bool,
     visible: bool,
     occluded: bool,
-    page: Option<PluginsPage>,
     closing: bool,
-    selection: Option<PendingSelection>,
     error: Option<String>,
 }
 
-impl EventEmitter<SidebarChrome> for SidebarWebView {}
-impl EventEmitter<UiPreferences> for SidebarWebView {}
-
 impl SidebarWebView {
+    #[cfg(test)]
     pub(super) fn probe(url: Url, profile: PathBuf) -> Self {
         Self {
             url: Some(url),
             profile: Some(profile),
             visible: true,
-            loaded: true,
             ..Self::default()
         }
     }
-    pub(crate) fn bind(
-        &mut self,
-        (host, events, profile): (SidebarHost, Receiver<SidebarHostEvent>, PathBuf),
-        data_home: PathBuf,
-        cx: &mut Context<Self>,
-    ) {
-        self.profile = Some(profile);
-        self.data_home = Some(data_home);
-        self.host = Some(host);
-        cx.spawn(async move |view, cx| {
-            while let Ok(event) = events.recv().await {
-                if view.update(cx, |this, cx| this.host_event(event, cx)).is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
-    }
 
     #[cfg(test)]
-    pub(crate) fn connected(&self) -> bool {
-        self.url.is_some() && self.error.is_none()
+    pub(crate) fn started(&self) -> bool {
+        self.mounting || self.browser.is_some()
     }
 
-    #[cfg(test)]
-    pub(crate) fn activated(&self) -> bool {
-        self.selection.as_ref().is_some_and(|selection| selection.activated)
-    }
-
-    pub(crate) fn connection(&self) -> Option<crate::sidebar_host::SharedHost> {
-        self.host.as_ref().map(|host| host.shared.clone())
-    }
-
-    pub(crate) fn open(
-        &mut self,
-        session: SidebarSelection,
-        page: Option<PluginsPage>,
-        cx: &mut Context<Self>,
-    ) {
-        if self.closing || page.is_some_and(|page| !page.has_session()) {
+    pub(crate) fn navigate(&mut self, url: Url, cx: &mut Context<Self>) {
+        if self.closing || !crate::web_compat::external(&url) {
             return;
         }
-        self.visible = true;
-        self.page = page;
-        self.error = None;
-        let result = (|| -> std::io::Result<()> {
-            let request_id = dshr_agent_core::new_id()?;
-            let session_id = session.id.clone();
-            self.host
-                .as_ref()
-                .ok_or_else(|| std::io::Error::other("会话侧栏未连接"))?
-                .select(request_id.clone(), session)?;
-            self.selection = Some(PendingSelection {
-                request_id,
-                session_id,
-                activated: false,
-                page,
-            });
-            Ok(())
-        })();
-        if let Err(error) = result {
-            self.error = Some(error.to_string());
+        if self.profile.is_none() {
+            match tempfile::tempdir() {
+                Ok(dir) => {
+                    self.profile = Some(dir.path().to_owned());
+                    self.storage = Some(dir);
+                }
+                Err(error) => {
+                    self.error = Some(error.to_string());
+                    cx.notify();
+                    return;
+                }
+            }
         }
+        self.error = None;
+        self.visible = true;
+        if let Some(browser) = &self.browser {
+            browser.browser().navigate(url.as_str());
+        }
+        self.url = Some(url);
         self.update_browser_visibility();
         cx.notify();
     }
 
-    fn host_event(&mut self, event: SidebarHostEvent, cx: &mut Context<Self>) {
-        if self.closing {
-            return;
-        }
-        match event {
-            SidebarHostEvent::Ready(url) => self.url = Some(url),
-            SidebarHostEvent::Activated {
-                id,
-                session_id,
-                error,
-            } => {
-                let Some(selected) = &mut self.selection else {
-                    return;
-                };
-                if selected.request_id != id || selected.session_id != session_id {
-                    return;
-                }
-                selected.activated = error.is_none();
-                if self.page != selected.page {
-                    return;
-                }
-                self.error = error;
-                self.update_browser_visibility();
-                self.flush();
+    pub(crate) fn history(&self, direction: i8) {
+        if let Some(browser) = &self.browser {
+            match direction {
+                -1 => browser.browser().go_back(),
+                1 => browser.browser().go_forward(),
+                _ => browser.browser().reload(),
             }
-            SidebarHostEvent::Failed(error) => {
-                self.error = Some(error);
-                self.hide_browser();
-            }
-            SidebarHostEvent::UiPreferences(preferences) => cx.emit(preferences),
         }
-        cx.notify();
     }
 
     pub(crate) fn hide(&mut self, _restore_focus: bool) {
         self.visible = false;
         self.hide_browser();
-        if self.loaded
-            && let Some(browser) = &self.browser
-        {
-            browser.browser().execute_javascript(
-                "globalThis.__DSHR_SIDEBAR_REQUEST__={page:'hidden'};window.dispatchEvent(new CustomEvent('dshr:sidebar-select',{detail:{page:'hidden'}}));",
-                "", 0,
-            );
-        }
     }
 
     fn hide_browser(&mut self) {
@@ -208,56 +95,19 @@ impl SidebarWebView {
     }
 
     fn update_browser_visibility(&mut self) {
-        let visible = self.visible
-            && !self.occluded
-            && !self.closing
-            && self.error.is_none();
+        let visible = self.visible && !self.occluded && !self.closing && self.error.is_none();
         if let Some(browser) = &mut self.browser {
             browser.set_visible(visible);
         }
     }
 
-    pub(crate) fn detach_session(&mut self) {
-        self.hide(false);
-        self.selection = None;
-    }
-
-    fn flush(&mut self) {
-        let Some(browser) = &self.browser else {
-            return;
-        };
-        if !self.loaded || !self.visible {
-            return;
-        }
-        let request = {
-            let Some(selected) = self
-                .selection
-                .as_mut()
-                .filter(|selected| selected.activated)
-            else {
-                return;
-            };
-            if self.initialized_drafts.as_ref() != Some(&selected.session_id)
-                && let (Some(home), Some(url)) = (&self.data_home, &self.url)
-                && let Ok(script) = CompatQuestionDrafts::new(home, &selected.session_id)
-                    .initialization(&url.origin())
-            {
-                browser.browser().execute_javascript(&script, "", 0);
-                self.initialized_drafts = Some(selected.session_id.clone());
-            }
-            json!({ "page": selected.page.map(PluginsPage::name).unwrap_or("sidebar"),
-                "sessionId": selected.session_id })
-        };
-        browser.browser().execute_javascript(
-            &format!("{{ const request={request};globalThis.__DSHR_SIDEBAR_REQUEST__=request;window.dispatchEvent(new CustomEvent('dshr:sidebar-select',{{detail:request}})); }}"),
-            "",
-            0,
-        );
-    }
-
     fn layout(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let bounds = physical_bounds(bounds, window);
         self.bounds = Some(bounds);
+        if !self.visible && !self.closing {
+            self.visible = true;
+            self.update_browser_visibility();
+        }
         if let Some(browser) = &mut self.browser {
             browser.set_bounds(bounds);
         } else if !self.mounting && !self.closing && self.error.is_none() && self.url.is_some() {
@@ -284,7 +134,6 @@ impl SidebarWebView {
         let window = Window::window_handle(window);
         let foreground = cx.foreground_executor().clone();
         let clock = cx.background_executor().clone();
-        let (send, page_events) = async_channel::unbounded();
         let view = cx.weak_entity();
         let mut app = cx.to_async();
         cx.foreground_executor()
@@ -301,34 +150,7 @@ impl SidebarWebView {
                             bounds,
                             &url,
                             &profile,
-                            |app| {
-                                let origin = kurogane::Origin::from_url(url.as_str());
-                                let ready = send.clone();
-                                let drafts = send.clone();
-                                app.command("dshr.sidebar.ready", move |(): (), _| {
-                                    let _ = ready.try_send(PageEvent::Ready);
-                                    Ok(())
-                                })
-                                .command("dshr.sidebar.chrome", move |mode: String, _| {
-                                    let chrome = match mode.as_str() {
-                                        "collapsed" => Some(SidebarChrome::Collapsed),
-                                        "push" => Some(SidebarChrome::Docked),
-                                        "fullscreen" => Some(SidebarChrome::Fullscreen),
-                                        _ => None,
-                                    };
-                                    if let Some(mode) = chrome {
-                                        let _ = send.try_send(PageEvent::Chrome(mode));
-                                    }
-                                    Ok(())
-                                })
-                                .command("dshr.sidebar.question-draft", move |update: DraftUpdate, _| {
-                                    if update.body.len() <= 1024 * 1024 { let _ = drafts.try_send(PageEvent::Draft(update)); }
-                                    Ok(())
-                                })
-                                .permit("dshr.sidebar.ready", [origin.clone()])
-                                .permit("dshr.sidebar.question-draft", [origin.clone()])
-                                .permit("dshr.sidebar.chrome", [origin])
-                            },
+                            |app| app,
                             &foreground,
                             clock,
                         )
@@ -346,6 +168,12 @@ impl SidebarWebView {
                                 if this.closing {
                                     browser.close();
                                 }
+                                if let Some(next) = &this.url
+                                    && *next != url
+                                {
+                                    browser.browser().navigate(next.as_str());
+                                }
+                                this.loaded = true;
                                 this.browser = Some(browser);
                                 this.update_browser_visibility();
                             }
@@ -357,38 +185,14 @@ impl SidebarWebView {
                 {
                     return;
                 }
-                while let Ok(event) = page_events.recv().await {
-                    if view
-                        .update(&mut app, |this, cx| match event {
-                            PageEvent::Ready => {
-                                this.loaded = true;
-                                this.flush();
-                                cx.notify();
-                            }
-                            PageEvent::Chrome(chrome) => cx.emit(chrome),
-                            PageEvent::Draft(update) => {
-                                if let Some(home) = &this.data_home
-                                    && this.selection.as_ref().is_some_and(|selected| selected.session_id == update.session_id)
-                                    && let Err(error) = CompatQuestionDrafts::new(home, &update.session_id).receive(&update.body)
-                                {
-                                    eprintln!("dshr: cannot persist the compatibility question draft: {error}");
-                                }
-                            }
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
             })
             .detach();
     }
 
     pub(crate) fn shutdown(&mut self, cx: &mut Context<Self>) -> Option<Receiver<()>> {
-        if self.closing || (self.host.is_none() && self.browser.is_none() && !self.mounting) {
+        if self.closing || (self.browser.is_none() && !self.mounting) {
             return None;
         }
-        let host = self.host.take();
         self.closing = true;
         self.hide(false);
         if let Some(browser) = &self.browser {
@@ -407,10 +211,6 @@ impl SidebarWebView {
                     break;
                 }
                 clock.timer(Duration::from_millis(20)).await;
-            }
-            if let Some(host) = host {
-                host.stop();
-                let _ = host.finished.recv().await;
             }
             drop(done);
         })
@@ -435,16 +235,11 @@ impl Render for SidebarWebView {
                 .absolute()
                 .inset_0(),
             )
-            .when(
-                !self.loaded || self.error.is_some(),
-                |surface| {
-                    surface
-                        .p_3()
-                        .text_sm()
-                        .child(self.error.clone().unwrap_or_else(|| {
-                            "正在打开官方插件…".into()
-                        }))
-                },
-            )
+            .when(!self.loaded || self.error.is_some(), |surface| {
+                surface
+                    .p_3()
+                    .text_sm()
+                    .child(self.error.clone().unwrap_or_else(|| "正在打开网页…".into()))
+            })
     }
 }

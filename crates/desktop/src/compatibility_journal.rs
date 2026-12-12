@@ -1,16 +1,21 @@
-use std::io;
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, AtomicU64, Ordering},
-    mpsc,
+    atomic::{AtomicU64, Ordering},
+};
+#[cfg(test)]
+use std::{
+    io,
+    sync::{atomic::AtomicBool, mpsc},
 };
 
 use dshr_agent_core::{AssistantDelta, ModelDelta, TextKind, ToolArguments};
 use serde::Serialize;
 use serde_json::Value;
 
+#[cfg(test)]
 use super::child_turns::ActiveSession;
 
+#[cfg(test)]
 #[derive(Clone)]
 pub(super) struct JournalSender {
     sender: mpsc::SyncSender<Value>,
@@ -18,6 +23,7 @@ pub(super) struct JournalSender {
     assistant: AssistantLink,
 }
 
+#[cfg(test)]
 pub(super) struct JournalReceiver {
     receiver: mpsc::Receiver<Value>,
     refresh: Arc<AtomicBool>,
@@ -27,11 +33,13 @@ pub(super) struct JournalReceiver {
 #[derive(Clone)]
 pub(super) struct TurnJournal {
     revision: Arc<AtomicU64>,
+    #[cfg(test)]
     sender: Arc<Mutex<Option<JournalSender>>>,
     assistant: AssistantFeed,
 }
 
 type AssistantFeed = Arc<Mutex<Option<AssistantAttempt>>>;
+#[cfg(test)]
 type AssistantLink = Arc<Mutex<Option<AssistantFeed>>>;
 
 struct AssistantAttempt {
@@ -95,16 +103,47 @@ impl AssistantBatch {
         for chunk in &self.chunks {
             let index = chunk.index;
             let block = match &chunk.content {
-                AssistantChunkContent::TextDelta { text } => ModelDelta::Text { index, text, kind: TextKind::Text },
-                AssistantChunkContent::ReasoningDelta { text } => ModelDelta::Text { index, text, kind: TextKind::Reasoning },
-                AssistantChunkContent::ToolCallDelta { id, name, arguments_delta } => ModelDelta::ToolCall {
-                    index, id, name: name.as_deref(), arguments: ToolArguments::Fragment(arguments_delta),
+                AssistantChunkContent::TextDelta { text } => ModelDelta::Text {
+                    index,
+                    text,
+                    kind: TextKind::Text,
                 },
-                AssistantChunkContent::BlockEnd { block: AssistantToolBlock::ToolCall { id, name, arguments } } =>
-                    ModelDelta::ToolCall { index, id, name: Some(name), arguments: ToolArguments::Complete(arguments) },
+                AssistantChunkContent::ReasoningDelta { text } => ModelDelta::Text {
+                    index,
+                    text,
+                    kind: TextKind::Reasoning,
+                },
+                AssistantChunkContent::ToolCallDelta {
+                    id,
+                    name,
+                    arguments_delta,
+                } => ModelDelta::ToolCall {
+                    index,
+                    id,
+                    name: name.as_deref(),
+                    arguments: ToolArguments::Fragment(arguments_delta),
+                },
+                AssistantChunkContent::BlockEnd {
+                    block:
+                        AssistantToolBlock::ToolCall {
+                            id,
+                            name,
+                            arguments,
+                        },
+                } => ModelDelta::ToolCall {
+                    index,
+                    id,
+                    name: Some(name),
+                    arguments: ToolArguments::Complete(arguments),
+                },
             };
-            receive(AssistantDelta { turn: self.turn, step: self.step, time: chunk.time,
-                started_after_seq: self.started_after_seq, block });
+            receive(AssistantDelta {
+                turn: self.turn,
+                step: self.step,
+                time: chunk.time,
+                started_after_seq: self.started_after_seq,
+                block,
+            });
         }
     }
 }
@@ -128,16 +167,23 @@ impl TurnJournal {
     ) -> Option<AssistantBatch> {
         take_assistant(&self.assistant, cursor, next)
     }
-    pub(super) fn new(sender: Option<JournalSender>) -> Self {
-        let journal = Self {
+    pub(super) fn new() -> Self {
+        Self {
             revision: Arc::default(),
+            #[cfg(test)]
             sender: Arc::default(),
             assistant: Arc::default(),
-        };
-        journal.bind(sender);
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn linked(sender: JournalSender) -> Self {
+        let journal = Self::new();
+        journal.bind(Some(sender));
         journal
     }
 
+    #[cfg(test)]
     pub(super) fn bind(&self, sender: Option<JournalSender>) {
         let mut current = self
             .sender
@@ -241,6 +287,7 @@ impl TurnJournal {
                 *active = None;
             }
         }
+        #[cfg(test)]
         if let Some(sender) = &*self
             .sender
             .lock()
@@ -255,6 +302,7 @@ impl TurnJournal {
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .take();
+        #[cfg(test)]
         if let Some(sender) = &*self
             .sender
             .lock()
@@ -265,6 +313,7 @@ impl TurnJournal {
     }
 }
 
+#[cfg(test)]
 pub(super) fn channel() -> (JournalSender, JournalReceiver) {
     let (sender, receiver) = mpsc::sync_channel(128);
     let refresh = Arc::new(AtomicBool::new(true));
@@ -283,6 +332,7 @@ pub(super) fn channel() -> (JournalSender, JournalReceiver) {
     )
 }
 
+#[cfg(test)]
 impl JournalSender {
     pub(super) fn committed(&self, event: &Value) {
         if let Err(mpsc::TrySendError::Full(_)) = self.sender.try_send(event.clone()) {
@@ -295,6 +345,7 @@ impl JournalSender {
     }
 }
 
+#[cfg(test)]
 impl JournalReceiver {
     pub(super) fn take_assistant(
         &self,
@@ -418,7 +469,7 @@ mod tests {
 
     #[test]
     fn reconnect_replays_tool_arguments_using_the_original_stream_schema() {
-        let journal = TurnJournal::new(None);
+        let journal = TurnJournal::new();
         let (sender, initial) = channel();
         journal.bind(Some(sender));
         let emit = |name, arguments| {

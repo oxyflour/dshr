@@ -151,9 +151,6 @@ impl Conversation {
                     if let Some(result) = Message::command_event(&receipt.done, "goal") {
                         this.apply(TurnUpdate::Command(result), cx);
                     }
-                    if let Some(journal) = this.current_session_journal() {
-                        journal.refresh();
-                    }
                     if receipt.starts_work
                         && !this.closing
                         && let Err(error) =
@@ -256,9 +253,6 @@ impl Conversation {
                 let result = match result {
                     Ok((mut result, goal)) => {
                         this.goal = goal;
-                        if let Some(journal) = this.current_session_journal() {
-                            journal.refresh();
-                        }
                         if should_drive
                             && !this.closing
                             && matches!(result, GoalActionResult::Applied(_))
@@ -331,15 +325,13 @@ impl Conversation {
             .active_input
             .as_ref()
             .and_then(|input| input.goal_activation().current());
-        let activation = self.goal.as_mut().map(|goal| {
+        if let Some(goal) = self.goal.as_mut() {
             let active = live.as_ref().is_some_and(|reference| {
                 goal["id"] == reference.id && goal["revision"] == reference.revision
             });
             let state = if active { "armed" } else { "disarmed" };
             goal["activation"] = state.into();
-            serde_json::json!({"id":goal["id"], "revision":goal["revision"], "activation":state})
-        });
-        self.publish_goal_activation(activation);
+        }
     }
 }
 
@@ -408,7 +400,7 @@ fn native_goal_command_input_follows_its_durable_run_and_result() -> io::Result<
                     let input = InteractiveInput::default();
                     this.activate_worker(TurnWorker {
                         cancellation: Cancellation::default(), input: input.clone(),
-                        journal: TurnJournal::new(None), completion,
+                        journal: TurnJournal::new(), completion,
                     }, true);
                     let scope = this.selected_scope().unwrap();
                     this.suspend_selected_turn(cx);

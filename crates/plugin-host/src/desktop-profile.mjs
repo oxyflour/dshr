@@ -256,7 +256,7 @@ function exportedService(id, key) {
   return value;
 }
 
-async function acquireProfile({ token, grants, services, imports, roster, projection, extensions = [] }, signal, callHost, provide) {
+async function acquireProfile({ token, grants, services, imports, roster, projection, sessionScope, extensions = [] }, signal, callHost, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
   if (!!provide !== !!imports.length) throw Error('Missing Core service channel');
   const location = await profileLocation('desktop');
@@ -273,10 +273,11 @@ async function acquireProfile({ token, grants, services, imports, roster, projec
   const base = new Map([['profileContext', composition.profileContext],
     [environment.DSH_LAUNCH_ENVIRONMENT_KEY, environment.createLaunchEnvironmentSnapshot([])]]);
   const inputs = new Map();
-  const events = projection ? Object.create(null) : profileEvents;
-  const frame = callFrame(inputs, events);
+  const events = projection || sessionScope ? Object.create(null) : profileEvents;
+  const scope = sessionScope && sessionProjection(inputs);
+  const frame = callFrame(inputs, events, scope?.invocation);
   const owner = { ids: selected.map(item => item.id), grants, selected, extensions, location, services, roster,
-    pending: new Set(), callbacks: new Map(), frame, ctx: frame.ctx, bridge: !!provide, expired: true };
+    scope, pending: new Set(), callbacks: new Map(), frame, ctx: frame.ctx, bridge: !!provide, expired: true };
   profileUsers.set(token, owner);
   if (projection) {
     owner.projection = projectLoader(owner, composition, rows, projection);
@@ -296,11 +297,11 @@ async function acquireProfile({ token, grants, services, imports, roster, projec
     if (mount.includes(entry.id)) {
       const { providers, native } = bindings[entry.id];
       const deps = projection || bindings[entry.id].local ? new Map() : new Map(base);
-      for (const name of native) deps.set(name, projection ? inputs.get(name) : frame.outputs.get(name));
+      for (const name of native) deps.set(name, projection || scope ? inputs.get(name) : frame.outputs.get(name));
       for (const [key, id] of Object.entries(providers)) {
         deps.set(key, exportedService(id, key));
       }
-      const handle = callFrame(deps, events);
+      const handle = callFrame(deps, events, scope?.invocation);
       if (entry.callback) {
         handle.callback = callbackEndpoint(handle.ctx, entry.callback);
         deps.set('webServer', handle.callback.service);

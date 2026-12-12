@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
 #[cfg(windows)]
 mod child_turns;
 #[cfg(windows)]
@@ -28,7 +30,7 @@ mod model_preferences;
 mod permission_probe;
 #[cfg(windows)]
 mod sidebar_browser;
-#[cfg(windows)]
+#[cfg(all(windows, test))]
 mod sidebar_host;
 #[cfg(windows)]
 mod ui_preferences;
@@ -134,6 +136,14 @@ fn main() -> std::process::ExitCode {
     let mut args = std::env::args_os().skip(1);
     let first = args.next();
     let flag = first.as_deref().and_then(std::ffi::OsStr::to_str);
+    // Explorer must not allocate a console on a normal desktop launch. A CLI
+    // invocation can reuse its caller's console, including redirected stdio.
+    if first.is_some() && !flag.is_some_and(|arg| arg.starts_with("--type=")) {
+        use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+        // SAFETY: the documented parent sentinel takes no pointers. No parent
+        // console is normal for GUI launches and callers using only pipes.
+        unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    }
     let desktop_profile = match flag {
         Some("--profile") => args
             .next()
@@ -148,6 +158,7 @@ fn main() -> std::process::ExitCode {
         // Leave a literal --type= argument in a CLI task to the CLI parser.
         Some(flag) if flag.starts_with("--type=") => sidebar_browser::dispatch_helper(),
         Some("--compat-permission-probe") => probe_exit(permission_probe::run()),
+        #[cfg(test)]
         Some("--compat-window") => probe_exit(web_compat::run_probe()),
         _ if desktop_profile
             && args

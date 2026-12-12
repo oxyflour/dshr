@@ -133,7 +133,6 @@ impl SidebarBrowser {
         clock: BackgroundExecutor,
     ) -> io::Result<Self> {
         let parent = Rc::new(BrowserParent::new(parent)?);
-        let origin = url.origin();
         let (wake, notifications) = async_channel::bounded(1);
         let deadline = Arc::new(Mutex::new(None::<Instant>));
         let requested = Arc::clone(&deadline);
@@ -141,7 +140,7 @@ impl SidebarBrowser {
             .profile_dir(profile)
             .on_new_window(|_, _| NewWindowDecision::Deny)
             .on_navigation(move |request, _| {
-                if Url::parse(request.url()).is_ok_and(|url| url.origin() == origin) {
+                if Url::parse(request.url()).is_ok_and(|url| crate::web_compat::external(&url)) {
                     NavigationDecision::Allow
                 } else {
                     NavigationDecision::Deny

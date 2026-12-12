@@ -5,8 +5,10 @@ use gpui::{App, Context, Div, KeyBinding, SharedString, div, prelude::*};
 use rok_ui::prelude::{ActiveTheme, Button, DropdownMenu, IconName, Menu, MenuItem};
 
 use crate::compatibility_host::McpChannel;
+#[cfg(test)]
+use crate::compatibility_turns::ActionReply;
 use crate::compatibility_turns::{
-    ActionReply, ActionResult, ScheduleArchiveItem, WorkspaceActivity,
+    ActionResult, ScheduleArchiveItem, WorkspaceActivity,
 };
 use crate::workspace_state::{ArchiveFilter, WorkspaceAction, WorkspaceState};
 
@@ -28,6 +30,7 @@ pub(super) struct ArchiveNotice {
 }
 
 pub(super) enum ArchiveReply {
+    #[cfg(test)]
     Compatibility(ActionReply),
     Workspace(Box<dyn FnOnce(ActionResult)>),
 }
@@ -35,6 +38,7 @@ pub(super) enum ArchiveReply {
 impl ArchiveReply {
     fn send(self, result: ActionResult) -> bool {
         match self {
+            #[cfg(test)]
             Self::Compatibility(reply) => reply.send(result).is_ok(),
             Self::Workspace(reply) => {
                 reply(result);
@@ -303,7 +307,6 @@ impl Conversation {
                     background.map(|turn| turn.worker.completion.clone())
                 };
                 self.workspace_state = state;
-                self.publish_workspace_flags(workspace, id, flags);
                 if active && !(action == WorkspaceAction::Archive && stop_activity) {
                     self.archive_confirm = None;
                 }

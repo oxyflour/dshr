@@ -1,3 +1,4 @@
+#[cfg(test)]
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
@@ -6,22 +7,32 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::json;
+#[cfg(test)]
 use sha2::{Digest, Sha256};
+#[cfg(test)]
 use tempfile::NamedTempFile;
+#[cfg(test)]
 use url::Origin;
 
+#[cfg(test)]
 const STORE: &str = "dsh.user-questions.drafts.v1";
+#[cfg(test)]
 const MAX_BYTES: usize = 1024 * 1024;
+#[cfg(test)]
 const INIT: &str = include_str!("../compat/question-drafts.js");
 
+#[cfg(test)]
 pub(super) struct CompatQuestionDrafts {
     id: String,
     path: PathBuf,
 }
 
+#[cfg(test)]
 type Stored = BTreeMap<String, DraftState>;
 
+#[cfg(test)]
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 enum DraftMessage {
@@ -31,6 +42,7 @@ enum DraftMessage {
     },
 }
 
+#[cfg(test)]
 #[derive(Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DraftState {
@@ -61,6 +73,7 @@ pub(super) enum Wait {
     Waiting,
 }
 
+#[cfg(test)]
 impl CompatQuestionDrafts {
     pub(super) fn new(home: &Path, session_id: &str) -> Self {
         let path = home

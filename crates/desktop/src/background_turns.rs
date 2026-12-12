@@ -396,7 +396,6 @@ impl Conversation {
                     }
                     self.background_results
                         .insert(scope.clone(), (status, Self::turn_status(result)));
-                    self.release_idle_sidebar(cx);
                     self.refresh_sessions(false, cx);
                 }
                 update => background.push(update),

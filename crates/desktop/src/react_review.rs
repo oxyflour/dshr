@@ -491,7 +491,7 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                         let (open, probe) = window
                             .update(cx, |this, _, cx| {
                                 assert!(
-                                    this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none()
+                                    !this.embedded_sidebar.read(cx).started()
                                 );
                                 let card = this.visible_review_card().unwrap();
                                 let open = button(&card.tree, "在侧边栏打开").unwrap();
@@ -530,7 +530,7 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                         window
                             .update(cx, |this, _, cx| {
                                 assert!(
-                                    this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none()
+                                    !this.embedded_sidebar.read(cx).started()
                                 );
                                 this.close_docked_file(cx);
                                 assert!(this.visible_review_card().is_some());
@@ -615,14 +615,14 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                     }
                     window
                         .update(cx, |this, _, cx| {
-                            assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                             assert!(!this.floating_file_visible());
                             let docked = this.react_tool_cards.dock.file.as_ref().unwrap().id;
                             this.open_plugins(PluginsPage::Manager, cx);
                             assert!(this.manager_panel_open());
                             this.dismiss_plugin_panel(cx);
                             assert_eq!(this.react_tool_cards.dock.file.as_ref().unwrap().id, docked);
-                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                             this.new_session(cx);
                         })
                         .unwrap();

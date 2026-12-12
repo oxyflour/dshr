@@ -1,54 +1,57 @@
-use std::fs;
-use std::io::{self, Write};
-#[cfg(test)]
-use std::{fs::{File, OpenOptions, TryLockError}, io::{BufRead, BufReader, Read}, process::Stdio};
-use std::os::windows::process::CommandExt;
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
-#[cfg(test)]
-use std::sync::Arc;
-use std::sync::mpsc;
-use std::thread;
-use std::time::{Duration, Instant};
-use std::{collections::HashMap, env};
+use std::{env,io,path::PathBuf,sync::mpsc,time::{Duration,Instant}};
+use dshr_agent_core::{Cancellation, DeepSeekModel, PermissionCommandOutcome, ReasoningEffort,
+    SessionModel, SessionReferenceEntry, rank_session_references, session_reference_mention};
+use crate::child_turns::ActiveSession;
+use serde_json::{Value,json};
 
-use async_channel::{Receiver, Sender};
+#[cfg(test)]
+use std::{fs,fs::{File,OpenOptions,TryLockError},io::{BufRead,BufReader,Read,Write},
+    os::windows::process::CommandExt,path::Path,process::{Child,Command,Stdio},sync::Arc,
+    thread,collections::HashMap};
+#[cfg(test)]
+use async_channel::{Receiver,Sender};
+#[cfg(test)]
 use dshr_agent_core::{
-    Cancellation, CompatibilityChildCursor, CompatibilitySnapshot, DeepSeekModel,
-    DesktopFeedbackWrite, DesktopJobCommand, GoalAction, GoalActionResult, GoalCommand,
-    InputPlacement, MessageFeedbackResult, PermissionCommandOutcome,
+    CompatibilityChildCursor, CompatibilitySnapshot, DesktopFeedbackWrite, DesktopJobCommand,
+    GoalAction, GoalActionResult, GoalCommand, InputPlacement, MessageFeedbackResult,
     PlanCommand, PlanReviewDecision, PlanReviewRequest, QuestionAnswer, QuestionClaim,
-    QuestionDecision, QuestionRequest, QuestionResponder, ReasoningEffort, SessionFork,
-    SessionModel, SessionPermission, SessionReferenceEntry, SessionTitle, SubmittedPrompt,
-    rank_session_references, session_reference_mention,
+    QuestionDecision, QuestionRequest, QuestionResponder, SessionFork, SessionPermission,
+    SessionTitle, SubmittedPrompt,
 };
+#[cfg(test)]
 use serde::Deserialize;
-use serde_json::{Value, json};
 #[cfg(test)]
 use tempfile::TempDir;
 #[cfg(test)]
 use url::Url;
 
-use crate::child_turns::{ActiveSession, ChildTurns};
+#[cfg(test)]
+use crate::child_turns::ChildTurns;
 #[cfg(test)]
 use dshr_agent_core::InteractiveSessions;
+#[cfg(test)]
 use crate::compatibility_journal::{
     self, AssistantCursor, JournalReceiver, JournalSender, TurnJournal,
 };
+#[cfg(test)]
 use crate::compatibility_turns::{
     ActionReply, ActionResult, ApprovalNotice, PendingActions, RemoteApprovalDecision, TurnAction,
 };
+#[cfg(test)]
 use crate::workspace_state::{SessionFlags, WorkspaceAction, WorkspaceState};
+#[cfg(test)]
 use crate::{
     model_preferences, sidebar_host::SharedHost, ui_preferences::UiPreferences,
     web_compat::host_url,
 };
 
+#[cfg(test)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const FRAME_LIMIT: u64 = 1024 * 1024;
 #[cfg(test)]
 const MCP_RESPONSE_LIMIT: usize = 288 * 1024 * 1024;
 
+#[cfg(test)]
 pub(super) struct Host {
     shutdown: Cancellation,
     session_detached: Cancellation,
@@ -59,6 +62,7 @@ pub(super) struct Host {
     mcp: McpChannel,
 }
 
+#[cfg(test)]
 struct HostEvents {
     updates: Sender<HostEvent>,
     session_detached: Cancellation,
@@ -208,6 +212,7 @@ impl McpChannel {
     }
 }
 
+#[cfg(test)]
 enum TurnActivity {
     Status { running: bool, failed: bool },
     Approval(ApprovalNotice),
@@ -220,6 +225,7 @@ enum TurnActivity {
     QuestionClosed(String),
 }
 
+#[cfg(test)]
 struct WindowQuestion {
     reply: QuestionResponder,
     claims: HashMap<String, QuestionClaim>,
@@ -238,6 +244,7 @@ pub(super) enum PluginsPage {
 }
 
 impl PluginsPage {
+    #[cfg(test)]
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Manager => "manager",
@@ -260,6 +267,7 @@ impl PluginsPage {
     }
 }
 
+#[cfg(test)]
 pub(super) enum HostEvent {
     Ready {
         #[cfg(test)]
@@ -300,6 +308,7 @@ pub(super) enum HostEvent {
     Closed(io::Result<()>),
 }
 
+#[cfg(test)]
 #[derive(Deserialize)]
 #[serde(
     tag = "type",
@@ -487,6 +496,7 @@ pub(super) enum HostFrame {
     },
 }
 
+#[cfg(test)]
 impl Host {
     pub(super) fn goal_activation(&self, goal: Option<Value>) {
         let _ = self.activity.send(TurnActivity::GoalActivation(goal));
@@ -666,12 +676,14 @@ impl Host {
     }
 }
 
+#[cfg(test)]
 impl Drop for Host {
     fn drop(&mut self) {
         self.shutdown.cancel();
     }
 }
 
+#[cfg(test)]
 pub(super) fn desktop_node(executable: PathBuf) -> Command {
     let mut command = Command::new(executable);
     command
@@ -898,6 +910,7 @@ fn prepare(
     Ok((supervisor, snapshot))
 }
 
+#[cfg(test)]
 fn selected_snapshot(session: &ActiveSession) -> io::Result<CompatibilitySnapshot> {
     let read = || {
         session
@@ -943,6 +956,7 @@ fn prepare_snapshot(
     Ok(snapshot)
 }
 
+#[cfg(test)]
 pub(super) fn prepare_bridge(bridge: &Path) -> io::Result<()> {
     fs::create_dir_all(bridge)?;
     fs::write(
@@ -1064,6 +1078,7 @@ pub(super) fn desktop_installation() -> io::Result<PathBuf> {
         })
 }
 
+#[cfg(test)]
 fn serve(
     frames: mpsc::Receiver<io::Result<HostFrame>>,
     stdin: &mut dyn Write,
@@ -2081,6 +2096,7 @@ fn serve(
     Ok(())
 }
 
+#[cfg(test)]
 fn forward_action(
     session: Option<&ActiveSession>,
     session_id: &str,
@@ -2099,10 +2115,12 @@ fn forward_action(
     Ok(())
 }
 
+#[cfg(test)]
 fn action_reply(stdin: &mut dyn Write, id: &str, result: ActionResult) -> io::Result<()> {
     write_reply(stdin, "dshr:turn-result", id, Some(json!(result)))
 }
 
+#[cfg(test)]
 fn sync_journal(
     journal: &JournalReceiver,
     session: Option<&ActiveSession>,
@@ -2118,6 +2136,7 @@ fn sync_journal(
     Ok(())
 }
 
+#[cfg(test)]
 fn write_parent_event(
     stdin: &mut dyn Write,
     active: &ActiveSession,
@@ -2150,6 +2169,7 @@ fn write_parent_event(
     write_journal_event(stdin, &active.id, event)
 }
 
+#[cfg(test)]
 fn sync_subagents(
     stdin: &mut dyn Write,
     active: &ActiveSession,
@@ -2186,6 +2206,7 @@ fn sync_subagents(
     Ok(())
 }
 
+#[cfg(test)]
 fn sync_subagent_log(
     stdin: &mut dyn Write,
     cursors: &mut HashMap<String, CompatibilityChildCursor>,
@@ -2222,6 +2243,7 @@ fn sync_subagent_log(
     Ok(())
 }
 
+#[cfg(test)]
 fn sync_child_assistant(
     stdin: &mut dyn Write,
     running: HashMap<String, TurnJournal>,
@@ -2268,6 +2290,7 @@ fn sync_child_assistant(
     Ok(())
 }
 
+#[cfg(test)]
 fn write_journal_event(stdin: &mut dyn Write, id: &str, event: &Value) -> io::Result<()> {
     #[derive(serde::Serialize)]
     struct Frame<'a> {
@@ -2320,6 +2343,7 @@ pub(crate) fn reference_candidates(
     Value::Array(candidates)
 }
 
+#[cfg(test)]
 fn write_reply(
     stdin: &mut dyn Write,
     kind: &str,
@@ -2329,6 +2353,7 @@ fn write_reply(
     write_frame(stdin, &json!({"type": kind, "id": id, "result": reply}))
 }
 
+#[cfg(test)]
 pub(super) fn send_history(
     stdin: &mut dyn Write,
     kind: &str,
@@ -2352,11 +2377,13 @@ pub(super) fn send_history(
     Ok(())
 }
 
+#[cfg(test)]
 fn write_frame(stdin: &mut dyn Write, frame: &Value) -> io::Result<()> {
     serde_json::to_writer(&mut *stdin, frame)?;
     stdin.write_all(b"\n")
 }
 
+#[cfg(test)]
 pub(super) fn stop_child(child: &mut Child) {
     let started = Instant::now();
     while matches!(child.try_wait(), Ok(None)) && started.elapsed() < Duration::from_secs(4) {
@@ -2931,7 +2958,7 @@ mod tests {
             }),
         )?;
         let children = crate::child_turns::ChildTurns::default();
-        let journal = compatibility_journal::TurnJournal::new(Some(fixture.host.journal()));
+        let journal = compatibility_journal::TurnJournal::linked(fixture.host.journal());
         let outcome = dshr_agent_core::run_interactive_turn_with_preset(
             InteractiveTurn {
                 data_dir: data,
@@ -3048,7 +3075,7 @@ mod tests {
             }),
         )?;
         let children = ChildTurns::default();
-        let journal = compatibility_journal::TurnJournal::new(Some(fixture.host.journal()));
+        let journal = compatibility_journal::TurnJournal::linked(fixture.host.journal());
         thread::scope(|scope| -> io::Result<()> {
             let server = scope.spawn(move || {
                 let (socket, body) = managed_model_request(&listener)?;
@@ -3218,7 +3245,7 @@ mod tests {
         };
         let fixture = FixtureHost::start(&home, Some(selected()))?;
         let children = ChildTurns::default();
-        let journal = compatibility_journal::TurnJournal::new(Some(fixture.host.journal()));
+        let journal = compatibility_journal::TurnJournal::linked(fixture.host.journal());
         let mut extra_change = false;
         let outcome = run_interactive_turn_with_preset(
             InteractiveTurn {
@@ -13130,7 +13157,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 assert_eq!(prompt.request_id, request_id);
                 let cancel = Cancellation::default();
                 let worker_cancel = cancel.clone();
-                let journal = compatibility_journal::TurnJournal::new(Some(fixture.host.journal()));
+                let journal = compatibility_journal::TurnJournal::linked(fixture.host.journal());
                 let request = InteractiveTurn {
                     data_dir: data_dir.clone(),
                     dsh_home: home.to_owned(),
@@ -13274,7 +13301,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             scripted_model: None,
             allowed_tools: ["read".to_owned()].into(),
         };
-        let journal = compatibility_journal::TurnJournal::new(Some(fixture.host.journal()));
+        let journal = compatibility_journal::TurnJournal::linked(fixture.host.journal());
         let cancel = Cancellation::default();
         thread::scope(|scope| -> io::Result<()> {
             let (resume, paused) = mpsc::channel();

@@ -1,12 +1,21 @@
+#[cfg(test)]
 use std::io::{self, BufRead, Read};
 
+#[cfg(test)]
 use gpui::{App, AppContext, Application, Bounds, WindowBounds, WindowOptions, px, size};
 use url::Url;
 
 #[path = "sidebar_webview.rs"]
 pub(super) mod sidebar;
-pub(super) use sidebar::{SidebarChrome, SidebarWebView};
+pub(super) use sidebar::SidebarWebView;
 
+pub(super) fn external(url:&Url)->bool {
+    matches!(url.scheme(),"http"|"https") && url.host_str().is_some()
+        && url.username().is_empty() && url.password().is_none()
+}
+
+
+#[cfg(test)]
 pub(super) fn host_url(raw: &str) -> Option<Url> {
     let url = Url::parse(raw).ok()?;
     (url.scheme() == "http"
@@ -17,6 +26,7 @@ pub(super) fn host_url(raw: &str) -> Option<Url> {
     .then_some(url)
 }
 
+#[cfg(test)]
 pub(super) fn run_probe() -> io::Result<()> {
     let mut request = String::new();
     io::stdin().lock().take(16385).read_line(&mut request)?;
@@ -69,6 +79,14 @@ pub(super) fn run_probe() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn external_content_has_no_file_script_or_credential_navigation(){
+        for raw in ["file:///C:/workspace","javascript:alert(1)","data:text/html,test","https://a:b@example.org"]{
+            assert!(!external(&Url::parse(raw).unwrap()));
+        }
+        assert!(external(&Url::parse("https://example.org").unwrap()));
+    }
 
     fn allow_navigation(origin: &url::Origin, raw: &str) -> bool {
         host_url(raw).is_some_and(|url| url.origin() == *origin)

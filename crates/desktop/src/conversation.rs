@@ -35,7 +35,9 @@ use serde_json::{Value, json};
 
 use crate::child_turns::{ChildTurns, allowed_tools};
 use crate::compatibility_journal::TurnJournal;
-use crate::compatibility_turns::{ActionReply, ActionResult, TurnAction};
+use crate::compatibility_turns::{ActionReply, ActionResult};
+#[cfg(test)]
+use crate::compatibility_turns::TurnAction;
 use crate::ui_preferences::UiPreferences;
 use crate::workspace_state::{
     ArchiveFilter, WorkspaceAction, WorkspaceFolders, WorkspaceState, same_workspace,
@@ -193,6 +195,8 @@ pub(crate) use session_cordis::hosted_cordis_inventory;
 mod session_plan;
 #[path = "child_panel.rs"]
 mod child_panel;
+#[path = "workspace_panel.rs"]
+mod workspace_panel;
 #[path = "session_plugins.rs"]
 mod session_plugins;
 #[path = "session_questions.rs"]
@@ -239,7 +243,6 @@ use crate::compatibility_host::PluginsPage;
 use background_turns::{BackgroundTurn, TurnStatus, sidebar_status_dot};
 use composer_attachments::{ComposerAttachments, InitialSubmission, file_metadata};
 use composer_queue::{ComposerQueue, submitted_preview};
-use session_plugins::SessionPlugins;
 use session_search::{SearchSessions, SessionSearch};
 use session_titles::{RenameSession, TitleEditor};
 use workspace_navigation::{ArchiveSession, ForkSession};
@@ -734,12 +737,13 @@ pub struct Conversation {
     hosted_pointer: Option<react_host::PointerOwner>,
     react_trajectory: react_trajectory::ReactTrajectory,
     react_workspace: react_workspace::ReactWorkspace,
-    plugins: Option<SessionPlugins>,
     scheduler: Option<crate::schedule_worker::Scheduler>,
     profile_services: profile_services::Services,
     schedule_revision: u64,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
     child_panel: Option<child_panel::ChildPanel>,
+    workspace_panel: Option<workspace_panel::Panel>,
+    terminal_service: Option<workspace_panel::TerminalService>,
     embedded_sidebar_open: bool,
     embedded_sidebar_fullscreen: bool,
     embedded_plugin_page: Option<PluginsPage>,
@@ -755,7 +759,6 @@ pub struct Conversation {
     loading: bool,
     status: Option<String>,
     _composer_changed: Subscription,
-    _embedded_sidebar_subscriptions: [Subscription; 2],
     _release: Subscription,
 }
 
@@ -815,20 +818,6 @@ impl Conversation {
         conversation
     }
 
-    fn new_sidebar(cx: &mut Context<Self>) -> (Entity<crate::web_compat::SidebarWebView>, [Subscription; 2]) {
-        let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
-        let embedded_sidebar_chrome = cx.subscribe(&embedded_sidebar, |this, _, chrome, cx| {
-            this.update_embedded_sidebar_chrome(*chrome, cx);
-        });
-        let embedded_sidebar_preferences = cx.subscribe(
-            &embedded_sidebar,
-            |this, _, preferences: &UiPreferences, cx| {
-                this.apply_ui_preferences(*preferences, cx);
-            },
-        );
-        (embedded_sidebar, [embedded_sidebar_chrome, embedded_sidebar_preferences])
-    }
-
     fn with_location(
         data_home: io::Result<PathBuf>,
         workspace: io::Result<PathBuf>,
@@ -841,7 +830,7 @@ impl Conversation {
                 .with_placeholder(COMPOSER_PLACEHOLDER)
         });
         let composer_changed = cx.observe(&composer, |this, _, cx| this.composer_changed(cx));
-        let (embedded_sidebar, subscriptions) = Self::new_sidebar(cx);
+        let embedded_sidebar = cx.new(|_|crate::web_compat::SidebarWebView::default());
         let transcript = ListState::new(0, ListAlignment::Top, px(600.));
         let weak = cx.weak_entity();
         transcript.set_scroll_handler(move |event, _, cx| {
@@ -849,8 +838,7 @@ impl Conversation {
                 this.follow_tail = event.visible_range.end == event.count;
             });
         });
-        let release = cx.on_release(|this, cx| {
-            this.close_plugins(cx);
+        let release = cx.on_release(|this, _cx| {
             this.cancel_background_turns();
         });
         let (wakes, job_wakes) = async_channel::unbounded();
@@ -924,9 +912,10 @@ impl Conversation {
             react_composer: react_composer::ReactComposer::new(cx),
             react_tool_cards: react_tool_cards::ReactToolCards::default(),
             react_workspace: react_workspace::ReactWorkspace::new(cx),
-            plugins: None,
             embedded_sidebar,
             child_panel: None,
+            workspace_panel: None,
+            terminal_service: None,
             embedded_sidebar_open: false,
             embedded_sidebar_fullscreen: false,
             embedded_plugin_page: None,
@@ -948,7 +937,6 @@ impl Conversation {
             loading: false,
             status: None,
             _composer_changed: composer_changed,
-            _embedded_sidebar_subscriptions: subscriptions,
             _release: release,
         };
         cx.spawn(async move |view, cx| {
@@ -968,11 +956,6 @@ impl Conversation {
                     .update(cx, |this, cx| {
                         let scope = (update.workspace, update.session_id);
                         this.record_title(&scope.1, Some(update.title));
-                        if this.is_turn_scope(&scope)
-                            && let Some(journal) = this.current_session_journal()
-                        {
-                            journal.refresh();
-                        }
                         cx.notify();
                     })
                     .is_err()
@@ -1041,23 +1024,12 @@ impl Conversation {
     fn enter_blank_session(
         &mut self,
         workspace: Option<PathBuf>,
-        keep_plugin_window: bool,
+        _keep_plugin_window: bool,
         cx: &mut Context<Self>,
     ) {
         match new_id() {
             Ok(id) => {
-                if keep_plugin_window {
-                    self.detach_session_plugins();
-                } else {
-                    self.close_session_plugins(cx);
-                }
-                self.embedded_sidebar
-                    .update(cx, |view, _| view.detach_session());
-                self.child_panel = None;
-                self.embedded_sidebar_open = false;
-                self.embedded_sidebar_fullscreen = false;
-                self.embedded_plugin_page = None;
-                self.release_idle_sidebar(cx);
+                self.close_session_plugins(cx);
                 self.suspend_selected_turn(cx);
                 self.markdown_image_preview = None;
                 self.statistics_panel = None;
@@ -1353,6 +1325,7 @@ impl Conversation {
         cx.notify();
     }
 
+    #[cfg(test)]
     fn accept_remote_action(
         &mut self,
         action: TurnAction,
@@ -1587,11 +1560,7 @@ impl Conversation {
         let worker_cancel = cancellation.clone();
         let (sender, receiver) = async_channel::bounded(128);
         let (completed, completion) = async_channel::bounded::<()>(1);
-        let turn_journal = TurnJournal::new(if detached {
-            None
-        } else {
-            self.current_session_journal()
-        });
+        let turn_journal = TurnJournal::new();
         let journal = turn_journal.clone();
         thread::Builder::new()
             .name("dshr-turn".into())
@@ -1994,14 +1963,12 @@ impl Conversation {
         self.cancellation = Some(worker.cancellation);
         self.active_input = Some(worker.input);
         self.turn_started = false;
-        worker.journal.bind(self.current_session_journal());
         self.turn_journal = Some(worker.journal);
         self.turn_completion = Some(worker.completion);
         if follow {
             self.follow_tail = true;
             self.scroll_to_latest();
         }
-        self.publish_session_turn(true, false);
     }
 
     fn apply(&mut self, update: TurnUpdate, cx: &mut Context<Self>) {
@@ -2098,7 +2065,6 @@ impl Conversation {
                     .as_ref()
                     .is_some_and(|turn| !turn.is_cancelled())
                 {
-                    self.publish_session_approval(&prompt);
                     self.approval = Some(prompt);
                 }
             }
@@ -2116,9 +2082,7 @@ impl Conversation {
                 self.reflect_goal_activation();
                 self.turn_started = false;
                 self.turn_journal = None;
-                self.publish_session_turn(false, result.is_err());
                 self.turn_completion = None;
-                self.release_idle_sidebar(cx);
                 drop(self.take_approval());
                 self.retryable_failure = recorded
                     .as_ref()
@@ -2301,7 +2265,6 @@ impl Conversation {
 
     fn take_approval(&mut self) -> Option<ApprovalPrompt> {
         let prompt = self.approval.take()?;
-        self.close_session_approval(&prompt.id);
         Some(prompt)
     }
 
@@ -3573,7 +3536,7 @@ mod tests {
                 this.activate_worker(TurnWorker {
                     cancellation: cancellation.clone(),
                     input: InteractiveInput::default(),
-                    journal: TurnJournal::new(None),
+                    journal: TurnJournal::new(),
                     completion,
                 }, true);
                 this.turn_started = true;

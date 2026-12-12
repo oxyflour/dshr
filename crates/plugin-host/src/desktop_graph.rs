@@ -88,6 +88,10 @@ impl Graph {
         self.resolve_with(home, services, &[])
     }
 
+    pub(crate) fn session(&self, home: &Path, services: &[&'static str]) -> io::Result<Plan> {
+        self.resolve_with(home, services, &["workingDirectory", "sandboxPolicy"])
+    }
+
     // Only private profile transactions have a loader projection. In particular,
     // a normal remote lease must never grant unrestricted package mutations.
     pub(crate) fn inventory(&self, home: &Path) -> io::Result<Plan> {

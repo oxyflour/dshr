@@ -34,7 +34,6 @@ test('D-07 desktop process launch sites can only shrink', async () => {
   const legacy = new Map([
     ['compatibility_host.rs', ['Command::new']],
     ['sidebar_host.rs', ['desktop_node', 'SidebarHost::start']],
-    ['session_plugins.rs', ['SidebarHost::start']],
     // Explicit directory open only. Discovery has no process launcher.
     ['workspace_apps.rs', ['Command::new']],
     // Standalone comparison and session fixtures.
@@ -87,16 +86,19 @@ test('D-07 opening a browser page or selecting a session cannot launch a supervi
   const view = await read('sidebar_webview');
   assert.doesNotMatch(view, /SidebarHost::|ensure_host|shared_host|desktop_node|Host::attach/);
   const sessions = await read('session_plugins');
-  const start = sessions.indexOf('    fn ensure_desktop_host(');
-  const end = sessions.indexOf('    fn ensure_session_host(');
-  if (sessions.includes('SidebarHost::start')) {
-    assert.ok(start >= 0 && end > start);
-    assert.doesNotMatch(sessions.slice(0, start) + sessions.slice(end), /SidebarHost::start/);
-    assert.match(sessions.slice(start, end), /SidebarHost::start\(&home, self\.closing_hosts\.clone\(\)\)/);
-    assert.doesNotMatch(sessions.slice(start, end), /self\.scheduler|previous_scheduler|Host::attach/);
-    assert.doesNotMatch(view, /had_session|global_only/);
-    assert.doesNotMatch(await read('sidebar_host'), /let mut global\b/);
+  const main = await read('main');
+  assert.match(main, /#\[cfg\(all\(windows,\s*test\)\)\]\s*mod sidebar_host;/);
+  assert.match(main, /#\[cfg\(test\)\]\s*Some\("--compat-window"\)/);
+  const backend = await read('compatibility_host');
+  for (const item of ['pub(super) struct Host {', 'impl Host {', 'fn serve(', 'pub(super) fn prepare_bridge(']) {
+    assert.ok(backend.replaceAll('\r\n','\n').includes('#[cfg(test)]\n' + item), item);
   }
+  for (const code of [view, sessions, await read('conversation'), await read('workspace_panel')]) {
+    assert.doesNotMatch(code, /SidebarHost|ensure_(?:session|desktop)_host|Host::attach|dshr:compat-attach|SessionPlugins/);
+  }
+  assert.doesNotMatch(view, /execute_javascript|\.command\(|\.permit\(|sidebar_host|__DSHR/);
+  assert.match(sessions, /self\.show_session_catalog\(cx\)/);
+  assert.match(sessions, /self\.show_folder\(scope,/);
 });
 
 test('D-07 opening a page never lends an MCP fleet to Core', async () => {
@@ -501,11 +503,9 @@ test('D-07 turn admission does not start Host or consume its persisted grants', 
 test('D-07 schedule recovery cannot start or restart Desktop Host for a custom profile', async () => {
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const plugins = await read('../src/session_plugins.rs');
-  const recovery = plugins.slice(plugins.indexOf('fn schedule_archive_host('), plugins.indexOf('fn ensure_desktop_host('));
+  const recovery = plugins.slice(plugins.indexOf('fn schedule_archive_host('), plugins.indexOf('fn is_schedule_window('));
   assert.match(recovery, /Scheduler::start/);
   assert.doesNotMatch(recovery, /turn_tool_host|desktop_host|stock_turn::/);
-  const opening = plugins.slice(plugins.indexOf('fn ensure_desktop_host('), plugins.indexOf('fn ensure_session_host('));
-  assert.doesNotMatch(opening, /scheduler|schedule_service|accept_schedule_request/);
   assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /dshr\.sidebar\.schedule/);
   assert.doesNotMatch(await read('../src/sidebar_host.rs'), /previous_scheduler|starting_schedules/);
   assert.doesNotMatch(await read('../src/session_schedule.rs'), /desktop_host_connection|ensure_desktop_host/);
@@ -600,7 +600,7 @@ test('dynamic desktop clients cannot attach a second session or start the legacy
 test('D-07 plugin navigation cannot start or borrow the residual CEF host', async () => {
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const routes = await read('../src/session_plugins.rs');
-  const menu = routes.slice(routes.indexOf('fn open_plugins('), routes.indexOf('fn show_session_panel('));
+  const menu = routes.slice(routes.indexOf('fn open_plugins('), routes.indexOf('fn open_embedded_sidebar('));
   assert.match(menu, /self\.open_main_panel\(page, None, cx\);/);
   assert.doesNotMatch(menu, /ensure_desktop_host|\.open_settings\(/);
   assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /PluginsPage::Settings|settings-ready|settings-closed/);

@@ -331,9 +331,6 @@ impl Conversation {
             let _ = view.update(cx, |this, cx| {
                 this.loading = false;
                 if matches!(result, Ok(true)) {
-                    if let Some(journal) = this.current_session_journal() {
-                        journal.refresh();
-                    }
                     if !this.closing
                         && let Err(error) = this.start_session_work(
                             String::new(),
@@ -371,7 +368,6 @@ impl Conversation {
         {
             return;
         }
-        self.publish_question(request.clone(), reply.clone());
         self.questions
             .push(self.question_draft(request, Some(reply), cx));
     }
@@ -381,7 +377,6 @@ impl Conversation {
             self.close_question(id);
             return;
         }
-        self.publish_question_closed(id);
         if let Some(index) = self
             .questions
             .iter()
@@ -397,7 +392,6 @@ impl Conversation {
 
     pub(super) fn close_question(&mut self, id: &str) {
         self.questions.retain(|panel| panel.request.call_id != id);
-        self.publish_question_closed(id);
     }
 
     pub(super) fn close_all_questions(&mut self) {

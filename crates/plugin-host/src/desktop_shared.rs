@@ -87,6 +87,14 @@ pub(crate) struct DesktopShared {
 }
 
 impl PluginRuntime {
+    /// Drive asynchronous service calls on the existing transport runtime.
+    pub fn dispatch_service<T: Send + 'static>(
+        &self,
+        task: impl Future<Output = T> + Send + 'static,
+    ) -> io::Result<tokio::task::JoinHandle<T>> {
+        Ok(IO.as_ref().map_err(|e| io::Error::other(e.to_string()))?.spawn(task))
+    }
+
     pub fn new(native: &[&'static str]) -> io::Result<Self> {
         Ok(Self {
             slot: Arc::new(Mutex::new(None)),
@@ -299,6 +307,13 @@ pub struct DesktopStream {
 }
 
 impl DesktopStream {
+    pub async fn cancel(mut self) {
+        if let Some(task) = self.task.take() {
+            task.abort();
+            let _ = task.await;
+        }
+    }
+
     pub async fn next(&mut self) -> io::Result<Option<Value>> {
         if let Some(value) = self.items.recv().await {
             return Ok(Some(value));

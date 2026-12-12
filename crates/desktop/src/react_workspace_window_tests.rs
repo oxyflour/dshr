@@ -902,7 +902,7 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                     if session {
                         update(cx, |this, cx| {
                             this.open_plugins(PluginsPage::Session, cx);
-                            assert!(this.plugins.is_some(), "{:?}", this.status);
+                            assert!(this.workspace_panel.is_some(), "{:?}", this.status);
                         });
                     } else {
                         update(cx, |this, cx| this.open_plugins(PluginsPage::Settings, cx));
@@ -911,9 +911,9 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                         let view = desktop.read(app);
                         let sidebar = view.embedded_sidebar.read(app);
                         if session {
-                            sidebar.connected() && sidebar.activated()
+                            !sidebar.started() && view.workspace_panel.as_ref().and_then(|p|p.catalog.as_ref()).is_some_and(|rows|!rows.is_empty())
                         } else {
-                            assert!(sidebar.connection().is_none());
+                            assert!(!sidebar.started());
                             view.settings_generation().is_some()
                         }
                     }).unwrap() {
@@ -926,7 +926,7 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                         assert!(!scheduler.is_closed());
                         assert!(scheduler.commands.same_channel(&this.schedule_service(cx).unwrap().commands));
                     })).unwrap();
-                    assert_eq!(count(), before, "opening the legacy page started an MCP server");
+                    assert_eq!(count(), before, "opening a panel started an MCP server");
                     if cycle == 0 {
                         assert_eq!(before, 0);
                     }
@@ -943,20 +943,20 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                     assert_eq!(phases, ["spawn", "server/discover", "spawn", "initialize", "tools/call"]);
                     if session {
                         update(cx, |this, cx| {
-                            this.dismiss_plugin_panel(cx);
-                            assert!(this.plugins.is_some());
-                            assert!(this.embedded_sidebar.read(cx).connection().is_some());
+                            this.hide_workspace_panel();
+                            assert!(this.workspace_panel.is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                             this.new_session(cx);
-                            assert!(this.plugins.is_none());
-                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            assert!(this.workspace_panel.is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                         });
                     } else {
                         update(cx, |this, cx| {
-                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                             assert!(this.settings_generation().is_some());
                             this.open_plugins(PluginsPage::Manager, cx);
                             assert!(this.manager_panel_open());
-                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                         });
                     }
                 }
@@ -982,8 +982,8 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                     Ok::<_, io::Error>(())
                 }).await?;
                 update(cx, |this, cx| {
-                    assert!(this.plugins.is_none());
-                    assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                    assert!(this.workspace_panel.is_none());
+                    assert!(!this.embedded_sidebar.read(cx).started());
                 });
                 Ok::<_, io::Error>(())
             }.await;
@@ -1006,7 +1006,13 @@ fn installed_child_panel_without_host() -> io::Result<()> {
     exercise_main_panel(TestPanel::Child)
 }
 
-enum TestPanel { Settings, Schedules, Switch, Manager, Install, Child }
+#[test]
+#[ignore = "uses a hidden Windows GPUI window and the pinned ConPTY provider"]
+fn installed_workspace_panel_without_host() -> io::Result<()> {
+    exercise_main_panel(TestPanel::Workspace)
+}
+
+enum TestPanel { Settings, Schedules, Switch, Manager, Install, Child, Workspace }
 
 fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
     let manager = matches!(panel, TestPanel::Manager | TestPanel::Install);
@@ -1014,6 +1020,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
     let sidebar = matches!(panel, TestPanel::Switch);
     let settings = matches!(panel, TestPanel::Settings);
     let child = matches!(panel, TestPanel::Child);
+    let workspace_panel = matches!(panel, TestPanel::Workspace);
     use super::PluginsPage;
     const PAGE: &str = "workspace.main";
     let root = tempfile::tempdir()?;
@@ -1024,6 +1031,11 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
     fs::create_dir_all(&storage)?;
     let store = InteractiveSessions::open(&home.join("sessions"))?;
     let script = home.join("child-script.json");
+    if workspace_panel {
+        store.save_draft(&workspace, SECOND)?;
+        store.rename(&workspace, SECOND, SECOND_TITLE, 181)?;
+        fs::write(workspace.join("可见文件.txt"), "workspace file")?;
+    }
     if !child {
         store.save_draft(&workspace, FIRST)?;
         store.rename(&workspace, FIRST, FIRST_TITLE, 180)?;
@@ -1104,6 +1116,9 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
         app.spawn(async move |cx| {
             let checked = async {
                 resize()?;
+                if workspace_panel {
+                    return crate::conversation::workspace_panel::exercise(window, cx).await;
+                }
                 if child {
                     use crate::conversation::session_transcript::Row;
                     let contains = |this: &Conversation, wanted: &str| {
@@ -1128,7 +1143,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         block:ModelDelta::Text { index:0, kind:TextKind::Text, text:"Live child output" } }))?;
                     wait_for_main_window(window, cx, "live child delta", |this, _| contains(this, "Live child output")).await?;
                     window.update(cx, |this, _, cx| {
-                        assert!(this.plugins.is_none() && this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         this.open_catalog_child(FIRST, "named".into(), "nested".into(), "one-shot", false, cx);
                     }).unwrap();
                     drop(lease);
@@ -1137,7 +1152,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             && this.child_panel.as_ref().is_some_and(|p| p.full && !p.running)
                     }).await?;
                     window.update(cx, |this, _, cx| {
-                        assert!(this.plugins.is_none() && this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         this.open_catalog_child(FIRST, FIRST.into(), "worker".into(), "continuable", true, cx);
                     }).unwrap();
                     wait_for_main_window(window, cx, "continuable child", |this, _| {
@@ -1154,7 +1169,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     }).await?;
                     window.update(cx, |this, _, cx| {
                         assert!(!contains(this, "Queued response. Cancelled tail."));
-                        assert!(this.plugins.is_none() && this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         this.close_session_plugins(cx);
                         assert!(this.child_panel.is_none());
                     }).unwrap();
@@ -1170,7 +1185,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         window.update(cx, |this, _, cx| {
                             this.open_hosted_desktop_settings(cx);
                             assert!(this.settings_generation().is_some());
-                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                         }).unwrap();
                         wait_for_main_window(window, cx, "settings form ready", |this, _| {
                             control(this, "登录 DeepSeek").is_some()
@@ -1178,7 +1193,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         }).await?;
                         if expected {
                             window.update(cx, |this, _, cx| {
-                                assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                                assert!(!this.embedded_sidebar.read(cx).started());
                                 let id = control(this, "显示代码工作视图").unwrap().0;
                                 this.react_workspace.event(id, "click", json!({}));
                             }).unwrap();
@@ -1254,12 +1269,12 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                                 .is_some_and(|label| label.contains("ui-settings-general"))).is_some())
                         }).await?;
                         window.update(cx, |this, _, cx| {
-                            assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                            assert!(!this.embedded_sidebar.read(cx).started());
                             let id = control(this, "关闭").unwrap().0;
                             this.react_workspace.event(id, "click", json!({}));
                         }).unwrap();
                         wait_for_main_window(window, cx, "settings released", |this, _| {
-                            this.plugins.is_none() && this.settings_generation().is_none()
+                            this.workspace_panel.is_none() && this.settings_generation().is_none()
                                 && this.react_workspace.settings.is_none() && seat(this, SEAT).is_none()
                         }).await?;
                     }
@@ -1270,7 +1285,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         node.handles("click") && !node.disabled && node.label.as_deref() == Some("插件")).map(|node| node.id);
                     wait_for_main_window(window, cx, "plugin navigation", |this, _| menu(this).is_some()).await?;
                     window.update(cx, |this, _, cx| {
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         this.react_workspace.event(menu(this).unwrap(), "click", json!({}));
                     }).unwrap();
                     let toggle = |this: &Conversation, enabled: bool| seat(this, PAGE)?.find(|node|
@@ -1337,7 +1352,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         this.react_workspace.panel_documents.is_empty() && toggle(this, false).is_some()
                     }).await?;
                     window.update(cx, |this, _, cx| {
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         let button = toggle(this, false).unwrap();
                         this.react_workspace.event(button, "click", json!({}));
                     }).unwrap();
@@ -1403,8 +1418,8 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         registry.close()?;
                     }
                     window.update(cx, |this, _, cx| {
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         this.react_workspace.event(menu(this).unwrap(), "click", json!({}));
                     }).unwrap();
                     wait_for_main_window(window, cx, "manager released", |this, _| {
@@ -1421,7 +1436,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         this.turn_completion = Some(active);
                         this.open_plugins(PluginsPage::Settings, cx);
                         assert!(this.settings_generation().is_some());
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         this.open_plugins(PluginsPage::Manager, cx);
                         assert!(this.manager_panel_open());
                     }
@@ -1431,7 +1446,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                 if sidebar {
                     window.update(cx, |this, _, cx| {
                         assert!(this.turn_completion.is_some());
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         assert!(this.closing_hosts.is_empty());
                     }).unwrap();
                 }
@@ -1455,8 +1470,8 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         .is_some_and(|value| value["tables"]["tasks"]["schedule-owner"]["status"] == "paused")
                 }).await?;
                 window.update(cx, |this, _, cx| {
-                    assert!(this.embedded_sidebar.read(cx).connection().is_none());
-                    assert!(this.plugins.is_none());
+                    assert!(!this.embedded_sidebar.read(cx).started());
+                    assert!(this.workspace_panel.is_none());
                     assert!(!original.is_closed());
                     assert!(original.commands.same_channel(&this.schedule_service(cx).unwrap().commands));
                     this.dismiss_plugin_panel(cx);
@@ -1465,8 +1480,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     drop(finish);
                     let stopped = window.update(cx, |this, _, cx| {
                         this.turn_completion = None;
-                        this.release_idle_sidebar(cx);
-                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        assert!(!this.embedded_sidebar.read(cx).started());
                         this.closing_hosts.clone()
                     }).unwrap();
                     for done in stopped {

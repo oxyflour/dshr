@@ -134,9 +134,6 @@ impl Conversation {
                     Ok(title) => {
                         this.record_title(&scope.1, Some(title));
                         if this.is_turn_scope(&scope) {
-                            if let Some(journal) = this.current_session_journal() {
-                                journal.refresh();
-                            }
                             this.status = None;
                         }
                         None

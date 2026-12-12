@@ -1,16 +1,26 @@
-use std::{io, sync::mpsc};
+#[cfg(test)]
+use std::io;
+use std::sync::mpsc;
 
+#[cfg(test)]
 use dshr_agent_core::{
-    ApprovalDecision, DesktopFeedbackWrite, DesktopJobActivity, GoalAction, GoalActionResult,
-    GoalCommand, GoalCommandReceipt, InputPlacement, MessageFeedbackResult, PlanCommand,
-    PlanCommandReceipt, PlanReviewDecision, QuestionAnswer, QuestionDecision, QueueAction,
-    QueueActionResult, ScheduleAdmission, ScheduledReminder, SubmittedPrompt,
+    ApprovalDecision, DesktopFeedbackWrite, GoalAction, GoalCommand, InputPlacement,
+    MessageFeedbackResult, PlanCommand, PlanReviewDecision, QuestionAnswer, QuestionDecision,
+    QueueAction, SubmittedPrompt,
+};
+use dshr_agent_core::{
+    DesktopJobActivity, GoalActionResult, GoalCommandReceipt, PlanCommandReceipt,
+    QueueActionResult, ScheduleAdmission, ScheduledReminder,
 };
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
 use super::compatibility_host::HostEvent;
-use super::workspace_state::{SessionFlags, WorkspaceAction};
+use super::workspace_state::SessionFlags;
+#[cfg(test)]
+use super::workspace_state::WorkspaceAction;
 
+#[cfg(test)]
 pub(super) enum TurnAction {
     Goal(GoalAction),
     GoalCommand(GoalCommand),
@@ -85,6 +95,7 @@ pub(super) struct ScheduleCatalog {
     pub(super) archived_session_ids: Vec<String>,
 }
 
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum RemoteApprovalDecision {
@@ -92,6 +103,7 @@ pub(super) enum RemoteApprovalDecision {
     Rejected,
 }
 
+#[cfg(test)]
 impl From<RemoteApprovalDecision> for ApprovalDecision {
     fn from(decision: RemoteApprovalDecision) -> Self {
         match decision {
@@ -101,6 +113,7 @@ impl From<RemoteApprovalDecision> for ApprovalDecision {
     }
 }
 
+#[cfg(test)]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ApprovalNotice {
@@ -114,6 +127,7 @@ pub(super) struct ApprovalNotice {
 #[serde(rename_all = "camelCase")]
 pub(super) enum ActionResult {
     Job(Option<serde_json::Value>),
+    #[cfg(test)]
     QuestionClaimed(u64),
     Goal(GoalActionResult),
     GoalCommand(GoalCommandReceipt),
@@ -127,6 +141,7 @@ pub(super) enum ActionResult {
     ScheduleCatalog(ScheduleCatalog),
     ScheduleTarget(Option<serde_json::Value>),
     ScheduleNotReserved,
+    #[cfg(test)]
     Feedback(MessageFeedbackResult),
     CompactCommand(serde_json::Value),
     Accepted,
@@ -166,6 +181,7 @@ pub(super) struct WorkspaceActivityItem {
 }
 
 impl ActionResult {
+    #[cfg(test)]
     pub(super) fn feedback(result: io::Result<MessageFeedbackResult>) -> Self {
         match result {
             Ok(result) => Self::Feedback(result),
@@ -195,10 +211,13 @@ impl From<QueueActionResult> for ActionResult {
 
 pub(super) type ActionReply = mpsc::Sender<ActionResult>;
 
+#[cfg(test)]
 #[derive(Default)]
 pub(super) struct PendingActions(Vec<(String, mpsc::Receiver<ActionResult>)>);
 
+#[cfg(test)]
 impl PendingActions {
+    #[cfg(test)]
     pub(super) fn forward(
         &mut self,
         updates: &async_channel::Sender<HostEvent>,

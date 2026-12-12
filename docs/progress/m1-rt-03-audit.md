@@ -361,3 +361,21 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 文件预览退出旧侧栏
 
 [M1-RT-03 回归](m1.md#m1-rt-03-文件预览退出旧侧栏)。Windows Job 单跑 `installed_office_pages_without_host` 记录测试程序 41032、样本生成 Python 8412、控制台及两次顺序执行的 Node 34204、42748，分别在 Word、PowerPoint 转换时调用 dsoffice 40932、15168。全部退出，无官方 Host、监督进程或 React Worker。表格验证 XLSX 工作表切换、单元格和公式，未验证旧 XLS，未覆盖复杂图表及全部格式。产品通用右栏、会话插件页及恢复仍可经 `ensure_session_host` 启动旧 Host。`compat/host.mjs` 显式初始化 dsh-base 和 dsh-web-app 并 fork dsh-desktop-host，后续须从产品移除整条启动链。
+
+### 2026-12-13 产品移除旧宿主
+
+[M1-RT-03 回归](m1.md#m1-rt-03-产品移除旧宿主)。Windows Job 从创建到退出记录新进程。产品 target/debug/dshr.exe SHA256 `C88260EFB1E3C5FD74EF3A48997D5D0678E8F4B43A1F93CF2AB7D30BD6C8779D`，三次独立空白目录无参数运行均仅有自身，退出码 0。脚本同时扫描二进制旧启动与连接标记。
+
+| PID | 窗口响应 ms | 峰值工作集 B |
+| --- | ---: | ---: |
+| 8912 | 844 | 151584768 |
+| 43864 | 813 | 151740416 |
+| 40380 | 813 | 151158784 |
+
+窗口响应中位数 813 ms。输入框就绪与完整交互性能需另测。以下为不同批次的测试程序，PID 可复用。
+
+- `installed_workspace_panel_without_host` 测试 41828 和 conhost 39248。读取预设启动 44148 并退出，终端服务启动 41508。两者均为 DeepSeek Harness.exe 执行 dshr-node-executor.mjs。手动新建 cmd 触发 OpenConsole 42600 和 cmd 38908。切换未另开终端，全部回收。
+- `installed_core_controls_restore_without_host` 43272 和 conhost 44700。七类内置界面 `embedded_ui_` 8912 和 conhost 45032。均无独立 React Worker。
+- `installed_session_close_releases_host_before_next_turn` 沿用原测试名，验证真实预设和自定义 MCP profile 的三回合。测试 43644，累计 4 次 Node 执行器、6 次 stdio 测试 MCP、3 次 subprocess-local runner、6 次 git、10 次控制台，全部退出。以上无旧宿主或监督进程。
+
+剩余两组验证。RT-03 继续对照全局检索、终端富文本与滚动历史、输入法、会话插件交互、外部网页和动态卸载恢复，检查多执行器重叠。RT-04 补全多窗口、异常恢复及同负载性能。未将旧宿主对照或缺失功能计入通过。

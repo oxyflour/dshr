@@ -146,9 +146,6 @@ impl Conversation {
                 this.loading = false;
                 if let Ok(receipt) = &result {
                     this.append_message(Message::command("plan", receipt.result.clone()));
-                    if let Some(journal) = this.current_session_journal() {
-                        journal.refresh();
-                    }
                     if receipt.queued
                         && !this.closing
                         && let Err(error) = this.start_session_work(
@@ -189,7 +186,6 @@ impl Conversation {
             return;
         }
         self.close_plan_review(None);
-        self.publish_plan_review(request.clone());
         self.plan_review = Some(PlanReview { request, reply });
     }
 
@@ -202,7 +198,6 @@ impl Conversation {
             return None;
         }
         let review = self.plan_review.take()?;
-        self.publish_plan_review_closed(&review.request.call_id);
         Some(review)
     }
 
