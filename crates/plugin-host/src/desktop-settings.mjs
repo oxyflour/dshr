@@ -68,15 +68,11 @@ async function profileSettings({ grants, edit, conditions }) {
     { id: 'settings', name: '@deepseek-ai/dsh-settings', required: true },
   ]);
   const selected = selectEntries(entries, grants);
-  if (edit) {
-    const row = selected.find(item => item.id === edit.id && item.name === edit.name);
-    if (!row) throw Error('Unavailable settings entry');
-    return prepareSettingsChange(row, edit);
-  }
+  const target = edit && selected.find(item => item.id === edit.id && item.name === edit.name);
+  if (edit && !target) throw Error('Unavailable settings entry');
   const namespaces = [];
   const layers = profile.layers.map(layer => layer.patches);
-  for (const row of selected) {
-    const form = await settingsForm(row);
+  for (const row of target ? [target] : selected) {
     const overridden = patch => patch.id === row.id && patch.insert == null && Object.hasOwn(patch, 'config');
     const user = profile.patches.findLast(overridden)?.config ?? {};
     let base = row.config;
@@ -90,6 +86,8 @@ async function profileSettings({ grants, edit, conditions }) {
     }
     base = settingsConfig(base);
     if (containsExpression(base) || containsExpression(user)) throw Error('Unsupported configuration expression');
+    if (edit) return prepareSettingsChange(row, edit, base);
+    const form = await settingsForm(row);
     const { value, secrets } = form.project(row.config, true);
     namespaces.push({ ns: row.id, schema: form.schema(), value, secrets,
       base: form.project(base, true).value, user: form.project(user, false).value });

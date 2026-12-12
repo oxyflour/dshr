@@ -82,7 +82,7 @@ impl DesktopRegistrations {
     pub async fn settings(
         &self,
         schemas: &[(&'static str, &'static str)],
-        edit: Option<(&str, &str, &Value)>,
+        edit: Option<(&str, &str, &Value, &[String])>,
     ) -> io::Result<Value> {
         if schemas.iter().any(|(_, name)| !name.strip_prefix("@deepseek-ai/dsh-").is_some_and(|suffix|
             !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
@@ -92,9 +92,9 @@ impl DesktopRegistrations {
         let grants: Vec<_> = schemas.iter()
             .map(|&(id, name)| Registration::pinned(id, name, false))
             .collect();
-        let edit = edit.map(|(id, source, changes)| {
+        let edit = edit.map(|(id, source, changes, unset)| {
             let (_, name) = schemas.iter().find(|(ns, _)| *ns == id).ok_or(io::ErrorKind::PermissionDenied)?;
-            Ok::<_, io::Error>(json!({"id":id,"name":name,"source":source,"changes":changes}))
+            Ok::<_, io::Error>(json!({"id":id,"name":name,"source":source,"changes":changes,"unset":unset}))
         }).transpose()?;
         self.0.chunks("profile/settings", json!({"grants": grants, "edit": edit, "conditions": self.conditions()}), Duration::from_secs(30)).await
     }

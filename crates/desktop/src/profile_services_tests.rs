@@ -307,3 +307,58 @@ async fn installed_settings_projection_without_host() -> io::Result<()> {
     assert!(fs::read_to_string(&patch)?.contains("# concurrent edit"));
     Ok(())
 }
+
+#[tokio::test]
+#[ignore = "uses the locked Desktop settings and MCP schemas"]
+async fn installed_settings_mutations_without_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let patch = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
+    let panel = Settings::default();
+    let read = || panel.request(home, "describe".into(), json!({}));
+    let write = |ns: &str, revision: u64, ops: Value| panel.request(home, "mutate".into(),
+        json!({"ns":ns,"expectedRevision":revision,"ops":ops}));
+    let section = |view: &Value, ns: &str| view["value"]["namespaces"].as_array().unwrap().iter()
+        .find(|row| row["ns"] == ns).unwrap_or_else(|| panic!("missing {ns}")).clone();
+    let initial = read().await?;
+    let permission = section(&initial, "permission");
+    let first = permission["revision"].as_u64().unwrap();
+    let mcp = section(&initial, "mcp-manager")["revision"].as_u64().unwrap();
+    let set = json!([{"op":"set","path":["defaultPreset"],"value":"read-only"}]);
+    let changed = write("permission", first, set.clone()).await?;
+    assert_eq!(changed["value"]["value"]["defaultPreset"], "read-only", "{changed}");
+    assert_eq!(write("permission", first, set).await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    assert_eq!(section(&read().await?, "mcp-manager")["revision"], mcp);
+    let create = json!([{"op":"set","path":["servers","fixture"],"value":{
+        "transport":"stdio","command":"unused","args":["a","b"],"enabled":false
+    }}]);
+    let added = write("mcp-manager", mcp, create).await?;
+    assert_eq!(added["ok"], true, "{added}");
+    let revision = added["value"]["revision"].as_u64().unwrap();
+    let before = fs::read_to_string(&patch)?;
+    let invalid = json!([{"op":"set","path":["servers","fixture","transport"],"value":"sse"}]);
+    assert_eq!(write("mcp-manager", revision, invalid).await?["ok"], false);
+    let out_of_range = json!([{"op":"unset","path":["servers","fixture","args","2"]}]);
+    assert!(write("mcp-manager", revision, out_of_range).await.is_err());
+    assert_eq!(fs::read_to_string(&patch)?, before);
+    let edit = json!([
+        {"op":"unset","path":["servers","fixture","args","0"]},
+        {"op":"set","path":["servers","fixture","args","1"],"value":"c"}
+    ]);
+    let updated = write("mcp-manager", revision, edit).await?;
+    assert_eq!(updated["value"]["value"]["servers"]["fixture"]["args"], json!(["b","c"]), "{updated}");
+    let reset = write("permission", changed["value"]["revision"].as_u64().unwrap(),
+        json!([{"op":"unset","path":["defaultPreset"]}])).await?;
+    assert_eq!(reset["value"]["value"], permission["value"]);
+    assert!(reset["value"]["user"].get("defaultPreset").is_none());
+    let latest = updated["value"]["revision"].as_u64().unwrap();
+    fs::write(&patch, format!("{}\n# external write\n", fs::read_to_string(&patch)?))?;
+    let remove = json!([{"op":"unset","path":["servers","fixture"]}]);
+    assert_eq!(write("mcp-manager", latest, remove.clone()).await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    let refreshed = section(&read().await?, "mcp-manager");
+    let removed = write("mcp-manager", refreshed["revision"].as_u64().unwrap(), remove).await?;
+    assert_eq!(removed["ok"], true);
+    assert!(removed["value"]["value"]["servers"].get("fixture").is_none());
+    assert!(fs::read_to_string(&patch)?.contains("# external write"));
+    Ok(())
+}

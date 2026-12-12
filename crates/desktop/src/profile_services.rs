@@ -233,49 +233,30 @@ enum SettingsCommand {
     Describe {},
     Mutate {
         ns: String,
-        ops: Vec<SettingsEdit>,
+        ops: Vec<dshr_agent_core::SettingsEdit>,
         #[serde(rename = "expectedRevision")]
         revision: u64,
     },
-}
-
-#[derive(serde::Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
-enum SettingsEdit {
-    Set { path: [String; 1], value: Value },
 }
 
 impl Settings {
     pub(super) async fn request(&self, home: &Path, method: String, input: Value) -> io::Result<Value> {
         let command: SettingsCommand = serde_json::from_value(json!({"method":method,"input":input}))?;
         let mut slot = self.0.lock().await;
-        let exe = crate::compatibility_host::desktop_installation()?;
-        let changed = match command {
-            SettingsCommand::Describe {} => None,
-            SettingsCommand::Mutate { ns, ops, revision } => {
-                let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
-                let mut changes = serde_json::Map::new();
-                for SettingsEdit::Set { path: [field], value } in ops {
-                    if changes.insert(field, value).is_some() {
-                        return Err(io::ErrorKind::InvalidInput.into());
-                    }
+        match command {
+            SettingsCommand::Describe {} => {
+                if !slot.as_ref().is_some_and(dshr_agent_core::DesktopSettings::current) {
+                    let exe = crate::compatibility_host::desktop_installation()?;
+                    *slot = Some(dshr_agent_core::DesktopSettings::load(home, &exe).await?);
                 }
-                let result = current.set(&ns, revision, Value::Object(changes)).await?;
-                if result["ok"] != true {
-                    return Ok(result);
-                }
-                Some(ns)
+                let rows = slot.as_ref().expect("loaded settings").namespaces();
+                Ok(json!({"ok":true,"value":{"writable":true, "namespaces":rows}}))
             }
-        };
-        let next = dshr_agent_core::DesktopSettings::load(home, &exe).await?;
-        let value = if let Some(ns) = changed {
-            next.namespaces().iter().find(|entry| entry["ns"] == ns)
-                .ok_or(io::ErrorKind::InvalidData)?.clone()
-        } else {
-            json!({"writable":true, "namespaces":next.namespaces()})
-        };
-        *slot = Some(next);
-        Ok(json!({"ok":true,"value":value}))
+            SettingsCommand::Mutate { ns, ops, revision } => {
+                let current = slot.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
+                current.mutate(&ns, revision, ops).await
+            }
+        }
     }
 }
 

@@ -303,3 +303,9 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 [M1-RT-03 回归](m1.md#m1-rt-03-删除无会话的兼容挂载)。Windows Job 单跑 installed_session_close_releases_host_before_next_turn。测试进程 39348，首次侧栏监督进程 40216 与官方 Host 36156，退出后重开为 17944 与 41576。两次均请求实际 MCP 目录，折叠保留连接，切到新会话后均退出。后续回合调用 fixture 得到 42。全程另记录四次 dshr-node-executor.mjs、六次测试 MCP 服务、一次 subprocess-local runner、两次 git 及 conhost。进程均已退出，独立 React Worker 零个。此用例为无头 GPUI，未测产品窗口冷启动。
 
 普通设置按钮和会话侧栏仍启动旧链路，仍需完成设置与管理页、会话及文件和终端、活动页面 MCP 所有权、删除旧监督与 Host 及历史帧和恢复路径四组工作。RT-04 另计。
+
+### 2026-12-13 Core 设置路径编辑与分区版本
+
+[M1-RT-03 回归](m1.md#m1-rt-03-Core 设置路径编辑与分区版本)。Windows Job 单跑 installed_settings_mutations_without_host，测试进程 38864、conhost 43516 和 dshr-node-executor.mjs 31180 全部退出。官方 Host、监督器、独立 React Worker 和 MCP 测试服务器均为零。测试以禁用的服务器定义检查配置，不执行其命令。核对了权限重置、分区版本、MCP 服务增删、无效传输、数组删除和追加、外部编辑冲突。独立上游对照运行原版权限重置与重开。
+
+编辑只处理已授权声明，同一分区有多条 config 覆盖时拒绝写入。普通设置按钮和会话侧栏仍启动旧链路。剩余四组为设置与管理页、会话及文件和终端、活动页面 MCP 所有权、删除监督器与 Host 及历史帧和恢复路径。RT-04 另计。

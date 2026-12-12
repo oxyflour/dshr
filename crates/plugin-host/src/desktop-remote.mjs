@@ -41,15 +41,20 @@ async function prepareConfig(owner, { id, name, source, changes }) {
   return prepareSettingsChange(row, { id, name, changes, source });
 }
 
-async function prepareSettingsChange(row, { id, name, changes, source }) {
+async function prepareSettingsChange(row, { id, name, changes, source, unset = [] }, inherited = {}) {
   const form = await settingsForm(row);
   const current = form.project(row.config, true).value;
-  if (!Object.keys(changes).length) return { ok: true, value: current };
-  if (containsExpression(changes) || !Object.keys(changes).every(form.accepts)) {
+  if (!Object.keys(changes).length && !unset.length) return { ok: true, value: current };
+  if (containsExpression(changes) || ![...Object.keys(changes), ...unset].every(form.accepts)) {
     return { ok: false, section: current, error: { code: 'invalid' } };
   }
   let value;
-  try { value = form.project({ ...row.config, ...changes }, true).value; }
+  const candidate = { ...row.config, ...changes };
+  for (const key of unset) {
+    if (Object.hasOwn(inherited, key)) candidate[key] = inherited[key];
+    else delete candidate[key];
+  }
+  try { value = form.project(candidate, true).value; }
   catch { return { ok: false, section: current, error: { code: 'invalid' } }; }
   const yaml = require('yaml');
   const doc = yaml.parseDocument(source.trim() || '[]');
@@ -60,6 +65,7 @@ async function prepareSettingsChange(row, { id, name, changes, source }) {
     index = doc.contents.items.length;
     doc.add(doc.createNode({ id, name, config: {} }));
   }
+  for (const field of unset) doc.deleteIn([index, 'config', field]);
   for (const [field, next] of Object.entries(changes)) doc.setIn([index, 'config', field], next);
   return { ok: true, value, patch: String(doc) };
 }

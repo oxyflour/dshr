@@ -540,6 +540,6 @@ test('D-07 settings schema inspection cannot start services or write a live prof
     assert.doesNotMatch(file, /\.plugin\(|\.mount\(|\.apply\(|callFrame\(|bootProfile\(|\.writeFile|\.rename\(|child_process/);
   }
   const core = await read('../../agent-core/src/desktop_profile/settings.rs');
-  assert.match(core, /revision != self\.revision/);
+  assert.match(core, /section\["revision"\]\.as_u64\(\) != Some\(revision\)/);
   assert.match(core, /self\.inputs\.check\(\)\?;[^]*publish_settings\(/);
 });

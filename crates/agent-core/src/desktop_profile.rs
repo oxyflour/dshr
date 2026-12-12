@@ -16,7 +16,7 @@ const PATCH: &str = "cordis.patch.yml";
 mod packages;
 mod services;
 mod settings;
-pub use settings::DesktopSettings;
+pub use settings::{DesktopSettings, SettingsEdit};
 pub(crate) use services::DesktopRegistry;
 pub use services::{DesktopLease, DesktopServices};
 
@@ -356,7 +356,7 @@ async fn configure_desktop_plugin(
     let inputs = Inputs::capture(home)?;
     let original = inputs.patch.as_deref().unwrap_or("");
     let result = remote.prepare_config(id, name, original, &changes).await?;
-    publish_settings(&inputs, id, name, &changes, result)
+    publish_settings(&inputs, id, name, &changes, &[], result)
 }
 
 fn publish_settings(
@@ -364,12 +364,13 @@ fn publish_settings(
     id: &str,
     name: &str,
     changes: &Value,
+    unset: &[String],
     mut result: Value,
 ) -> io::Result<Value> {
     inputs.check()?;
     let path = &inputs.home.join(DIR).join(PATCH);
     let original = inputs.patch.as_deref().unwrap_or("");
-    if result["ok"] != true || changes == &json!({}) {
+    if result["ok"] != true || (changes == &json!({}) && unset.is_empty()) {
         return Ok(result);
     }
     let patch = result
@@ -396,6 +397,9 @@ fn publish_settings(
     let config = rows[index]["config"]
         .as_object_mut()
         .ok_or(io::ErrorKind::InvalidData)?;
+    for key in unset {
+        config.remove(key);
+    }
     config.extend(
         changes
             .as_object()
