@@ -854,14 +854,21 @@ fn installed_global_close_releases_mcp_before_next_turn() -> io::Result<()> {
                     }
                     update(cx, |this, cx| {
                         assert!(this.desktop_host.is_some());
-                        this.dismiss_plugin_panel(cx);
+                        this.open_plugins(PluginsPage::Manager, cx);
+                        assert!(this.manager_panel_open());
                         assert!(this.desktop_host.is_none());
                         assert!(this.embedded_sidebar.read(cx).connection().is_none());
                     });
                     if pass == 0 {
-                        update(cx, |this, cx| this.open_plugins(PluginsPage::Manager, cx));
+                        update(cx, |this, cx| {
+                            this.open_plugins(PluginsPage::Settings, cx);
+                        });
                     }
                 }
+                update(cx, |this, cx| {
+                    this.open_plugins(PluginsPage::Manager, cx);
+                    assert!(!this.manager_panel_open());
+                });
                 let (children, closing) = cx.update(|app| {
                     let view = desktop.read(app);
                     (view.child_turns.clone(), view.closing_hosts.clone())
@@ -965,7 +972,13 @@ fn exercise_main_panel(manager: bool, sidebar: bool, install: bool) -> io::Resul
             let checked = async {
                 resize()?;
                 if manager {
-                    window.update(cx, |this, _, cx| this.open_main_panel(PluginsPage::Manager, None, cx)).unwrap();
+                    let menu = |this: &Conversation| seat(this, "sidebar.navigation")?.find(|node|
+                        node.handles("click") && !node.disabled && node.label.as_deref() == Some("插件")).map(|node| node.id);
+                    wait_for_main_window(window, cx, "plugin navigation", |this, _| menu(this).is_some()).await?;
+                    window.update(cx, |this, _, cx| {
+                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        this.react_workspace.event(menu(this).unwrap(), "click", json!({}));
+                    }).unwrap();
                     let toggle = |this: &Conversation, enabled: bool| seat(this, PAGE)?.find(|node|
                         node.handles("click") && !node.disabled && node.selected == enabled
                             && node.label.as_deref() == Some("启用 自动授权审查")).map(|node| node.id);
@@ -1056,7 +1069,8 @@ fn exercise_main_panel(manager: bool, sidebar: bool, install: bool) -> io::Resul
                     }
                     window.update(cx, |this, _, cx| {
                         assert!(this.desktop_host.is_none() && this.plugins.is_none());
-                        this.dismiss_plugin_panel(cx);
+                        assert!(this.embedded_sidebar.read(cx).connection().is_none());
+                        this.react_workspace.event(menu(this).unwrap(), "click", json!({}));
                     }).unwrap();
                     wait_for_main_window(window, cx, "manager released", |this, _| {
                         seat(this, PAGE).is_none() && this.react_workspace.manager.is_none()
@@ -1071,7 +1085,8 @@ fn exercise_main_panel(manager: bool, sidebar: bool, install: bool) -> io::Resul
                         this.turn_completion = Some(active);
                         this.open_plugins(PluginsPage::Settings, cx);
                         assert!(this.desktop_host.is_some());
-                        this.dismiss_plugin_panel(cx);
+                        this.open_plugins(PluginsPage::Manager, cx);
+                        assert!(this.manager_panel_open());
                     }
                     this.open_plugins(PluginsPage::Schedules, cx);
                     original

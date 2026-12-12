@@ -137,36 +137,30 @@ impl SidebarWebView {
         self.host.as_ref().map(|host| host.shared.clone())
     }
 
-    pub(crate) fn open_page(
-        &mut self,
-        page: PluginsPage,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn open_settings(&mut self, cx: &mut Context<Self>) {
         if self.closing {
             return;
         }
-        self.page = Some(page);
+        self.page = Some(PluginsPage::Settings);
         self.visible = true;
         self.error = None;
-        if page == PluginsPage::Settings {
-            self.settings_revision += 1;
-            self.settings_ready = false;
-            let revision = self.settings_revision;
-            let timer = cx.background_executor().timer(Duration::from_secs(30));
-            cx.spawn(async move |view, cx| {
-                timer.await;
-                let _ = view.update(cx, |this, cx| {
-                    if this.is_current_settings(revision)
-                        && !this.settings_ready
-                        && this.error.is_none()
-                    {
-                        this.error = Some("设置加载超时，请关闭后重新打开。".into());
-                        cx.notify();
-                    }
-                });
-            })
-            .detach();
-        }
+        self.settings_revision += 1;
+        self.settings_ready = false;
+        let revision = self.settings_revision;
+        let timer = cx.background_executor().timer(Duration::from_secs(30));
+        cx.spawn(async move |view, cx| {
+            timer.await;
+            let _ = view.update(cx, |this, cx| {
+                if this.is_current_settings(revision)
+                    && !this.settings_ready
+                    && this.error.is_none()
+                {
+                    this.error = Some("设置加载超时，请关闭后重新打开。".into());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
         self.update_browser_visibility();
         self.flush();
         cx.notify();
@@ -179,7 +173,7 @@ impl SidebarWebView {
         page: Option<PluginsPage>,
         cx: &mut Context<Self>,
     ) {
-        if self.closing {
+        if self.closing || page.is_some_and(|page| !page.has_session()) {
             return;
         }
         self.visible = true;
@@ -318,8 +312,6 @@ impl SidebarWebView {
         }
         let request = if self.page == Some(PluginsPage::Settings) {
             json!({ "page": "settings", "settingsRevision": self.settings_revision })
-        } else if let Some(page) = self.page.filter(|page| !page.has_session()) {
-            json!({ "page": page.name() })
         } else {
             let Some(selected) = self
                 .selection

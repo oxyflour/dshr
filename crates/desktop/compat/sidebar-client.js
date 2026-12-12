@@ -21,8 +21,7 @@ window.__ModuleLoader__.load({
             html, body { overflow: hidden; }
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]),
             html[data-dshr-surface="settings"] #root:not([inert]),
-            html[data-dshr-surface="settings"] body:has([data-shortcut-modal="settings"]) #root,
-            html[data-dshr-plugin-manager] #root { visibility: hidden; }
+            html[data-dshr-surface="settings"] body:has([data-shortcut-modal="settings"]) #root { visibility: hidden; }
             /* DSH-ADAPT[embedded-shell] 共享宿主已有原生左栏。锁定版 AppFrame 依次渲染左栏、中心列、右栏。
                移除整个左栏及抽屉遮罩，避免后代的 visibility:visible 在悬浮或窄屏时恢复原版导航。 */
             html[data-dshr-surface] #root div:has(> [data-shell-bottom]) > :is(
@@ -32,8 +31,7 @@ window.__ModuleLoader__.load({
               grid-column: 1 / 3 !important;
             }
             html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root div:has(> [data-shell-bottom]) { min-width: 1100px; }
-            html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open],
-            html[data-dshr-plugin-manager] #root [data-plugin-panel] {
+            html:is([data-dshr-surface="sidebar"], [data-dshr-surface="workspace-files"]) #root:not([inert]) [data-sidebar-right-panel][data-sidebar-right-open] {
               position: fixed !important;
               inset: 0 !important;
               width: 100% !important;
@@ -41,32 +39,21 @@ window.__ModuleLoader__.load({
               visibility: visible;
               pointer-events: auto;
             }
-            html[data-dshr-plugin-manager] #root [role="dialog"][aria-modal="true"] { visibility: visible; }
             #root [data-sidebar-right-panel] { --dsh-sidebar-width: 100vw !important; }
           `;
           document.head.append(style);
           const selectMode = event => {
             const request = event?.detail ?? globalThis.__DSHR_SIDEBAR_REQUEST__;
             document.documentElement.dataset.dshrSurface = request?.page ?? 'sidebar';
-            document.documentElement.toggleAttribute('data-dshr-plugin-manager', request?.page === 'manager');
           };
           selectMode();
           window.addEventListener('dshr:sidebar-select', selectMode);
           return () => {
             window.removeEventListener('dshr:sidebar-select', selectMode);
-            document.documentElement.removeAttribute('data-dshr-plugin-manager');
             delete document.documentElement.dataset.dshrSurface;
             style.remove();
           };
         }, 'DSHR displays the active original panel');
-        ctx.inject(['pluginNavigation'], manager => manager.effect(() => {
-          const open = () => {
-            if (document.documentElement.hasAttribute('data-dshr-plugin-manager')) manager.pluginNavigation.openList();
-          };
-          window.addEventListener('dshr:sidebar-select', open);
-          open();
-          return () => window.removeEventListener('dshr:sidebar-select', open);
-        }, 'DSHR opens the original plugin manager'));
         ctx.inject(['sessions', 'uiWorkspace', 'sidebarRight', 'sidebarRightTabs', 'layout'], sidebar => sidebar.effect(() => {
           let selected;
           let requested;
@@ -114,7 +101,7 @@ window.__ModuleLoader__.load({
           };
           const select = () => {
             const request = globalThis.__DSHR_SIDEBAR_REQUEST__;
-            if (['manager', 'settings', 'hidden'].includes(request?.page)) {
+            if (['settings', 'hidden'].includes(request?.page)) {
               selected = undefined;
               requested = undefined;
               return;
@@ -148,9 +135,7 @@ window.__ModuleLoader__.load({
             attributeFilter: ['hidden', 'data-sidebar-right-open', 'data-sidebar-right-panel'] });
           window.addEventListener('dshr:sidebar-select', select);
           select();
-          if (!document.documentElement.hasAttribute('data-dshr-plugin-manager')) {
-            window.kurogane?.invoke('dshr.sidebar.ready', null).catch(() => {});
-          }
+          window.kurogane?.invoke('dshr.sidebar.ready', null).catch(() => {});
           return () => {
             stopList();
             stopMount();

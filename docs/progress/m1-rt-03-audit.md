@@ -263,3 +263,11 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 单跑 installed_local_runner_without_desktop_host，测试进程 39708、conhost 24420、共享执行器 27372。验证原版动态插件的主题、审批、运行和后续版本恢复。两组均全部退出。DeepSeek Harness.exe 用作 Node，入口均为 dshr-node-executor.mjs，无官方 Host、监督器或独立 React Worker。
 
 范围限本地 profile 的 file URL 与 ESM 入口，未验证 CommonJS、传递依赖热替换或运行中第三方包的升级。注册变化在下次获取时检测，未引入文件监听。普通设置、插件管理和会话侧栏仍能经 ensure_desktop_host 进入旧服务。剩余约四组，含全局设置、包管理和普通菜单，文件、会话和终端，活动页面 MCP 服务所有权，移除会话镜像、监督器及恢复入口。RT-04 另计。
+
+### 2026-12-13 插件管理菜单切换
+
+[M1-RT-03 回归](m1.md#m1-rt-03-插件管理菜单切换)。Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进程 40696、conhost 22568、原包执行器 1588、查询注册表的 pnpm.mjs 17944。通过隐藏 GPUI 窗口左栏原版插件按钮发送点击事件，检查清单、详情图片、返回、启停和添加弹窗，再次点击同一入口关闭并等待清单释放。单跑 installed_manager_window_installs_without_host，同一路径安装本地注册表的 1.0.0，核对启用提示和未启用的磁盘状态。测试进程 42940、原包执行器 17800、注册表夹具 42656、八次 pnpm.mjs、三个 tar 和四个 conhost。两组共 4 和 18 次进程启动，全部退出，均无官方 Host、监督器或独立 React Worker。
+
+混合路径仍违例。installed_global_close_releases_mcp_before_next_turn 两次从设置切到插件管理，两次设置各启动一组 host.mjs 和官方 Host（34148、40600 及 25536、28336）。切换后旧连接释放，后续 Core 回合的 MCP 结果为 42。含测试进程、两个原包执行器、五次 MCP 夹具、一个工具 runner、两个 Git 和七个 conhost，共 22 次启动和退出。installed_schedule_manager_retains_owner_across_sidebar_start 保持回合存续，从设置切到插件管理再到定时，原调度服务保持。测试进程 42396、conhost 39236、原包执行器 30112、设置触发的 host.mjs 42576 和官方 Host 41324，全部退出。未验证真实设置交互。
+
+剩余约四组。设置和管理页兼容缺口，文件、会话和终端，活动页面 MCP 服务所有权，删除会话镜像、监督器及恢复入口。RT-04 另计。

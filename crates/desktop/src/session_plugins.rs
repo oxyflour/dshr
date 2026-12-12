@@ -151,26 +151,26 @@ impl Conversation {
             self.dismiss_plugin_panel(cx);
             return;
         }
-        if page == PluginsPage::Session {
+        if page.has_session() {
             self.show_session_panel(Some(page), SidebarTab::Current, cx);
             return;
         }
         if !self.can_change_selection() {
             return;
         }
-        if page == PluginsPage::Schedules {
+        if matches!(page, PluginsPage::Schedules | PluginsPage::Manager) {
             self.open_main_panel(page, None, cx);
             return;
         }
-        if self.ensure_desktop_host(cx) {
+        if page == PluginsPage::Settings && self.ensure_desktop_host(cx) {
             self.embedded_plugin_page = Some(page);
             self.embedded_sidebar
-                .update(cx, |view, cx| view.open_page(page, cx));
+                .update(cx, |view, cx| view.open_settings(cx));
             cx.notify();
         }
     }
 
-    pub(super) fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
+    fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
         self.embedded_sidebar.update(cx, |view, _| view.hide(false));
         self.panel_generation += 1;
         self.schedule_task = task;
@@ -180,7 +180,7 @@ impl Conversation {
     }
 
     pub(super) fn manager_panel_open(&self) -> bool {
-        self.embedded_plugin_page == Some(PluginsPage::Manager) && self.desktop_host.is_none()
+        self.embedded_plugin_page == Some(PluginsPage::Manager)
     }
 
     pub(super) fn schedule_panel_open(&self) -> bool {
@@ -257,12 +257,12 @@ impl Conversation {
         self.dismiss_plugin_panel(cx);
     }
 
-    // A settings or management page must not pin an invisible Host for later
+    // A settings page must not pin an invisible Host for later
     // turns. Session windows may own terminals even while their tab is hidden.
     pub(super) fn release_idle_sidebar(&mut self, cx: &mut Context<Self>) {
         if self.closing || self.desktop_host.is_none() || self.plugins.is_some()
             || self.embedded_sidebar_tab.is_some()
-            || self.embedded_plugin_page.is_some_and(|page| page != PluginsPage::Schedules)
+            || self.embedded_plugin_page.is_some_and(|page| !matches!(page, PluginsPage::Schedules | PluginsPage::Manager))
             || !self.embedded_sidebar.read(cx).global_only()
             || self.turn_completion.is_some() || !self.background_turns.is_empty()
         {
