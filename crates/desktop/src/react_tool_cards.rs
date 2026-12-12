@@ -2171,7 +2171,6 @@ impl Conversation {
         let (workspace, selected) = self.selected_scope()?;
         if session != selected || self.closing { return None; }
         if let Ok(home) = self.data_home.as_ref().cloned()
-            && workspace_read::target(&workspace, &file.path).is_some()
             && crate::stock_turn::eligible(&home,self.command_preset())
         {
             return Some(cx.background_executor().spawn(async move {

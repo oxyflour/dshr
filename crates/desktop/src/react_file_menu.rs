@@ -469,6 +469,31 @@ pub(crate) fn assert_file_menu_transfer(
     assert_eq!(local,bytes);
     assert!(workspace_read::read(FileRequest::Read,&root,source,Some(&root),&cancel).is_err());
     assert!(workspace_read::read(FileRequest::Stat,&root,"../private.txt",None,&cancel).is_err());
+    // Individual previews use the same path semantics as the original Host.
+    // The workspace reader above stays confined, including after this call.
+    let external = destination.join("external report.txt");
+    std::fs::write(&external, expected)?;
+    for source in ["../external report.txt", external.to_str().unwrap()] {
+        let file = FilePreview::new(source.into(), None).unwrap();
+        let FileReply::Result(stat) =
+            runtime.block_on(FileRequest::Stat.execute(host, session, &file, None))?
+        else { panic!("missing external stat") };
+        assert_eq!(stat["ok"], true, "{stat}");
+        let checked = Path::new(stat["value"]["absolutePath"].as_str().unwrap());
+        let FileReply::Result(page) = runtime.block_on(
+            FileRequest::ReadPage { offset: 2 }.execute(host, session, &file, Some(checked)),
+        )? else { panic!("missing external page") };
+        let run = |action, path| workspace_read::execute(action,destination,&root,source,path,&cancel);
+        let FileReply::Result(local) = run(FileRequest::Stat,None)? else { panic!() };
+        assert_eq!(local, stat);
+        let FileReply::Result(local) = run(FileRequest::ReadPage { offset: 2 },Some(checked))? else { panic!() };
+        assert_eq!(local,page);
+        let FileReply::Bytes(local) = run(FileRequest::Read,Some(checked))? else { panic!() };
+        assert_eq!(local,expected);
+        assert!(run(FileRequest::Read,Some(absolute)).is_err());
+        assert!(run(FileRequest::Read,None).is_err());
+        assert!(workspace_read::read(FileRequest::Stat,&root,source,None,&cancel).is_err());
+    }
     let requested = destination.join("copy with spaces.txt");
     assert_eq!(save(requested.clone(), &bytes, false)?, requested);
     assert_eq!(std::fs::read(&requested)?, bytes);

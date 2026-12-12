@@ -15,7 +15,7 @@ const PAGE_BYTES: usize = 2 * 1024 * 1024;
 const PAGE_LINES: u64 = 5000;
 const FILE_BYTES: u64 = 32 * 1024 * 1024;
 
-pub(crate) fn target(root: &Path, path: &str) -> Option<PathBuf> {
+fn target(root: &Path, path: &str) -> Option<PathBuf> {
     let base = win_file::unprefixed(root).ok()?;
     let full = win_file::resolve_file_path(&base, Path::new(path)).ok()?;
     relative::relative(&base, &full)?;
@@ -223,6 +223,20 @@ pub(crate) async fn application(
     }
 }
 
+// Only for an individual file selected by the transcript or skill client.
+// Like dsh-api-workspace-files.locateFile, it may live outside the workspace.
+// Never pass this parent directory to search, listing, tools or permissions.
+fn selected_file(workspace: &Path, path: &str) -> io::Result<(PathBuf, String)> {
+    let full = win_file::resolve_file_path(workspace, Path::new(path))?;
+    let base = win_file::unprefixed(workspace)?;
+    if relative::relative(&base, &full).is_some() {
+        return Ok((base, path.to_owned()));
+    }
+    let parent = full.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let absolute = full.to_str().ok_or(io::ErrorKind::InvalidInput)?;
+    Ok((parent.to_owned(), absolute.to_owned()))
+}
+
 pub(crate) fn execute(
     action: FileRequest,
     home: &Path,
@@ -232,6 +246,10 @@ pub(crate) fn execute(
     cancel: &Cancellation,
 ) -> io::Result<FileReply> {
     use dshr_plugin_host::DesktopFileAction;
+    cancel.check()?;
+    let (base, selected) = selected_file(workspace, path)?;
+    let workspace = base.as_path();
+    let path = selected.as_str();
     let operation = match action {
         FileRequest::CanOpen => {
             return Ok(FileReply::Result(json!({"ok":true,"value":cfg!(windows)})));
