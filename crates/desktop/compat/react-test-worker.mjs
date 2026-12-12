@@ -11,14 +11,22 @@ export function nodes(node) {
 
 const find = (frame, predicate) => nodes(frame.tree).find(predicate);
 
+let embeddedFixture;
+export function useEmbeddedFixture(path) {
+  embeddedFixture = path;
+}
+
 export function startHostedWorker(t, mode, bundle = fileURLToPath(new URL('./react-approval.bundle.cjs', import.meta.url))) {
   const executable = process.env.DSHR_DESKTOP_DSH || join(
     process.env.LOCALAPPDATA ?? '', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe',
   );
   const archive = join(dirname(executable), 'resources', 'app.asar');
-  const child = spawn(executable, mode ? [bundle, archive, mode] : [bundle, archive], {
+  const child = embeddedFixture ? spawn(embeddedFixture, ['embedded_client_fixture', '--ignored', '--nocapture', '--test-threads=1'], {
+    windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'],
+  }) : spawn(executable, mode ? [bundle, archive, mode] : [bundle, archive], {
     windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'],
   });
+  if (embeddedFixture) child.stdin.write(mode + '\n');
   const exited = once(child, 'exit');
   t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill(); });
   const output = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
@@ -28,7 +36,9 @@ export function startHostedWorker(t, mode, bundle = fileURLToPath(new URL('./rea
     for (;;) {
       const { value, done } = await output.next();
       assert(!done, `${mode ?? 'Hosted React'} Worker closed before the expected message`);
-      const message = JSON.parse(value);
+      const offset = embeddedFixture ? value.indexOf('DSHR_FRAME ') : 0;
+      if (offset < 0) continue;
+      const message = JSON.parse(embeddedFixture ? value.slice(offset + 'DSHR_FRAME '.length) : value);
       assert.notEqual(message.kind, 'error', message.text);
       if (predicate(message)) return message;
     }

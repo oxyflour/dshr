@@ -22,7 +22,7 @@ function desktopArchive() {
 
 // Index packed assets at build time. Each read is checked again in Rust.
 // No upstream Client source or general filesystem access enters the bundle.
-function embeddedIndex() {
+function embeddedIndex(bundle) {
   const path = desktopArchive();
   const bytes = readFileSync(path);
   const inventory = JSON.parse(readFileSync(resolve(source, '../../../docs/progress/evidence/m1.1/desktop-inventory.json')));
@@ -39,23 +39,27 @@ function embeddedIndex() {
       const offset = base + Number(entry.offset);
       const data = bytes.subarray(offset, offset + entry.size);
       files[name] = { offset, size: data.length, sha256: sha256(data) };
-      if (name.endsWith('.cjs')) {
+      if (name.endsWith('.cjs') || name.startsWith('dsh/node_modules/diff/')) {
         for (const [, key] of data.toString().matchAll(/require\("([^"]+)"\)/g)) {
           const dependency = posix.join(posix.dirname(name), key);
-          if (!dependency.startsWith('dsh/node_modules/zod/')) throw new Error('Unexpected Zod dependency');
+          if (!dependency.startsWith(name.split('/').slice(0, 3).join('/') + '/')) throw new Error('Unexpected dependency');
           add(dependency);
         }
       }
     }
     for (const name of ['package.json', 'dsh/desktop-runtime.json', 'dsh/node_modules/@deepseek-ai/dsh/package.json',
-      'dsh/node_modules/zod/index.cjs']) add(name);
+      'dsh/node_modules/zod/index.cjs', 'dsh/node_modules/diff/libcjs/index.js']) add(name);
     for (const name of ['theme/src/styles/base.css', 'theme/src/styles/design-platform.css',
-      ...['approval', 'user-questions', 'plan', 'attachment', 'goal', 'conversation',
-        'model-selection', 'permission-presets', 'input-trigger', 'commands', 'reference', 'skill',
-        'agent-team', 'agent-preset'].map(key => key + '/lib/client.js')]) {
+      'chat/lib/assets/running-whale@2x-06738fa29b2f.png', 'brand-official/lib/assets/breach-atlas-43c5305a3d4d.webp']) {
       add('dsh/node_modules/@deepseek-ai/dsh-client-ui-' + name);
     }
     add('dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js');
+    const scope = 'dsh/node_modules/@deepseek-ai';
+    // Include only Client entries explicitly pinned by a digest in the embedded build.
+    for (const pkg of archive.list(scope)) {
+      const path = scope + '/' + pkg + '/lib/client.js';
+      if (archive.entry(path) && bundle.includes(sha256(archive.readBytes(path)))) add(path);
+    }
     return { size: bytes.length, files };
   });
 }
@@ -99,7 +103,8 @@ const lockedShortcuts = {
   setup(builder) {
     const namespace = 'dshr-shortcuts';
     builder.onResolve({ filter: /^dshr:shortcut-protocol$/ }, () => ({ path: 'protocol', namespace }));
-    builder.onResolve({ filter: /^@deepseek-ai\/dsh-util-crypto$/, namespace }, () => ({ path: 'node:crypto', external: true }));
+    builder.onResolve({ filter: /^@deepseek-ai\/dsh-util-crypto$/, namespace }, () => builder.initialOptions.platform === 'browser'
+      ? { path: resolve(source, 'react-embedded-assets.mjs') } : { path: 'node:crypto', external: true });
     builder.onResolve({ filter: /^@deepseek-ai\/dsh-util-values$/, namespace }, () => ({ path: 'values', namespace }));
     builder.onLoad({ filter: /^protocol$/, namespace }, () => ({
       contents: lockedDesktopEntry('dsh-client-shortcuts', 'lib/protocol.js',
@@ -153,7 +158,11 @@ export async function bundleHostedClient(entry, outfile) {
       name: 'embedded-platform',
       setup(builder) {
         if (!embedded) return;
-        builder.onResolve({ filter: /^(node:vm|\.\/react-(assets|desktop-dependency)\.mjs)$/ }, () => ({
+        builder.onResolve({ filter: /^node:timers\/promises$/ }, () => ({ path: resolve(source, 'react-embedded-globals.mjs') }));
+        builder.onResolve({ filter: /^\.\/react-(cordis-compartment|projection-stream)\.mjs$/ }, () => ({
+          path: resolve(source, 'react-embedded-cordis.mjs'),
+        }));
+        builder.onResolve({ filter: /^(node:vm|node:crypto|\.\/react-(assets|desktop-dependency)\.mjs)$/ }, () => ({
           path: resolve(source, 'react-embedded-assets.mjs'),
         }));
       },
@@ -188,8 +197,9 @@ export async function bundleHostedClient(entry, outfile) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const index = embeddedIndex();
+  const embedded = resolve(source, 'react-embedded.bundle.js');
   await bundleHostedClient('react-worker.mjs', resolve(source, 'react-approval.bundle.cjs'));
-  await bundleHostedClient('react-embedded.mjs', resolve(source, 'react-embedded.bundle.js'));
+  await bundleHostedClient('react-embedded.mjs', embedded);
+  const index = embeddedIndex(readFileSync(embedded, 'utf8'));
   writeFileSync(resolve(source, 'react-embedded-index.json'), JSON.stringify(index, null, 2) + '\n');
 }

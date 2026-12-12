@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readShortcuts, platform as os } from './react-assets.mjs';
 import { effectiveShortcuts, normalizeBinding, parseShortcutDefinitions,
   parseShortcutDocument, presentBinding } from 'dshr:shortcut-protocol';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
@@ -8,7 +7,7 @@ import { createSlots, createSnapshotStore } from './react-host.mjs';
 const overlay = 'shell.overlay';
 const seat = 'shortcuts.reference';
 const noop = () => {};
-const platform = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
+const platform = os === 'darwin' ? 'macos' : os === 'win32' ? 'windows' : 'linux';
 const runtime = 'desktop';
 const profile = `${runtime}:${platform}`;
 
@@ -112,7 +111,7 @@ export function registerShortcutReference(host, locale) {
     async open(view, home) {
       let document = 'read';
       try {
-        const raw = home ? await readFile(join(home, 'keybindings.json'), 'utf8') : null;
+        const raw = home ? await readShortcuts(home) : null;
         document = parseShortcutDocument(raw);
       } catch (error) {
         if (error.code === 'ENOENT') document = parseShortcutDocument(null);

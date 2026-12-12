@@ -16,8 +16,12 @@ use crate::compatibility_host::desktop_installation;
 
 #[path = "react_archive.rs"]
 mod archive;
+#[path = "react_embedded_cordis.rs"]
+mod cordis;
 #[path = "react_input_services.rs"]
 mod input_services;
+#[path = "react_embedded_web.rs"]
+mod web;
 
 const SCRIPT: &str = include_str!("../compat/react-embedded.bundle.js");
 type Launch = Box<dyn FnOnce(Runtime, Rc<Cell<Instant>>) + Send>;
@@ -84,7 +88,20 @@ fn setup(
     frames: Rc<RefCell<Vec<String>>>,
 ) -> rquickjs::Result<()> {
     let globals = ctx.globals();
-    let archive = RefCell::new(archive);
+    web::install(ctx)?;
+    let binary = Rc::new(RefCell::new(archive));
+    let archive = binary.clone();
+    globals.set(
+        "dshrAsset",
+        Function::new(ctx.clone(), move |path: String, digest: String| {
+            use base64::{Engine, engine::general_purpose::STANDARD};
+            binary
+                .borrow_mut()
+                .read(&path, &digest)
+                .map(|bytes| STANDARD.encode(bytes))
+                .map_err(|e| rquickjs::Error::new_into_js_message("ASAR", "bytes", e.to_string()))
+        })?,
+    )?;
     globals.set("dshrMode", mode)?;
     let started = Instant::now();
     globals.set(
@@ -142,6 +159,10 @@ async fn serve<T: DeserializeOwned>(
         .join("resources/app.asar");
     let archive = archive::Archive::open(&path)?;
     let context = Context::full(runtime).map_err(js_error)?;
+    let mut bridge = cordis::Bridge::new();
+    if matches!(mode, "tools" | "cordis") {
+        context.with(|ctx| bridge.install(&ctx).map_err(js_error))?;
+    }
     let pending = Rc::new(RefCell::new(Vec::new()));
     let arm = || deadline.set(Instant::now() + Duration::from_secs(5));
     arm();
@@ -152,6 +173,8 @@ async fn serve<T: DeserializeOwned>(
     })?;
     enum Wake {
         Command(Value),
+        Guest(u32, String),
+        Stream(u32, String),
         Tick,
         Close,
     }
@@ -163,6 +186,19 @@ async fn serve<T: DeserializeOwned>(
         {
             services.prepare(message);
         }
+        if mode == "workspace"
+            && let Wake::Command(message) = &mut wake
+            && message["kind"] == "show"
+        {
+            if let Some(home) = message["shortcutHome"].as_str() {
+                let path = std::path::Path::new(home).join("keybindings.json");
+                message["shortcutHome"] = match std::fs::read_to_string(path) {
+                    Ok(raw) => serde_json::json!({"raw":raw}),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Null,
+                    Err(_) => serde_json::json!({"failed":true}),
+                };
+            }
+        }
         arm();
         let wait = context.with(|ctx| -> io::Result<i32> {
             let globals = ctx.globals();
@@ -171,6 +207,12 @@ async fn serve<T: DeserializeOwned>(
                     Wake::Command(value) => globals
                         .get::<_, Function>("dshrReceive")?
                         .call((value.to_string(),)),
+                    Wake::Guest(id, data) => globals
+                        .get::<_, Function>("dshrGuestReply")?
+                        .call((*id, data.as_str())),
+                    Wake::Stream(id, data) => globals
+                        .get::<_, Function>("dshrStreamReply")?
+                        .call((*id, data.as_str())),
                     Wake::Tick => globals.get::<_, Function>("dshrTick")?.call(()),
                     Wake::Close => globals.get::<_, Function>("dshrClose")?.call(()),
                 }
@@ -204,10 +246,22 @@ async fn serve<T: DeserializeOwned>(
                 return Ok(());
             }
         }
+        let mut reply = None;
+        while let Some(command) = bridge.next() {
+            if let Some((id, data)) = bridge.execute(runtime, &deadline, command) {
+                reply = Some(Wake::Guest(id, data));
+                break;
+            }
+        }
+        if let Some(reply) = reply {
+            wake = reply;
+            continue;
+        }
         let receive = async {
             tokio::select! {
                 biased;
                 frame = input.recv() => frame.map(Wake::Command).unwrap_or(Wake::Close),
+                Ok((id,data))=bridge.incoming.recv(), if mode=="tools" => Wake::Stream(id,data),
                 reply = services.reply(), if mode == "input" => Wake::Command(reply),
             }
         };
@@ -232,6 +286,46 @@ mod tests {
     use serde_json::json;
 
     use super::super::ReactClient;
+
+    // Test-only transport for running the same Node interaction cases against the product implementation.
+    #[test]
+    #[ignore = "stdin fixture for embedded React parity"]
+    fn embedded_client_fixture() {
+        use std::io::{BufRead, IsTerminal};
+        if io::stdin().is_terminal() {
+            return;
+        }
+        let Some(Ok(mode)) = io::stdin().lock().lines().next() else {
+            return;
+        };
+        let (tx, rx) = if mode == "cordis" {
+            open::<Value>("cordis").unwrap()
+        } else {
+            let client = match mode.as_str() {
+                "tools" => ReactClient::Tools,
+                "workspace" => ReactClient::Workspace,
+                "trajectory" => ReactClient::Trajectory,
+                "approval" => ReactClient::Approval,
+                "composer" => ReactClient::Composer,
+                "questions" => ReactClient::Questions,
+                _ => panic!("unknown fixture"),
+            };
+            client.open::<Value>().unwrap()
+        };
+        thread::spawn(move || {
+            for line in io::stdin().lock().lines() {
+                if tx
+                    .send_blocking(serde_json::from_str(&line.unwrap()).unwrap())
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        while let Ok(frame) = rx.recv_blocking() {
+            println!("DSHR_FRAME {}", frame.unwrap());
+        }
+    }
 
     fn next(frames: &Receiver<io::Result<Value>>, kind: &str) -> Value {
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -290,6 +384,85 @@ mod tests {
                 break;
             }
         }
+    }
+
+    #[test]
+    #[ignore = "requires the locked Desktop archive"]
+    fn embedded_ui_all_clients_survive_guest_timeout_and_window_close() {
+        let start = |mode: ReactClient, mut show: Value| {
+            let (sender, frames) = mode.open::<Value>().unwrap();
+            show["kind"] = json!("show");
+            show["serial"] = json!(1);
+            sender.send_blocking(show).unwrap();
+            (sender, frames)
+        };
+        let workspace = start(
+            ReactClient::Workspace,
+            json!({"snapshot":{
+                "canNavigate":true,"expanded":{},"archivedFilter":"default","statuses":[],
+                "sessions":{"phase":"ready","ids":[],"byId":{},"projectionsBySession":{}},
+                "workspaces":{"phase":"ready","state":"ready","items":[],"pinnedSessionIds":[],"archivedSessionIds":[]}
+            }}),
+        );
+        let tools = start(
+            ReactClient::Tools,
+            json!({"session":"a","workspace":"C:/fixture"}),
+        );
+        tools.0.send_blocking(json!({"kind":"upsert","serial":1,"card":{"key":"user:1","content":[{"type":"text","text":"scope-a"}]}})).unwrap();
+        let trajectory = start(ReactClient::Trajectory, json!({"session":"a"}));
+        let questions = start(
+            ReactClient::Questions,
+            json!({"session":"a","request":{"callId":"question","keyed":true,
+            "questions":[{"id":"pick","question":"Pick","options":[{"label":"Alpha"},{"label":"Beta"}]}]}}),
+        );
+        let composer = start(
+            ReactClient::Composer,
+            json!({"session":"a","snapshot":{"bar":{"enabled":true,
+            "draft":"draft-a","busyEnter":"queue"},"attachments":[],"uploads":{}}}),
+        );
+        let model = dshr_agent_core::SessionModel::native_default();
+        let input = start(
+            ReactClient::Input,
+            json!({"session":"a","models":true,"permissions":true,
+            "catalog":crate::compatibility_host::native_model_catalog(&model),
+            "controls":{"model":model,"permission":"read-only"}}),
+        );
+        let approval = |session| {
+            start(
+                ReactClient::Approval,
+                json!({"session":session,"tool":"write","reason":"test"}),
+            )
+        };
+        let first = approval("a");
+        let second = approval("b");
+        for frames in [
+            &workspace.1,
+            &trajectory.1,
+            &questions.1,
+            &composer.1,
+            &input.1,
+            &first.1,
+        ] {
+            assert_eq!(next(frames, "frame")["serial"], 1);
+        }
+        while next(&tools.1, "card")["key"] != "user:1" {}
+        let reject = button(&next(&second.1, "frame")["tree"], "拒绝").unwrap();
+        drop(first);
+        let (guest, events) = open::<Value>("cordis").unwrap();
+        guest.send_blocking(json!({"kind":"load","id":1,"half":{"agentId":"a","pluginId":"test",
+            "packageId":"p","pluginRunId":"r","name":"Timeout","code":"await Promise.resolve(); for (;;) {}"}})).unwrap();
+        assert!(
+            next(&events, "runtimeError")["text"]
+                .as_str()
+                .unwrap()
+                .contains("timed out")
+        );
+        drop(guest);
+        second
+            .0
+            .send_blocking(json!({"kind":"event","event":"click","serial":1,"element":reject}))
+            .unwrap();
+        assert_eq!(next(&second.1, "decision")["decision"], "rejected");
     }
 
     fn button(node: &Value, text: &str) -> Option<u64> {

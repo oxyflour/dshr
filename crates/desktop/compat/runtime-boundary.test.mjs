@@ -9,7 +9,6 @@ test('D-07 desktop process launch sites can only shrink', async () => {
   const legacy = new Map([
     ['compatibility_host.rs', ['Command::new', 'desktop_node']],
     ['sidebar_host.rs', ['desktop_node']],
-    ['react_client.rs', ['desktop_node', 'open_legacy_process']],
     ['delegation_preferences.rs', ['Host::start']],
     ['mcp.rs', ['Host::start']],
     ['sidebar_webview.rs', ['SidebarHost::start']],
@@ -28,9 +27,11 @@ test('D-07 desktop process launch sites can only shrink', async () => {
       budget.splice(index, 1);
     }
     assert.doesNotMatch(source, /dsh-desktop-host/, path);
+    assert.doesNotMatch(source, /react-approval\.bundle\.cjs|react-worker\.mjs|dshr-react-client-/, path);
     if (path === 'react_client.rs') {
-      for (const mode of ['Approval', 'Questions', 'Composer', 'Input']) {
-        assert(source.includes(`Self::${mode} => return embedded::open("${mode.toLowerCase()}")`), mode);
+      assert.match(source, /embedded::open\(match self/);
+      for (const mode of ['Approval', 'Questions', 'Composer', 'Input', 'Workspace', 'Tools', 'Trajectory']) {
+        assert(source.includes(`Self::${mode} => "${mode.toLowerCase()}"`), mode);
       }
     }
     for (const call of source.matchAll(/ReactClient::(\w+)\.open\b/g)) {
@@ -47,7 +48,7 @@ test('D-07 desktop process launch sites can only shrink', async () => {
 });
 
 test('D-07 shared React runtime has no process transport or Host discovery', async () => {
-  for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-embedded.mjs', 'react-embedded-globals.mjs', 'react-embedded-assets.mjs', 'react-embedded-input.mjs']) {
+  for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-embedded.mjs', 'react-embedded-globals.mjs', 'react-embedded-assets.mjs', 'react-embedded-input.mjs', 'react-embedded-cordis.mjs', 'react-embedded-web.mjs', 'react-embedded-intl.mjs']) {
     const source = await readFile(new URL(name, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /\bprocess\s*\.|\bfetch\s*\(|dsh-desktop-host|node:(child_process|readline)/, name);
   }

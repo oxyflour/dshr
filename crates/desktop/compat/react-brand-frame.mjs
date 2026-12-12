@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { inspectDesktopArchive } from '../../../tools/dsh/desktop-asar.mjs';
+import { inspectDesktopArchive } from './react-assets.mjs';
 import { HostedCanvas } from './react-canvas.mjs';
 import { createSlots } from './react-host.mjs';
 

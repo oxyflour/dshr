@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
 import * as React from 'react';
-import { inspectDesktopArchive } from '../../../tools/dsh/desktop-asar.mjs';
+import { inspectDesktopArchive, verifiedBase64 } from './react-assets.mjs';
 
 export const runningFlowSeat = 'conversation.chat.flow';
 const whalePath = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-chat/lib/assets/running-whale@2x-06738fa29b2f.png';
@@ -18,11 +17,7 @@ export function createRunningStatus(host, archivePath) {
   const context = React.createContext(null);
   const { jsx, token, mixedToken } = host;
   const whale = inspectDesktopArchive(archivePath, archive => {
-    const bytes = archive.readBytes(whalePath);
-    if (createHash('sha256').update(bytes).digest('hex') !== whaleDigest) {
-      throw new Error('Unexpected locked Desktop asset: ' + whalePath);
-    }
-    return 'data:image/png;mask;base64,' + bytes.toString('base64');
+    return 'data:image/png;mask;base64,' + verifiedBase64(archive, whalePath, whaleDigest);
   });
 
   function StatusNode({ tag, props, kind }) {

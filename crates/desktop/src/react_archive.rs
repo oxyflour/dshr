@@ -62,7 +62,7 @@ impl Archive<'static> {
 }
 
 impl Archive<'_> {
-    fn read(&mut self, path: &str, digest: &str) -> io::Result<Vec<u8>> {
+    pub(super) fn read(&mut self, path: &str, digest: &str) -> io::Result<Vec<u8>> {
         let entry = self
             .index
             .files

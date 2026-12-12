@@ -491,6 +491,101 @@
       "size": 2400,
       "sha256": "0c682fe4f473e5896cfc048c392fc602fc885ffd7d6e15b1a5fe376b88b19942"
     },
+    "dsh/node_modules/diff/libcjs/index.js": {
+      "offset": 169891411,
+      "size": 6065,
+      "sha256": "49e8adffb233644578b4aef1c4fefa0b11da5d9fb6abe1f26c40eef2313f2c41"
+    },
+    "dsh/node_modules/diff/libcjs/diff/base.js": {
+      "offset": 169854999,
+      "size": 12094,
+      "sha256": "9897b9222fa9b54c8bd9591932a8e753315cdeb702dcf94bc033b5f403c87dbf"
+    },
+    "dsh/node_modules/diff/libcjs/diff/character.js": {
+      "offset": 169867093,
+      "size": 543,
+      "sha256": "4f78d19e7c9e76532b825e0e5fdd3caf72b10b355e616a513439c6c286c4d3fc"
+    },
+    "dsh/node_modules/diff/libcjs/diff/word.js": {
+      "offset": 169876727,
+      "size": 14684,
+      "sha256": "be7d90a270ce7a254c800f6c5ffe03f86df5f2a2f18e4ea6d605127df7654f36"
+    },
+    "dsh/node_modules/diff/libcjs/util/string.js": {
+      "offset": 169958489,
+      "size": 7664,
+      "sha256": "12cc9eecf8d1cc4c9c76ddcd475564599c5ed270cb05c4c111e80a6409afafda"
+    },
+    "dsh/node_modules/diff/libcjs/diff/line.js": {
+      "offset": 169871480,
+      "size": 3021,
+      "sha256": "a456bb324508d58a3dd0db8fde805fe9913584a52c0bb31d73ae319a3f170021"
+    },
+    "dsh/node_modules/diff/libcjs/util/params.js": {
+      "offset": 169957966,
+      "size": 523,
+      "sha256": "247420b57246f4406ab2c84983397171808c212d16137d4b9fbf04ee49063823"
+    },
+    "dsh/node_modules/diff/libcjs/diff/sentence.js": {
+      "offset": 169874501,
+      "size": 2226,
+      "sha256": "c1da80a96f63b0c7673880359d7c79ce5bd161eead23bd9e7f0423e6b31c751b"
+    },
+    "dsh/node_modules/diff/libcjs/diff/css.js": {
+      "offset": 169867636,
+      "size": 580,
+      "sha256": "e95da54d7873638cf7410af7a94632096b7636727c80bedbcf3b77588c310439"
+    },
+    "dsh/node_modules/diff/libcjs/diff/json.js": {
+      "offset": 169868216,
+      "size": 3264,
+      "sha256": "a450d696f3e928efc5ddefab7bb700cdf9059e39dc6b1c0754feda7c58350840"
+    },
+    "dsh/node_modules/diff/libcjs/diff/array.js": {
+      "offset": 169854316,
+      "size": 683,
+      "sha256": "57857ba295ddf6bf6049a648e0a148578acab321340f6f48ca3ca2c3ffc9c928"
+    },
+    "dsh/node_modules/diff/libcjs/patch/apply.js": {
+      "offset": 169897515,
+      "size": 13320,
+      "sha256": "837f20a666db68ab084ccf5069172482fc1256f1e9ff95a11d7ddb53eb2a175d"
+    },
+    "dsh/node_modules/diff/libcjs/patch/line-endings.js": {
+      "offset": 169926290,
+      "size": 2493,
+      "sha256": "a2cddea5004a8c274692061fff69539cf6b56b18da1bd17fd409e7450c4b8a6f"
+    },
+    "dsh/node_modules/diff/libcjs/patch/parse.js": {
+      "offset": 169928783,
+      "size": 23822,
+      "sha256": "d64b16ba5a9eeca2116e436a6e2dbe045ebc8420475a759e1c566eb70ea944dd"
+    },
+    "dsh/node_modules/diff/libcjs/util/distance-iterator.js": {
+      "offset": 169956379,
+      "size": 1587,
+      "sha256": "efd38507d6f47459cf544098df0630cd1002b13985eb64d3012f0b3259e35f4e"
+    },
+    "dsh/node_modules/diff/libcjs/patch/reverse.js": {
+      "offset": 169952605,
+      "size": 3168,
+      "sha256": "492cdd3bbc7accf15d7b183c9c47f63adfe8a0c934f859bd8876e57a43602060"
+    },
+    "dsh/node_modules/diff/libcjs/patch/create.js": {
+      "offset": 169910835,
+      "size": 15455,
+      "sha256": "b6142fc6de57271f6d7e0ccdf2621264f12a3925e210ab41b7219cc670cefa38"
+    },
+    "dsh/node_modules/diff/libcjs/convert/dmp.js": {
+      "offset": 169852713,
+      "size": 701,
+      "sha256": "492e1ec0ffb5ea0f312fc85e1820aef743c80eb9917ca4e1f767cc55debb1aff"
+    },
+    "dsh/node_modules/diff/libcjs/convert/xml.js": {
+      "offset": 169853414,
+      "size": 902,
+      "sha256": "16865f6ff0686110fd5c05eb2b8c92125fe00b39222b4375c086bbc17b29c5eb"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/base.css": {
       "offset": 59934236,
       "size": 1933,
@@ -501,80 +596,240 @@
       "size": 29861,
       "sha256": "3234f318769ea5065013793d58d98b235948486789d69ea16e850bd3713babcc"
     },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-approval/lib/client.js": {
-      "offset": 28480859,
-      "size": 19634,
-      "sha256": "8d6621cf7cf7b9d5ffbb1396e123bbe891026cf31509cd741d0e32a76233a99b"
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-chat/lib/assets/running-whale@2x-06738fa29b2f.png": {
+      "offset": 29196668,
+      "size": 21631,
+      "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3"
     },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client.js": {
-      "offset": 61580444,
-      "size": 75586,
-      "sha256": "f6e955b5779741ca85aed8a5ea76a521c9c14937dc77513f076f0a91834f4c2a"
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-brand-official/lib/assets/breach-atlas-43c5305a3d4d.webp": {
+      "offset": 28706294,
+      "size": 189208,
+      "sha256": "6ab7c778b7085b0248525bd5640933eee2891c836ba33129a1bd6bbae80eaf63"
     },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-plan/lib/client.js": {
-      "offset": 34545351,
-      "size": 25901,
-      "sha256": "0b283b605a9313d40a04fc051fcbcc24cdbbfa6f68b6e67ebf5d4376cde1f3b9"
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js": {
+      "offset": 123768750,
+      "size": 1093870,
+      "sha256": "65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b"
     },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-attachment/lib/client.js": {
-      "offset": 28554882,
-      "size": 77572,
-      "sha256": "e7b05941d172c5096a34be7a90a119b52c53dcb6669d4e0a18f6b1177293e254"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-goal/lib/client.js": {
-      "offset": 33511206,
-      "size": 21112,
-      "sha256": "e32166e094a2d14ba24aff5aff39aabc26b86c67b5de5f803b84fab000ab1544"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js": {
-      "offset": 30991217,
-      "size": 704147,
-      "sha256": "2c3c39fddb37df9ee1168c279259aebb7cf484651a7e978ce9baaaf24d142a60"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-model-selection/lib/client.js": {
-      "offset": 34096805,
-      "size": 61983,
-      "sha256": "48ccaabb92a3b40ac88ad42b2e1695057381ee53047da7d7b9bd04045040a96e"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-permission-presets/lib/client.js": {
-      "offset": 34419537,
-      "size": 40899,
-      "sha256": "715f1458576d4ec5de2fd8c83528588fa7eff84bb63e452441f904bf29f1c349"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js": {
-      "offset": 33592507,
-      "size": 44769,
-      "sha256": "72a40f4943f62446a77573290080210ff5e35a04a96fc6620edb91513a6e6a43"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js": {
-      "offset": 30652796,
-      "size": 53397,
-      "sha256": "549a82084b7a36213b79be253f9f673d613a81040aa63fe4183ef38e6c5cd758"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-reference/lib/client.js": {
-      "offset": 35860437,
-      "size": 14768,
-      "sha256": "99bf7db5babf6a7ca517de59f13338afa2e4fac91be84d6f396e9a1f1317fee2"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-skill/lib/client.js": {
-      "offset": 59256455,
-      "size": 19203,
-      "sha256": "e461664e1f46a71e6188e482fdc13723a1efe078bea6f69be7914e8cde11fe8d"
-    },
-    "dsh/node_modules/@deepseek-ai/dsh-client-ui-agent-team/lib/client.js": {
-      "offset": 28381850,
-      "size": 45490,
-      "sha256": "e66d9609b6dd3f98a8b0d7c06b379b5b69885e4d96c8ff4020d909e465af9edb"
+    "dsh/node_modules/@deepseek-ai/dsh-api-job-controller/lib/client.js": {
+      "offset": 20985051,
+      "size": 6099,
+      "sha256": "56512b1b735c845ac39273d3dc4f8109548d06ae6b4c02ada013b9820426f981"
     },
     "dsh/node_modules/@deepseek-ai/dsh-client-ui-agent-preset/lib/client.js": {
       "offset": 28030171,
       "size": 147647,
       "sha256": "67ca64d9107f665e73d3c9c3b81909abf9fc2262b496e716e4c5f699a3e5a8fd"
     },
-    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js": {
-      "offset": 123768750,
-      "size": 1093870,
-      "sha256": "65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b"
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-agent-team/lib/client.js": {
+      "offset": 28381850,
+      "size": 45490,
+      "sha256": "e66d9609b6dd3f98a8b0d7c06b379b5b69885e4d96c8ff4020d909e465af9edb"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-approval/lib/client.js": {
+      "offset": 28480859,
+      "size": 19634,
+      "sha256": "8d6621cf7cf7b9d5ffbb1396e123bbe891026cf31509cd741d0e32a76233a99b"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-attachment/lib/client.js": {
+      "offset": 28554882,
+      "size": 77572,
+      "sha256": "e7b05941d172c5096a34be7a90a119b52c53dcb6669d4e0a18f6b1177293e254"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-brand-official/lib/client.js": {
+      "offset": 28895502,
+      "size": 10728,
+      "sha256": "8236553ea57a086510cb4234c41a8e1b807b0f712c9cbb46bcc5428bb2f0a4c7"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-chat/lib/client.js": {
+      "offset": 29218299,
+      "size": 509178,
+      "sha256": "8f2ed1c092f54fa720424c65fbf18b838d12edc6e73f4fa1e212a1b688934105"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-commands/lib/client.js": {
+      "offset": 30652796,
+      "size": 53397,
+      "sha256": "549a82084b7a36213b79be253f9f673d613a81040aa63fe4183ef38e6c5cd758"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-context-menu/lib/client.js": {
+      "offset": 30816317,
+      "size": 43501,
+      "sha256": "b8219e60e9408982e8dcba2fd4739953fe182bc729c0f3515242baff97940f60"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-conversation/lib/client.js": {
+      "offset": 30991217,
+      "size": 704147,
+      "sha256": "2c3c39fddb37df9ee1168c279259aebb7cf484651a7e978ce9baaaf24d142a60"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-cordis/lib/client.js": {
+      "offset": 32571403,
+      "size": 72339,
+      "sha256": "b5cbb330efe5755010006f263ee57fba85a8380b9978a6d7a3def5bc62fdcd93"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-deliverables/lib/client.js": {
+      "offset": 32880871,
+      "size": 92944,
+      "sha256": "73936b6ee9c51bf8c525a3fc75c7f352988522d1b4c8a312d12cbf0325212318"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-directory-picker-native/lib/client.js": {
+      "offset": 33273814,
+      "size": 1787,
+      "sha256": "e33c056e80f9cbd508b0fd15366b6ac11770acc974a99361ed0a060781bba42e"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-entry-customization/lib/client.js": {
+      "offset": 33300133,
+      "size": 10252,
+      "sha256": "0ddf7318f62d126d00f353900fb4d18f981def819848eb85758f383b52e5f194"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-file-actions/lib/client.js": {
+      "offset": 33342064,
+      "size": 55358,
+      "sha256": "07282fee83c22e8d87112799680afe73f1203ed5910730e89b22d83c4ea2d9d3"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-file-drag/lib/client.js": {
+      "offset": 33432484,
+      "size": 48482,
+      "sha256": "3af3763f4785ad7912a5c90e1747b05bccff1081b9aa79258669dc099e186665"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-goal/lib/client.js": {
+      "offset": 33511206,
+      "size": 21112,
+      "sha256": "e32166e094a2d14ba24aff5aff39aabc26b86c67b5de5f803b84fab000ab1544"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js": {
+      "offset": 33592507,
+      "size": 44769,
+      "sha256": "72a40f4943f62446a77573290080210ff5e35a04a96fc6620edb91513a6e6a43"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-jobs/lib/client.js": {
+      "offset": 33745835,
+      "size": 39153,
+      "sha256": "7aaa256aa34ce182db29ea4966478cc16f1dba98aa21fe322cc448987a9a7bfb"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-message-feedback/lib/client.js": {
+      "offset": 33977229,
+      "size": 28413,
+      "sha256": "17385d3334a259dacc161eb467eab451baf17bb3510254793175641ae9578ffd"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-model-selection/lib/client.js": {
+      "offset": 34096805,
+      "size": 61983,
+      "sha256": "48ccaabb92a3b40ac88ad42b2e1695057381ee53047da7d7b9bd04045040a96e"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-open-in-app/lib/client.js": {
+      "offset": 34274849,
+      "size": 43776,
+      "sha256": "677565992dbb8fae78caa26760e5ee3b9831e58db4ad315b887181931362304d"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-permission-presets/lib/client.js": {
+      "offset": 34419537,
+      "size": 40899,
+      "sha256": "715f1458576d4ec5de2fd8c83528588fa7eff84bb63e452441f904bf29f1c349"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-plan/lib/client.js": {
+      "offset": 34545351,
+      "size": 25901,
+      "sha256": "0b283b605a9313d40a04fc051fcbcc24cdbbfa6f68b6e67ebf5d4376cde1f3b9"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-plugin-manager/lib/client.js": {
+      "offset": 34700853,
+      "size": 357239,
+      "sha256": "d61e67486dcbdcd5a26096f830a6a76844424cea2ac9b4cdd196ba038946339a"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-reference/lib/client.js": {
+      "offset": 35860437,
+      "size": 14768,
+      "sha256": "99bf7db5babf6a7ca517de59f13338afa2e4fac91be84d6f396e9a1f1317fee2"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-schedule/lib/client.js": {
+      "offset": 36114165,
+      "size": 550234,
+      "sha256": "a9efa840a95dfcdd3bbd7539ae79585d0113f956e25f688a5a0eb89077604d5d"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-secret-mask/lib/client.js": {
+      "offset": 37135523,
+      "size": 18326,
+      "sha256": "b627c419231775f6a1b2aae88c7ca2dc7e1379a710ef2dcfd2852a43659307ae"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js": {
+      "offset": 42584360,
+      "size": 89937,
+      "sha256": "fedff90d17d58c0b9deff2f24cbf891e2f133e3da7fbc134fc067fd602dd299a"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-shortcuts/lib/client.js": {
+      "offset": 44094613,
+      "size": 69356,
+      "sha256": "0227adc08d7345a8a4da07fd4baa21779bec35f8d1748df0e60159c400cea9f1"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-sidebar/lib/client.js": {
+      "offset": 59111490,
+      "size": 41887,
+      "sha256": "192051acc3018a89ee3bc1f3817d7f492a89e5a98baa23e86bdd23c3a0fdaa05"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.js": {
+      "offset": 50218390,
+      "size": 217987,
+      "sha256": "4fc58640eae949e90f18429d9134091681fb9dfac3dfd74cdad336030b3fe762"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-sidebar-right/lib/client.js": {
+      "offset": 58053697,
+      "size": 140973,
+      "sha256": "59fb20072c4287307a17238faf25c8a593b02d718897a5542b958c922f0df9a7"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-skill/lib/client.js": {
+      "offset": 59256455,
+      "size": 19203,
+      "sha256": "e461664e1f46a71e6188e482fdc13723a1efe078bea6f69be7914e8cde11fe8d"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-subagent/lib/client.js": {
+      "offset": 59343883,
+      "size": 60295,
+      "sha256": "c8632636f4ed3bcbd22360c7d61221a28088780991c6225f8614685f61da1cbe"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/lib/client.js": {
+      "offset": 59534955,
+      "size": 113336,
+      "sha256": "6bf9c4c2c5b5e9bdd91dd0974c0a7e6d809945938626b4031cd29d28bff188df"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-tool/lib/client.js": {
+      "offset": 60225895,
+      "size": 151357,
+      "sha256": "2db7d45e602844cca2b497bb58e1158961a58188e6db3cfb0a01611085b39bf4"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-trajectory/lib/client.js": {
+      "offset": 60677211,
+      "size": 370526,
+      "sha256": "1ecf2b126f8cd60deec659314a43194dbc51fb622078027f663a1d4fe5895bbf"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-user-questions/lib/client.js": {
+      "offset": 61580444,
+      "size": 75586,
+      "sha256": "f6e955b5779741ca85aed8a5ea76a521c9c14937dc77513f076f0a91834f4c2a"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-workflow-run/lib/client.js": {
+      "offset": 61803830,
+      "size": 28130,
+      "sha256": "b723abd1f54b8d9410ae87ab3cd8a59344e5a8342e1520d7f45002080f12f133"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js": {
+      "offset": 61966266,
+      "size": 205018,
+      "sha256": "9695de66609c6fbe0857da1d1b4b7456a543b962bf1c19ab210ec5ef688cf9c7"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-cordis-client-runner/lib/client.js": {
+      "offset": 63282247,
+      "size": 385720,
+      "sha256": "cb8242bef68b6318e6a5534a760a396133638c802c753328981e87d108171b9d"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-message-quotes/lib/client.js": {
+      "offset": 104612374,
+      "size": 4336,
+      "sha256": "7f2221a6f9a675ac043fe45f73e9696759fd38e830317bce6d566d0a8935e643"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-session-log-export/lib/client.js": {
+      "offset": 111547744,
+      "size": 18568,
+      "sha256": "90b490779c382d93b085ec7633963afbd3665dd9836b007860fd5d726940234c"
     }
   }
 }

@@ -1,3 +1,4 @@
+import { platform } from './react-assets.mjs';
 import { bindClientHooks } from './react-state.mjs';
 import { createSlotRenderer, projectRegions } from './react-slots.mjs';
 import * as React from 'react';
@@ -135,7 +136,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     services: {
       'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
     },
-    components: { useModalLayer: noop, isDarwinDesktop: () => process.platform === 'darwin',
+    components: { useModalLayer: noop, isDarwinDesktop: () => platform === 'darwin',
       Menu: PanelMoreMenu, focusWithoutRing: element => element?.focus(),
     },
   });
