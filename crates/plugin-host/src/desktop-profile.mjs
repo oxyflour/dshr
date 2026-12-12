@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 
 // Only the Rust selection crosses the activation boundary. Never hand the
-// desktop root include, executable expressions or user module URLs to Loader.
+// desktop root include, executable expressions or ungranted URLs to Loader.
 const activeEntries = new Map();
 const profileUsers = new Map();
 let graphTail = Promise.resolve();
@@ -214,15 +214,20 @@ async function unloadEntries(ids) {
 
 // Verify the complete lease before mutating Loader. Never satisfy a missing
 // dependency from another caller's registrations, even on a warm runtime.
-async function verifyBindings(selected, grants, imports, services) {
+async function verifyBindings(selected, grants, imports, services, extensions) {
   const available = new Set(imports);
   const bindings = new Map(grants.map(row => [row.id, row]));
   for (const entry of selected) {
-    const module = await import(locked(entry.name.slice('@deepseek-ai/'.length)));
+    const extension = extensions.some(row => row.id === entry.id && row.name === entry.name);
+    const module = await import(extension ? entry.name : locked(entry.name.slice('@deepseek-ai/'.length)));
     const inject = (module.default ?? module).inject ?? [];
     if (!Array.isArray(inject)) throw Error('Unsupported injection declaration: ' + entry.id);
     for (const key of [...inject, ...(entry.inject ?? [])]) {
       if (!available.has(key)) throw Error('Unbound service for ' + entry.id + ': ' + key);
+    }
+    if (extension) {
+      if (!inject.some(key => services.includes(key))) throw Error('Extension lacks a granted target');
+      continue;
     }
     const key = bindings.get(entry.id).provides;
     if (!key) continue;
@@ -248,6 +253,7 @@ async function validateOwner(owner) {
     const entries = inspectComposition(owner.location).entries;
     await checkRoster(entries, owner.grants, owner.roster);
     const current = selectEntries(entries, owner.grants, owner.roster);
+    current.push(...extensionRows(entries, owner.extensions));
     if (!isDeepStrictEqual(current, owner.selected)) throw Error('Desktop profile changed');
   } catch (error) {
     owner.expired = true;
@@ -256,18 +262,19 @@ async function validateOwner(owner) {
   if (owner.expired) throw Error('Expired profile registration');
 }
 
-async function acquireProfile({ token, grants, services, imports, roster }, signal, provide) {
+async function acquireProfile({ token, grants, services, imports, roster, extensions = [] }, signal, provide) {
   if (profileUsers.has(token)) throw Error('Duplicate profile owner');
   if (!!provide !== !!imports.length) throw Error('Missing Core service channel');
   const location = await profileLocation('desktop');
   const composition = inspectComposition(location);
   await checkRoster(composition.entries, grants, roster);
   const selected = selectEntries(composition.entries, grants, roster);
-  const available = await verifyBindings(selected, grants, imports, services);
+  selected.push(...extensionRows(composition.entries, extensions));
+  const available = await verifyBindings(selected, grants, imports, services, extensions);
   signal.throwIfAborted();
   await (loaderReady ??= prepareLoader(location, composition));
   const ids = [];
-  const owner = { ids, grants, selected, location, services, roster, pending: new Set() };
+  const owner = { ids, grants, selected, extensions, location, services, roster, pending: new Set() };
   let bridge;
   try {
     if (provide) {

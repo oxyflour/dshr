@@ -69,6 +69,12 @@ await serveShared(async (operation, args, { signal, callHost }) => {
     }
     return;
   }
+  if (operation === 'profile/call' || operation === 'profile/config') {
+    return withProfile(args.token, async owner => {
+      const run = operation === 'profile/call' ? callRemote : prepareConfig;
+      return replyInChunks(await run(owner, args), callHost, signal);
+    });
+  }
   if (operation === 'schedule/request') {
     return withProfile(args.token, async owner => {
       if (!owner.bridge || !owner.services.includes('schedule')) throw Error('Schedule subscription unavailable');

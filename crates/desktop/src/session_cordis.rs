@@ -1,26 +1,64 @@
 use std::{io, time::Duration};
 
 use gpui::{Context, Task};
-use reqwest::{Client, header};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use url::Url;
+use super::{Conversation, profile_services::Lease};
 
-use super::{Conversation, session_export::authenticated_host};
+#[cfg(test)]
+use {reqwest::{Client, header}, url::Url, super::session_export::authenticated_host};
 
+enum Runner {
+    Local(std::sync::Arc<Lease>, Option<String>),
+    #[cfg(test)]
+    Upstream(Url),
+}
+
+#[cfg(test)]
 pub(crate) async fn hosted_cordis_inventory(url: &Url, session: &str) -> io::Result<Value> {
-    let (client, cookie) = authenticated_host(url).await?;
-    let result = call_cordis(&client, url, &cookie, "inventory", json!({})).await?;
+    runner_inventory(&Runner::Upstream(url.clone()), session).await
+}
+
+async fn runner_inventory(runner: &Runner, session: &str) -> io::Result<Value> {
+    let result = call_cordis(runner, "inventory", json!({})).await?;
     inventory_for_session(result, session)
 }
 
-async fn call_cordis(
-    client: &Client, url: &Url, cookie: &header::HeaderValue, action: &str, args: Value,
-) -> io::Result<Value> {
-    let method = format!("dynamicCordisRunner/{action}");
-    call_host(client, url, cookie, &method, args).await
+async fn call_cordis(runner: &Runner, action: &'static str, args: Value) -> io::Result<Value> {
+    let (lease, owner) = match runner {
+        Runner::Local(lease, owner) => (lease, owner),
+        #[cfg(test)]
+        Runner::Upstream(url) => {
+            let (client, cookie) = authenticated_host(url).await?;
+            return call_host(&client, url, &cookie, &format!("dynamicCordisRunner/{action}"), args).await;
+        }
+    };
+    // The original remote decorators expose positional service methods.
+    // The session argument is an identity granted by the selected Rust view.
+    let fields: &[&str] = match action {
+        "inventory" => &[],
+        "runHostHalf" => &["agentId","pluginId","packageId","mode","requestId","approveFutureVersions"],
+        "getClientCode" => &["agentId","pluginId","pluginRunId"],
+        "stopFromPanel" | "undefineFromPanel" => &["agentId","pluginId"],
+        "settleUserRun" => &["agentId","pluginId","resolution"],
+        "resolveRequestRun" => &["requestId","resolution"],
+        "invoke" => &["pluginId","pluginRunId","method","args"],
+        _ => return Err(io::ErrorKind::PermissionDenied.into()),
+    };
+    let mut params = Vec::new();
+    for &field in fields {
+        let value = args.get(field).ok_or(io::ErrorKind::InvalidInput)?;
+        params.push(if field == "agentId" {
+            if owner.is_none() || value.as_str() != owner.as_deref() {
+                return Ok(json!({"ok":false,"error":{"code":"session/not-found"}}));
+            }
+            json!({"id":value})
+        } else { value.clone() });
+    }
+    lease.remote.call("dynamicCordisRunner", action, params).await
 }
 
+#[cfg(test)]
 async fn call_host(
     client: &Client, url: &Url, cookie: &header::HeaderValue, method: &str, args: Value,
 ) -> io::Result<Value> {
@@ -40,12 +78,13 @@ async fn call_host(
     Ok(response["result"].take())
 }
 
+#[cfg(test)]
 fn theme_section(described: &Value) -> Option<&Value> {
     if described["ok"] != true { return None; }
     described["value"]["namespaces"].as_array()?.iter().find(|section| section["ns"] == "ui-theme")
 }
 
-async fn hosted_cordis_theme(url: &Url, edits: Vec<Value>) -> io::Result<Value> {
+async fn hosted_cordis_theme(runner: &Runner, edits: Vec<Value>) -> io::Result<Value> {
     let valid = edits.len() <= 7 && edits.iter().all(|edit| {
         let Some([field]) = edit["path"].as_array().map(Vec::as_slice) else { return false; };
         edit["op"] == "set" && edit.get("value").is_some() && matches!(field.as_str(),
@@ -55,6 +94,22 @@ async fn hosted_cordis_theme(url: &Url, edits: Vec<Value>) -> io::Result<Value> 
     if !valid {
         return Ok(cordis_unavailable("Cordis 主题操作仅支持现有 ui-theme 字段。"));
     }
+    match runner {
+        Runner::Local(lease, _) => {
+            let mut changes = json!({});
+            for edit in edits {
+                let key = edit["path"][0].as_str().ok_or(io::ErrorKind::InvalidInput)?;
+                changes[key] = edit["value"].clone();
+            }
+            lease.configure("ui-theme", "@deepseek-ai/dsh-client-ui-theme", changes).await
+        }
+        #[cfg(test)]
+        Runner::Upstream(url) => upstream_theme(url, edits).await,
+    }
+}
+
+#[cfg(test)]
+async fn upstream_theme(url: &Url, edits: Vec<Value>) -> io::Result<Value> {
     let (client, cookie) = authenticated_host(url).await?;
     let described = call_host(&client, url, &cookie, "settings/describe", json!({})).await?;
     if described["ok"] != true { return Ok(described); }
@@ -175,9 +230,8 @@ impl CordisPanelCommand {
     }
 }
 
-async fn hosted_cordis_panel(url: &Url, command: CordisPanelCommand) -> io::Result<Value> {
-    let (client, cookie) = authenticated_host(url).await?;
-    let result = call_cordis(&client, url, &cookie, "inventory", json!({})).await?;
+async fn hosted_cordis_panel(runner: &Runner, command: CordisPanelCommand) -> io::Result<Value> {
+    let result = call_cordis(runner, "inventory", json!({})).await?;
     if matches!(command, CordisPanelCommand::Inventory) || result["ok"] != true {
         return Ok(result);
     }
@@ -185,7 +239,7 @@ async fn hosted_cordis_panel(url: &Url, command: CordisPanelCommand) -> io::Resu
     let Some((action, args)) = command.action(rows) else {
         return Ok(cordis_unavailable("Cordis 插件版本或审批请求已更新，或需要 Client 运行时。"));
     };
-    call_cordis(&client, url, &cookie, action, args).await
+    call_cordis(runner, action, args).await
 }
 
 pub(super) struct CordisClientPort {
@@ -208,9 +262,8 @@ impl CordisClientPort {
     }
 }
 
-async fn hosted_cordis_client(url: &Url, agent_id: &str, command: CordisPanelCommand, port: CordisClientPort) -> io::Result<Value> {
-    let (client, cookie) = authenticated_host(url).await?;
-    let inventory = call_cordis(&client, url, &cookie, "inventory", json!({})).await?;
+async fn hosted_cordis_client(runner: &Runner, agent_id: &str, command: CordisPanelCommand, port: CordisClientPort) -> io::Result<Value> {
+    let inventory = call_cordis(runner, "inventory", json!({})).await?;
     if inventory["ok"] != true { return Ok(inventory); }
     let rows = inventory["value"].as_array().ok_or_else(|| io::Error::other("invalid Cordis inventory response"))?;
     let Some(CordisClientPlan { plugin_id, package_id, mode, approval }) = command.client_plan(agent_id, rows) else {
@@ -218,7 +271,7 @@ async fn hosted_cordis_client(url: &Url, agent_id: &str, command: CordisPanelCom
     };
     if port.replies.is_closed() { return Ok(cordis_unavailable("Cordis Client 所属会话已切换。")); }
 
-    let started = call_cordis(&client, url, &cookie, "runHostHalf", json!({
+    let started = call_cordis(runner, "runHostHalf", json!({
         "agentId":agent_id, "pluginId":plugin_id, "packageId":package_id,
         "mode":mode, "requestId":approval.map(|(id, _)| id),
         "approveFutureVersions":approval.is_some_and(|(_, future)| future),
@@ -226,7 +279,7 @@ async fn hosted_cordis_client(url: &Url, agent_id: &str, command: CordisPanelCom
     if started["ok"] != true { return Ok(started); }
     if started["value"]["ok"] != true {
         if let Some((request_id, _)) = approval {
-            call_cordis(&client, url, &cookie, "resolveRequestRun", json!({
+            call_cordis(runner, "resolveRequestRun", json!({
                 "requestId":request_id,"resolution":{
                     "ok":false,"reason":"host-half-failed","message":started["value"]["message"],
                 },
@@ -236,7 +289,7 @@ async fn hosted_cordis_client(url: &Url, agent_id: &str, command: CordisPanelCom
     }
     let run_id = started["value"]["pluginRunId"].as_str().ok_or_else(|| io::Error::other("missing Cordis run ID"))?;
     let client_result = tokio::time::timeout(Duration::from_secs(12), async {
-        let source = call_cordis(&client, url, &cookie, "getClientCode", json!({
+        let source = call_cordis(runner, "getClientCode", json!({
             "agentId":agent_id, "pluginId":plugin_id, "pluginRunId":run_id,
         })).await?;
         let mut half = source["value"].clone();
@@ -246,8 +299,8 @@ async fn hosted_cordis_client(url: &Url, agent_id: &str, command: CordisPanelCom
             return Err(io::Error::other("Cordis Client 源码与已启动的版本不一致。"));
         }
         half["agentId"] = agent_id.into();
-        let theme_settings = call_host(&client, url, &cookie, "settings/describe", json!({})).await
-            .ok().and_then(|settings| theme_section(&settings).and_then(|section| section.get("value")).cloned());
+        let theme_settings = hosted_cordis_theme(runner, vec![]).await.ok()
+            .filter(|result| result["ok"] == true).map(|result| result["value"].clone());
         port.load(half, theme_settings).await
     }).await;
     let mut resolution = match client_result {
@@ -272,7 +325,7 @@ async fn hosted_cordis_client(url: &Url, agent_id: &str, command: CordisPanelCom
         resolution["startedHere"] = started_here.into();
     }
     if let Some((request_id, _)) = approval {
-        let settled = call_cordis(&client, url, &cookie, "resolveRequestRun", json!({
+        let settled = call_cordis(runner, "resolveRequestRun", json!({
             "requestId":request_id, "resolution":resolution,
         })).await;
         if resolution["ok"] != true || !settled.as_ref().is_ok_and(|result| result["ok"] == true && result["value"]["accepted"] == true) {
@@ -283,7 +336,7 @@ async fn hosted_cordis_client(url: &Url, agent_id: &str, command: CordisPanelCom
         }
         return settled;
     }
-    let settled = call_cordis(&client, url, &cookie, "settleUserRun", json!({
+    let settled = call_cordis(runner, "settleUserRun", json!({
         "agentId":agent_id,"pluginId":plugin_id,"resolution":resolution,
     })).await;
     if !settled.as_ref().is_ok_and(|result| result["ok"] == true && result["value"]["ok"] == true) {
@@ -301,9 +354,8 @@ pub(super) struct CordisInvoke {
     args: Value,
 }
 
-async fn hosted_cordis_invoke(url: &Url, session: &str, invoke: CordisInvoke) -> io::Result<Value> {
-    let (client, cookie) = authenticated_host(url).await?;
-    let inventory = call_cordis(&client, url, &cookie, "inventory", json!({})).await?;
+async fn hosted_cordis_invoke(runner: &Runner, session: &str, invoke: CordisInvoke) -> io::Result<Value> {
+    let inventory = call_cordis(runner, "inventory", json!({})).await?;
     if inventory["ok"] != true { return Ok(inventory); }
     let CordisInvoke { plugin_id, plugin_run_id, method, args } = invoke;
     let is_active = inventory["value"].as_array().is_some_and(|rows| rows.iter().any(|row| {
@@ -311,7 +363,7 @@ async fn hosted_cordis_invoke(url: &Url, session: &str, invoke: CordisInvoke) ->
             && row["activeRun"]["pluginRunId"] == plugin_run_id
     }));
     if !is_active { return Ok(cordis_unavailable("Cordis 插件运行已停止或不属于当前会话。")); }
-    call_cordis(&client, url, &cookie, "invoke", json!({
+    call_cordis(runner, "invoke", json!({
         "pluginId":plugin_id,"pluginRunId":plugin_run_id,"method":method,"args":args,
     })).await
 }
@@ -383,6 +435,18 @@ fn panel_actions_require_the_matching_owner_package_and_pending_request() -> io:
 #[test]
 #[ignore = "uses the locked official Desktop shared Host and needs loopback access"]
 fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Result<()> {
+    exercise_runner(true)
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires locked Desktop plugin packages"]
+fn installed_local_runner_without_desktop_host() -> io::Result<()> {
+    exercise_runner(false)
+}
+
+#[cfg(test)]
+fn exercise_runner(upstream: bool) -> io::Result<()> {
     use std::fs;
 
     use dshr_agent_core::InteractiveSessions;
@@ -394,7 +458,7 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
     };
     use super::react_host::ReactClient;
 
-    async fn load_fixture(url: &Url, session: &str, command: CordisPanelCommand)
+    async fn load_fixture(url: &Runner, session: &str, command: CordisPanelCommand)
         -> io::Result<(Value, async_channel::Sender<Value>, async_channel::Receiver<io::Result<Value>>)>
     {
         let (worker, frames) = ReactClient::Tools.open::<Value>()?;
@@ -409,7 +473,7 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
                     Some("error") => return Err(io::Error::other(frame.to_string())),
                     Some("cordisInventoryRequest") => {
                         let request = frame["request"].as_u64().expect("Cordis inventory request ID");
-                        let result = hosted_cordis_inventory(url, session).await?;
+                        let result = runner_inventory(url, session).await?;
                         transport.try_send(super::react_host::request_reply(1, request, result)).map_err(io::Error::other)?;
                     }
                     Some("cordisClientLoaded") if frame["request"] == 7 => {
@@ -434,7 +498,7 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
 
     async fn next_projection_card(
         store: &InteractiveSessions, workspace: &std::path::Path,
-        url: &Url, worker: &async_channel::Sender<Value>, frames: &async_channel::Receiver<io::Result<Value>>,
+        url: &Runner, worker: &async_channel::Sender<Value>, frames: &async_channel::Receiver<io::Result<Value>>,
         label: &str,
     ) -> io::Result<()> {
         let mut visible = Vec::new();
@@ -454,7 +518,7 @@ fn installed_cordis_panel_mutates_only_the_requested_host_definition() -> io::Re
                         if visible.iter().any(|text| text == label) { return Ok(()); }
                         continue;
                     }
-                    Some("cordisInventoryRequest") => hosted_cordis_inventory(url, "selected").await?,
+                    Some("cordisInventoryRequest") => runner_inventory(url, "selected").await?,
                     Some("cordisProjections") => {
                         saw_request = true;
                         store.client_projections(workspace, "selected",
@@ -546,9 +610,9 @@ export async function apply(ctx) {
     fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
         {"insert":[{"id":"cordis-fixture", "name":fixture.as_str()}]},
     ]))?)?;
-    let (sidebar, _, _) = SidebarHost::start(home, None)?;
+    let sidebar = if upstream { Some(SidebarHost::start(home, None)?.0) } else { None };
     let attach = |id: Option<&str>| -> io::Result<_> {
-        let (host, updates) = Host::attach(sidebar.shared.clone(), home.to_owned(), id.map(|id| ActiveSession {
+        let (host, updates) = Host::attach(sidebar.as_ref().unwrap().shared.clone(), home.to_owned(), id.map(|id| ActiveSession {
             store: store.clone(), workspace: workspace.clone(), id: id.into(),
         }), ChildTurns::default())?;
         match updates.recv_blocking().map_err(io::Error::other)? {
@@ -557,11 +621,16 @@ export async function apply(ctx) {
             _ => Err(io::Error::other("shared Host did not become ready")),
         }
     };
-    let (host, url, _scratch) = attach(None)?;
+    let initial_host = upstream.then(|| attach(None)).transpose()?;
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     runtime.block_on(async {
         use crate::ui_preferences::{Appearance, UiPreferences};
 
+        let services = super::profile_services::Services::default();
+        let url = match &initial_host {
+            Some((_, address, _)) => Runner::Upstream(address.clone()),
+            None => Runner::Local(services.acquire(home).await?, None),
+        };
         let edit = |field: &str, value: Value| json!({"op":"set","path":[field],"value":value});
         let baseline = hosted_cordis_theme(&url, vec![]).await?;
         assert_eq!(baseline["value"]["preference"], "system");
@@ -604,12 +673,18 @@ export async function apply(ctx) {
         assert_eq!(stale["ok"], false, "foreign owner must fail: {stale}");
         let unbound = hosted_cordis_panel(&url, run(0, CordisRunMode::Run)).await?;
         assert_eq!(unbound["error"]["code"], "session/not-found", "unbound Host action: {unbound}");
-        let (_selected_host, selected_url, _scratch) = attach(Some("selected"))?;
-        assert_eq!(url, selected_url, "binding the Rust session should reuse the desktop Host");
+        let selected = upstream.then(|| attach(Some("selected"))).transpose()?;
+        let url = match &selected {
+            Some((_, address, _)) => {
+                assert_eq!(address, &initial_host.as_ref().unwrap().1);
+                Runner::Upstream(address.clone())
+            }
+            None => Runner::Local(services.acquire(home).await?, Some("selected".into())),
+        };
         for (index, mode) in [(0, CordisRunMode::Run), (1, CordisRunMode::Update)] {
             let result = hosted_cordis_panel(&url, run(index, mode)).await?;
             assert_eq!(result["value"]["ok"], true, "original Host activation: {result}");
-            let listed = hosted_cordis_inventory(&url, "selected").await?;
+            let listed = runner_inventory(&url, "selected").await?;
             assert_eq!(listed["value"][0]["currentPackageId"], packages[index]["packageId"]);
             assert_eq!(listed["value"][0]["activeRun"]["pluginRunId"], result["value"]["pluginRunId"]);
         }
@@ -620,7 +695,7 @@ export async function apply(ctx) {
             package_id: client_package.into(), mode: CordisRunMode::Update,
         }).await?;
         assert_eq!(started["value"]["ok"], true, "original Client settlement: {started}");
-        let activated = hosted_cordis_inventory(&url, "selected").await?;
+        let activated = runner_inventory(&url, "selected").await?;
         assert_eq!(activated["value"][0]["currentPackageId"], client_package);
         assert_eq!(activated["value"][0]["latestRun"]["client"]["status"], "running");
         let run_id = activated["value"][0]["activeRun"]["pluginRunId"].as_str().expect("Client run ID");
@@ -641,13 +716,13 @@ export async function apply(ctx) {
         assert_eq!(hosted_cordis_invoke(&url, "neighbor", call(run_id)).await?["ok"], false);
         assert_eq!(hosted_cordis_invoke(&url, "selected", call("stale")).await?["ok"], false);
 
-        let (_neighbor_host, neighbor_url, _scratch) = attach(Some("neighbor"))?;
-        assert_eq!(url, neighbor_url, "session changes reuse the same Host");
+        let neighbor_host = upstream.then(|| attach(Some("neighbor"))).transpose()?;
+        if let Some((_, address, _)) = &neighbor_host { assert_eq!(address, &initial_host.as_ref().unwrap().1); }
         let stopped = hosted_cordis_panel(&url, CordisPanelCommand::Stop {
             agent_id: "selected".into(), plugin_id: plugin_id.clone(),
         }).await?;
         assert_eq!(stopped["value"]["ok"], true, "original Host stop: {stopped}");
-        let listed = hosted_cordis_inventory(&url, "selected").await?;
+        let listed = runner_inventory(&url, "selected").await?;
         assert!(listed["value"][0]["activeRun"].is_null());
         assert_eq!(listed["value"][0]["packages"].as_array(), Some(packages));
         let removed = hosted_cordis_panel(&url, CordisPanelCommand::Remove {
@@ -664,6 +739,10 @@ export async function apply(ctx) {
         assert!(final_inventory["value"][0]["activeRun"].is_null());
         assert_eq!(hosted_cordis_panel(&url, decline()).await?["ok"], false);
         let request_id = review["latestRun"]["approvalRequestId"].as_str().expect("pending approval ID");
+        let url = match &neighbor_host {
+            Some((_, address, _)) => Runner::Upstream(address.clone()),
+            None => Runner::Local(services.acquire(home).await?, Some("neighbor".into())),
+        };
         let (approved, _, _) = load_fixture(&url, "neighbor", CordisPanelCommand::Approve {
             request_id: request_id.into(), approve_future_versions: true,
         }).await?;
@@ -682,11 +761,23 @@ export async function apply(ctx) {
             .find(|row| row["pluginId"] == review["pluginId"]).expect("updated row");
         assert_eq!(updated["currentPackageId"], review["packages"][1]["packageId"]);
         assert_eq!(updated["latestRun"]["client"]["status"], "running");
+        if let Runner::Local(lease, _) = &url {
+            assert!(lease.remote.call("dynamicCordisRunner", "define", vec![]).await.is_err());
+            assert!(lease.remote.call("agents", "inventory", vec![]).await.is_err());
+            let file = fixture.to_file_path().unwrap();
+            let source = fs::read(&file)?;
+            fs::write(&file, "export function apply() {}")?;
+            assert!(runner_inventory(&url, "neighbor").await.is_err());
+            fs::write(&file, source)?;
+            assert!(runner_inventory(&url, "neighbor").await.is_err());
+        }
         Ok::<_, io::Error>(())
     })?;
-    drop(host);
-    sidebar.stop();
-    let _ = sidebar.finished.recv_blocking();
+    drop(initial_host);
+    if let Some(sidebar) = sidebar {
+        sidebar.stop();
+        let _ = sidebar.finished.recv_blocking();
+    }
     Ok(())
 }
 
@@ -694,13 +785,23 @@ impl Conversation {
     pub(super) fn request_cordis_theme(&mut self, edits: Vec<Value>, cx: &mut Context<Self>)
         -> Option<Task<Option<Value>>>
     {
-        self.request_cordis(cx, false, |url| async move { hosted_cordis_theme(&url, edits).await })
+        let home = self.data_home.as_ref().ok()?.clone();
+        let changed = !edits.is_empty();
+        let work = self.request_cordis(cx, |runner| async move { hosted_cordis_theme(&runner, edits).await })?;
+        Some(cx.spawn(async move |view, cx| {
+            let result = work.await?;
+            if changed && result["ok"] == true {
+                let settings = cx.background_executor().spawn(async move {
+                    crate::ui_preferences::UiPreferences::load(&home)
+                }).await.ok()?;
+                view.update(cx, |this, cx| this.apply_ui_preferences(settings, cx)).ok()?;
+            }
+            Some(result)
+        }))
     }
 
-    fn cordis_inventory_known_empty(&self) -> bool {
-        // A profile extension can register packages on activation, before
-        // the first run. Only the stock runner starts with an empty registry.
-        self.desktop_host.is_none() && self.data_home.as_ref().is_ok_and(|home| {
+    fn empty_runner(&self) -> bool {
+        self.profile_services.unopened() && self.data_home.as_ref().is_ok_and(|home| {
             dshr_plugin_host::profile::ProfilePlan::desktop_builtins(
                 &home.join("official-desktop"), Vec::new(),
             ).is_ok_and(|plan| plan.entries.iter().all(|entry| entry["disabled"] == true))
@@ -710,24 +811,21 @@ impl Conversation {
     pub(super) fn request_cordis_inventory(&mut self, session: String, cx: &mut Context<Self>)
         -> Option<Task<Option<Value>>>
     {
-        // The locked runner owns an in-memory registry. Reading it must not
-        // instantiate a runner (or a session) just to discover no active runs.
-        if self.cordis_inventory_known_empty() {
-            return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
-        }
-        self.request_cordis(cx, false, |url| async move { hosted_cordis_inventory(&url, &session).await })
+        if self.empty_runner() { return Some(Task::ready(Some(json!({"ok":true,"value":[]})))); }
+        self.request_cordis(cx, |runner| async move { runner_inventory(&runner, &session).await })
     }
 
     pub(super) fn request_cordis_invoke(&mut self, session: String, invoke: CordisInvoke, cx: &mut Context<Self>)
         -> Option<Task<Option<Value>>>
     {
-        self.request_cordis(cx, false, |url| async move { hosted_cordis_invoke(&url, &session, invoke).await })
+        if self.selected_scope()?.1 != session { return None; }
+        self.request_cordis(cx, |runner| async move { hosted_cordis_invoke(&runner, &session, invoke).await })
     }
 
     pub(super) fn request_cordis_panel(&mut self, command: CordisPanelCommand, cx: &mut Context<Self>)
         -> Option<Task<Option<Value>>>
     {
-        if matches!(command, CordisPanelCommand::Inventory) && self.cordis_inventory_known_empty() {
+        if matches!(command, CordisPanelCommand::Inventory) && self.empty_runner() {
             return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
         }
         if matches!(command, CordisPanelCommand::RunClient { .. } | CordisPanelCommand::Approve { .. }
@@ -736,52 +834,28 @@ impl Conversation {
             let (_, owner) = self.selected_scope()?;
             if command.owner().is_some_and(|agent_id| agent_id != owner) { return None; }
             let port = self.cordis_client_port(&owner)?;
-            let (mut ready, cancel) = self.selected_session_host(cx)?;
-            return Some(cx.background_executor().spawn(async move {
-                let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-                runtime.block_on(async move {
-                    let url = tokio::select! {
-                        () = cancel.cancelled() => return None,
-                        ready = tokio::time::timeout(Duration::from_secs(20), ready.wait_for(Option::is_some)) => {
-                            ready.ok()?.ok()?.as_ref()?.url.clone()
-                        }
-                    };
-                    // Once the Host has admitted the run, report the outcome
-                    // even if a session switch drops the transcript receipt.
-                    hosted_cordis_client(&url, &owner, command, port).await.ok()
-                })
-            }));
+            return self.request_cordis(cx, |runner| async move {
+                hosted_cordis_client(&runner, &owner, command, port).await
+            });
         }
-        // The official lifecycle endpoints resolve a live Agent. Bind the
-        // current Rust session through the existing shared Host connection.
-        let bind_selected_session = command.owner().is_some_and(|owner| {
-            self.selected_scope().is_some_and(|(_, selected)| selected == owner)
-        });
-        self.request_cordis(cx, bind_selected_session, |url| async move { hosted_cordis_panel(&url, command).await })
+        self.request_cordis(cx, |runner| async move { hosted_cordis_panel(&runner, command).await })
     }
 
-    fn request_cordis<F, Fut>(&mut self, cx: &mut Context<Self>, bind_selected_session: bool, run: F)
-        -> Option<Task<Option<Value>>>
+    fn request_cordis<F, Fut>(&self, cx: &mut Context<Self>, run: F) -> Option<Task<Option<Value>>>
     where
-        F: FnOnce(Url) -> Fut + Send + 'static,
+        F: FnOnce(Runner) -> Fut + Send + 'static,
         Fut: Future<Output = io::Result<Value>>,
     {
-        let (mut ready, cancel) = if bind_selected_session {
-            self.selected_session_host(cx)?
-        } else {
-            self.desktop_host_connection(cx)?
-        };
+        let services = self.profile_services.clone();
+        let owner = self.selected_scope().map(|(_, id)| id);
+        let home = self.data_home.as_ref().ok()?.clone();
         Some(cx.background_executor().spawn(async move {
             let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-            runtime.block_on(async move {
-                tokio::select! {
-                    () = cancel.cancelled() => None,
-                    result = tokio::time::timeout(Duration::from_secs(20), async {
-                        let url = ready.wait_for(Option::is_some).await.ok()?.as_ref()?.url.clone();
-                        run(url).await.ok()
-                    }) => result.ok().flatten(),
-                }
-            })
+            let result = runtime.block_on(async move {
+                let lease = services.acquire(&home).await?;
+                run(Runner::Local(lease, owner)).await
+            });
+            Some(result.unwrap_or_else(|error| cordis_unavailable(&error.to_string())))
         }))
     }
 }

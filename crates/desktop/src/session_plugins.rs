@@ -1,10 +1,8 @@
 use std::sync::Arc;
 
-use dshr_agent_core::Cancellation;
 use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button};
 use tempfile::TempDir;
-use tokio::sync::watch;
 use url::Url;
 
 use crate::compatibility_host::{ActiveSession, Host, HostEvent, PluginsPage};
@@ -19,7 +17,7 @@ pub(super) struct SessionPlugins {
     scope: String,
     session_scope: Option<TurnScope>,
     host: Host,
-    ready: watch::Sender<Option<ReadyPluginHost>>,
+    files: Option<Arc<TempDir>>,
 }
 
 #[derive(Clone)]
@@ -350,17 +348,6 @@ impl Conversation {
         )
     }
 
-    pub(super) fn selected_session_host(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> Option<(watch::Receiver<Option<ReadyPluginHost>>, Cancellation)> {
-        if !self.ensure_session_host(cx) {
-            return None;
-        }
-        let plugins = self.current_session_plugins()?;
-        Some((plugins.ready.subscribe(), plugins.host.cancellation()))
-    }
-
     pub(super) fn turn_tool_source(&self, cx: &mut Context<Self>) -> crate::stock_turn::ToolSource {
         let (send, requests) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
@@ -525,13 +512,6 @@ impl Conversation {
         true
     }
 
-    pub(super) fn desktop_host_connection(&mut self, cx: &mut Context<Self>)
-        -> Option<(watch::Receiver<Option<ReadyPluginHost>>, Cancellation)>
-    {
-        if !self.ensure_desktop_host(cx) { return None; }
-        Some((self.desktop_host_ready.subscribe(), self.desktop_host.as_ref()?.cancellation()))
-    }
-
     fn ensure_session_host(&mut self, cx: &mut Context<Self>) -> bool {
         if self
             .current_session_plugins()
@@ -562,7 +542,7 @@ impl Conversation {
                     scope: dshr_agent_core::new_id()?,
                     session_scope: Some((workspace, id)),
                     host,
-                    ready: watch::channel(None).0,
+                    files: None,
                 },
                 updates,
             ))
@@ -838,11 +818,7 @@ impl Conversation {
         }
         let plugins = self.plugins.as_mut().expect("active plugin scope");
         match event {
-            HostEvent::Ready { url, files } => {
-                plugins
-                    .ready
-                    .send_replace(Some(ReadyPluginHost { url, _files: files }));
-            }
+            HostEvent::Ready { files, .. } => plugins.files = Some(files),
             HostEvent::Permission(permission) => {
                 self.permission = Some(permission);
                 self.inherits_default_permission = false;

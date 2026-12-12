@@ -273,3 +273,49 @@ impl Drop for DesktopProfile {
         }
     }
 }
+
+/// Direct calls on a Core-selected service lease. Never exposes a transport
+/// or a method name supplied by the guest.
+pub struct DesktopRemote(DesktopProfile);
+
+impl DesktopRemote {
+    pub async fn open(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+        services: &[&'static str],
+        extensions: Vec<Value>,
+    ) -> io::Result<Self> {
+        let mut profile = DesktopProfile::reserve(owner, executable, home, services).await?;
+        if profile.plan["imports"] != json!([]) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        profile.plan["extensions"] = Value::Array(extensions);
+        profile.host.request("profile/acquire", profile.plan.clone()).await?;
+        Ok(Self(profile))
+    }
+
+    pub async fn call(
+        &self,
+        service: &'static str,
+        method: &'static str,
+        params: Vec<Value>,
+    ) -> io::Result<Value> {
+        self.0.request("profile/call", json!({ "service":service, "method":method,
+            "params":params }), Duration::from_secs(15)).await
+    }
+
+    pub async fn prepare_config(
+        &self,
+        id: &'static str,
+        name: &'static str,
+        source: &str,
+        changes: &Value,
+    ) -> io::Result<Value> {
+        if !name.starts_with("@deepseek-ai/dsh-") || !changes.is_object() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        self.0.request("profile/config", json!({ "id":id, "name":name,
+            "source":source, "changes":changes }), Duration::from_secs(15)).await
+    }
+}

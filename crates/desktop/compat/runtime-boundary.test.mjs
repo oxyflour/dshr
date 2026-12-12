@@ -229,3 +229,15 @@ test('embedded projection reads have no Host connection or network capability', 
     assert.doesNotMatch(source, /projection_?connection/i, file);
   }
 });
+
+test('dynamic desktop clients cannot attach a second session or start the legacy supervisor', async () => {
+  const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+  const entry = (await read('../src/session_cordis.rs')).split('impl Conversation {').at(-1);
+  assert.match(entry, /services\.acquire/);
+  for (const code of [entry, await read('../src/profile_services.rs'), await read('../src/session_plugins.rs')]) {
+    assert.doesNotMatch(code, /selected_session_host|desktop_host_connection/);
+  }
+  for (const code of [entry, await read('../src/profile_services.rs'), await read('../../plugin-host/src/desktop-remote.mjs')]) {
+    assert.doesNotMatch(code, /authenticated_host|ensure_(desktop|session)_host|SidebarHost|Host::attach|\.spawn\(\)|new Context/);
+  }
+});

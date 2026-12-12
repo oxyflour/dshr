@@ -183,6 +183,8 @@ mod session_command_support;
 mod session_file_diff;
 #[path = "session_goals.rs"]
 mod session_goals;
+#[path = "profile_services.rs"]
+mod profile_services;
 #[path = "session_cordis.rs"]
 mod session_cordis;
 #[cfg(test)]
@@ -732,6 +734,7 @@ pub struct Conversation {
     react_workspace: react_workspace::ReactWorkspace,
     plugins: Option<SessionPlugins>,
     scheduler: Option<crate::schedule_worker::Scheduler>,
+    profile_services: profile_services::Services,
     desktop_host: Option<crate::compatibility_host::Host>,
     desktop_host_ready: tokio::sync::watch::Sender<Option<session_plugins::ReadyPluginHost>>,
     schedule_revision: u64,
@@ -936,6 +939,7 @@ impl Conversation {
             embedded_plugin_page: None,
             settings_focus: cx.focus_handle(),
             scheduler: None,
+            profile_services: Default::default(),
             desktop_host: None,
             desktop_host_ready: tokio::sync::watch::channel(None).0,
             schedule_revision: 0,

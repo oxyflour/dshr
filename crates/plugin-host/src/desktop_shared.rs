@@ -31,6 +31,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("desktop-schedule.mjs"),
     "\n",
+    include_str!("desktop-remote.mjs"),
+    "\n",
     include_str!("desktop-profile.mjs"),
     "\n",
     include_str!("desktop-turn.mjs"),
