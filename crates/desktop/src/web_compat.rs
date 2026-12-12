@@ -5,7 +5,7 @@ use url::Url;
 
 #[path = "sidebar_webview.rs"]
 pub(super) mod sidebar;
-pub(super) use sidebar::{SidebarChrome, SidebarTab, SidebarWebView};
+pub(super) use sidebar::{SidebarChrome, SidebarWebView};
 
 pub(super) fn host_url(raw: &str) -> Option<Url> {
     let url = Url::parse(raw).ok()?;

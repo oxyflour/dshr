@@ -289,11 +289,7 @@ fn prepare(home: &Path, data_home: &Path) -> io::Result<()> {
     )?;
     fs::write(
         bridge.join("client.js"),
-        concat!(
-            include_str!("../compat/client.js"),
-            include_str!("../compat/sidebar-client.js"),
-            include_str!("../compat/sidebar-preview.js"),
-        ),
+        include_str!("../compat/sidebar-client.js"),
     )?;
     fs::write(
         bridge.join("package.json"),

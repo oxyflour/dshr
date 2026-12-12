@@ -740,7 +740,7 @@ pub struct Conversation {
     schedule_revision: u64,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
     child_panel: Option<child_panel::ChildPanel>,
-    embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
+    embedded_sidebar_open: bool,
     embedded_sidebar_fullscreen: bool,
     embedded_plugin_page: Option<PluginsPage>,
     schedule_task: Option<(TurnScope, String)>,
@@ -927,7 +927,7 @@ impl Conversation {
             plugins: None,
             embedded_sidebar,
             child_panel: None,
-            embedded_sidebar_tab: None,
+            embedded_sidebar_open: false,
             embedded_sidebar_fullscreen: false,
             embedded_plugin_page: None,
             schedule_task: None,
@@ -1054,7 +1054,7 @@ impl Conversation {
                 self.embedded_sidebar
                     .update(cx, |view, _| view.detach_session());
                 self.child_panel = None;
-                self.embedded_sidebar_tab = None;
+                self.embedded_sidebar_open = false;
                 self.embedded_sidebar_fullscreen = false;
                 self.embedded_plugin_page = None;
                 self.release_idle_sidebar(cx);

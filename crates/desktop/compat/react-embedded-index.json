@@ -651,6 +651,11 @@
       "size": 1093870,
       "sha256": "65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b"
     },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.excel.js": {
+      "offset": 44474839,
+      "size": 5606947,
+      "sha256": "745de72e0ce0881b9b10f81a4601b0a3abedc69d9cd69650939ae4c2eb9dc0b6"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-api-job-controller/lib/client.js": {
       "offset": 20985051,
       "size": 6099,

@@ -308,13 +308,16 @@ test('D-07 file and review cards cannot acquire a session host', async () => {
   const routes = await readFile(new URL('session_plugins.rs', src), 'utf8');
   const dock = await readFile(new URL('react_review.rs', src), 'utf8');
   assert.doesNotMatch(routes + cards, /SidebarItem::Review/);
-  assert.match(routes, /if !file\.uses_browser_preview\(\) \{\s*self\.open_docked_file\(scope, &file, cx\);\s*return;/);
+  const route = routes.slice(routes.indexOf('fn open_workspace_sidebar'), routes.indexOf('fn can_open_session_plugins'));
+  assert.match(route, /self\.open_docked_file\(scope, &file, cx\)/);
+  assert.doesNotMatch(route + cards, /open_embedded_sidebar|ensure_session_host|SidebarRequest|uses_browser_preview/);
   const child = await readFile(new URL('child_panel.rs', src), 'utf8');
   assert.match(child, /store\s*\.subagent_history\(/);
   assert.doesNotMatch(child, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar|Host::attach/);
   assert.doesNotMatch(await readFile(new URL('file_preview.rs', src), 'utf8'), /childSessionId|SidebarItem/);
   assert.doesNotMatch(dock, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar/);
-  assert.match(dock, /if file\.uses_browser_preview\(\) \{\s*this\.open_workspace_sidebar/);
+  assert.match(dock, /this\.open_selected_preview\(scope, this\.react_tool_cards\.serial, address, None, true, cx\)/);
+  assert.doesNotMatch(await readFile(new URL('sidebar_webview.rs', src), 'utf8'), /SidebarRequest|SidebarTab|\.resources/);
   assert.match(cards, /self\.show_review\(card, seq, turn, index, cx\)/);
   assert.match(await readFile(new URL('react_input_services.rs', src), 'utf8'), /input_catalog::skills\(/);
   for (const name of ['request_presented_file', 'run_file_request']) {
@@ -603,7 +606,8 @@ test('D-07 plugin navigation cannot start or borrow the residual CEF host', asyn
   assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /PluginsPage::Settings|settings-ready|settings-closed/);
   assert.doesNotMatch(menu, /self\.desktop_host\b|\.open_page\(/);
   assert.doesNotMatch(await read('../src/sidebar_webview.rs'), /fn open_page\(|PluginsPage::Manager/);
-  assert.doesNotMatch(await read('sidebar-client.js'), /pluginNavigation|data-dshr-plugin-manager/);
+  assert.doesNotMatch(await read('sidebar-client.js'), /pluginNavigation|data-dshr-plugin-manager|mountSharedClientRoutes/);
+  assert.doesNotMatch(await read('../src/sidebar_host.rs'), /compat\/(?:client|sidebar-preview)\.js/);
 });
 
 test('D-07 settings schema inspection cannot start services or write a live profile', async () => {

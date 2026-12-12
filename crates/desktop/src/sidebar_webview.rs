@@ -13,26 +13,10 @@ use url::Url;
 use crate::{
     compat_question_drafts::CompatQuestionDrafts,
     compatibility_host::PluginsPage,
-    file_preview::SidebarRequest,
     sidebar_browser::{SidebarBrowser, physical_bounds},
     sidebar_host::{SidebarHost, SidebarHostEvent, SidebarSelection},
     ui_preferences::UiPreferences,
 };
-
-#[derive(Clone, Copy)]
-pub(crate) enum SidebarTab {
-    Current,
-    Files,
-}
-
-impl SidebarTab {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Current => "current",
-            Self::Files => "files",
-        }
-    }
-}
 
 #[derive(Clone, Copy)]
 pub(crate) enum SidebarChrome {
@@ -58,7 +42,6 @@ struct DraftUpdate {
 struct PendingSelection {
     request_id: String,
     session_id: String,
-    tab: SidebarTab,
     activated: bool,
     page: Option<PluginsPage>,
 }
@@ -81,7 +64,6 @@ pub(crate) struct SidebarWebView {
     page: Option<PluginsPage>,
     closing: bool,
     selection: Option<PendingSelection>,
-    resources: Vec<SidebarRequest>,
     error: Option<String>,
 }
 
@@ -134,7 +116,6 @@ impl SidebarWebView {
     pub(crate) fn open(
         &mut self,
         session: SidebarSelection,
-        tab: SidebarTab,
         page: Option<PluginsPage>,
         cx: &mut Context<Self>,
     ) {
@@ -144,13 +125,6 @@ impl SidebarWebView {
         self.visible = true;
         self.page = page;
         self.error = None;
-        if self
-            .selection
-            .as_ref()
-            .is_none_or(|current| current.session_id != session.id)
-        {
-            self.resources.clear();
-        }
         let result = (|| -> std::io::Result<()> {
             let request_id = dshr_agent_core::new_id()?;
             let session_id = session.id.clone();
@@ -161,7 +135,6 @@ impl SidebarWebView {
             self.selection = Some(PendingSelection {
                 request_id,
                 session_id,
-                tab,
                 activated: false,
                 page,
             });
@@ -208,12 +181,6 @@ impl SidebarWebView {
         cx.notify();
     }
 
-    pub(crate) fn queue(&mut self, request: SidebarRequest, cx: &mut Context<Self>) {
-        self.resources.push(request);
-        self.flush();
-        cx.notify();
-    }
-
     pub(crate) fn hide(&mut self, _restore_focus: bool) {
         self.visible = false;
         self.hide_browser();
@@ -253,7 +220,6 @@ impl SidebarWebView {
     pub(crate) fn detach_session(&mut self) {
         self.hide(false);
         self.selection = None;
-        self.resources.clear();
     }
 
     fn flush(&mut self) {
@@ -271,7 +237,6 @@ impl SidebarWebView {
             else {
                 return;
             };
-            let items = std::mem::take(&mut self.resources);
             if self.initialized_drafts.as_ref() != Some(&selected.session_id)
                 && let (Some(home), Some(url)) = (&self.data_home, &self.url)
                 && let Ok(script) = CompatQuestionDrafts::new(home, &selected.session_id)
@@ -280,10 +245,8 @@ impl SidebarWebView {
                 browser.browser().execute_javascript(&script, "", 0);
                 self.initialized_drafts = Some(selected.session_id.clone());
             }
-            let request = json!({ "page": selected.page.map(PluginsPage::name).unwrap_or("sidebar"),
-                "sessionId": selected.session_id, "tab": selected.tab.name(), "items": items });
-            selected.tab = SidebarTab::Current;
-            request
+            json!({ "page": selected.page.map(PluginsPage::name).unwrap_or("sidebar"),
+                "sessionId": selected.session_id })
         };
         browser.browser().execute_javascript(
             &format!("{{ const request={request};globalThis.__DSHR_SIDEBAR_REQUEST__=request;window.dispatchEvent(new CustomEvent('dshr:sidebar-select',{{detail:request}})); }}"),

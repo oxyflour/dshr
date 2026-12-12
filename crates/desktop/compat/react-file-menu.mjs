@@ -111,7 +111,7 @@ export function createFileMenu(host, slots) {
     pending.clear();
   }
 
-  function show(view, { menu, file, image, sidebarOnly }) {
+  function show(view, { menu, file, image }) {
     clear();
     const kind = image ? 'image' : 'file';
     const target = image ? { ...image, url: image.url ?? `dsh-app://attachment/transcript/${menu}` }
@@ -123,7 +123,7 @@ export function createFileMenu(host, slots) {
       .map(definition => Promise.resolve().then(() => definition.resolve(target, owner.controller.signal)).catch(() => [])))
       .then(groups => {
         if (active !== owner) return;
-        shown.set({ owner, items: groups.flat().filter(item => !sidebarOnly || item.id !== 'float') });
+        shown.set({ owner, items: groups.flat() });
       });
   }
 

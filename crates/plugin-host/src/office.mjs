@@ -94,6 +94,11 @@ export function createOfficeHandlers(ctx, load) {
   }
   return {
     async open(settings) {
+      if (settings.schemas === null) {
+        const pkg = await load('dsh-office-kit');
+        await ctx.plugin(pkg.default ?? pkg, settings.kit);
+        return;
+      }
       const attachments = await load('dsh-attachment-local');
       attachmentDefaults = {
         maxImageBytes: attachments.DEFAULT_MAX_IMAGE_BYTES,
@@ -109,7 +114,7 @@ export function createOfficeHandlers(ctx, load) {
       schemas = settings.schemas;
     },
     async execute(args, callHost) {
-      await mountTool(args.tool);
+      if (!args.preview) await mountTool(args.tool);
       active = { ...args, callHost };
       const operation = new AbortController();
       const done = new AbortController();
@@ -128,6 +133,30 @@ export function createOfficeHandlers(ctx, load) {
       })();
       try {
         const { signal } = operation;
+        if (args.preview) {
+          const { extension, bytes } = args.preview;
+          const version = args.callId;
+          const { pdf } = await ctx.officeKit.convert({ extension, priority: 'foreground',
+            source: { key: version, version, bytes, async read(upstream, maxBytes) {
+              if (bytes > maxBytes) throw Error('Office preview exceeds the source limit');
+              const buffer = Buffer.alloc(bytes);
+              for (let offset = 0; offset < bytes;) {
+                upstream.throwIfAborted();
+                const length = Math.min(128 * 1024, bytes - offset);
+                const chunk = Buffer.from(await request('read', { offset, length }), 'base64');
+                if (chunk.length !== length) throw Error('Incomplete Office preview source');
+                chunk.copy(buffer, offset);
+                offset += length;
+              }
+              return { bytes: buffer, version };
+            } },
+          }, signal);
+          for (let offset = 0; offset < pdf.length; offset += 128 * 1024) {
+            signal.throwIfAborted();
+            await request('page-data', Buffer.from(pdf.subarray(offset, offset + 128 * 1024)).toString('base64'));
+          }
+          return { callId: args.callId, result: { bytes: pdf.length } };
+        }
         // The Rust step has already admitted these schemas. The original when
         // handler also sees them in the request header of this execution view.
         const toolSet = await ctx.tools.resolve({ agent, signal, selection: args.route });

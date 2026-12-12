@@ -1515,12 +1515,12 @@ test('stock floating image projects native geometry and zoom and uses its worksp
     await close();
   });
 
-test('PDF and Office file menus keep the original sidebar action', { timeout: 12000 }, async t => {
+test('PDF and Office file menus support docked and floating previews', { timeout: 12000 }, async t => {
   const { event, has, next, nodes, send, close } = startTranscriptWorker(t);
   send({ kind: 'show', session: 's1', workspace: 'C:/fixture' });
   for (const [menu, path] of [[31, 'Notes.PDF'], [32, 'Review.docx'], [33, 'Budget.xlsx']]) {
     const item = (frame, label) => nodes(frame).find(node => node.domRole === 'menuitemradio' && has({ tree: node }, label));
-    send({ kind: 'showFileMenu', menu, file: { path }, sidebarOnly: true });
+    send({ kind: 'showFileMenu', menu, file: { path } });
     for (let index = 0; index < (menu === 31 ? 3 : 2); index++) {
       const frame = await next(frame => frame.kind === 'fileMenuRequest');
       assert.equal(frame.menu, menu);
@@ -1529,7 +1529,7 @@ test('PDF and Office file menus keep the original sidebar action', { timeout: 12
       send({ kind: 'fileMenuResult', request: frame.request, ok: true, value });
     }
     const frame = await next(frame => frame.key === 'transcript-file-menu' && item(frame, '在侧边栏打开'));
-    assert.equal(item(frame, '在浮窗中打开'), undefined);
+    assert(item(frame, '在浮窗中打开'));
     event(item(frame, '在侧边栏打开'), 'click');
     const opened = await next(frame => frame.kind === 'fileMenuRequest');
     assert.equal(opened.operation, 'sidebar');
@@ -1918,7 +1918,7 @@ test('stock sent message cards display files and images and route copy, branch a
 test('PDF pages use scoped native rasters, zoom and retire on tab replacement', { timeout: 12000 }, async t => {
   const { event, has, next, nodes, send, close } = startTranscriptWorker(t);
   send({ kind: 'show', session: 'owner', workspace: 'C:/fixture' });
-  const show = preview => send({ kind: 'showFilePreview', preview, docked: true, file: { path: 'Paper.PDF' },
+  const show = preview => send({ kind: 'showFilePreview', preview, docked: true, paged: true, file: { path: 'Paper.PDF' },
     absolute: 'C:/fixture/Paper.PDF', address: 'dsh-resource://file/session/owner/Paper.PDF' });
   const pending = (preview, page) => next(row => row.kind === 'filePreviewRequest' && row.preview === preview && row.page === page);
   const result = ({ request, page }, source) => send({ kind: 'filePreviewResult', request, docked: true,

@@ -309,11 +309,7 @@ impl Conversation {
                     cx.notify();
                     return;
                 }
-                if file.uses_browser_preview() {
-                    this.open_workspace_sidebar(&scope, file, cx);
-                } else {
-                    this.open_selected_preview(scope, this.react_tool_cards.serial, address, None, true, cx);
-                }
+                this.open_selected_preview(scope, this.react_tool_cards.serial, address, None, true, cx);
             });
         })
         .detach();
@@ -324,7 +320,7 @@ impl Conversation {
 #[ignore = "uses a locked Desktop installation and hidden GPUI window"]
 fn installed_changes_review_without_host() -> std::io::Result<()> {
     use dshr_agent_core::{InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn_with_preset};
-    use std::{fs, io};
+    use std::fs;
     let root = tempfile::tempdir()?;
     let home = root.path().join("desktop");
     let workspace = root.path().join("workspace");
@@ -380,12 +376,23 @@ fn installed_changes_review_without_host() -> std::io::Result<()> {
         .expect("committed workspace review")["seq"]
         .as_u64()
         .unwrap();
-    exercise_documents(home, workspace, store, id, Some(seq))
+    exercise_documents(home, workspace, store, id, Some(seq), false)
 }
 
 #[test]
 #[ignore = "uses the locked document Client and a hidden GPUI window"]
 fn installed_document_pages_without_host() -> std::io::Result<()> {
+    document_fixture(false)
+}
+
+#[test]
+#[ignore = "uses the locked Office Kit, packaged Python and a hidden GPUI window"]
+fn installed_office_pages_without_host() -> std::io::Result<()> {
+    document_fixture(true)
+}
+
+#[cfg(test)]
+fn document_fixture(office: bool) -> std::io::Result<()> {
     use dshr_session_log::{Encoding, V4SessionWriter};
     let root = tempfile::tempdir()?;
     let home = root.path().join("desktop");
@@ -404,12 +411,13 @@ fn installed_document_pages_without_host() -> std::io::Result<()> {
         json!({"seq":3,"time":4,"type":"step/end","data":{"turn":1,"step":1}}),
         json!({"seq":4,"time":5,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
     ])?);
-    exercise_documents(home, workspace, store, id, None)
+    if office { crate::compatibility_host::generate_office_fixture(&workspace.join("nested"))?; }
+    exercise_documents(home, workspace, store, id, None, office)
 }
 
 #[cfg(test)]
 fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core::InteractiveSessions,
-    id: &'static str, review: Option<u64>) -> std::io::Result<()> {
+    id: &'static str, review: Option<u64>, office: bool) -> std::io::Result<()> {
     use crate::conversation::{code_highlights::CodeHighlights, react_host::hidden_window_size};
     use gpui::{Bounds, WindowOptions, point, size};
     use std::{fs, io};
@@ -576,6 +584,35 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                     wait_for_main_window(window, cx, "second PDF page", |this, _| {
                         rendered(this, "2 / 2").is_some_and(|size| size.width.0 > size.height.0)
                     }).await?;
+                    if office {
+                        window.update(cx, |this, _, cx| {
+                            let scope = this.selected_scope().unwrap();
+                            this.open_workspace_sidebar(&scope, FilePreview::new("budget.xlsx".into(), None).unwrap(), cx);
+                        }).unwrap();
+                        let has = |this: &Conversation, text: &str| this.react_tool_cards.dock.file.as_ref()
+                            .and_then(|file| file.card.as_ref()).is_some_and(|card| card.tree
+                                .find(|n| n.text.as_deref() == Some(text)).is_some());
+                        wait_for_main_window(window, cx, "first worksheet", |this, _| {
+                            has(this, "Office budget") && has(this, "42")
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            let active = this.react_tool_cards.dock.file.as_ref().unwrap();
+                            let next = button(&active.card.as_ref().unwrap().tree, "下一工作表").unwrap();
+                            this.react_tool_cards.card_event(next, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "second worksheet", |this, _| {
+                            has(this, "Office totals") && has(this, "=1+2")
+                        }).await?;
+                        for (name, landscape) in [("说明 #1.docx", false), ("brief.pptx", true)] {
+                            window.update(cx, |this, _, cx| {
+                                let scope = this.selected_scope().unwrap();
+                                this.open_workspace_sidebar(&scope, FilePreview::new(name.into(), None).unwrap(), cx);
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "Office Kit page", |this, _| {
+                                rendered(this, "1 / 1").is_some_and(|size| (size.width.0 > size.height.0) == landscape)
+                            }).await?;
+                        }
+                    }
                     window
                         .update(cx, |this, _, cx| {
                             assert!(this.embedded_sidebar.read(cx).connection().is_none() && this.plugins.is_none());

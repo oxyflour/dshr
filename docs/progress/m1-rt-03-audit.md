@@ -357,3 +357,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 PDF 预览脱离旧宿主
 
 [M1-RT-03 回归](m1.md#m1-rt-03-PDF 预览脱离旧宿主)。Windows Job 单独跟踪已存会话的文本与双页 PDF 打开、翻页、管理页覆盖及切换会话。仅测试程序 2616 和 conhost 41592，均退出。另测含写文件回合的审阅流程，测试程序 44476、两个 Node 执行器 41160 和 42148、dsh-subprocess-local runner 35588、Git、PowerShell、csc、cvtres 与控制台进程退出。两次未见官方 Host、监督进程或独立 React Worker。PDF 为单页位图显示，不含文本层、密码输入或批注。Office、通用右栏、会话插件页和相关恢复仍依赖旧 Host。
+
+### 2026-12-13 文件预览退出旧侧栏
+
+[M1-RT-03 回归](m1.md#m1-rt-03-文件预览退出旧侧栏)。Windows Job 单跑 `installed_office_pages_without_host` 记录测试程序 41032、样本生成 Python 8412、控制台及两次顺序执行的 Node 34204、42748，分别在 Word、PowerPoint 转换时调用 dsoffice 40932、15168。全部退出，无官方 Host、监督进程或 React Worker。表格验证 XLSX 工作表切换、单元格和公式，未验证旧 XLS，未覆盖复杂图表及全部格式。产品通用右栏、会话插件页及恢复仍可经 `ensure_session_host` 启动旧 Host。`compat/host.mjs` 显式初始化 dsh-base 和 dsh-web-app 并 fork dsh-desktop-host，后续须从产品移除整条启动链。

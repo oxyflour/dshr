@@ -64,6 +64,7 @@ function embeddedIndex(bundle) {
     }
     add('dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js');
     const scope = 'dsh/node_modules/@deepseek-ai';
+    add(scope + '/dsh-client-ui-sidebar-documentpreview/lib/client.excel.js');
     // Include only Client entries explicitly pinned by a digest in the embedded build.
     for (const pkg of archive.list(scope)) {
       const path = scope + '/' + pkg + '/lib/client.js';

@@ -4,8 +4,8 @@ use rok_ui::prelude::{ActiveTheme, Button};
 use crate::child_turns::ActiveSession;
 use crate::compatibility_host::{Host, HostEvent, PluginsPage};
 use crate::compatibility_turns::{ActionResult, ApprovalNotice, TurnAction};
-use crate::file_preview::{FilePreview, SidebarRequest};
-use crate::web_compat::{SidebarChrome, SidebarTab};
+use crate::file_preview::FilePreview;
+use crate::web_compat::SidebarChrome;
 use crate::schedule_worker::ScheduleEvent;
 use crate::workspace_state::WorkspaceAction;
 
@@ -105,15 +105,7 @@ impl Conversation {
         if !self.is_turn_scope(scope) || !self.can_open_session_plugins() {
             return;
         }
-        if !file.uses_browser_preview() {
-            self.open_docked_file(scope, &file, cx);
-            return;
-        }
-        if self.open_embedded_sidebar(SidebarTab::Files, cx) {
-            self.embedded_sidebar.update(cx, |view, cx| {
-                view.queue(SidebarRequest { session_id: scope.1.clone(), file }, cx)
-            });
-        }
+        self.open_docked_file(scope, &file, cx);
     }
 
     pub(super) fn can_open_session_plugins(&self) -> bool {
@@ -132,7 +124,7 @@ impl Conversation {
             return;
         }
         if page.has_session() {
-            self.show_session_panel(Some(page), SidebarTab::Current, cx);
+            self.show_session_panel(Some(page), cx);
             return;
         }
         if !self.can_change_selection() {
@@ -170,20 +162,11 @@ impl Conversation {
             .map(|(_, id)| id.as_str())
     }
 
-    pub(super) fn open_embedded_sidebar(
-        &mut self,
-        tab: SidebarTab,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        self.show_session_panel(None, tab, cx)
+    pub(super) fn open_embedded_sidebar(&mut self, cx: &mut Context<Self>) -> bool {
+        self.show_session_panel(None, cx)
     }
 
-    fn show_session_panel(
-        &mut self,
-        page: Option<PluginsPage>,
-        tab: SidebarTab,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    fn show_session_panel(&mut self, page: Option<PluginsPage>, cx: &mut Context<Self>) -> bool {
         let Some((workspace, id)) = self.selected_scope() else {
             return false;
         };
@@ -207,7 +190,7 @@ impl Conversation {
         self.child_panel = None;
         self.close_documents(cx);
         if page.is_none() {
-            self.embedded_sidebar_tab = Some(tab);
+            self.embedded_sidebar_open = true;
         }
         self.embedded_plugin_page = page;
         let selection = crate::sidebar_host::SidebarSelection {
@@ -216,7 +199,7 @@ impl Conversation {
             workspace,
         };
         self.embedded_sidebar
-            .update(cx, |view, cx| view.open(selection, tab, page, cx));
+            .update(cx, |view, cx| view.open(selection, page, cx));
         cx.notify();
         true
     }
@@ -225,7 +208,7 @@ impl Conversation {
         self.child_panel = None;
         if let Some(page) = self.embedded_plugin_page.take() {
             if page == PluginsPage::Session
-                && self.show_session_panel(Some(page), SidebarTab::Current, cx)
+                && self.show_session_panel(Some(page), cx)
             {
                 return;
             }
@@ -236,7 +219,7 @@ impl Conversation {
     // Session windows may own terminals even while their tab is hidden.
     pub(super) fn release_idle_sidebar(&mut self, cx: &mut Context<Self>) {
         if self.closing || self.embedded_sidebar.read(cx).connection().is_none() || self.plugins.is_some()
-            || self.embedded_sidebar_tab.is_some()
+            || self.embedded_sidebar_open
             || self.embedded_plugin_page.is_some_and(|page| page.has_session())
         {
             return;
@@ -265,13 +248,10 @@ impl Conversation {
             cx.notify();
             return;
         }
-        if self
-            .embedded_sidebar_tab
-            .is_some_and(|tab| self.open_embedded_sidebar(tab, cx))
-        {
+        if self.embedded_sidebar_open && self.open_embedded_sidebar(cx) {
             return;
         }
-        self.embedded_sidebar_tab = None;
+        self.embedded_sidebar_open = false;
         self.embedded_sidebar_fullscreen = false;
         self.embedded_sidebar.update(cx, |view, _| view.hide(true));
         self.release_idle_sidebar(cx);
@@ -283,12 +263,12 @@ impl Conversation {
         chrome: SidebarChrome,
         cx: &mut Context<Self>,
     ) {
-        if self.embedded_plugin_page.is_some() || self.embedded_sidebar_tab.is_none() {
+        if self.embedded_plugin_page.is_some() || !self.embedded_sidebar_open {
             return;
         }
         match chrome {
             SidebarChrome::Collapsed => {
-                self.embedded_sidebar_tab = None;
+                self.embedded_sidebar_open = false;
                 self.embedded_sidebar_fullscreen = false;
                 self.embedded_sidebar.update(cx, |view, _| view.hide(true));
             }
@@ -306,7 +286,7 @@ impl Conversation {
             return Some(review);
         }
         if self.embedded_plugin_page == Some(PluginsPage::Settings)
-            || (self.embedded_plugin_page.is_none() && self.embedded_sidebar_tab.is_none())
+            || (self.embedded_plugin_page.is_none() && !self.embedded_sidebar_open)
         {
             return None;
         }

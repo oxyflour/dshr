@@ -665,7 +665,8 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     }
     // Resolve relationships after reconciliation, including children returned
     // by a separate React component. Do not mutate their cached base style.
-    for (const [index, child] of children.entries()) {
+    for (let index = 0; index < children.length; index++) {
+      const child = children[index];
       // DSH-CSS[wrap-span] 既有推断。可换行容器下未增长的单文本 span 默认整块换行。
       // 长标签可能超宽。显式样式优先，不适用于 div 或裸文本。
       if (parentStyle?.flexWrap === 'wrap' && child.tag === 'span' &&

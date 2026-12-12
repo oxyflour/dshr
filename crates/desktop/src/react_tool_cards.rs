@@ -113,7 +113,7 @@ enum Frame {
     },
     FileMenuNotice { serial: u64, menu: u64, text: String },
     FileMenuDismissed { serial: u64, menu: u64 },
-    FilePreviewRequest { serial: u64, preview: u64, request: u64, offset: Option<u64>, page: Option<u32>, #[serde(default)] image: bool },
+    FilePreviewRequest { serial: u64, preview: u64, request: u64, offset: Option<u64>, page: Option<u32>, #[serde(default)] workbook: bool, #[serde(default)] image: bool },
     FilePreviewClose { serial: u64, preview: u64 },
     StartImageDrag { serial: u64, ticket: u64, source: String },
     QuoteInsert { serial: u64, selection: u64 },
@@ -574,6 +574,7 @@ struct DocumentPreview {
     cancel: Cancellation,
     card: Option<Card>,
     images: Vec<PreviewImage>,
+    pages: document_pages::Cache,
     panel: FloatingPanel,
     focus: FocusHandle,
     focus_pending: Rc<Cell<bool>>,
@@ -1547,14 +1548,16 @@ impl Conversation {
             Frame::FileMenuRequest { menu, request, action, .. } => {
                 self.request_file_menu_action(scope, serial, menu, request, action, cx);
             }
-            Frame::FilePreviewRequest { preview, request, offset, image, page, .. } => {
-                let action = match (offset, image, page) {
+            Frame::FilePreviewRequest { preview, request, offset, image, page, workbook, .. } => {
+                let action = if workbook && offset.is_none() && !image && page.is_none() {
+                    Some(FileRequest::Read)
+                } else if workbook { None } else { match (offset, image, page) {
                     (Some(offset), false, None) if (1..1 << 53).contains(&offset) => Some(FileRequest::ReadPage { offset }),
                     (None, false, None) => Some(FileRequest::Stat),
                     (None, true, None) => Some(FileRequest::ReadPreviewImage),
                     (None, false, Some(_)) => Some(FileRequest::Read),
                     _ => None,
-                };
+                }};
                 self.request_preview_file(&scope, serial, preview, request, action, page, cx);
             }
             Frame::FilePreviewClose { preview, .. } => {
@@ -1985,7 +1988,7 @@ impl Conversation {
         let client = &self.react_tool_cards;
         client.send(match source {
             MenuSource::Workspace(file) => json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
-                "sidebarOnly":file.uses_browser_preview(), "file":file}),
+                "file":file}),
             MenuSource::Attachment(image) => json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
                 "image":{"name":image.name}}),
         });
@@ -2045,7 +2048,6 @@ impl Conversation {
                     send(&self.react_tool_cards, json!({"ok":false}));
                     return;
                 };
-                if file.uses_browser_preview() { self.close_floating_file(cx); }
                 self.open_workspace_sidebar(&scope, file, cx);
                 send(&self.react_tool_cards, json!({"ok":true}));
                 return;
@@ -2223,7 +2225,6 @@ impl Conversation {
         &mut self, scope: TurnScope, serial: u64, address: String, line: Option<u64>, docked: bool, cx: &mut Context<Self>,
     ) {
         let Some(mut file) = FilePreview::session_resource(&address, &scope.1) else { return; };
-        if file.uses_browser_preview() { return; }
         file.line = line;
         let cancel = Cancellation::default();
         let Some(task) = self.run_file_request(scope.1.clone(), file.clone(), None, cancel.clone(), FileRequest::Stat, cx)
@@ -2264,15 +2265,10 @@ impl Conversation {
         if file.line != line || (target != scope.0.join(&file.path) && target != absolute) {
             return false;
         }
-        if file.uses_browser_preview() {
-            self.close_floating_file(cx);
-            self.open_workspace_sidebar(scope, file, cx);
-            return true;
-        }
         let client = &mut self.react_tool_cards;
         if !docked && let Some((_, cancel)) = client.skill_preview.take() { cancel.cancel(); }
         if !client.send(json!({"kind":"showFilePreview", "serial":client.serial, "preview":id, "docked":docked,
-            "file":file, "address":address, "absolute":absolute, "version":version}))
+            "file":file, "address":address, "absolute":absolute, "version":version, "paged":file.page_format().is_some(), "workbook":file.workbook_format()}))
         {
             return false;
         }
@@ -2285,7 +2281,7 @@ impl Conversation {
         } else { &mut client.file_preview };
         *target = Some(DocumentPreview { id, file, absolute, cancel: Cancellation::default(),
             focus: cx.focus_handle(), focus_pending: Rc::new(Cell::new(true)),
-            card: None, images: Vec::new(), panel: FloatingPanel::default(), scroll: ScrollHandle::new(), scroll_geometry: Rc::default(),
+            card: None, images: Vec::new(), pages: Default::default(), panel: FloatingPanel::default(), scroll: ScrollHandle::new(), scroll_geometry: Rc::default(),
             line_bounds: PopupAnchor::default(), line_located: Rc::default() });
         cx.notify();
         true
@@ -2311,18 +2307,28 @@ impl Conversation {
         let Some(target) = client.previews().find(|target| target.id == preview) else { return; };
         let (file, absolute, cancel) = (target.file.clone(), target.absolute.clone(), target.cancel.clone());
         let Some(action) = action else { send(client, Value::Null); return; };
-        if page.is_some() && !file.is_pdf() { send(client, Value::Null); return; }
+        let pages = page.and_then(|index| Some((index, file.page_format()?, target.pages.clone(),
+            self.data_home.as_ref().ok()?.clone())));
+        if page.is_some() && pages.is_none() || page.is_none() && matches!(action, FileRequest::Read) && file.workbook_format().is_none() {
+            send(client, Value::Null);
+            return;
+        }
         let task = self.run_file_request(scope.1.clone(), file, Some(absolute), cancel.clone(), action, cx);
         let Some(task) = task else {
             send(&self.react_tool_cards, Value::Null);
             return;
         };
         cx.spawn(async move |owner, cx| {
-            let result = match (task.await, page) {
-                (Some(FileReply::Bytes(bytes)), Some(index)) => cx.background_executor().spawn(async move {
-                    document_pages::render(&bytes, index, &cancel).ok()
+            let result = match (task.await, pages) {
+                (Some(FileReply::Bytes(bytes)), Some((index, format, cache, home))) => cx.background_executor().spawn(async move {
+                    cache.page(home, format, &bytes, index, &cancel)
+                        .ok()
                 }).await.or_else(|| Some(FileReply::Result(json!({"ok":false,"error":{
                     "message":"无法渲染此页，请检查文档是否损坏或需要密码。"}})))),
+                (Some(FileReply::Bytes(bytes)), None) if bytes.len() <= 16 * 1024 * 1024 =>
+                    cx.background_executor().spawn(async move {
+                        Some(FileReply::Result(json!({"ok":true, "value":{"data":STANDARD.encode(bytes)}})))
+                    }).await,
                 (other, _) => other,
             };
             let _ = owner.update(cx, |this, _| {

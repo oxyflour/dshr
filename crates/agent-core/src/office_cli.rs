@@ -77,6 +77,60 @@ pub struct DesktopOffice {
 }
 
 impl DesktopOffice {
+    /// Use the selected Office Kit for a read-only client preview. The executor
+    /// can request chunks of this exact buffer. It never receives a source path,
+    /// an agent or permission to write an attachment or a workspace file.
+    pub fn preview_pdf(
+        executable: PathBuf,
+        home: PathBuf,
+        kit: Value,
+        extension: &str,
+        source: &[u8],
+        cancel: &Cancellation,
+    ) -> io::Result<Vec<u8>> {
+        const CHUNK: usize = 128 * 1024;
+        const OUTPUT_LIMIT: usize = 100 * 1024 * 1024;
+        if !matches!(extension, "doc" | "docx" | "ppt" | "pptx") || !kit.is_object() {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let config = Self::new(executable, home, json!({"kit":kit}));
+        let mut pdf = Vec::new();
+        let codec = base64::engine::general_purpose::STANDARD;
+        let mut callback = |operation: &str, args: Value| -> io::Result<Value> {
+            if operation == "office/cancelled" {
+                return Ok(json!(cancel.is_cancelled()));
+            }
+            cancel.check()?;
+            let invalid = || io::Error::other("invalid Office preview chunk");
+            match operation {
+                "office/read" => {
+                    let offset = args["offset"].as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(invalid)?;
+                    let length = args["length"].as_u64().filter(|&n| n > 0 && n <= CHUNK as u64).ok_or_else(invalid)? as usize;
+                    let bytes = source.get(offset..offset.checked_add(length).ok_or_else(invalid)?).ok_or_else(invalid)?;
+                    Ok(Value::String(codec.encode(bytes)))
+                }
+                "office/page-data" => {
+                    let value = args.as_str().filter(|s| s.len() <= CHUNK.div_ceil(3) * 4).ok_or_else(invalid)?;
+                    let data = codec.decode(value).map_err(|_| invalid())?;
+                    if data.is_empty() || data.len() > CHUNK || pdf.len() + data.len() > OUTPUT_LIMIT {
+                        return Err(invalid());
+                    }
+                    pdf.extend_from_slice(&data);
+                    Ok(Value::Null)
+                }
+                _ => Err(io::ErrorKind::PermissionDenied.into()),
+            }
+        };
+        let id = crate::new_id()?;
+        let args = json!({"callId":id,"preview":{"extension":extension,"bytes":source.len()}});
+        let result = config.workers.execute(&config, &Value::Null, args, &mut callback, cancel)?;
+        cancel.check()?;
+        if result["bytes"] != pdf.len() || !pdf.starts_with(b"%PDF-") {
+            return Err(io::Error::other("invalid Office preview output"));
+        }
+        Ok(pdf)
+    }
+
     pub fn new(executable: PathBuf, home: PathBuf, settings: Value) -> Self {
         Self {
             executable,

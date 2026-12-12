@@ -11,6 +11,93 @@ use windows::{
     Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize},
 };
 
+// Conversion is scoped to one open document. Each page still requires a fresh
+// authorized read, including after a profile change or an external file edit.
+#[derive(Clone, Default)]
+pub(super) struct Cache(Arc<std::sync::Mutex<Option<Converted>>>);
+
+struct Converted {
+    digest: [u8; 32],
+    kit: serde_json::Value,
+    pdf: Arc<[u8]>,
+}
+
+impl Cache {
+    pub(super) fn page(
+        &self,
+        home: std::path::PathBuf,
+        format: &str,
+        bytes: &[u8],
+        index: u32,
+        cancel: &Cancellation,
+    ) -> io::Result<FileReply> {
+        use sha2::{Digest, Sha256};
+        if format == "pdf" {
+            return render(bytes, index, cancel);
+        }
+        let exe = crate::compatibility_host::desktop_installation()?;
+        let mut kit = json!({});
+        let mut lease = None;
+        let mut runtime = None;
+        if !crate::stock_turn::eligible(&home, None) {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let (registrations, config) = rt.block_on(async {
+                let services = dshr_plugin_host::DesktopRegistrations::open(
+                    dshr_agent_core::plugin_runtime(),
+                    &exe,
+                    &home,
+                )
+                .await?;
+                let mut rows = services
+                    .require(&[("office-kit", "@deepseek-ai/dsh-office-kit")])
+                    .await?;
+                Ok::<_, io::Error>((services, rows.pop().ok_or(io::ErrorKind::PermissionDenied)?))
+            })?;
+            if !crate::input_catalog::literal(&config)
+                && config
+                    != json!({"outputDirectory":{"__jsExpr":"dshHomePath('office-kit', 'outputs')"}})
+            {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
+            lease = Some(registrations);
+            runtime = Some(rt);
+            kit = config;
+        }
+        cancel.check()?;
+        let digest: [u8; 32] = Sha256::digest(bytes).into();
+        let mut cached = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let pdf = match cached
+            .as_ref()
+            .filter(|entry| entry.digest == digest && entry.kit == kit)
+        {
+            Some(entry) => entry.pdf.clone(),
+            None => {
+                let pdf: Arc<[u8]> = dshr_agent_core::DesktopOffice::preview_pdf(
+                    exe,
+                    home,
+                    kit.clone(),
+                    format,
+                    bytes,
+                    cancel,
+                )?
+                .into();
+                *cached = Some(Converted {
+                    kit,
+                    digest,
+                    pdf: pdf.clone(),
+                });
+                pdf
+            }
+        };
+        drop(cached);
+        drop(lease);
+        drop(runtime);
+        render(&pdf, index, cancel)
+    }
+}
+
 struct Apartment;
 
 impl Drop for Apartment {

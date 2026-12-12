@@ -12,7 +12,6 @@ use serde_json::{Value, json};
 
 use crate::workspace_state::{ArchiveFilter, SidebarPreferences, WorkspaceAction, WorkspaceFolders, WorkspaceView};
 use crate::compatibility_turns::ActionResult;
-use crate::web_compat::SidebarTab;
 
 use super::{
     Conversation, PluginsPage, TurnScope,
@@ -1088,7 +1087,7 @@ impl Conversation {
             "sidebarCorner":self.sidebar_corner_scope().map(|(_, session)| json!({
                 "session":session,
                 "enabled":self.can_open_session_plugins(),
-                "expanded":self.embedded_sidebar_tab.is_some() || self.document_fullscreen().is_some(),
+                "expanded":self.embedded_sidebar_open || self.child_panel.is_some() || self.document_fullscreen().is_some(),
             })),
             "sessionTitle":selected.as_ref().filter(|_| !self.is_blank_conversation()).map(|(_, session)| json!({
                 "session":session, "title":self.display_title(session), "rename":self.can_rename_title(),
@@ -1825,10 +1824,10 @@ impl Conversation {
                 }
             }
             SidebarAction::ExpandSidebar { session } => {
-                if self.embedded_sidebar_tab.is_none()
+                if !self.embedded_sidebar_open && self.child_panel.is_none() && self.document_fullscreen().is_none()
                     && self.sidebar_corner_scope().is_some_and(|(_, id)| id == session)
                 {
-                    self.open_embedded_sidebar(SidebarTab::Current, cx);
+                    self.open_embedded_sidebar(cx);
                 }
             }
             SidebarAction::SessionHeaderAction { session, action } => self.run_session_header_action(&session, action, cx),

@@ -1,59 +1,17 @@
-if (globalThis.__DSHR_SHARED_DESKTOP__ !== true) {
-  window.__ModuleLoader__.load({
-    id: 'dshr-desktop-compat',
-    factory() {
-      return {
-        inject: ['sessions', 'uiWorkspace'],
-        apply(ctx) {
-          mountPage(ctx, globalThis.__DSHR_SELECTED_SESSION__, globalThis.__DSHR_COMPAT_PAGE__, false);
-        },
-      };
-    },
-  });
-}
-
-function mountSharedClientRoutes(ctx) {
-  ctx.effect(() => {
-    let mounted;
-    let alive = true;
-    let navigation = Promise.resolve();
-    const onSelect = ({ detail }) => {
-      if (!detail) return;
-      navigation = navigation.then(async () => {
-        if (!alive) return;
-        const { page, sessionId, items } = detail;
-        const route = (page === 'session' || page === 'sidebar') && sessionId ? 'session' : undefined;
-        if (mounted && (mounted.route !== route || mounted.id !== sessionId)) {
-          await mounted.fiber.dispose();
-          mounted = undefined;
-        }
-        if (!alive || !route) return;
-        const resources = (items ?? []).filter(item => typeof item.path !== 'string');
-        if (!mounted) {
-          globalThis.__DSHR_FILE_PREVIEWS__ = resources;
-          const fiber = ctx.plugin({
-            name: 'dshr-shared-client-page',
-            inject: ['sessions', 'uiWorkspace'],
-            apply: scope => mountPage(scope, sessionId ?? null, route, true),
-          });
-          mounted = { route, id: sessionId, fiber };
-          await fiber;
-        } else if (resources.length) {
-          globalThis.__DSHR_FILE_PREVIEWS__.push(...resources);
-          window.dispatchEvent(new Event('dshr:open-file-preview'));
-        }
-      }).catch(error => console.error('DSHR plugin navigation:', error));
+window.__ModuleLoader__.load({
+  id: 'dshr-desktop-compat',
+  factory() {
+    return {
+      inject: ['sessions', 'uiWorkspace'],
+      apply(ctx) {
+        mountPage(ctx, globalThis.__DSHR_SELECTED_SESSION__, globalThis.__DSHR_COMPAT_PAGE__);
+      },
     };
-    window.addEventListener('dshr:sidebar-select', onSelect);
-    return () => {
-      alive = false;
-      window.removeEventListener('dshr:sidebar-select', onSelect);
-    };
-  }, 'DSHR routes the shared Web Client');
-}
+  },
+});
 
-function mountPage(ctx, sessionId, page, shared) {
-  if (!shared && page === 'schedules') {
+function mountPage(ctx, sessionId, page) {
+  if (page === 'schedules') {
     ctx.inject(['layout', 'slots', 'remote'], scope => scope.effect(() => {
       const root = document.getElementById('root');
       let opened = false;
@@ -120,7 +78,7 @@ function mountPage(ctx, sessionId, page, shared) {
   }
   if (sessionId === null) {
     // Independent upstream comparisons only.
-    if (!shared && page === 'settings') {
+    if (page === 'settings') {
       ctx.inject(['slots'], scope => scope.effect(() => {
         const root = document.getElementById('root');
         let requested = false;
@@ -147,7 +105,7 @@ function mountPage(ctx, sessionId, page, shared) {
   }
   if (typeof sessionId !== 'string') return;
   const sidebarTab = page === 'workspace-files' ? 'files' : page === 'terminal' ? 'terminal' : undefined;
-  const embedded = !shared && globalThis.__DSHR_EMBEDDED_SIDEBAR__ === true;
+  const embedded = globalThis.__DSHR_EMBEDDED_SIDEBAR__ === true;
   ctx.inject(['sidebarRight', 'sidebarRightTabs', 'slots'], (scope) => scope.effect(() => {
     const { sidebarRight, sidebarRightTabs } = scope;
     const embeddedStyle = embedded ? mountEmbeddedSidebarStyle() : undefined;
@@ -323,12 +281,12 @@ function mountPage(ctx, sessionId, page, shared) {
           }).catch(error => console.error('DSHR feedback action:', error));
           continue;
         }
-        if (!shared && typeof request.scheduleTaskId === 'string' && request.scheduleTaskId.length > 0) {
+        if (typeof request.scheduleTaskId === 'string' && request.scheduleTaskId.length > 0) {
           if (!sidebarRightTabs.get('scheduleTask')) { queue.push(request); continue; }
           sidebarRight.openTab('scheduleTask', { params: { sessionId, id: request.scheduleTaskId } });
           continue;
         }
-        if (!shared && request.childSessionId !== undefined) {
+        if (request.childSessionId !== undefined) {
           const { childSessionId, mode } = request;
           const parentSessionId = request.parentSessionId ?? sessionId;
           if (typeof childSessionId !== 'string' || !childSessionId.trim()
@@ -416,7 +374,7 @@ function mountPage(ctx, sessionId, page, shared) {
       embeddedStyle?.remove();
     };
   }, 'DSHR opens the selected sidebar resource'));
-  if (!shared) ctx.effect(() => {
+  ctx.effect(() => {
     let opened = false;
     const open = () => {
       if (opened || !ctx.sessions.list.getSnapshot().byId[sessionId]) return;

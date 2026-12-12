@@ -14,14 +14,6 @@ pub(super) struct FilePreview {
     pub(super) line: Option<u64>,
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct SidebarRequest {
-    pub(super) session_id: String,
-    #[serde(flatten)]
-    pub(super) file: FilePreview,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum FeedbackRating {
@@ -42,14 +34,14 @@ static FRAGMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^L([0-9]+)(?:-L([0-9]+))?$\z").expect("file line fragment"));
 
 impl FilePreview {
-    pub(super) fn is_pdf(&self) -> bool {
-        self.path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("pdf"))
+    pub(super) fn page_format(&self) -> Option<&'static str> {
+        let (_, ext) = self.path.rsplit_once('.')?;
+        ["pdf", "doc", "docx", "ppt", "pptx"].into_iter().find(|format| ext.eq_ignore_ascii_case(format))
     }
 
-    pub(super) fn uses_browser_preview(&self) -> bool {
-        self.path.rsplit(['/', '\\']).next().and_then(|name| name.rsplit_once('.'))
-            .is_some_and(|(_, suffix)| matches!(suffix.to_ascii_lowercase().as_str(),
-                "doc" | "docx" | "ppt" | "pptx" | "xls" | "xlsx"))
+    pub(super) fn workbook_format(&self) -> Option<&'static str> {
+        let (_, ext) = self.path.rsplit_once('.')?;
+        ["xls", "xlsx"].into_iter().find(|format| ext.eq_ignore_ascii_case(format))
     }
 
     pub(super) fn session_resource(address: &str, session_id: &str) -> Option<Self> {

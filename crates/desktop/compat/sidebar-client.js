@@ -5,7 +5,6 @@ window.__ModuleLoader__.load({
     return {
       apply(ctx) {
         if (globalThis.__DSHR_SHARED_DESKTOP__ === true) {
-          mountSharedClientRoutes(ctx);
           // This embedded client implements desktop panels. Skip the web-only
           // notice for its lifetime without saving an acknowledgement.
           ctx.inject(['slots'], scope => scope.slots.inject('settings.onboarding', () =>
@@ -52,16 +51,16 @@ window.__ModuleLoader__.load({
             style.remove();
           };
         }, 'DSHR displays the active original panel');
-        ctx.inject(['sessions', 'uiWorkspace', 'sidebarRight', 'sidebarRightTabs', 'layout'], sidebar => sidebar.effect(() => {
+        ctx.inject(['sessions', 'uiWorkspace', 'sidebarRight', 'layout'], sidebar => sidebar.effect(() => {
           let selected;
           let requested;
           let frame;
           let previousMode;
-          const { sessions, uiWorkspace, sidebarRight, sidebarRightTabs } = sidebar;
+          const { sessions, uiWorkspace, sidebarRight } = sidebar;
           const applyRequest = () => {
             frame = undefined;
             if (!requested || !sessions.list.getSnapshot().byId[requested.sessionId]) return;
-            const { sessionId, tab, page } = requested;
+            const { sessionId, page } = requested;
             if (selected !== sessionId) {
               selected = sessionId;
               uiWorkspace.openSession(sessionId);
@@ -70,28 +69,8 @@ window.__ModuleLoader__.load({
             // The service publishes the selected Session before React adopts
             // its sidebar store. Wait for that Session's own seat to commit.
             if (!document.querySelector(`[data-sidebar-right-session="${CSS.escape(sessionId)}"]:not([hidden])`)) return;
-            if (tab === 'files' && sidebarRightTabs.get('files')) sidebarRight.openTab('files');
             if (page !== 'session' && !sidebarRight.isExpanded()) sidebarRight.toggleExpanded();
-            const workspace = sessions.list.getSnapshot().byId[sessionId]?.cwd;
-            const bound = sessions.binding(sessionId)?.session;
-            const current = bound?.projections.faceOf('workingDirectory').getSnapshot();
-            const remaining = [];
-            for (const item of requested.items ?? []) {
-              if (item.sessionId !== sessionId || typeof item.path !== 'string') continue;
-              if (typeof workspace !== 'string' || !bound) {
-                remaining.push(item);
-                continue;
-              }
-              const address = previewAddress(sessionId, workspace, current, item.path);
-              if (!sidebarRightTabs.candidates(address).length) {
-                remaining.push(item);
-                continue;
-              }
-              sidebarRight.openResource(address, Number.isSafeInteger(item.line) && item.line > 0
-                ? { params: { line: item.line } } : undefined);
-            }
             requested = undefined;
-            if (remaining.length) requested = { sessionId, page, items: remaining };
             globalThis.__DSHR_SIDEBAR_MOUNTED__ = sessionId;
           };
           const update = () => {
@@ -107,15 +86,11 @@ window.__ModuleLoader__.load({
             if (typeof request?.sessionId !== 'string') return;
             sidebar.layout.selectPanel(null);
             delete globalThis.__DSHR_SIDEBAR_REQUEST__;
-            if (requested?.sessionId === request.sessionId) {
-              request.items = [...(requested.items ?? []), ...(request.items ?? [])];
-            }
             requested = request;
             update();
           };
           const stopList = sessions.list.subscribe(update);
           const stopMount = sidebarRight.mounted.subscribe(update);
-          const stopTabs = sidebarRightTabs.subscribe(update);
           const seat = new MutationObserver(() => {
             update();
             if (requested || !selected) return;
@@ -137,7 +112,6 @@ window.__ModuleLoader__.load({
           return () => {
             stopList();
             stopMount();
-            stopTabs();
             seat.disconnect();
             if (frame !== undefined) cancelAnimationFrame(frame);
             window.removeEventListener('dshr:sidebar-select', select);

@@ -1,3 +1,4 @@
+import { createWorkbook } from './react-workbook.mjs';
 import { createSlotRenderer } from './react-slots.mjs';
 import * as React from 'react';
 import { bindStore, createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
@@ -23,6 +24,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
   const locale = createLocale();
   const shown = createSnapshotStore(null);
   const definitions = [];
+  const Workbook = createWorkbook(host, request);
   const requests = new Map();
   const imageData = new WeakMap();
   const imageFiles = new WeakMap();
@@ -140,7 +142,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     if (firstLine > 1 || file.line != null && /\.(md|markdown)$/i.test(title)) {
       store.actions.selected(String(preview), previewId + '/text');
     }
-    shown.set({ id: preview, file, address, resourcePath, title, firstLine, controller: new AbortController(),
+    shown.set({ id: preview, file, address, resourcePath, title, firstLine, paged: message.paged, workbook: message.workbook, controller: new AbortController(),
       resource: createSnapshotStore({ status: 'live', value: { absolutePath: absolute, version } }),
       store, bodies: new Map(),
     });
@@ -245,7 +247,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
         jsx(primitives.Button, { onClick: close, 'aria-label': docked ? '关闭文件' : '关闭浮窗',
           icon: jsx(primitives.IconCloseOutlineRegular, {}) }, 'close'),
       ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, minHeight: 0, clip: true }, children:
-        /\.pdf$/i.test(owner.title) ? jsx(Pages, { owner, resource }) :
+        owner.workbook ? jsx(Workbook, { owner, resource }) : owner.paged ? jsx(Pages, { owner, resource }) :
         jsx(entry.component, { ...face, ...owner.store, useTabInfo, useResource: resource,
           useDocumentPreviews: select => select(definitions), renderSlot, renderFactorySlot: noop,
           useContextMenu, sessionId: view.session, t: locale.bind(entry.descriptor.locale) }) }, 'body'),

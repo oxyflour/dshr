@@ -1092,5 +1092,6 @@ export function createReactHost(archivePath, output) {
   return { get current() { return current; }, document, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, open, mount, dispatch, close,
     anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, selectRequestSession, useSessionLifetime,
     cssValue,
+    asset: (path, digest) => inspectDesktopArchive(archivePath, archive => verified(archive, path, digest)),
     error: error => output({ kind: 'error', serial: current?.serial, text: error.message }) };
 }

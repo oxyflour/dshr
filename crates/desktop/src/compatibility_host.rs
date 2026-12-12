@@ -2369,7 +2369,7 @@ pub(super) fn stop_child(child: &mut Child) {
 }
 
 #[cfg(test)]
-pub(crate) use tests::BundleRegistry;
+pub(crate) use tests::{BundleRegistry, generate_office_fixture};
 
 #[cfg(test)]
 mod tests {
@@ -3437,7 +3437,7 @@ mod tests {
             .join("runtime/primary-runtime/dependencies/python/python.exe"))
     }
 
-    fn generate_office_fixture(notes: &Path) -> io::Result<()> {
+    pub(crate) fn generate_office_fixture(notes: &Path) -> io::Result<()> {
         fs::create_dir_all(notes)?;
         let generated = Command::new(packaged_python()?)
             .creation_flags(CREATE_NO_WINDOW)
