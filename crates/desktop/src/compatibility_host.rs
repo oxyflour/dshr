@@ -2677,9 +2677,19 @@ mod tests {
         assert!(!crate::stock_turn::eligible(root.path(), Some("standard")));
         let normal = tempfile::tempdir()?;
         assert!(crate::stock_turn::eligible(normal.path(), Some("standard")));
+        let stock_menu = crate::delegation_preferences::menu(normal.path())?;
+        let original_menu = crate::delegation_preferences::menu(root.path())?;
+        assert!(stock_menu.ready);
+        assert_eq!(stock_menu.options, original_menu.options);
+        assert_eq!(stock_menu.default_preset, original_menu.default_preset);
+        assert_eq!(stock_menu.workspace_open, original_menu.workspace_open);
+        assert_eq!(stock_menu.session_feedback, original_menu.session_feedback);
+        assert_eq!(stock_menu.session_export, original_menu.session_export);
+        assert_eq!(stock_menu.feedback_command, original_menu.feedback_command);
         for preset in ["standard", "minimal", "cordis", "ptc"] {
             use crate::delegation_preferences::{compact_policy, goal_command_available, plan_section};
             let preset = Some(preset);
+            assert_eq!(stock_menu.team_default(preset, true), original_menu.team_default(preset, true));
             assert_eq!(compact_policy(normal.path(), preset, true)?, compact_policy(root.path(), preset, true)?);
             assert_eq!(goal_command_available(normal.path(), preset, true)?, goal_command_available(root.path(), preset, true)?);
             assert_eq!(plan_section(normal.path(), preset, true)?, plan_section(root.path(), preset, true)?);
@@ -2693,6 +2703,7 @@ mod tests {
         assert!(crate::stock_turn::eligible(normal.path(), Some("standard")));
         fs::write(profile.join("cordis.patch.yml"), "- id: tool-schedule\n  disabled: true\n")?;
         assert!(!crate::stock_turn::eligible(normal.path(), Some("standard")));
+        assert!(!crate::delegation_preferences::menu(normal.path())?.ready);
         let actual: Value = serde_json::from_slice(&fs::read(root.path().join("desktop-subagents.json"))?)?;
         assert_eq!(actual, serde_json::from_str::<Value>(crate::stock_turn::CATALOG)?);
         let global = request(json!({"operation":"catalog","includeSchedule":true,"preset":null,"session":"parent-schedule","workspace":workspace}))?;

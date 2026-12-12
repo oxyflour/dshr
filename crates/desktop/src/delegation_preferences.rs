@@ -232,7 +232,9 @@ fn builtin_menu(home: &Path) -> io::Result<PresetMenu> {
 }
 
 pub(super) fn menu(home: &Path) -> io::Result<PresetMenu> {
-    let Some(snapshot) = load_snapshot(home)? else {
+    // Use the same source as command admission. In particular, minimal has
+    // no /plan command and a missing command does not imply a pending catalog.
+    let Some(snapshot) = command_snapshot(home, None)? else {
         return builtin_menu(home);
     };
     let ready = snapshot.preset_order.is_some()
