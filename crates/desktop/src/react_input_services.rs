@@ -18,6 +18,9 @@ struct ReferenceScope {
     home: PathBuf,
     workspace: PathBuf,
     current: Option<PathBuf>,
+    preset: Option<String>,
+    #[serde(default)]
+    locked: bool,
     #[serde(default)]
     files: bool,
     #[serde(default)]
@@ -57,6 +60,30 @@ impl ReferenceScope {
             &query,
             limit.min(entries.len()),
         ))
+    }
+
+    async fn catalog(self, method: &str, session: &str) -> io::Result<Option<Value>> {
+        let preset = self.preset.as_deref();
+        if !crate::stock_turn::eligible(&self.home, preset) {
+            return Ok(None);
+        }
+        let value = if method == "commands/list" {
+            crate::stock_turn::commands(preset, self.locked)?
+        } else {
+            let skills = crate::stock_turn::input_skills(&self.home, preset, self.locked)?;
+            let root = self.workspace.canonicalize()?;
+            let cwd = self
+                .current
+                .as_deref()
+                .filter(|path| {
+                    path.is_absolute()
+                        && path.is_dir()
+                        && path.canonicalize().is_ok_and(|dir| dir.starts_with(&root))
+                })
+                .unwrap_or(&self.workspace);
+            json!({"skills":skills.list_for_input(session, cwd).await?})
+        };
+        Ok(Some(json!({"ok":true,"value":value})))
     }
 
     async fn open_files(&self) -> io::Result<DesktopFileSearch> {
@@ -278,6 +305,15 @@ impl Services {
         let handle = self.jobs.spawn_local(async move {
             let result = if !permitted {
                 None
+            } else if connection.is_none() && matches!(method.as_str(), "skills/list" | "commands/list") {
+                match references {
+                    Some(scope) => match scope.catalog(&method, &session).await {
+                        Ok(Some(result)) => Some(result),
+                        Ok(None) => return json!({"kind":"catalogFallback","id":id,"serial":serial}),
+                        Err(error) => Some(json!({"ok":false,"error":{"code":"gateway/service-unavailable","message":error.to_string()}})),
+                    },
+                    None => return json!({"kind":"catalogFallback","id":id,"serial":serial}),
+                }
             } else if matches!(method.as_str(),"fileReferences/list"|"sessionReferenceResolver/candidates") {
                 match references {
                     Some(scope) => scope.candidates(&method,session,args,files).await.ok(),
@@ -338,6 +374,37 @@ mod tests {
         );
         assert!(store.committed_log(&workspace, "blank").is_err());
         Ok(())
+    }
+
+    #[test]
+    fn custom_catalog_fallback_is_scoped_to_the_current_request() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let profile = root.path().join("official-desktop/profiles/desktop");
+        std::fs::create_dir_all(&profile)?;
+        std::fs::write(
+            profile.join("cordis.patch.yml"),
+            "- id: tool-skill\n  disabled: true\n",
+        )?;
+        let mut services = Services::default();
+        services.prepare(&mut json!({"kind":"show","serial":1,"session":"active",
+            "referenceScope":{"home":root.path(),"workspace":root.path()}}));
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        tokio::task::LocalSet::new().block_on(&runtime, async {
+            for (id, agent) in [(1, "stale"), (2, "active")] {
+                services.dispatch(json!({"kind":"service","serial":1,"id":id,
+                    "method":"commands/list","args":{"agentId":agent}}))?;
+                let reply = services.reply().await;
+                assert_eq!(reply["id"], id);
+                if id == 1 {
+                    assert_eq!(reply["result"]["ok"], false);
+                } else {
+                    assert_eq!(reply["kind"], "catalogFallback");
+                }
+            }
+            Ok(())
+        })
     }
 
     #[test]

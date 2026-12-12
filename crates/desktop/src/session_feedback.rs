@@ -100,6 +100,19 @@ impl Conversation {
         .detach();
     }
 
+    pub(super) fn input_feedback_command(
+        &self,
+        input: String,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Task<std::io::Result<Value>>> {
+        let (workspace, id) = self.feedback_scope().filter(|_| self.can_run_feedback_command())?;
+        let home = self.data_home.as_ref().ok()?.clone();
+        let active = self.active_input.clone();
+        Some(cx.background_executor().spawn(async move {
+            feedback_core::command(&home, &workspace, &id, active, input, false).await
+        }))
+    }
+
     pub(super) fn send_feedback_command(
         &mut self,
         line: &str,
@@ -130,6 +143,7 @@ impl Conversation {
         self.composer.update(cx, |input, cx| input.set_text("", cx));
         let worker = cx.background_executor().spawn(async move {
             feedback_core::command(&home, &workspace, &id, active, input, attachments).await
+                .map(|mut execution| execution["result"].take())
         });
         cx.spawn(async move |view, cx| {
             let result = worker.await;

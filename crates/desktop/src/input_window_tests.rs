@@ -151,6 +151,21 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                         let turn = store.committed_log(&workspace,&id)?;
                         assert!(turn.events().iter().any(|event|event["type"]=="assistant/message"),"missing standard response");
                         assert!(!home.join("desktop-subagents.json").exists());
+                        for (index, (name, line)) in [("goal", "/goal"), ("plan", "/plan off"), ("feedback", "/feedback Good"), ("compact", "/compact invalid")].into_iter().enumerate() {
+                            wait_for_main_window(window, cx, "editable command menu", |this, _| {
+                                ready(this) && this.react_input.projection.as_ref().is_some_and(|p| !p.locked)
+                            }).await?;
+                            window.update(cx, |this, _, cx| {
+                                for agent in ["wrong-session", &id] {
+                                    this.input_control(6000 + index as u64, "commands/execute",
+                                        json!({"agentId":agent,"line":line,"submittedAttachments":[]}), cx);
+                                }
+                            }).unwrap();
+                            let count = || store.committed_log(&workspace,&id).map(|log| log.events().iter()
+                                .filter(|e| e["type"] == "command/run" && e["data"]["name"] == name).count());
+                            wait_for_main_window(window, cx, name, |_, _| count().is_ok_and(|n| n > 0)).await?;
+                            assert_eq!(count()?, 1);
+                        }
                     }
                     let script = root.path().join("reply.json");
                     fs::write(&script, br#"[{"text":["Restored history."]}]"#)?;

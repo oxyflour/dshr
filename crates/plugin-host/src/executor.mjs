@@ -432,6 +432,7 @@ async function handle(operation, args, callHost) {
         throw error;
       }
     }
+    case 'skills/list':
     case 'skills/compose':
     case 'skills/execute':
     case 'response-next':

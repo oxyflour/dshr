@@ -138,7 +138,19 @@ export function createSkillHandlers(context, load, measureStartup, packagedPrese
     const signal = new AbortController().signal;
     try {
       let result;
-      if (operation === 'skills/compose') {
+      if (operation === 'skills/list') {
+        // The pinned Windows desktop's local sandbox contributes a built-in
+        // skill even though this request does not mount the shell service.
+        if (process.platform === 'win32') {
+          const { registerAclDiagnosisSkill } = await load('dsh-sandbox-windows-acl');
+          registerAclDiagnosisSkill(context);
+        }
+        const skills = await context.skills.list({ cwd: active.cwd, scope: agent, signal });
+        result = skills.filter(skill => skill.invocation.userInvocable).map(skill => ({
+          name: skill.name, path: skill.path, description: skill.description,
+          whenToUse: skill.whenToUse, modelInvocable: skill.invocation.modelInvocable,
+        }));
+      } else if (operation === 'skills/compose') {
         context.skills.invalidateCache();
         const messages = args.claimed;
         const outcome = await context.waterfall('agent/pre-step', { agent, messages, step: args.step, signal },

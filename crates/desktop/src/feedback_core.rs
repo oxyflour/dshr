@@ -333,5 +333,5 @@ pub(super) async fn command(
     if !commit(&store, workspace, id, active.as_ref(), write).await? {
         return Err(io::ErrorKind::WouldBlock.into());
     }
-    Ok(result)
+    Ok(json!({"commandId":command,"result":result}))
 }

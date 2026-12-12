@@ -30,6 +30,7 @@ struct Selection {
     scope: TurnScope,
     directory: Option<PathBuf>,
     preset: Option<String>,
+    locked: bool,
     commands: bool,
     skills: bool,
     references: ReferencePreferences,
@@ -228,7 +229,8 @@ impl ReactInput {
         if let Some(selection) = &self.selection {
             self.send(json!({
                 "kind": "show", "serial": self.serial, "session": selection.scope.1,
-                "referenceScope":{"home":home,"workspace":selection.scope.0,"current":selection.directory},
+                "referenceScope":{"home":home,"workspace":selection.scope.0,"current":selection.directory,
+                    "preset":selection.preset, "locked":selection.locked},
                 "dark": selection.dark,
                 "teamClient": selection.team_client, "presets": presets,
                 "catalog": crate::compatibility_host::native_model_catalog(preferred),
@@ -475,6 +477,7 @@ impl Conversation {
             scope,
             directory: self.working_directory.clone(),
             preset: self.command_preset().map(str::to_owned),
+            locked: self.agent_preset_locked,
             commands,
             skills,
             references,
@@ -1251,7 +1254,7 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
                     let measurements = fixture.measurements.clone();
                     fixture.conversation.update(cx, |this, cx| {
                         this.react_input.selection = Some(Selection {
-                            scope: this.selected_scope().unwrap(), directory: None, preset: None, commands: true, skills: false,
+                            scope: this.selected_scope().unwrap(), directory: None, preset: None, locked:false, commands: true, skills: false,
                             references: this.ui_preferences.references, team_client: true, models: true, permissions: true, agent_preset: false,
                             dark: selector.dark,
                         });
@@ -1364,5 +1367,47 @@ pub(crate) fn assert_native_input_menu_geometry(url: &str, home: &std::path::Pat
         }).detach();
     });
     assert!(complete.get(), "hidden GPUI layout did not complete");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the locked Windows Desktop archive"]
+fn installed_slash_menu_without_host() -> std::io::Result<()> {
+    use std::{fs, io};
+    let root = tempfile::tempdir()?;
+    let home = root.path().join("home");
+    let workspace = root.path().join("workspace");
+    let skill = workspace.join(".agents/skills/local-menu-test");
+    fs::create_dir_all(&skill)?;
+    fs::create_dir(workspace.join(".git"))?;
+    fs::write(skill.join("SKILL.md"), "---\nname: local-menu-test\ndescription: Test slash invocation.\ndisable-model-invocation: true\n---\nTest.\n")?;
+    let (worker, frames) = ReactClient::Input.open::<Value>()?;
+    let send = |message| worker.try_send(message).map_err(io::Error::other);
+    send(json!({"kind":"show","serial":1,"session":"blank","height":320,
+        "referenceScope":{"home":home,"workspace":workspace,"preset":"standard"},
+        "dark":false,"commands":true,"skills":true,"controls":{"blank":true}}))?;
+    send(json!({"kind":"track","serial":1,"revision":1,"draft":"/","caret":1,"children":[]}))?;
+    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+        tokio::time::timeout(Duration::from_secs(20), async {
+            let mut command = false;
+            let mut skill = false;
+            loop {
+                let frame = frames.recv().await.map_err(io::Error::other)??;
+                match frame["kind"].as_str() {
+                    Some("connect" | "error") => return Err(io::Error::other(frame.to_string())),
+                    Some("frame") if frame["open"] == true => {
+                        let tree = frame["tree"].to_string();
+                        command |= tree.contains("permission");
+                        skill |= tree.contains("local-menu-test");
+                        if command && skill { break; }
+                    }
+                    _ => {}
+                }
+            }
+            Ok::<_, io::Error>(())
+        }).await?
+    })?;
+    assert!(!home.join("desktop-subagents.json").exists());
+    assert!(!home.join("sessions").exists());
     Ok(())
 }

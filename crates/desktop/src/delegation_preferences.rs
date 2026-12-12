@@ -326,6 +326,17 @@ fn command_snapshot(home: &Path, recorded: Option<&str>) -> io::Result<Option<Sn
     Ok(None)
 }
 
+pub(super) fn stock_command_flags(recorded: Option<&str>, locked: bool) -> io::Result<(bool, bool, bool)> {
+    let snapshot: Snapshot = serde_json::from_str(crate::stock_turn::CATALOG)?;
+    match snapshot.selected(recorded, locked) {
+        None => Ok((snapshot.goal_command == Some(true), snapshot.plan_section.is_some(), snapshot.compact_policy.is_some())),
+        Some(id) => {
+            let row = snapshot.presets.get(id).ok_or(io::ErrorKind::InvalidInput)?;
+            Ok((row.goal_command, row.plan_section.is_some(), row.compact_policy.is_some()))
+        }
+    }
+}
+
 pub(super) fn goal_command_available(
     home: &Path,
     recorded: Option<&str>,

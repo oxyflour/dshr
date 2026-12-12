@@ -14,6 +14,37 @@ use std::{
 pub(super) const CATALOG: &str = include_str!("../compat/stock-turn.json");
 const SCHEDULE: &str = include_str!("../compat/stock-schedule.json");
 
+pub(super) fn commands(preset: Option<&str>, locked: bool) -> io::Result<Value> {
+    let (goal, plan, compact) = crate::delegation_preferences::stock_command_flags(preset, locked)?;
+    let mut commands: Vec<Value> =
+        serde_json::from_str(include_str!("../compat/stock-commands.json"))?;
+    commands.retain(|row| match row["name"].as_str() {
+        Some("goal") => goal,
+        Some("plan") => plan,
+        Some("compact") => compact,
+        Some("permission" | "export" | "feedback") => true,
+        _ => false,
+    });
+    Ok(Value::Array(commands))
+}
+
+pub(super) fn input_skills(
+    home: &Path,
+    preset: Option<&str>,
+    locked: bool,
+) -> io::Result<dshr_agent_core::DesktopSkills> {
+    if let Some(skills) = crate::delegation_preferences::stock_turn(home, preset, locked)?.skills {
+        return Ok(skills);
+    }
+    // Minimal and unscoped sessions see the global Office and Windows providers.
+    // This descriptor is for discovery only. It grants no model tool or filesystem roots.
+    Ok(dshr_agent_core::DesktopSkills {
+        executable: desktop_installation()?,
+        home: home.join("official-desktop"),
+        config: json!({"office":{"pythonEnvironment":"workspace-dependencies"}}),
+    })
+}
+
 fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
@@ -36,22 +67,26 @@ fn pristine(home: &Path) -> io::Result<bool> {
         &desktop,
         &[
             "profiles",
+            "agents",
             "storages",
             ".credentials.yaml",
             ".anonymous-user-id",
         ],
-    )? || !only(
-        &desktop.join("storages"),
-        &["session_projcache", "workspace.json"],
-    )? || !only(
-        &profile,
-        &[
-            "package.json",
-            "cordis.yml",
-            "cordis.patch.yml",
-            "pnpm-workspace.yaml",
-        ],
-    )? {
+    )? || !only(&desktop.join("agents"), &["skills"])?
+        || !only(
+            &desktop.join("storages"),
+            &["session_projcache", "workspace.json"],
+        )?
+        || !only(
+            &profile,
+            &[
+                "package.json",
+                "cordis.yml",
+                "cordis.patch.yml",
+                "pnpm-workspace.yaml",
+            ],
+        )?
+    {
         return Ok(false);
     }
     let stock: Value = serde_json::from_str(CATALOG)?;

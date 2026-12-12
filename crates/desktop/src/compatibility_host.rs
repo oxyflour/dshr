@@ -6005,12 +6005,29 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                     id: id.into(),
                 }),
             )?;
-            fixture.exercise_with_endpoint(
+            let response = fixture.exercise_output(
                 "session-skills",
                 Some(id),
                 Some(&json!({"fixtureRoot":root.path(),"workspace":workspace}).to_string()),
             )?;
+            let original: Value = serde_json::from_slice(&response)?;
+            assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
+            let skills = crate::stock_turn::input_skills(&home, Some(id), true)?;
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+            assert_eq!(original["skills"], runtime.block_on(skills.list_for_input(id, &workspace))?);
             fixture.close()?;
+        }
+        for id in ["minimal", "cordis"] {
+            store.set_agent_preset(&workspace, id, id, false)?;
+            let fixture = FixtureHost::start(&home, Some(ActiveSession {
+                store: store.clone(), workspace: workspace.clone(), id: id.into()
+            }))?;
+            let original: Value = serde_json::from_slice(&fixture.exercise_output("input-catalog", Some(id), None)?)?;
+            fixture.close()?;
+            assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
+            let skills = crate::stock_turn::input_skills(&home, Some(id), true)?;
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+            assert_eq!(original["skills"], runtime.block_on(skills.list_for_input(id, &workspace))?, "{id}");
         }
         Ok(())
     }

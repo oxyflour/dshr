@@ -468,11 +468,20 @@ switch (fixture.phase) {
     }
     break;
   }
+  case 'input-catalog': {
+    const sessionId = fixture.sessionId;
+    const commands = await call('commands/list', {agentId:sessionId});
+    const skills = await call('skills/list',{request:{sessionId}});
+    assert.ok(commands.ok && skills.ok);
+    process.stdout.write(JSON.stringify({commands:commands.value,skills:skills.value.skills}));
+    break;
+  }
   case 'session-skills': {
     assert.ok((await index()).includes('@deepseek-ai/dsh-client-ui-skill'));
     const sessionId = fixture.sessionId;
     const result = await call('skills/list', { request: { sessionId } });
     assert.equal(result.ok, true, JSON.stringify(result.error));
+    process.stdout.write(JSON.stringify({commands:(await call('commands/list',{agentId:sessionId})).value,skills:result.value.skills}));
     const skills = result.value.skills;
     const guide = skills.find(skill => skill.name === 'desk-guide');
     assert.equal(guide.modelInvocable, false);

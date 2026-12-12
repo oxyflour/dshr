@@ -207,6 +207,14 @@ impl Conversation {
         let Some(selection) = &self.react_input.selection else {
             return;
         };
+        if method == "commands/execute"
+            && !args["line"]
+                .as_str()
+                .is_some_and(|s| s.starts_with("/permission "))
+        {
+            self.input_command(id, args, cx);
+            return;
+        }
         let change = Change::parse(method, &args, &selection.scope.1).and_then(|change| {
             let projection = self.react_input.projection.as_ref().ok_or_else(invalid)?;
             let allowed = match &change {
@@ -222,6 +230,113 @@ impl Conversation {
             }
         });
         self.apply_control(change, Some(id), None, cx);
+    }
+
+    fn input_command(&mut self, id: u64, args: Value, cx: &mut Context<Self>) {
+        use crate::compatibility_turns::ActionResult;
+        use dshr_agent_core::{GoalCommand, PlanCommand};
+        let serial = self.react_input.serial;
+        let respond = move |this: &Self, result: io::Result<Value>| {
+            if this.react_input.serial != serial {
+                return;
+            }
+            let result = match result {
+                Ok(value) => json!({"ok":true,"value":value}),
+                Err(error) => {
+                    json!({"ok":false,"error":{"code":"gateway/invocation-unavailable","message":error.to_string()}})
+                }
+            };
+            this.react_input
+                .send(json!({"kind":"reply","serial":serial,"id":id,"result":result}));
+        };
+        let Some((name, input)) = self.authorized_input_command(&args) else {
+            return respond(self, Err(invalid()));
+        };
+        if name == "feedback" {
+            let Some(task) = self.input_feedback_command(input, cx) else {
+                return respond(self, Err(invalid()));
+            };
+            cx.spawn(async move |view, cx| {
+                let result = task.await;
+                let _ = view.update(cx, |this, _| respond(this, result));
+            })
+            .detach();
+            return;
+        }
+        let (reply, result) = std::sync::mpsc::channel();
+        match name.as_str() {
+            "goal" => self.submit_goal_command(
+                GoalCommand {
+                    raw_input: input,
+                    attachments: vec![],
+                    attachment_error: None,
+                },
+                Some(reply),
+                None,
+                cx,
+            ),
+            "plan" => self.submit_plan_command(
+                PlanCommand {
+                    raw_input: input,
+                    attachments: vec![],
+                    attachment_error: None,
+                },
+                None,
+                Some(reply),
+                cx,
+            ),
+            "compact" => self.submit_compact_command(input, false, Some(reply), None, cx),
+            _ => return respond(self, Err(invalid())),
+        }
+        cx.spawn(async move |view, cx| {
+            let receipt = loop {
+                match result.try_recv() {
+                    Ok(ActionResult::GoalCommand(value)) => break Ok(json!(value)),
+                    Ok(ActionResult::PlanCommand(value)) => break Ok(json!(value)),
+                    Ok(ActionResult::CompactCommand(value)) => break Ok(value),
+                    Ok(ActionResult::Busy) => break Err(io::ErrorKind::WouldBlock.into()),
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {
+                        if view.upgrade().is_none() {
+                            return;
+                        }
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(15))
+                            .await;
+                    }
+                    _ => break Err(invalid()),
+                }
+            };
+            let _ = view.update(cx, |this, _| respond(this, receipt));
+        })
+        .detach();
+    }
+
+    fn authorized_input_command(&self, args: &Value) -> Option<(String, String)> {
+        let selection = self.react_input.selection.as_ref()?;
+        let home = self.data_home.as_ref().ok()?;
+        if !selection.commands
+            || self.closing
+            || self.is_archived()
+            || self.react_input.projection.as_ref()?.locked
+            || !self.is_turn_scope(&selection.scope)
+            || args["agentId"] != selection.scope.1
+            || args["submittedAttachments"] != json!([])
+            || !crate::stock_turn::eligible(home, self.command_preset())
+        {
+            return None;
+        }
+        let line = args["line"].as_str()?.strip_prefix('/')?;
+        let end = line.find([' ', '\t', '\n', '\r']).unwrap_or(line.len());
+        let (name, input) = line.split_at(end);
+        let commands =
+            crate::stock_turn::commands(self.command_preset(), self.agent_preset_locked)
+                .ok()?;
+        if !commands.as_array()?.iter().any(|row| row["name"] == name)
+            || (name == "feedback" && line.encode_utf16().count() >= 8192)
+        {
+            return None;
+        }
+        Some((name.into(), input.into()))
     }
 
     pub(in crate::conversation) fn commit_permission(

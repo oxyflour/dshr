@@ -29,8 +29,11 @@ export function embeddedInput(host) {
         return { ok: true, value: view.catalog };
       }
       const core = (method === 'commands/execute' && /^\/permission(?:\s|$)/.test(args.line))
+        || (method === 'commands/execute' && !view.remoteCatalog && args.submittedAttachments?.length === 0
+          && /^\/(goal|plan|compact|feedback)(?=$|[\t\n\r ])/u.test(args.line))
         || ['session/selectModel', 'agentTeams/setEnabled', 'agentPresets/select'].includes(method);
       const reference = method === 'fileReferences/list' || method === 'sessionReferenceResolver/candidates';
+      const catalog = method === 'skills/list' || method === 'commands/list';
       const id = ++sequence;
       return new Promise((resolve, reject) => {
         const finish = result => {
@@ -41,16 +44,20 @@ export function embeddedInput(host) {
         };
         const abort = () => {
           pending.delete(id);
-          if (!core && (view.connected || reference)) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
+          if (!core && (view.connected || reference || catalog)) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
           reject(scope.reason);
         };
         scope.addEventListener('abort', abort, { once: true });
+        let sent = false;
         const send = () => {
-          if (core || reference) return;
-          if (view.connected) dshrEmit(JSON.stringify({ kind: 'service', serial: view.serial, id, method, args }));
-          else if (view.failed) finish({ ok: false, error: { message: '当前会话服务不可用。' } });
+          if (core || reference || sent || !view.commandsRequested) return;
+          if (view.connected || (catalog && !view.remoteCatalog)) {
+            sent = true;
+            dshrEmit(JSON.stringify({ kind: 'service', serial: view.serial, id, method, args }));
+          } else if (view.failed) finish({ ok: false, error: { message: '当前会话服务不可用。' } });
+          else connect(view);
         };
-        pending.set(id, { finish, send });
+        pending.set(id, { finish, send, retry() { view.remoteCatalog = true; sent = false; send(); } });
         if (reference) {
           dshrEmit(JSON.stringify({ kind: 'service', serial: view.serial, id, method, args }));
         } else if (core) {
@@ -58,8 +65,6 @@ export function embeddedInput(host) {
         } else {
           // The command plugin prefetches when mounted. Resolve that request
           // when a slash source is actually used, including keyboard invocation.
-          if (view.commandsRequested) connect(view);
-          else view.deferredCommands = true;
           send();
         }
       });
@@ -73,6 +78,9 @@ export function embeddedInput(host) {
       client.receive({ kind: 'modelsConnected', serial: message.serial });
       return;
     }
+    if (message.kind === 'catalogFallback' && current?.serial === message.serial) {
+      return pending.get(message.id)?.retry();
+    }
     if (message.kind === 'connection' || message.kind === 'reply') {
       if (!current || message.serial !== current.serial) return;
       if (message.kind === 'reply') return pending.get(message.id)?.finish(message.result);
@@ -85,7 +93,7 @@ export function embeddedInput(host) {
     if (current && message.serial === current.serial && (message.kind === 'toggleCommands'
         || (message.kind === 'track' && !message.frozen && /(?:^|\s)\//.test(message.draft)))) {
       current.commandsRequested = true;
-      if (current.deferredCommands) connect(current);
+      for (const request of pending.values()) request.send();
     }
     if (message.kind === 'seat' && current?.serial === message.serial && message.event === 'click'
         && !current.queriedProviders && current.models && message.modelTrigger) {
