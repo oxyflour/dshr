@@ -316,12 +316,22 @@ pub(super) fn mcp_available(home: &Path) -> io::Result<bool> {
     Ok(load_snapshot(home)?.is_some_and(|snapshot| snapshot.mcp_available == Some(true)))
 }
 
+fn command_snapshot(home: &Path, recorded: Option<&str>) -> io::Result<Option<Snapshot>> {
+    if let Some(snapshot) = load_snapshot(home)? {
+        return Ok(Some(snapshot));
+    }
+    if crate::stock_turn::eligible(home, recorded) {
+        return Ok(Some(serde_json::from_str(crate::stock_turn::CATALOG)?));
+    }
+    Ok(None)
+}
+
 pub(super) fn goal_command_available(
     home: &Path,
     recorded: Option<&str>,
     locked: bool,
 ) -> io::Result<Option<bool>> {
-    let Some(snapshot) = load_snapshot(home)? else {
+    let Some(snapshot) = command_snapshot(home, recorded)? else {
         return Ok(None);
     };
     Ok(snapshot.goal_command.map(|global| {
@@ -338,7 +348,7 @@ pub(super) fn compact_policy(
     recorded: Option<&str>,
     locked: bool,
 ) -> io::Result<Option<Value>> {
-    let Some(snapshot) = load_snapshot(home)? else {
+    let Some(snapshot) = command_snapshot(home, recorded)? else {
         return Ok(None);
     };
     Ok(match snapshot.selected(recorded, locked) {
@@ -355,7 +365,7 @@ pub(super) fn plan_section(
     recorded: Option<&str>,
     locked: bool,
 ) -> io::Result<Option<String>> {
-    let Some(snapshot) = load_snapshot(home)? else {
+    let Some(snapshot) = command_snapshot(home, recorded)? else {
         return Ok(None);
     };
     Ok(snapshot
@@ -389,9 +399,21 @@ pub(super) fn resolve_turn(
     recorded: Option<&str>,
     locked: bool,
 ) -> io::Result<PresetRuntime> {
-    let Some(mut snapshot) = load_snapshot(home)? else {
+    let Some(snapshot) = load_snapshot(home)? else {
         return Ok(PresetRuntime::default());
     };
+    resolve_snapshot(home, recorded, locked, snapshot)
+}
+
+pub(super) fn stock_turn(
+    home: &Path,
+    recorded: Option<&str>,
+    locked: bool,
+) -> io::Result<PresetRuntime> {
+    resolve_snapshot(home, recorded, locked, serde_json::from_str(crate::stock_turn::CATALOG)?)
+}
+
+fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot:Snapshot) -> io::Result<PresetRuntime> {
     let plan_section = snapshot
         .scoped_plan_section(recorded, locked)
         .map(str::to_owned);

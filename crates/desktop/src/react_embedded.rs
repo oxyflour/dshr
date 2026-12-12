@@ -14,8 +14,7 @@ use serde_json::Value;
 
 use crate::compatibility_host::desktop_installation;
 
-#[path = "react_archive.rs"]
-mod archive;
+use crate::react_archive as archive;
 #[path = "react_embedded_cordis.rs"]
 mod cordis;
 #[path = "react_input_services.rs"]

@@ -133,7 +133,16 @@ impl ChildTurns {
         locked: bool,
     ) -> io::Result<dshr_agent_core::InteractivePresetTurn> {
         let runtime = crate::delegation_preferences::resolve_turn(home, recorded, locked)?;
-        Ok(dshr_agent_core::InteractivePresetTurn {
+        Ok(self.bind_runtime(workspace, root, runtime))
+    }
+
+    pub(super) fn bind_runtime(
+        &self,
+        workspace: &Path,
+        root: &str,
+        runtime: crate::delegation_preferences::PresetRuntime,
+    ) -> dshr_agent_core::InteractivePresetTurn {
+        dshr_agent_core::InteractivePresetTurn {
             default_preset: runtime.default_preset,
             allowed_tools: runtime.native_tools,
             goal_tools: runtime.goal_tools,
@@ -155,7 +164,7 @@ impl ChildTurns {
             delegation: self.bind_delegation(workspace, root, runtime.tools, runtime.policy),
             ptc: runtime.ptc,
             mcp: None,
-        })
+        }
     }
 
     pub(super) fn resolve_root_preset(

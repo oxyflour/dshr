@@ -1856,9 +1856,11 @@ fn run_for_client(
         .map(|settings| WorkspaceDependencies::new(runtime(), settings))
         .transpose()?;
     // A PTC callback holds the program worker's channel until it receives the skill result.
+    // Other Desktop calls can reuse the turn executor's isolated skills lane.
     let skill_worker = options
         .desktop_skills
         .as_ref()
+        .filter(|_| options.allow.contains(RUN_CODE))
         .map(|desktop| {
             ToolWorker::for_desktop(&desktop.executable, Duration::from_secs(8)).map(Arc::new)
         })

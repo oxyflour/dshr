@@ -19,6 +19,7 @@ pub(crate) struct WorkspaceCapture<'a> {
     runtime: &'a Runtime,
     settings: &'a DesktopWorkspaceChanges,
     worker: Option<OriginalWorkspaceRecorder>,
+    pending: bool,
     turn: u64,
 }
 
@@ -34,15 +35,31 @@ impl<'a> WorkspaceCapture<'a> {
         {
             return None;
         }
-        let worker = runtime.block_on(OriginalWorkspaceRecorder::start(&settings.executable, json!({
-            "workspace":session.workspace(),"session":session.id(),"turn":turn,"config":settings.config,
-        }))).map_err(|error| eprintln!("dshr: workspace recorder could not start: {error}")).ok()?;
         Some(Self {
             runtime,
             settings,
-            worker: Some(worker),
+            worker: None,
+            pending: true,
             turn,
         })
+    }
+
+    // The original recorder takes its Git baseline at tools/pre-execute.
+    // Even a shell or run_code call may write files, so start before the
+    // first dispatch, regardless of tool name. A text-only turn needs no Git.
+    pub(crate) fn before_dispatch(&mut self, session: &Session) {
+        if !std::mem::take(&mut self.pending) {
+            return;
+        }
+        self.worker = self
+            .runtime
+            .block_on(OriginalWorkspaceRecorder::start(
+                &self.settings.executable,
+                json!({"workspace":session.workspace(),"session":session.id(),
+                "turn":self.turn,"config":self.settings.config}),
+            ))
+            .map_err(|error| eprintln!("dshr: workspace recorder could not start: {error}"))
+            .ok();
     }
 
     pub(crate) fn capture(&self, session: &Session, call: &ToolCall) {

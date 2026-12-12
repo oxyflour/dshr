@@ -1,0 +1,659 @@
+{
+  "version": 1,
+  "profile": [
+    "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f",
+    "ef189a8c27db6d63930aa3046a3040482e952eafcb7487c644d508e8d461f027"
+  ],
+  "tools": {
+    "spawnDepth": null,
+    "forkDepth": null,
+    "maxActive": 8,
+    "control": false,
+    "interrupt": false
+  },
+  "goalTools": [],
+  "goalCommand": false,
+  "teamCatalog": true,
+  "team": {
+    "maxTasks": 256,
+    "defaultEnabled": false
+  },
+  "mcpAvailable": false,
+  "sessionExport": true,
+  "sessionFeedback": true,
+  "feedbackCommand": true,
+  "workspaceOpen": true,
+  "presentCatalog": true,
+  "skillCatalog": true,
+  "workspaceDependencyCatalog": true,
+  "workspaceDependencies": true,
+  "officeCatalog": true,
+  "workspaceChangesCatalog": true,
+  "workspaceChanges": {},
+  "webApiCatalog": true,
+  "shellCatalog": true,
+  "persistentShellCatalog": true,
+  "jobControllerCatalog": true,
+  "compactPolicy": null,
+  "compactCatalog": true,
+  "planSection": null,
+  "planCatalog": true,
+  "presets": {
+    "standard": {
+      "name": null,
+      "nativeTools": [
+        "read",
+        "write",
+        "edit",
+        "glob",
+        "grep",
+        "skill",
+        "load_workspace_dependencies",
+        "office_render",
+        "office_convert",
+        "office_recalculate"
+      ],
+      "ptc": null,
+      "goalTools": [
+        "get_goal",
+        "create_goal",
+        "update_goal"
+      ],
+      "team": {
+        "maxTasks": 256,
+        "defaultEnabled": false
+      },
+      "todoParallel": true,
+      "presentMaxFiles": 8,
+      "skills": {
+        "registry": {},
+        "tool": {},
+        "filesystem": {
+          "customSkillDirs": []
+        },
+        "packagedPreset": true,
+        "office": {
+          "pythonEnvironment": "workspace-dependencies"
+        }
+      },
+      "workspaceDependencies": true,
+      "office": {
+        "tool": {},
+        "kit": {
+          "outputDirectory": {
+            "__jsExpr": "dshHomePath('office-kit', 'outputs')"
+          }
+        }
+      },
+      "questions": {
+        "mode": "legacy",
+        "timeout": 120
+      },
+      "web": {
+        "tool": {
+          "fetch": true,
+          "searchTimeoutMs": 60000
+        },
+        "fetch": {},
+        "search": {
+          "apiKeyEnv": "DEEPSEEK_API_KEY",
+          "model": "deepseek-v4-flash",
+          "apiVersion": "2023-06-01",
+          "maxTokens": 4096,
+          "maxUses": 5
+        },
+        "api": {
+          "count": 10,
+          "searchRequestsPerSecond": 5,
+          "sendOriginalQuestion": true,
+          "searchBilling": "auto",
+          "fetchBilling": "auto"
+        },
+        "fetchEnabled": true,
+        "searchEnabled": true,
+        "fetchProvider": "http",
+        "timeoutPolicy": true
+      },
+      "shell": {
+        "tools": [
+          "pwsh",
+          "job_list",
+          "job_output",
+          "job_kill"
+        ],
+        "mounts": {
+          "subprocess": null,
+          "sandbox": null,
+          "pwsh-sandbox": null,
+          "shell-env": null,
+          "tool-pwsh": null,
+          "jobs": null,
+          "tool-jobs": null,
+          "job-controller": null
+        },
+        "timeoutPolicy": true
+      },
+      "goalCommand": true,
+      "compactPolicy": {
+        "config": null,
+        "toolPruner": {
+          "thresholdChars": 8192,
+          "headChars": 4096,
+          "tailChars": 1024
+        },
+        "imageOffload": true
+      },
+      "planSection": "You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.\n\nExplore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.\n\nThe tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.\n\nResolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.\n\nMake the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.\n\nWhen ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask \"should I proceed?\" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.\n",
+      "tools": {
+        "spawnDepth": 1,
+        "forkDepth": 1,
+        "maxActive": 8,
+        "control": true,
+        "interrupt": false,
+        "spawnModelSelection": true,
+        "modelDiscovery": true
+      }
+    },
+    "ptc": {
+      "name": null,
+      "nativeTools": [
+        "read",
+        "write",
+        "edit",
+        "glob",
+        "grep",
+        "skill",
+        "load_workspace_dependencies",
+        "office_render",
+        "office_convert",
+        "office_recalculate"
+      ],
+      "ptc": {
+        "executor": null,
+        "runtime": null,
+        "search": {
+          "sampleOverCapGlobResults": false
+        },
+        "subagentBindings": [
+          {
+            "name": "list_agents",
+            "description": "List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation.",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            },
+            "output": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "running",
+                      "inactive",
+                      "corrupt",
+                      "unsupported",
+                      "unavailable"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "status"
+                ]
+              }
+            }
+          },
+          {
+            "name": "wait_agent",
+            "description": "Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "timeout_ms": {
+                  "type": "integer",
+                  "description": "Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000."
+                }
+              }
+            },
+            "output": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "timedOut": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "timedOut"
+              ]
+            }
+          },
+          {
+            "name": "send_message",
+            "description": "Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "agent": {
+                  "type": "string",
+                  "description": "The name of another agent in your subagent tree, as shown by list_agents."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "The message to deliver to the agent."
+                }
+              },
+              "required": [
+                "agent",
+                "message"
+              ]
+            },
+            "output": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "messageId"
+              ]
+            }
+          },
+          {
+            "name": "list_subagent_models",
+            "description": "Inspect the routes available for explicit subagent model selection. No arguments: authorized providers. `provider`: that provider's authorized models. `provider` + `model`: that model and its reasoning efforts. Query when choosing an explicit child route or reasoning effort. Omit optional fields rather than sending empty strings.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "description": "Registered LLM provider id."
+                },
+                "model": {
+                  "type": "string",
+                  "description": "Exact model id; requires provider."
+                }
+              }
+            },
+            "output": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subagent",
+            "description": "Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context. The subagent returns its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes. Omit `provider`, `model`, and `reasoning_effort` to use child defaults, falling back to compatible parent values.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "cwd": {
+                  "type": "string",
+                  "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on."
+                },
+                "prompt": {
+                  "type": "string",
+                  "description": "The complete, self-contained task for the subagent. It does not share this conversation's context, so include everything it needs."
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "Child LLM provider id; requires `model`."
+                },
+                "model": {
+                  "type": "string",
+                  "description": "Model id within that provider; requires `provider`."
+                },
+                "reasoning_effort": {
+                  "type": "string",
+                  "description": "Reasoning effort id; requires `provider` and `model`. Omit to use the selected model's default, even when it matches the parent or configured route."
+                }
+              },
+              "required": [
+                "description",
+                "prompt"
+              ]
+            },
+            "output": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "activation"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "subagent_fork",
+            "description": "Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn). Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself. You receive its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "cwd": {
+                  "type": "string",
+                  "description": "Initial child working directory. Relative paths use your current directory; omitted inherits it. Later directory changes in either agent are independent."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on."
+                },
+                "prompt": {
+                  "type": "string",
+                  "description": "The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new."
+                }
+              },
+              "required": [
+                "description",
+                "prompt"
+              ]
+            },
+            "output": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "activation"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ]
+            }
+          }
+        ]
+      },
+      "goalTools": [
+        "get_goal",
+        "create_goal",
+        "update_goal"
+      ],
+      "team": {
+        "maxTasks": 256,
+        "defaultEnabled": false
+      },
+      "todoParallel": true,
+      "presentMaxFiles": 8,
+      "skills": {
+        "registry": {},
+        "tool": {},
+        "filesystem": {},
+        "packagedPreset": false,
+        "office": {
+          "pythonEnvironment": "workspace-dependencies"
+        }
+      },
+      "workspaceDependencies": true,
+      "office": {
+        "tool": {},
+        "kit": {
+          "outputDirectory": {
+            "__jsExpr": "dshHomePath('office-kit', 'outputs')"
+          }
+        }
+      },
+      "questions": {
+        "mode": "legacy",
+        "timeout": 120
+      },
+      "web": {
+        "tool": {
+          "fetch": true,
+          "searchTimeoutMs": 60000
+        },
+        "fetch": {},
+        "search": {
+          "apiKeyEnv": "DEEPSEEK_API_KEY",
+          "model": "deepseek-v4-flash",
+          "apiVersion": "2023-06-01",
+          "maxTokens": 4096,
+          "maxUses": 5
+        },
+        "api": {
+          "count": 10,
+          "searchRequestsPerSecond": 5,
+          "sendOriginalQuestion": true,
+          "searchBilling": "auto",
+          "fetchBilling": "auto"
+        },
+        "fetchEnabled": true,
+        "searchEnabled": true,
+        "fetchProvider": "http",
+        "timeoutPolicy": true
+      },
+      "shell": {
+        "tools": [
+          "pwsh",
+          "job_list",
+          "job_output",
+          "job_kill"
+        ],
+        "mounts": {
+          "subprocess": null,
+          "sandbox": null,
+          "pwsh-sandbox": null,
+          "shell-env": null,
+          "tool-pwsh": null,
+          "jobs": null,
+          "tool-jobs": null,
+          "job-controller": null
+        },
+        "timeoutPolicy": true
+      },
+      "goalCommand": true,
+      "compactPolicy": {
+        "config": null,
+        "toolPruner": {
+          "thresholdChars": 8192,
+          "headChars": 4096,
+          "tailChars": 1024
+        },
+        "imageOffload": true
+      },
+      "planSection": "You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.\n\nExplore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.\n\nThe tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.\n\nResolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.\n\nMake the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.\n\nWhen ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask \"should I proceed?\" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.\n",
+      "tools": {
+        "spawnDepth": 1,
+        "forkDepth": 1,
+        "maxActive": 8,
+        "control": true,
+        "interrupt": false,
+        "spawnModelSelection": true,
+        "modelDiscovery": true
+      }
+    },
+    "minimal": {
+      "name": null,
+      "nativeTools": [
+        "load_workspace_dependencies"
+      ],
+      "ptc": null,
+      "goalTools": [],
+      "team": {
+        "maxTasks": 256,
+        "defaultEnabled": false
+      },
+      "workspaceDependencies": true,
+      "shell": {
+        "tools": [
+          "pwsh"
+        ],
+        "mounts": {
+          "subprocess": null,
+          "sandbox": null,
+          "pty": null,
+          "terminal-pwsh": {
+            "shellDialect": "pwsh",
+            "timeoutMs": 300000
+          },
+          "persistent-pwsh": {
+            "timeoutMs": 300000,
+            "description": "Run commands in a PowerShell shell\n* When invoking this tool, the contents of the \"command\" parameter does NOT need to be XML-escaped.\n* You don't have access to the internet via this tool.\n* State is persistent across command calls and discussions with the user.\n* Use native Windows paths (C:\\...) and $env:NAME variables; this is PowerShell, not bash.\n* Please avoid commands that may produce a very large amount of output.\n* Please run long lived commands in the background, e.g. 'Start-Job' or start a server with Start-Process."
+          }
+        },
+        "timeoutPolicy": true,
+        "persistent": true
+      },
+      "goalCommand": false,
+      "compactPolicy": {
+        "config": null,
+        "imageOffload": true
+      },
+      "planSection": null,
+      "tools": {
+        "spawnDepth": null,
+        "forkDepth": null,
+        "maxActive": 8,
+        "control": false,
+        "interrupt": false
+      }
+    },
+    "cordis": {
+      "name": null,
+      "nativeTools": [
+        "read",
+        "write",
+        "edit",
+        "glob",
+        "grep",
+        "skill",
+        "load_workspace_dependencies"
+      ],
+      "ptc": null,
+      "goalTools": [
+        "get_goal",
+        "create_goal",
+        "update_goal"
+      ],
+      "team": {
+        "maxTasks": 256,
+        "defaultEnabled": false
+      },
+      "todoParallel": true,
+      "presentMaxFiles": 8,
+      "skills": {
+        "registry": {},
+        "tool": {},
+        "filesystem": {
+          "customSkillDirs": []
+        },
+        "packagedPreset": true,
+        "office": {
+          "pythonEnvironment": "workspace-dependencies"
+        }
+      },
+      "workspaceDependencies": true,
+      "questions": {
+        "mode": "legacy",
+        "timeout": 120
+      },
+      "web": {
+        "tool": {
+          "fetch": true,
+          "searchTimeoutMs": 60000
+        },
+        "fetch": {},
+        "search": {
+          "apiKeyEnv": "DEEPSEEK_API_KEY",
+          "model": "deepseek-v4-flash",
+          "apiVersion": "2023-06-01",
+          "maxTokens": 4096,
+          "maxUses": 5
+        },
+        "api": {
+          "count": 10,
+          "searchRequestsPerSecond": 5,
+          "sendOriginalQuestion": true,
+          "searchBilling": "auto",
+          "fetchBilling": "auto"
+        },
+        "fetchEnabled": true,
+        "searchEnabled": true,
+        "fetchProvider": "http",
+        "timeoutPolicy": true
+      },
+      "shell": {
+        "tools": [
+          "pwsh",
+          "job_list",
+          "job_output",
+          "job_kill"
+        ],
+        "mounts": {
+          "subprocess": null,
+          "sandbox": null,
+          "pwsh-sandbox": null,
+          "shell-env": null,
+          "tool-pwsh": null,
+          "jobs": null,
+          "tool-jobs": null,
+          "job-controller": null
+        },
+        "timeoutPolicy": true
+      },
+      "goalCommand": true,
+      "compactPolicy": {
+        "config": null,
+        "toolPruner": {
+          "thresholdChars": 8192,
+          "headChars": 4096,
+          "tailChars": 1024
+        },
+        "imageOffload": true
+      },
+      "planSection": "You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.\n\nExplore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.\n\nThe tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.\n\nResolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.\n\nMake the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.\n\nWhen ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask \"should I proceed?\" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.\n",
+      "tools": {
+        "spawnDepth": 1,
+        "forkDepth": 1,
+        "maxActive": 8,
+        "control": true,
+        "interrupt": false,
+        "spawnModelSelection": true,
+        "modelDiscovery": true
+      }
+    }
+  },
+  "allowedModels": null,
+  "defaultPreset": "standard",
+  "presetOrder": [
+    "standard",
+    "ptc",
+    "minimal",
+    "cordis"
+  ],
+  "codingTools": true,
+  "programCatalog": true,
+  "programSearchCatalog": true
+}

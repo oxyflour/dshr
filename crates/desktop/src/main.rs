@@ -17,6 +17,10 @@ mod file_preview;
 #[cfg(windows)]
 mod mcp;
 #[cfg(windows)]
+mod react_archive;
+#[cfg(windows)]
+mod stock_turn;
+#[cfg(windows)]
 mod model_preferences;
 #[cfg(windows)]
 mod permission_probe;

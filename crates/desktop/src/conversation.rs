@@ -1577,9 +1577,8 @@ impl Conversation {
         let preset_scope = (home.clone(), workspace.clone(), session_id.clone());
         let children = self.child_turns.clone();
         let desktop_image_runtime = crate::compatibility_host::desktop_installation().ok();
-        let mcp_host = desktop_image_runtime
-            .as_ref()
-            .and_then(|_| self.turn_tool_host(cx));
+        let stock_candidate = self.desktop_host.is_none();
+        let tool_source = desktop_image_runtime.as_ref().map(|_| self.turn_tool_source(cx));
         let goal_only = armed_goal.is_some();
         let input = armed_goal.unwrap_or_default();
         let native = admission_reply.is_none() && !goal_only && wake.is_none();
@@ -1655,6 +1654,18 @@ impl Conversation {
                 let mut job_notices = HashMap::new();
                 let resolve = |recorded: Option<&str>, locked: bool| {
                     let (home, workspace, id) = &preset_scope;
+                    if stock_candidate && let Some(source) = &tool_source
+                        && crate::stock_turn::eligible(home, recorded)
+                    {
+                        let runtime = crate::delegation_preferences::stock_turn(home, recorded, locked)?;
+                        let mut resolved = children.bind_runtime(workspace, id, runtime);
+                        resolved.mcp = crate::mcp::stock(
+                            source.clone(), recorded.or(resolved.default_preset.as_deref()),
+                            workspace, id, &worker_cancel,
+                        )?;
+                        return Ok(resolved);
+                    }
+                    let mcp_host = tool_source.as_ref().map(|source| source.connect(&worker_cancel)).transpose()?;
                     if !locked || recorded.is_some() {
                         if let Some(host) = &mcp_host {
                             crate::delegation_preferences::wait_for_catalog(

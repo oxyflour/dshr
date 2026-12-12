@@ -140,6 +140,18 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                     let saved = store.history(&workspace, &id)?;
                     assert_eq!(saved.permission.current_value, expected);
                     assert_eq!(saved.model.unwrap().model, "deepseek-v4-pro");
+                    if std::env::var_os("DSHR_DESKTOP_SCRIPT").is_some() {
+                        assert!(crate::stock_turn::eligible(&home, Some("standard")));
+                        window.update(cx, |this, _, cx| {
+                            this.start_turn("Standard turn".into(), None, None, cx)
+                        }).unwrap()?;
+                        wait_for_main_window(window, cx, "standard turn", |this, _| {
+                            this.active_input.is_none()
+                        }).await?;
+                        let turn = store.committed_log(&workspace,&id)?;
+                        assert!(turn.events().iter().any(|event|event["type"]=="assistant/message"),"missing standard response");
+                        assert!(!home.join("desktop-subagents.json").exists());
+                    }
                     let script = root.path().join("reply.json");
                     fs::write(&script, br#"[{"text":["Restored history."]}]"#)?;
                     run_interactive_turn(

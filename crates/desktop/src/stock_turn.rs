@@ -1,0 +1,233 @@
+//! Read-only descriptors for the unmodified Windows 0.2.2-rc.5 distribution.
+//! No model output, user sessions, executable handles or live generations.
+//! The installed schedule/catalog parity test compares every field.
+use crate::compatibility_host::{McpChannel, desktop_installation};
+use dshr_agent_core::Cancellation;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    fs, io,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+pub(super) const CATALOG: &str = include_str!("../compat/stock-turn.json");
+const SCHEDULE: &str = include_str!("../compat/stock-schedule.json");
+
+fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(true),
+        Err(e) => return Err(e),
+    };
+    for entry in entries {
+        let name = entry?.file_name();
+        if !name.to_str().is_some_and(|s| names.contains(&s)) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn pristine(home: &Path) -> io::Result<bool> {
+    let desktop = home.join("official-desktop");
+    let profile = desktop.join("profiles/desktop");
+    if !only(
+        &desktop,
+        &[
+            "profiles",
+            "storages",
+            ".credentials.yaml",
+            ".anonymous-user-id",
+        ],
+    )? || !only(
+        &desktop.join("storages"),
+        &["session_projcache", "workspace.json"],
+    )? || !only(
+        &profile,
+        &[
+            "package.json",
+            "cordis.yml",
+            "cordis.patch.yml",
+            "pnpm-workspace.yaml",
+        ],
+    )? {
+        return Ok(false);
+    }
+    let stock: Value = serde_json::from_str(CATALOG)?;
+    for (file, hash) in [
+        ("package.json", &stock["profile"][0]),
+        ("cordis.patch.yml", &stock["profile"][1]),
+        (
+            "cordis.yml",
+            &json!("c300dcf2ebc5f02062d6591268d29d3db6fe45e0cb138f5467276fe2ba06076e"),
+        ),
+    ] {
+        match fs::read(profile.join(file)) {
+            Ok(bytes) if format!("{:x}", Sha256::digest(&bytes)) == *hash => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            _ => {
+                return Ok(false);
+            }
+        }
+    }
+    // A previously resolved custom catalog must never inherit stock grants.
+    match fs::read(home.join(crate::delegation_preferences::FILE)) {
+        Ok(bytes) if serde_json::from_slice::<Value>(&bytes)? == stock => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        _ => {
+            return Ok(false);
+        }
+    }
+    let exe = desktop_installation()?;
+    let archive = exe
+        .parent()
+        .ok_or(io::ErrorKind::NotFound)?
+        .join("resources/app.asar");
+    crate::react_archive::Archive::open(&archive)?;
+    Ok(true)
+}
+
+pub(super) fn eligible(home: &Path, preset: Option<&str>) -> bool {
+    matches!(
+        preset,
+        None | Some("minimal" | "standard" | "ptc" | "cordis")
+    ) && pristine(home).unwrap_or(false)
+}
+
+fn catalog(preset: Option<&str>) -> io::Result<Value> {
+    if preset == Some("minimal") {
+        return Ok(json!({"definitions":[],"instructions":[]}));
+    }
+    if !matches!(preset, None | Some("standard" | "ptc" | "cordis")) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(serde_json::from_str(SCHEDULE)?)
+}
+
+pub(super) fn verify_schedule(actual: &Value, preset: Option<&str>) -> io::Result<()> {
+    let mut normalized = actual.clone();
+    if let Some(rows) = normalized["definitions"].as_array_mut() {
+        for row in rows {
+            if let Some(obj) = row.as_object_mut() {
+                obj.remove("generation");
+            }
+        }
+    }
+    if normalized != catalog(preset)? {
+        return Err(io::Error::other("定时任务工具目录已变化，请重新发起回合。"));
+    }
+    Ok(())
+}
+
+#[derive(Clone)]
+pub(super) struct ToolSource(pub async_channel::Sender<PendingConnection>);
+
+pub(super) struct PendingConnection {
+    cancel: Cancellation,
+    deadline: Instant,
+    reply: std::sync::mpsc::Sender<Option<McpChannel>>,
+}
+
+impl PendingConnection {
+    pub(super) fn resolve(self, connect: impl FnOnce() -> Option<McpChannel>) {
+        if self.cancel.check().is_ok() && Instant::now() < self.deadline {
+            let _ = self.reply.send(connect());
+        }
+    }
+}
+
+impl ToolSource {
+    pub(super) fn connect(&self, cancel: &Cancellation) -> io::Result<McpChannel> {
+        cancel.check()?;
+        let (reply, recv) = std::sync::mpsc::channel();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let closed = || io::Error::other("当前工具服务不可用。");
+        self.0
+            .try_send(PendingConnection {
+                cancel: cancel.clone(),
+                deadline,
+                reply,
+            })
+            .map_err(|_| closed())?;
+        loop {
+            cancel.check()?;
+            if Instant::now() >= deadline {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            match recv.recv_timeout(Duration::from_millis(50)) {
+                Ok(channel) => return channel.ok_or_else(closed),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(_) => return Err(closed()),
+            }
+        }
+    }
+
+    pub(super) fn schedule(&self, mut request: Value, cancel: &Cancellation) -> io::Result<Value> {
+        cancel.check()?;
+        let preset = request["preset"].as_str();
+        if request["operation"] == "catalog" {
+            let mut value = catalog(preset)?;
+            for (index, row) in value["definitions"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .enumerate()
+            {
+                row["generation"] = json!(index);
+            }
+            return Ok(value);
+        }
+        if request["operation"] != "execute"
+            || !matches!(preset, None | Some("standard" | "cordis" | "ptc"))
+        {
+            return Err(io::Error::other("定时任务配置已变化，请重新发起回合。"));
+        }
+        // A menu row is never an execution capability. Resolve the current
+        // tool and compare its full schema and instructions before dispatch.
+        let channel = self.connect(cancel)?;
+        let current = channel.request(
+            json!({"operation":"catalog","includeSchedule":true,"preset":preset,
+            "session":request["rootSession"],"workspace":request["workspace"]}),
+            Some(Duration::from_secs(30)),
+            cancel,
+        )?;
+        verify_schedule(&current, preset)?;
+        let row = current["definitions"]
+            .as_array()
+            .and_then(|rows| rows.iter().find(|row| row["name"] == request["name"]))
+            .ok_or(io::ErrorKind::PermissionDenied)?;
+        request["generation"] = json!(
+            row["generation"]
+                .as_u64()
+                .ok_or(io::ErrorKind::InvalidData)?
+        );
+        channel.request(request, None, cancel)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expired_or_cancelled_connections_never_start_a_service() {
+        for expired in [false, true] {
+            let cancel = Cancellation::default();
+            let mut deadline = Instant::now();
+            if !expired {
+                deadline += Duration::from_secs(30);
+                cancel.cancel();
+            }
+            let (reply, recv) = std::sync::mpsc::channel();
+            PendingConnection {
+                cancel,
+                deadline,
+                reply,
+            }
+            .resolve(|| panic!("stale request"));
+            assert!(recv.recv().is_err());
+        }
+        assert!(catalog(Some("custom")).is_err());
+    }
+}

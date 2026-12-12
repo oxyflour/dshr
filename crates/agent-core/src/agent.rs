@@ -1087,6 +1087,9 @@ impl<'a> Agent<'a> {
             output,
             mut first_call_seq,
         } = output;
+        if first_call_seq.is_some() && let Some(changes) = &mut run.changes {
+            changes.before_dispatch(run.session);
+        }
         let mut reminders = Vec::new();
         let dispatch_result = if self.shared_tools.is_some() {
             self.dispatch_shared(run, output.calls(), first_call_seq, &mut reminders)

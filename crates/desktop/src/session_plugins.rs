@@ -361,6 +361,17 @@ impl Conversation {
         Some((plugins.ready.subscribe(), plugins.host.cancellation()))
     }
 
+    pub(super) fn turn_tool_source(&self, cx: &mut Context<Self>) -> crate::stock_turn::ToolSource {
+        let (send, requests) = async_channel::unbounded();
+        let source = crate::stock_turn::ToolSource(send);
+        cx.spawn(async move |view, cx| {
+            while let Ok(request) = requests.recv().await {
+                request.resolve(|| view.update(cx, |this, cx| this.turn_tool_host(cx)).ok().flatten());
+            }
+        }).detach();
+        source
+    }
+
     pub(super) fn turn_tool_host(
         &mut self,
         cx: &mut Context<Self>,

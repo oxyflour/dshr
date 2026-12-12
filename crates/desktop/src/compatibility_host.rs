@@ -2664,6 +2664,32 @@ mod tests {
         let host = fixture.host.mcp_channel().with_schedule();
         let cancel = Cancellation::default();
         let request = |value| host.request(value, Some(Duration::from_secs(15)), &cancel);
+        crate::delegation_preferences::wait_for_catalog(root.path(), &host, &cancel)?;
+        // The comparison Host installs its own global patch and bridge.
+        // Never classify that profile as pristine.
+        assert!(!crate::stock_turn::eligible(root.path(), Some("standard")));
+        let normal = tempfile::tempdir()?;
+        assert!(crate::stock_turn::eligible(normal.path(), Some("standard")));
+        for preset in ["standard", "minimal", "cordis", "ptc"] {
+            use crate::delegation_preferences::{compact_policy, goal_command_available, plan_section};
+            let preset = Some(preset);
+            assert_eq!(compact_policy(normal.path(), preset, true)?, compact_policy(root.path(), preset, true)?);
+            assert_eq!(goal_command_available(normal.path(), preset, true)?, goal_command_available(root.path(), preset, true)?);
+            assert_eq!(plan_section(normal.path(), preset, true)?, plan_section(root.path(), preset, true)?);
+        }
+        assert!(!normal.path().join("desktop-subagents.json").exists());
+        let profile = normal.path().join("official-desktop/profiles/desktop");
+        fs::create_dir_all(&profile)?;
+        for file in ["cordis.yml", "cordis.patch.yml", "package.json"] {
+            fs::copy(root.path().join("official-desktop/profiles/desktop").join(file), profile.join(file))?;
+        }
+        assert!(crate::stock_turn::eligible(normal.path(), Some("standard")));
+        fs::write(profile.join("cordis.patch.yml"), "- id: tool-schedule\n  disabled: true\n")?;
+        assert!(!crate::stock_turn::eligible(normal.path(), Some("standard")));
+        let actual: Value = serde_json::from_slice(&fs::read(root.path().join("desktop-subagents.json"))?)?;
+        assert_eq!(actual, serde_json::from_str::<Value>(crate::stock_turn::CATALOG)?);
+        let global = request(json!({"operation":"catalog","includeSchedule":true,"preset":null,"session":"parent-schedule","workspace":workspace}))?;
+        crate::stock_turn::verify_schedule(&global, None)?;
         let mut generation = None;
         let expected = [
             "schedule_create",
@@ -2676,6 +2702,7 @@ mod tests {
                 "operation": "catalog", "includeSchedule": true, "preset": preset,
                 "session": "parent-schedule", "workspace": workspace,
             }))?;
+            crate::stock_turn::verify_schedule(&response, Some(preset))?;
             let definitions = response["definitions"].as_array().expect("tool catalog");
             let mut schedule: Vec<_> = definitions
                 .iter()
@@ -2709,12 +2736,21 @@ mod tests {
                     .and_then(|row| row["generation"].as_u64());
             }
         }
-        let refusal = request(json!({
+        let (send, receive) = async_channel::unbounded();
+        let source = crate::stock_turn::ToolSource(send);
+        let standard = source.schedule(json!({"operation":"catalog","preset":"standard"}), &cancel)?;
+        assert_eq!(standard["definitions"].as_array().unwrap().len(), 4);
+        assert!(receive.is_empty(), "reading schemas must not request a Host");
+        let bridge = thread::spawn(move || {
+            receive.recv_blocking().unwrap().resolve(|| Some(host));
+        });
+        let refusal = source.schedule(json!({
             "operation": "execute", "includeSchedule": true, "preset": "standard",
             "session": "child-schedule", "rootSession": "parent-schedule", "parentSession": "parent-schedule",
             "delegationDepth": 1, "workspace": workspace, "name": "schedule_list", "arguments": "{}",
             "callId": "schedule-child-list", "generation": generation.expect("standard Schedule tool"),
-        }))?;
+        }), &cancel)?;
+        bridge.join().unwrap();
         let value: Value = serde_json::from_str(
             refusal["content"][0]["text"]
                 .as_str()

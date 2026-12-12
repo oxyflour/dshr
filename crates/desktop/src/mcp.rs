@@ -17,6 +17,7 @@ struct Request {
 
 enum Backend {
     Shared(McpChannel),
+    Schedule(crate::stock_turn::ToolSource),
     Plugin(tokio::sync::mpsc::UnboundedSender<Request>),
 }
 
@@ -72,7 +73,8 @@ impl Backend {
     }
 
     fn includes_schedule(&self) -> bool {
-        matches!(self,Self::Shared(channel) if channel.includes_schedule())
+        matches!(self, Self::Schedule(..))
+            || matches!(self,Self::Shared(channel) if channel.includes_schedule())
     }
 
     fn request(
@@ -81,6 +83,9 @@ impl Backend {
         timeout: Option<Duration>,
         signal: &Cancellation,
     ) -> io::Result<Value> {
+        if let Self::Schedule(source) = self {
+            return source.schedule(args, signal);
+        }
         if let Self::Shared(channel) = self {
             return channel.request(args, timeout, signal);
         }
@@ -148,6 +153,32 @@ pub(super) fn desktop_mcp(
         None if crate::delegation_preferences::mcp_available(home)? => Backend::open(home, id)?,
         None => return Ok(None),
     };
+    bind(channel, preset, workspace, id, cancellation)
+}
+
+pub(super) fn stock(
+    source: crate::stock_turn::ToolSource,
+    preset: Option<&str>,
+    workspace: &Path,
+    id: &str,
+    cancellation: &Cancellation,
+) -> io::Result<Option<DesktopMcp>> {
+    bind(
+        Backend::Schedule(source),
+        preset,
+        workspace,
+        id,
+        cancellation,
+    )
+}
+
+fn bind(
+    channel: Backend,
+    preset: Option<&str>,
+    workspace: &Path,
+    id: &str,
+    cancellation: &Cancellation,
+) -> io::Result<Option<DesktopMcp>> {
     let catalog: Catalog = serde_json::from_value(channel.request(
         json!({"operation": "catalog", "preset": preset, "session": id, "workspace": workspace,
             "includeSchedule": channel.includes_schedule()}),
