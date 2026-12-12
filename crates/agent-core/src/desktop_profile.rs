@@ -72,6 +72,25 @@ impl Inputs {
     }
 }
 
+/// Observe each distinct profile once, even while a malformed document
+/// prevents a fresh inventory. Observation never grants write authority.
+pub struct DesktopProfileWatch(Inputs);
+
+impl DesktopProfileWatch {
+    pub fn capture(home: &Path) -> io::Result<Self> {
+        Inputs::capture(home).map(Self)
+    }
+
+    pub fn poll_change(&mut self) -> io::Result<bool> {
+        let next = Inputs::capture(&self.0.home)?;
+        if self.0 == next {
+            return Ok(false);
+        }
+        self.0 = next;
+        Ok(true)
+    }
+}
+
 pub struct DesktopProfileSnapshot {
     inputs: Inputs,
     registrations: DesktopRegistrations,
@@ -90,6 +109,10 @@ impl DesktopProfileSnapshot {
             registrations,
             inventory,
         })
+    }
+
+    pub fn watch(&self) -> DesktopProfileWatch {
+        DesktopProfileWatch(self.inputs.clone())
     }
 
     pub fn inventory(&self) -> &Value {

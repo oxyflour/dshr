@@ -331,10 +331,27 @@ async fn installed_manager_cards_without_host() -> io::Result<()> {
     let file = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
     let patch = fs::read_to_string(&file)?;
     assert!(patch.contains("maxParallelToolCalls"));
-    fs::write(file, "- id: ui-settings-agent-loop\n  disabled: true\n")?;
+    let active = read().await?;
+    assert!(!manager.profile_changed());
+    let revision = active["forms"]["value"]["namespaces"].as_array().unwrap().iter()
+        .find(|row| row["ns"] == "agent-loop").unwrap()["revision"].clone();
+    fs::write(&file, "- id: ui-settings-agent-loop\n  disabled: true\n")?;
+    assert!(manager.profile_changed());
+    assert!(!manager.profile_changed());
+    let denied = call("mutate", json!({"ns":"agent-loop","expectedRevision":revision,
+        "ops":[{"op":"set","path":["maxParallelToolCalls"],"value":5}]})).await;
+    assert_eq!(denied.unwrap_err().kind(), io::ErrorKind::WouldBlock);
+    assert_eq!(fs::read_to_string(&file)?, "- id: ui-settings-agent-loop\n  disabled: true\n");
     let disabled = read().await?;
     assert!(disabled["forms"]["value"]["namespaces"].as_array().unwrap().iter().all(|row| row["ns"] != "agent-loop"));
     assert_eq!(edit("agent-loop").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    fs::write(&file, "invalid: [")?;
+    let fresh = Manager::default();
+    assert!(fresh.request(home, "inventory".into(), json!({})).await.is_err());
+    assert!(!fresh.profile_changed());
+    fs::write(&file, patch)?;
+    assert!(fresh.profile_changed());
+    assert_eq!(fresh.request(home, "inventory".into(), json!({})).await?["ok"], true);
     Ok(())
 }
 

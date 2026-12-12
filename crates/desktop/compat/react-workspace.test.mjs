@@ -1597,6 +1597,12 @@ test('plugin configuration cards edit through the current inventory', { timeout:
   send({ kind: 'show', snapshot: workspaceSnapshot({ manager: 62 }) });
   const inventory = await next(frame => frame.method === 'inventory');
   reply(inventory, { ok: true, value: { capabilities: { managementAvailable: true }, plugins: [], bundles: [] },
+    forms: { ok: true, enabled: [], value: { writable: true, namespaces: [] } } });
+  await next(panel);
+  send({ kind: 'update', snapshot: workspaceSnapshot({ manager: 62, profileRevision: 1 }) });
+  const refreshed = await next(frame => frame.method === 'inventory');
+  assert.equal(refreshed.generation, 62);
+  reply(refreshed, { ok: true, value: { capabilities: { managementAvailable: true }, plugins: [], bundles: [] },
     forms: { ok: true, enabled: ['@deepseek-ai/dsh-client-ui-settings-agent-loop'], value: { writable: true, namespaces: [section] } } });
   const card = frame => nodes(panel(frame)).find(node => node.label?.includes('Agent 循环'));
   event(card(await next(card)), 'click');

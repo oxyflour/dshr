@@ -162,7 +162,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     return slots.entriesOfSlot(name).map(entry => jsx(PanelActions, { entry, owner }, entry.descriptor.id));
   };
   const t = locale.bind(sidebar.descriptor.locale);
-  function Main({ generation }) {
+  function Main({ generation, revision }) {
     const instance = React.useMemo(() => {
       const slots = createSlots(['main', 'plugins.item']);
       const panelInfo = createSnapshotStore({ activePanelId: 'plugins' });
@@ -246,7 +246,8 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       const entry = slots.get('main', 'plugins');
       const { hooks, ...actions } = entry.descriptor.inject();
       const store = entry.descriptor.store.create();
-      return { ...entry, dispose() { lifetime.abort(); context.dispose(); }, props: { ...actions, ...bindClientHooks(hooks),
+      return { ...entry, refresh: () => context.emit('plugin-manager/changed'),
+        dispose() { lifetime.abort(); context.dispose(); }, props: { ...actions, ...bindClientHooks(hooks),
         // GPUI lays out the header directly. No cloned DOM measurement tree.
         createHeaderRef: () => null,
         ...createSlotRenderer(jsx, slots, { locale, bind: ({ descriptor }) => {
@@ -256,6 +257,12 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         useStore: store.useStore, actions: store.actions } };
     }, [generation]);
     React.useEffect(() => instance.dispose, [instance]);
+    const observed = React.useRef(revision);
+    React.useEffect(() => {
+      if (observed.current === revision) return;
+      observed.current = revision;
+      instance.refresh();
+    }, [instance, revision]);
     return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { fullWidth: true, flexGrow: true, minHeight: 0 },
       children: jsx(instance.component, instance.props) });
   }
@@ -271,7 +278,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       renderSlot, renderFactorySlot,
     }) });
     return snapshot.manager ? jsx(React.Fragment, { children: [
-      sidebarView, jsx(Main, { generation: snapshot.manager }, snapshot.manager),
+      sidebarView, jsx(Main, { generation: snapshot.manager, revision: snapshot.profileRevision }, snapshot.manager),
     ] }) : sidebarView;
   };
 }

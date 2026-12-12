@@ -1129,6 +1129,18 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     wait_for_main_window(window, cx, "built-in plugin configuration cards", |this, _| {
                         card(this, "查看 Agent 循环").is_some() && card(this, "查看 终端").is_some()
                     }).await?;
+                    if !install {
+                        let original = if patch.exists() { fs::read_to_string(&patch)? } else { "[]\n".into() };
+                        fs::create_dir_all(patch.parent().unwrap())?;
+                        fs::write(&patch, "- id: ui-settings-agent-loop\n  disabled: true\n")?;
+                        wait_for_main_window(window, cx, "external card revocation", |this, _| {
+                            card(this, "查看 Agent 循环").is_none() && card(this, "查看 终端").is_some()
+                        }).await?;
+                        fs::write(&patch, &original)?;
+                        wait_for_main_window(window, cx, "restored configuration grant", |this, _| {
+                            card(this, "查看 Agent 循环").is_some()
+                        }).await?;
+                    }
                     press(cx, "查看 Agent 循环");
                     let field = |this: &Conversation| seat(this, PAGE)?.find(|node| node.input.is_some()).map(|node| node.id);
                     wait_for_main_window(window, cx, "numeric plugin setting", |this, _| field(this).is_some()).await?;
@@ -1236,6 +1248,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     }).unwrap();
                     wait_for_main_window(window, cx, "manager released", |this, _| {
                         seat(this, PAGE).is_none() && this.react_workspace.manager.is_none()
+                            && this.react_workspace.profile_watch.is_none()
                     }).await?;
                     return Ok(());
                 }

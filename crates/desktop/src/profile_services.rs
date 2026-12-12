@@ -12,8 +12,14 @@ use sha2::{Digest, Sha256};
 #[derive(Clone, Default)]
 pub(super) struct Manager {
     install: Arc<std::sync::Mutex<Option<Install>>>,
-    snapshot: Arc<tokio::sync::Mutex<Option<ManagerSnapshot>>>,
+    snapshot: Arc<tokio::sync::Mutex<ManagerState>>,
     images: Arc<std::sync::Mutex<std::collections::HashMap<String, Arc<gpui::RenderImage>>>>,
+}
+
+#[derive(Default)]
+struct ManagerState {
+    watch: Option<dshr_agent_core::DesktopProfileWatch>,
+    active: Option<ManagerSnapshot>,
 }
 
 struct ManagerSnapshot {
@@ -73,6 +79,13 @@ struct UpdateOptions {
 }
 
 impl Manager {
+    pub(super) fn profile_changed(&self) -> bool {
+        // Never queue a check behind an install or our own configuration write.
+        self.snapshot.try_lock().ok().and_then(|mut slot| {
+            slot.watch.as_mut()?.poll_change().ok()
+        }).unwrap_or(false)
+    }
+
     async fn observe_install(&self, id: &str, stop: bool) -> io::Result<Value> {
         // The original request holds the snapshot lock. Control messages must
         // reach its cancellation token without trying to take that lock.
@@ -200,8 +213,10 @@ impl Manager {
             Command::WaitForInstall { id } => return self.observe_install(id, false).await,
             _ => {}
         }
-        let mut current = self.snapshot.lock().await;
+        let mut state = self.snapshot.lock().await;
+        let ManagerState { watch, active: current } = &mut *state;
         if matches!(command, Command::Inventory {}) {
+            *watch = Some(dshr_agent_core::DesktopProfileWatch::capture(home)?);
             let executable = crate::compatibility_host::desktop_installation()?;
             let loaded = dshr_agent_core::DesktopProfileSnapshot::load(home, &executable).await?;
             let mut inventory = loaded.inventory().clone();
@@ -210,6 +225,7 @@ impl Manager {
             let cards = loaded.cards().await.ok();
             let forms = cards.as_ref().map(|data| json!({"ok":true, "enabled":data.enabled(),
                 "value":{"writable":true, "namespaces":data.namespaces()}}));
+            *watch = Some(loaded.watch());
             *current = Some(ManagerSnapshot { profile: loaded, cards });
             return Ok(json!({"ok":true,"value":inventory,"forms":forms}));
         }
@@ -217,7 +233,11 @@ impl Manager {
         match command {
             Command::Mutate { ns, revision, ops } => {
                 let cards = cards.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
-                snapshot.edit_card(cards, &ns, revision, ops).await
+                let result = snapshot.edit_card(cards, &ns, revision, ops).await?;
+                if result["ok"] == true {
+                    *watch = Some(snapshot.watch());
+                }
+                Ok(result)
             }
             Command::Registries {} => snapshot.registries().await,
             Command::Inspect { spec, registry } => {

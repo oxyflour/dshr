@@ -290,6 +290,8 @@ pub(super) struct ReactWorkspace {
     subagent_request: Option<(TurnScope, RequestReceipt, Cancellation)>,
     job_streams: HashMap<String, TurnScope>,
     manager: Option<super::profile_services::Manager>,
+    profile_watch: Option<gpui::Task<()>>,
+    profile_revision: u64,
     pub(super) settings: Option<(u64, super::profile_services::Settings)>,
     panel_reads: HashMap<u64, tokio::sync::oneshot::Sender<()>>,
     #[cfg(test)]
@@ -389,6 +391,8 @@ impl ReactWorkspace {
             subagent_request: None,
             job_streams: HashMap::new(),
             manager: None,
+            profile_watch: None,
+            profile_revision: 0,
             settings: None,
             panel_reads: HashMap::new(),
             #[cfg(test)]
@@ -1054,6 +1058,7 @@ impl Conversation {
         json!({"canNavigate":self.can_change_selection(), "selected":selected.as_ref().map(|scope| &scope.1),
             "settingsGeneration":self.settings_generation(),
             "manager":self.manager_panel_open().then_some(self.panel_generation),
+            "profileRevision":self.react_workspace.profile_revision,
             "schedule":{
                 "revision":self.schedule_revision,
                 "main":self.schedule_panel_open().then_some(self.panel_generation),
@@ -1148,6 +1153,7 @@ impl Conversation {
         let client = &mut self.react_workspace;
         if reloading || snapshot["manager"] != client.snapshot["manager"] {
             client.panel_reads.clear();
+            client.profile_watch = None;
             client.manager = None;
         }
         if let Some(drag) = client.drag.take_if(|_| !cx.has_active_drag()) {
@@ -1648,6 +1654,30 @@ impl Conversation {
                 let client = &mut self.react_workspace;
                 let receipt = client.receipt(request);
                 let manager = client.manager.get_or_insert_default().clone();
+                if client.profile_watch.is_none() {
+                    let observer = manager.clone();
+                    let serial = client.serial;
+                    client.profile_watch = Some(cx.spawn(async move |owner, cx| {
+                        loop {
+                            cx.background_executor().timer(std::time::Duration::from_millis(750)).await;
+                            let source = observer.clone();
+                            let changed = cx.background_executor().spawn(async move {
+                                source.profile_changed()
+                            }).await;
+                            if changed && !owner.update(cx, |this, cx| {
+                                if !this.manager_panel_open() || this.panel_generation != generation
+                                    || this.react_workspace.serial != serial {
+                                    return false;
+                                }
+                                this.react_workspace.profile_revision += 1;
+                                cx.notify();
+                                true
+                            }).unwrap_or(false) {
+                                break;
+                            }
+                        }
+                    }));
+                }
                 // Drop only reads. A configuration commit already admitted by
                 // Core must finish even if the panel disappears.
                 #[cfg(test)]
