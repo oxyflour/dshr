@@ -16,7 +16,7 @@ use async_channel::{Receiver, Sender};
 use dshr_agent_core::{
     Cancellation, CompatibilityChildCursor, CompatibilitySnapshot, DeepSeekModel,
     DesktopFeedbackWrite, DesktopJobCommand, GoalAction, GoalActionResult, GoalCommand,
-    InputPlacement, InteractiveSessions, MessageFeedbackResult, PermissionCommandOutcome,
+    InputPlacement, MessageFeedbackResult, PermissionCommandOutcome,
     PlanCommand, PlanReviewDecision, PlanReviewRequest, QuestionAnswer, QuestionClaim,
     QuestionDecision, QuestionRequest, QuestionResponder, ReasoningEffort, SessionFork,
     SessionModel, SessionPermission, SessionReferenceEntry, SessionTitle, SubmittedPrompt,
@@ -29,7 +29,9 @@ use tempfile::TempDir;
 #[cfg(test)]
 use url::Url;
 
-use crate::child_turns::ChildTurns;
+use crate::child_turns::{ActiveSession, ChildTurns};
+#[cfg(test)]
+use dshr_agent_core::InteractiveSessions;
 use crate::compatibility_journal::{
     self, AssistantCursor, JournalReceiver, JournalSender, TurnJournal,
 };
@@ -223,20 +225,15 @@ struct WindowQuestion {
     claims: HashMap<String, QuestionClaim>,
 }
 
-pub(super) struct ActiveSession {
-    pub(super) store: InteractiveSessions,
-    pub(super) workspace: PathBuf,
-    pub(super) id: String,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum PluginsPage {
     Manager,
     Settings,
     Schedules,
     Session,
+    #[cfg(test)]
     WorkspaceFiles,
-    #[cfg_attr(not(test), allow(dead_code))] // Legacy page covered by the locked terminal fixture.
+    #[cfg(test)]
     Terminal,
 }
 
@@ -247,12 +244,19 @@ impl PluginsPage {
             Self::Settings => "settings",
             Self::Schedules => "schedules",
             Self::Session => "session",
+            #[cfg(test)]
             Self::WorkspaceFiles => "workspace-files",
+            #[cfg(test)]
             Self::Terminal => "terminal",
         }
     }
     pub(super) fn has_session(self) -> bool {
-        matches!(self, Self::Session | Self::WorkspaceFiles | Self::Terminal)
+        match self {
+            Self::Session => true,
+            #[cfg(test)]
+            Self::WorkspaceFiles | Self::Terminal => true,
+            _ => false,
+        }
     }
 }
 

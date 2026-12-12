@@ -12,7 +12,6 @@ use serde_json::{Value, json};
 
 use crate::workspace_state::{ArchiveFilter, SidebarPreferences, WorkspaceAction, WorkspaceFolders, WorkspaceView};
 use crate::compatibility_turns::ActionResult;
-use crate::file_preview::SidebarItem;
 use crate::web_compat::SidebarTab;
 
 use super::{
@@ -2178,8 +2177,7 @@ impl Conversation {
             Some("unknown") => "unknown",
             _ => return,
         };
-        self.open_workspace_sidebar(&scope, SidebarItem::Subagent { child_session_id: child,
-            parent_session_id: Some(parent), open_in_conversation: !aside, mode }, PluginsPage::Session, cx);
+        self.show_child(&scope, parent, child, mode, !aside, cx);
     }
 
     fn select_composer_workspace(

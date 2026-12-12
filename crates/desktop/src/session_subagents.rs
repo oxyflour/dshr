@@ -13,7 +13,6 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::{Conversation, TurnScope};
-use crate::{compatibility_host::PluginsPage, file_preview::SidebarItem};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct SubagentEntry {
@@ -149,17 +148,7 @@ impl Conversation {
         else {
             return;
         };
-        self.open_workspace_sidebar(
-            scope,
-            SidebarItem::Subagent {
-                child_session_id: id.into(),
-                parent_session_id: None,
-                open_in_conversation: false,
-                mode,
-            },
-            PluginsPage::Session,
-            cx,
-        );
+        self.show_child(scope, scope.1.clone(), id.into(), mode, false, cx);
     }
 }
 

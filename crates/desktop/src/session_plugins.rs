@@ -1,9 +1,10 @@
 use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button};
 
-use crate::compatibility_host::{ActiveSession, Host, HostEvent, PluginsPage};
+use crate::child_turns::ActiveSession;
+use crate::compatibility_host::{Host, HostEvent, PluginsPage};
 use crate::compatibility_turns::{ActionResult, ApprovalNotice, TurnAction};
-use crate::file_preview::{FilePreview, SidebarItem, SidebarRequest};
+use crate::file_preview::{FilePreview, SidebarRequest};
 use crate::web_compat::{SidebarChrome, SidebarTab};
 use crate::schedule_worker::ScheduleEvent;
 use crate::workspace_state::WorkspaceAction;
@@ -32,12 +33,7 @@ impl SessionResourceTarget {
 
     pub(super) fn open(&self, file: FilePreview, cx: &mut App) {
         let _ = self.view.update(cx, |this, cx| {
-            this.open_workspace_sidebar(
-                &self.scope,
-                SidebarItem::File(file),
-                PluginsPage::WorkspaceFiles,
-                cx,
-            )
+            this.open_workspace_sidebar(&self.scope, file, cx)
         });
     }
 
@@ -103,35 +99,19 @@ impl Conversation {
     pub(super) fn open_workspace_sidebar(
         &mut self,
         scope: &TurnScope,
-        item: SidebarItem,
-        _page: PluginsPage,
+        file: FilePreview,
         cx: &mut Context<Self>,
     ) {
         if !self.is_turn_scope(scope) || !self.can_open_session_plugins() {
             return;
         }
-        let opened = match item {
-            SidebarItem::File(ref file) if !file.uses_browser_preview() => {
-                self.open_docked_file(scope, file, cx);
-                return;
-            }
-            SidebarItem::File(_) => self.open_embedded_sidebar(SidebarTab::Files, cx),
-            SidebarItem::Subagent { open_in_conversation: true, .. } => {
-                self.show_session_panel(Some(PluginsPage::Session), SidebarTab::Current, cx)
-            }
-            SidebarItem::Subagent { .. } => {
-                self.open_embedded_sidebar(SidebarTab::Current, cx)
-            }
-        };
-        if opened {
+        if !file.uses_browser_preview() {
+            self.open_docked_file(scope, &file, cx);
+            return;
+        }
+        if self.open_embedded_sidebar(SidebarTab::Files, cx) {
             self.embedded_sidebar.update(cx, |view, cx| {
-                view.queue(
-                    SidebarRequest {
-                        session_id: scope.1.clone(),
-                        item,
-                    },
-                    cx,
-                )
+                view.queue(SidebarRequest { session_id: scope.1.clone(), file }, cx)
             });
         }
     }
@@ -224,6 +204,7 @@ impl Conversation {
         if !self.ensure_session_host(cx) {
             return false;
         }
+        self.child_panel = None;
         self.close_documents(cx);
         if page.is_none() {
             self.embedded_sidebar_tab = Some(tab);
@@ -241,6 +222,7 @@ impl Conversation {
     }
 
     pub(super) fn restore_embedded_sidebar(&mut self, cx: &mut Context<Self>) {
+        self.child_panel = None;
         if let Some(page) = self.embedded_plugin_page.take() {
             if page == PluginsPage::Session
                 && self.show_session_panel(Some(page), SidebarTab::Current, cx)
@@ -277,7 +259,7 @@ impl Conversation {
     pub(super) fn dismiss_plugin_panel(&mut self, cx: &mut Context<Self>) {
         self.embedded_plugin_page = None;
         self.react_workspace.settings = None;
-        if self.document_fullscreen().is_some() {
+        if self.child_panel.is_some() || self.document_fullscreen().is_some() {
             self.embedded_sidebar.update(cx, |view, _| view.hide(false));
             self.release_idle_sidebar(cx);
             cx.notify();
@@ -317,6 +299,9 @@ impl Conversation {
     }
 
     pub(super) fn render_embedded_sidebar(&self, cx: &Context<Self>) -> Option<Div> {
+        if self.embedded_plugin_page.is_none() && let Some(panel) = self.child_sidebar(cx) {
+            return Some(panel);
+        }
         if self.embedded_plugin_page.is_none() && let Some(review) = self.document_panel(cx) {
             return Some(review);
         }
@@ -598,6 +583,7 @@ impl Conversation {
     }
 
     pub(super) fn close_session_plugins(&mut self, cx: &mut Context<Self>) {
+        self.child_panel = None;
         self.close_documents(cx);
         self.close_plugins(cx);
     }

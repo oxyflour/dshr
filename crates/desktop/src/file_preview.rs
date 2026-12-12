@@ -19,22 +19,7 @@ pub(super) struct FilePreview {
 pub(super) struct SidebarRequest {
     pub(super) session_id: String,
     #[serde(flatten)]
-    pub(super) item: SidebarItem,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(untagged)]
-pub(super) enum SidebarItem {
-    File(FilePreview),
-    Subagent {
-        #[serde(rename = "childSessionId")]
-        child_session_id: String,
-        #[serde(rename = "parentSessionId", skip_serializing_if = "Option::is_none")]
-        parent_session_id: Option<String>,
-        #[serde(rename = "openInConversation")]
-        open_in_conversation: bool,
-        mode: &'static str,
-    },
+    pub(super) file: FilePreview,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

@@ -11,10 +11,15 @@ use dshr_agent_core::{
     run_interactive_subagent,
 };
 
-use crate::compatibility_host::ActiveSession;
 use crate::compatibility_journal::TurnJournal;
 use crate::compatibility_turns::{ActionReply, ActionResult, WorkspaceActivityItem};
 use crate::workspace_state::WorkspaceState;
+
+pub(super) struct ActiveSession {
+    pub(super) store: dshr_agent_core::InteractiveSessions,
+    pub(super) workspace: PathBuf,
+    pub(super) id: String,
+}
 
 #[derive(Clone, Default)]
 pub(super) struct ChildTurns {
@@ -26,6 +31,7 @@ pub(super) struct ChildTurns {
     office_workers: Arc<dshr_agent_core::DesktopOfficeWorkers>,
     titles: Option<Arc<dshr_agent_core::DesktopTitleTasks>>,
     activity_updates: Option<async_channel::Sender<()>>,
+    observers: Arc<Mutex<Vec<(String, async_channel::Sender<()>)>>>,
 }
 
 #[derive(Default)]
@@ -105,6 +111,22 @@ impl ChildTurns {
     pub(super) fn with_activity_updates(mut self, updates: async_channel::Sender<()>) -> Self {
         self.activity_updates = Some(updates);
         self
+    }
+
+    // Only a wakeup crosses this channel. The reader resolves its own root and workspace.
+    pub(super) fn watch_child(&self, id: &str) -> async_channel::Receiver<()> {
+        let (send, recv) = async_channel::bounded(1);
+        let mut listeners = self.observers.lock().unwrap_or_else(|err| err.into_inner());
+        listeners.retain(|(_, sender)| !sender.is_closed());
+        listeners.push((id.to_owned(), send));
+        recv
+    }
+
+    fn wake_child(&self, id: &str) {
+        self.observers.lock().unwrap_or_else(|err| err.into_inner()).retain(|(child, sender)| {
+            if child == id { let _ = sender.try_send(()); }
+            !sender.is_closed()
+        });
     }
 
     fn notify_activity(&self) {
@@ -306,6 +328,7 @@ impl ChildTurns {
             },
         );
         drop(state);
+        self.wake_child(id);
         self.notify_activity();
         let lease = ObservedChild {
             children: self.clone(),
@@ -440,7 +463,7 @@ impl ChildTurns {
             return Some(ActionResult::Unavailable);
         }
         state.children.insert(
-            child,
+            child.clone(),
             ActiveChild {
                 root,
                 workspace: scope.workspace.clone(),
@@ -452,6 +475,7 @@ impl ChildTurns {
             },
         );
         drop(state);
+        self.wake_child(&child);
         self.notify_activity();
         None
     }
@@ -469,6 +493,7 @@ impl ChildTurns {
             | Notification::Question { .. }
             | Notification::QuestionClosed { .. } => (),
         }
+        self.wake_child(id);
     }
 
     fn admitted(&self, child: &str, event: &serde_json::Value) {
@@ -490,10 +515,11 @@ impl ChildTurns {
         }
     }
 
-    fn finish(&self, child: &str, error: Option<io::Error>) {
-        let Some(child) = self.lock().children.remove(child) else {
+    fn finish(&self, id: &str, error: Option<io::Error>) {
+        let Some(child) = self.lock().children.remove(id) else {
             return;
         };
+        self.wake_child(id);
         self.notify_activity();
         let result = match error.as_ref().map(io::Error::kind) {
             _ if error

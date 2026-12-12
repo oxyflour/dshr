@@ -349,3 +349,7 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 ### 2026-12-13 普通设置入口移出旧宿主
 
 [M1-RT-03 回归](m1.md#m1-rt-03-普通设置入口移出旧宿主)。Windows Job 跟踪 installed_settings_window_without_host 测试程序 43108、conhost 41936。两次进入普通设置触发 DeepSeek Harness.exe 43480、26208 先后执行 dshr-node-executor.mjs，全部退出。未见监督进程、官方 Host 或独立 React Worker。账号回归使用本地模拟授权，未登录真实账号。外观、快捷键等通用设置贡献尚未全部覆盖。会话侧栏仍经 show_session_panel、ensure_session_host、SidebarHost::start 到 compat/host.mjs 显式 fork 官方服务，须解除会话绑定并验证恢复和回退。
+
+### 2026-12-13 子会话直接订阅 Rust 回合
+
+[M1-RT-03 回归](m1.md#m1-rt-03-子会话直接订阅 Rust 回合)。Windows Job 跟踪只读与增量切换测试程序 20684 和 conhost 32112。加入脚本模型续聊、排队和中断后，测试程序 43128、conhost 31972，子回合按需拉起 DeepSeek Harness.exe 43392 执行 dshr-node-executor.mjs，全部退出。两次未见官方 Host、监督进程或独立 React Worker。验证拒绝其他根的子节点、错误父关系与根自身。面板的复杂工具卡、附件交互和原版多窗格布局仍需验证。右栏通用入口、会话插件页与 PDF/Office 预览仍可进入 show_session_panel，包括恢复路径。

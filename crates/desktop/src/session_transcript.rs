@@ -299,7 +299,7 @@ impl PresentedFile {
 
 #[derive(serde::Serialize)]
 pub(super) struct ModelFailure {
-    message: String,
+    pub(super) message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     code: Option<String>,
 }

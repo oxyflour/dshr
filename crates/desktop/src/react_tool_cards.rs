@@ -31,9 +31,10 @@ use super::{
     session_plugins::SessionResourceTarget,
     session_transcript::{PresentedFile, Row, ToolRow, WorkflowRun, reasoning_text},
 };
+#[cfg(test)]
+use crate::compatibility_host::PluginsPage;
 use crate::{
-    compatibility_host::PluginsPage,
-    file_preview::{FeedbackRating, FilePreview, SidebarItem},
+    file_preview::{FeedbackRating, FilePreview},
     ui_preferences::TranscriptView,
 };
 
@@ -1484,12 +1485,7 @@ impl Conversation {
                     _ => None,
                 };
                 if let Some(file) = file {
-                    self.open_workspace_sidebar(
-                        &scope,
-                        SidebarItem::File(file),
-                        PluginsPage::WorkspaceFiles,
-                        cx,
-                    );
+                    self.open_workspace_sidebar(&scope, file, cx);
                 }
             }
             Frame::PresentedFile { request, action, .. } => {
@@ -1581,12 +1577,7 @@ impl Conversation {
             }
             Frame::Resource { address, .. } => {
                 if let Some(file) = FilePreview::session_resource(&address, &scope.1) {
-                    self.open_workspace_sidebar(
-                        &scope,
-                        SidebarItem::File(file),
-                        PluginsPage::WorkspaceFiles,
-                        cx,
-                    );
+                    self.open_workspace_sidebar(&scope, file, cx);
                 }
             }
             Frame::SkillResource { address, .. } if self.ui_preferences.skill_client => {
@@ -1694,10 +1685,7 @@ impl Conversation {
                     && card == workflow_run_key(run.anchor)
                     && let Some(member) = WorkflowView::new(self, run).active_members.into_iter().find(|member| member.id == child)
                 {
-                    self.open_workspace_sidebar(&scope, SidebarItem::Subagent {
-                        child_session_id: member.id, parent_session_id: Some(scope.1.clone()),
-                        open_in_conversation: true, mode: member.mode,
-                    }, PluginsPage::Session, cx);
+                    self.show_child(&scope, scope.1.clone(), member.id, member.mode, true, cx);
                 }
             }
             Frame::Focus { .. } => {}
@@ -2055,7 +2043,7 @@ impl Conversation {
                     return;
                 };
                 if file.uses_browser_preview() { self.close_floating_file(cx); }
-                self.open_workspace_sidebar(&scope, SidebarItem::File(file), PluginsPage::WorkspaceFiles, cx);
+                self.open_workspace_sidebar(&scope, file, cx);
                 send(&self.react_tool_cards, json!({"ok":true}));
                 return;
             }
@@ -2275,7 +2263,7 @@ impl Conversation {
         }
         if file.uses_browser_preview() {
             self.close_floating_file(cx);
-            self.open_workspace_sidebar(scope, SidebarItem::File(file), PluginsPage::WorkspaceFiles, cx);
+            self.open_workspace_sidebar(scope, file, cx);
             return true;
         }
         let client = &mut self.react_tool_cards;
@@ -2286,6 +2274,7 @@ impl Conversation {
             return false;
         }
         let target = if docked {
+            self.child_panel = None;
             self.embedded_sidebar.update(cx, |view, _| view.hide(false));
             client.dock.tabs.retain(|tab| tab.path != file.path);
             client.dock.tabs.push(file.clone());

@@ -1,4 +1,5 @@
-use crate::compatibility_host::{ActiveSession, desktop_installation, reference_candidates};
+use crate::child_turns::ActiveSession;
+use crate::compatibility_host::{desktop_installation, reference_candidates};
 use dshr_agent_core::InteractiveSessions;
 use dshr_plugin_host::{DesktopFileSearch, profile::ProfilePlan};
 use serde_json::{Value, json};

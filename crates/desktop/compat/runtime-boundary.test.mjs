@@ -308,7 +308,11 @@ test('D-07 file and review cards cannot acquire a session host', async () => {
   const routes = await readFile(new URL('session_plugins.rs', src), 'utf8');
   const dock = await readFile(new URL('react_review.rs', src), 'utf8');
   assert.doesNotMatch(routes + cards, /SidebarItem::Review/);
-  assert.match(routes, /SidebarItem::File\(ref file\) if !file\.uses_browser_preview\(\) => \{\s*self\.open_docked_file\(scope, file, cx\);\s*return;/);
+  assert.match(routes, /if !file\.uses_browser_preview\(\) \{\s*self\.open_docked_file\(scope, &file, cx\);\s*return;/);
+  const child = await readFile(new URL('child_panel.rs', src), 'utf8');
+  assert.match(child, /store\s*\.subagent_history\(/);
+  assert.doesNotMatch(child, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar|Host::attach/);
+  assert.doesNotMatch(await readFile(new URL('file_preview.rs', src), 'utf8'), /childSessionId|SidebarItem/);
   assert.doesNotMatch(dock, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar/);
   assert.match(dock, /if file\.uses_browser_preview\(\) \{\s*this\.open_workspace_sidebar/);
   assert.match(cards, /self\.show_review\(card, seq, turn, index, cx\)/);

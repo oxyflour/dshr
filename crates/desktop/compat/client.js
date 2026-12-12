@@ -328,7 +328,7 @@ function mountPage(ctx, sessionId, page, shared) {
           sidebarRight.openTab('scheduleTask', { params: { sessionId, id: request.scheduleTaskId } });
           continue;
         }
-        if (request.childSessionId !== undefined) {
+        if (!shared && request.childSessionId !== undefined) {
           const { childSessionId, mode } = request;
           const parentSessionId = request.parentSessionId ?? sessionId;
           if (typeof childSessionId !== 'string' || !childSessionId.trim()

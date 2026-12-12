@@ -1,7 +1,7 @@
 use std::io;
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
     mpsc,
 };
 
@@ -9,7 +9,7 @@ use dshr_agent_core::{AssistantDelta, ModelDelta, TextKind, ToolArguments};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::compatibility_host::ActiveSession;
+use super::child_turns::ActiveSession;
 
 #[derive(Clone)]
 pub(super) struct JournalSender {
@@ -26,6 +26,7 @@ pub(super) struct JournalReceiver {
 
 #[derive(Clone)]
 pub(super) struct TurnJournal {
+    revision: Arc<AtomicU64>,
     sender: Arc<Mutex<Option<JournalSender>>>,
     assistant: AssistantFeed,
 }
@@ -89,10 +90,33 @@ pub(super) struct AssistantBatch {
     chunks: Vec<AssistantChunk>,
 }
 
+impl AssistantBatch {
+    pub(super) fn replay(&self, mut receive: impl FnMut(AssistantDelta<'_>)) {
+        for chunk in &self.chunks {
+            let index = chunk.index;
+            let block = match &chunk.content {
+                AssistantChunkContent::TextDelta { text } => ModelDelta::Text { index, text, kind: TextKind::Text },
+                AssistantChunkContent::ReasoningDelta { text } => ModelDelta::Text { index, text, kind: TextKind::Reasoning },
+                AssistantChunkContent::ToolCallDelta { id, name, arguments_delta } => ModelDelta::ToolCall {
+                    index, id, name: name.as_deref(), arguments: ToolArguments::Fragment(arguments_delta),
+                },
+                AssistantChunkContent::BlockEnd { block: AssistantToolBlock::ToolCall { id, name, arguments } } =>
+                    ModelDelta::ToolCall { index, id, name: Some(name), arguments: ToolArguments::Complete(arguments) },
+            };
+            receive(AssistantDelta { turn: self.turn, step: self.step, time: chunk.time,
+                started_after_seq: self.started_after_seq, block });
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct AssistantCursor(Option<(usize, usize)>);
 
 impl TurnJournal {
+    pub(super) fn revision(&self) -> u64 {
+        self.revision.load(Ordering::Acquire)
+    }
+
     pub(super) fn same_feed(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.assistant, &other.assistant)
     }
@@ -106,6 +130,7 @@ impl TurnJournal {
     }
     pub(super) fn new(sender: Option<JournalSender>) -> Self {
         let journal = Self {
+            revision: Arc::default(),
             sender: Arc::default(),
             assistant: Arc::default(),
         };
@@ -201,6 +226,7 @@ impl TurnJournal {
     }
 
     pub(super) fn committed(&self, event: &Value) {
+        self.revision.fetch_add(1, Ordering::Release);
         if matches!(
             event["type"].as_str(),
             Some("assistant/message" | "assistant/attempt")

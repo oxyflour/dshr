@@ -60,6 +60,7 @@ impl Conversation {
             card: None,
         });
         self.hide_docked_file();
+        self.child_panel = None;
         self.embedded_sidebar.update(cx, |view, _| view.hide(false));
         cx.notify();
     }
@@ -309,7 +310,7 @@ impl Conversation {
                     return;
                 }
                 if file.uses_browser_preview() {
-                    this.open_workspace_sidebar(&scope, SidebarItem::File(file), PluginsPage::WorkspaceFiles, cx);
+                    this.open_workspace_sidebar(&scope, file, cx);
                 } else {
                     this.open_selected_preview(scope, this.react_tool_cards.serial, address, None, true, cx);
                 }
@@ -502,8 +503,7 @@ fn installed_changes_review_without_host() -> std::io::Result<()> {
                             let file = FilePreview::new("笔记 #5.txt".into(), Some(2)).unwrap();
                             this.open_workspace_sidebar(
                                 &scope,
-                                SidebarItem::File(file),
-                                PluginsPage::WorkspaceFiles,
+                                file,
                                 cx,
                             );
                         })

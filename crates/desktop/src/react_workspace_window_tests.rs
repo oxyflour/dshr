@@ -1000,13 +1000,20 @@ fn installed_settings_window_without_host() -> io::Result<()> {
     exercise_main_panel(TestPanel::Settings)
 }
 
-enum TestPanel { Settings, Schedules, Switch, Manager, Install }
+#[test]
+#[ignore = "uses a hidden Windows GPUI window"]
+fn installed_child_panel_without_host() -> io::Result<()> {
+    exercise_main_panel(TestPanel::Child)
+}
+
+enum TestPanel { Settings, Schedules, Switch, Manager, Install, Child }
 
 fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
     let manager = matches!(panel, TestPanel::Manager | TestPanel::Install);
     let install = matches!(panel, TestPanel::Install);
     let sidebar = matches!(panel, TestPanel::Switch);
     let settings = matches!(panel, TestPanel::Settings);
+    let child = matches!(panel, TestPanel::Child);
     use super::PluginsPage;
     const PAGE: &str = "workspace.main";
     let root = tempfile::tempdir()?;
@@ -1016,8 +1023,53 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
     fs::create_dir_all(&workspace)?;
     fs::create_dir_all(&storage)?;
     let store = InteractiveSessions::open(&home.join("sessions"))?;
-    store.save_draft(&workspace, FIRST)?;
-    store.rename(&workspace, FIRST, FIRST_TITLE, 180)?;
+    let script = home.join("child-script.json");
+    if !child {
+        store.save_draft(&workspace, FIRST)?;
+        store.rename(&workspace, FIRST, FIRST_TITLE, 180)?;
+    } else {
+        use dshr_session_log::{Encoding, V4SessionWriter};
+        fs::write(&script, r#"[{"text":["Started child."," Finished child."],"delay_ms":800},{"text":["Queued response."," Cancelled tail."],"delay_ms":1100}]"#)?;
+        let parent = json!({"type":"session","version":4,"id":FIRST,"cwd":workspace,
+            "createdAt":1,"isSeeded":false,"delegationDepth":0});
+        drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &parent, &[
+            json!({"seq":0,"time":1,"type":"subagent/catalog","data":{"version":3,"childId":"worker",
+                "childCreatedAt":1,"mode":"continuable","name":"worker","label":"Worker"}}),
+        ])?);
+        let worker = json!({"type":"session","version":4,"id":"worker","cwd":workspace,"createdAt":1,
+            "isSeeded":false,"origin":"subagent","parentSession":FIRST,"delegationDepth":1});
+        drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &worker, &[
+            json!({"seq":0,"time":1,"type":"subagent/descriptor","data":{"version":3,"mode":"continuable",
+                "provider":"spawn","label":"Worker","agentProvider":"deepseek-official","agentModel":"deepseek-flash",
+                "agentReasoningEffort":"high","toolFilter":{"allow":["read"]}}}),
+            json!({"seq":1,"time":1,"type":"sandbox/mode","data":{"mode":"read-only","source":"delegation"}}),
+            json!({"seq":2,"time":1,"type":"approval/policy","data":{"policy":"never","source":"delegation"}}),
+        ])?);
+        store.save_draft(&workspace, SECOND)?;
+        for (id, parent, depth, mode) in [
+            ("named", FIRST, 1, "continuable"), ("nested", "named", 2, "one-shot"),
+            ("foreign", SECOND, 1, "continuable"),
+        ] {
+            let header = json!({"type":"session","version":4,"id":id,"cwd":workspace,"createdAt":1,
+                "isSeeded":false,"origin":"subagent","parentSession":parent,"delegationDepth":depth});
+            let records = vec![
+                json!({"seq":0,"time":1,"type":"subagent/descriptor","data":{"version":3,"mode":mode,"provider":"spawn","label":id}}),
+                json!({"seq":1,"time":2,"type":"turn/start","data":{"turn":1}}),
+                json!({"seq":2,"time":3,"type":"step/start","data":{"turn":1,"step":1}}),
+                json!({"seq":3,"time":4,"type":"assistant/message","surfaceOp":"append","data":{"turn":1,"step":1,"stream":[],
+                    "message":{"role":"assistant","id":"reply","source":{"kind":"model","provider":"scripted","model":"fixture"},
+                    "content":[{"type":"text","text":format!("Reply from {id}")}]}}}),
+                json!({"seq":4,"time":5,"type":"step/end","data":{"turn":1,"step":1}}),
+                json!({"seq":5,"time":6,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+            ];
+            drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &header, &records)?);
+        }
+        for (parent, id) in [(SECOND, "foreign"), (FIRST, "nested"), (FIRST, FIRST)] {
+            assert!(matches!(store.subagent_history(&workspace, FIRST, parent, id),
+                Err(e) if e.kind() == io::ErrorKind::PermissionDenied));
+        }
+        store.subagent_history(&workspace, FIRST, FIRST, "named")?;
+    }
     let manifest = home.join("official-desktop/profiles/desktop/package.json");
     let registry = install.then(|| crate::compatibility_host::BundleRegistry::start(&home)).transpose()?;
     let path = storage.join("schedule.json");
@@ -1044,6 +1096,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
             view.main_window = Some(window.window_handle());
             view.session = Ok(FIRST.into());
             view.sessions = sessions;
+            if child { view.child_turns = crate::child_turns::ChildTurns::new(Some(script)); }
             view.agent_preset_locked = true;
             view
         })).unwrap();
@@ -1051,6 +1104,62 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
         app.spawn(async move |cx| {
             let checked = async {
                 resize()?;
+                if child {
+                    use crate::conversation::session_transcript::Row;
+                    let contains = |this: &Conversation, wanted: &str| {
+                        this.child_panel.as_ref().and_then(|panel| panel.rows.as_ref()).is_some_and(|rows|
+                            (0..rows.len()).any(|index| matches!(rows.get(index), Some(Row::Message(msg)) if msg.text == wanted)))
+                    };
+                    let mut lease = window.update(cx, |this, _, cx| {
+                        let scope = this.selected_scope().unwrap();
+                        this.react_workspace.subagent_projections = Some((scope.clone(), json!({
+                            FIRST: {"values":{"subagentCatalog":[{"id":"named","mode":"continuable"},{"id":"worker","mode":"continuable"}]}},
+                            "named": {"values":{"subagentCatalog":[{"id":"nested","mode":"one-shot"}]}}
+                        })));
+                        this.open_catalog_child(FIRST, FIRST.into(), "named".into(), "continuable", true, cx);
+                        this.child_turns.observe_native_child(&scope.0, FIRST, "named", Cancellation::default(),
+                            dshr_agent_core::InteractiveInput::default())
+                    }).unwrap()?;
+                    wait_for_main_window(window, cx, "native child transcript", |this, _| {
+                        contains(this, "Reply from named") && this.child_panel.as_ref().is_some_and(|p| p.running && !p.full)
+                    }).await?;
+                    use dshr_agent_core::{AssistantDelta, Notification, ModelDelta, TextKind};
+                    lease(Notification::AssistantDelta(AssistantDelta { turn:2, step:1, time:7, started_after_seq:5,
+                        block:ModelDelta::Text { index:0, kind:TextKind::Text, text:"Live child output" } }))?;
+                    wait_for_main_window(window, cx, "live child delta", |this, _| contains(this, "Live child output")).await?;
+                    window.update(cx, |this, _, cx| {
+                        assert!(this.plugins.is_none() && this.embedded_sidebar.read(cx).connection().is_none());
+                        this.open_catalog_child(FIRST, "named".into(), "nested".into(), "one-shot", false, cx);
+                    }).unwrap();
+                    drop(lease);
+                    wait_for_main_window(window, cx, "nested child conversation", |this, _| {
+                        contains(this, "Reply from nested") && !contains(this, "Live child output")
+                            && this.child_panel.as_ref().is_some_and(|p| p.full && !p.running)
+                    }).await?;
+                    window.update(cx, |this, _, cx| {
+                        assert!(this.plugins.is_none() && this.embedded_sidebar.read(cx).connection().is_none());
+                        this.open_catalog_child(FIRST, FIRST.into(), "worker".into(), "continuable", true, cx);
+                    }).unwrap();
+                    wait_for_main_window(window, cx, "continuable child", |this, _| {
+                        this.child_panel.as_ref().is_some_and(|panel| panel.ready_to_send())
+                    }).await?;
+                    window.update(cx, |this, _, cx| this.test_child_message("Resume worker", cx)).unwrap();
+                    wait_for_main_window(window, cx, "child delivery", |this, _|
+                        contains(this, "Started child.") && this.child_panel.as_ref().is_some_and(|p| p.ready_to_send())).await?;
+                    window.update(cx, |this, _, cx| this.test_child_message("Queued input", cx)).unwrap();
+                    wait_for_main_window(window, cx, "next child turn", |this, _| contains(this, "Queued response.")).await?;
+                    window.update(cx, |this, _, cx| this.stop_child(this.child_panel.as_ref().unwrap().ticket, cx)).unwrap();
+                    wait_for_main_window(window, cx, "child interrupted", |this, _| {
+                        this.child_panel.as_ref().is_some_and(|p| !p.running) && contains(this, "Queued input")
+                    }).await?;
+                    window.update(cx, |this, _, cx| {
+                        assert!(!contains(this, "Queued response. Cancelled tail."));
+                        assert!(this.plugins.is_none() && this.embedded_sidebar.read(cx).connection().is_none());
+                        this.close_session_plugins(cx);
+                        assert!(this.child_panel.is_none());
+                    }).unwrap();
+                    return Ok(());
+                }
                 if settings {
                     const SEAT: &str = "workspace.settings";
                     let control = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|

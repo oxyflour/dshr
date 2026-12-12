@@ -191,6 +191,8 @@ mod session_cordis;
 pub(crate) use session_cordis::hosted_cordis_inventory;
 #[path = "session_plan.rs"]
 mod session_plan;
+#[path = "child_panel.rs"]
+mod child_panel;
 #[path = "session_plugins.rs"]
 mod session_plugins;
 #[path = "session_questions.rs"]
@@ -737,6 +739,7 @@ pub struct Conversation {
     profile_services: profile_services::Services,
     schedule_revision: u64,
     embedded_sidebar: Entity<crate::web_compat::SidebarWebView>,
+    child_panel: Option<child_panel::ChildPanel>,
     embedded_sidebar_tab: Option<crate::web_compat::SidebarTab>,
     embedded_sidebar_fullscreen: bool,
     embedded_plugin_page: Option<PluginsPage>,
@@ -923,6 +926,7 @@ impl Conversation {
             react_workspace: react_workspace::ReactWorkspace::new(cx),
             plugins: None,
             embedded_sidebar,
+            child_panel: None,
             embedded_sidebar_tab: None,
             embedded_sidebar_fullscreen: false,
             embedded_plugin_page: None,
@@ -1049,6 +1053,7 @@ impl Conversation {
                 }
                 self.embedded_sidebar
                     .update(cx, |view, _| view.detach_session());
+                self.child_panel = None;
                 self.embedded_sidebar_tab = None;
                 self.embedded_sidebar_fullscreen = false;
                 self.embedded_plugin_page = None;
@@ -3311,7 +3316,7 @@ impl Render for Conversation {
                     .when(
                         self.embedded_plugin_page == Some(PluginsPage::Settings)
                             || self.current_schedule_task().is_some()
-                            || (!self.document_fullscreen().unwrap_or(self.embedded_sidebar_fullscreen)
+                            || (!self.child_panel.as_ref().map(|panel| panel.full).or_else(|| self.document_fullscreen()).unwrap_or(self.embedded_sidebar_fullscreen)
                                 && self.embedded_plugin_page.is_none()),
                         |frame| {
                             frame.child(

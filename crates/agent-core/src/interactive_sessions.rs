@@ -404,6 +404,29 @@ impl InteractiveSessions {
     /// Observe messages, permissions, preset, and model route at one committed cut.
     pub fn history(&self, workspace: &Path, id: &str) -> io::Result<SessionHistory> {
         let log = self.location(workspace, id)?.read()?;
+        Self::project_history(id, &log)
+    }
+
+    /// Only a descendant of the selected root may be opened by a session client.
+    /// Resolve the edge from durable headers, never from a catalog label or UI-provided mode.
+    pub fn subagent_history(
+        &self,
+        workspace: &Path,
+        root: &str,
+        parent: &str,
+        child: &str,
+    ) -> io::Result<(SessionHistory, Value)> {
+        let denied = || io::Error::new(io::ErrorKind::PermissionDenied, "not a child of the selected session");
+        let entry = self.compatibility_children(workspace, root)?
+            .into_iter()
+            .find(|entry| entry.header["id"] == child && entry.header["parentSession"] == parent)
+            .ok_or_else(denied)?;
+        let log = self.compatibility_child_log(workspace, &entry.header)?.ok_or_else(denied)?;
+        let hint = child_catalog_hint(&log)?;
+        Ok((Self::project_history(child, &log)?, hint))
+    }
+
+    fn project_history(id: &str, log: &SessionLog) -> io::Result<SessionHistory> {
         let events = log.events();
         let projections = SessionProjections::restore(events);
         projections.snapshot(log.header(), events)?;
