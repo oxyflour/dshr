@@ -29,10 +29,6 @@ pub(crate) async fn authorize(
     cancel: &Cancellation,
 ) -> io::Result<Option<dshr_plugin_host::DesktopRegistrations>> {
     cancel.check()?;
-    if crate::stock_turn::eligible(home, None) {
-        return Ok(None);
-    }
-    let executable = crate::compatibility_host::desktop_installation()?;
     let mut services = vec![("workspace", "@deepseek-ai/dsh-workspace")];
     match access {
         Access::File => services.push(("workspace-files", "@deepseek-ai/dsh-api-workspace-files")),
@@ -47,6 +43,10 @@ pub(crate) async fn authorize(
             services.push(("workspace-changes", "@deepseek-ai/dsh-workspace-changes"))
         }
     }
+    if crate::stock_turn::registrations_unchanged(home, &services) {
+        return Ok(None);
+    }
+    let executable = crate::compatibility_host::desktop_installation()?;
     tokio::select! {
         biased;
         () = cancel.cancelled() => Err(io::ErrorKind::Interrupted.into()),
@@ -324,6 +324,34 @@ pub(crate) fn execute(
         cancel,
     ))?;
     Ok(FileReply::Result(json!({"ok":true,"value":value})))
+}
+
+#[test]
+#[ignore = "requires pinned Windows Desktop"]
+fn installed_native_file_registration_isolated_config() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let profile = root.path().join("official-desktop/profiles/desktop");
+    std::fs::create_dir_all(&profile)?;
+    let patch = profile.join("cordis.patch.yml");
+    let unchanged = || crate::stock_turn::registrations_unchanged(
+        root.path(),
+        &[("workspace", "@deepseek-ai/dsh-workspace"),
+          ("workspace-changes", "@deepseek-ai/dsh-workspace-changes")],
+    );
+    std::fs::write(&patch, r#"[{"id":"llm-deepseek","config":{"baseURL":"http://127.0.0.1:9","apiKeyEnv":"KEY"}}]"#)?;
+    assert!(unchanged());
+    assert!(!crate::stock_turn::eligible(root.path(), None));
+    for item in [
+        "- id: workspace-changes\n  config: {}",
+        "- id: workspace\n  disabled: true",
+        "- id: unknown\n  config: {}",
+        "- id: llm-deepseek\n  config: {}\n  intercept: {}",
+        "- id: llm-deepseek\n  config: { key: !!js process.platform }",
+    ] {
+        std::fs::write(&patch, item)?;
+        assert!(!unchanged(), "{item}");
+    }
+    Ok(())
 }
 
 #[test]

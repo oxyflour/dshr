@@ -183,6 +183,27 @@ pub fn deepseek_api_key_env(adapter: &Value) -> io::Result<&str> {
     ))
 }
 
+/// Prove that all edits are literal config changes on unrelated bundled leaves.
+/// This is only a registration check. It never authorizes a plugin operation.
+pub fn unrelated_config_only(
+    path: &Path,
+    bytes: &[u8],
+    bundled: &[Value],
+    required: &[(&str, &str)],
+) -> io::Result<bool> {
+    let patches = yaml::parse(path, std::str::from_utf8(bytes).map_err(io::Error::other)?)?;
+    Ok(patches.iter().all(|(patch, _)| {
+        let Some(id) = patch["id"].as_str() else { return false };
+        patch.as_object().is_some_and(|fields| fields.len() == 2)
+            && patch["config"].is_object()
+            && !crate::tools::contains_expression(patch)
+            && !required.iter().any(|(service, _)| *service == id)
+            && bundled.iter().any(|entry| {
+                entry["id"] == id && entry["group"] != true && entry["name"].is_string()
+            })
+    }))
+}
+
 /// Only accept the manager's literal server map. Any other profile edit
 /// requires resolving plugin activation and dependencies again.
 pub fn desktop_mcp_only_patch(path: &Path, bytes: &[u8]) -> io::Result<Option<bool>> {

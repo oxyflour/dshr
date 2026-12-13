@@ -249,7 +249,7 @@ fn preferred_preset(config: &Value) -> io::Result<&str> {
 }
 
 mod menu;
-pub(super) use menu::menu;
+pub(super) use menu::{declarations, menu};
 
 #[cfg(test)]
 pub(super) fn comparison_menu(home: &Path) -> io::Result<PresetMenu> {

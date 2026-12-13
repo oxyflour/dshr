@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import time
 
-from desktop_inference import gateway, inference, local, prepare, replay, screenshot
+from desktop_inference import gateway, inference, local, prepare, replay, screenshot, verify_tool_processes
 from desktop_input import capture, click, window
 from desktop_job import check, measure, user
 from desktop_scenario import native, out
@@ -84,30 +84,8 @@ def verify_turn(result):
 
 
 def verify(report):
+    verify_tool_processes(report)
     first = report['native']
-    reopened = report['nativeRestart']
-    for result in [first, reopened]:
-        if result['missingStarts'] or result['missingExits'] or result['activeAtDrain']:
-            raise RuntimeError('incomplete Job trace')
-    allowed = {('DeepSeek Harness.exe', 'node-executor'),
-               ('DeepSeek Harness.exe', 'workspace-git-probe'), ('git.exe',), ('conhost.exe',)}
-    root = first['events'][0]
-    if root[1] != 'start' or root[3:] != ['dshr.exe']:
-        raise RuntimeError('unexpected product entry')
-    live = {root[2]: 'desktop'}
-    for ms, kind, pid, *detail in first['events'][1:]:
-        if kind == 'start':
-            if tuple(detail) not in allowed:
-                raise RuntimeError(f'unexpected child {detail}')
-            if detail[0] in ('git.exe', 'conhost.exe') and 'workspace-git-probe' not in live.values():
-                raise RuntimeError('Git outside workspace recording')
-            live[pid] = detail[-1]
-        elif kind == 'exit':
-            live.pop(pid)
-        else:
-            raise RuntimeError('abnormal process exit')
-    if live or reopened['created'] != 1 or first['history'] != reopened['history']:
-        raise RuntimeError('history or process state changed on reopen')
     if verify_turn(first).strip().rstrip('.') != 'Blue':
         raise RuntimeError('answer not reflected in final reply')
 

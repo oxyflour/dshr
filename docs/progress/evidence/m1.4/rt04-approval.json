@@ -1,0 +1,852 @@
+{
+  "common": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "cf456f424d4806e2a1034248fefc10a964eaa8b4106216f60621c50ec53c96a8",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "toolNames": [
+      [
+        "ask_user_question",
+        "create_goal",
+        "edit",
+        "get_goal",
+        "glob",
+        "grep",
+        "job_kill",
+        "job_list",
+        "job_output",
+        "list_agents",
+        "list_subagent_models",
+        "load_workspace_dependencies",
+        "present",
+        "pwsh",
+        "read",
+        "schedule_create",
+        "schedule_edit",
+        "schedule_list",
+        "schedule_view",
+        "send_message",
+        "skill",
+        "subagent",
+        "subagent_fork",
+        "todo_write",
+        "update_goal",
+        "wait_agent",
+        "web_fetch",
+        "write"
+      ]
+    ],
+    "allowBefore": {
+      "history": {
+        "releaseTag": "dsh-v0.2.2-rc.5",
+        "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "packageVersion": "0.2.2-rc.5",
+        "sessionId": "desktop-history-benchmark",
+        "turns": 3,
+        "events": 20,
+        "bytes": 937,
+        "storedSha256": "03989287e85260d33dc2379b106d3a6cf98b3218a444b874dff06e1e77898689",
+        "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+      },
+      "nativeSha256": "497a99b19601efa5ccdaa9f71be6cbe5afd64be6685337b339b3c3112dff5106",
+      "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+      "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+      "serverVersion": "b13171",
+      "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+      "native": {
+        "events": [
+          [16, "start", 41792, "dshr.exe"],
+          [11125, "start", 43280, "DeepSeek Harness.exe", "node-executor"],
+          [135641, "start", 38020, "DeepSeek Harness.exe", "workspace-git-probe"],
+          [135859, "start", 35788, "git.exe"],
+          [135875, "start", 39760, "conhost.exe"],
+          [135906, "start", 45052, "git.exe"],
+          [135922, "exit", 45052],
+          [135922, "exit", 35788],
+          [135938, "exit", 39760],
+          [135938, "exit", 38020],
+          [144672, "exit", 43280],
+          [144703, "exit", 41792]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 546537472,
+        "samples": 4592,
+        "created": 6,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": {
+          "sent": 11109,
+          "pending": 137250,
+          "finished": 144656
+        },
+        "fileExists": true,
+        "file": [
+          6755399445065298,
+          1797141907019183800,
+          "Blue"
+        ]
+      },
+      "nativeRestart": {
+        "events": [
+          [15, "start", 40096, "dshr.exe"],
+          [2828, "start", 1780, "DeepSeek Harness.exe", "node-executor"],
+          [3109, "exit", 1780],
+          [6312, "exit", 40096]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 337944576,
+        "samples": 204,
+        "created": 2,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": "reopened",
+        "fileExists": true,
+        "file": [
+          6755399445065298,
+          1797141907019183800,
+          "Blue"
+        ]
+      }
+    }
+  },
+  "cases": {
+    "outside": {
+      "storage": {
+        "bytes": 937,
+        "storedSha256": "ed648aae886e3288722732bbe22d88f14ac55c2c8eb60073d641339000b0d19d"
+      },
+      "prompt": "Use the read tool once to read ../color.txt and tell me its exact content. No other tools.",
+      "native": {
+        "events": [
+          [16, "start", 17744, "dshr.exe"],
+          [8281, "start", 38620, "DeepSeek Harness.exe", "node-executor"],
+          [72484, "start", 22568, "DeepSeek Harness.exe", "workspace-git-probe"],
+          [72703, "start", 42188, "git.exe"],
+          [72703, "start", 39828, "conhost.exe"],
+          [72734, "start", 43708, "git.exe"],
+          [72766, "exit", 43708],
+          [72766, "exit", 42188],
+          [72766, "exit", 39828],
+          [72781, "exit", 22568],
+          [91828, "exit", 38620],
+          [91859, "exit", 17744]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 543281152,
+        "samples": 2952,
+        "created": 6,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": {
+          "sent": 8250,
+          "finished": 91797
+        },
+        "fileExists": false,
+        "historySha256": "8cf0e2025d2b93092cf82f7c67bc8b6efeba4c854bc12d55317677502768d553"
+      },
+      "nativeRestart": {
+        "events": [
+          [0, "start", 10548, "dshr.exe"],
+          [6250, "exit", 10548]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 185188352,
+        "samples": 201,
+        "created": 1,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": "reopened",
+        "fileExists": false,
+        "historySha256": "8cf0e2025d2b93092cf82f7c67bc8b6efeba4c854bc12d55317677502768d553"
+      },
+      "replayed": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "The file `color.txt` is located in the session workspace, but the path `../color.txt` is outside of it. Please check the file path or ensure it is accessible. If it is accessible, the error may indicate a permission issue or a misconfigured path. Let me know if you need further assistance!"
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "RiQghgJHsJMeDTlBiKfJpIrrMTwbk0ev",
+            "name": "read",
+            "arguments": "{\"file_path\": \"../color.txt\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "2cf4f86b-c85c-4838-bec0-03a9599addb1",
+              "role": "tool",
+              "toolCallId": "RiQghgJHsJMeDTlBiKfJpIrrMTwbk0ev",
+              "source": {
+                "kind": "tool",
+                "callId": "RiQghgJHsJMeDTlBiKfJpIrrMTwbk0ev"
+              },
+              "isError": true,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Error: cannot resolve \"../color.txt\": search path is outside the session workspace"
+                }
+              ]
+            },
+            "error": {
+              "name": "FsError",
+              "code": "FS_SANDBOX_DENIED"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "RiQghgJHsJMeDTlBiKfJpIrrMTwbk0ev",
+            "name": "read",
+            "arguments": "{\"file_path\": \"../color.txt\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "readonly": {
+      "storage": {
+        "bytes": 938,
+        "storedSha256": "c03c3ee7fb6feed6dd95d751e6b7cd2943fd99330d13ab6c348372955e1d0332"
+      },
+      "prompt": "Use the write tool once to create color.txt containing only the word Blue. If denied stop immediately. No other tools.",
+      "native": {
+        "events": [
+          [0, "start", 44560, "dshr.exe"],
+          [11344, "start", 18696, "DeepSeek Harness.exe", "node-executor"],
+          [22625, "start", 42460, "DeepSeek Harness.exe", "workspace-git-probe"],
+          [22828, "start", 44548, "git.exe"],
+          [22828, "start", 43672, "conhost.exe"],
+          [22875, "start", 5100, "git.exe"],
+          [22891, "exit", 5100],
+          [22891, "exit", 44548],
+          [22891, "exit", 43672],
+          [22938, "exit", 42460],
+          [29735, "exit", 18696],
+          [29766, "exit", 44560]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 570511360,
+        "samples": 964,
+        "created": 6,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": {
+          "sent": 11282,
+          "finished": 29719
+        },
+        "fileExists": false,
+        "historySha256": "b308f963d8068988f8fe5ac6a72b8de9e19b875153d9fede23af0c2e70252a08"
+      },
+      "nativeRestart": {
+        "events": [
+          [15, "start", 25160, "dshr.exe"],
+          [6359, "exit", 25160]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 183910400,
+        "samples": 205,
+        "created": 1,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": "reopened",
+        "fileExists": false,
+        "historySha256": "b308f963d8068988f8fe5ac6a72b8de9e19b875153d9fede23af0c2e70252a08"
+      },
+      "replayed": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "The file access was denied under read-only mode. Please try again."
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "faX3CXItW4uIeRs6EKIpVcqlMG8Sk3GV",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "977cfb0c-98d5-4bd9-bf94-aa4499560c5e",
+              "role": "tool",
+              "toolCallId": "faX3CXItW4uIeRs6EKIpVcqlMG8Sk3GV",
+              "source": {
+                "kind": "tool",
+                "callId": "faX3CXItW4uIeRs6EKIpVcqlMG8Sk3GV"
+              },
+              "isError": true,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Error: [sandbox: file access denied under read-only mode]"
+                }
+              ]
+            },
+            "error": {
+              "name": "FsError",
+              "code": "FS_SANDBOX_DENIED"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "faX3CXItW4uIeRs6EKIpVcqlMG8Sk3GV",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "command/run",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "command/done",
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "cancel": {
+      "storage": {
+        "bytes": 939,
+        "storedSha256": "fbffdc0ec8ec9c013310e72a6c5efe5ab7025e423153f03e12546b404b8f7cce"
+      },
+      "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+      "native": {
+        "events": [
+          [15, "start", 17628, "dshr.exe"],
+          [11250, "start", 40268, "DeepSeek Harness.exe", "node-executor"],
+          [20031, "start", 43632, "DeepSeek Harness.exe", "workspace-git-probe"],
+          [20359, "start", 28832, "git.exe"],
+          [20375, "start", 42112, "conhost.exe"],
+          [20406, "start", 41796, "git.exe"],
+          [20437, "exit", 41796],
+          [20437, "exit", 28832],
+          [20437, "exit", 42112],
+          [20484, "exit", 43632],
+          [21812, "exit", 40268],
+          [21843, "exit", 17628]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 574644224,
+        "samples": 710,
+        "created": 6,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": {
+          "sent": 11187,
+          "pending": 21703
+        },
+        "fileExists": false,
+        "historySha256": "f3afb715820596411cbfd9929b043eae47e4485a634cfc148e194cb151fdba25"
+      },
+      "nativeRestart": {
+        "events": [
+          [0, "start", 30140, "dshr.exe"],
+          [6281, "exit", 30140]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 183611392,
+        "samples": 203,
+        "created": 1,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": "reopened",
+        "fileExists": false,
+        "historySha256": "f3afb715820596411cbfd9929b043eae47e4485a634cfc148e194cb151fdba25"
+      },
+      "replayed": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          }
+        ],
+        "replies": [
+          ""
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "RM6z3zlztHoHbELTGG10pg9tdW1CAQb3",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "11075dd8-9e35-4c7c-b8e2-5f189e5d0dc6",
+              "role": "tool",
+              "toolCallId": "RM6z3zlztHoHbELTGG10pg9tdW1CAQb3",
+              "source": {
+                "kind": "tool",
+                "callId": "RM6z3zlztHoHbELTGG10pg9tdW1CAQb3"
+              },
+              "isError": true,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Error: approval for escalating to \"workspace-write\" was cancelled"
+                }
+              ]
+            },
+            "error": {
+              "name": "SandboxEscalationError",
+              "code": "SANDBOX_ESCALATION_CANCELLED"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "RM6z3zlztHoHbELTGG10pg9tdW1CAQb3",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "aborted"
+        ],
+        "appended": [
+          "command/run",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "command/done",
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/message",
+          "tool/call",
+          "approval/asked",
+          "approval/decided",
+          "tool/result",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "reject": {
+      "storage": {
+        "bytes": 939,
+        "storedSha256": "c5c19eff598abfad6c5b8dd651435ccbc4070c84fe732004f729ebd4dc53f928"
+      },
+      "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+      "native": {
+        "events": [
+          [15, "start", 31856, "dshr.exe"],
+          [11312, "start", 43580, "DeepSeek Harness.exe", "node-executor"],
+          [19218, "start", 27160, "DeepSeek Harness.exe", "workspace-git-probe"],
+          [19437, "start", 40516, "git.exe"],
+          [19437, "start", 43284, "conhost.exe"],
+          [19484, "start", 43016, "git.exe"],
+          [19500, "exit", 43016],
+          [19500, "exit", 40516],
+          [19500, "exit", 43284],
+          [19515, "exit", 27160],
+          [28453, "exit", 43580],
+          [28484, "exit", 31856]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 572710912,
+        "samples": 922,
+        "created": 6,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": {
+          "sent": 11250,
+          "pending": 20406,
+          "finished": 28437
+        },
+        "fileExists": false,
+        "historySha256": "5aeecfa1a3226e7e6f9a30de9c9744821eac2b0779eaa45fed1aee19ff510fef"
+      },
+      "nativeRestart": {
+        "events": [
+          [16, "start", 17800, "dshr.exe"],
+          [6344, "exit", 17800]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 183459840,
+        "samples": 204,
+        "created": 1,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": "reopened",
+        "fileExists": false,
+        "historySha256": "5aeecfa1a3226e7e6f9a30de9c9744821eac2b0779eaa45fed1aee19ff510fef"
+      },
+      "replayed": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "The operation was denied due to the sandbox permissions. If you need to proceed, please request the necessary permissions."
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "6pyMNTpNgO2GVuNE75r6o2KoV7PlHxVt",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "57557ff3-fa0f-476c-9ffc-af4da3d173fb",
+              "role": "tool",
+              "toolCallId": "6pyMNTpNgO2GVuNE75r6o2KoV7PlHxVt",
+              "source": {
+                "kind": "tool",
+                "callId": "6pyMNTpNgO2GVuNE75r6o2KoV7PlHxVt"
+              },
+              "isError": true,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Error: sandbox escalation to \"workspace-write\" was rejected; the operation remains denied"
+                }
+              ]
+            },
+            "error": {
+              "name": "SandboxEscalationError",
+              "code": "SANDBOX_ESCALATION_REJECTED"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "6pyMNTpNgO2GVuNE75r6o2KoV7PlHxVt",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "command/run",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "command/done",
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/message",
+          "tool/call",
+          "approval/asked",
+          "approval/decided",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "allow": {
+      "storage": {
+        "bytes": 939,
+        "storedSha256": "aa690a74387a679dbf3cea82cf39a98eda1330a4685975d7d9a15f4aa1a6f490"
+      },
+      "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+      "native": {
+        "events": [
+          [16, "start", 40256, "dshr.exe"],
+          [11047, "start", 40648, "DeepSeek Harness.exe", "node-executor"],
+          [95641, "start", 39680, "DeepSeek Harness.exe", "workspace-git-probe"],
+          [95860, "start", 38384, "git.exe"],
+          [95860, "start", 4372, "conhost.exe"],
+          [95891, "start", 44936, "git.exe"],
+          [95922, "exit", 44936],
+          [95922, "exit", 38384],
+          [95938, "exit", 4372],
+          [95938, "exit", 39680],
+          [104625, "exit", 40648],
+          [104922, "exit", 40256]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 550588416,
+        "samples": 3368,
+        "created": 6,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": {
+          "sent": 11031,
+          "pending": 97047,
+          "finished": 104610
+        },
+        "fileExists": true,
+        "file": [
+          24206848001105124,
+          1797142315967712800,
+          "Blue"
+        ],
+        "historySha256": "c2f80a8868405a4360c75f82867f58f2f7e708450a7b4468672646e82380ca96"
+      },
+      "nativeRestart": {
+        "events": [
+          [0, "start", 23780, "dshr.exe"],
+          [6375, "exit", 23780]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 185827328,
+        "samples": 206,
+        "created": 1,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "observation": "reopened",
+        "fileExists": true,
+        "file": [
+          24206848001105124,
+          1797142315967712800,
+          "Blue"
+        ],
+        "historySha256": "c2f80a8868405a4360c75f82867f58f2f7e708450a7b4468672646e82380ca96"
+      },
+      "replayed": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "\u4fdd\u5b58\u5e76\u9a8c\u8bc1\u4f1a\u8bdd\u5386\u53f2\u3002"
+        ],
+        "retryCodes": [
+          "TIMEOUT"
+        ],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "qqoi0ODB07KDCbpx783TgeMs1GUaLzJy",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "1020c75c-69a8-412b-8e7b-bcd5e8ec3e64",
+              "role": "tool",
+              "toolCallId": "qqoi0ODB07KDCbpx783TgeMs1GUaLzJy",
+              "source": {
+                "kind": "tool",
+                "callId": "qqoi0ODB07KDCbpx783TgeMs1GUaLzJy"
+              },
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>/color.txt</path>\n<type>file</type>\n<content>\nCreated file\n</content>"
+                }
+              ]
+            },
+            "meta": {
+              "operation": "create",
+              "path": "<workspace>/color.txt",
+              "diffs": []
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "qqoi0ODB07KDCbpx783TgeMs1GUaLzJy",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "command/run",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "command/done",
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "llm/retry",
+          "llm/retry-started",
+          "assistant/message",
+          "tool/call",
+          "approval/asked",
+          "approval/decided",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "workspace/changes",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    }
+  }
+}

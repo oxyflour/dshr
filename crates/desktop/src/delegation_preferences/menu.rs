@@ -2,7 +2,7 @@ use super::*;
 
 // Only declarative metadata crosses this boundary. The locked profile patches
 // are parsed once. Editable layers are composed again for each menu refresh.
-fn declarations() -> io::Result<Vec<Value>> {
+pub(crate) fn declarations() -> io::Result<Vec<Value>> {
     use std::sync::OnceLock;
     static ENTRIES: OnceLock<Vec<Value>> = OnceLock::new();
     if let Some(entries) = ENTRIES.get() {

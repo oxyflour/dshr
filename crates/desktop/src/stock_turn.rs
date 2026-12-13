@@ -55,7 +55,7 @@ fn only(directory: &Path, names: &[&str]) -> io::Result<bool> {
     Ok(true)
 }
 
-fn resolve(home: &Path) -> io::Result<Option<()>> {
+fn resolve(home: &Path, registrations: Option<&[(&str, &str)]>) -> io::Result<Option<()>> {
     let desktop = home.join("official-desktop");
     let profile = desktop.join("profiles/desktop");
     if !only(
@@ -92,7 +92,17 @@ fn resolve(home: &Path) -> io::Result<Option<()>> {
             if stock["profile"][1] != digest
                 && dshr_plugin_host::profile::desktop_mcp_only_patch(&patch, &bytes)?.is_none()
             {
-                return Ok(None);
+                let Some(required) = registrations else {
+                    return Ok(None);
+                };
+                if !dshr_plugin_host::profile::unrelated_config_only(
+                    &patch,
+                    &bytes,
+                    &crate::delegation_preferences::declarations()?,
+                    required,
+                )? {
+                    return Ok(None);
+                }
             }
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
@@ -127,8 +137,14 @@ fn profile(home: &Path, preset: Option<&str>) -> Option<()> {
         preset,
         None | Some("minimal" | "standard" | "ptc" | "cordis")
     )
-    .then(|| resolve(home).ok().flatten())
+    .then(|| resolve(home, None).ok().flatten())
     .flatten()
+}
+
+// Only for registration checks. Turn execution must still resolve the actual
+// configuration, including model endpoints and credentials.
+pub(super) fn registrations_unchanged(home: &Path, required: &[(&str, &str)]) -> bool {
+    resolve(home, Some(required)).ok().flatten().is_some()
 }
 
 pub(super) fn eligible(home: &Path, preset: Option<&str>) -> bool {
