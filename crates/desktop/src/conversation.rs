@@ -203,7 +203,7 @@ mod session_plugins;
 mod session_questions;
 #[path = "session_schedule.rs"]
 mod session_schedule;
-pub(crate) use session_schedule::schedule_task_involves;
+pub(crate) use session_schedule::{has_saved_schedule_work, schedule_task_involves};
 #[cfg(test)]
 pub(crate) use session_schedule::hosted_schedule_rpc;
 #[path = "session_search.rs"]

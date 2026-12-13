@@ -162,7 +162,7 @@ impl McpChannel {
     }
 
     pub(super) fn is_closed(&self) -> bool {
-        self.shutdown.is_cancelled()
+        self.shutdown.is_cancelled() || self.commands.is_closed()
     }
 
     pub(super) fn request(

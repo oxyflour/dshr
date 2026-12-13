@@ -496,7 +496,7 @@ fn schedule_catalog(
 }
 
 /// This is a startup hint. The original plugin still decides whether a task can run.
-pub(super) fn has_saved_schedule_work(data_home: &Path) -> bool {
+pub(crate) fn has_saved_schedule_work(data_home: &Path) -> bool {
     saved_schedule(data_home)
         .is_ok_and(|tasks| tasks.values().any(|task| task["status"] == "active"))
 }

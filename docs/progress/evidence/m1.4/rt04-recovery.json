@@ -1,0 +1,186 @@
+{
+  "nativeSha256": "e42e9e29e2300f1fa2602060d7a4dc70edb4d2b1b9ad78c3fd7234eda09bd94b",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "recovery": {
+    "events": [
+      [0, "start", 43728, "dshr.exe"],
+      [844, "start", 38452, "DeepSeek Harness.exe", "node-executor"],
+      [5000, "exit", 38452],
+      [5032, "start", 15808, "DeepSeek Harness.exe", "node-executor"],
+      [20985, "exit", 15808],
+      [21157, "exit", 43728]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 373829632,
+    "samples": 684,
+    "created": 3,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "killed": [
+        [
+          5016,
+          38452
+        ]
+      ],
+      "actions": [
+        [
+          16250,
+          "open"
+        ],
+        [
+          17453,
+          "active"
+        ],
+        [
+          17453,
+          "select"
+        ],
+        [
+          18719,
+          "detail"
+        ],
+        [
+          18735,
+          "pause"
+        ],
+        [
+          19922,
+          "empty-active-list"
+        ],
+        [
+          19922,
+          "paused-filter"
+        ],
+        [
+          21078,
+          "paused"
+        ],
+        [
+          21078,
+          "quit"
+        ]
+      ]
+    },
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2099-01-01T00:00:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "paused",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:13:31.104Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    }
+  },
+  "repeat": {
+    "events": [
+      [0, "start", 35992, "dshr.exe"],
+      [969, "start", 22880, "DeepSeek Harness.exe", "node-executor"],
+      [5015, "exit", 22880],
+      [5078, "start", 39536, "DeepSeek Harness.exe", "node-executor"],
+      [10078, "exit", 39536],
+      [15297, "exit", 35992]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 359596032,
+    "samples": 495,
+    "created": 3,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "killed": [
+        [
+          5062,
+          22880
+        ],
+        [
+          10140,
+          39536
+        ]
+      ],
+      "actions": []
+    },
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2099-01-01T00:00:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "active",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  "inactive": {
+    "events": [
+      [0, "start", 14412, "dshr.exe"],
+      [5032, "start", 44176, "DeepSeek Harness.exe", "node-executor"],
+      [6297, "exit", 44176],
+      [11453, "exit", 14412]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 364638208,
+    "samples": 369,
+    "created": 2,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "opened": 5000,
+      "killed": 44176
+    },
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2099-01-01T00:00:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "paused",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:12:40.427Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    }
+  }
+}

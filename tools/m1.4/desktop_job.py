@@ -123,7 +123,7 @@ def observe_events(job, port, started, stop, classify, handles):
     raise RuntimeError('job did not drain')
 
 
-def measure(args, env, workspace, interact, *, classify=False):
+def measure(args, env, workspace, interact, *, classify=False, pass_job=False):
     job = wt.HANDLE(check(kernel.CreateJobObjectW(None, None)))
     port = wt.HANDLE(check(kernel.CreateIoCompletionPort(wt.HANDLE(-1), None, 0, 1)))
     association = (wt.HANDLE * 2)(1, port)
@@ -145,7 +145,7 @@ def measure(args, env, workspace, interact, *, classify=False):
             result = pool.submit(observe, job, port, started, stop, classify)
             if kernel.ResumeThread(wt.HANDLE(thread)) != 1:
                 raise RuntimeError('test process did not resume')
-            ready = interact(pid, started)
+            ready = interact(pid, started, job) if pass_job else interact(pid, started)
             report = result.result(timeout=20)
             if _winapi.GetExitCodeProcess(process) != 0 or report['events'][0][2] != pid:
                 raise RuntimeError('unexpected exit or root process')

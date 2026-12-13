@@ -1,4 +1,5 @@
 """Compare pause and persistence with a future one-shot task in isolated homes."""
+import _winapi
 import hashlib
 import json
 import os
@@ -10,7 +11,7 @@ import time
 from PIL import Image, ImageChops, ImageStat
 
 from desktop_input import capture, click, window
-from desktop_job import measure, check, user
+from desktop_job import c, check, kernel, measure, node_role, user, wt
 from desktop_scenario import fixture, native, node, official, out, run
 
 SESSION = 'desktop-history-benchmark'
@@ -83,6 +84,95 @@ def exercise(pid, started, path, restart):
     return seen
 
 
+def stop_executor(job, root_pid):
+    # Only the sole child of this private Job can be a fault target.
+    members = (c.c_size_t * 8)()
+    check(kernel.QueryInformationJobObject(job, 3, members, c.sizeof(members), None))
+    counts = (wt.DWORD * 2).from_buffer(members)
+    pids = set(members[8 // c.sizeof(c.c_size_t):][:counts[1]])
+    if list(counts) != [2, 2] or root_pid not in pids:
+        raise RuntimeError(('unexpected Job membership', pids))
+    pid, = pids - {root_pid}
+    handle = check(kernel.OpenProcess(0x00101001, False, pid))  # wait, query, terminate
+    try:
+        member = wt.BOOL()
+        check(kernel.IsProcessInJob(wt.HANDLE(handle), job, c.byref(member)))
+        if not member.value or node_role(handle) != 'node-executor':
+            raise RuntimeError('unexpected child identity')
+        _winapi.TerminateProcess(handle, 77)
+        if _winapi.WaitForSingleObject(handle, 3000) or _winapi.GetExitCodeProcess(handle) != 77:
+            raise RuntimeError('executor did not exit')
+        return pid
+    finally:
+        _winapi.CloseHandle(handle)
+
+
+def recovery(root, env, path, repeat):
+    def interact(pid, started, job):
+        killed = []
+        time.sleep(5)
+        before = state(path)
+        if before['status'] != 'active':
+            raise RuntimeError(before)
+        for _ in range(2 if repeat else 1):
+            victim = stop_executor(job, pid)
+            killed.append([round((time.monotonic() - started) * 1000), victim])
+            time.sleep(5)
+            if state(path) != before:
+                raise RuntimeError('task changed during recovery')
+        if repeat:
+            frame = capture(window(pid))
+            frame.thumbnail((760, 600))
+            frame.save(out / 'rt04-repeated-loss.png')
+            if sum(v > 105 for v in frame.crop((222, 405, 436, 418)).convert('L').getdata()) < 100:
+                raise RuntimeError('missing failure message above composer')
+            check(user.PostMessageW(window(pid), 0x10, 0, 0))
+            actions = []
+        else:
+            actions = exercise(pid, started, path, False)
+        return dict(killed=killed, actions=actions)
+
+    result = measure([native], env, root / 'history workspace', interact, classify=True, pass_job=True)
+    print(result, flush=True)
+    events = result['events']
+    if (result['missingExits'] or result['missingStarts'] or result['activeAtDrain']
+            or [e[1] for e in events] != ['start', 'start', 'exit', 'start', 'exit', 'exit']
+            or any(events[i][4:] != ['node-executor'] for i in (1, 3))
+            or [e[2] for e in events] != [events[i][2] for i in (0, 1, 1, 3, 3, 0)]
+            or [pid for _, pid in result['observation']['killed']] !=
+               [events[i][2] for i in ((1, 3) if repeat else (1,))]):
+        raise RuntimeError('unexpected recovery sequence')
+    if not repeat and (events[3][0] >= result['observation']['actions'][0][0] or state(path)['status'] != 'paused'):
+        raise RuntimeError('subscription not restored before user interaction')
+    return dict(result, saved=state(path))
+
+
+def inactive_loss(root, env, path):
+    before = state(path)
+    if before['status'] != 'paused':
+        raise RuntimeError(before)
+
+    def interact(pid, started, job):
+        time.sleep(5)
+        opened = round(1000 * (time.monotonic() - started))
+        click(window(pid), round(61 * 1949 / 760), round(143 * 1949 / 760))
+        time.sleep(1.3)
+        victim = stop_executor(job, pid)
+        time.sleep(5)
+        check(user.PostMessageW(window(pid), 0x10, 0, 0))
+        return dict(opened=opened, killed=victim)
+
+    result = measure([native], env, root / 'history workspace', interact, classify=True, pass_job=True)
+    print(result, flush=True)
+    events = result['events']
+    if (result['missingExits'] or result['missingStarts'] or result['activeAtDrain']
+            or [e[1] for e in events] != ['start', 'start', 'exit', 'exit']
+            or events[1][4:] != ['node-executor'] or events[1][0] < result['observation']['opened']
+            or events[1][2] != result['observation']['killed'] or state(path) != before):
+        raise RuntimeError('inactive task restarted or changed')
+    return dict(result, saved=state(path))
+
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     history = json.loads(subprocess.check_output(
@@ -128,3 +218,17 @@ with tempfile.TemporaryDirectory() as tmp:
         if task['status'] != 'paused' or any(task[k] != before[k] for k in ('record', 'target', 'involvedSessionIds')):
             raise RuntimeError(task)
     (out / 'rt04-schedule.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf8')
+
+    report['inactive'] = inactive_loss(root, env, path)
+    for name, repeat in [('recovery', False), ('repeat', True)]:
+        isolated = root / name
+        isolated.mkdir()
+        subprocess.run([official, fixture, official.parent / 'resources', isolated, '3'],
+                       env=node, check=True, stdout=subprocess.DEVNULL, timeout=30)
+        home = isolated / 'native'
+        path = seed(home / 'official-desktop')
+        env.update(DSH_HOME=str(home), DSHR_DESKTOP_HOME=str(home), DSH_AGENTS_HOME=str(home / 'agents'))
+        report[name] = recovery(isolated, env, path, repeat)
+    (out / 'rt04-recovery.json').write_text(json.dumps(
+        {k: report[k] for k in ('nativeSha256', 'originalSha256', 'recovery', 'repeat', 'inactive')},
+        ensure_ascii=False, indent=2), encoding='utf8')

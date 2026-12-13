@@ -11,6 +11,7 @@ pub(super) enum ScheduleEvent {
         reply: crate::compatibility_turns::ActionReply,
     },
     Changed,
+    Reconnected(async_channel::Sender<McpCommand>),
     #[cfg(test)]
     Idle,
     Closed(io::Result<()>),
@@ -63,9 +64,23 @@ impl Scheduler {
     }
 }
 
+// Drop both the outstanding replies and the receive end held by this
+// generation. A delayed send on any old clone must fail even after recovery.
+fn replace_commands(
+    commands: &mut async_channel::Receiver<McpCommand>,
+    queue: &mut VecDeque<McpCommand>,
+) -> async_channel::Sender<McpCommand> {
+    commands.close();
+    queue.clear();
+    while commands.try_recv().is_ok() {}
+    let (sender, receiver) = async_channel::unbounded();
+    *commands = receiver;
+    sender
+}
+
 async fn run(
     home: &Path,
-    commands: async_channel::Receiver<McpCommand>,
+    mut commands: async_channel::Receiver<McpCommand>,
     events: &async_channel::Sender<ScheduleEvent>,
     stop: &Cancellation,
 ) -> io::Result<()> {
@@ -117,12 +132,17 @@ async fn run(
             // Reject buffered commands from the lost generation and let
             // the release scheduler recover from its own durable records.
             recovered = true;
-            queue.clear();
+            let next = replace_commands(&mut commands, &mut queue);
             let _ = worker.close().await;
             if stop.is_cancelled() {
                 return Ok(());
             }
-            let _ = events.try_send(ScheduleEvent::Changed);
+            if !crate::conversation::has_saved_schedule_work(home) {
+                return result.map(|_| ());
+            }
+            if events.try_send(ScheduleEvent::Reconnected(next)).is_err() {
+                return Ok(());
+            }
             continue;
         }
         worker.close().await?;
@@ -215,6 +235,34 @@ pub(super) fn tasks(channel: &McpChannel, deletion: Option<(String, String)>) ->
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn recovery_rejects_queued_and_late_writes_from_old_handles() {
+        let (old, mut receiver) = async_channel::unbounded();
+        let write = || {
+            let (reply, response) = mpsc::channel();
+            (McpCommand::Request {
+                id: "edit".into(),
+                request: json!({"operation":"panel","method":"edit"}),
+                reply,
+            }, response)
+        };
+        let (queued, first) = write();
+        let mut queue = VecDeque::from([queued]);
+        let (pending, second) = write();
+        assert!(old.try_send(pending).is_ok());
+        let late = old.clone();
+        let current = replace_commands(&mut receiver, &mut queue);
+        assert!(queue.is_empty());
+        for response in [first, second] {
+            assert!(matches!(response.try_recv(), Err(mpsc::TryRecvError::Disconnected)));
+        }
+        assert!(late.try_send(write().0).unwrap_err().is_closed());
+        assert!(receiver.is_empty());
+        assert!(current.try_send(write().0).is_ok());
+        assert!(matches!(receiver.try_recv(), Ok(McpCommand::Request { .. })));
+    }
+
     #[test]
     #[ignore = "requires locked Desktop plugins"]
     fn installed_scoped_schedule() -> io::Result<()> {

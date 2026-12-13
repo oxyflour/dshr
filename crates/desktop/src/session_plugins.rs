@@ -318,22 +318,33 @@ impl Conversation {
             }
         };
         let channel = service.channel.clone();
+        let owner = service.finished.clone();
         self.scheduler = Some(service);
         cx.spawn(async move |view, cx| {
             while let Ok(event) = updates.recv().await {
-                if view.update(cx, |this, cx| match event {
-                    ScheduleEvent::Request { session_id, request, reply } => {
-                        this.accept_schedule_request(session_id, request, reply, cx);
+                if view.update(cx, |this, cx| {
+                    let Some(current) = this.scheduler.as_mut().filter(|s| owner.same_channel(&s.finished)) else {
+                        return;
+                    };
+                    match event {
+                        ScheduleEvent::Reconnected(commands) => {
+                            current.channel.commands = commands;
+                            this.schedule_revision += 1;
+                            cx.notify();
+                        }
+                        ScheduleEvent::Request { session_id, request, reply } => {
+                            this.accept_schedule_request(session_id, request, reply, cx);
+                        }
+                        ScheduleEvent::Changed => {
+                            this.schedule_revision += 1;
+                            cx.notify();
+                        }
+                        ScheduleEvent::Closed(Err(error)) => {
+                            this.status = Some(format!("自动化任务服务已停止，请重新打开任务列表。错误详情为 {error}"));
+                            cx.notify();
+                        }
+                        _ => {}
                     }
-                    ScheduleEvent::Changed => {
-                        this.schedule_revision += 1;
-                        cx.notify();
-                    }
-                    ScheduleEvent::Closed(Err(error)) => {
-                        this.status = Some(error.to_string());
-                        cx.notify();
-                    }
-                    _ => {}
                 }).is_err() {
                     break;
                 }
