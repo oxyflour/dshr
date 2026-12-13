@@ -116,7 +116,7 @@ def replay(home):
         env=node, timeout=30))
 
 
-def verify_tool_processes(report):
+def verify_tool_processes(report, *, mcp=False):
     first = report['native']
     reopened = report['nativeRestart']
     for result in [first, reopened]:
@@ -124,6 +124,8 @@ def verify_tool_processes(report):
             raise RuntimeError('incomplete Job trace')
     allowed = {('DeepSeek Harness.exe', 'node-executor'),
                ('DeepSeek Harness.exe', 'workspace-git-probe'), ('git.exe',), ('conhost.exe',)}
+    if mcp:
+        allowed.add(('node.exe', 'mcp-stdio'))
     root = first['events'][0]
     if root[1] != 'start' or root[3:] != ['dshr.exe']:
         raise RuntimeError('unexpected product entry')
@@ -132,11 +134,18 @@ def verify_tool_processes(report):
         if kind == 'start':
             if tuple(detail) not in allowed:
                 raise RuntimeError(f'unexpected child {detail}')
-            if detail[0] in ('git.exe', 'conhost.exe') and 'workspace-git-probe' not in live.values():
+            if mcp and ms < first['observation']['sent']:
+                raise RuntimeError('child before submit')
+            if detail[-1] == 'mcp-stdio' and 'mcp-stdio' in live.values():
+                raise RuntimeError('overlapping stdio servers')
+            if detail[0] == 'git.exe' and 'workspace-git-probe' not in live.values():
                 raise RuntimeError('Git outside workspace recording')
+            if detail[0] == 'conhost.exe' and not {'workspace-git-probe', 'mcp-stdio'}.intersection(live.values()):
+                raise RuntimeError('unexpected console')
             live[pid] = detail[-1]
         elif kind == 'exit':
-            live.pop(pid)
+            if live.pop(pid) == 'mcp-stdio' and ms > first['observation']['quit']:
+                raise RuntimeError('stdio server survived the turn')
         else:
             raise RuntimeError('abnormal process exit')
     if live or reopened['created'] != 1 or first['history'] != reopened['history']:

@@ -1,0 +1,748 @@
+{
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 20,
+    "bytes": 940,
+    "storedSha256": "fc95150db3d533e11a5a5be0d9f035eaea4caa32368b2df5327bb237da9e70bf",
+    "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+  },
+  "nativeSha256": "cf456f424d4806e2a1034248fefc10a964eaa8b4106216f60621c50ec53c96a8",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+  "serverVersion": "b13171",
+  "prompt": "Call the function mcp__files__read_text_file once with exactly these arguments: {\"path\":\"color.txt\"}. Only the path field. Omit all optional fields. Use <tool_call> and </tool_call> for the function call. No markdown or code blocks. After receiving the tool result, reply only with the file contents. No other tools.",
+  "marker": "Blue54596",
+  "serverVersionMcp": "2.4.3",
+  "mcpEntrySha256": "1eda92f7731e5a92b70d349b02c92824db827251d10f4bb16a25488682575bd6",
+  "nodeVersion": "v24.14.0",
+  "native": {
+    "events": [
+      [16, "start", 44500, "dshr.exe"],
+      [8328, "start", 39296, "DeepSeek Harness.exe", "node-executor"],
+      [9032, "start", 20820, "node.exe", "mcp-stdio"],
+      [9032, "start", 40272, "conhost.exe"],
+      [9407, "exit", 20820],
+      [9407, "exit", 40272],
+      [9407, "start", 41784, "node.exe", "mcp-stdio"],
+      [9422, "start", 41344, "conhost.exe"],
+      [126610, "start", 42176, "DeepSeek Harness.exe", "workspace-git-probe"],
+      [126813, "start", 38040, "git.exe"],
+      [126813, "start", 25672, "conhost.exe"],
+      [126860, "start", 24864, "git.exe"],
+      [126875, "exit", 24864],
+      [126875, "exit", 38040],
+      [126891, "exit", 25672],
+      [126891, "exit", 42176],
+      [135641, "exit", 41784],
+      [135657, "exit", 41344],
+      [139032, "exit", 39296],
+      [139063, "exit", 44500]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 625303552,
+    "samples": 4469,
+    "created": 10,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "sent": 8266,
+      "quit": 139016
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "Blue54596"
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "0c8b5d73-7b7e-4e10-a1ae-9282e21d54ca",
+            "role": "tool",
+            "toolCallId": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i",
+            "source": {
+              "kind": "tool",
+              "callId": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i"
+            },
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Blue54596"
+              }
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    }
+  },
+  "nativeRestart": {
+    "events": [
+      [15, "start", 19744, "dshr.exe"],
+      [6125, "exit", 19744]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 183566336,
+    "samples": 197,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "reopened",
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "Blue54596"
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "0c8b5d73-7b7e-4e10-a1ae-9282e21d54ca",
+            "role": "tool",
+            "toolCallId": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i",
+            "source": {
+              "kind": "tool",
+              "callId": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i"
+            },
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "Blue54596"
+              }
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "d8SJPcqQXBGg3AswcgpKZbocf2RZnq5i",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    }
+  },
+  "original": {
+    "events": [
+      [15, "start", 43432, "DeepSeek Harness.exe", "unclassified"],
+      [359, "start", 30440, "DeepSeek Harness.exe", "unclassified"],
+      [359, "start", 35664, "DeepSeek Harness.exe", "unclassified"],
+      [390, "start", 42460, "DeepSeek Harness.exe", "unclassified"],
+      [781, "start", 41088, "DeepSeek Harness.exe", "forbidden"],
+      [3781, "start", 31108, "node.exe", "mcp-stdio"],
+      [3781, "start", 25860, "conhost.exe"],
+      [4328, "exit", 31108],
+      [4328, "exit", 25860],
+      [4343, "start", 26056, "node.exe", "mcp-stdio"],
+      [4359, "start", 34524, "conhost.exe"],
+      [4375, "start", 28072, "powershell.exe"],
+      [4390, "start", 36416, "powershell.exe"],
+      [4390, "start", 40072, "conhost.exe"],
+      [4406, "start", 28416, "conhost.exe"],
+      [4812, "exit", 28072],
+      [4828, "exit", 40072],
+      [4937, "exit", 36416],
+      [4937, "exit", 28416],
+      [5093, "start", 41932, "reg.exe"],
+      [5109, "start", 44908, "conhost.exe"],
+      [5140, "exit", 41932],
+      [5156, "exit", 44908],
+      [5156, "start", 26716, "reg.exe"],
+      [5171, "start", 16052, "conhost.exe"],
+      [5218, "exit", 26716],
+      [5218, "exit", 16052],
+      [5218, "start", 35832, "reg.exe"],
+      [5234, "start", 35168, "conhost.exe"],
+      [5406, "exit", 35832],
+      [5406, "exit", 35168],
+      [5468, "start", 42172, "reg.exe"],
+      [5484, "start", 44292, "conhost.exe"],
+      [5718, "start", 16680, "DeepSeek Harness.exe", "workspace-git-probe"],
+      [5953, "start", 30828, "git.exe"],
+      [5968, "start", 20840, "conhost.exe"],
+      [6015, "start", 30152, "git.exe"],
+      [6046, "exit", 30152],
+      [6046, "exit", 30828],
+      [6062, "exit", 20840],
+      [6093, "exit", 16680],
+      [9671, "exit", 42172],
+      [9671, "exit", 44292],
+      [9671, "start", 40384, "reg.exe"],
+      [9687, "start", 35788, "conhost.exe"],
+      [12906, "exit", 40384],
+      [12906, "exit", 35788],
+      [120375, "start", 29912, "DeepSeek Harness.exe", "unclassified"],
+      [121437, "exit", 29912],
+      [180593, "exit", 26056],
+      [180593, "exit", 34524],
+      [180609, "exit", 41088],
+      [180640, "exit", 42460],
+      [180656, "exit", 35664],
+      [180703, "exit", 30440],
+      [180718, "exit", 43432]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1409396736,
+    "samples": 5833,
+    "created": 28,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "settled",
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 6,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "The file content is: Blue54596."
+      ],
+      "retryCodes": [],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "role": "tool",
+            "source": {
+              "kind": "tool",
+              "callId": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe"
+            },
+            "toolCallId": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe",
+            "content": [
+              {
+                "type": "text",
+                "text": "Blue54596"
+              }
+            ],
+            "isError": false,
+            "id": "934a8ea8-c011-4d2c-9889-a0ba4dc27203"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    }
+  },
+  "originalRestart": {
+    "events": [
+      [15, "start", 38468, "DeepSeek Harness.exe", "unclassified"],
+      [344, "start", 22880, "DeepSeek Harness.exe", "unclassified"],
+      [344, "start", 34664, "DeepSeek Harness.exe", "unclassified"],
+      [375, "start", 14132, "DeepSeek Harness.exe", "unclassified"],
+      [734, "start", 36456, "DeepSeek Harness.exe", "forbidden"],
+      [3750, "start", 40468, "node.exe", "mcp-stdio"],
+      [3750, "start", 41460, "conhost.exe"],
+      [4297, "exit", 40468],
+      [4297, "exit", 41460],
+      [4312, "start", 28416, "node.exe", "mcp-stdio"],
+      [4312, "start", 41196, "conhost.exe"],
+      [4328, "start", 43956, "powershell.exe"],
+      [4344, "start", 12984, "powershell.exe"],
+      [4344, "start", 33968, "conhost.exe"],
+      [4375, "start", 25880, "conhost.exe"],
+      [4765, "exit", 43956],
+      [4765, "exit", 33968],
+      [4906, "exit", 12984],
+      [4906, "exit", 25880],
+      [5078, "start", 34820, "reg.exe"],
+      [5094, "start", 27580, "conhost.exe"],
+      [5125, "exit", 34820],
+      [5125, "exit", 27580],
+      [5140, "start", 43696, "reg.exe"],
+      [5156, "start", 43612, "conhost.exe"],
+      [5203, "exit", 43696],
+      [5203, "exit", 43612],
+      [5203, "start", 34364, "reg.exe"],
+      [5219, "start", 28108, "conhost.exe"],
+      [5390, "exit", 34364],
+      [5390, "exit", 28108],
+      [5406, "start", 39512, "reg.exe"],
+      [5406, "start", 25944, "conhost.exe"],
+      [8719, "exit", 39512],
+      [8719, "exit", 25944],
+      [8734, "start", 37844, "reg.exe"],
+      [8734, "start", 41052, "conhost.exe"],
+      [11000, "exit", 37844],
+      [11000, "exit", 41052],
+      [13203, "exit", 28416],
+      [13203, "exit", 41196],
+      [13344, "exit", 36456],
+      [13390, "exit", 14132],
+      [13406, "exit", 34664],
+      [13453, "exit", 22880],
+      [13469, "exit", 38468]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1267408896,
+    "samples": 464,
+    "created": 23,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "restart": true,
+      "stopped": false
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 6,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "The file content is: Blue54596."
+      ],
+      "retryCodes": [],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "role": "tool",
+            "source": {
+              "kind": "tool",
+              "callId": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe"
+            },
+            "toolCallId": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe",
+            "content": [
+              {
+                "type": "text",
+                "text": "Blue54596"
+              }
+            ],
+            "isError": false,
+            "id": "934a8ea8-c011-4d2c-9889-a0ba4dc27203"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "ngtCBSPhT4vX6KW6HSTUE6JZJSmOZfVe",
+          "name": "mcp__files__read_text_file",
+          "arguments": "{\"path\": \"color.txt\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ],
+      "writes": []
+    }
+  }
+}
