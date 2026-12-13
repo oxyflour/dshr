@@ -37,6 +37,8 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 ## M1 GPUI Desktop 与 DSH 桌面插件
 
+`M1.2-PAR-02` · `done` · [P-0008](../proposal/0008-desktop-parity.md) · 依赖 RT-04。在 Windows Sandbox 中分批各启动一次官方参照和产品，验证空白、输入、历史、斜杠和权限五项。输出自动判定、原图、差异和进程记录，缺失证据不得通过。[测试搭建完成，五项画面未通过](../progress/m1.md#m12-par-02-windows-sandbox-五项对照)
+
 `M1.2-PAR-01` · `done` · [P-0008](../proposal/0008-desktop-parity.md) 运行时长技术验证，依赖 M1.2 D-06.81。单次加载原包，顺序检查输入栏 CSS、侧栏、斜杠菜单和权限切换，复用隐藏 GPUI 窗口对照组件几何。以分段计时、可复验报告和已知偏差检出为完成条件。[验证记录](../progress/m1.md#m12-par-01-桌面组件快速对照)
 
 交付可安装的桌面包，在同一 Rust Core 上完成官方 Desktop 的主要工作流，并为目标版本的随包插件提供可用入口。[M1 启动决策与待验证事项](../proposal/0005-m1-desktop-kickoff.md) · [M1 进度](../progress/m1.md)

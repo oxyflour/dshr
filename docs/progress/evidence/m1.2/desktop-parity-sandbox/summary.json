@@ -1,0 +1,62 @@
+{
+  "01": {
+    "status": "FAIL",
+    "issues": [
+      "全图 2.93%，最大分块 28.22%"
+    ],
+    "runtime": "PASS",
+    "visual": "FAIL",
+    "original": "PASS",
+    "native": "PASS",
+    "ratio": 0.029343128781331027,
+    "worstTile": 0.2822265625
+  },
+  "02": {
+    "status": "FAIL",
+    "issues": [
+      "全图 2.55%，最大分块 30.30%"
+    ],
+    "runtime": "PASS",
+    "visual": "FAIL",
+    "original": "PASS",
+    "native": "PASS",
+    "ratio": 0.025506641495701223,
+    "worstTile": 0.3029513888888889
+  },
+  "04": {
+    "status": "FAIL",
+    "issues": [
+      "全图 13.84%，最大分块 55.33%"
+    ],
+    "runtime": "PASS",
+    "visual": "FAIL",
+    "original": "PASS",
+    "native": "PASS",
+    "ratio": 0.13835122594732294,
+    "worstTile": 0.5532769097222222
+  },
+  "07": {
+    "status": "FAIL",
+    "issues": [
+      "全图 2.44%，最大分块 30.30%"
+    ],
+    "runtime": "PASS",
+    "visual": "FAIL",
+    "original": "PASS",
+    "native": "PASS",
+    "ratio": 0.024449574671336943,
+    "worstTile": 0.3029513888888889
+  },
+  "08": {
+    "status": "FAIL",
+    "issues": [
+      "全图 3.10%，最大分块 41.12%"
+    ],
+    "runtime": "PASS",
+    "visual": "FAIL",
+    "original": "PASS",
+    "native": "PASS",
+    "ratio": 0.030977346131101306,
+    "worstTile": 0.4112413194444444
+  }
+}

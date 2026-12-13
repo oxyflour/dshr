@@ -1,0 +1,335 @@
+{
+  "screen": [
+    1780,
+    1072
+  ],
+  "dpi": 168,
+  "app.asar": "5ec8acd9e72b93b6680c953c1be44a729fd3a5170e472e8025690a1713d20f69",
+  "dshr.exe": "a65a8e087f9b45ff390ff53f3dba24328b80fa3b12a509f533ecbf0c17a7466a",
+  "fixture": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 18,
+    "workspace": "C:\\Run\\data\\history workspace",
+    "bytes": 774,
+    "storedSha256": "46573fadbe70c913505dd1fa19c40a1d3fce437b0e7114651049b40f8ac28d34",
+    "eventSha256": "3410b2001af644c63b7ea08b017a9007ac9ae76687777c3564baf779566be5f4"
+  },
+  "original": {
+    "events": [
+      [
+        0,
+        "start",
+        2192,
+        "DeepSeek Harness.exe"
+      ],
+      [
+        391,
+        "start",
+        7828,
+        "DeepSeek Harness.exe"
+      ],
+      [
+        406,
+        "start",
+        7728,
+        "DeepSeek Harness.exe"
+      ],
+      [
+        453,
+        "start",
+        8276,
+        "DeepSeek Harness.exe"
+      ],
+      [
+        1344,
+        "start",
+        8920,
+        "DeepSeek Harness.exe"
+      ],
+      [
+        5156,
+        "start",
+        1364,
+        "powershell.exe"
+      ],
+      [
+        5172,
+        "start",
+        1348,
+        "powershell.exe"
+      ],
+      [
+        5188,
+        "start",
+        7936,
+        "conhost.exe"
+      ],
+      [
+        5188,
+        "start",
+        7912,
+        "conhost.exe"
+      ],
+      [
+        5250,
+        "start",
+        8776,
+        "DeepSeek Harness.exe"
+      ],
+      [
+        5594,
+        "exit",
+        8776
+      ],
+      [
+        6625,
+        "start",
+        8996,
+        "reg.exe"
+      ],
+      [
+        6641,
+        "start",
+        9008,
+        "conhost.exe"
+      ],
+      [
+        6672,
+        "exit",
+        8996
+      ],
+      [
+        6672,
+        "exit",
+        9008
+      ],
+      [
+        6672,
+        "start",
+        5568,
+        "reg.exe"
+      ],
+      [
+        6688,
+        "start",
+        8116,
+        "conhost.exe"
+      ],
+      [
+        6734,
+        "exit",
+        5568
+      ],
+      [
+        6734,
+        "exit",
+        8116
+      ],
+      [
+        6734,
+        "start",
+        9080,
+        "reg.exe"
+      ],
+      [
+        6750,
+        "start",
+        7920,
+        "conhost.exe"
+      ],
+      [
+        6766,
+        "exit",
+        9080
+      ],
+      [
+        6781,
+        "exit",
+        7920
+      ],
+      [
+        6781,
+        "start",
+        8804,
+        "reg.exe"
+      ],
+      [
+        6797,
+        "start",
+        8812,
+        "conhost.exe"
+      ],
+      [
+        6844,
+        "exit",
+        8804
+      ],
+      [
+        6844,
+        "exit",
+        8812
+      ],
+      [
+        6844,
+        "start",
+        8788,
+        "reg.exe"
+      ],
+      [
+        6859,
+        "start",
+        8800,
+        "conhost.exe"
+      ],
+      [
+        6922,
+        "exit",
+        8788
+      ],
+      [
+        6922,
+        "exit",
+        8800
+      ],
+      [
+        10188,
+        "exit",
+        1364
+      ],
+      [
+        10188,
+        "exit",
+        1348
+      ],
+      [
+        10188,
+        "exit",
+        7936
+      ],
+      [
+        10188,
+        "exit",
+        7912
+      ],
+      [
+        20891,
+        "exit",
+        8920
+      ],
+      [
+        20953,
+        "exit",
+        8276
+      ],
+      [
+        21000,
+        "exit",
+        7728
+      ],
+      [
+        21047,
+        "exit",
+        7828
+      ],
+      [
+        21078,
+        "exit",
+        2192
+      ]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1106968576,
+    "samples": 701,
+    "created": 20,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "elapsedMs": {
+        "04": 8922,
+        "01": 10000,
+        "02": 11984,
+        "slashKey": 12313,
+        "07": 13141,
+        "down": 13922,
+        "clear": 14766,
+        "permissionClick": 14781,
+        "08": 16000,
+        "changed": 17188,
+        "reopen": 18391
+      },
+      "checks": {
+        "04": true,
+        "01": true,
+        "02": true,
+        "07": true,
+        "08": true
+      },
+      "permissionItems": [
+        "\u4ec5\u53ef\u67e5\u770b",
+        "\u5de5\u4f5c\u533a\u5185\u4fee\u6539",
+        "\u5b8c\u5168\u6743\u9650"
+      ]
+    }
+  },
+  "native": {
+    "events": [
+      [
+        1594,
+        "start",
+        5072,
+        "dshr.exe"
+      ],
+      [
+        10032,
+        "start",
+        8524,
+        "DeepSeek Harness.exe",
+        "node-executor"
+      ],
+      [
+        10532,
+        "exit",
+        8524
+      ],
+      [
+        16016,
+        "exit",
+        5072
+      ]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 287408128,
+    "samples": 435,
+    "created": 2,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "elapsedMs": {
+        "04": 6938,
+        "01": 8032,
+        "02": 9750,
+        "slashKey": 9969,
+        "07": 10829,
+        "down": 11657,
+        "clear": 12532,
+        "permissionClick": 12547,
+        "08": 13657,
+        "changed": 14766,
+        "reopen": 15844
+      },
+      "checks": {
+        "04": true,
+        "01": true,
+        "02": true,
+        "07": true,
+        "08": true
+      }
+    }
+  }
+}
