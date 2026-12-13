@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@musistudio/llms": "1.0.53"
+  }
+}

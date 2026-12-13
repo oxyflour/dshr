@@ -43,16 +43,31 @@ def node_role(handle, external=None):
         return 'forbidden'
     if '--input-type=module' in command and 'dshr-node-executor.mjs' in command:
         return 'node-executor'
-    if external:
-        shell = c.WinDLL('shell32', use_last_error=True)
-        shell.CommandLineToArgvW.restype = c.POINTER(wt.LPWSTR)
-        argc = c.c_int()
-        argv = check(shell.CommandLineToArgvW(wt.LPCWSTR(command), c.byref(argc)))
-        try:
-            if argv[:argc.value] == external:
-                return 'mcp-stdio'
-        finally:
-            kernel.LocalFree(c.cast(argv, wt.HANDLE))
+    shell = c.WinDLL('shell32', use_last_error=True)
+    shell.CommandLineToArgvW.restype = c.POINTER(wt.LPWSTR)
+    argc = c.c_int()
+    argv = check(shell.CommandLineToArgvW(wt.LPCWSTR(command), c.byref(argc)))
+    try:
+        args = argv[:argc.value]
+    finally:
+        kernel.LocalFree(c.cast(argv, wt.HANDLE))
+    if external and args == external:
+        return 'mcp-stdio'
+    if len(args) == 7 and args[1:4] == ['--expose-internals', '--input-type=module', '-e']:
+        src = Path(__file__).resolve().parents[2] / 'crates/plugin-host/src'
+        entry = '\n'.join((src / name).read_bytes().decode() for name in ('code_highlight.mjs', 'executor-protocol.mjs'))
+        if (args[4] == entry and args[5] == '--'
+                and Path(args[6]) == Path(args[0]).parent / 'resources/app.asar/dsh'):
+            return 'syntax-executor'
+    # The locked workspace recorder asks the official Windows subprocess
+    # runner to locate the Git repository before the first tool dispatch.
+    if len(args) == 9:
+        executable = Path(args[0])
+        runner = executable.parent / 'resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-subprocess-local/lib/runner.js'
+        if (executable.name == 'DeepSeek Harness.exe' and Path(args[1]) == runner
+                and args[2] == '--' and Path(args[3]).name.lower() == 'git.exe'
+                and args[4:] == ['rev-parse', '--show-toplevel', '--absolute-git-dir', '--git-path', 'objects']):
+            return 'workspace-git-probe'
     return 'unclassified'
 
 

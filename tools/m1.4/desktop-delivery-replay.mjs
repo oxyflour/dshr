@@ -33,6 +33,8 @@ await withDshHistory(join(resources, 'app.asar', 'dsh'), root, 'zstd', async sto
         .map(e => e.data.message.content.filter(p => p.type === 'text').map(p => p.text).join(''));
     }
     if (process.argv[4] === 'question') {
+      catalog.retryCodes = appended.filter(e => e.type === 'llm/retry').map(e => e.data.failure?.code);
+      catalog.toolEvents = appended.filter(e => e.type.startsWith('tool/')).map(e => e.data);
       catalog.calls = appended.filter(e => e.type === 'assistant/message')
         .flatMap(e => e.data.message.content.filter(p => p.type === 'tool-call'));
     }
