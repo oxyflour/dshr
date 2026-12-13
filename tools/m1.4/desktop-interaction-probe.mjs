@@ -37,6 +37,39 @@ try {
       submit[0].click();
       return true;
     })()`));
+  } else if (action === 'readonly') {
+    await until(() => page.evaluate(`(() => {
+      const mode = document.querySelector('button[aria-label="访问模式，当前：工作区内修改"]');
+      if (!mode || mode.disabled || !mode.getClientRects().length) return false;
+      mode.click();
+      return true;
+    })()`));
+    await until(() => page.evaluate(`(() => {
+      const options = [...document.querySelectorAll('button,[role^="menuitem"],[role="option"],[role="radio"]')]
+        .filter(el => el.getClientRects().length && !el.disabled && el.textContent.trim() === '仅可查看');
+      if (options.length !== 1) return false;
+      options[0].click();
+      return true;
+    })()`));
+    await until(() => page.evaluate(`Boolean(document.querySelector('button[aria-label="访问模式，当前：仅可查看"]'))`));
+  } else if (action === 'reject' || action === 'allow') {
+    const accepted = await page.evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('button')]
+        .filter(el => el.getClientRects().length && !el.disabled);
+      const unique = label => buttons.filter(el => el.textContent.trim() === label);
+      const deny = unique('拒绝');
+      const once = unique('允许一次');
+      if (deny.length !== 1 || once.length !== 1 ||
+          !buttons.some(el => el.textContent.includes('写入文件') && el.textContent.includes('color.txt'))) return false;
+      ${action === 'allow' ? 'once' : 'deny'}[0].click();
+      return true;
+    })()`);
+    if (!accepted) throw Error('unexpected test approval');
+  } else if (action === 'stop') {
+    await page.evaluate(`(() => {
+      const button = document.querySelector('button[aria-label="停止生成"]');
+      if (button?.getClientRects().length && !button.disabled) button.click();
+    })()`);
   } else if (action === 'inspect') {
     console.log(JSON.stringify(await page.evaluate(`[...document.querySelectorAll('button,[role="option"],[role="radio"]')]
       .filter(el => el.getClientRects().length).map(el => [el.textContent.slice(0,50), el.getAttribute('aria-label')])`)));

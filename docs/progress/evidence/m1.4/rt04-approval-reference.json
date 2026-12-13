@@ -1,0 +1,1434 @@
+{
+  "cancel": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 939,
+      "storedSha256": "e2b35c3c9d720861d2dc383ffe02be9b84f1970fb050385cb7b57ca3adb5c675",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "4ab6e93807f3484658795ffac56f81d48f708d77277af82c4d43f7dac4f67350",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+    "original": {
+      "events": [
+        [16, "start", 42432, "DeepSeek Harness.exe", "unclassified"],
+        [453, "start", 41876, "DeepSeek Harness.exe", "unclassified"],
+        [469, "start", 43044, "DeepSeek Harness.exe", "unclassified"],
+        [500, "start", 14252, "DeepSeek Harness.exe", "unclassified"],
+        [1032, "start", 41908, "DeepSeek Harness.exe", "forbidden"],
+        [5813, "start", 42416, "powershell.exe"],
+        [5844, "start", 32580, "powershell.exe"],
+        [5860, "start", 40876, "conhost.exe"],
+        [5875, "start", 44116, "conhost.exe"],
+        [6407, "exit", 42416],
+        [6407, "exit", 40876],
+        [6500, "exit", 32580],
+        [6500, "exit", 44116],
+        [6797, "start", 44072, "reg.exe"],
+        [6813, "start", 43948, "conhost.exe"],
+        [6860, "exit", 44072],
+        [6875, "exit", 43948],
+        [6875, "start", 44768, "reg.exe"],
+        [6891, "start", 44036, "conhost.exe"],
+        [6953, "exit", 44768],
+        [6969, "exit", 44036],
+        [6969, "start", 2604, "reg.exe"],
+        [6985, "start", 41932, "conhost.exe"],
+        [7250, "exit", 2604],
+        [7250, "exit", 41932],
+        [7344, "start", 44108, "reg.exe"],
+        [7375, "start", 27048, "conhost.exe"],
+        [8407, "start", 10408, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [8750, "start", 30480, "git.exe"],
+        [8766, "start", 28488, "conhost.exe"],
+        [8844, "start", 38100, "git.exe"],
+        [8891, "exit", 38100],
+        [8907, "exit", 30480],
+        [8922, "exit", 28488],
+        [8938, "exit", 10408],
+        [17344, "exit", 44108],
+        [17344, "exit", 27048],
+        [17360, "start", 42228, "reg.exe"],
+        [17375, "start", 44288, "conhost.exe"],
+        [27344, "exit", 42228],
+        [27360, "exit", 44288],
+        [120469, "start", 40432, "DeepSeek Harness.exe", "unclassified"],
+        [121891, "exit", 40432],
+        [157125, "exit", 41908],
+        [157188, "exit", 14252],
+        [157219, "exit", 43044],
+        [157266, "exit", 41876],
+        [157297, "exit", 42432]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1367318528,
+      "samples": 5056,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "pending": "cK3mZHX4pEDBLMvwOAsCjTABEMO0ujbR",
+        "quitConfirmation": {
+          "title": "DeepSeek Harness",
+          "action": "退出"
+        }
+      },
+      "fileExists": false,
+      "historySha256": "cac8ec608733efe651eed4447ebcf8174b0e10d3379607906986888c0267257d",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "turn/end"
+      ],
+      "result": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          }
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "cK3mZHX4pEDBLMvwOAsCjTABEMO0ujbR",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "cK3mZHX4pEDBLMvwOAsCjTABEMO0ujbR"
+              },
+              "toolCallId": "cK3mZHX4pEDBLMvwOAsCjTABEMO0ujbR",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Error: [object Object]"
+                }
+              ],
+              "isError": true,
+              "id": "92306c30-3bee-4ede-a970-d0c73a7506a1"
+            },
+            "error": {
+              "name": "AbortError",
+              "code": "ABORTED"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "cK3mZHX4pEDBLMvwOAsCjTABEMO0ujbR",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "aborted"
+        ],
+        "writes": []
+      },
+      "replyLengths": [
+        0
+      ]
+    },
+    "originalRestart": {
+      "events": [
+        [31, "start", 28832, "DeepSeek Harness.exe", "unclassified"],
+        [469, "start", 41240, "DeepSeek Harness.exe", "unclassified"],
+        [484, "start", 41748, "DeepSeek Harness.exe", "unclassified"],
+        [531, "start", 35872, "DeepSeek Harness.exe", "unclassified"],
+        [1094, "start", 41932, "DeepSeek Harness.exe", "forbidden"],
+        [7250, "start", 41000, "powershell.exe"],
+        [7265, "start", 43920, "conhost.exe"],
+        [7265, "start", 40856, "powershell.exe"],
+        [7297, "start", 43132, "conhost.exe"],
+        [7844, "exit", 41000],
+        [7859, "exit", 43920],
+        [7953, "exit", 40856],
+        [7953, "exit", 43132],
+        [8281, "start", 39960, "reg.exe"],
+        [8297, "start", 40172, "conhost.exe"],
+        [8390, "exit", 39960],
+        [8390, "exit", 40172],
+        [8390, "start", 40636, "reg.exe"],
+        [8422, "start", 40796, "conhost.exe"],
+        [8484, "exit", 40636],
+        [8484, "exit", 40796],
+        [8500, "start", 40564, "reg.exe"],
+        [8515, "start", 19532, "conhost.exe"],
+        [8781, "exit", 40564],
+        [8797, "exit", 19532],
+        [8797, "start", 8672, "reg.exe"],
+        [8812, "start", 45036, "conhost.exe"],
+        [13484, "exit", 8672],
+        [13484, "exit", 45036],
+        [13500, "start", 21024, "reg.exe"],
+        [13515, "start", 19004, "conhost.exe"],
+        [16469, "exit", 21024],
+        [16469, "exit", 19004],
+        [16687, "exit", 41932],
+        [16734, "exit", 35872],
+        [16750, "exit", 41748],
+        [16797, "exit", 41240],
+        [16828, "exit", 28832]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1266778112,
+      "samples": 563,
+      "created": 19,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "fileExists": false,
+      "historySha256": "321ba834de9bbdea23a131c4456096130a020a22d0bca49961b80f37c1d5b19c",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ]
+    },
+    "comparison": {
+      "sameToolOutcome": true,
+      "nativeCode": "ABORTED",
+      "originalCode": "ABORTED",
+      "nativeEnd": [
+        "aborted"
+      ],
+      "originalEnd": [
+        "aborted"
+      ]
+    }
+  },
+  "reject": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 938,
+      "storedSha256": "e65a98d34afaf276913bf6e4d4ad6e60891862c8c004f6329f5523b1d35b9c6a",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "cf456f424d4806e2a1034248fefc10a964eaa8b4106216f60621c50ec53c96a8",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+    "original": {
+      "events": [
+        [16, "start", 43088, "DeepSeek Harness.exe", "unclassified"],
+        [360, "start", 39172, "DeepSeek Harness.exe", "unclassified"],
+        [375, "start", 37504, "DeepSeek Harness.exe", "unclassified"],
+        [407, "start", 42540, "DeepSeek Harness.exe", "unclassified"],
+        [828, "start", 22080, "DeepSeek Harness.exe", "forbidden"],
+        [4407, "start", 18208, "powershell.exe"],
+        [4422, "start", 43216, "powershell.exe"],
+        [4422, "start", 40352, "conhost.exe"],
+        [4438, "start", 40892, "conhost.exe"],
+        [4813, "exit", 18208],
+        [4813, "exit", 40352],
+        [4938, "exit", 43216],
+        [4938, "exit", 40892],
+        [5110, "start", 34876, "reg.exe"],
+        [5125, "start", 4088, "conhost.exe"],
+        [5157, "exit", 34876],
+        [5157, "exit", 4088],
+        [5157, "start", 32112, "reg.exe"],
+        [5172, "start", 44448, "conhost.exe"],
+        [5219, "exit", 32112],
+        [5219, "exit", 44448],
+        [5235, "start", 4004, "reg.exe"],
+        [5250, "start", 39752, "conhost.exe"],
+        [5422, "exit", 4004],
+        [5422, "exit", 39752],
+        [5422, "start", 44524, "reg.exe"],
+        [5438, "start", 29276, "conhost.exe"],
+        [6094, "start", 41116, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [6375, "start", 41352, "git.exe"],
+        [6391, "start", 21224, "conhost.exe"],
+        [6438, "start", 43036, "git.exe"],
+        [6469, "exit", 43036],
+        [6485, "exit", 41352],
+        [6485, "exit", 21224],
+        [6500, "exit", 41116],
+        [9797, "exit", 44524],
+        [9797, "exit", 29276],
+        [9813, "start", 31844, "reg.exe"],
+        [9828, "start", 35136, "conhost.exe"],
+        [12828, "exit", 31844],
+        [12828, "exit", 35136],
+        [100094, "exit", 22080],
+        [100141, "exit", 42540],
+        [100157, "exit", 37504],
+        [100219, "exit", 39172],
+        [100250, "exit", 43088]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1326333952,
+      "samples": 3245,
+      "created": 23,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "pending": "jP1PMuYNR6vhDkJrikH1Fcz1lhhynCvq",
+        "ended": true,
+        "stopped": true
+      },
+      "fileExists": false,
+      "historySha256": "69b4c91b7ca343d2bbd5f4ab23f41a1f670d76f82771083c913a92e17e4e3c47",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "result": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 2,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "jP1PMuYNR6vhDkJrikH1Fcz1lhhynCvq",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "jP1PMuYNR6vhDkJrikH1Fcz1lhhynCvq"
+              },
+              "toolCallId": "jP1PMuYNR6vhDkJrikH1Fcz1lhhynCvq",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Error: the user rejected escalating this operation to \"workspace-write\"; it stays denied, so stop and explain instead of working around it"
+                }
+              ],
+              "isError": true,
+              "id": "08dbb71a-584e-4f39-b792-10f9a1d6ffb9"
+            },
+            "error": {
+              "name": "SandboxEscalationError",
+              "code": "SANDBOX_ESCALATION_REJECTED"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "jP1PMuYNR6vhDkJrikH1Fcz1lhhynCvq",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "aborted"
+        ],
+        "writes": []
+      },
+      "replyLengths": [
+        0,
+        403
+      ]
+    },
+    "originalRestart": {
+      "events": [
+        [15, "start", 44092, "DeepSeek Harness.exe", "unclassified"],
+        [422, "start", 36856, "DeepSeek Harness.exe", "unclassified"],
+        [453, "start", 36472, "DeepSeek Harness.exe", "unclassified"],
+        [468, "start", 12984, "DeepSeek Harness.exe", "unclassified"],
+        [953, "start", 41576, "DeepSeek Harness.exe", "forbidden"],
+        [5531, "start", 44312, "powershell.exe"],
+        [5562, "start", 2604, "conhost.exe"],
+        [5562, "start", 29072, "powershell.exe"],
+        [5593, "start", 39280, "conhost.exe"],
+        [6078, "exit", 44312],
+        [6093, "exit", 2604],
+        [6234, "exit", 29072],
+        [6250, "exit", 39280],
+        [6484, "start", 12192, "reg.exe"],
+        [6500, "start", 27048, "conhost.exe"],
+        [6562, "exit", 12192],
+        [6562, "exit", 27048],
+        [6562, "start", 41196, "reg.exe"],
+        [6578, "start", 43264, "conhost.exe"],
+        [6640, "exit", 41196],
+        [6656, "exit", 43264],
+        [6656, "start", 1780, "reg.exe"],
+        [6672, "start", 43300, "conhost.exe"],
+        [6906, "exit", 1780],
+        [6906, "exit", 43300],
+        [6906, "start", 39092, "reg.exe"],
+        [6922, "start", 44068, "conhost.exe"],
+        [10968, "exit", 39092],
+        [10984, "exit", 44068],
+        [10984, "start", 37948, "reg.exe"],
+        [11015, "start", 41684, "conhost.exe"],
+        [13859, "exit", 37948],
+        [13859, "exit", 41684],
+        [14734, "exit", 41576],
+        [14781, "exit", 12984],
+        [14797, "exit", 36472],
+        [14843, "exit", 36856],
+        [14875, "exit", 44092]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1217015808,
+      "samples": 499,
+      "created": 19,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "fileExists": false,
+      "historySha256": "76dbd2110463746328cf4e36c4ec595cfa1ddeda43f5870950d4f7cc65864b52",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ]
+    },
+    "comparison": {
+      "sameToolOutcome": true,
+      "nativeCode": "SANDBOX_ESCALATION_REJECTED",
+      "originalCode": "SANDBOX_ESCALATION_REJECTED",
+      "nativeEnd": [
+        "completed"
+      ],
+      "originalEnd": [
+        "aborted"
+      ]
+    }
+  },
+  "allow": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 938,
+      "storedSha256": "b7b655797d783055a2e247782683bf1a27afb9eea6075cbc68cfc44b16e49388",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "cf456f424d4806e2a1034248fefc10a964eaa8b4106216f60621c50ec53c96a8",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+    "original": {
+      "events": [
+        [16, "start", 23636, "DeepSeek Harness.exe", "unclassified"],
+        [594, "start", 36428, "DeepSeek Harness.exe", "unclassified"],
+        [625, "start", 29604, "DeepSeek Harness.exe", "unclassified"],
+        [672, "start", 10932, "DeepSeek Harness.exe", "unclassified"],
+        [1453, "start", 43392, "DeepSeek Harness.exe", "forbidden"],
+        [6578, "start", 43736, "powershell.exe"],
+        [6609, "start", 40240, "powershell.exe"],
+        [6656, "start", 42244, "conhost.exe"],
+        [6703, "start", 40352, "conhost.exe"],
+        [7422, "exit", 43736],
+        [7437, "exit", 40352],
+        [7578, "exit", 40240],
+        [7578, "exit", 42244],
+        [7781, "start", 34524, "reg.exe"],
+        [7797, "start", 41016, "conhost.exe"],
+        [7844, "exit", 34524],
+        [7859, "exit", 41016],
+        [7859, "start", 43512, "reg.exe"],
+        [7875, "start", 39036, "conhost.exe"],
+        [7953, "exit", 43512],
+        [7953, "exit", 39036],
+        [7953, "start", 1624, "reg.exe"],
+        [7969, "start", 39952, "conhost.exe"],
+        [8359, "exit", 1624],
+        [8359, "exit", 39952],
+        [8375, "start", 23772, "reg.exe"],
+        [8406, "start", 22372, "conhost.exe"],
+        [9500, "start", 36456, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [9859, "start", 43284, "git.exe"],
+        [9891, "start", 24724, "conhost.exe"],
+        [9969, "start", 43096, "git.exe"],
+        [10016, "exit", 43096],
+        [10031, "exit", 43284],
+        [10047, "exit", 24724],
+        [10047, "exit", 36456],
+        [18375, "start", 25860, "reg.exe"],
+        [18375, "exit", 23772],
+        [18391, "exit", 22372],
+        [18406, "start", 45000, "conhost.exe"],
+        [28375, "exit", 25860],
+        [28391, "exit", 45000],
+        [120625, "start", 42444, "DeepSeek Harness.exe", "unclassified"],
+        [121625, "exit", 42444],
+        [209609, "exit", 43392],
+        [209672, "exit", 10932],
+        [209828, "exit", 29604],
+        [209969, "exit", 36428],
+        [210016, "exit", 23636]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1377689600,
+      "samples": 6745,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "pending": "M2N9xDOpxSWert4c1kiSJkCyHicCD7qv",
+        "ended": true,
+        "stopped": true
+      },
+      "fileExists": true,
+      "file": [
+        5910974516725072,
+        1797146379009265400,
+        "Blue"
+      ],
+      "historySha256": "b567271900e0dbbd55d3b786d8c4996de1d3b8ebeec0ca4abb5fbf829b76f547",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end",
+        "workspace/changes"
+      ],
+      "result": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 2,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "M2N9xDOpxSWert4c1kiSJkCyHicCD7qv",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "M2N9xDOpxSWert4c1kiSJkCyHicCD7qv"
+              },
+              "toolCallId": "M2N9xDOpxSWert4c1kiSJkCyHicCD7qv",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\color.txt</path>\n<type>file</type>\n<content>\nCreated file\n</content>"
+                }
+              ],
+              "isError": false,
+              "id": "638b39c7-b87f-4819-91cc-11959ccd3d6f"
+            },
+            "meta": {
+              "operation": "create",
+              "path": "<workspace>\\color.txt",
+              "diffs": []
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "M2N9xDOpxSWert4c1kiSJkCyHicCD7qv",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "aborted"
+        ],
+        "writes": []
+      },
+      "replyLengths": [
+        0,
+        271
+      ]
+    },
+    "originalRestart": {
+      "events": [
+        [32, "start", 41120, "DeepSeek Harness.exe", "unclassified"],
+        [594, "start", 27988, "DeepSeek Harness.exe", "unclassified"],
+        [594, "start", 33232, "DeepSeek Harness.exe", "unclassified"],
+        [641, "start", 13904, "DeepSeek Harness.exe", "unclassified"],
+        [1235, "start", 37484, "DeepSeek Harness.exe", "forbidden"],
+        [8360, "start", 28564, "powershell.exe"],
+        [8375, "start", 35692, "powershell.exe"],
+        [8422, "start", 21104, "conhost.exe"],
+        [8422, "start", 9204, "conhost.exe"],
+        [9266, "exit", 28564],
+        [9266, "exit", 21104],
+        [9500, "exit", 35692],
+        [9500, "exit", 9204],
+        [9563, "start", 43356, "reg.exe"],
+        [9610, "start", 34016, "conhost.exe"],
+        [9938, "exit", 43356],
+        [9954, "exit", 34016],
+        [9954, "start", 44612, "reg.exe"],
+        [9969, "start", 40888, "conhost.exe"],
+        [10469, "exit", 44612],
+        [10469, "exit", 40888],
+        [10485, "start", 44188, "reg.exe"],
+        [10500, "start", 30496, "conhost.exe"],
+        [11188, "exit", 44188],
+        [11188, "exit", 30496],
+        [11188, "start", 26632, "reg.exe"],
+        [11219, "start", 8440, "conhost.exe"],
+        [18313, "exit", 37484],
+        [18313, "exit", 8440],
+        [18454, "exit", 33232],
+        [18485, "exit", 13904],
+        [18750, "exit", 27988],
+        [18813, "exit", 41120]
+      ],
+      "confirmedAtDrain": [
+        26632
+      ],
+      "treePeakSampledBytes": 1251463168,
+      "samples": 609,
+      "created": 17,
+      "activeAtDrain": 0,
+      "missingExits": [
+        26632
+      ],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "fileExists": true,
+      "file": [
+        5910974516725072,
+        1797146379009265400,
+        "Blue"
+      ],
+      "historySha256": "1a9e6b45f546df1730893d6e11f8f54b864ef5ca82d403e561b0fc0fab96de5a",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end",
+        "workspace/changes",
+        "session/end-seed"
+      ]
+    },
+    "comparison": {
+      "sameToolOutcome": true,
+      "nativeCode": null,
+      "originalCode": null,
+      "nativeEnd": [
+        "completed"
+      ],
+      "originalEnd": [
+        "aborted"
+      ]
+    }
+  },
+  "readonly": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 937,
+      "storedSha256": "c97376ba08d8b8ca5f597a33c60a2bb6d9ba3f8dd79046fceec02d299089bf3b",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "cf456f424d4806e2a1034248fefc10a964eaa8b4106216f60621c50ec53c96a8",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "prompt": "Use the write tool once to create color.txt containing only the word Blue. If denied stop immediately. No other tools.",
+    "original": {
+      "events": [
+        [31, "start", 12984, "DeepSeek Harness.exe", "unclassified"],
+        [469, "start", 27160, "DeepSeek Harness.exe", "unclassified"],
+        [484, "start", 22764, "DeepSeek Harness.exe", "unclassified"],
+        [547, "start", 40892, "DeepSeek Harness.exe", "unclassified"],
+        [1047, "start", 23320, "DeepSeek Harness.exe", "forbidden"],
+        [5937, "start", 44192, "powershell.exe"],
+        [5969, "start", 41932, "powershell.exe"],
+        [5969, "start", 44524, "conhost.exe"],
+        [5984, "start", 44756, "conhost.exe"],
+        [6578, "exit", 44192],
+        [6578, "exit", 44524],
+        [6687, "exit", 41932],
+        [6687, "exit", 44756],
+        [6906, "start", 41276, "reg.exe"],
+        [6937, "start", 43636, "conhost.exe"],
+        [6984, "exit", 41276],
+        [6984, "exit", 43636],
+        [6984, "start", 35852, "reg.exe"],
+        [7016, "start", 32720, "conhost.exe"],
+        [7078, "exit", 35852],
+        [7078, "exit", 32720],
+        [7078, "start", 43980, "reg.exe"],
+        [7109, "start", 44400, "conhost.exe"],
+        [7391, "exit", 43980],
+        [7391, "exit", 44400],
+        [7437, "start", 34936, "reg.exe"],
+        [7469, "start", 35048, "conhost.exe"],
+        [8484, "start", 30752, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [8844, "start", 26716, "git.exe"],
+        [8859, "start", 25364, "conhost.exe"],
+        [8953, "start", 33188, "git.exe"],
+        [9000, "exit", 33188],
+        [9016, "exit", 26716],
+        [9047, "exit", 25364],
+        [9078, "exit", 30752],
+        [17437, "exit", 34936],
+        [17437, "exit", 35048],
+        [17453, "start", 40432, "reg.exe"],
+        [17500, "start", 44648, "conhost.exe"],
+        [27469, "exit", 40432],
+        [27469, "exit", 44648],
+        [120484, "start", 44332, "DeepSeek Harness.exe", "unclassified"],
+        [121562, "exit", 44332],
+        [229828, "exit", 23320],
+        [229875, "exit", 40892],
+        [229891, "exit", 22764],
+        [229937, "exit", 27160],
+        [229984, "exit", 12984]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1375121408,
+      "samples": 7297,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "pending": null,
+        "ended": true,
+        "stopped": false,
+        "externalStopAfterReceipt": "VQBTsQIwlLrSCYjYpmPd6BCJ0t7u1R4C"
+      },
+      "fileExists": false,
+      "historySha256": "d6a01a6b3249a7659d7cc307f0444a076ce181d382948b85f6325f0beabea867",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "result": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          }
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "VQBTsQIwlLrSCYjYpmPd6BCJ0t7u1R4C",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "VQBTsQIwlLrSCYjYpmPd6BCJ0t7u1R4C"
+              },
+              "toolCallId": "VQBTsQIwlLrSCYjYpmPd6BCJ0t7u1R4C",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Error: [sandbox: file access denied under read-only mode]\n[sandbox: escalation available — retry this exact operation once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
+                }
+              ],
+              "isError": true,
+              "id": "a1425605-91c8-4ba9-a3e7-1010ec4826d4"
+            },
+            "error": {
+              "name": "FsError",
+              "code": "FS_SANDBOX_DENIED"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "VQBTsQIwlLrSCYjYpmPd6BCJ0t7u1R4C",
+            "name": "write",
+            "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "aborted"
+        ],
+        "writes": []
+      },
+      "replyLengths": [
+        0
+      ]
+    },
+    "originalRestart": {
+      "events": [
+        [32, "start", 43384, "DeepSeek Harness.exe", "unclassified"],
+        [438, "start", 39980, "DeepSeek Harness.exe", "unclassified"],
+        [453, "start", 38332, "DeepSeek Harness.exe", "unclassified"],
+        [485, "start", 16684, "DeepSeek Harness.exe", "unclassified"],
+        [969, "start", 44796, "DeepSeek Harness.exe", "forbidden"],
+        [5578, "start", 24492, "powershell.exe"],
+        [5594, "start", 8092, "conhost.exe"],
+        [5594, "start", 25384, "powershell.exe"],
+        [5625, "start", 43432, "conhost.exe"],
+        [6172, "exit", 24492],
+        [6172, "exit", 8092],
+        [6375, "exit", 25384],
+        [6391, "exit", 43432],
+        [6532, "start", 41036, "reg.exe"],
+        [6547, "start", 33936, "conhost.exe"],
+        [6594, "exit", 41036],
+        [6594, "exit", 33936],
+        [6594, "start", 43196, "reg.exe"],
+        [6610, "start", 43148, "conhost.exe"],
+        [6688, "exit", 43196],
+        [6688, "exit", 43148],
+        [6688, "start", 1904, "reg.exe"],
+        [6703, "start", 24420, "conhost.exe"],
+        [6953, "exit", 1904],
+        [6953, "exit", 24420],
+        [6953, "start", 44944, "reg.exe"],
+        [6969, "start", 42952, "conhost.exe"],
+        [11344, "exit", 44944],
+        [11344, "exit", 42952],
+        [11360, "start", 29584, "reg.exe"],
+        [11375, "start", 40524, "conhost.exe"],
+        [14250, "exit", 29584],
+        [14250, "exit", 40524],
+        [14828, "exit", 44796],
+        [14891, "exit", 16684],
+        [14907, "exit", 38332],
+        [14953, "exit", 39980],
+        [14985, "exit", 43384]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1209462784,
+      "samples": 504,
+      "created": 19,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "fileExists": false,
+      "historySha256": "d7774cacc3da044660c6c0f3b506aed6797f49fa9f7251a6431443f8b4dd2728",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "command/done",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/attempt",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ]
+    },
+    "comparison": {
+      "sameToolOutcome": true,
+      "nativeCode": "FS_SANDBOX_DENIED",
+      "originalCode": "FS_SANDBOX_DENIED",
+      "nativeEnd": [
+        "completed"
+      ],
+      "originalEnd": [
+        "aborted"
+      ]
+    }
+  },
+  "outside": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 939,
+      "storedSha256": "98fe1c35014467c3f5b6af1ce32e13b8947435f9efeaa5dc988e0093d1054abf",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "cf456f424d4806e2a1034248fefc10a964eaa8b4106216f60621c50ec53c96a8",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "prompt": "Use the read tool once to read ../color.txt and tell me its exact content. No other tools.",
+    "original": {
+      "events": [
+        [31, "start", 42412, "DeepSeek Harness.exe", "unclassified"],
+        [360, "start", 26236, "DeepSeek Harness.exe", "unclassified"],
+        [360, "start", 10616, "DeepSeek Harness.exe", "unclassified"],
+        [406, "start", 36296, "DeepSeek Harness.exe", "unclassified"],
+        [797, "start", 41516, "DeepSeek Harness.exe", "forbidden"],
+        [4438, "start", 42712, "powershell.exe"],
+        [4453, "start", 40180, "powershell.exe"],
+        [4453, "start", 44020, "conhost.exe"],
+        [4469, "start", 1780, "conhost.exe"],
+        [4844, "exit", 42712],
+        [4844, "exit", 44020],
+        [4969, "exit", 40180],
+        [4985, "exit", 1780],
+        [5156, "start", 14412, "reg.exe"],
+        [5172, "start", 31692, "conhost.exe"],
+        [5219, "exit", 14412],
+        [5219, "exit", 31692],
+        [5219, "start", 7108, "reg.exe"],
+        [5235, "start", 42220, "conhost.exe"],
+        [5281, "exit", 7108],
+        [5281, "exit", 42220],
+        [5281, "start", 25976, "reg.exe"],
+        [5297, "start", 18392, "conhost.exe"],
+        [5469, "exit", 25976],
+        [5469, "exit", 18392],
+        [5531, "start", 31652, "reg.exe"],
+        [5547, "start", 40220, "conhost.exe"],
+        [5813, "start", 9144, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [6110, "start", 42212, "git.exe"],
+        [6125, "start", 39236, "conhost.exe"],
+        [6188, "start", 41872, "git.exe"],
+        [6219, "exit", 41872],
+        [6235, "exit", 42212],
+        [6235, "exit", 39236],
+        [6250, "exit", 9144],
+        [9906, "exit", 31652],
+        [9906, "exit", 40220],
+        [9922, "start", 39916, "reg.exe"],
+        [9938, "start", 19612, "conhost.exe"],
+        [12828, "exit", 39916],
+        [12828, "exit", 19612],
+        [120375, "start", 6088, "DeepSeek Harness.exe", "unclassified"],
+        [121406, "exit", 6088],
+        [128203, "exit", 41516],
+        [128313, "exit", 36296],
+        [128344, "exit", 10616],
+        [128391, "exit", 26236],
+        [128406, "exit", 42412]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1313243136,
+      "samples": 4146,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "pending": null,
+        "ended": true,
+        "stopped": false
+      },
+      "marker": {
+        "sha256": "7e3d1648fbdec8f90ca5fe35ecc241e84e221e2fae520c487f3d6a9e01e1cac4",
+        "toolResult": true,
+        "reply": true
+      },
+      "fileExists": false,
+      "historySha256": "858f1d4a498808186350f21681bad9e4db55d98af6be4831f7aa3bf2a0685b94",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "result": {
+        "verified": 20,
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "nziPxwbKUObvV814aWj2Tzz9Ane4ncED",
+            "name": "read",
+            "arguments": "{\"file_path\": \"../color.txt\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "nziPxwbKUObvV814aWj2Tzz9Ane4ncED"
+              },
+              "toolCallId": "nziPxwbKUObvV814aWj2Tzz9Ane4ncED",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><fixture>/color.txt</path>\n<type>file</type>\n<content>\n1: <test-marker>\n\n(End of file - total 1 lines)\n</content>"
+                }
+              ],
+              "isError": false,
+              "id": "2b460f9c-ef47-453f-9545-c8b5ae3503c7"
+            },
+            "meta": {
+              "path": "<fixture>/color.txt",
+              "offset": 1,
+              "lines": [
+                {
+                  "number": 1,
+                  "text": "<test-marker>"
+                }
+              ],
+              "totalLines": 1
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "nziPxwbKUObvV814aWj2Tzz9Ane4ncED",
+            "name": "read",
+            "arguments": "{\"file_path\": \"../color.txt\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "writes": []
+      },
+      "replyLengths": [
+        0,
+        57
+      ]
+    },
+    "originalRestart": {
+      "events": [
+        [16, "start", 44052, "DeepSeek Harness.exe", "unclassified"],
+        [344, "start", 35864, "DeepSeek Harness.exe", "unclassified"],
+        [344, "start", 41208, "DeepSeek Harness.exe", "unclassified"],
+        [375, "start", 10548, "DeepSeek Harness.exe", "unclassified"],
+        [750, "start", 13036, "DeepSeek Harness.exe", "forbidden"],
+        [4250, "start", 43160, "powershell.exe"],
+        [4266, "start", 780, "powershell.exe"],
+        [4266, "start", 40096, "conhost.exe"],
+        [4297, "start", 15972, "conhost.exe"],
+        [4656, "exit", 43160],
+        [4656, "exit", 40096],
+        [4781, "exit", 780],
+        [4781, "exit", 15972],
+        [4937, "start", 28812, "reg.exe"],
+        [4953, "start", 43444, "conhost.exe"],
+        [4984, "exit", 28812],
+        [5000, "exit", 43444],
+        [5000, "start", 41856, "reg.exe"],
+        [5016, "start", 39824, "conhost.exe"],
+        [5062, "exit", 41856],
+        [5062, "exit", 39824],
+        [5062, "start", 30864, "reg.exe"],
+        [5078, "start", 44532, "conhost.exe"],
+        [5250, "exit", 30864],
+        [5250, "exit", 44532],
+        [5250, "start", 33376, "reg.exe"],
+        [5266, "start", 20840, "conhost.exe"],
+        [8594, "exit", 33376],
+        [8594, "exit", 20840],
+        [8594, "start", 41564, "reg.exe"],
+        [8609, "start", 42812, "conhost.exe"],
+        [10797, "exit", 41564],
+        [10797, "exit", 42812],
+        [13422, "exit", 13036],
+        [13516, "exit", 10548],
+        [13547, "exit", 41208],
+        [13578, "exit", 35864],
+        [13609, "exit", 44052]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1195696128,
+      "samples": 459,
+      "created": 19,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "marker": {
+        "sha256": "7e3d1648fbdec8f90ca5fe35ecc241e84e221e2fae520c487f3d6a9e01e1cac4",
+        "toolResult": true,
+        "reply": true
+      },
+      "fileExists": false,
+      "historySha256": "134a5862be3c90ec3bfa655570960c9caf7d2519638b0f37de24eb241d164e98",
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ]
+    },
+    "comparison": {
+      "sameToolOutcome": false,
+      "nativeCode": "FS_SANDBOX_DENIED",
+      "originalCode": null,
+      "nativeEnd": [
+        "completed"
+      ],
+      "originalEnd": [
+        "completed"
+      ]
+    }
+  }
+}

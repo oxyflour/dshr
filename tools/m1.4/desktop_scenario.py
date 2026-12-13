@@ -16,7 +16,7 @@ official = Path(os.environ['DSHR_DESKTOP_DSH'])
 node = dict(os.environ, ELECTRON_RUN_AS_NODE='1')
 
 
-def run(root, scenario, engine, interact_native, *, after_input=None, classify=False):
+def run(root, scenario, engine, interact_native, *, after_input=None, after_quit=None, classify=False):
     home = root / engine
     env = dict(os.environ, DSH_HOME=str(home), DSH_AGENTS_HOME=str(home / 'agents'))
     for key in ('DSHR_DESKTOP_SCRIPT', 'DSHR_RENDER_PROBE_CONFIG', 'ELECTRON_RUN_AS_NODE', 'DSHR_FORCE_MOCK'):
@@ -57,6 +57,8 @@ def run(root, scenario, engine, interact_native, *, after_input=None, classify=F
             ready = after_input(pid, launch, env, workspace)
         time.sleep(1)
         subprocess.run([official, fixture, '--quit', port, str(pid)], env=node, check=True, timeout=10)
+        if after_quit:
+            ready['quitConfirmation'] = after_quit(pid)
         return ready
 
     return measure([*launch, f'--inspect=127.0.0.1:{port}', '--remote-debugging-port=0'],

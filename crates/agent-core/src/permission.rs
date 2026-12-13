@@ -464,7 +464,7 @@ pub(crate) fn admit_profile_management<'a>(
         responder,
         Some((profile, None)),
     )?;
-    Ok(match escalation_denial(decision, target, "profile management operation") {
+    Ok(match escalation_denial(decision, target, "profile management operation", cancellation) {
         Some(reply) => Err(reply),
         None => Ok(ApprovedProfileCall { call, profile, arguments, mode: target }),
     })
@@ -592,7 +592,7 @@ pub(crate) fn admit_shell(
         responder,
         Some((&path, Some(command))),
     )?;
-    if let Some(reply) = escalation_denial(decision, requested, "command") {
+    if let Some(reply) = escalation_denial(decision, requested, "command", cancellation) {
         return Ok(ShellAdmission::Denied(reply));
     }
     if !path.is_dir() || unprefixed(&path.canonicalize()?)? != path {
@@ -641,7 +641,7 @@ fn settle_escalation(
         responder,
         bound_path.as_deref().map(|path| (path, None)),
     )?;
-    if let Some(reply) = escalation_denial(decision, target, "operation") {
+    if let Some(reply) = escalation_denial(decision, target, "operation", cancellation) {
         return Ok(FileAdmission::Denied(reply));
     }
     // Use exactly the path shown to the responder even if the current
@@ -707,10 +707,18 @@ fn escalation_denial(
     decision: ApprovalDecision,
     target: SandboxMode,
     subject: &str,
+    cancellation: &Cancellation,
 ) -> Option<ToolReply> {
     let target = target.name();
     let (code, reason) = match decision {
         ApprovalDecision::AllowOnce => return None,
+        ApprovalDecision::Cancel if cancellation.is_cancelled() => {
+            return Some(ToolReply::failure(
+                "Error: The turn was aborted while waiting for approval.".into(),
+                "AbortError",
+                "ABORTED",
+            ));
+        }
         ApprovalDecision::Cancel => (
             "SANDBOX_ESCALATION_CANCELLED",
             format!("approval for escalating to \"{target}\" was cancelled"),
@@ -768,4 +776,21 @@ fn bind_target(
     } else {
         "file target is outside the authorized writable directories"
     }))
+}
+
+#[test]
+fn approval_cancellation_distinguishes_an_aborted_turn() {
+    let cancellation = Cancellation::default();
+    let error = |decision| {
+        escalation_denial(decision, SandboxMode::WorkspaceWrite, "operation", &cancellation)
+            .unwrap().error.unwrap()
+    };
+    let cancelled = error(ApprovalDecision::Cancel);
+    assert_eq!(cancelled.name, "SandboxEscalationError");
+    assert_eq!(cancelled.code, "SANDBOX_ESCALATION_CANCELLED");
+    cancellation.cancel();
+    let aborted = error(ApprovalDecision::Cancel);
+    assert_eq!(aborted.name, "AbortError");
+    assert_eq!(aborted.code, "ABORTED");
+    assert_eq!(error(ApprovalDecision::Reject).code, "SANDBOX_ESCALATION_REJECTED");
 }

@@ -173,7 +173,10 @@ def verify(report, decision):
                     or first['file'][2] != 'Blue'):
                 raise RuntimeError('missing approved write')
             return
-        expected = 'SANDBOX_ESCALATION_CANCELLED' if decision == 'cancel' else 'SANDBOX_ESCALATION_REJECTED'
+        expected = 'ABORTED' if decision == 'cancel' else 'SANDBOX_ESCALATION_REJECTED'
+        if decision == 'cancel':
+            if receipt['error']['name'] != 'AbortError' or history != report['nativeRestart']['history']:
+                raise RuntimeError('expected aborted turn and unchanged history after reopening')
     if receipt['error']['code'] != expected or not message['isError']:
         raise RuntimeError('unexpected permission outcome')
     if name == 'write' and any(report[k]['fileExists'] for k in ('native', 'nativeRestart')):
@@ -190,3 +193,5 @@ if __name__ == '__main__':
                 report = exercise(Path(tmp), endpoint, decision)
             (out / f'rt04-{decision}.json').write_text(json.dumps(report, indent=2), encoding='utf8')
             verify(report, decision)
+            if decision == 'cancel':
+                (out / 'rt04-approval-cancel.json').write_text(json.dumps(report, indent=2), encoding='utf8')

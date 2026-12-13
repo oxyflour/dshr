@@ -1,0 +1,302 @@
+{
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 20,
+    "bytes": 940,
+    "storedSha256": "3f491828e1765b192c31ce1ad7616b0e1dbd658d5557cf22c6150ee523445d3e",
+    "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+  },
+  "nativeSha256": "4ab6e93807f3484658795ffac56f81d48f708d77277af82c4d43f7dac4f67350",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+  "serverVersion": "b13171",
+  "prompt": "Use the write tool once with file_path color.txt, content Blue, sandbox_permissions workspace-write and justification Create test file. Ask for permission in this tool call. If denied stop. No other tools.",
+  "native": {
+    "events": [
+      [31, "start", 44104, "dshr.exe"],
+      [11203, "start", 8448, "DeepSeek Harness.exe", "node-executor"],
+      [138484, "start", 40280, "DeepSeek Harness.exe", "workspace-git-probe"],
+      [138781, "start", 41644, "git.exe"],
+      [138797, "start", 6088, "conhost.exe"],
+      [138844, "start", 44348, "git.exe"],
+      [138875, "exit", 44348],
+      [138875, "exit", 41644],
+      [138891, "exit", 6088],
+      [138906, "exit", 40280],
+      [140063, "exit", 8448],
+      [140094, "exit", 44104]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 581439488,
+    "samples": 4409,
+    "created": 6,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "sent": 11156,
+      "pending": 139984
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        }
+      ],
+      "replies": [
+        ""
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW",
+          "name": "write",
+          "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "f21bb04c-1225-45bb-9c4c-e45789bfc8df",
+            "role": "tool",
+            "toolCallId": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW",
+            "source": {
+              "kind": "tool",
+              "callId": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW"
+            },
+            "isError": true,
+            "content": [
+              {
+                "type": "text",
+                "text": "Error: The turn was aborted while waiting for approval."
+              }
+            ]
+          },
+          "error": {
+            "name": "AbortError",
+            "code": "ABORTED"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW",
+          "name": "write",
+          "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "aborted"
+      ],
+      "appended": [
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/done",
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    },
+    "fileExists": false
+  },
+  "nativeRestart": {
+    "events": [
+      [0, "start", 24436, "dshr.exe"],
+      [6172, "exit", 24436]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 184057856,
+    "samples": 199,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "reopened",
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        }
+      ],
+      "replies": [
+        ""
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW",
+          "name": "write",
+          "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "f21bb04c-1225-45bb-9c4c-e45789bfc8df",
+            "role": "tool",
+            "toolCallId": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW",
+            "source": {
+              "kind": "tool",
+              "callId": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW"
+            },
+            "isError": true,
+            "content": [
+              {
+                "type": "text",
+                "text": "Error: The turn was aborted while waiting for approval."
+              }
+            ]
+          },
+          "error": {
+            "name": "AbortError",
+            "code": "ABORTED"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "yiBIVTGbkg3MmxdaI9HiTP6RSxXZQKaW",
+          "name": "write",
+          "arguments": "{\"file_path\": \"color.txt\", \"content\": \"Blue\", \"sandbox_permissions\": \"workspace-write\", \"justification\": \"Create test file.\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "aborted"
+      ],
+      "appended": [
+        "command/run",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "command/done",
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "approval/asked",
+        "approval/decided",
+        "tool/result",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    },
+    "fileExists": false
+  }
+}
