@@ -116,7 +116,7 @@ def replay(home):
         env=node, timeout=30))
 
 
-def verify_tool_processes(report, *, mcp=False):
+def verify_tool_processes(report, *, mcp=False, image=False):
     first = report['native']
     reopened = report['nativeRestart']
     for result in [first, reopened]:
@@ -126,6 +126,8 @@ def verify_tool_processes(report, *, mcp=False):
                ('DeepSeek Harness.exe', 'workspace-git-probe'), ('git.exe',), ('conhost.exe',)}
     if mcp:
         allowed.add(('node.exe', 'mcp-stdio'))
+    if image:
+        allowed.add(('DeepSeek Harness.exe', 'attachment-executor'))
     root = first['events'][0]
     if root[1] != 'start' or root[3:] != ['dshr.exe']:
         raise RuntimeError('unexpected product entry')
@@ -134,7 +136,7 @@ def verify_tool_processes(report, *, mcp=False):
         if kind == 'start':
             if tuple(detail) not in allowed:
                 raise RuntimeError(f'unexpected child {detail}')
-            if mcp and ms < first['observation']['sent']:
+            if (mcp or image) and ms < first['observation']['sent']:
                 raise RuntimeError('child before submit')
             if detail[-1] == 'mcp-stdio' and 'mcp-stdio' in live.values():
                 raise RuntimeError('overlapping stdio servers')

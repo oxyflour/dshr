@@ -74,8 +74,8 @@ def run_pair(root, home, env, report, artifact, command=True):
         save(name, result, original)
 
 
-def paired_receipts(report, *, mcp=False, expected_end='completed'):
-    verify_tool_processes(report, mcp=mcp)
+def paired_receipts(report, *, mcp=False, image=False, expected_end='completed'):
+    verify_tool_processes(report, mcp=mcp, image=image)
     for key in ('native', 'original'):
         first = report[key]
         restart = report[key + 'Restart']

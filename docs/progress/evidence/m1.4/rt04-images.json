@@ -1,0 +1,1634 @@
+{
+  "webp": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 939,
+      "storedSha256": "ae41befb536fe1e31486f65729e7d1116f83c7d26be5ee052a2299b0b5db19df",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "3e7e651a3ea6a158e1b2b5c2529c96927c82bf36fc7eafd02753372f993dd7e5",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "prompt": "Call the function read_image once with exactly these arguments: {\"file_path\":\"sample.png\"}. Use <tool_call> and </tool_call> for the function call. No markdown or code blocks. After receiving the tool result, reply only OK. No other tools.",
+    "imageSha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460",
+    "dimensions": [
+      1,
+      1
+    ],
+    "original": {
+      "events": [
+        [16, "start", 33900, "DeepSeek Harness.exe", "unclassified"],
+        [360, "start", 38320, "DeepSeek Harness.exe", "unclassified"],
+        [360, "start", 35852, "DeepSeek Harness.exe", "unclassified"],
+        [391, "start", 40348, "DeepSeek Harness.exe", "unclassified"],
+        [766, "start", 13828, "DeepSeek Harness.exe", "forbidden"],
+        [4453, "start", 23344, "powershell.exe"],
+        [4485, "start", 42428, "powershell.exe"],
+        [4485, "start", 19140, "conhost.exe"],
+        [4500, "start", 36924, "conhost.exe"],
+        [4922, "exit", 23344],
+        [4922, "exit", 19140],
+        [4985, "exit", 42428],
+        [4985, "exit", 36924],
+        [5203, "start", 25752, "reg.exe"],
+        [5219, "start", 44052, "conhost.exe"],
+        [5266, "exit", 25752],
+        [5266, "exit", 44052],
+        [5266, "start", 37100, "reg.exe"],
+        [5282, "start", 37980, "conhost.exe"],
+        [5344, "exit", 37100],
+        [5344, "exit", 37980],
+        [5344, "start", 44784, "reg.exe"],
+        [5360, "start", 18352, "conhost.exe"],
+        [5547, "exit", 44784],
+        [5547, "exit", 18352],
+        [5563, "start", 39128, "reg.exe"],
+        [5563, "start", 39672, "conhost.exe"],
+        [6328, "start", 44520, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [6594, "start", 12772, "git.exe"],
+        [6610, "start", 44516, "conhost.exe"],
+        [6672, "start", 36948, "git.exe"],
+        [6703, "exit", 36948],
+        [6703, "exit", 12772],
+        [6719, "exit", 44516],
+        [6735, "exit", 44520],
+        [9688, "exit", 39128],
+        [9703, "exit", 39672],
+        [9703, "start", 43388, "reg.exe"],
+        [9719, "start", 39420, "conhost.exe"],
+        [12766, "exit", 43388],
+        [12782, "exit", 39420],
+        [120360, "start", 9340, "DeepSeek Harness.exe", "unclassified"],
+        [121407, "exit", 9340],
+        [130563, "exit", 13828],
+        [130625, "exit", 40348],
+        [130657, "exit", 35852],
+        [130688, "exit", 38320],
+        [130719, "exit", 33900]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1307521024,
+      "samples": 4224,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "settled",
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "plugin_manager",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "workflow",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "OK."
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6"
+              },
+              "toolCallId": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/webp image, 1x1 px, 44 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:e68bb6828d842a6c845223b2966aef7c28134491c003f940020e17ee8b06391d",
+                    "mediaType": "image/webp",
+                    "bytes": 44,
+                    "width": 1,
+                    "height": 1,
+                    "name": "sample.png"
+                  }
+                }
+              ],
+              "isError": false,
+              "id": "6fc6a931-a4da-40d6-a1f4-a556180ecda0"
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "originalRestart": {
+      "events": [
+        [16, "start", 40172, "DeepSeek Harness.exe", "unclassified"],
+        [359, "start", 15428, "DeepSeek Harness.exe", "unclassified"],
+        [375, "start", 38064, "DeepSeek Harness.exe", "unclassified"],
+        [406, "start", 25156, "DeepSeek Harness.exe", "unclassified"],
+        [797, "start", 35188, "DeepSeek Harness.exe", "forbidden"],
+        [4375, "start", 35640, "powershell.exe"],
+        [4391, "start", 38384, "powershell.exe"],
+        [4391, "start", 27228, "conhost.exe"],
+        [4406, "start", 44428, "conhost.exe"],
+        [4781, "exit", 35640],
+        [4781, "exit", 27228],
+        [4891, "exit", 38384],
+        [4906, "exit", 44428],
+        [5078, "start", 32636, "reg.exe"],
+        [5094, "start", 44444, "conhost.exe"],
+        [5125, "exit", 32636],
+        [5125, "exit", 44444],
+        [5125, "start", 40580, "reg.exe"],
+        [5141, "start", 21332, "conhost.exe"],
+        [5187, "exit", 40580],
+        [5187, "exit", 21332],
+        [5203, "start", 43200, "reg.exe"],
+        [5203, "start", 41576, "conhost.exe"],
+        [5391, "exit", 43200],
+        [5391, "exit", 41576],
+        [5391, "start", 43684, "reg.exe"],
+        [5406, "start", 44596, "conhost.exe"],
+        [8781, "exit", 43684],
+        [8781, "exit", 44596],
+        [8797, "start", 34372, "reg.exe"],
+        [8797, "start", 41448, "conhost.exe"],
+        [11109, "exit", 34372],
+        [11109, "exit", 41448],
+        [13062, "exit", 35188],
+        [13109, "exit", 25156],
+        [13125, "exit", 38064],
+        [13156, "exit", 15428],
+        [13187, "exit", 40172]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1194172416,
+      "samples": 447,
+      "created": 19,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "plugin_manager",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "workflow",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "OK."
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6"
+              },
+              "toolCallId": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/webp image, 1x1 px, 44 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:e68bb6828d842a6c845223b2966aef7c28134491c003f940020e17ee8b06391d",
+                    "mediaType": "image/webp",
+                    "bytes": 44,
+                    "width": 1,
+                    "height": 1,
+                    "name": "sample.png"
+                  }
+                }
+              ],
+              "isError": false,
+              "id": "6fc6a931-a4da-40d6-a1f4-a556180ecda0"
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "iZFvqTsqFIEdUCpoVf4hHozaFzHjqdF6",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "step/end",
+          "turn/end",
+          "session/end-seed"
+        ],
+        "writes": []
+      }
+    },
+    "originalHistory": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 940,
+      "storedSha256": "c100b92afbc9f021da108bd6fe164b0fa28d3880e86e8f2a574737abe9a8b810",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "native": {
+      "events": [
+        [16, "start", 40248, "dshr.exe"],
+        [8219, "start", 39160, "DeepSeek Harness.exe", "node-executor"],
+        [85250, "start", 25020, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [85469, "start", 2240, "git.exe"],
+        [85485, "start", 45020, "conhost.exe"],
+        [85516, "start", 41248, "git.exe"],
+        [85532, "exit", 41248],
+        [85532, "exit", 2240],
+        [85547, "exit", 45020],
+        [85547, "start", 40844, "DeepSeek Harness.exe", "attachment-executor"],
+        [85563, "exit", 25020],
+        [91563, "exit", 40844],
+        [94782, "exit", 39160],
+        [94813, "exit", 40248]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 615112704,
+      "samples": 3046,
+      "created": 7,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "sent": 8203,
+        "quit": 94750
+      },
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "OK."
+        ],
+        "retryCodes": [
+          "TIMEOUT"
+        ],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "dc708e06-5214-47de-97b6-af1191fb6a0e",
+              "role": "tool",
+              "toolCallId": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy",
+              "source": {
+                "kind": "tool",
+                "callId": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy"
+              },
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/webp image, 1x1 px, 44 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:e68bb6828d842a6c845223b2966aef7c28134491c003f940020e17ee8b06391d",
+                    "mediaType": "image/webp",
+                    "width": 1,
+                    "height": 1,
+                    "bytes": 44,
+                    "name": "sample.png"
+                  }
+                }
+              ]
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "llm/retry",
+          "llm/retry-started",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "nativeRestart": {
+      "events": [
+        [15, "start", 6592, "dshr.exe"],
+        [6125, "exit", 6592]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 182415360,
+      "samples": 198,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "reopened",
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          },
+          {
+            "streamLength": 5,
+            "types": [
+              "text"
+            ]
+          }
+        ],
+        "replies": [
+          "",
+          "OK."
+        ],
+        "retryCodes": [
+          "TIMEOUT"
+        ],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "dc708e06-5214-47de-97b6-af1191fb6a0e",
+              "role": "tool",
+              "toolCallId": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy",
+              "source": {
+                "kind": "tool",
+                "callId": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy"
+              },
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/webp image, 1x1 px, 44 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:e68bb6828d842a6c845223b2966aef7c28134491c003f940020e17ee8b06391d",
+                    "mediaType": "image/webp",
+                    "width": 1,
+                    "height": 1,
+                    "bytes": 44,
+                    "name": "sample.png"
+                  }
+                }
+              ]
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "krI4hGDXnlMzWqi2GOumddIfJdRDJgfy",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [],
+        "endings": [
+          "completed"
+        ],
+        "appended": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "llm/retry",
+          "llm/retry-started",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "before": {
+      "nativeSha256": "1bffd4d701364c7be72f9fa053099f7ceb234067b94531edb431326926608652",
+      "imageSha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460",
+      "toolError": "ATTACHMENT_PROJECTION_UNSUPPORTED",
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "endings": [
+        "completed"
+      ],
+      "errorCodes": [],
+      "retryCodes": [
+        "TIMEOUT"
+      ]
+    }
+  },
+  "overflow": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 939,
+      "storedSha256": "eb91415530756066de7195d147f65d527c0b28ebaf44ab1b46ad2d3dc2a0145a",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "nativeSha256": "3e7e651a3ea6a158e1b2b5c2529c96927c82bf36fc7eafd02753372f993dd7e5",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+    "serverVersion": "b13171",
+    "prompt": "Call the function read_image once with exactly these arguments: {\"file_path\":\"sample.png\"}. Use <tool_call> and </tool_call> for the function call. No markdown or code blocks. After receiving the tool result, reply only OK. No other tools.",
+    "imageSha256": "a35e6794ba1e0027c69882382cca8aa123aa4572e0dd93a4864667d62f7c2c66",
+    "dimensions": [
+      760,
+      544
+    ],
+    "original": {
+      "events": [
+        [16, "start", 36948, "DeepSeek Harness.exe", "unclassified"],
+        [344, "start", 4016, "DeepSeek Harness.exe", "unclassified"],
+        [359, "start", 14384, "DeepSeek Harness.exe", "unclassified"],
+        [391, "start", 27160, "DeepSeek Harness.exe", "unclassified"],
+        [750, "start", 44456, "DeepSeek Harness.exe", "forbidden"],
+        [4359, "start", 45028, "powershell.exe"],
+        [4391, "start", 23372, "powershell.exe"],
+        [4391, "start", 43388, "conhost.exe"],
+        [4406, "start", 12460, "conhost.exe"],
+        [4797, "exit", 45028],
+        [4797, "exit", 43388],
+        [4859, "exit", 23372],
+        [4859, "exit", 12460],
+        [5078, "start", 33588, "reg.exe"],
+        [5094, "start", 43228, "conhost.exe"],
+        [5125, "exit", 33588],
+        [5125, "exit", 43228],
+        [5141, "start", 31124, "reg.exe"],
+        [5141, "start", 10892, "conhost.exe"],
+        [5203, "exit", 31124],
+        [5203, "exit", 10892],
+        [5203, "start", 26008, "reg.exe"],
+        [5219, "start", 43224, "conhost.exe"],
+        [5391, "exit", 26008],
+        [5391, "exit", 43224],
+        [5469, "start", 43816, "reg.exe"],
+        [5484, "start", 10152, "conhost.exe"],
+        [6250, "start", 3088, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [6531, "start", 30960, "git.exe"],
+        [6547, "start", 43900, "conhost.exe"],
+        [6609, "start", 10748, "git.exe"],
+        [6656, "exit", 10748],
+        [6656, "exit", 30960],
+        [6656, "exit", 43900],
+        [6672, "exit", 3088],
+        [9906, "exit", 43816],
+        [9906, "exit", 10152],
+        [9906, "start", 43420, "reg.exe"],
+        [9938, "start", 29308, "conhost.exe"],
+        [12813, "exit", 43420],
+        [12813, "exit", 29308],
+        [120359, "start", 16388, "DeepSeek Harness.exe", "unclassified"],
+        [121953, "exit", 16388],
+        [200047, "exit", 44456],
+        [200094, "exit", 27160],
+        [200125, "exit", 14384],
+        [200172, "exit", 4016],
+        [200203, "exit", 36948]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1315422208,
+      "samples": 6324,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "settled",
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "plugin_manager",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "workflow",
+            "working_directory",
+            "write"
+          ],
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "plugin_manager",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "workflow",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          }
+        ],
+        "replies": [
+          ""
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde"
+              },
+              "toolCallId": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/png image, 760x544 px, 121651 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:a35e6794ba1e0027c69882382cca8aa123aa4572e0dd93a4864667d62f7c2c66",
+                    "mediaType": "image/png",
+                    "bytes": 121651,
+                    "width": 760,
+                    "height": 544,
+                    "name": "sample.png"
+                  }
+                }
+              ],
+              "isError": false,
+              "id": "46d1bc0d-7eac-475a-a970-be435d7ba372"
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [
+          "CONTEXT_WINDOW_EXCEEDED"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/attempt",
+          "compaction/start",
+          "session-log-deepseek/delivery-accepted",
+          "compaction/summary",
+          "user/message",
+          "compaction/end",
+          "system/message",
+          "user/message",
+          "request/header",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "originalRestart": {
+      "events": [
+        [31, "start", 13904, "DeepSeek Harness.exe", "unclassified"],
+        [469, "start", 34208, "DeepSeek Harness.exe", "unclassified"],
+        [469, "start", 44480, "DeepSeek Harness.exe", "unclassified"],
+        [500, "start", 22080, "DeepSeek Harness.exe", "unclassified"],
+        [1015, "start", 20608, "DeepSeek Harness.exe", "forbidden"],
+        [6265, "start", 14284, "powershell.exe"],
+        [6281, "start", 43984, "powershell.exe"],
+        [6297, "start", 44900, "conhost.exe"],
+        [6312, "start", 42876, "conhost.exe"],
+        [6859, "exit", 14284],
+        [6875, "exit", 44900],
+        [7015, "exit", 43984],
+        [7015, "exit", 42876],
+        [7250, "start", 9340, "reg.exe"],
+        [7265, "start", 44028, "conhost.exe"],
+        [7328, "exit", 9340],
+        [7328, "exit", 44028],
+        [7328, "start", 36580, "reg.exe"],
+        [7344, "start", 25676, "conhost.exe"],
+        [7422, "exit", 36580],
+        [7422, "exit", 25676],
+        [7422, "start", 44292, "reg.exe"],
+        [7437, "start", 25440, "conhost.exe"],
+        [7687, "exit", 44292],
+        [7687, "exit", 25440],
+        [7687, "start", 27500, "reg.exe"],
+        [7703, "start", 42324, "conhost.exe"],
+        [11797, "exit", 27500],
+        [11797, "exit", 42324],
+        [11812, "start", 40464, "reg.exe"],
+        [11828, "start", 42464, "conhost.exe"],
+        [14031, "exit", 40464],
+        [14031, "exit", 42464],
+        [15406, "exit", 20608],
+        [15437, "exit", 22080],
+        [15453, "exit", 44480],
+        [15500, "exit", 34208],
+        [15515, "exit", 13904]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1274793984,
+      "samples": 523,
+      "created": 19,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "plugin_manager",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "workflow",
+            "working_directory",
+            "write"
+          ],
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "plugin_manager",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "workflow",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 6,
+            "types": [
+              "tool-call"
+            ]
+          }
+        ],
+        "replies": [
+          ""
+        ],
+        "retryCodes": [],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "role": "tool",
+              "source": {
+                "kind": "tool",
+                "callId": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde"
+              },
+              "toolCallId": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/png image, 760x544 px, 121651 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:a35e6794ba1e0027c69882382cca8aa123aa4572e0dd93a4864667d62f7c2c66",
+                    "mediaType": "image/png",
+                    "bytes": 121651,
+                    "width": 760,
+                    "height": 544,
+                    "name": "sample.png"
+                  }
+                }
+              ],
+              "isError": false,
+              "id": "46d1bc0d-7eac-475a-a970-be435d7ba372"
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "j4buMJ2HWdV4zYNr3EsTKVesRFmQRcde",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [
+          "CONTEXT_WINDOW_EXCEEDED"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "session-log-deepseek/delivery-accepted",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/attempt",
+          "compaction/start",
+          "session-log-deepseek/delivery-accepted",
+          "compaction/summary",
+          "user/message",
+          "compaction/end",
+          "system/message",
+          "user/message",
+          "request/header",
+          "assistant/attempt",
+          "step/end",
+          "turn/end",
+          "session/end-seed"
+        ],
+        "writes": []
+      }
+    },
+    "originalHistory": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 939,
+      "storedSha256": "06f716815cce4c64ee9dd90f1108999781b3ae60e3430e803be21ac9ce16cd33",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "native": {
+      "events": [
+        [16, "start", 44956, "dshr.exe"],
+        [8234, "start", 25412, "DeepSeek Harness.exe", "node-executor"],
+        [82531, "start", 43644, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [82750, "start", 39876, "git.exe"],
+        [82750, "start", 29584, "conhost.exe"],
+        [82797, "start", 26696, "git.exe"],
+        [82812, "exit", 26696],
+        [82812, "exit", 39876],
+        [82812, "exit", 29584],
+        [82859, "exit", 43644],
+        [114781, "exit", 25412],
+        [114812, "exit", 44956]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 544247808,
+      "samples": 3688,
+      "created": 6,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "sent": 8219,
+        "quit": 114750
+      },
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          }
+        ],
+        "replies": [
+          ""
+        ],
+        "retryCodes": [
+          "TIMEOUT"
+        ],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "73a53260-aeaa-4449-b58b-4ed68fcc49d3",
+              "role": "tool",
+              "toolCallId": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r",
+              "source": {
+                "kind": "tool",
+                "callId": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r"
+              },
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/png image, 760x544 px, 121651 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:a35e6794ba1e0027c69882382cca8aa123aa4572e0dd93a4864667d62f7c2c66",
+                    "mediaType": "image/png",
+                    "width": 760,
+                    "height": 544,
+                    "bytes": 121651,
+                    "name": "sample.png"
+                  }
+                }
+              ]
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [
+          "CONTEXT_WINDOW_EXCEEDED"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "llm/retry",
+          "llm/retry-started",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/attempt",
+          "compaction/start",
+          "compaction/summary",
+          "user/message",
+          "compaction/end",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "nativeRestart": {
+      "events": [
+        [0, "start", 44116, "dshr.exe"],
+        [6047, "exit", 44116]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 184827904,
+      "samples": 195,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "reopened",
+      "history": {
+        "verified": 20,
+        "toolNames": [
+          [
+            "ask_user_question",
+            "create_goal",
+            "edit",
+            "get_goal",
+            "glob",
+            "grep",
+            "job_kill",
+            "job_list",
+            "job_output",
+            "list_agents",
+            "list_subagent_models",
+            "load_workspace_dependencies",
+            "present",
+            "pwsh",
+            "read",
+            "read_image",
+            "schedule_create",
+            "schedule_edit",
+            "schedule_list",
+            "schedule_view",
+            "send_message",
+            "skill",
+            "subagent",
+            "subagent_fork",
+            "todo_write",
+            "update_goal",
+            "wait_agent",
+            "web_fetch",
+            "working_directory",
+            "write"
+          ]
+        ],
+        "attempts": [
+          {
+            "streamLength": 5,
+            "types": [
+              "tool-call"
+            ]
+          }
+        ],
+        "replies": [
+          ""
+        ],
+        "retryCodes": [
+          "TIMEOUT"
+        ],
+        "toolEvents": [
+          {
+            "turn": 4,
+            "step": 1,
+            "callId": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          },
+          {
+            "turn": 4,
+            "step": 1,
+            "message": {
+              "id": "73a53260-aeaa-4449-b58b-4ed68fcc49d3",
+              "role": "tool",
+              "toolCallId": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r",
+              "source": {
+                "kind": "tool",
+                "callId": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r"
+              },
+              "isError": false,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "<path><workspace>\\sample.png</path>\n<type>image</type>\n<content>\nimage/png image, 760x544 px, 121651 bytes\n</content>"
+                },
+                {
+                  "type": "image",
+                  "attachment": {
+                    "attachmentId": "sha256:a35e6794ba1e0027c69882382cca8aa123aa4572e0dd93a4864667d62f7c2c66",
+                    "mediaType": "image/png",
+                    "width": 760,
+                    "height": 544,
+                    "bytes": 121651,
+                    "name": "sample.png"
+                  }
+                }
+              ]
+            },
+            "meta": {
+              "path": "<workspace>\\sample.png"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "type": "tool-call",
+            "id": "JoycjJkAS6srqbPb3BrIrikQGTEZcC4r",
+            "name": "read_image",
+            "arguments": "{\"file_path\": \"sample.png\"}"
+          }
+        ],
+        "errorCodes": [
+          "CONTEXT_WINDOW_EXCEEDED"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "turn/start",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "llm/retry",
+          "llm/retry-started",
+          "assistant/message",
+          "tool/call",
+          "tool/result",
+          "step/end",
+          "step/start",
+          "assistant/attempt",
+          "compaction/start",
+          "compaction/summary",
+          "user/message",
+          "compaction/end",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": []
+      }
+    },
+    "before": {
+      "nativeSha256": "1bffd4d701364c7be72f9fa053099f7ceb234067b94531edb431326926608652",
+      "imageSha256": "a35e6794ba1e0027c69882382cca8aa123aa4572e0dd93a4864667d62f7c2c66",
+      "toolError": null,
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "endings": [
+        "error"
+      ],
+      "errorCodes": [
+        "INVALID_REQUEST"
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ]
+    }
+  }
+}

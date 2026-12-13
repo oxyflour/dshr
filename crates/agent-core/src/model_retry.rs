@@ -364,11 +364,7 @@ impl RequestFailure {
             "QUOTA".into()
         } else if status == Some(429) || kind == "rate_limit_error" {
             "RATE_LIMIT".into()
-        } else if (detail.contains("context length") || detail.contains("context window"))
-            && ["maximum", "exceed", "overflow", "too long", "too large"]
-                .iter()
-                .any(|token| detail.contains(token))
-        {
+        } else if context_overflow(&detail) {
             "CONTEXT_WINDOW_EXCEEDED".into()
         } else if matches!(status, Some(400 | 413)) || kind == "invalid_request_error" {
             "INVALID_REQUEST".into()
@@ -401,4 +397,38 @@ impl RequestFailure {
             },
         )
     }
+}
+
+fn context_overflow(detail: &str) -> bool {
+    if detail.contains("context length") || detail.contains("context window") {
+        return ["maximum", "exceed", "overflow", "too long", "too large"]
+            .iter()
+            .any(|token| detail.contains(token));
+    }
+    // Some compatible providers report the two token counts as context size.
+    // Do not treat unrelated size limits elsewhere in the message as overflow.
+    detail.match_indices("context size").any(|(end, _)| {
+        let prefix = &detail[..end];
+        let Some((subject, qualifier)) = prefix.rsplit_once(" exceed") else {
+            return false;
+        };
+        qualifier.len() <= 40
+            && ["request", "input", "prompt", "message"].iter().any(|word| {
+                subject.rsplit_once(word).is_some_and(|(_, gap)| gap.len() <= 40)
+            })
+    })
+}
+
+#[test]
+fn provider_context_size_overflow_is_distinct_from_invalid_arguments() {
+    let classify = |status, message: &str| {
+        let body = serde_json::json!({"error": {"type": "invalid_request_error", "message": message}});
+        let failure = RequestFailure::provider(Some(status), &body, None);
+        RequestFailure::get(&failure).unwrap().code.clone()
+    };
+    let overflow = "request (127113 tokens) exceeds the available context size (32768 tokens)";
+    assert_eq!(classify(400, overflow), "CONTEXT_WINDOW_EXCEEDED");
+    assert_eq!(classify(401, overflow), "AUTH");
+    assert_eq!(classify(400, "request requires context size"), "INVALID_REQUEST");
+    assert_eq!(classify(400, "upload size exceeds limit"), "INVALID_REQUEST");
 }

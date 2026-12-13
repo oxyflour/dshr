@@ -344,7 +344,9 @@ impl Images {
             if let Some(reference) = native {
                 return Ok(json!({"attachment": reference}));
             }
-            if config.ingest_backend == ImageBackend::Rust || config.installation.is_none() {
+            if config.ingest_backend == ImageBackend::Rust
+                || (config.installation.is_none() && config.desktop_runtime.is_none())
+            {
                 return Ok(json!({"error": {
                     "name": "AttachmentError", "code": "ATTACHMENT_PROJECTION_UNSUPPORTED",
                     "message": "image requires the original DSH admission backend"

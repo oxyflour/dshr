@@ -59,6 +59,11 @@ def node_role(handle, external=None):
         if (args[4] == entry and args[5] == '--'
                 and Path(args[6]) == Path(args[0]).parent / 'resources/app.asar/dsh'):
             return 'syntax-executor'
+        image = '\n'.join((src / name).read_bytes().decode() for name in
+                          ('call-frame.mjs', 'attachments.mjs', 'executor-protocol.mjs'))
+        if (args[4] == image and args[5] == '--'
+                and Path(args[6]) == Path(args[0]).parent / 'resources/app.asar/dsh'):
+            return 'attachment-executor'
     # The locked workspace recorder asks the official Windows subprocess
     # runner to locate the Git repository before the first tool dispatch.
     if len(args) == 9:
