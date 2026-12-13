@@ -1,0 +1,122 @@
+"""Observe a suspended desktop process from launch to Job drain."""
+import _winapi
+import concurrent.futures
+import threading
+import ctypes as c
+from ctypes import wintypes as wt
+from pathlib import Path
+import subprocess
+import time
+
+kernel = c.WinDLL("kernel32", use_last_error=True)
+user = c.WinDLL("user32", use_last_error=True)
+psapi = c.WinDLL("psapi", use_last_error=True)
+kernel.CreateJobObjectW.restype = wt.HANDLE
+kernel.CreateIoCompletionPort.restype = wt.HANDLE
+kernel.OpenProcess.restype = wt.HANDLE
+user.IsWindowVisible.argtypes = [wt.HWND]
+user.GetWindowThreadProcessId.argtypes = [wt.HWND, c.POINTER(wt.DWORD)]
+user.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+user.SendMessageTimeoutW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM,
+                                      wt.UINT, wt.UINT, c.POINTER(c.c_size_t)]
+
+
+def check(result):
+    if not result:
+        raise c.WinError(c.get_last_error())
+    return result
+
+
+def observe(job, port, started, stop):
+    events = []
+    live = {}
+    peak = samples = 0
+    drained = False
+    while not stop.is_set():
+        code, key, identity = wt.DWORD(), c.c_size_t(), wt.HANDLE()
+        if kernel.GetQueuedCompletionStatus(port, c.byref(code), c.byref(key),
+                                            c.byref(identity), 20):
+            pid = identity.value
+            ms = round((time.monotonic() - started) * 1000)
+            if code.value == 6:
+                live[pid] = '?'
+                events.append([ms, 'start', pid, '?'])
+            elif code.value in (7, 8):
+                del live[pid]
+                events.append([ms, 'exit' if code.value == 7 else 'abnormal', pid])
+            elif code.value == 4:
+                drained = True
+        elif c.get_last_error() != 258:
+            raise c.WinError(c.get_last_error())
+        if drained and (not live or code.value == 0):
+            # Job messages can be lost. Check total creations independently and
+            # retain unmatched starts instead of inventing individual exit times.
+            accounting = c.create_string_buffer(48)
+            check(kernel.QueryInformationJobObject(job, 1, accounting, len(accounting), None))
+            created, active = (wt.DWORD * 2).from_buffer(accounting, 36)
+            if not samples or active or not created:
+                raise RuntimeError('invalid job accounting')
+            return dict(events=events, treePeakSampledBytes=peak, samples=samples,
+                        created=created, activeAtDrain=active, missingExits=list(live),
+                        missingStarts=created - sum(row[1] == 'start' for row in events))
+        # PROCESS_MEMORY_COUNTERS: two DWORDs, PeakWorkingSetSize, WorkingSetSize.
+        total = 0
+        for pid in live:
+            handle = kernel.OpenProcess(4096, False, pid)
+            if not handle:
+                continue
+            try:
+                if live[pid] == '?':
+                    name = c.create_unicode_buffer(32768)
+                    size = wt.DWORD(len(name))
+                    if kernel.QueryFullProcessImageNameW(wt.HANDLE(handle), 0, name, c.byref(size)):
+                        live[pid] = Path(name.value).name
+                        next(row for row in reversed(events) if row[2] == pid)[3] = live[pid]
+                offset = 8 + c.sizeof(c.c_size_t)
+                counters = c.create_string_buffer(8 + 8 * c.sizeof(c.c_size_t))
+                if psapi.GetProcessMemoryInfo(wt.HANDLE(handle), counters, c.sizeof(counters)):
+                    total += c.c_size_t.from_buffer(counters, offset).value
+            finally:
+                _winapi.CloseHandle(handle)
+        peak = max(peak, total)
+        samples += int(total > 0)
+    raise RuntimeError('job did not drain')
+
+
+def measure(args, env, workspace, interact):
+    job = wt.HANDLE(check(kernel.CreateJobObjectW(None, None)))
+    port = wt.HANDLE(check(kernel.CreateIoCompletionPort(wt.HANDLE(-1), None, 0, 1)))
+    association = (wt.HANDLE * 2)(1, port)
+    check(kernel.SetInformationJobObject(job, 7, c.byref(association), c.sizeof(association)))
+    handles = [job.value, port.value]
+    result = None
+    stop = threading.Event()
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        try:
+            started = time.monotonic()
+            process, thread, pid, _ = _winapi.CreateProcess(
+                str(args[0]), subprocess.list2cmdline(args), None, None, False,
+                4, env, str(workspace), subprocess.STARTUPINFO())
+            handles.extend([process, thread])
+            if not kernel.AssignProcessToJobObject(job, wt.HANDLE(process)):
+                error = c.WinError(c.get_last_error())
+                _winapi.TerminateProcess(process, 1)
+                raise error
+            result = pool.submit(observe, job, port, started, stop)
+            if kernel.ResumeThread(wt.HANDLE(thread)) != 1:
+                raise RuntimeError('test process did not resume')
+            ready = interact(pid, started)
+            report = result.result(timeout=20)
+            if _winapi.GetExitCodeProcess(process) != 0 or report['events'][0][2] != pid:
+                raise RuntimeError('unexpected exit or root process')
+            return dict(report, inputMs=ready)
+        finally:
+            kernel.TerminateJobObject(job, 1)
+            if result is not None:
+                concurrent.futures.wait([result], timeout=5)
+            stop.set()
+            if len(handles) == 4:
+                _winapi.WaitForSingleObject(process, 5000)
+            pool.shutdown()
+            for handle in handles:
+                _winapi.CloseHandle(handle)

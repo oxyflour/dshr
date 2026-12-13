@@ -60,6 +60,8 @@ M0 以锁定 CLI 的 `headless` 默认 profile 为 Base 兼容参考。官方 CL
 
 ### M1 Desktop 插件验证
 
+2026-12-13 · [M1-RT-04 交付版输入与进程树](../progress/m1.md#m1-rt-04-交付版输入与进程树) · 锁定版 Desktop 0.2.2-rc.5 空白和 1000 轮历史对照。交付版八次从启动、输入到退出均只创建一个进程。D-07.4 其余交互待验。
+
 2026-12-13 · [M1-RT-03 装配与恢复验收](../progress/m1-rt-03-audit.md#2026-12-13-装配与恢复验收) · 锁定版 Desktop、CLI、dsh-tools、dsh-system-prompt、dsh-plugin-manager 0.2.2-rc.5，Cordis 4.1.0。原包审批、启停、重选、故障后恢复订阅及卸载有独立证据。D-07.4 全过程原版行为和性能对照由 RT-04 验收。
 
 2026-12-13 · [M1-RT-03 共用回合执行器与 QuickJS 兼容性](../progress/m1.md#m1-rt-03-共用回合执行器与-quickjs-兼容性) · 0.2.2-rc.5 标准无工具回合与三回合 MCP 各观察到一个 Node 插件执行器。QuickJS 的 UTF-8 跨块解码与 Node 对照通过。七类内置 Client、文档及 Office 回归通过。
