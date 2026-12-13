@@ -44,8 +44,11 @@ def run(root, scenario, engine, interact_native, *, after_input=None):
         probe = ['node', here / 'desktop-input-probe.mjs', profile]
         if scenario == 'history':
             probe.append('desktop-history-benchmark')
-        if scenario in ('menus', 'switch', 'manage', 'schedule'):
+        if scenario in ('menus', 'switch', 'manage', 'schedule', 'delivery', 'delivery-restart'):
             probe[1] = here / f'desktop-{scenario}-probe.mjs'
+            if scenario == 'delivery-restart':
+                probe[1] = here / 'desktop-delivery-probe.mjs'
+                probe.append('restart')
             ready = json.loads(subprocess.check_output(probe, timeout=90))
         else:
             subprocess.run(probe, timeout=90, check=True)

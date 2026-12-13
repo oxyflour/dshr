@@ -1,0 +1,487 @@
+{
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 19,
+    "bytes": 907,
+    "storedSha256": "d6a986399a131f953c70d22edddd265b92d976f6df30c653653532f796648b59",
+    "eventSha256": "509833e74336dadc6d95d93d7b337d6fc21bdab934dfe8e25bfea1ef87bdfcc6"
+  },
+  "nativeSha256": "e42e9e29e2300f1fa2602060d7a4dc70edb4d2b1b9ad78c3fd7234eda09bd94b",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "native": {
+    "events": [
+      [0, "start", 42280, "dshr.exe"],
+      [844, "start", 42824, "DeepSeek Harness.exe", "node-executor"],
+      [7657, "exit", 42824],
+      [7735, "exit", 42280]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 397869056,
+    "samples": 250,
+    "created": 2,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": 7594,
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2026-01-01T00:01:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "ended",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:20:04.733Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "lastDelivery": {
+        "scheduledAt": "2026-01-01T00:01:00.000Z",
+        "deliveredAt": "2026-12-13T04:20:04.733Z",
+        "messageId": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+        "targetSessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [
+          {
+            "scheduledAt": "2026-01-01T00:01:00.000Z",
+            "deliveredAt": "2026-12-13T04:20:04.733Z",
+            "messageId": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+            "targetSessionId": "desktop-history-benchmark",
+            "prompt": "Read report"
+          }
+        ],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    },
+    "history": {
+      "verified": 19,
+      "endings": [
+        "aborted"
+      ],
+      "appended": [
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 19,
+          "id": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        },
+        {
+          "type": "user/message",
+          "seq": 23,
+          "id": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        }
+      ]
+    }
+  },
+  "restart": {
+    "events": [
+      [16, "start", 36604, "dshr.exe"],
+      [6157, "exit", 36604]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 184004608,
+    "samples": 198,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": 6110,
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2026-01-01T00:01:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "ended",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:20:04.733Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "lastDelivery": {
+        "scheduledAt": "2026-01-01T00:01:00.000Z",
+        "deliveredAt": "2026-12-13T04:20:04.733Z",
+        "messageId": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+        "targetSessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [
+          {
+            "scheduledAt": "2026-01-01T00:01:00.000Z",
+            "deliveredAt": "2026-12-13T04:20:04.733Z",
+            "messageId": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+            "targetSessionId": "desktop-history-benchmark",
+            "prompt": "Read report"
+          }
+        ],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    },
+    "history": {
+      "verified": 19,
+      "endings": [
+        "aborted"
+      ],
+      "appended": [
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 19,
+          "id": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        },
+        {
+          "type": "user/message",
+          "seq": 23,
+          "id": "86416b68-ef80-42dd-be20-cc79e4bac77a",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        }
+      ]
+    }
+  },
+  "original": {
+    "events": [
+      [32, "start", 44060, "DeepSeek Harness.exe"],
+      [375, "start", 39544, "DeepSeek Harness.exe"],
+      [391, "start", 42400, "DeepSeek Harness.exe"],
+      [422, "start", 43624, "DeepSeek Harness.exe"],
+      [829, "start", 29816, "DeepSeek Harness.exe"],
+      [4704, "start", 25412, "powershell.exe"],
+      [4719, "start", 41924, "powershell.exe"],
+      [4735, "start", 39548, "conhost.exe"],
+      [4766, "start", 39048, "conhost.exe"],
+      [5172, "start", 39680, "DeepSeek Harness.exe"],
+      [5282, "exit", 25412],
+      [5282, "exit", 39548],
+      [5391, "exit", 41924],
+      [5407, "exit", 39048],
+      [5407, "start", 28416, "git.exe"],
+      [5422, "start", 39032, "conhost.exe"],
+      [5469, "start", 35168, "git.exe"],
+      [5500, "exit", 35168],
+      [5500, "exit", 28416],
+      [5500, "exit", 39032],
+      [5516, "exit", 39680],
+      [5688, "start", 34368, "reg.exe"],
+      [5704, "start", 20272, "conhost.exe"],
+      [5735, "exit", 34368],
+      [5735, "exit", 20272],
+      [5735, "start", 42464, "reg.exe"],
+      [5750, "start", 35200, "conhost.exe"],
+      [5797, "exit", 42464],
+      [5813, "exit", 35200],
+      [5813, "start", 43668, "reg.exe"],
+      [5829, "start", 44756, "conhost.exe"],
+      [6016, "exit", 43668],
+      [6016, "exit", 44756],
+      [6032, "start", 41516, "reg.exe"],
+      [6032, "start", 21508, "conhost.exe"],
+      [9391, "exit", 41516],
+      [9391, "exit", 21508],
+      [9391, "start", 43696, "reg.exe"],
+      [9422, "start", 42944, "conhost.exe"],
+      [9922, "exit", 29816],
+      [9922, "exit", 42944],
+      [9969, "exit", 43624],
+      [9985, "exit", 42400],
+      [10032, "exit", 39544],
+      [10110, "exit", 44060]
+    ],
+    "confirmedAtDrain": [
+      43696
+    ],
+    "treePeakSampledBytes": 1343885312,
+    "samples": 356,
+    "created": 23,
+    "activeAtDrain": 0,
+    "missingExits": [
+      43696
+    ],
+    "missingStarts": 0,
+    "observation": {
+      "restart": false,
+      "stopped": true
+    },
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2026-01-01T00:01:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "ended",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:20:22.888Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "lastDelivery": {
+        "scheduledAt": "2026-01-01T00:01:00.000Z",
+        "deliveredAt": "2026-12-13T04:20:22.888Z",
+        "messageId": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+        "targetSessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [
+          {
+            "scheduledAt": "2026-01-01T00:01:00.000Z",
+            "deliveredAt": "2026-12-13T04:20:22.888Z",
+            "messageId": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+            "targetSessionId": "desktop-history-benchmark",
+            "prompt": "Read report"
+          }
+        ],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    },
+    "history": {
+      "verified": 19,
+      "endings": [
+        "aborted"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/attempt",
+        "llm/retry",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 23,
+          "id": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        },
+        {
+          "type": "user/message",
+          "seq": 28,
+          "id": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        }
+      ]
+    }
+  },
+  "originalRestart": {
+    "events": [
+      [16, "start", 14284, "DeepSeek Harness.exe"],
+      [360, "start", 38260, "DeepSeek Harness.exe"],
+      [375, "start", 34832, "DeepSeek Harness.exe"],
+      [406, "start", 32632, "DeepSeek Harness.exe"],
+      [813, "start", 14080, "DeepSeek Harness.exe"],
+      [4547, "start", 27008, "powershell.exe"],
+      [4563, "start", 37416, "powershell.exe"],
+      [4563, "start", 43192, "conhost.exe"],
+      [4594, "start", 29716, "conhost.exe"],
+      [5031, "exit", 27008],
+      [5031, "exit", 43192],
+      [5094, "exit", 37416],
+      [5094, "exit", 29716],
+      [5328, "start", 43012, "reg.exe"],
+      [5344, "start", 44260, "conhost.exe"],
+      [5391, "exit", 43012],
+      [5391, "exit", 44260],
+      [5391, "start", 31568, "reg.exe"],
+      [5406, "start", 17224, "conhost.exe"],
+      [5453, "exit", 31568],
+      [5453, "exit", 17224],
+      [5469, "start", 9324, "reg.exe"],
+      [5485, "start", 32704, "conhost.exe"],
+      [5672, "exit", 9324],
+      [5672, "exit", 32704],
+      [5672, "start", 36932, "reg.exe"],
+      [5688, "start", 42876, "conhost.exe"],
+      [9360, "exit", 36932],
+      [9360, "exit", 42876],
+      [9360, "start", 38880, "reg.exe"],
+      [9375, "start", 3552, "conhost.exe"],
+      [12063, "exit", 38880],
+      [12063, "exit", 3552],
+      [13360, "exit", 14080],
+      [13391, "exit", 32632],
+      [13406, "exit", 34832],
+      [13453, "exit", 38260],
+      [13485, "exit", 14284]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1201582080,
+    "samples": 456,
+    "created": 19,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "restart": true,
+      "stopped": false
+    },
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2026-01-01T00:01:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "ended",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:20:22.888Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "lastDelivery": {
+        "scheduledAt": "2026-01-01T00:01:00.000Z",
+        "deliveredAt": "2026-12-13T04:20:22.888Z",
+        "messageId": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+        "targetSessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [
+          {
+            "scheduledAt": "2026-01-01T00:01:00.000Z",
+            "deliveredAt": "2026-12-13T04:20:22.888Z",
+            "messageId": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+            "targetSessionId": "desktop-history-benchmark",
+            "prompt": "Read report"
+          }
+        ],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    },
+    "history": {
+      "verified": 19,
+      "endings": [
+        "aborted"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/attempt",
+        "llm/retry",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 23,
+          "id": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        },
+        {
+          "type": "user/message",
+          "seq": 28,
+          "id": "2d409515-90a0-44c8-84ae-1a264f14ef99",
+          "hasPrompt": true,
+          "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+        }
+      ]
+    }
+  }
+}
