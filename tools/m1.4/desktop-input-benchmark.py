@@ -17,14 +17,18 @@ from desktop_scenario import run, native, official, fixture, node, out
 def latest_reply(im):
     # Binarized glyphs of the actual question and response, captured after layout
     # settled. A visible composer over loading placeholders is insufficient.
-    for box, expected in (
+    regions = (
         ((1382, 512, 1640, 565), 'aa79118e1d2e6c43030ca2ad8b6b69c0b1c7eee3254a5132943ca0b4e957ce90'),
         ((540, 980, 1110, 1020), 'b71e4e9a2e29606dab9afe7bd1e68ae70e022747b6205bc686ad873f07d1e730'),
-    ):
-        mask = im.crop(box).convert('L').point(lambda x: 255 if x > 190 else 0)
-        if hashlib.sha256(mask.tobytes()).hexdigest() != expected:
-            return False
-    return True
+    )
+
+    def matches(box, expected, offset):
+        x, y, right, bottom = box
+        mask = im.crop((x, y + offset, right, bottom + offset)).convert('L').point(lambda v: 255 if v > 190 else 0)
+        return hashlib.sha256(mask.tobytes()).hexdigest() == expected
+
+    # Both text regions move together with the bottom of the conversation.
+    return any(all(matches(box, expected, dy) for box, expected in regions) for dy in (-18, 0))
 
 
 def native_input(pid, started, scenario):
