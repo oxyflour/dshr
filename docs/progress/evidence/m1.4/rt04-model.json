@@ -1,0 +1,450 @@
+{
+  "promptKind": "arithmetic",
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 19,
+    "bytes": 907,
+    "storedSha256": "81d880aabc67df85f53d1e453fa4104583b4141798c5d8c1e477e4af7322f5a4",
+    "eventSha256": "509833e74336dadc6d95d93d7b337d6fc21bdab934dfe8e25bfea1ef87bdfcc6"
+  },
+  "nativeSha256": "3d26f088d9290a8489e6b68f2152ccae0a5abb8d8f7992db856093bfa8464871",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+  "serverVersion": "b13171",
+  "native": {
+    "events": [
+      [16, "start", 17204, "dshr.exe"],
+      [813, "start", 39092, "DeepSeek Harness.exe", "node-executor"],
+      [10438, "exit", 39092],
+      [11813, "exit", 17204]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 390770688,
+    "samples": 381,
+    "created": 2,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "ended",
+    "history": {
+      "verified": 19,
+      "toolNames": [
+        [
+          "load_workspace_dependencies"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "137 + 5 = 142"
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 19,
+          "id": "a362fce0-6493-49eb-adef-fa7611c469d2",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        },
+        {
+          "type": "user/message",
+          "seq": 23,
+          "id": "a362fce0-6493-49eb-adef-fa7611c469d2",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        }
+      ]
+    },
+    "tokens": [
+      1246,
+      12
+    ],
+    "receipt": "a362fce0-6493-49eb-adef-fa7611c469d2",
+    "releasedTasks": 1
+  },
+  "nativeRestart": {
+    "events": [
+      [0, "start", 39876, "dshr.exe"],
+      [5281, "exit", 39876]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 183984128,
+    "samples": 170,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "ended",
+    "history": {
+      "verified": 19,
+      "toolNames": [
+        [
+          "load_workspace_dependencies"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "137 + 5 = 142"
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 19,
+          "id": "a362fce0-6493-49eb-adef-fa7611c469d2",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        },
+        {
+          "type": "user/message",
+          "seq": 23,
+          "id": "a362fce0-6493-49eb-adef-fa7611c469d2",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        }
+      ]
+    },
+    "tokens": [],
+    "receipt": "a362fce0-6493-49eb-adef-fa7611c469d2",
+    "releasedTasks": 0
+  },
+  "original": {
+    "events": [
+      [16, "start", 41112, "DeepSeek Harness.exe", "unclassified"],
+      [344, "start", 9404, "DeepSeek Harness.exe", "unclassified"],
+      [360, "start", 42176, "DeepSeek Harness.exe", "unclassified"],
+      [391, "start", 11984, "DeepSeek Harness.exe", "unclassified"],
+      [782, "start", 40256, "DeepSeek Harness.exe", "forbidden"],
+      [4438, "start", 44932, "powershell.exe"],
+      [4453, "start", 20804, "powershell.exe"],
+      [4469, "start", 42768, "conhost.exe"],
+      [4485, "start", 27120, "conhost.exe"],
+      [4750, "start", 42396, "DeepSeek Harness.exe", "unclassified"],
+      [4922, "exit", 44932],
+      [4922, "exit", 42768],
+      [5047, "start", 3360, "git.exe"],
+      [5063, "start", 42932, "conhost.exe"],
+      [5094, "exit", 20804],
+      [5094, "exit", 27120],
+      [5125, "start", 16176, "git.exe"],
+      [5157, "exit", 16176],
+      [5157, "exit", 3360],
+      [5172, "exit", 42932],
+      [5172, "exit", 42396],
+      [5375, "start", 36824, "reg.exe"],
+      [5407, "start", 43680, "conhost.exe"],
+      [5453, "exit", 36824],
+      [5453, "exit", 43680],
+      [5453, "start", 39904, "reg.exe"],
+      [5469, "start", 38196, "conhost.exe"],
+      [5532, "exit", 39904],
+      [5547, "exit", 38196],
+      [5547, "start", 34180, "reg.exe"],
+      [5563, "start", 44412, "conhost.exe"],
+      [5813, "exit", 34180],
+      [5813, "exit", 44412],
+      [5891, "start", 44120, "reg.exe"],
+      [5907, "start", 44036, "conhost.exe"],
+      [10063, "exit", 44120],
+      [10063, "exit", 44036],
+      [10078, "start", 6448, "reg.exe"],
+      [10094, "start", 42672, "conhost.exe"],
+      [13391, "exit", 6448],
+      [13407, "exit", 42672],
+      [120360, "start", 33300, "DeepSeek Harness.exe", "unclassified"],
+      [121391, "exit", 33300],
+      [140000, "exit", 40256],
+      [140032, "exit", 11984],
+      [140047, "exit", 42176],
+      [140094, "exit", 9404],
+      [140157, "exit", 41112]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1360703488,
+    "samples": 4525,
+    "created": 24,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "ended",
+    "history": {
+      "verified": 19,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [],
+      "replies": [],
+      "errorCodes": [
+        "MALFORMED_RESPONSE"
+      ],
+      "endings": [
+        "error"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 23,
+          "id": "6dd5bc44-e83f-4d80-a272-5440a0d80ed8",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        },
+        {
+          "type": "user/message",
+          "seq": 28,
+          "id": "6dd5bc44-e83f-4d80-a272-5440a0d80ed8",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        }
+      ]
+    },
+    "tokens": [],
+    "receipt": "6dd5bc44-e83f-4d80-a272-5440a0d80ed8",
+    "releasedTasks": 1
+  },
+  "originalRestart": {
+    "events": [
+      [16, "start", 39112, "DeepSeek Harness.exe", "unclassified"],
+      [344, "start", 39920, "DeepSeek Harness.exe", "unclassified"],
+      [359, "start", 36788, "DeepSeek Harness.exe", "unclassified"],
+      [375, "start", 42952, "DeepSeek Harness.exe", "unclassified"],
+      [750, "start", 44740, "DeepSeek Harness.exe", "forbidden"],
+      [4297, "start", 2556, "powershell.exe"],
+      [4313, "start", 8672, "powershell.exe"],
+      [4344, "start", 41372, "conhost.exe"],
+      [4344, "start", 42792, "conhost.exe"],
+      [4719, "exit", 2556],
+      [4719, "exit", 41372],
+      [4828, "exit", 8672],
+      [4828, "exit", 42792],
+      [4984, "start", 10756, "reg.exe"],
+      [5000, "start", 40240, "conhost.exe"],
+      [5047, "exit", 10756],
+      [5047, "exit", 40240],
+      [5047, "start", 40176, "reg.exe"],
+      [5063, "start", 37992, "conhost.exe"],
+      [5109, "exit", 40176],
+      [5109, "exit", 37992],
+      [5109, "start", 41160, "reg.exe"],
+      [5125, "start", 40648, "conhost.exe"],
+      [5297, "exit", 41160],
+      [5297, "exit", 40648],
+      [5313, "start", 8520, "reg.exe"],
+      [5313, "start", 25148, "conhost.exe"],
+      [8625, "exit", 8520],
+      [8625, "exit", 25148],
+      [8641, "start", 44964, "reg.exe"],
+      [8641, "start", 27280, "conhost.exe"],
+      [10813, "exit", 44964],
+      [10813, "exit", 27280],
+      [18578, "exit", 44740],
+      [18672, "exit", 42952],
+      [18688, "exit", 36788],
+      [18719, "exit", 39920],
+      [18750, "exit", 39112]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1199202304,
+    "samples": 627,
+    "created": 19,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "ended",
+    "history": {
+      "verified": 19,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [],
+      "replies": [],
+      "errorCodes": [
+        "MALFORMED_RESPONSE"
+      ],
+      "endings": [
+        "error"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/attempt",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ],
+      "writes": [
+        {
+          "type": "agent/inbox/spliced",
+          "seq": 23,
+          "id": "6dd5bc44-e83f-4d80-a272-5440a0d80ed8",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        },
+        {
+          "type": "user/message",
+          "seq": 28,
+          "id": "6dd5bc44-e83f-4d80-a272-5440a0d80ed8",
+          "hasPrompt": true,
+          "textHash": "7298504cc28a47be1f840c46cad8e2eb11273d34c51ddc751080729e116a8a75"
+        }
+      ]
+    },
+    "tokens": [],
+    "receipt": "6dd5bc44-e83f-4d80-a272-5440a0d80ed8",
+    "releasedTasks": 0
+  },
+  "failedGenerationChecks": [
+    "original"
+  ]
+}

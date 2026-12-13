@@ -10,7 +10,7 @@ await withDshHistory(join(resources, 'app.asar', 'dsh'), root, 'zstd', async sto
   try {
     const { events } = await handle.read();
     const mcp = process.argv[4] === 'mcp';
-    const expected = deliveryHistory(3, mcp);
+    const expected = deliveryHistory(3, mcp || process.argv[4] === 'question');
     assert.deepEqual(events.slice(0, expected.length), expected);
     const appended = events.slice(expected.length);
     const writes = [];
@@ -19,11 +19,23 @@ await withDshHistory(join(resources, 'app.asar', 'dsh'), root, 'zstd', async sto
       for (const message of messages ?? []) {
         if (message.source?.kind !== 'schedule') continue;
         const text = message.content.map(part => part.text).join('');
-        writes.push({ type, seq, id: message.id, hasPrompt: text.includes('Read report'),
+        writes.push({ type, seq, id: message.id, hasPrompt: text.includes(process.argv[5] ?? 'Read report'),
           textHash: createHash('sha256').update(text).digest('hex') });
       }
     }
     const catalog = {};
+    if (['model', 'question'].includes(process.argv[4])) {
+      catalog.toolNames = appended.filter(e => e.type === 'request/header')
+        .map(e => (e.data.header.tools ?? []).map(t => t.name));
+      catalog.attempts = appended.filter(e => e.type === 'assistant/message')
+        .map(e => ({ streamLength: e.data.stream?.length, types: e.data.message.content.map(p => p.type) }));
+      catalog.replies = appended.filter(e => e.type === 'assistant/message')
+        .map(e => e.data.message.content.filter(p => p.type === 'text').map(p => p.text).join(''));
+    }
+    if (process.argv[4] === 'question') {
+      catalog.calls = appended.filter(e => e.type === 'assistant/message')
+        .flatMap(e => e.data.message.content.filter(p => p.type === 'tool-call'));
+    }
     if (mcp) {
       const headers = appended.filter(e => e.type === 'request/header');
       assert.equal(headers.length, 1);

@@ -16,8 +16,11 @@ try {
       return true;
     })()`));
   }
-  await delay(stopTurn ? 2000 : 6000);
-  if (await page.evaluate(`Boolean(${stop})`)) throw new Error('delivery still running');
+  // The model probe waits for real inference in the calling process.
+  if (process.argv[3] !== 'model') {
+    await delay(stopTurn ? 2000 : 6000);
+    if (await page.evaluate(`Boolean(${stop})`)) throw new Error('delivery still running');
+  }
   console.log(JSON.stringify({ restart, stopped: stopTurn }));
 } finally {
   page.close();

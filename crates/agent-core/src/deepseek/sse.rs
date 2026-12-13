@@ -3,13 +3,20 @@ use std::{borrow::Cow, collections::BTreeMap};
 
 use serde_json::{Value, json};
 
-use super::messages::string;
+use crate::model_retry::RequestFailure;
 use crate::{
-    ModelBlock, ModelDelta, ModelFinish, ModelOutput, TextKind, TokenUsage, ToolArguments,
-    ToolCall, invalid,
+    ModelBlock, ModelDelta, ModelFinish, ModelOutput, TextKind, TokenUsage, ToolArguments, ToolCall,
 };
 
 const FRAME_LIMIT: usize = 1024 * 1024;
+
+fn malformed(message: impl Into<String>) -> io::Error {
+    RequestFailure::local("MALFORMED_RESPONSE", io::ErrorKind::InvalidData, message)
+}
+
+fn string<'a>(value: &'a Value, name: &str) -> io::Result<&'a str> {
+    super::messages::string(value, name).map_err(|error| malformed(error.to_string()))
+}
 
 #[derive(Default)]
 pub(super) struct MessagesStream {
@@ -38,7 +45,7 @@ impl MessagesStream {
     ) -> io::Result<Option<ModelOutput>> {
         for part in bytes.split_inclusive(|byte| *byte == b'\n') {
             if self.line.len() + part.len() > FRAME_LIMIT {
-                return Err(invalid("DeepSeek SSE line exceeds 1 MiB"));
+                return Err(malformed("DeepSeek SSE line exceeds 1 MiB"));
             }
             self.line.extend_from_slice(part);
             if !self.line.ends_with(b"\n") {
@@ -52,13 +59,13 @@ impl MessagesStream {
             if let Some(data) = line.strip_prefix(b"data:") {
                 let data = data.strip_prefix(b" ").unwrap_or(data);
                 if self.frame.len() + data.len() + 1 > FRAME_LIMIT {
-                    return Err(invalid("DeepSeek SSE frame exceeds 1 MiB"));
+                    return Err(malformed("DeepSeek SSE frame exceeds 1 MiB"));
                 }
                 self.frame.extend_from_slice(data);
                 self.frame.push(b'\n');
             } else if line.is_empty() && !self.frame.is_empty() {
                 let frame: Value = serde_json::from_slice(&self.frame)
-                    .map_err(|_| invalid("invalid DeepSeek SSE JSON"))?;
+                    .map_err(|_| malformed("invalid DeepSeek SSE JSON"))?;
                 self.frame.clear();
                 if let Some(output) = self.event(&frame, model, emit)? {
                     return Ok(Some(output));
@@ -78,9 +85,7 @@ impl MessagesStream {
     ) -> io::Result<Option<ModelOutput>> {
         let kind = frame["type"].as_str();
         if kind == Some("error") || (kind.is_none() && frame.get("error").is_some()) {
-            return Err(crate::model_retry::RequestFailure::provider(
-                None, frame, None,
-            ));
+            return Err(RequestFailure::provider(None, frame, None));
         }
         if kind == Some("ping") {
             return Ok(None);
@@ -91,7 +96,7 @@ impl MessagesStream {
             return Ok(None);
         }
         if !self.started {
-            return Err(invalid("DeepSeek SSE did not begin with message_start"));
+            return Err(malformed("DeepSeek SSE did not begin with message_start"));
         }
         match kind {
             Some("content_block_start") => self.start_block(frame, emit)?,
@@ -113,14 +118,14 @@ impl MessagesStream {
                             "DeepSeek refused the response",
                         ));
                     }
-                    _ => return Err(invalid("unsupported DeepSeek stop reason")),
+                    _ => return Err(malformed("unsupported DeepSeek stop reason")),
                 };
                 if self.finish.replace(finish).is_some() {
-                    return Err(invalid("DeepSeek SSE contains multiple stop reasons"));
+                    return Err(malformed("DeepSeek SSE contains multiple stop reasons"));
                 }
             }
             Some("message_stop") => return self.settle(model).map(Some),
-            _ => return Err(invalid("unexpected DeepSeek SSE event")),
+            _ => return Err(malformed("unexpected DeepSeek SSE event")),
         }
         Ok(None)
     }
@@ -132,7 +137,7 @@ impl MessagesStream {
     ) -> io::Result<()> {
         let key = block_index(frame)?;
         if self.finish.is_some() || self.blocks.contains_key(&key) {
-            return Err(invalid(
+            return Err(malformed(
                 "DeepSeek content block repeated or arrived after finish",
             ));
         }
@@ -162,7 +167,7 @@ impl MessagesStream {
             Some("tool_use") => {
                 let initial = content["input"]
                     .as_object()
-                    .ok_or_else(|| invalid("DeepSeek tool input must be an object"))?;
+                    .ok_or_else(|| malformed("DeepSeek tool input must be an object"))?;
                 let id = string(content, "id")?;
                 let name = string(content, "name")?;
                 if self.live_tool_arguments && !id.is_empty() && !name.is_empty() {
@@ -180,7 +185,7 @@ impl MessagesStream {
                     delta: String::new(),
                 }
             }
-            _ => return Err(invalid("unsupported block in DeepSeek stream")),
+            _ => return Err(malformed("unsupported block in DeepSeek stream")),
         };
         self.blocks.insert(
             key,
@@ -238,7 +243,7 @@ impl MessagesStream {
                 }
                 Ok(())
             }
-            _ => Err(invalid("DeepSeek delta does not match its content block")),
+            _ => Err(malformed("DeepSeek delta does not match its content block")),
         }
     }
 
@@ -277,26 +282,26 @@ impl MessagesStream {
 
     fn open_block(&mut self, frame: &Value) -> io::Result<&mut Block> {
         if self.finish.is_some() {
-            return Err(invalid("DeepSeek delta arrived after finish"));
+            return Err(malformed("DeepSeek delta arrived after finish"));
         }
         self.blocks
             .get_mut(&block_index(frame)?)
             .filter(|block| !block.closed)
-            .ok_or_else(|| invalid("DeepSeek delta or stop lacks an open block"))
+            .ok_or_else(|| malformed("DeepSeek delta or stop lacks an open block"))
     }
 
     fn settle(&mut self, model: &str) -> io::Result<ModelOutput> {
         let finish = self
             .finish
-            .ok_or_else(|| invalid("DeepSeek SSE stopped without a reason"))?;
+            .ok_or_else(|| malformed("DeepSeek SSE stopped without a reason"))?;
         if self.blocks.values().any(|block| !block.closed) {
-            return Err(invalid(
+            return Err(malformed(
                 "DeepSeek SSE stopped before closing content blocks",
             ));
         }
         let mut wire: Vec<_> = std::mem::take(&mut self.blocks).into_values().collect();
         if finish == ModelFinish::Stop && wire.is_empty() {
-            return Err(crate::model_retry::RequestFailure::local(
+            return Err(RequestFailure::local(
                 "EMPTY_RESPONSE",
                 io::ErrorKind::UnexpectedEof,
                 "DeepSeek Messages returned no content",
@@ -342,9 +347,9 @@ impl MessagesStream {
                         serde_json::to_string(&initial)?
                     } else {
                         let value: Value = serde_json::from_str(&delta)
-                            .map_err(|_| invalid("DeepSeek returned invalid tool JSON"))?;
+                            .map_err(|_| malformed("DeepSeek returned invalid tool JSON"))?;
                         if !value.is_object() {
-                            return Err(invalid("DeepSeek tool input must be an object"));
+                            return Err(malformed("DeepSeek tool input must be an object"));
                         }
                         delta
                     };
@@ -365,7 +370,7 @@ impl MessagesStream {
             blocks.push(block);
         }
         if (finish == ModelFinish::ToolCalls) != has_calls {
-            return Err(invalid("DeepSeek stop reason and tool blocks disagree"));
+            return Err(malformed("DeepSeek stop reason and tool blocks disagree"));
         }
         Ok(ModelOutput {
             blocks,
@@ -384,6 +389,47 @@ impl MessagesStream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const START: &[u8] = b"data: {\"type\":\"message_start\",\"message\":{\"usage\":{}}}\n\n";
+
+    #[test]
+    fn malformed_provider_data_never_dispatches_a_tool() {
+        for bad in [
+            r#"{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"ask_user_question"}}"#,
+            r#"{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"a","name":"read","input":[]}}"#,
+            r#"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":42}}"#,
+            "{",
+        ] {
+            let mut stream = MessagesStream::new(true);
+            fn emit(_: ModelDelta<'_>) -> io::Result<()> {
+                panic!("invalid block was emitted")
+            }
+            stream.push(START, "model", &mut emit).unwrap();
+            let data = format!("data: {bad}\n\n");
+            let error = stream
+                .push(data.as_bytes(), "model", &mut emit)
+                .err()
+                .unwrap();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+            assert_eq!(RequestFailure::logged(&error)["code"], "MALFORMED_RESPONSE");
+        }
+    }
+
+    #[test]
+    fn local_consumer_failure_is_not_a_provider_error() {
+        let mut stream = MessagesStream::new(false);
+        stream.push(START, "model", &mut |_| Ok(())).unwrap();
+        let block = r#"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":"hello"}}"#;
+        let data = format!("data: {block}\n\n");
+        let error = stream
+            .push(data.as_bytes(), "model", &mut |_| {
+                Err(crate::invalid("closed"))
+            })
+            .err()
+            .unwrap();
+        assert!(RequestFailure::get(&error).is_none());
+        assert_eq!(error.to_string(), "closed");
+    }
 
     #[test]
     fn tool_argument_deltas_precede_settlement_and_are_opt_in() -> io::Result<()> {
@@ -449,7 +495,7 @@ mod tests {
 fn block_index(frame: &Value) -> io::Result<u64> {
     frame["index"]
         .as_u64()
-        .ok_or_else(|| invalid("invalid DeepSeek block index"))
+        .ok_or_else(|| malformed("invalid DeepSeek block index"))
 }
 
 struct Block {
@@ -489,7 +535,7 @@ impl Usage {
                 self.counts[index] = Some(
                     raw.as_u64()
                         .filter(|n| *n < (1 << 53))
-                        .ok_or_else(|| invalid("invalid DeepSeek token usage"))?,
+                        .ok_or_else(|| malformed("invalid DeepSeek token usage"))?,
                 );
             }
         }
@@ -505,7 +551,7 @@ impl Usage {
         ] = self.counts;
         let total_tokens = self.counts.iter().flatten().sum();
         if total_tokens >= (1 << 53) {
-            return Err(invalid("DeepSeek total token usage is too large"));
+            return Err(malformed("DeepSeek total token usage is too large"));
         }
         Ok(self
             .counts

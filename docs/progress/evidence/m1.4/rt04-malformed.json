@@ -1,0 +1,165 @@
+{
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 20,
+    "bytes": 939,
+    "storedSha256": "617d98836920ca804d11f02e04916bbd6db65de682e2689236ffd2aceada631a",
+    "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+  },
+  "nativeSha256": "67ac55ef7c8a0132235cbebaee5858e99a617b33441e676131a7f26ca13e9985",
+  "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+  "serverVersion": "b13171",
+  "native": {
+    "events": [
+      [16, "start", 3616, "dshr.exe"],
+      [7110, "start", 3552, "DeepSeek Harness.exe", "node-executor"],
+      [78360, "exit", 3552],
+      [78391, "exit", 3616]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 408207360,
+    "samples": 2517,
+    "created": 2,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": 78328,
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [],
+      "replies": [],
+      "calls": [],
+      "errorCodes": [
+        "MALFORMED_RESPONSE"
+      ],
+      "endings": [
+        "error"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    },
+    "releasedTasks": 1
+  },
+  "restart": {
+    "events": [
+      [0, "start", 20464, "dshr.exe"],
+      [6687, "exit", 20464]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 183042048,
+    "samples": 216,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": 6640,
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [],
+      "replies": [],
+      "calls": [],
+      "errorCodes": [
+        "MALFORMED_RESPONSE"
+      ],
+      "endings": [
+        "error"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    },
+    "releasedTasks": 0
+  }
+}

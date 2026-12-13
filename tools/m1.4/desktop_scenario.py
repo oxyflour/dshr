@@ -44,7 +44,7 @@ def run(root, scenario, engine, interact_native, *, after_input=None, classify=F
         probe = ['node', here / 'desktop-input-probe.mjs', profile]
         if scenario == 'history':
             probe.append('desktop-history-benchmark')
-        if scenario in ('menus', 'switch', 'manage', 'schedule', 'delivery', 'delivery-restart', 'delivery-missing'):
+        if scenario in ('menus', 'switch', 'manage', 'schedule', 'delivery', 'delivery-restart', 'delivery-missing', 'delivery-model'):
             probe[1] = here / f'desktop-{scenario}-probe.mjs'
             if scenario.startswith('delivery-'):
                 probe[1] = here / 'desktop-delivery-probe.mjs'
