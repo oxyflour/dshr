@@ -60,6 +60,8 @@ M0 以锁定 CLI 的 `headless` 默认 profile 为 Base 兼容参考。官方 CL
 
 ### M1 Desktop 插件验证
 
+2026-12-13 · [M1-RT-04 权限与推理等级菜单](../progress/m1.md#m1-rt-04-权限与推理等级菜单) · 锁定版 Desktop 0.2.2-rc.5 和交付版均可改为只读并重开。隔离空白配置的默认模型显示有差异。
+
 2026-12-13 · [M1-RT-04 交付版输入与进程树](../progress/m1.md#m1-rt-04-交付版输入与进程树) · 锁定版 Desktop 0.2.2-rc.5 空白和 1000 轮历史对照。交付版八次从启动、输入到退出均只创建一个进程。D-07.4 其余交互待验。
 
 2026-12-13 · [M1-RT-03 装配与恢复验收](../progress/m1-rt-03-audit.md#2026-12-13-装配与恢复验收) · 锁定版 Desktop、CLI、dsh-tools、dsh-system-prompt、dsh-plugin-manager 0.2.2-rc.5，Cordis 4.1.0。原包审批、启停、重选、故障后恢复订阅及卸载有独立证据。D-07.4 全过程原版行为和性能对照由 RT-04 验收。

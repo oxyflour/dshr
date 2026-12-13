@@ -4,22 +4,14 @@ Never send global input. Fail closed if the expected empty composer isn't visibl
 """
 import hashlib
 import json
-import socket
-import winreg
-import os
 import time
 import tempfile
 import subprocess
 from pathlib import Path
 
 from desktop_input import capture, click, window
-from desktop_job import measure, user as u, check
-
-here = Path(__file__).resolve().parent
-out = here.parents[1] / 'target'
-native = out / 'debug/dshr.exe'
-official = Path(os.environ['DSHR_DESKTOP_DSH'])
-node = dict(os.environ, ELECTRON_RUN_AS_NODE='1')
+from desktop_job import user as u, check
+from desktop_scenario import run, native, official, fixture, node, out
 
 
 def latest_reply(im):
@@ -67,46 +59,6 @@ def native_input(pid, started, scenario):
     raise TimeoutError(f'composer not verified, input sent={sent}')
 
 
-def run(root, scenario, engine):
-    home = root / engine
-    env = dict(os.environ, DSH_HOME=str(home), DSH_AGENTS_HOME=str(home / 'agents'))
-    for key in ('DSHR_DESKTOP_SCRIPT', 'DSHR_RENDER_PROBE_CONFIG', 'ELECTRON_RUN_AS_NODE', 'DSHR_FORCE_MOCK'):
-        env.pop(key, None)
-    workspace = root / 'history workspace'
-    workspace.mkdir(exist_ok=True)
-    if engine == 'native':
-        env['DSHR_DESKTOP_HOME'] = str(home)
-        result = measure([native], env, workspace, lambda pid, start: native_input(pid, start, scenario))
-        if result['created'] != 1 or len(result['events']) != 2 or result['events'][1][1] != 'exit':
-            raise RuntimeError(result)
-        return result
-
-    profile = root / 'electron'
-    profile.mkdir(exist_ok=True)
-    (profile / 'DevToolsActivePort').unlink(missing_ok=True)
-    with socket.socket() as listener:
-        listener.bind(('127.0.0.1', 0))
-        port = str(listener.getsockname()[1])
-
-    def interact(pid, started):
-        probe = ['node', here / 'desktop-input-probe.mjs', profile]
-        if scenario == 'history':
-            probe.append('desktop-history-benchmark')
-        subprocess.run(probe, timeout=90, check=True)
-        ready = round(1000 * (time.monotonic() - started))
-        time.sleep(1)
-        subprocess.run([official, fixture, '--quit', port, str(pid)], env=node, check=True, timeout=10)
-        return ready
-
-    return measure([official, f'--user-data-dir={profile}', f'--inspect=127.0.0.1:{port}',
-                    '--remote-debugging-port=0', '--disable-background-networking',
-                    '--proxy-server=http://127.0.0.1:9'], env, workspace, interact)
-
-
-fixture = here / 'desktop-startup-fixture.mjs'
-with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Classes\dsh\shell\open\command') as key:
-    if winreg.QueryValue(key, '') != f'"{official}" "%1"':
-        raise RuntimeError('unexpected protocol handler')
 report = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in (native, official)}
 report['runs'] = []
 for scenario in ('history', 'blank'):
@@ -120,7 +72,8 @@ for scenario in ('history', 'blank'):
         engines = ['native', 'original']
         for index in range(4):
             for engine in engines:
-                row = run(root, scenario, engine)
+                row = run(root, scenario, engine, lambda pid, start: native_input(pid, start, scenario))
+                row['inputMs'] = row.pop('observation')
                 print(scenario, index, engine, row['inputMs'], row['treePeakSampledBytes'], flush=True)
                 report['runs'].append(dict(row, scenario=scenario, engine=engine, launch=index))
                 (out / 'rt04-input.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf8')

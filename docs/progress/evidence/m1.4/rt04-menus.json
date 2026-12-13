@@ -1,0 +1,128 @@
+{
+  "native": {
+    "events": [
+      [15, "start", 24196, "dshr.exe"],
+      [10922, "exit", 24196]
+    ],
+    "treePeakSampledBytes": 157270016,
+    "samples": 351,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "1": [
+        0,
+        8
+      ],
+      "3": [
+        8,
+        0
+      ],
+      "6": [
+        0,
+        12
+      ],
+      "9": [
+        8,
+        0
+      ]
+    }
+  },
+  "original": {
+    "events": [
+      [16, "start", 44996, "DeepSeek Harness.exe"],
+      [391, "start", 43920, "DeepSeek Harness.exe"],
+      [407, "start", 31928, "DeepSeek Harness.exe"],
+      [438, "start", 36792, "DeepSeek Harness.exe"],
+      [844, "start", 2032, "DeepSeek Harness.exe"],
+      [4813, "start", 32788, "powershell.exe"],
+      [4844, "start", 39944, "conhost.exe"],
+      [4844, "start", 43796, "powershell.exe"],
+      [4860, "start", 11804, "conhost.exe"],
+      [4922, "start", 36620, "DeepSeek Harness.exe"],
+      [5157, "exit", 36620],
+      [5297, "exit", 32788],
+      [5313, "exit", 39944],
+      [5422, "exit", 43796],
+      [5422, "exit", 11804],
+      [5813, "start", 39296, "reg.exe"],
+      [5828, "start", 5844, "conhost.exe"],
+      [5860, "exit", 39296],
+      [5860, "exit", 5844],
+      [5860, "start", 43804, "reg.exe"],
+      [5875, "start", 36788, "conhost.exe"],
+      [5938, "exit", 43804],
+      [5938, "exit", 36788],
+      [5938, "start", 28520, "reg.exe"],
+      [5953, "start", 34948, "conhost.exe"],
+      [6047, "start", 40400, "powershell.exe"],
+      [6063, "start", 41488, "conhost.exe"],
+      [6141, "exit", 28520],
+      [6141, "exit", 34948],
+      [6141, "start", 41496, "reg.exe"],
+      [6157, "start", 37440, "conhost.exe"],
+      [6328, "exit", 40400],
+      [6328, "exit", 41488],
+      [9500, "exit", 41496],
+      [9500, "exit", 37440],
+      [9516, "start", 25020, "reg.exe"],
+      [9532, "start", 25800, "conhost.exe"],
+      [11610, "exit", 2032],
+      [11610, "exit", 25800],
+      [11688, "exit", 36792],
+      [11703, "exit", 31928],
+      [11750, "exit", 43920],
+      [11766, "exit", 44996]
+    ],
+    "treePeakSampledBytes": 1241653248,
+    "samples": 404,
+    "created": 22,
+    "activeAtDrain": 0,
+    "missingExits": [
+      25020
+    ],
+    "missingStarts": 0,
+    "observation": [
+      [
+        "仅可查看",
+        null
+      ],
+      [
+        "请选择模型",
+        null
+      ],
+      [
+        "仅可查看",
+        "menuitem"
+      ],
+      [
+        "工作区内修改",
+        "menuitem"
+      ]
+    ]
+  },
+  "preference": {
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "reasoningEffort": "low"
+  },
+  "restart": {
+    "events": [
+      [16, "start", 34200, "dshr.exe"],
+      [5782, "exit", 34200]
+    ],
+    "treePeakSampledBytes": 156606464,
+    "samples": 186,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "10": [
+        8,
+        0
+      ]
+    }
+  }
+}

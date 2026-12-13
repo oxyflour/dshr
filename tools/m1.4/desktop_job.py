@@ -109,7 +109,7 @@ def measure(args, env, workspace, interact):
             report = result.result(timeout=20)
             if _winapi.GetExitCodeProcess(process) != 0 or report['events'][0][2] != pid:
                 raise RuntimeError('unexpected exit or root process')
-            return dict(report, inputMs=ready)
+            return dict(report, observation=ready)
         finally:
             kernel.TerminateJobObject(job, 1)
             if result is not None:
