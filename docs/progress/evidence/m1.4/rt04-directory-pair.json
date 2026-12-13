@@ -1,0 +1,702 @@
+{
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 20,
+    "bytes": 940,
+    "storedSha256": "afe237c41edbddebbbde4d0c507bc7dff5ef3d5810dbfb2d0b1a4721d08d90ec",
+    "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+  },
+  "nativeSha256": "1bffd4d701364c7be72f9fa053099f7ceb234067b94531edb431326926608652",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+  "serverVersion": "b13171",
+  "prompt": "Call the function working_directory once with exactly these arguments: {\"cd\":\"notes\"}. Use <tool_call> and </tool_call> for the function call. No markdown or code blocks. After receiving the tool result, reply only OK. No other tools.",
+  "native": {
+    "events": [
+      [16, "start", 37624, "dshr.exe"],
+      [8204, "start", 27420, "DeepSeek Harness.exe", "node-executor"],
+      [98110, "start", 43300, "DeepSeek Harness.exe", "workspace-git-probe"],
+      [98329, "start", 25184, "git.exe"],
+      [98344, "start", 43492, "conhost.exe"],
+      [98375, "start", 44356, "git.exe"],
+      [98391, "exit", 44356],
+      [98407, "exit", 25184],
+      [98407, "exit", 43492],
+      [98422, "exit", 43300],
+      [106563, "exit", 27420],
+      [106594, "exit", 37624]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 575668224,
+    "samples": 3396,
+    "created": 6,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "sent": 8188,
+      "quit": 106532
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "OK."
+      ],
+      "directories": [
+        "<workspace>\\notes"
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "b1fab31a-b288-41ad-ac45-2f387d6e5bb2",
+            "role": "tool",
+            "toolCallId": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32",
+            "source": {
+              "kind": "tool",
+              "callId": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32"
+            },
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "<workspace>\\notes"
+              }
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "working-directory/change",
+        "agent/inbox/spliced",
+        "tool/result",
+        "step/end",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    }
+  },
+  "nativeRestart": {
+    "events": [
+      [0, "start", 40344, "dshr.exe"],
+      [6125, "exit", 40344]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 181977088,
+    "samples": 197,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "reopened",
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "OK."
+      ],
+      "directories": [
+        "<workspace>\\notes"
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "b1fab31a-b288-41ad-ac45-2f387d6e5bb2",
+            "role": "tool",
+            "toolCallId": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32",
+            "source": {
+              "kind": "tool",
+              "callId": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32"
+            },
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "<workspace>\\notes"
+              }
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "OgLdl5yT1L9fP5UsgBHFhkIv0MNy9N32",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "working-directory/change",
+        "agent/inbox/spliced",
+        "tool/result",
+        "step/end",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    }
+  },
+  "original": {
+    "events": [
+      [16, "start", 10284, "DeepSeek Harness.exe", "unclassified"],
+      [359, "start", 20816, "DeepSeek Harness.exe", "unclassified"],
+      [391, "start", 2616, "DeepSeek Harness.exe", "unclassified"],
+      [422, "start", 40468, "DeepSeek Harness.exe", "unclassified"],
+      [797, "start", 26828, "DeepSeek Harness.exe", "forbidden"],
+      [4625, "start", 22764, "powershell.exe"],
+      [4641, "start", 44900, "conhost.exe"],
+      [4641, "start", 9136, "powershell.exe"],
+      [4656, "start", 27468, "conhost.exe"],
+      [5031, "exit", 22764],
+      [5031, "exit", 44900],
+      [5125, "exit", 9136],
+      [5125, "exit", 27468],
+      [5344, "start", 40584, "reg.exe"],
+      [5359, "start", 39244, "conhost.exe"],
+      [5406, "exit", 40584],
+      [5406, "exit", 39244],
+      [5406, "start", 13584, "reg.exe"],
+      [5422, "start", 30140, "conhost.exe"],
+      [5469, "exit", 13584],
+      [5469, "exit", 30140],
+      [5469, "start", 41160, "reg.exe"],
+      [5484, "start", 39712, "conhost.exe"],
+      [5672, "exit", 41160],
+      [5672, "exit", 39712],
+      [5734, "start", 36012, "reg.exe"],
+      [5750, "start", 44712, "conhost.exe"],
+      [6578, "start", 27168, "DeepSeek Harness.exe", "workspace-git-probe"],
+      [6812, "start", 43872, "git.exe"],
+      [6828, "start", 29912, "conhost.exe"],
+      [6875, "start", 42320, "git.exe"],
+      [6906, "exit", 42320],
+      [6922, "exit", 43872],
+      [6922, "exit", 29912],
+      [6937, "exit", 27168],
+      [9812, "exit", 36012],
+      [9812, "exit", 44712],
+      [9828, "start", 38028, "reg.exe"],
+      [9844, "start", 44036, "conhost.exe"],
+      [12859, "exit", 38028],
+      [12859, "exit", 44036],
+      [120406, "start", 38276, "DeepSeek Harness.exe", "unclassified"],
+      [121859, "exit", 38276],
+      [169641, "exit", 26828],
+      [169703, "exit", 40468],
+      [169719, "exit", 2616],
+      [169766, "exit", 20816],
+      [169797, "exit", 10284]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1317388288,
+    "samples": 5255,
+    "created": 24,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "settled",
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 6,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "OK."
+      ],
+      "directories": [
+        "<workspace>\\notes"
+      ],
+      "retryCodes": [],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "role": "tool",
+            "source": {
+              "kind": "tool",
+              "callId": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq"
+            },
+            "toolCallId": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq",
+            "content": [
+              {
+                "type": "text",
+                "text": "<workspace>\\notes"
+              }
+            ],
+            "isError": false,
+            "id": "619c4aa4-94ff-4e10-b2cb-67b4693e1ebc"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "working-directory/change",
+        "agent/inbox/spliced",
+        "tool/result",
+        "step/end",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "user/message",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    }
+  },
+  "originalRestart": {
+    "events": [
+      [15, "start", 2032, "DeepSeek Harness.exe", "unclassified"],
+      [437, "start", 19188, "DeepSeek Harness.exe", "unclassified"],
+      [453, "start", 43944, "DeepSeek Harness.exe", "unclassified"],
+      [484, "start", 3404, "DeepSeek Harness.exe", "unclassified"],
+      [1047, "start", 44224, "DeepSeek Harness.exe", "forbidden"],
+      [5750, "start", 32344, "powershell.exe"],
+      [5781, "start", 41684, "powershell.exe"],
+      [5781, "start", 44620, "conhost.exe"],
+      [5812, "start", 27800, "conhost.exe"],
+      [6344, "exit", 32344],
+      [6359, "exit", 44620],
+      [6515, "exit", 41684],
+      [6531, "exit", 27800],
+      [6750, "start", 19604, "reg.exe"],
+      [6765, "start", 44324, "conhost.exe"],
+      [6828, "exit", 19604],
+      [6828, "exit", 44324],
+      [6828, "start", 43044, "reg.exe"],
+      [6844, "start", 43936, "conhost.exe"],
+      [6922, "exit", 43044],
+      [6922, "exit", 43936],
+      [6922, "start", 5400, "reg.exe"],
+      [6937, "start", 35664, "conhost.exe"],
+      [7187, "exit", 5400],
+      [7187, "exit", 35664],
+      [7203, "start", 44072, "reg.exe"],
+      [7219, "start", 44924, "conhost.exe"],
+      [11625, "exit", 44072],
+      [11640, "exit", 44924],
+      [11656, "start", 36140, "reg.exe"],
+      [11672, "start", 24956, "conhost.exe"],
+      [14812, "exit", 36140],
+      [14812, "exit", 24956],
+      [15094, "exit", 44224],
+      [15125, "exit", 3404],
+      [15140, "exit", 43944],
+      [15203, "exit", 19188],
+      [15234, "exit", 2032]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1268662272,
+    "samples": 512,
+    "created": 19,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "restart": true,
+      "stopped": false
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 6,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "OK."
+      ],
+      "directories": [
+        "<workspace>\\notes"
+      ],
+      "retryCodes": [],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "role": "tool",
+            "source": {
+              "kind": "tool",
+              "callId": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq"
+            },
+            "toolCallId": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq",
+            "content": [
+              {
+                "type": "text",
+                "text": "<workspace>\\notes"
+              }
+            ],
+            "isError": false,
+            "id": "619c4aa4-94ff-4e10-b2cb-67b4693e1ebc"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "gyfsAqgvGQBflB3pJf302SKkkTIWsFHq",
+          "name": "working_directory",
+          "arguments": "{\"cd\": \"notes\"}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "working-directory/change",
+        "agent/inbox/spliced",
+        "tool/result",
+        "step/end",
+        "agent/inbox/spliced",
+        "step/start",
+        "user/message",
+        "user/message",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ],
+      "writes": []
+    }
+  }
+}
