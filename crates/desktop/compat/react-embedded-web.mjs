@@ -58,5 +58,39 @@ class URL {
 Object.assign(globalThis, {
   URL, URLSearchParams, Blob, File, Buffer: Bytes,
   TextEncoder: class { encode(value = '') { return dshrBytes(String(value), false); } },
-  TextDecoder: class { decode(bytes = new Uint8Array()) { return dshrString(new Uint8Array(bytes), false); } },
+  TextDecoder: class {
+    #pending;
+    #atStart = true;
+    constructor(label = 'utf-8', { fatal = false, ignoreBOM = false } = {}) {
+      if (!['utf-8', 'utf8', 'unicode-1-1-utf-8', 'unicode11utf8', 'unicode20utf8', 'x-unicode20utf8']
+        .includes(String(label).trim().toLowerCase())) throw new RangeError('Unsupported text encoding');
+      this.encoding = 'utf-8';
+      this.fatal = Boolean(fatal);
+      this.ignoreBOM = Boolean(ignoreBOM);
+    }
+    decode(input = new Uint8Array(), { stream = false } = {}) {
+      let bytes;
+      if (ArrayBuffer.isView(input)) bytes = new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+      else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+      else throw new TypeError('Expected a buffer or view');
+      if (this.#pending) {
+        const joined = new Uint8Array(this.#pending.length + bytes.length);
+        joined.set(this.#pending);
+        joined.set(bytes, this.#pending.length);
+        bytes = joined;
+        this.#pending = undefined;
+      }
+      const end = stream || this.fatal ? dshrUtf8End(bytes, Boolean(stream), this.fatal) : bytes.length;
+      if (end < 0) {
+        this.#atStart = true;
+        throw new TypeError('Invalid UTF-8');
+      }
+      // Copy at most three bytes so a split code point cannot retain a large file.
+      if (end < bytes.length) this.#pending = bytes.slice(end);
+      let text = dshrString(bytes.subarray(0, end), false);
+      if (this.#atStart && !this.ignoreBOM && text.startsWith('\uFEFF')) text = text.slice(1);
+      this.#atStart = !stream || (this.#atStart && end === 0);
+      return text;
+    }
+  },
 });

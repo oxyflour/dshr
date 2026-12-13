@@ -8,9 +8,8 @@ const packages = new Map([
   ['web-search-deepseek', 'dsh-web-search-deepseek'], ['web-deepseek-api', 'dsh-web-deepseek-api'],
 ]);
 
-export function createWebHandlers(context, load, measure) {
+export function createWebHandlers(context, load, measure, withFetchAudit) {
   const activeCall = new AsyncLocalStorage();
-  const originalFetch = globalThis.fetch;
   let schemas;
   let route;
   let searchAudit;
@@ -28,7 +27,6 @@ export function createWebHandlers(context, load, measure) {
       await current.requestHost('web/audit', { id: current.id, callId: current.callId, audit });
       init.signal?.throwIfAborted();
     }
-    return originalFetch(resource, init);
   }
 
   async function open(settings) {
@@ -64,7 +62,6 @@ export function createWebHandlers(context, load, measure) {
     const names = new Set(schemas.map(schema => 'tool:' + schema.name));
     const definitions = new Map(visible.map(definition => [definition.name, definition]));
     const { sections } = await context.systemPrompt.assemble({ toolSet: { view: () => definitions } });
-    globalThis.fetch = auditedFetch;
     const benchmark = measure ? {
       environmentMs: beforeImport - started, dependencyImportMs: imported - beforeImport,
       dependencyMountMs: mounted - imported, toolImportMs: toolImported - mounted,
@@ -116,7 +113,7 @@ export function createWebHandlers(context, load, measure) {
     })();
     try {
       const benchmark = measure ? {} : undefined;
-      const result = await activeCall.run({ id, callId, name, agent, audits, requestHost }, async () => {
+      const result = await activeCall.run({ id, callId, name, agent, audits, requestHost }, () => withFetchAudit(auditedFetch, async () => {
         const started = measure ? performance.now() : undefined;
         const toolSet = await context.tools.resolve({ agent, modelSelection: { provider: route }, signal: cancel.signal });
         const resolved = measure ? performance.now() : undefined;
@@ -132,7 +129,7 @@ export function createWebHandlers(context, load, measure) {
         } finally {
           toolSet.dispose();
         }
-      });
+      }));
       const [settled] = result.results;
       if (result.results.length !== 1 || settled.callId !== callId || result.additionalContexts.length || result.concluded) {
         throw Error('original web plugin did not settle the admitted tool call');
@@ -163,7 +160,6 @@ export function createWebHandlers(context, load, measure) {
   }
 
   async function dispose() {
-    if (globalThis.fetch === auditedFetch) globalThis.fetch = originalFetch;
     await context.fiber.dispose();
   }
 

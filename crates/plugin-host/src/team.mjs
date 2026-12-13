@@ -6,7 +6,7 @@ const PLAN_REVIEW_TOOL = 'exit_plan_mode';
 const ASK_TOOL = 'ask_user_question';
 const PRESENT_TOOL = 'present';
 
-export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute, createWorkflowActivation, files) {
+export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute, createWorkflowActivation, files, withFetchAudit) {
   let grants;
   let emitAgentEvent;
   let activeControl;
@@ -146,15 +146,14 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
       if (!scope || scope.agent !== exec.agent || exec.rootCallId !== scope.args.callId) {
         throw Error('web dispatch is outside the active program');
       }
-      return search.run({ name: exec.name, scope, audits: [] }, () => ctx.agents.withInitiator(scope.agent, next));
+      return search.run({ name: exec.name, scope, audits: [] }, () => withFetchAudit(auditFetch, () => ctx.agents.withInitiator(scope.agent, next)));
     });
     ctx.on('session/event', (session, event) => {
       if (event.type !== WEB_SEARCH_AUDIT) return;
       const call = search.getStore();
       if (call?.scope.agent.session === session) call.audits.push(event.data);
     });
-    const originalFetch = globalThis.fetch;
-    async function guardedFetch(resource, init) {
+    async function auditFetch(resource, init) {
       const call = search.getStore();
       if (call && needsWebAudit(call, init, settings.searchAudit)) {
         const at = call.audits.findIndex(audit => audit.endpoint === resource && JSON.stringify(audit.body) === init?.body);
@@ -163,12 +162,7 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
         if (!await ctx.sessions.flush(call.scope.agent.session)) throw Error('could not commit the nested web search request');
         init.signal?.throwIfAborted();
       }
-      return originalFetch(resource, init);
     }
-    ctx.effect(() => {
-      globalThis.fetch = guardedFetch;
-      return () => { if (globalThis.fetch === guardedFetch) globalThis.fetch = originalFetch; };
-    }, 'Desktop program web search audit');
   }
 
   async function programPresentPlugin() {

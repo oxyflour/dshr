@@ -59,6 +59,8 @@ M0 以锁定 CLI 的 `headless` 默认 profile 为 Base 兼容参考。官方 CL
 
 ### M1 Desktop 插件验证
 
+2026-12-13 · [M1-RT-03 共用回合执行器与 QuickJS 兼容性](../progress/m1.md#m1-rt-03-共用回合执行器与-quickjs-兼容性) · 0.2.2-rc.5 标准无工具回合与三回合 MCP 各观察到一个 Node 插件执行器。QuickJS 的 UTF-8 跨块解码与 Node 对照通过。七类内置 Client、文档及 Office 回归通过。
+
 2026-12-13 · [M1-RT-03 产品移除旧宿主](../progress/m1.md#m1-rt-03-产品移除旧宿主) · 锁定版 0.2.2-rc.5 工作区与手动终端走 GPUI 和 Core，跨会话隔离及关闭通过。产品三次冷启动均无子进程。完整界面对齐仍待验证。
 
 2026-12-13 · [M1-RT-03 文件预览退出旧侧栏](../progress/m1.md#m1-rt-03-文件预览退出旧侧栏) · 锁定版 Word 和 PowerPoint 转换、XLSX 双表切换和公式验证通过，复杂格式未验收。

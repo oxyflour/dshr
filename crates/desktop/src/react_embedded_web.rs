@@ -67,6 +67,25 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
         })?,
     )?;
     globals.set(
+        "dshrUtf8End",
+        Function::new(ctx.clone(), |data: TypedArray<'js, u8>, stream: bool, fatal: bool| {
+            // SAFETY: data is rooted and no JS runs while its bytes are borrowed.
+            let bytes = unsafe { data.as_bytes() }
+                .ok_or_else(|| Error::new_into_js("buffer", "bytes"))?;
+            let mut offset = 0;
+            while let Err(error) = std::str::from_utf8(&bytes[offset..]) {
+                offset += error.valid_up_to();
+                match error.error_len() {
+                    None if stream => return Ok::<_, Error>(offset as f64),
+                    _ if fatal => return Ok::<_, Error>(-1.0),
+                    Some(len) => offset += len,
+                    None => return Ok(bytes.len() as f64),
+                }
+            }
+            Ok(bytes.len() as f64)
+        })?,
+    )?;
+    globals.set(
         "dshrString",
         Function::new(ctx.clone(), |data: TypedArray<'js, u8>, encode: bool| {
             // SAFETY: the array is rooted for the duration of this synchronous callback.
@@ -103,4 +122,18 @@ pub(super) fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
         Ok::<_, Error>(fields.to_string())
     })?)?;
     Ok(())
+}
+
+#[test]
+fn embedded_utf8_matches_reference_across_chunk_boundaries() {
+    let runtime = rquickjs::Runtime::new().unwrap();
+    let context = rquickjs::Context::full(&runtime).unwrap();
+    context.with(|ctx| {
+        install(&ctx).unwrap();
+        ctx.eval::<(), _>(include_str!("../compat/react-embedded-web.mjs")).unwrap();
+        let actual = ctx.eval::<Vec<String>, _>(include_str!("../compat/utf8-cases.js")).unwrap();
+        let mut expected = vec!["中🙂文"; 14];
+        expected.extend(["�", "中🙂文", "\u{feff}中🙂文", "TypeError", "中🙂文"]);
+        assert_eq!(actual, expected);
+    });
 }

@@ -20,6 +20,10 @@ const VERSION: u64 = 1;
 pub(crate) const MESSAGE_LIMIT: usize = 8 * 1024 * 1024;
 pub(crate) const PAYLOAD_CHUNK: usize = 512 * 1024;
 const NODE_SOURCE: &str = concat!(
+    include_str!("fetch-audit.mjs"),
+    "\n",
+    include_str!("session-routes.mjs"),
+    "\n",
     include_str!("scoped-tools.mjs"),
     "\n",
     include_str!("call-frame.mjs"),

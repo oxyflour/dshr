@@ -385,6 +385,7 @@ test('D-07 scoped backend tools share the Cordis transport and CLI implementatio
   assert.doesNotMatch(await read('scoped-tools.mjs'),
     /sessions\.(prepare|enter)|resolveAgent|dsh-desktop-host|serveExecutor|node:child_process/);
   for (const name of ['office.rs', 'workspace_changes.rs', 'workspace_dependency_tool.rs',
+    '../../agent-core/src/cli.rs', '../../agent-core/src/team_board.rs',
     '../../agent-core/src/skills_cli.rs', '../../agent-core/src/shell_cli.rs']) {
     const code = await read(name);
     assert.match(code, /ToolWorker::for_desktop_scope\(/);
@@ -621,4 +622,35 @@ test('D-07 settings schema inspection cannot start services or write a live prof
   const core = await read('../../agent-core/src/desktop_profile/settings.rs');
   assert.match(core, /section\["revision"\]\.as_u64\(\) != Some\(revision\)/);
   assert.match(core, /self\.inputs\.check\(\)\?;[^]*publish_settings\(/);
+});
+
+test('embedded UTF-8 cases match the Node reference', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const source = await readFile(new URL('./utf8-cases.js', import.meta.url), 'utf8');
+  const values = runInNewContext(source, { TextEncoder, TextDecoder });
+  assert.deepEqual([...values], [...Array(14).fill('中🙂文'), '�', '中🙂文', '\uFEFF中🙂文', 'TypeError', '中🙂文']);
+});
+
+test('concurrent and nested tool owners audit only their own requests', async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const sent = [];
+  globalThis.fetch = async url => sent.push(url);
+  const { withFetchAudit } = await import('../../plugin-host/src/fetch-audit.mjs');
+  const checked = [];
+  const audit = owner => async url => {
+    checked.push([owner, url]);
+    if (url === 'blocked') throw Error('denied');
+  };
+  await Promise.all(['A', 'B'].map(owner => withFetchAudit(audit(owner), async () => {
+    await Promise.resolve();
+    await fetch(owner);
+    await withFetchAudit(audit('inner'), () => fetch('inner'));
+    await fetch(owner);
+  })));
+  await assert.rejects(withFetchAudit(audit('A'), () => fetch('blocked')), /denied/);
+  await fetch('unscoped');
+  assert.deepEqual(checked.slice(0, 6), sent.slice(0, 6).map(url => [url, url]));
+  assert.deepEqual(sent.sort(), ['A', 'A', 'B', 'B', 'inner', 'inner', 'unscoped']);
+  assert.deepEqual(checked.slice(6), [['A', 'blocked']]);
 });

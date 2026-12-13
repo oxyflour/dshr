@@ -830,45 +830,63 @@ fn installed_session_close_releases_host_before_next_turn() -> io::Result<()> {
     verify_sidebar_release(true)
 }
 
-fn verify_sidebar_release(session: bool) -> io::Result<()> {
-    fn exercise(home: std::path::PathBuf, workspace: std::path::PathBuf,
-        children: crate::child_turns::ChildTurns, id: &str) -> io::Result<()> {
-        let cancel = Cancellation::with_timeout(std::time::Duration::from_secs(25))?;
-        let data = home.join("sessions");
-        let store = InteractiveSessions::open(&data)?;
-        store.set_agent_preset(&workspace, id, "standard", false)?;
-        let script = home.join("fixture-turn.json");
-        fs::write(&script, serde_json::to_vec(&json!([
-            {"calls":[{"name":"mcp__fixture__add","arguments":{"a":19,"b":23}}]},
-            {"text":["Done."]}
-        ]))?)?;
-        let mut lease = None;
-        let outcome = dshr_agent_core::run_interactive_turn_with_preset(
-            InteractiveTurn {
-                data_dir: data, dsh_home: home.clone(), workspace: workspace.clone(),
-                session_id: id.into(), prompt: "Use the configured addition tool.".into(),
-                model: None, default_model: None, default_permission: None,
-                input: Some(dshr_agent_core::InteractiveInput::default()), submitted_prompt: None,
-                managed_provider_home: None, desktop_image_runtime: None,
-                scripted_model: Some(script), allowed_tools: Default::default(),
-            },
-            |recorded, locked| {
-                let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, locked, &cancel)?;
-                lease = Some(catalog.lease);
-                let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
-                preset.mcp = crate::mcp::turn(&home, catalog.services, None, None, recorded,
-                    &workspace, id, &cancel)?;
-                assert!(preset.mcp.is_some());
-                Ok(preset)
-            },
-            &cancel, &mut |_| Ok(()), None,
-        )?;
-        assert_eq!(outcome, TurnOutcome::Completed);
-        let log = store.committed_log(&workspace, id)?;
+fn exercise_preset_turn(home: std::path::PathBuf, workspace: std::path::PathBuf,
+    children: crate::child_turns::ChildTurns, id: &str, with_mcp: bool) -> io::Result<()> {
+    let cancel = Cancellation::with_timeout(std::time::Duration::from_secs(25))?;
+    let data = home.join("sessions");
+    let store = InteractiveSessions::open(&data)?;
+    store.set_agent_preset(&workspace, id, "standard", false)?;
+    let script = home.join("fixture-turn.json");
+    let mut replies = vec![];
+    if with_mcp {
+        replies.push(json!({"calls":[{"name":"mcp__fixture__add","arguments":{"a":19,"b":23}}]}));
+    }
+    replies.push(json!({"text":["Done."]}));
+    fs::write(&script, serde_json::to_vec(&replies)?)?;
+    let mut lease = None;
+    let outcome = dshr_agent_core::run_interactive_turn_with_preset(
+        InteractiveTurn {
+            data_dir: data, dsh_home: home.clone(), workspace: workspace.clone(),
+            session_id: id.into(), prompt: if with_mcp { "Use the configured addition tool." } else { "Hello" }.into(),
+            model: None, default_model: None, default_permission: None,
+            input: Some(dshr_agent_core::InteractiveInput::default()), submitted_prompt: None,
+            managed_provider_home: None, desktop_image_runtime: None,
+            scripted_model: Some(script), allowed_tools: Default::default(),
+        },
+        |recorded, locked| {
+            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, locked, &cancel)?;
+            lease = Some(catalog.lease);
+            let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
+            preset.mcp = crate::mcp::turn(&home, catalog.services, None, None, recorded,
+                &workspace, id, &cancel)?;
+            if with_mcp { assert!(preset.mcp.is_some()); }
+            Ok(preset)
+        },
+        &cancel, &mut |_| Ok(()), None,
+    )?;
+    assert_eq!(outcome, TurnOutcome::Completed);
+    let log = store.committed_log(&workspace, id)?;
+    if with_mcp {
         assert!(log.events().iter().any(|event| event["type"] == "tool/result"
             && event["data"]["message"]["content"].to_string().contains("Fixture sum: 42")));
-        Ok(())
+    } else {
+        assert!(!log.events().iter().any(|event| event["type"] == "tool/result"));
+        assert!(log.events().iter().any(|event| event.to_string().contains("Done.")));
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the locked Desktop preset"]
+fn installed_standard_turn_without_tools_or_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let workspace = root.path().join("workspace");
+    fs::create_dir(&workspace)?;
+    exercise_preset_turn(root.path().join("desktop"), workspace,
+        crate::child_turns::ChildTurns::default(), "plain-turn", false)
+}
+
+fn verify_sidebar_release(session: bool) -> io::Result<()> {
     use super::PluginsPage;
     let root = tempfile::tempdir()?;
     let home = root.path().join("desktop");
@@ -933,7 +951,7 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                     let (profile_home, directory) = (home.clone(), workspace.clone());
                     let children = cx.update(|app| desktop.read(app).child_turns.clone()).unwrap();
                     cx.background_executor().spawn(async move {
-                        exercise(profile_home, directory, children, &format!("while-open-{cycle}"))
+                        exercise_preset_turn(profile_home, directory, children, &format!("while-open-{cycle}"), true)
                     }).await?;
                     let trace = fs::read_to_string(&launches)?;
                     let phases: Vec<_> = trace.lines().skip(before)
@@ -972,7 +990,7 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
                 }).unwrap();
                 cx.background_executor().spawn(async move {
                     let cancel = Cancellation::with_timeout(std::time::Duration::from_secs(25))?;
-                    exercise(home, workspace, children, "after-close")?;
+                    exercise_preset_turn(home, workspace, children, "after-close", true)?;
                     for receiver in &closing {
                         while !receiver.is_closed() {
                             cancel.check()?;

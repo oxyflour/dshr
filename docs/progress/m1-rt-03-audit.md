@@ -379,3 +379,13 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 - `installed_session_close_releases_host_before_next_turn` 沿用原测试名，验证真实预设和自定义 MCP profile 的三回合。测试 43644，累计 4 次 Node 执行器、6 次 stdio 测试 MCP、3 次 subprocess-local runner、6 次 git、10 次控制台，全部退出。以上无旧宿主或监督进程。
 
 剩余两组验证。RT-03 继续对照全局检索、终端富文本与滚动历史、输入法、会话插件交互、外部网页和动态卸载恢复，检查多执行器重叠。RT-04 补全多窗口、异常恢复及同负载性能。未将旧宿主对照或缺失功能计入通过。
+
+### 2026-12-13 共用回合执行器与 QuickJS 兼容性
+
+[M1-RT-03 回归](m1.md#m1-rt-03-共用回合执行器与-quickjs-兼容性)。Windows Job 逐次观察，脚本模型用于控制回合内容。测试程序和产品分开记录。
+
+- `cargo build --locked -p dshr-desktop --bin dshr`，`python tools/m1.4/verify-desktop-process.py`。产品 SHA256 `20EB560AEB6E85FE0365998961D069AB185ADC7E08A305CBCA9D87E35E5E47B9`。仅 dshr.exe 35036，窗口响应 875 ms，峰值工作集 151769088 B，退出 0。单次数据不代表性能趋势。
+- 标准无工具回合测试 11288、conhost 37964、原包执行器 35492。读取预设与工具准备共用执行器。测试完成全部退出。
+- 会话页和 MCP 三回合测试 34984，原包执行器 30584，较上批同用例累计 4 次降至 1 次。另有 6 次 stdio 测试服务、3 次 dsh-subprocess-local runner.js、6 次 git、10 次控制台。全部退出。以上样本中旧 Host、监督程序及独立 React Worker 均为零。
+- Rust 根管理 profile 服务选择与租约。JS callFrame 仍执行局部依赖查找、Fiber、事件和释放。CLI 的 execute_profile_admin 路径仍为经 Rust 批准的 plugin_manager 调用手工提供工具和策略上下文。该路径与桌面服务装配分开，后续替换需验证批准、拒绝、撤销、profile 变更和越权调用。凭据及依赖进程环境的执行器未强行合并。
+- 修复前嵌入层会丢弃 DataView 内容并将跨块字节解成替换字符。修复后包含 BOM、中文与表情的 13 字节样本在全部 14 个切分位置与 Node 一致，另验截断、重用与错误。TextDecoder 限 UTF-8 及其别名，其他编码抛 RangeError。Intl、DOM、定时器和 Node API 仅覆盖内置组件所需子集。新版本客户端仍需逐项对照，第三方后端包不迁入 QuickJS。

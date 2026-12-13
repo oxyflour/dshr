@@ -5,9 +5,73 @@ import { isDeepStrictEqual as sameSchema } from 'node:util';
 // independent mutable handlers and paged results, without a session registry.
 const loadAdapter = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 function createScopedTools(loadDsh, release, createScope) {
+  const { onSnapshot, installSessionRoute } = sessionRoutes(loadDsh);
+  let sequence = 0, team, web;
   let fileTools, skillTools, office, workspaceChanges, shell;
   async function handle(operation, args, callHost) {
     switch (operation) {
+      case 'team/open': {
+        if (team) throw Error('Team tools are already active');
+        const started = args.benchmark ? performance.now() : undefined;
+        const { createTeamHandlers } = await loadAdapter(args.adapter);
+        const workflow = args.workflow ? (await loadAdapter(args.workflow)).createWorkflowActivation : undefined;
+        const files = args.files ? (await loadAdapter(args.files)).createFileToolHandlers(createScope(), loadDsh) : undefined;
+        const handlers = createTeamHandlers(createScope(), loadDsh, onSnapshot, installSessionRoute, workflow, files, withFetchAudit);
+        try {
+          const ready = args.benchmark ? performance.now() : undefined;
+          const benchmark = await handlers.open(args.settings, args.benchmark);
+          team = { handlers, generation: ++sequence };
+          return { generation: sequence, ...(benchmark && { benchmark: {
+            adaptersMs: ready - started, ...benchmark, totalMs: performance.now() - started,
+          } }) };
+        } catch (error) {
+          await handlers.dispose();
+          throw error;
+        }
+      }
+      case 'team/describe':
+      case 'team/execute': {
+        if (!team || team.generation !== args.generation) throw Error('stale Team tool generation');
+        return operation === 'team/describe' ? team.handlers.describe(args, callHost) : team.handlers.execute(args, callHost);
+      }
+      case 'team/close': {
+        if (!team || team.generation !== args.generation) throw Error('stale Team tool generation');
+        const { handlers } = team;
+        team = undefined;
+        await handlers.dispose();
+        return null;
+      }
+      case 'web/open': {
+        if (web) throw Error('web tools are already active');
+        const { createWebHandlers } = await loadAdapter(args.adapter);
+        const handlers = createWebHandlers(createScope(), loadDsh, args.measure, withFetchAudit);
+        try {
+          const response = await handlers.open(args.settings);
+          web = handlers;
+          return response;
+        } catch (error) {
+          await handlers.dispose();
+          throw error;
+        }
+      }
+      case 'web/execute':
+        if (!web) throw Error('web tools are inactive');
+        return web.execute(args, callHost);
+      case 'web/page':
+        if (!web) throw Error('web tools are inactive');
+        return web.page();
+      case 'web/close': {
+        if (!web) throw Error('web tools are inactive');
+        const reply = await web.close();
+        web = undefined;
+        return reply;
+      }
+      case 'web/render-html': {
+        const { formatFetchOutput, fetchMetaFromValue, DEFAULT_FETCH_MAX_OUTPUT_CHARS } = await loadDsh('dsh-tool-web');
+        const value = { ...args, body: { kind: 'html', content: args.body } };
+        const text = formatFetchOutput(value, DEFAULT_FETCH_MAX_OUTPUT_CHARS);
+        return { content: [{ type: 'text', text }], meta: fetchMetaFromValue(value, DEFAULT_FETCH_MAX_OUTPUT_CHARS) };
+      }
       case 'workspace-changes/start': {
         if (workspaceChanges) throw Error('Workspace recording is already active');
         const { openWorkspaceChanges } = await loadAdapter(args.adapter);
@@ -146,7 +210,7 @@ function createScopedTools(loadDsh, release, createScope) {
     }
   }
   async function dispose() {
-    const settled = await Promise.allSettled([shell, workspaceChanges, skillTools, office, fileTools]
+    const settled = await Promise.allSettled([team?.handlers, web, shell, workspaceChanges, skillTools, office, fileTools]
       .map(async handler => handler?.dispose()));
     const failure = settled.find(result => result.status === 'rejected');
     if (failure) throw failure.reason;

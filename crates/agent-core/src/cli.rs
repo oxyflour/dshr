@@ -1841,11 +1841,24 @@ fn run_for_client(
                 .as_ref()
                 .map(|settings| &settings.executable)
         });
-    let worker = if let Some(executable) = desktop_runtime.filter(|_| runtime.is_some()) {
-        Some(Arc::new(ToolWorker::for_desktop(
+    // Nested program callbacks may use files while Team awaits their replies.
+    // Keep independent request queues on the same Core-owned transport.
+    let desktop_worker = |executable: &std::path::Path| -> io::Result<_> {
+        let home = required(options.dsh_home.as_deref(), "desktop home")?;
+        ToolWorker::for_desktop_scope(
+            crate::plugin_runtime(),
             executable,
+            &home.join("official-desktop"),
             Duration::from_secs(8),
-        )?))
+        )
+        .map(Arc::new)
+    };
+    let team_worker = desktop_runtime
+        .filter(|_| team_settings.is_some())
+        .map(|path| desktop_worker(path))
+        .transpose()?;
+    let worker = if let Some(executable) = desktop_runtime.filter(|_| runtime.is_some()) {
+        Some(desktop_worker(executable)?)
     } else {
         runtime
             .as_ref()
@@ -2067,7 +2080,7 @@ fn run_for_client(
             shell: shell.as_ref(),
             mcp: mcp.as_ref(),
             web: web.as_ref(),
-            team: team_settings.map(|settings| (runtime(), worker.as_deref(), settings)),
+            team: team_settings.map(|settings| (runtime(), team_worker.as_deref().or(worker.as_deref()), settings)),
             spill_store: spill.as_ref(),
             spill: spill.as_ref().zip(spill_budget),
             writable_roots: &writable_roots,
@@ -2085,6 +2098,9 @@ fn run_for_client(
     let mcp_shutdown = mcp.as_ref().map_or(Ok(()), McpBridge::close);
     let web_shutdown = web.as_ref().map_or(Ok(()), WebBridge::close);
     if let Some(worker) = &worker {
+        runtime().block_on(worker.shutdown());
+    }
+    if let Some(worker) = &team_worker {
         runtime().block_on(worker.shutdown());
     }
     if let Some(worker) = &skill_worker {
@@ -3398,6 +3414,7 @@ fn run_with_tools(
         .map(|team| {
             crate::team_board::TeamBoard::new(
                 team,
+                &required(options.dsh_home.as_deref(), "desktop home")?.join("official-desktop"),
                 required(options.root.as_deref(), "resolved data directory")?,
                 session,
             )
