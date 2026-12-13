@@ -1,0 +1,2664 @@
+{
+  "serverVersion": "2.4.3",
+  "serverEntrySha256": "1eda92f7731e5a92b70d349b02c92824db827251d10f4bb16a25488682575bd6",
+  "nodeVersion": "v24.14.0",
+  "nativeSha256": "1bffd4d701364c7be72f9fa053099f7ceb234067b94531edb431326926608652",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "legacy": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 19,
+      "bytes": 906,
+      "storedSha256": "5effd60b3068a3523c5369d8e1c362834edf28ad41e6b166502de75df67b2801",
+      "eventSha256": "509833e74336dadc6d95d93d7b337d6fc21bdab934dfe8e25bfea1ef87bdfcc6"
+    },
+    "delay": 10,
+    "legacy": true,
+    "minimal": false,
+    "native": {
+      "events": [
+        [16, "start", 38500, "dshr.exe"],
+        [969, "start", 44524, "DeepSeek Harness.exe", "node-executor"],
+        [10344, "start", 13408, "node.exe", "mcp-stdio"],
+        [10359, "start", 42712, "conhost.exe"],
+        [10813, "exit", 13408],
+        [10828, "exit", 42712],
+        [10828, "start", 35760, "node.exe", "mcp-stdio"],
+        [10844, "start", 39504, "conhost.exe"],
+        [11406, "exit", 35760],
+        [11406, "exit", 39504],
+        [15078, "exit", 44524],
+        [15109, "exit", 38500]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 504864768,
+      "samples": 490,
+      "created": 6,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 15063
+      },
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 19,
+            "id": "15fbd160-9c4d-4c13-ad93-5ed36b91c777",
+            "hasPrompt": true,
+            "textHash": "2e555ac68329522bd903390bb2bd29bf7f52f9a23f046d09635e7cbf7020b70d"
+          },
+          {
+            "type": "user/message",
+            "seq": 24,
+            "id": "15fbd160-9c4d-4c13-ad93-5ed36b91c777",
+            "hasPrompt": true,
+            "textHash": "2e555ac68329522bd903390bb2bd29bf7f52f9a23f046d09635e7cbf7020b70d"
+          }
+        ]
+      }
+    },
+    "nativeRestart": {
+      "events": [
+        [0, "start", 7688, "dshr.exe"],
+        [6047, "exit", 7688]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 181428224,
+      "samples": 195,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 6000
+      },
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 19,
+            "id": "15fbd160-9c4d-4c13-ad93-5ed36b91c777",
+            "hasPrompt": true,
+            "textHash": "2e555ac68329522bd903390bb2bd29bf7f52f9a23f046d09635e7cbf7020b70d"
+          },
+          {
+            "type": "user/message",
+            "seq": 24,
+            "id": "15fbd160-9c4d-4c13-ad93-5ed36b91c777",
+            "hasPrompt": true,
+            "textHash": "2e555ac68329522bd903390bb2bd29bf7f52f9a23f046d09635e7cbf7020b70d"
+          }
+        ]
+      }
+    },
+    "original": {
+      "events": [
+        [15, "start", 40372, "DeepSeek Harness.exe", "unclassified"],
+        [359, "start", 36048, "DeepSeek Harness.exe", "unclassified"],
+        [375, "start", 21752, "DeepSeek Harness.exe", "unclassified"],
+        [406, "start", 8092, "DeepSeek Harness.exe", "unclassified"],
+        [781, "start", 28564, "DeepSeek Harness.exe", "forbidden"],
+        [3890, "start", 24500, "node.exe", "mcp-stdio"],
+        [3890, "start", 39604, "conhost.exe"],
+        [4547, "exit", 24500],
+        [4547, "exit", 39604],
+        [4547, "start", 15936, "node.exe", "mcp-stdio"],
+        [4562, "start", 2616, "conhost.exe"],
+        [4578, "start", 34876, "powershell.exe"],
+        [4593, "start", 34200, "powershell.exe"],
+        [4609, "start", 2556, "conhost.exe"],
+        [4625, "start", 44568, "conhost.exe"],
+        [4687, "start", 44692, "DeepSeek Harness.exe", "unclassified"],
+        [4890, "exit", 44692],
+        [5062, "exit", 34876],
+        [5078, "exit", 2556],
+        [5203, "exit", 34200],
+        [5203, "exit", 44568],
+        [5515, "start", 27244, "reg.exe"],
+        [5531, "start", 43968, "conhost.exe"],
+        [5562, "exit", 27244],
+        [5562, "exit", 43968],
+        [5578, "start", 40364, "reg.exe"],
+        [5578, "start", 27204, "conhost.exe"],
+        [5640, "exit", 40364],
+        [5640, "exit", 27204],
+        [5640, "start", 22800, "reg.exe"],
+        [5656, "start", 42408, "conhost.exe"],
+        [5828, "exit", 22800],
+        [5828, "exit", 42408],
+        [5843, "start", 16180, "reg.exe"],
+        [5859, "start", 32812, "conhost.exe"],
+        [9203, "exit", 16180],
+        [9203, "exit", 32812],
+        [9218, "start", 37412, "reg.exe"],
+        [9234, "start", 19424, "conhost.exe"],
+        [10093, "start", 39008, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [10312, "start", 43392, "git.exe"],
+        [10312, "start", 28720, "conhost.exe"],
+        [10359, "start", 27772, "git.exe"],
+        [10390, "exit", 27772],
+        [10390, "exit", 43392],
+        [10390, "exit", 28720],
+        [10422, "exit", 39008],
+        [11515, "exit", 37412],
+        [11515, "exit", 19424],
+        [18718, "exit", 15936],
+        [18718, "exit", 2616],
+        [18843, "exit", 28564],
+        [18922, "exit", 8092],
+        [18937, "exit", 21752],
+        [18984, "exit", 36048],
+        [19000, "exit", 40372]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1411567616,
+      "samples": 645,
+      "created": 28,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "ended",
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 23,
+            "id": "d6b37d37-a60f-4a50-b0b2-d98007323338",
+            "hasPrompt": true,
+            "textHash": "e270427749f085eea61a16c300c5eeeaec54725f5187324f2f1d2877e846389e"
+          },
+          {
+            "type": "user/message",
+            "seq": 28,
+            "id": "d6b37d37-a60f-4a50-b0b2-d98007323338",
+            "hasPrompt": true,
+            "textHash": "e270427749f085eea61a16c300c5eeeaec54725f5187324f2f1d2877e846389e"
+          }
+        ]
+      }
+    },
+    "originalRestart": {
+      "events": [
+        [16, "start", 42072, "DeepSeek Harness.exe", "unclassified"],
+        [344, "start", 34712, "DeepSeek Harness.exe", "unclassified"],
+        [360, "start", 42740, "DeepSeek Harness.exe", "unclassified"],
+        [391, "start", 27224, "DeepSeek Harness.exe", "unclassified"],
+        [735, "start", 30812, "DeepSeek Harness.exe", "forbidden"],
+        [3735, "start", 44612, "node.exe", "mcp-stdio"],
+        [3750, "start", 22888, "conhost.exe"],
+        [4313, "exit", 44612],
+        [4313, "exit", 22888],
+        [4313, "start", 43744, "node.exe", "mcp-stdio"],
+        [4328, "start", 43896, "conhost.exe"],
+        [4344, "start", 41368, "powershell.exe"],
+        [4360, "start", 43300, "conhost.exe"],
+        [4360, "start", 38500, "powershell.exe"],
+        [4391, "start", 36012, "conhost.exe"],
+        [4453, "start", 44432, "DeepSeek Harness.exe", "unclassified"],
+        [4672, "exit", 44432],
+        [4860, "exit", 41368],
+        [4860, "exit", 43300],
+        [4953, "exit", 38500],
+        [4953, "exit", 36012],
+        [5313, "start", 15972, "reg.exe"],
+        [5328, "start", 9560, "conhost.exe"],
+        [5360, "exit", 15972],
+        [5360, "exit", 9560],
+        [5375, "start", 24240, "reg.exe"],
+        [5375, "start", 43836, "conhost.exe"],
+        [5438, "exit", 24240],
+        [5438, "exit", 43836],
+        [5453, "start", 41720, "reg.exe"],
+        [5469, "start", 38348, "conhost.exe"],
+        [5641, "exit", 41720],
+        [5641, "exit", 38348],
+        [5656, "start", 5844, "reg.exe"],
+        [5672, "start", 39684, "conhost.exe"],
+        [9000, "exit", 5844],
+        [9000, "exit", 39684],
+        [9000, "start", 43492, "reg.exe"],
+        [9016, "start", 40924, "conhost.exe"],
+        [11266, "exit", 43492],
+        [11281, "exit", 40924],
+        [13406, "exit", 43744],
+        [13406, "exit", 43896],
+        [13531, "exit", 30812],
+        [13625, "exit", 27224],
+        [13641, "exit", 42740],
+        [13688, "exit", 34712],
+        [13703, "exit", 42072]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1307983872,
+      "samples": 471,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end",
+          "session/end-seed"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 23,
+            "id": "d6b37d37-a60f-4a50-b0b2-d98007323338",
+            "hasPrompt": true,
+            "textHash": "e270427749f085eea61a16c300c5eeeaec54725f5187324f2f1d2877e846389e"
+          },
+          {
+            "type": "user/message",
+            "seq": 28,
+            "id": "d6b37d37-a60f-4a50-b0b2-d98007323338",
+            "hasPrompt": true,
+            "textHash": "e270427749f085eea61a16c300c5eeeaec54725f5187324f2f1d2877e846389e"
+          }
+        ]
+      }
+    },
+    "comparison": {
+      "sameMcpParameters": true,
+      "sameFileParameters": true,
+      "productOnly": [],
+      "originalOnly": [
+        "plugin_manager",
+        "workflow"
+      ]
+    }
+  },
+  "minimal": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 19,
+      "bytes": 906,
+      "storedSha256": "00abe9d4cac0efa939362e8097b664799b7fc06682d58fbd798897d2d57466b9",
+      "eventSha256": "509833e74336dadc6d95d93d7b337d6fc21bdab934dfe8e25bfea1ef87bdfcc6"
+    },
+    "delay": 10,
+    "legacy": true,
+    "minimal": true,
+    "native": {
+      "events": [
+        [32, "start", 41168, "dshr.exe"],
+        [907, "start", 7712, "DeepSeek Harness.exe", "node-executor"],
+        [10407, "start", 40900, "node.exe", "mcp-stdio"],
+        [10407, "start", 33916, "conhost.exe"],
+        [10766, "exit", 40900],
+        [10766, "exit", 33916],
+        [10782, "start", 35052, "node.exe", "mcp-stdio"],
+        [10782, "start", 32580, "conhost.exe"],
+        [11188, "exit", 35052],
+        [11188, "exit", 32580],
+        [15141, "exit", 7712],
+        [15188, "exit", 41168]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 483000320,
+      "samples": 496,
+      "created": 6,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 15094
+      },
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "pwsh",
+          "read_image",
+          "read_mcp_resource",
+          "working_directory"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 19,
+            "id": "c7ea2a4b-07e4-4825-84e1-4e01dc81aee4",
+            "hasPrompt": true,
+            "textHash": "b1ff7ae1762ea24646dcac6bea5d8d525ea09beca9a085a3d8e69619ebf41a8c"
+          },
+          {
+            "type": "user/message",
+            "seq": 23,
+            "id": "c7ea2a4b-07e4-4825-84e1-4e01dc81aee4",
+            "hasPrompt": true,
+            "textHash": "b1ff7ae1762ea24646dcac6bea5d8d525ea09beca9a085a3d8e69619ebf41a8c"
+          }
+        ]
+      }
+    },
+    "nativeRestart": {
+      "events": [
+        [0, "start", 11804, "dshr.exe"],
+        [6110, "exit", 11804]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 181137408,
+      "samples": 197,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 6000
+      },
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "pwsh",
+          "read_image",
+          "read_mcp_resource",
+          "working_directory"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 19,
+            "id": "c7ea2a4b-07e4-4825-84e1-4e01dc81aee4",
+            "hasPrompt": true,
+            "textHash": "b1ff7ae1762ea24646dcac6bea5d8d525ea09beca9a085a3d8e69619ebf41a8c"
+          },
+          {
+            "type": "user/message",
+            "seq": 23,
+            "id": "c7ea2a4b-07e4-4825-84e1-4e01dc81aee4",
+            "hasPrompt": true,
+            "textHash": "b1ff7ae1762ea24646dcac6bea5d8d525ea09beca9a085a3d8e69619ebf41a8c"
+          }
+        ]
+      }
+    },
+    "original": {
+      "events": [
+        [16, "start", 40120, "DeepSeek Harness.exe", "unclassified"],
+        [391, "start", 42188, "DeepSeek Harness.exe", "unclassified"],
+        [391, "start", 34936, "DeepSeek Harness.exe", "unclassified"],
+        [422, "start", 32704, "DeepSeek Harness.exe", "unclassified"],
+        [797, "start", 21508, "DeepSeek Harness.exe", "forbidden"],
+        [3782, "start", 18164, "node.exe", "mcp-stdio"],
+        [3797, "start", 39940, "conhost.exe"],
+        [4375, "exit", 18164],
+        [4375, "exit", 39940],
+        [4375, "start", 43300, "node.exe", "mcp-stdio"],
+        [4391, "start", 41368, "conhost.exe"],
+        [4407, "start", 5400, "powershell.exe"],
+        [4438, "start", 17420, "powershell.exe"],
+        [4438, "start", 42040, "conhost.exe"],
+        [4453, "start", 42344, "conhost.exe"],
+        [4516, "start", 43800, "DeepSeek Harness.exe", "unclassified"],
+        [4703, "exit", 43800],
+        [4891, "exit", 5400],
+        [4891, "exit", 42040],
+        [4985, "exit", 17420],
+        [4985, "exit", 42344],
+        [5328, "start", 41052, "reg.exe"],
+        [5344, "start", 38348, "conhost.exe"],
+        [5375, "exit", 41052],
+        [5375, "exit", 38348],
+        [5375, "start", 41720, "reg.exe"],
+        [5391, "start", 40844, "conhost.exe"],
+        [5438, "exit", 41720],
+        [5438, "exit", 40844],
+        [5453, "start", 40036, "reg.exe"],
+        [5453, "start", 42212, "conhost.exe"],
+        [5625, "exit", 40036],
+        [5641, "exit", 42212],
+        [5641, "start", 41924, "reg.exe"],
+        [5657, "start", 34500, "conhost.exe"],
+        [9032, "exit", 41924],
+        [9032, "exit", 34500],
+        [9047, "start", 11068, "reg.exe"],
+        [9063, "start", 29888, "conhost.exe"],
+        [10063, "start", 9136, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [10266, "start", 40564, "git.exe"],
+        [10282, "start", 5532, "conhost.exe"],
+        [10328, "start", 38796, "git.exe"],
+        [10344, "exit", 38796],
+        [10344, "exit", 40564],
+        [10360, "exit", 5532],
+        [10375, "exit", 9136],
+        [11328, "exit", 11068],
+        [11328, "exit", 29888],
+        [18625, "exit", 43300],
+        [18625, "exit", 41368],
+        [18782, "exit", 21508],
+        [18875, "exit", 32704],
+        [18907, "exit", 34936],
+        [18953, "exit", 42188],
+        [18969, "exit", 40120]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1393561600,
+      "samples": 647,
+      "created": 28,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "ended",
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "pwsh",
+          "read_image",
+          "read_mcp_resource",
+          "working_directory"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 23,
+            "id": "712b3878-97d9-4b4b-bdde-49d87a8449f8",
+            "hasPrompt": true,
+            "textHash": "7004f33abc31378310e35fa6ce3ca7bd9b59c3b28e7bb4e6644748d86f3ae1b6"
+          },
+          {
+            "type": "user/message",
+            "seq": 28,
+            "id": "712b3878-97d9-4b4b-bdde-49d87a8449f8",
+            "hasPrompt": true,
+            "textHash": "7004f33abc31378310e35fa6ce3ca7bd9b59c3b28e7bb4e6644748d86f3ae1b6"
+          }
+        ]
+      }
+    },
+    "originalRestart": {
+      "events": [
+        [15, "start", 6184, "DeepSeek Harness.exe", "unclassified"],
+        [343, "start", 44808, "DeepSeek Harness.exe", "unclassified"],
+        [343, "start", 18724, "DeepSeek Harness.exe", "unclassified"],
+        [375, "start", 31736, "DeepSeek Harness.exe", "unclassified"],
+        [750, "start", 26696, "DeepSeek Harness.exe", "forbidden"],
+        [3921, "start", 43456, "node.exe", "mcp-stdio"],
+        [3937, "start", 4628, "conhost.exe"],
+        [4468, "exit", 43456],
+        [4468, "exit", 4628],
+        [4484, "start", 40588, "node.exe", "mcp-stdio"],
+        [4500, "start", 14328, "conhost.exe"],
+        [4515, "start", 40704, "powershell.exe"],
+        [4531, "start", 39960, "powershell.exe"],
+        [4531, "start", 28004, "conhost.exe"],
+        [4546, "start", 20464, "conhost.exe"],
+        [4609, "start", 41148, "DeepSeek Harness.exe", "unclassified"],
+        [4812, "exit", 41148],
+        [4968, "exit", 40704],
+        [4984, "exit", 28004],
+        [5046, "exit", 39960],
+        [5062, "exit", 20464],
+        [5406, "start", 27172, "reg.exe"],
+        [5421, "start", 25732, "conhost.exe"],
+        [5453, "exit", 27172],
+        [5453, "exit", 25732],
+        [5453, "start", 44944, "reg.exe"],
+        [5468, "start", 27120, "conhost.exe"],
+        [5515, "exit", 44944],
+        [5515, "exit", 27120],
+        [5531, "start", 35052, "reg.exe"],
+        [5531, "start", 45044, "conhost.exe"],
+        [5703, "exit", 35052],
+        [5703, "exit", 45044],
+        [5718, "start", 28252, "reg.exe"],
+        [5734, "start", 44428, "conhost.exe"],
+        [8890, "exit", 28252],
+        [8890, "exit", 44428],
+        [8890, "start", 44616, "reg.exe"],
+        [8906, "start", 27420, "conhost.exe"],
+        [11109, "exit", 44616],
+        [11109, "exit", 27420],
+        [13359, "exit", 40588],
+        [13359, "exit", 14328],
+        [13546, "exit", 26696],
+        [13625, "exit", 31736],
+        [13640, "exit", 18724],
+        [13687, "exit", 44808],
+        [13703, "exit", 6184]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1313435648,
+      "samples": 471,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "history": {
+        "verified": 19,
+        "presetSelections": [],
+        "toolNames": [
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "pwsh",
+          "read_image",
+          "read_mcp_resource",
+          "working_directory"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end",
+          "session/end-seed"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 23,
+            "id": "712b3878-97d9-4b4b-bdde-49d87a8449f8",
+            "hasPrompt": true,
+            "textHash": "7004f33abc31378310e35fa6ce3ca7bd9b59c3b28e7bb4e6644748d86f3ae1b6"
+          },
+          {
+            "type": "user/message",
+            "seq": 28,
+            "id": "712b3878-97d9-4b4b-bdde-49d87a8449f8",
+            "hasPrompt": true,
+            "textHash": "7004f33abc31378310e35fa6ce3ca7bd9b59c3b28e7bb4e6644748d86f3ae1b6"
+          }
+        ]
+      }
+    },
+    "comparison": {
+      "sameMcpParameters": true,
+      "sameFileParameters": true,
+      "productOnly": [],
+      "originalOnly": []
+    }
+  },
+  "delayed": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 939,
+      "storedSha256": "1b236e0daf11cd5f9d65f053d2f5441c04b42bdc2e6cc9c66bdd27e9646e0a9e",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "delay": 10,
+    "legacy": false,
+    "minimal": false,
+    "native": {
+      "events": [
+        [0, "start", 8092, "dshr.exe"],
+        [829, "start", 38148, "DeepSeek Harness.exe", "node-executor"],
+        [10500, "start", 29940, "node.exe", "mcp-stdio"],
+        [10500, "start", 39396, "conhost.exe"],
+        [10860, "exit", 29940],
+        [10860, "exit", 39396],
+        [10875, "start", 33376, "node.exe", "mcp-stdio"],
+        [10875, "start", 44004, "conhost.exe"],
+        [11375, "exit", 33376],
+        [11391, "exit", 44004],
+        [15297, "exit", 38148],
+        [15375, "exit", 8092]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 501764096,
+      "samples": 501,
+      "created": 6,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 15282
+      },
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 20,
+            "id": "77a529f7-1501-48aa-918f-0ba229c13e5f",
+            "hasPrompt": true,
+            "textHash": "2168f8dbc42cbbdf7a81a382a78ee9003591ac7ca536df5932ab39b3be15ffed"
+          },
+          {
+            "type": "user/message",
+            "seq": 25,
+            "id": "77a529f7-1501-48aa-918f-0ba229c13e5f",
+            "hasPrompt": true,
+            "textHash": "2168f8dbc42cbbdf7a81a382a78ee9003591ac7ca536df5932ab39b3be15ffed"
+          }
+        ]
+      }
+    },
+    "nativeRestart": {
+      "events": [
+        [15, "start", 44524, "dshr.exe"],
+        [6062, "exit", 44524]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 181821440,
+      "samples": 194,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 6015
+      },
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 20,
+            "id": "77a529f7-1501-48aa-918f-0ba229c13e5f",
+            "hasPrompt": true,
+            "textHash": "2168f8dbc42cbbdf7a81a382a78ee9003591ac7ca536df5932ab39b3be15ffed"
+          },
+          {
+            "type": "user/message",
+            "seq": 25,
+            "id": "77a529f7-1501-48aa-918f-0ba229c13e5f",
+            "hasPrompt": true,
+            "textHash": "2168f8dbc42cbbdf7a81a382a78ee9003591ac7ca536df5932ab39b3be15ffed"
+          }
+        ]
+      }
+    },
+    "original": {
+      "events": [
+        [16, "start", 40460, "DeepSeek Harness.exe", "unclassified"],
+        [360, "start", 43120, "DeepSeek Harness.exe", "unclassified"],
+        [375, "start", 21960, "DeepSeek Harness.exe", "unclassified"],
+        [406, "start", 31936, "DeepSeek Harness.exe", "unclassified"],
+        [797, "start", 38792, "DeepSeek Harness.exe", "forbidden"],
+        [3891, "start", 38972, "node.exe", "mcp-stdio"],
+        [3906, "start", 38824, "conhost.exe"],
+        [4469, "exit", 38972],
+        [4485, "exit", 38824],
+        [4485, "start", 43416, "node.exe", "mcp-stdio"],
+        [4485, "start", 5476, "conhost.exe"],
+        [4516, "start", 37840, "powershell.exe"],
+        [4531, "start", 42108, "powershell.exe"],
+        [4531, "start", 14548, "conhost.exe"],
+        [4547, "start", 40624, "conhost.exe"],
+        [4656, "start", 34840, "DeepSeek Harness.exe", "unclassified"],
+        [4860, "exit", 34840],
+        [4953, "exit", 37840],
+        [4953, "exit", 14548],
+        [5063, "exit", 42108],
+        [5063, "exit", 40624],
+        [5453, "start", 36824, "reg.exe"],
+        [5469, "start", 40132, "conhost.exe"],
+        [5500, "exit", 36824],
+        [5516, "exit", 40132],
+        [5516, "start", 42440, "reg.exe"],
+        [5531, "start", 10756, "conhost.exe"],
+        [5578, "exit", 42440],
+        [5578, "exit", 10756],
+        [5578, "start", 42064, "reg.exe"],
+        [5594, "start", 35164, "conhost.exe"],
+        [5766, "exit", 42064],
+        [5781, "exit", 35164],
+        [5781, "start", 42780, "reg.exe"],
+        [5797, "start", 12380, "conhost.exe"],
+        [10094, "exit", 42780],
+        [10094, "exit", 12380],
+        [10110, "start", 2472, "reg.exe"],
+        [10125, "start", 43956, "conhost.exe"],
+        [10156, "start", 36756, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [10485, "start", 14104, "git.exe"],
+        [10500, "start", 44628, "conhost.exe"],
+        [10563, "start", 30292, "git.exe"],
+        [10610, "exit", 30292],
+        [10610, "exit", 14104],
+        [10610, "exit", 44628],
+        [10641, "exit", 36756],
+        [13219, "exit", 2472],
+        [13219, "exit", 43956],
+        [18578, "exit", 43416],
+        [18578, "exit", 5476],
+        [18703, "exit", 38792],
+        [18750, "exit", 31936],
+        [18781, "exit", 21960],
+        [18828, "exit", 43120],
+        [18860, "exit", 40460]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1406357504,
+      "samples": 640,
+      "created": 28,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "ended",
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 24,
+            "id": "8e0562dd-c1e6-46df-ab31-3badf8fa695c",
+            "hasPrompt": true,
+            "textHash": "b17d59cf0d68811dabee52e52cf7cdbb5bf830d2f9a09e39f9025464e5ca59ef"
+          },
+          {
+            "type": "user/message",
+            "seq": 29,
+            "id": "8e0562dd-c1e6-46df-ab31-3badf8fa695c",
+            "hasPrompt": true,
+            "textHash": "b17d59cf0d68811dabee52e52cf7cdbb5bf830d2f9a09e39f9025464e5ca59ef"
+          }
+        ]
+      }
+    },
+    "originalRestart": {
+      "events": [
+        [31, "start", 38248, "DeepSeek Harness.exe", "unclassified"],
+        [453, "start", 12432, "DeepSeek Harness.exe", "unclassified"],
+        [469, "start", 23404, "DeepSeek Harness.exe", "unclassified"],
+        [500, "start", 42220, "DeepSeek Harness.exe", "unclassified"],
+        [1016, "start", 38348, "DeepSeek Harness.exe", "forbidden"],
+        [5250, "start", 21320, "node.exe", "mcp-stdio"],
+        [5266, "start", 38932, "conhost.exe"],
+        [6062, "exit", 21320],
+        [6078, "exit", 38932],
+        [6094, "start", 39948, "node.exe", "mcp-stdio"],
+        [6094, "start", 43080, "conhost.exe"],
+        [6125, "start", 30480, "powershell.exe"],
+        [6156, "start", 43124, "powershell.exe"],
+        [6156, "start", 22672, "conhost.exe"],
+        [6172, "start", 20016, "conhost.exe"],
+        [6266, "start", 40708, "DeepSeek Harness.exe", "unclassified"],
+        [6562, "exit", 40708],
+        [6797, "exit", 30480],
+        [6812, "exit", 22672],
+        [6937, "exit", 43124],
+        [6937, "exit", 20016],
+        [7328, "start", 41620, "reg.exe"],
+        [7359, "start", 31520, "conhost.exe"],
+        [7406, "exit", 41620],
+        [7406, "exit", 31520],
+        [7406, "start", 42452, "reg.exe"],
+        [7422, "start", 41480, "conhost.exe"],
+        [7500, "exit", 42452],
+        [7500, "exit", 41480],
+        [7500, "start", 40560, "reg.exe"],
+        [7531, "start", 32644, "conhost.exe"],
+        [7812, "exit", 40560],
+        [7812, "exit", 32644],
+        [7812, "start", 41060, "reg.exe"],
+        [7828, "start", 12772, "conhost.exe"],
+        [12672, "exit", 41060],
+        [12687, "exit", 12772],
+        [12703, "start", 44276, "reg.exe"],
+        [12719, "start", 43592, "conhost.exe"],
+        [15687, "exit", 39948],
+        [15703, "exit", 43080],
+        [15844, "exit", 38348],
+        [15844, "exit", 43592],
+        [15906, "exit", 42220],
+        [15937, "exit", 23404],
+        [16000, "exit", 12432],
+        [16047, "exit", 38248]
+      ],
+      "confirmedAtDrain": [
+        44276
+      ],
+      "treePeakSampledBytes": 1353445376,
+      "samples": 543,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [
+        44276
+      ],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end",
+          "session/end-seed"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 24,
+            "id": "8e0562dd-c1e6-46df-ab31-3badf8fa695c",
+            "hasPrompt": true,
+            "textHash": "b17d59cf0d68811dabee52e52cf7cdbb5bf830d2f9a09e39f9025464e5ca59ef"
+          },
+          {
+            "type": "user/message",
+            "seq": 29,
+            "id": "8e0562dd-c1e6-46df-ab31-3badf8fa695c",
+            "hasPrompt": true,
+            "textHash": "b17d59cf0d68811dabee52e52cf7cdbb5bf830d2f9a09e39f9025464e5ca59ef"
+          }
+        ]
+      }
+    },
+    "comparison": {
+      "sameMcpParameters": true,
+      "sameFileParameters": true,
+      "productOnly": [],
+      "originalOnly": [
+        "plugin_manager",
+        "workflow"
+      ]
+    }
+  },
+  "immediate": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 20,
+      "bytes": 938,
+      "storedSha256": "7df3380e9f0282e876a6b06c5708f61f3da6265f3a6ee2ac32d4c3caafb090b9",
+      "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+    },
+    "delay": 0,
+    "legacy": false,
+    "minimal": false,
+    "native": {
+      "events": [
+        [15, "start", 44000, "dshr.exe"],
+        [1297, "start", 36756, "DeepSeek Harness.exe", "node-executor"],
+        [2781, "start", 40088, "node.exe", "mcp-stdio"],
+        [2812, "start", 35872, "conhost.exe"],
+        [3515, "exit", 40088],
+        [3531, "exit", 35872],
+        [3531, "start", 39972, "node.exe", "mcp-stdio"],
+        [3547, "start", 34328, "conhost.exe"],
+        [4484, "exit", 39972],
+        [4484, "exit", 34328],
+        [7390, "exit", 36756],
+        [7703, "exit", 44000]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 509468672,
+      "samples": 239,
+      "created": 6,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 7265
+      },
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 20,
+            "id": "14fd9e47-6df2-4e32-8e4a-0882babadd33",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          },
+          {
+            "type": "user/message",
+            "seq": 25,
+            "id": "14fd9e47-6df2-4e32-8e4a-0882babadd33",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          }
+        ]
+      }
+    },
+    "nativeRestart": {
+      "events": [
+        [16, "start", 41620, "dshr.exe"],
+        [6063, "exit", 41620]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 191438848,
+      "samples": 193,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "quit": 6031
+      },
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "mcp__files__directory_tree",
+          "mcp__files__get_file_info",
+          "mcp__files__list_allowed_directories",
+          "mcp__files__list_directory",
+          "mcp__files__list_directory_with_sizes",
+          "mcp__files__read_file",
+          "mcp__files__read_media_file",
+          "mcp__files__read_multiple_files",
+          "mcp__files__read_text_file",
+          "mcp__files__search_files",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {
+          "mcp__files__directory_tree": "69bdec6a46d6ec8303f47749ba940e28f0bf859ef07aa6a842cf3ac86c14a7cd",
+          "mcp__files__get_file_info": "341692883b0120e165caa3d5736d66b11710a7ff8a5f4dfbef0dbb822b1138b4",
+          "mcp__files__list_allowed_directories": "93ab7499dc3c616f8db8780fed0d9f69270803cda913882ad2ef3943db8d7225",
+          "mcp__files__list_directory": "b82677a25149a3481a3c05f4b769b1c6496911bac868335e54170e09c24d1e66",
+          "mcp__files__list_directory_with_sizes": "c4e7d1e4396f0d78e5506c159a12b540e513da82dd8814ff3f7ae724fc86870d",
+          "mcp__files__read_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__read_media_file": "0bf785608c87d1c51b81eb946f9e7801fff5c59647b4806820eeaa2419e698a3",
+          "mcp__files__read_multiple_files": "e33001b8d3c59a392539941ea3ce0fb40beba8cbbe687f40d850eeee50515aa8",
+          "mcp__files__read_text_file": "3c51bad3f48b697f48fd24a1f310baf60fe906021ef15b38cd179ec856b635c6",
+          "mcp__files__search_files": "ad17e78560702ac5a0cbf3caf5ce0ff09ba13de8e0053642778e138b1bd3b444"
+        },
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "session/title",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 20,
+            "id": "14fd9e47-6df2-4e32-8e4a-0882babadd33",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          },
+          {
+            "type": "user/message",
+            "seq": 25,
+            "id": "14fd9e47-6df2-4e32-8e4a-0882babadd33",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          }
+        ]
+      }
+    },
+    "original": {
+      "events": [
+        [31, "start", 2616, "DeepSeek Harness.exe", "unclassified"],
+        [531, "start", 44520, "DeepSeek Harness.exe", "unclassified"],
+        [531, "start", 36600, "DeepSeek Harness.exe", "unclassified"],
+        [578, "start", 44480, "DeepSeek Harness.exe", "unclassified"],
+        [1156, "start", 22768, "DeepSeek Harness.exe", "forbidden"],
+        [5719, "start", 22080, "node.exe", "mcp-stdio"],
+        [5734, "start", 43644, "conhost.exe"],
+        [6734, "exit", 22080],
+        [6734, "exit", 43644],
+        [6750, "start", 29584, "node.exe", "mcp-stdio"],
+        [6766, "start", 33644, "conhost.exe"],
+        [6797, "start", 14132, "powershell.exe"],
+        [6828, "start", 39756, "powershell.exe"],
+        [6844, "start", 30140, "conhost.exe"],
+        [6875, "start", 39916, "conhost.exe"],
+        [6953, "start", 29200, "DeepSeek Harness.exe", "unclassified"],
+        [7625, "start", 2736, "DeepSeek Harness.exe", "workspace-git-probe"],
+        [7719, "exit", 29200],
+        [7859, "exit", 14132],
+        [7859, "exit", 30140],
+        [7984, "exit", 39756],
+        [8000, "exit", 39916],
+        [8047, "start", 31652, "git.exe"],
+        [8063, "start", 7108, "conhost.exe"],
+        [8125, "start", 25408, "git.exe"],
+        [8188, "exit", 25408],
+        [8188, "exit", 31652],
+        [8188, "exit", 7108],
+        [8219, "exit", 2736],
+        [8359, "start", 40688, "reg.exe"],
+        [8391, "start", 39532, "conhost.exe"],
+        [8453, "exit", 40688],
+        [8453, "exit", 39532],
+        [8453, "start", 7592, "reg.exe"],
+        [8469, "start", 34524, "conhost.exe"],
+        [8547, "exit", 7592],
+        [8547, "exit", 34524],
+        [8547, "start", 37416, "reg.exe"],
+        [8578, "start", 36456, "conhost.exe"],
+        [9125, "exit", 37416],
+        [9141, "exit", 36456],
+        [9141, "start", 25316, "reg.exe"],
+        [9156, "start", 33248, "conhost.exe"],
+        [13672, "exit", 25316],
+        [13672, "exit", 33248],
+        [13688, "start", 37552, "reg.exe"],
+        [13703, "start", 42940, "conhost.exe"],
+        [16859, "exit", 37552],
+        [16859, "exit", 42940],
+        [21766, "exit", 29584],
+        [21766, "exit", 33644],
+        [21891, "exit", 22768],
+        [21969, "exit", 44480],
+        [21984, "exit", 36600],
+        [22078, "exit", 44520],
+        [22109, "exit", 2616]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1597472768,
+      "samples": 737,
+      "created": 28,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "ended",
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {},
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 24,
+            "id": "d8f8401e-c958-4773-b470-af34ed7baf56",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          },
+          {
+            "type": "user/message",
+            "seq": 29,
+            "id": "d8f8401e-c958-4773-b470-af34ed7baf56",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          }
+        ]
+      }
+    },
+    "originalRestart": {
+      "events": [
+        [16, "start", 44176, "DeepSeek Harness.exe", "unclassified"],
+        [438, "start", 26488, "DeepSeek Harness.exe", "unclassified"],
+        [454, "start", 40648, "DeepSeek Harness.exe", "unclassified"],
+        [485, "start", 26500, "DeepSeek Harness.exe", "unclassified"],
+        [1000, "start", 43472, "DeepSeek Harness.exe", "forbidden"],
+        [5079, "start", 42148, "node.exe", "mcp-stdio"],
+        [5094, "start", 41368, "conhost.exe"],
+        [5907, "exit", 42148],
+        [5907, "exit", 41368],
+        [5922, "start", 26564, "node.exe", "mcp-stdio"],
+        [5938, "start", 5416, "conhost.exe"],
+        [5954, "start", 41676, "powershell.exe"],
+        [5969, "start", 22092, "powershell.exe"],
+        [5969, "start", 27580, "conhost.exe"],
+        [6016, "start", 1880, "conhost.exe"],
+        [6079, "start", 42276, "DeepSeek Harness.exe", "unclassified"],
+        [6391, "exit", 42276],
+        [6657, "exit", 41676],
+        [6672, "exit", 27580],
+        [6813, "exit", 22092],
+        [6813, "exit", 1880],
+        [7188, "start", 42972, "reg.exe"],
+        [7204, "start", 44568, "conhost.exe"],
+        [7250, "exit", 42972],
+        [7250, "exit", 44568],
+        [7266, "start", 14116, "reg.exe"],
+        [7282, "start", 42528, "conhost.exe"],
+        [7344, "exit", 14116],
+        [7344, "exit", 42528],
+        [7344, "start", 40012, "reg.exe"],
+        [7375, "start", 3112, "conhost.exe"],
+        [7625, "exit", 40012],
+        [7641, "exit", 3112],
+        [7641, "start", 30304, "reg.exe"],
+        [7657, "start", 43264, "conhost.exe"],
+        [12079, "exit", 30304],
+        [12079, "exit", 43264],
+        [12094, "start", 36012, "reg.exe"],
+        [12110, "start", 25192, "conhost.exe"],
+        [15157, "exit", 36012],
+        [15157, "exit", 25192],
+        [15313, "exit", 26564],
+        [15313, "exit", 5416],
+        [15438, "exit", 43472],
+        [15469, "exit", 26500],
+        [15500, "exit", 40648],
+        [15547, "exit", 26488],
+        [15579, "exit", 44176]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 1391599616,
+      "samples": 527,
+      "created": 24,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "restart": true,
+        "stopped": false
+      },
+      "history": {
+        "verified": 20,
+        "presetSelections": [
+          "standard"
+        ],
+        "toolNames": [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_mcp_resource_templates",
+          "list_mcp_resources",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "read_mcp_resource",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ],
+        "fileParameters": {
+          "read_image": {
+            "type": "object",
+            "properties": {
+              "file_path": {
+                "type": "string",
+                "description": "Path to the image file, resolved by the filesystem backend."
+              }
+            },
+            "required": [
+              "file_path"
+            ]
+          },
+          "working_directory": {
+            "type": "object",
+            "properties": {
+              "cd": {
+                "type": "string",
+                "description": "Existing directory to enter. Omit to read the current directory."
+              }
+            }
+          }
+        },
+        "mcpSchemas": {},
+        "errorCodes": [
+          "MISSING_CREDENTIAL"
+        ],
+        "endings": [
+          "error"
+        ],
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy",
+          "agent/inbox/spliced",
+          "turn/start",
+          "agent/inbox/spliced",
+          "step/start",
+          "system/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "user/message",
+          "request/header",
+          "request/context",
+          "assistant/attempt",
+          "step/end",
+          "turn/end",
+          "session/end-seed"
+        ],
+        "writes": [
+          {
+            "type": "agent/inbox/spliced",
+            "seq": 24,
+            "id": "d8f8401e-c958-4773-b470-af34ed7baf56",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          },
+          {
+            "type": "user/message",
+            "seq": 29,
+            "id": "d8f8401e-c958-4773-b470-af34ed7baf56",
+            "hasPrompt": true,
+            "textHash": "8f6f847480adb4d5af75d692023996228d4478c46b88d3405bb2dc46b324d377"
+          }
+        ]
+      }
+    },
+    "comparison": {
+      "sameMcpParameters": false,
+      "sameFileParameters": true,
+      "productOnly": [
+        "mcp__files__directory_tree",
+        "mcp__files__get_file_info",
+        "mcp__files__list_allowed_directories",
+        "mcp__files__list_directory",
+        "mcp__files__list_directory_with_sizes",
+        "mcp__files__read_file",
+        "mcp__files__read_media_file",
+        "mcp__files__read_multiple_files",
+        "mcp__files__read_text_file",
+        "mcp__files__search_files"
+      ],
+      "originalOnly": [
+        "plugin_manager",
+        "workflow"
+      ]
+    }
+  }
+}

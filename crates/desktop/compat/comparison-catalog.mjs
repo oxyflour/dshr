@@ -218,7 +218,7 @@ export function mountDelegation(ctx, path) {
               ...(delegation.interrupt ? ['interrupt_agent'] : []),
             ]);
             presets[preset.id] = { name: document.name ?? null,
-              nativeTools: ['read', 'write', 'edit', 'glob', 'grep', 'skill'].filter(name => ctx.tools.get(name, scope.key))
+              nativeTools: ['read', 'write', 'edit', 'glob', 'grep', 'skill', 'read_image', 'working_directory'].filter(name => ctx.tools.get(name, scope.key))
                 .concat(dependencies ? ['load_workspace_dependencies'] : [],
                   office ? ['office_render', 'office_convert', 'office_recalculate'] : []),
               ptc: executor?.name === '@deepseek-ai/dsh-tool-executor-ptc' && ptcRuntime && ctx.get('ptcRuntime') ? {

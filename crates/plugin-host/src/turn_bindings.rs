@@ -23,6 +23,7 @@ struct Entry {
 pub struct TurnBindings {
     pub selected: Option<String>,
     active: BTreeMap<String, Entry>,
+    pub native_tools: BTreeSet<String>,
 }
 
 impl TurnBindings {
@@ -59,7 +60,23 @@ impl TurnBindings {
             }
             pending = rest;
         }
-        Ok(Self { selected, active })
+        // Only compiled contracts may name Core tools. Evaluate optional
+        // injections after resolving all providers, independent of row order.
+        let mut native_tools = BTreeSet::new();
+        for (id, row) in &active {
+            let Some(tools) = contracts[id]["nativeTools"].as_object() else {
+                continue;
+            };
+            for (name, rule) in tools {
+                if rule["flag"].as_str().is_some_and(|key| row.config[key] != true)
+                    || rule["requires"].as_str().is_some_and(|key| !services.contains(key))
+                {
+                    continue;
+                }
+                native_tools.insert(name.clone());
+            }
+        }
+        Ok(Self { selected, active, native_tools })
     }
 
     pub fn has(&self, id: &str) -> bool {

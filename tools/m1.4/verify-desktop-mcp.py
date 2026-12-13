@@ -161,8 +161,12 @@ def compare(report):
         raise RuntimeError('incomplete read-only tool catalog')
     same = actual['mcpSchemas'] == expected['mcpSchemas']
     report['comparison'] = dict(sameMcpParameters=same,
+                                sameFileParameters=actual['fileParameters'] == expected['fileParameters'],
                                 productOnly=sorted(set(actual['toolNames']) - set(expected['toolNames'])),
                                 originalOnly=sorted(set(expected['toolNames']) - set(actual['toolNames'])))
+    if (set(actual['fileParameters']) != {'read_image', 'working_directory'}
+            or not report['comparison']['sameFileParameters']):
+        raise RuntimeError('file parameters differ from the release')
     if report['delay'] and not same:
         raise RuntimeError('settled MCP schemas differ from release')
 
@@ -180,9 +184,9 @@ for side in ('native', 'original'):
         raise RuntimeError(('legacy scope differs from current default', side))
 for case in ('legacy', 'minimal', 'delayed'):
     diff = report[case]['comparison']
-    gaps = ['read_image', 'working_directory']
-    if case != 'minimal':
-        gaps += ['plugin_manager', 'workflow']
+    gaps = [] if case == 'minimal' else ['plugin_manager', 'workflow']
+    if not {'read_image', 'working_directory'} <= set(report[case]['native']['history']['toolNames']):
+        raise RuntimeError('registered Core file tools missing from request')
     if diff['productOnly'] or diff['originalOnly'] != sorted(gaps):
         raise RuntimeError(('review changed tool coverage', case, diff))
 if report['immediate']['native']['history']['mcpSchemas'] != report['delayed']['original']['history']['mcpSchemas']:

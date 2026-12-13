@@ -48,6 +48,8 @@
         "glob",
         "grep",
         "skill",
+        "read_image",
+        "working_directory",
         "load_workspace_dependencies",
         "office_render",
         "office_convert",
@@ -163,6 +165,8 @@
         "glob",
         "grep",
         "skill",
+        "read_image",
+        "working_directory",
         "load_workspace_dependencies",
         "office_render",
         "office_convert",
@@ -497,6 +501,8 @@
     "minimal": {
       "name": null,
       "nativeTools": [
+        "read_image",
+        "working_directory",
         "load_workspace_dependencies"
       ],
       "ptc": null,
@@ -549,6 +555,8 @@
         "glob",
         "grep",
         "skill",
+        "read_image",
+        "working_directory",
         "load_workspace_dependencies"
       ],
       "ptc": null,

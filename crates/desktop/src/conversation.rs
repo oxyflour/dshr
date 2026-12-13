@@ -1545,7 +1545,11 @@ impl Conversation {
             default_permission: self.default_permission_preset(),
             input: Some(input.clone()),
             scripted_model: env::var_os("DSHR_DESKTOP_SCRIPT").map(PathBuf::from),
-            allowed_tools: allowed_tools(),
+            allowed_tools: if tool_source.is_some() {
+                crate::child_turns::registered_tools()
+            } else {
+                allowed_tools()
+            },
         };
         let refresh_session = (
             request.data_dir.clone(),

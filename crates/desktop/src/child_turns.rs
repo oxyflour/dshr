@@ -417,7 +417,7 @@ impl ChildTurns {
             managed_provider_home: Some(home.join("official-desktop")),
             desktop_image_runtime: crate::compatibility_host::desktop_installation().ok(),
             scripted_model: self.script.clone(),
-            allowed_tools: allowed_tools(),
+            allowed_tools: registered_tools(),
         };
         let runner = self.clone();
         let worker_cancel = cancellation.clone();
@@ -666,6 +666,12 @@ impl ChildTurns {
     fn lock(&self) -> MutexGuard<'_, ChildTurnsState> {
         self.state.lock().unwrap_or_else(|error| error.into_inner())
     }
+}
+
+pub(super) fn registered_tools() -> BTreeSet<String> {
+    let mut tools = allowed_tools();
+    tools.extend(["working_directory".to_owned(), "read_image".to_owned()]);
+    tools
 }
 
 pub(super) fn allowed_tools() -> BTreeSet<String> {

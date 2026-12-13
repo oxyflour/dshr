@@ -149,17 +149,7 @@ fn resolve(rows: &TurnBindings, bundled: bool) -> io::Result<PresetTools> {
     if !rows.has("tools") || !(rows.has("tool-executor-native") || rows.has("tool-executor-ptc")) {
         return Err(io::Error::other("当前预设没有可用的工具执行服务。"));
     }
-    let mut native = BTreeSet::new();
-    if let Some(config) = rows.config("tool-fs") {
-        for name in ["read", "write", "edit"] {
-            if config[name] == true {
-                native.insert(name.into());
-            }
-        }
-    }
-    if rows.has("tool-fs-search") {
-        native.extend(["glob".to_owned(), "grep".to_owned()]);
-    }
+    let mut native = rows.native_tools.clone();
     let workspace_dependencies = bundled
         && rows.raw("workspace-dependencies").is_some_and(|row| {
             row["source"] == json!({"__jsExpr":"process.env.DSH_PRIMARY_RUNTIME"})
@@ -478,6 +468,23 @@ mod tests {
         );
         assert_eq!(read(None)?.selected.as_deref(), Some("custom"));
         assert!(read(Some("unknown")).is_err());
+
+        // Re-resolve on the same lease. Neither a previous preset nor the
+        // optional service in the global scope may override a disabled flag.
+        assert!(allowed.contains("read_image"));
+        for patch_text in [
+            custom.replace("read: true", "read: true, readImage: false"),
+            format!("{custom}\n- id: attachment-local\n  disabled: true\n"),
+        ] {
+            fs::write(&patch, patch_text)?;
+            let tools = read(None)?.native_tools;
+            assert!(tools.contains("read") && !tools.contains("read_image"));
+        }
+        fs::write(&patch, "- id: working-directory\n  disabled: true\n")?;
+        let tools = read(Some("standard"))?.native_tools;
+        assert!(!tools.contains("working_directory") && !tools.contains("read_image"));
+        fs::write(&patch, custom)?;
+        assert!(read(None)?.native_tools.contains("read_image"));
         fs::write(
             &patch,
             format!("{custom}\n- id: user-questions\n  disabled: true\n"),
