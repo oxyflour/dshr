@@ -853,8 +853,8 @@ fn exercise_preset_turn(home: std::path::PathBuf, workspace: std::path::PathBuf,
             managed_provider_home: None, desktop_image_runtime: None,
             scripted_model: Some(script), allowed_tools: Default::default(),
         },
-        |recorded, locked| {
-            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, locked, &cancel)?;
+        |recorded, _| {
+            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
             lease = Some(catalog.lease);
             let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
             preset.mcp = crate::mcp::turn(&home, catalog.services, None, None, recorded,

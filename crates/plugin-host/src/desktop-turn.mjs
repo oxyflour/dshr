@@ -40,11 +40,11 @@ function turnRows(entries, contracts, local) {
   return rows;
 }
 
-async function inspectTurn({ preset, locked: pinned, contracts }) {
+async function inspectTurn({ preset, contracts }) {
   const location = await profileLocation('desktop');
   const { entries } = inspectComposition(location);
   const { preferred, presets } = await presetDefinitions(entries);
-  const selected = preset ?? (pinned ? undefined : preferred);
+  const selected = preset ?? preferred;
   if (selected != null && !presets.has(selected)) throw Error('Unavailable preset: ' + selected);
   const globals = turnRows(entries, contracts, false);
   const local = turnRows(presets.get(selected) ?? [], contracts, true);

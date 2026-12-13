@@ -67,7 +67,6 @@ impl TurnCatalog {
     pub(crate) fn read(
         home: &Path,
         recorded: Option<&str>,
-        locked: bool,
         cancel: &Cancellation,
     ) -> io::Result<Self> {
         cancel.check()?;
@@ -81,7 +80,7 @@ impl TurnCatalog {
                 () = cancel.cancelled() => Err(io::ErrorKind::Interrupted.into()),
                 result = async {
                     let lease = DesktopRegistrations::open(dshr_agent_core::plugin_runtime(), &executable, home).await?;
-                    let rows = lease.turn(recorded, locked).await?;
+                    let rows = lease.turn(recorded).await?;
                     Ok::<_,io::Error>((lease,rows))
                 } => result,
             }
@@ -102,9 +101,8 @@ impl TurnCatalog {
             .filter(|config| config["enabled"] == true)
             .map(|config| serde_json::from_value(config["allowedModels"].clone()))
             .transpose()?;
-        let default = (recorded.is_none() && !locked)
-            .then(|| rows.selected.clone())
-            .flatten();
+        // Core alone decides whether the effective default may be recorded.
+        let default = recorded.is_none().then(|| rows.selected.clone()).flatten();
         revision.check()?;
         let schedule = (rows.has("schedule") && rows.scoped("tool-schedule")).then(|| {
             if ["schedule", "tool-schedule"]
@@ -381,19 +379,20 @@ mod tests {
     #[test]
     #[ignore = "requires locked Windows Desktop"]
     fn installed_turn_bindings_without_host() -> io::Result<()> {
+        let _profile = crate::compatibility_host::PROFILE_TEST_LOCK.lock().unwrap();
         let root = tempfile::tempdir()?;
         let home = root.path();
         let cancel = Cancellation::default();
-        let catalog = TurnCatalog::read(home, None, false, &cancel)?;
+        let catalog = TurnCatalog::read(home, None, &cancel)?;
         assert_eq!(catalog.runtime.default_preset.as_deref(), Some("standard"));
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         let snapshot: Snapshot = serde_json::from_str(crate::stock_turn::CATALOG)?;
         let read =
-            |preset: Option<&str>, locked| runtime.block_on(catalog.lease.turn(preset, locked));
+            |preset: Option<&str>| runtime.block_on(catalog.lease.turn(preset));
         for (id, expected) in snapshot.presets {
-            let rows = read(Some(&id), true)?;
+            let rows = read(Some(&id))?;
             let actual = resolve(&rows, true)?;
             assert_eq!(actual.native_tools, expected.native_tools, "{id}");
             assert_eq!(actual.goal_tools, expected.goal_tools, "{id}");
@@ -441,9 +440,8 @@ mod tests {
         fs::create_dir_all(&dir)?;
         let patch = dir.join("cordis.patch.yml");
         fs::write(&patch, "- id: agent-preset-registry\n  config: {default: standard, selectedDefault: minimal}\n")?;
-        assert_eq!(read(None, false)?.selected.as_deref(), Some("minimal"));
-        assert_eq!(read(Some("standard"), false)?.selected.as_deref(), Some("standard"));
-        assert!(read(None, true)?.selected.is_none());
+        assert_eq!(read(None)?.selected.as_deref(), Some("minimal"));
+        assert_eq!(read(Some("standard"))?.selected.as_deref(), Some("standard"));
         assert_eq!(menu(home)?.default_preset.as_deref(), Some("minimal"));
         let custom = r#"
 - id: agent-preset-registry
@@ -462,7 +460,7 @@ mod tests {
             config: { mode: timed, timeout: 65 }
 "#;
         fs::write(&patch, custom)?;
-        let turn = TurnCatalog::read(home, None, false, &cancel)?;
+        let turn = TurnCatalog::read(home, None, &cancel)?;
         assert_eq!(turn.runtime.default_preset.as_deref(), Some("custom"));
         let allowed = turn.runtime.native_tools.unwrap();
         assert!(
@@ -478,22 +476,22 @@ mod tests {
                 && turn.runtime.shell.is_none()
                 && turn.runtime.web.is_none()
         );
-        assert!(read(None, true)?.selected.is_none());
-        assert!(read(Some("unknown"), true).is_err());
+        assert_eq!(read(None)?.selected.as_deref(), Some("custom"));
+        assert!(read(Some("unknown")).is_err());
         fs::write(
             &patch,
             format!("{custom}\n- id: user-questions\n  disabled: true\n"),
         )?;
-        assert!(resolve(&read(None, false)?, true)?.questions.is_none());
+        assert!(resolve(&read(None)?, true)?.questions.is_none());
         for change in [
             custom.replace("dsh-tool-fs'", "dsh-tool-web'"),
             custom.replace("read: true", "read: !!js process.exit()"),
         ] {
             fs::write(&patch, change)?;
-            assert!(read(None, false).is_err());
+            assert!(read(None).is_err());
         }
         fs::write(&patch, custom)?;
-        assert!(read(None, false)?.has("tool-fs"));
+        assert!(read(None)?.has("tool-fs"));
         assert!(!home.join(FILE).exists() && !home.join("sessions").exists());
         Ok(())
     }

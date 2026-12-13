@@ -357,8 +357,8 @@ fn installed_changes_review_without_host() -> std::io::Result<()> {
             scripted_model: Some(script),
             allowed_tools: ["write".to_owned()].into(),
         },
-        |recorded, locked| {
-            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, locked, &cancel)?;
+        |recorded, _| {
+            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
             lease = Some(catalog.lease);
             Ok(children.bind_runtime(&workspace, id, catalog.runtime))
         },

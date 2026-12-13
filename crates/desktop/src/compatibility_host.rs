@@ -1057,6 +1057,10 @@ fn lock_profile(home: &Path, shutdown: &Cancellation) -> io::Result<File> {
     }
 }
 
+// Tests that hold the process-wide plugin runtime for different temporary profiles.
+#[cfg(test)]
+pub(crate) static PROFILE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub(super) fn desktop_installation() -> io::Result<PathBuf> {
     let executable = env::var_os("DSHR_DESKTOP_DSH")
         .map(PathBuf::from)
@@ -4516,7 +4520,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         run(Some(channel), true, None)?;
         settings.close()?;
         run(None, true, None)?;
-        let resolved = crate::delegation_preferences::TurnCatalog::read(home, Some("standard"), true, &cancel)?;
+        let resolved = crate::delegation_preferences::TurnCatalog::read(home, Some("standard"), &cancel)?;
         assert!(resolved.services.manager && resolved.services.schedule.is_some());
         let (send, requests) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);

@@ -80,7 +80,7 @@ impl TurnBindings {
 }
 
 impl DesktopRegistrations {
-    pub async fn turn(&self, preset: Option<&str>, locked: bool) -> io::Result<TurnBindings> {
+    pub async fn turn(&self, preset: Option<&str>) -> io::Result<TurnBindings> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Composition {
@@ -92,11 +92,11 @@ impl DesktopRegistrations {
             .0
             .request(
                 "profile/turn",
-                json!({"preset":preset,"locked":locked,"contracts":contracts}),
+                json!({"preset":preset,"contracts":contracts}),
             )
             .await?;
         let Composition { selected, rows } = serde_json::from_value(result)?;
-        if (locked || preset.is_some()) && preset != selected.as_deref() {
+        if preset.is_some() && preset != selected.as_deref() {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         TurnBindings::resolve(selected, rows, &contracts)

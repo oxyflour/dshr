@@ -38,7 +38,9 @@ await withDshHistory(join(resources, 'app.asar', 'dsh'), root, 'zstd', async sto
       catalog.calls = appended.filter(e => e.type === 'assistant/message')
         .flatMap(e => e.data.message.content.filter(p => p.type === 'tool-call'));
     }
-    if (mcp) {
+    if (mcp || process.argv[4] === 'mcp-legacy') {
+      catalog.presetSelections = events.filter(e => e.type === 'agent-preset/selected')
+        .map(e => e.data.agentPreset);
       const headers = appended.filter(e => e.type === 'request/header');
       assert.equal(headers.length, 1);
       const tools = headers[0].data.header.tools;

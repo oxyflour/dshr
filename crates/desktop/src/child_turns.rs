@@ -433,9 +433,9 @@ impl ChildTurns {
                 let result = run_interactive_subagent(
                     turn,
                     &worker_root,
-                    |recorded, locked| {
+                    |recorded, _| {
                         let catalog = crate::delegation_preferences::TurnCatalog::read(
-                            &worker_home, recorded, locked, &worker_cancel,
+                            &worker_home, recorded, &worker_cancel,
                         )?;
                         registrations = Some(catalog.lease);
                         let mut resolved = runner.bind_runtime(&worker_workspace, &worker_root, catalog.runtime);

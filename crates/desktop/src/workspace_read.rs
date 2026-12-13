@@ -357,6 +357,7 @@ fn installed_native_file_registration_isolated_config() -> io::Result<()> {
 #[test]
 #[ignore = "requires pinned Windows Desktop"]
 fn installed_native_file_registration_changes() -> io::Result<()> {
+    let _profile = crate::compatibility_host::PROFILE_TEST_LOCK.lock().unwrap();
     use std::fs;
     let dir = tempfile::tempdir()?;
     let home = dir.path().canonicalize()?;

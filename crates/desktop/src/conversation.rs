@@ -1593,13 +1593,13 @@ impl Conversation {
                 // Keep the Core-owned runtime alive through execution so later
                 // tool scopes reuse the same process as profile discovery.
                 let mut registrations = None;
-                let resolve = |recorded: Option<&str>, locked: bool| {
+                let resolve = |recorded: Option<&str>, _: bool| {
                     let (home, workspace, id) = &preset_scope;
                     let Some(source) = &tool_source else {
                         return Ok(children.bind_runtime(workspace, id, Default::default()));
                     };
                     let catalog = crate::delegation_preferences::TurnCatalog::read(
-                        home, recorded, locked, &worker_cancel,
+                        home, recorded, &worker_cancel,
                     )?;
                     registrations = Some(catalog.lease);
                     let mut resolved = children.bind_runtime(workspace, id, catalog.runtime);

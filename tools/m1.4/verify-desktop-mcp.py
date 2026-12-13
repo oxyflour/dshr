@@ -49,17 +49,18 @@ def settled(path):
     raise RuntimeError('delivery did not finish')
 
 
-def record(result, folder):
+def record(result, folder, mode):
     result['history'] = json.loads(subprocess.check_output(
-        [official, here / 'desktop-delivery-replay.mjs', resources, folder / 'sessions', 'mcp'],
+        [official, here / 'desktop-delivery-replay.mjs', resources, folder / 'sessions', mode],
         env=node, timeout=30))
-    print(result, flush=True)
+    print(mode, folder.name, result['created'], len(result['history']['toolNames']), flush=True)
     return result
 
 
-def exercise(root, delay):
+def exercise(root, delay, *, legacy=False, minimal=False):
+    mode = 'mcp-legacy' if legacy else 'mcp'
     meta = json.loads(subprocess.check_output(
-        [official, fixture, resources, root, '3', 'mcp'], env=node, timeout=30))
+        [official, fixture, resources, root, '3', 'delivery' if legacy else 'mcp'], env=node, timeout=30))
     del meta['workspace']
     home = root / 'native'
     original = root / 'original'
@@ -69,6 +70,8 @@ def exercise(root, delay):
     config = json.loads(patch.read_bytes())
     server = dict(transport='stdio', command=runtime, args=command[1:], enabled=True)
     config.append(dict(id='mcp-manager', config=dict(servers=dict(files=server))))
+    if minimal:
+        config.append(dict(id='agent-preset-registry', config=dict(default='standard', selectedDefault='minimal')))
     patch.write_text(json.dumps(config), encoding='utf8')
     shutil.copytree(original / 'profiles', home / 'official-desktop/profiles')
     env = dict(os.environ, DSH_HOME=str(home), DSHR_DESKTOP_HOME=str(home), DSH_AGENTS_HOME=str(home / 'agents'))
@@ -82,16 +85,16 @@ def exercise(root, delay):
         check(user.PostMessageW(window(pid), 0x10, 0, 0))
         return dict(quit=round(1000 * (time.monotonic() - started)))
 
-    report = dict(history=meta, delay=delay)
+    report = dict(history=meta, delay=delay, legacy=legacy, minimal=minimal)
     for restart in (False, True):
         result = measure([native], env, workspace, interact, classify=command)
-        report['nativeRestart' if restart else 'native'] = record(result, home)
+        report['nativeRestart' if restart else 'native'] = record(result, home, mode)
     ref = arm(original, delay)
     result = run(root, 'delivery-missing', 'original', None,
                  after_input=lambda *_: settled(ref), classify=command)
-    report['original'] = record(result, original)
+    report['original'] = record(result, original, mode)
     reopened = run(root, 'delivery-restart', 'original', None, classify=command)
-    report['originalRestart'] = record(reopened, original)
+    report['originalRestart'] = record(reopened, original, mode)
     compare(report)
     return report
 
@@ -142,6 +145,16 @@ def compare(report):
             raise RuntimeError(('unexpected turn or redelivery', key))
     actual = report['native']['history']
     expected = report['original']['history']
+    for side in (actual, expected):
+        writes = side['writes']
+        if ([w['type'] for w in writes] != ['agent/inbox/spliced', 'user/message']
+                or not all(w['hasPrompt'] for w in writes)
+                or len({(w['id'], w['textHash']) for w in writes}) != 1):
+            raise RuntimeError('expected one scheduled reminder delivered once')
+        if side['presetSelections'] != ([] if report['legacy'] else ['standard']):
+            raise RuntimeError('preset was changed during delivery')
+        if len(set(side['toolNames'])) != len(side['toolNames']):
+            raise RuntimeError('duplicate tools')
     if 'count_chars' in actual['toolNames']:
         raise RuntimeError('test tool advertised in desktop profile')
     if len(actual['mcpSchemas']) != 10:
@@ -158,9 +171,20 @@ report = dict(serverVersion=version, serverEntrySha256=hashlib.sha256(entry.read
               nodeVersion=subprocess.check_output([runtime, '--version'], text=True).strip(),
               nativeSha256=hashlib.sha256(native.read_bytes()).hexdigest(),
               originalSha256=hashlib.sha256(official.read_bytes()).hexdigest())
-for case, delay in [('delayed', 10), ('immediate', 0)]:
+for case, delay in [('legacy', 10), ('minimal', 10), ('delayed', 10), ('immediate', 0)]:
     with tempfile.TemporaryDirectory() as tmp:
-        report[case] = exercise(Path(tmp), delay)
+        report[case] = exercise(Path(tmp), delay, legacy=case in ('legacy', 'minimal'), minimal=case == 'minimal')
+for side in ('native', 'original'):
+    names = {case: set(report[case][side]['history']['toolNames']) for case in ('legacy', 'minimal', 'delayed')}
+    if names['legacy'] != names['delayed'] or not names['minimal'] < names['legacy']:
+        raise RuntimeError(('legacy scope differs from current default', side))
+for case in ('legacy', 'minimal', 'delayed'):
+    diff = report[case]['comparison']
+    gaps = ['read_image', 'working_directory']
+    if case != 'minimal':
+        gaps += ['plugin_manager', 'workflow']
+    if diff['productOnly'] or diff['originalOnly'] != sorted(gaps):
+        raise RuntimeError(('review changed tool coverage', case, diff))
 if report['immediate']['native']['history']['mcpSchemas'] != report['delayed']['original']['history']['mcpSchemas']:
     raise RuntimeError('immediate delivery did not expose the same MCP tools as the settled release')
 (out / 'rt04-mcp.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf8')
