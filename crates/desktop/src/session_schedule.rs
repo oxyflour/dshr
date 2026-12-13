@@ -55,15 +55,30 @@ pub(crate) fn schedule_task_involves(task: &Value, session: &str) -> bool {
     target == session || task["involvedSessionIds"].as_array().is_some_and(|ids| ids.iter().any(|id| id == session))
 }
 
+pub(super) enum CatalogScope {
+    Active,
+    All,
+}
+
+impl CatalogScope {
+    fn known_empty(&self, home: &Path) -> bool {
+        saved_schedule(home).is_ok_and(|tasks| match self {
+            Self::Active => tasks.values().all(|task| matches!(task["status"].as_str(), Some("paused" | "ended"))),
+            Self::All => tasks.is_empty(),
+        })
+    }
+}
+
 impl Conversation {
     pub(super) fn request_hosted_schedule(
         &mut self,
+        scope: CatalogScope,
         deletion: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) -> Option<Task<Option<Value>>> {
         if deletion.is_none() && self.scheduler.is_none()
             && let Ok(home) = &self.data_home
-            && saved_schedule(home).is_ok_and(|tasks| tasks.is_empty())
+            && scope.known_empty(home)
         {
             return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
         }
@@ -562,11 +577,16 @@ mod tests {
             r#"{"tables":{"tasks":{"one":{"status":"paused"},"two":{"status":"ended"}}}}"#,
         )?;
         assert!(!has_saved_schedule_work(home.path()));
+        assert!(CatalogScope::Active.known_empty(home.path()));
+        assert!(!CatalogScope::All.known_empty(home.path()));
         fs::write(
             &schedule,
             r#"{"tables":{"tasks":{"one":{"status":"active"},"two":{"status":"ended"}}}}"#,
         )?;
         assert!(has_saved_schedule_work(home.path()));
+        assert!(!CatalogScope::Active.known_empty(home.path()));
+        fs::write(&schedule, "invalid")?;
+        assert!(!CatalogScope::Active.known_empty(home.path()));
         Ok(())
     }
 

@@ -1636,7 +1636,7 @@ impl Conversation {
             }
             Frame::ScheduleCatalogRequest { request, .. } => {
                 let worker = self.react_tool_cards.worker.clone();
-                let work = self.request_hosted_schedule(None, cx);
+                let work = self.request_hosted_schedule(super::session_schedule::CatalogScope::All, None, cx);
                 cx.background_executor().spawn(async move {
                     let result = match work {
                         Some(work) => work.await,

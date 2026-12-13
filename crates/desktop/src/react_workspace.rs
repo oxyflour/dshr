@@ -1981,7 +1981,11 @@ impl Conversation {
             return;
         }
         let read = deletion.is_none();
-        let Some(task) = self.request_hosted_schedule(deletion, cx) else {
+        // Header and sidebar rows subscribe to active reminders only. The
+        // manager and transcript must still see paused and ended records.
+        use super::session_schedule::CatalogScope;
+        let scope = if self.schedule_panel_open() { CatalogScope::All } else { CatalogScope::Active };
+        let Some(task) = self.request_hosted_schedule(scope, deletion, cx) else {
             self.react_workspace.reply(request, json!({"ok":false}));
             return;
         };

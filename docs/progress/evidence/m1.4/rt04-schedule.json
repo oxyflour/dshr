@@ -1,0 +1,233 @@
+{
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 18,
+    "bytes": 830,
+    "storedSha256": "5bdcfa6a82ad756d8d24646902d70b1d37579127a54b494ac864400409e58816",
+    "eventSha256": "3410b2001af644c63b7ea08b017a9007ac9ae76687777c3564baf779566be5f4"
+  },
+  "nativeSha256": "5694269baa1c71f1bb1e7ad58c8ebdeb9c750ba57b1264cfedb9bbbcacb0c2de",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "native": {
+    "events": [
+      [79, "start", 36296, "dshr.exe"],
+      [985, "start", 41248, "DeepSeek Harness.exe", "node-executor"],
+      [10735, "exit", 41248],
+      [10782, "exit", 36296]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 377503744,
+    "samples": 345,
+    "created": 2,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": [
+      [
+        6344,
+        "open"
+      ],
+      [
+        7422,
+        "active"
+      ],
+      [
+        7422,
+        "select"
+      ],
+      [
+        8532,
+        "detail"
+      ],
+      [
+        8532,
+        "pause"
+      ],
+      [
+        9625,
+        "empty-active-list"
+      ],
+      [
+        9625,
+        "paused-filter"
+      ],
+      [
+        10719,
+        "paused"
+      ],
+      [
+        10719,
+        "quit"
+      ]
+    ],
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2099-01-01T00:00:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "paused",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:07:38.607Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    }
+  },
+  "restart": {
+    "events": [
+      [16, "start", 40624, "dshr.exe"],
+      [6172, "start", 44084, "DeepSeek Harness.exe", "node-executor"],
+      [8328, "exit", 44084],
+      [8391, "exit", 40624]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 362127360,
+    "samples": 270,
+    "created": 2,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": [
+      [
+        6141,
+        "open"
+      ],
+      [
+        7141,
+        "paused-filter"
+      ],
+      [
+        8312,
+        "reopened"
+      ],
+      [
+        8312,
+        "quit"
+      ]
+    ],
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2099-01-01T00:00:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "paused",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:07:38.607Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    }
+  },
+  "original": {
+    "events": [
+      [15, "start", 41236, "DeepSeek Harness.exe"],
+      [359, "start", 18164, "DeepSeek Harness.exe"],
+      [390, "start", 43788, "DeepSeek Harness.exe"],
+      [422, "start", 42740, "DeepSeek Harness.exe"],
+      [812, "start", 2604, "DeepSeek Harness.exe"],
+      [4453, "start", 44724, "powershell.exe"],
+      [4484, "start", 42172, "powershell.exe"],
+      [4484, "start", 43624, "conhost.exe"],
+      [4500, "start", 34820, "conhost.exe"],
+      [4547, "start", 43516, "DeepSeek Harness.exe"],
+      [4765, "exit", 43516],
+      [4937, "exit", 44724],
+      [4953, "exit", 43624],
+      [5031, "exit", 42172],
+      [5031, "exit", 34820],
+      [5390, "start", 44540, "reg.exe"],
+      [5406, "start", 38792, "conhost.exe"],
+      [5437, "exit", 44540],
+      [5437, "exit", 38792],
+      [5437, "start", 40844, "reg.exe"],
+      [5453, "start", 43700, "conhost.exe"],
+      [5500, "exit", 40844],
+      [5500, "exit", 43700],
+      [5515, "start", 42592, "reg.exe"],
+      [5531, "start", 40876, "conhost.exe"],
+      [5703, "exit", 42592],
+      [5703, "exit", 40876],
+      [5703, "start", 25676, "reg.exe"],
+      [5719, "start", 41204, "conhost.exe"],
+      [7609, "exit", 2604],
+      [7625, "exit", 41204],
+      [7672, "exit", 42740],
+      [7719, "exit", 43788],
+      [7765, "exit", 18164],
+      [7781, "exit", 41236]
+    ],
+    "confirmedAtDrain": [
+      25676
+    ],
+    "treePeakSampledBytes": 1243590656,
+    "samples": 274,
+    "created": 18,
+    "activeAtDrain": 0,
+    "missingExits": [
+      25676
+    ],
+    "missingStarts": 0,
+    "observation": [
+      "自动化任务",
+      "Inspect report",
+      "暂停任务",
+      "已暂停",
+      "Inspect report"
+    ],
+    "saved": {
+      "record": {
+        "id": "rt04-timer",
+        "kind": "after",
+        "title": "Inspect report",
+        "prompt": "Read report",
+        "afterSeconds": 60,
+        "scheduledAt": "2099-01-01T00:00:00.000Z"
+      },
+      "involvedSessionIds": [
+        "desktop-history-benchmark"
+      ],
+      "status": "paused",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-13T04:07:55.139Z",
+      "target": {
+        "kind": "session",
+        "sessionId": "desktop-history-benchmark"
+      },
+      "deliveryHistory": {
+        "records": [],
+        "earlierRecordsUnavailable": true,
+        "earlierRecordsPruned": false
+      }
+    }
+  }
+}

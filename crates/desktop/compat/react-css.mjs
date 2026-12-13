@@ -314,7 +314,12 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         }
         switch (key) {
           case 'display':
-            if (['flex', 'inline-flex', 'grid', 'inline-grid'].includes(value)) style.flexDirection ??= 'row';
+            if (value === 'grid' || value === 'inline-grid') {
+              // Without tracks, CSS places each item in a new implicit row.
+              // Keep intrinsic row heights instead of dividing the space evenly.
+              style.flexDirection = custom['grid-template-columns'] || custom['grid-auto-flow'] === 'column'
+                ? 'row' : 'column';
+            } else if (value === 'flex' || value === 'inline-flex') style.flexDirection ??= 'row';
             style.hidden = value === 'none';
             style.contents = value === 'contents';
             break;
@@ -331,7 +336,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           case 'justify-content': style.justifyContent = value; break;
           case 'flex-wrap': style.flexWrap = value; break;
           case 'grid-template-columns': {
-            const columns = /^repeat\((\d+),\s*minmax\(/.exec(value);
+            const columns = /^repeat\((\d+),\s*(?:minmax\(|1fr\))/.exec(value);
             if (columns) style.gridColumns = Number(columns[1]);
             else if (/^minmax\([^()]+\)(?:\s+minmax\([^()]+\))+$/.test(value)) {
               style.gridColumns = value.match(/minmax\(/g).length;
@@ -376,9 +381,17 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             if (value?.endsWith('px')) style.maxHeight = Number.parseFloat(value);
             else if (/^min\([\d.]+px,\s*100d?vh/.test(value)) style.maxHeight = Number.parseFloat(value.slice(4));
             break;
+          case 'flex-basis':
+            if (value?.endsWith('%')) style.flexBasisFraction = Number.parseFloat(value) / 100;
+            break;
           case 'flex-grow': style.flexGrow = Number(value) > 0; break;
           case 'flex-shrink': if (value === '0') style.flexNone = true; break;
           case 'flex':
+            delete style.flexBasisFraction;
+            if (/^0 0 [\d.]+%$/.test(value)) {
+              style.flexNone = true;
+              style.flexBasisFraction = Number.parseFloat(value.slice(4)) / 100;
+            }
             if (value === 'auto' || value === '1' || value?.startsWith('1 ')) style.flexGrow = true;
             if (value === 'none' || value === '0 0 auto') style.flexNone = true;
             if (/^0 0 [\d.]+px$/.test(value)) {
@@ -667,6 +680,10 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     // by a separate React component. Do not mutate their cached base style.
     for (let index = 0; index < children.length; index++) {
       const child = children[index];
+      if (child.style?.flexBasisFraction != null) {
+        const axis = parentStyle?.flexDirection === 'column' ? 'heightFraction' : 'widthFraction';
+        child.style = { ...child.style, [axis]: child.style.flexBasisFraction };
+      }
       // A block of text next to a fixed control has intrinsic width in CSS.
       // GPUI can measure it at min-content width instead. Allocate the free
       // space only to an otherwise unconstrained stack of text blocks.

@@ -103,3 +103,22 @@ test('bounded scroll columns give text the remaining row width without stretchin
   assert.equal(icon.style.flexGrow, undefined);
   assert.equal(fixed.style.fullWidth, undefined);
 });
+
+test('implicit grid rows and percentage flex bases respect the parent axis', () => {
+  const css = createStyleEngine();
+  css.addSheet(`
+    .form { display: grid }
+    .week { display: grid; grid-template-columns: repeat(7, 1fr) }
+    .detail { flex: 0 0 47% }
+  `);
+  assert.equal(css.styleFor('form').flexDirection, 'column');
+  assert.equal(css.styleFor('week').gridColumns, 7);
+  assert.equal(css.styleFor('week').flexDirection, 'row');
+  const style = css.styleFor('detail');
+  for (const [flexDirection, key] of [['row', 'widthFraction'], ['column', 'heightFraction']]) {
+    const item = { style, children: [] };
+    css.applyChildren([], [item], () => [], [], { flexDirection });
+    assert.equal(item.style[key], 0.47);
+    assert.equal(style[key], undefined);
+  }
+});

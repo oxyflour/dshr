@@ -359,7 +359,10 @@ export function createWorkspaceClient(host, archive) {
     openInApp.update(snapshot.appOpen);
     view.headerMenu.update(snapshot.sessionHeaderMenu);
     view.state.set(snapshot);
-    if (previous.schedule?.revision !== snapshot.schedule?.revision) schedules.changed();
+    // The header only needs active reminders. Refresh the shared catalog
+    // when a manager first subscribes to paused and ended tasks too.
+    if (previous.schedule?.revision !== snapshot.schedule?.revision
+      || (!previous.schedule?.main && snapshot.schedule?.main)) schedules.changed();
   }
 
   function restoreView(view, preferences) {

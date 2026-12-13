@@ -47,6 +47,15 @@ def node_role(handle):
 
 
 def observe(job, port, started, stop, classify):
+    handles = {}
+    try:
+        return observe_events(job, port, started, stop, classify, handles)
+    finally:
+        for handle in handles.values():
+            _winapi.CloseHandle(handle)
+
+
+def observe_events(job, port, started, stop, classify, handles):
     events = []
     live = {}
     peak = samples = 0
@@ -59,9 +68,16 @@ def observe(job, port, started, stop, classify):
             ms = round((time.monotonic() - started) * 1000)
             if code.value == 6:
                 live[pid] = '?'
+                # Retain the process identity for a second check if the Job
+                # omits an exit notification for a short-lived child.
+                handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+                if handle:
+                    handles[pid] = handle
                 events.append([ms, 'start', pid, '?'])
             elif code.value in (7, 8):
                 del live[pid]
+                if pid in handles:
+                    _winapi.CloseHandle(handles.pop(pid))
                 events.append([ms, 'exit' if code.value == 7 else 'abnormal', pid])
             elif code.value == 4:
                 drained = True
@@ -75,7 +91,9 @@ def observe(job, port, started, stop, classify):
             created, active = (wt.DWORD * 2).from_buffer(accounting, 36)
             if not samples or active or not created:
                 raise RuntimeError('invalid job accounting')
-            return dict(events=events, treePeakSampledBytes=peak, samples=samples,
+            confirmed = [pid for pid in live if pid in handles
+                         and _winapi.WaitForSingleObject(handles[pid], 0) == 0]
+            return dict(events=events, confirmedAtDrain=confirmed, treePeakSampledBytes=peak, samples=samples,
                         created=created, activeAtDrain=active, missingExits=list(live),
                         missingStarts=created - sum(row[1] == 'start' for row in events))
         # PROCESS_MEMORY_COUNTERS: two DWORDs, PeakWorkingSetSize, WorkingSetSize.
