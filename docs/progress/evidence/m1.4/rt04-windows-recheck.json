@@ -1,0 +1,215 @@
+{
+  "delivery": {
+    "sha256": "3e7e651a3ea6a158e1b2b5c2529c96927c82bf36fc7eafd02753372f993dd7e5",
+    "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+    "doubleClick": {
+      "events": [
+        [47, "start", 44920, "dshr.exe"],
+        [141, "exit", 44920]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 40976384,
+      "samples": 4,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "repeat launch"
+    },
+    "profile": {
+      "events": [
+        [15, "start", 34480, "dshr.exe"],
+        [62, "exit", 34480]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 32854016,
+      "samples": 2,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "repeat launch"
+    },
+    "otherHome": {
+      "events": [
+        [16, "start", 28348, "dshr.exe"],
+        [2016, "exit", 28348]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 149098496,
+      "samples": 65,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "blank composer visible"
+    },
+    "owner": {
+      "events": [
+        [0, "start", 28692, "dshr.exe"],
+        [5047, "exit", 28692]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 152371200,
+      "samples": 161,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "same HWND and draft after both restores and independent launch"
+    },
+    "reopen": {
+      "events": [
+        [0, "start", 39920, "dshr.exe"],
+        [1875, "exit", 39920]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 148692992,
+      "samples": 60,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "blank composer visible"
+    },
+    "race": [
+      {
+        "events": [
+          [16, "start", 43300, "dshr.exe"],
+          [1860, "exit", 43300]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 151617536,
+        "samples": 60,
+        "created": 1,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "exitCode": 71,
+        "observation": "owner"
+      },
+      {
+        "events": [
+          [16, "start", 43972, "dshr.exe"],
+          [813, "exit", 43972]
+        ],
+        "confirmedAtDrain": [],
+        "treePeakSampledBytes": 14282752,
+        "samples": 26,
+        "created": 1,
+        "activeAtDrain": 0,
+        "missingExits": [],
+        "missingStarts": 0,
+        "exitCode": 0,
+        "observation": "duplicate"
+      }
+    ],
+    "afterCrash": {
+      "events": [
+        [0, "start", 32344, "dshr.exe"],
+        [1875, "exit", 32344]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 149045248,
+      "samples": 61,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "blank composer visible"
+    },
+    "original": {
+      "events": [
+        [31, "start", 44604, "DeepSeek Harness.exe"],
+        [375, "start", 40584, "DeepSeek Harness.exe"],
+        [453, "start", 43056, "DeepSeek Harness.exe"],
+        [562, "start", 24476, "DeepSeek Harness.exe"],
+        [953, "start", 26060, "DeepSeek Harness.exe"],
+        [4703, "start", 30152, "powershell.exe"],
+        [4718, "start", 39812, "powershell.exe"],
+        [4734, "start", 23416, "conhost.exe"],
+        [4734, "start", 44180, "conhost.exe"],
+        [4781, "start", 39404, "DeepSeek Harness.exe"],
+        [4984, "exit", 39404],
+        [5172, "exit", 30152],
+        [5172, "exit", 23416],
+        [5297, "exit", 39812],
+        [5297, "exit", 44180],
+        [5734, "start", 33936, "reg.exe"],
+        [5750, "start", 4896, "conhost.exe"],
+        [5781, "exit", 33936],
+        [5781, "exit", 4896],
+        [5797, "start", 18924, "reg.exe"],
+        [5797, "start", 15428, "conhost.exe"],
+        [5859, "exit", 18924],
+        [5859, "exit", 15428],
+        [5859, "start", 29808, "reg.exe"],
+        [5875, "start", 14920, "conhost.exe"],
+        [5953, "start", 13236, "powershell.exe"],
+        [5953, "start", 43120, "conhost.exe"],
+        [6047, "exit", 29808],
+        [6047, "exit", 14920],
+        [6047, "start", 39092, "reg.exe"],
+        [6062, "start", 22572, "conhost.exe"],
+        [6218, "exit", 13236],
+        [6234, "exit", 43120],
+        [8656, "exit", 26060],
+        [8672, "exit", 22572],
+        [8703, "exit", 24476],
+        [8734, "exit", 43056],
+        [8765, "exit", 40584],
+        [8797, "exit", 44604]
+      ],
+      "confirmedAtDrain": [
+        39092
+      ],
+      "treePeakSampledBytes": 1232228352,
+      "samples": 307,
+      "created": 20,
+      "activeAtDrain": 0,
+      "missingExits": [
+        39092
+      ],
+      "missingStarts": 0,
+      "observation": {
+        "restoredSameWindow": true,
+        "repeat": {
+          "events": [
+            [16, "start", 36924, "DeepSeek Harness.exe"],
+            [406, "start", 34860, "DeepSeek Harness.exe"],
+            [422, "start", 21488, "DeepSeek Harness.exe"],
+            [437, "exit", 34860],
+            [453, "exit", 36924]
+          ],
+          "confirmedAtDrain": [
+            21488
+          ],
+          "treePeakSampledBytes": 402067456,
+          "samples": 19,
+          "created": 3,
+          "activeAtDrain": 0,
+          "missingExits": [
+            21488
+          ],
+          "missingStarts": 0,
+          "observation": "repeat launch"
+        }
+      }
+    }
+  },
+  "gpuiTest": {
+    "events": [
+      [0, "start", 41124, "dshr-33946b417574a100.exe"],
+      [4156, "exit", 41124]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 196136960,
+    "samples": 133,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "conversation::react_input::react_controls::window_tests::multi_window::installed_input_windows_isolate_menu_and_close",
+    "testSha256": "758f0d679039b7ca8f7105f8fb18a65d1336c87b9cf07d610b7b50224f02bead"
+  }
+}

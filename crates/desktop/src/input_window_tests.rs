@@ -8,6 +8,9 @@ use gpui::{AppContext, AsyncApp, Bounds, WindowHandle, WindowOptions, point, px,
 use serde_json::json;
 use std::{fs, io, time::Instant};
 
+#[path = "input_multi_window_tests.rs"]
+mod multi_window;
+
 async fn click(
     window: WindowHandle<Conversation>,
     cx: &mut AsyncApp,
