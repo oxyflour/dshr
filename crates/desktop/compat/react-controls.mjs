@@ -223,7 +223,8 @@ export function createControlDocument(document, current, dispatch, focus, scroll
         listener.call(payload.currentTarget, payload);
       }
       dispatch(view, parent, name, payload);
-      if (stopped) break;
+      // Element scroll participates in capture, but does not bubble to ancestors.
+      if (stopped || name === 'scroll') break;
     }
     return prevented;
   }
@@ -269,13 +270,16 @@ export function createControlDocument(document, current, dispatch, focus, scroll
     geometry(view, id, { left, width, viewport, top, height, viewportHeight, x, y }) {
       const element = view.elements.get(id);
       if (!element) return;
+      // Layout and ResizeObserver notifications are not scroll events. A
+      // synthetic scroll at offset zero can trigger an unsolicited older page.
+      const moved = element.scrollLeft !== (left ?? 0) || element.scrollTop !== (top ?? 0);
       const resized = element.clientWidth !== viewport || element.clientHeight !== viewportHeight;
       const contentChanged = element.scrollWidth !== width || element.scrollHeight !== height;
       element.geometry = { left, width, viewport, top, height, viewportHeight, x, y };
       if (resized || contentChanged) for (const callback of element.observers) callback();
       for (const callback of element.geometryObservers) callback();
       if (resized && element.node?.zoomScroll) invalidate(view);
-      bubble(view, id, 'scroll');
+      if (moved) bubble(view, id, 'scroll');
     },
     wheel(view, id, { deltaX, deltaY, control, x, y }) {
       bubble(view, id, 'wheel', { deltaX, deltaY, deltaMode: 0, ctrlKey: control === true, clientX: x, clientY: y });

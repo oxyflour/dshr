@@ -86,8 +86,8 @@ export async function selectConversation(renderer, sessionId) {
     const row = [...document.querySelectorAll('[data-row-key]')].find(element =>
       element.getAttribute('data-row-key') === 'session:' + ${id});
     if (row) {
-      if (!globalThis.__dshrRenderProbeSelected) {
-        globalThis.__dshrRenderProbeSelected = true;
+      if (globalThis.__dshrRenderProbeSelected !== ${id}) {
+        globalThis.__dshrRenderProbeSelected = ${id};
         row.click();
       }
       return false;

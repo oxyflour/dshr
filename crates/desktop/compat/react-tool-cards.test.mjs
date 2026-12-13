@@ -470,7 +470,17 @@ test('stock trajectory projects committed records, opens details and isolates se
   send({ kind: 'show', serial: 3, session: 'trajectory-c' });
   send({ kind: 'history', serial: 3, events, hasMore: true });
   const paged = await next(frame => frame.serial === 3 && nodes(frame).some(n => n.label === '加载更早的历史'));
-  event(nodes(paged).find(n => n.label === '加载更早的历史'), 'click', { serial: 3 });
+  const pane = nodes(paged).find(n => n.nativeSlot === 'trajectory-scroll');
+  const bounds = { serial: 3, x: 0, y: 0, top: 0, left: 0, height: 800, width: 500, viewport: 500, viewportHeight: 400 };
+  event(pane, 'geometry', bounds);
+  event(pane, 'geometry', { ...bounds, height: 900 });
+  // The search update is a barrier for both geometry messages. Neither a
+  // first layout nor a resize should be interpreted as scrolling to the top.
+  event(nodes(paged).find(n => n.label === '搜索轨迹' && n.input), 'change', { serial: 3, value: 'prompt' });
+  const changed = await next(frame => frame.serial === 3 &&
+    (frame.kind === 'loadOlder' || nodes(frame).some(n => n.input?.value === 'prompt')));
+  assert.notEqual(changed.kind, 'loadOlder');
+  event(nodes(changed).find(n => n.label === '加载更早的历史'), 'click', { serial: 3 });
   await next(frame => frame.kind === 'loadOlder' && frame.serial === 3);
   send({ kind: 'history', serial: 3, change: 'prepend', hasMore: false, events: [
     entry(0, 'user/message', { id: 'earlier', role: 'user', source: { kind: 'user' }, content: text('Earlier prompt') }, 'append'),

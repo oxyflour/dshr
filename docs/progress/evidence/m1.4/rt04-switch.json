@@ -1,0 +1,157 @@
+{
+  "release": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 1000,
+    "events": 6000,
+    "bytes": 81859,
+    "storedSha256": "d03ab289c113b7fcbda958aa02c4971ae985ccfa66aee901ff0edb32fb92e498",
+    "eventSha256": "413be472ea4f11f58fd8152239390d3b109191bb7ce70ad3ecbb3e3a1b3c6de3"
+  },
+  "sha256": "e31b33ca03e5ae21f6a67c3344d12d4269d3212447c6bfc5fa955520088f01a1",
+  "sessions": {
+    "another-session": "e31fc0a500f0b20b3b0d9cdcff91796c95650863039ec9f98d052196872ef339",
+    "desktop-history-benchmark": "d03ab289c113b7fcbda958aa02c4971ae985ccfa66aee901ff0edb32fb92e498"
+  },
+  "native": {
+    "events": [
+      [16, "start", 38376, "dshr.exe"],
+      [12719, "exit", 38376]
+    ],
+    "treePeakSampledBytes": 260022272,
+    "samples": 404,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": [
+      3,
+      1000,
+      "trajectory",
+      {
+        "trajectoryVisible": 1000
+      },
+      1000,
+      3,
+      {
+        "longReadyAtSwitch": false
+      },
+      3,
+      {
+        "stableShortFrames": 16
+      }
+    ],
+    "historyUnchanged": true,
+    "addedFiles": 0,
+    "changedFiles": [],
+    "replay": {
+      "another-session": {
+        "verified": 18,
+        "appended": []
+      },
+      "desktop-history-benchmark": {
+        "verified": 6000,
+        "appended": []
+      }
+    }
+  },
+  "original": {
+    "events": [
+      [32, "start", 29584, "DeepSeek Harness.exe"],
+      [391, "start", 12772, "DeepSeek Harness.exe"],
+      [407, "start", 17452, "DeepSeek Harness.exe"],
+      [438, "start", 42460, "DeepSeek Harness.exe"],
+      [860, "start", 28612, "DeepSeek Harness.exe"],
+      [4672, "start", 44640, "powershell.exe"],
+      [4688, "start", 7104, "conhost.exe"],
+      [4688, "start", 18352, "powershell.exe"],
+      [4703, "start", 40564, "conhost.exe"],
+      [4766, "start", 43596, "DeepSeek Harness.exe"],
+      [5047, "exit", 43596],
+      [5219, "exit", 44640],
+      [5219, "exit", 7104],
+      [5328, "exit", 18352],
+      [5328, "exit", 40564],
+      [5672, "start", 35760, "reg.exe"],
+      [5688, "start", 30908, "conhost.exe"],
+      [5735, "exit", 35760],
+      [5735, "exit", 30908],
+      [5735, "start", 35064, "reg.exe"],
+      [5750, "start", 34876, "conhost.exe"],
+      [5797, "exit", 35064],
+      [5797, "exit", 34876],
+      [5813, "start", 41604, "reg.exe"],
+      [5828, "start", 40976, "conhost.exe"],
+      [6016, "exit", 41604],
+      [6016, "exit", 40976],
+      [6032, "start", 17088, "reg.exe"],
+      [6032, "start", 9788, "conhost.exe"],
+      [9532, "exit", 17088],
+      [9532, "exit", 9788],
+      [9547, "start", 22448, "reg.exe"],
+      [9563, "start", 39940, "conhost.exe"],
+      [11188, "exit", 28612],
+      [11188, "exit", 39940],
+      [11266, "exit", 42460],
+      [11282, "exit", 17452],
+      [11344, "exit", 12772],
+      [11375, "exit", 29584]
+    ],
+    "treePeakSampledBytes": 1253072896,
+    "samples": 389,
+    "created": 20,
+    "activeAtDrain": 0,
+    "missingExits": [
+      22448
+    ],
+    "missingStarts": 0,
+    "observation": [
+      3,
+      1000,
+      {
+        "trajectoryFirstMounted": 987,
+        "visibleTurns": [
+          993,
+          994,
+          995,
+          996,
+          997,
+          998,
+          999,
+          1000
+        ]
+      },
+      1000,
+      3,
+      3
+    ],
+    "historyUnchanged": false,
+    "addedFiles": 1,
+    "changedFiles": [
+      "another-session",
+      "desktop-history-benchmark"
+    ],
+    "replay": {
+      "another-session": {
+        "verified": 18,
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy"
+        ]
+      },
+      "desktop-history-benchmark": {
+        "verified": 6000,
+        "appended": [
+          "session/end-seed",
+          "permission/preset",
+          "sandbox/mode",
+          "approval/policy"
+        ]
+      }
+    }
+  }
+}

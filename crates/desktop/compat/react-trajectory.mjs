@@ -16,10 +16,19 @@ function virtualizerFromFrontend(frontend) {
     const [, refresh] = React.useReducer(value => value + 1, 0);
     const [virtualizer] = React.useState(() => new Virtualizer(options));
     virtualizer.setOptions({
-      observeElementRect: ({ scrollElement }, publish) => {
+      observeElementRect: (instance, publish) => {
+        const { scrollElement } = instance;
+        // React runs layout effects before GPUI can report the first content
+        // extent. Resolve the end anchor once, when the pane can actually scroll.
+        let anchorPending = instance.options.anchorTo === 'end';
         const report = () => {
           const { clientWidth: width, clientHeight: height } = scrollElement;
-          if (height > 0) publish({ width, height });
+          if (height <= 0) return;
+          publish({ width, height });
+          if (anchorPending && instance.options.count && scrollElement.scrollHeight > height) {
+            anchorPending = false;
+            instance.scrollToEnd({ behavior: 'auto' });
+          }
         };
         report();
         return scrollElement.observeGeometry(report);
