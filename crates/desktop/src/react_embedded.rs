@@ -518,6 +518,33 @@ mod tests {
 
     #[test]
     #[ignore = "requires the locked Desktop archive"]
+    fn embedded_ui_question_reopens_without_accepting_old_clicks() {
+        let (tx, frames) = ReactClient::Questions.open::<Value>().unwrap();
+        let show = |serial| json!({"kind":"show","serial":serial,"session":"q","request":{
+            "callId":"same","keyed":true,"questions":[{"id":"color","question":"Which color?",
+            "options":[{"label":"Red","description":"Red color"},{"label":"Blue","description":"Blue color"}]}]}});
+        tx.send_blocking(show(1)).unwrap();
+        let old = next(&frames, "frame");
+        let red = button(&old["tree"], "Red").unwrap();
+        tx.send_blocking(json!({"kind":"hide"})).unwrap();
+        tx.send_blocking(show(3)).unwrap();
+        let restored = loop {
+            let frame = next(&frames, "frame");
+            if frame["serial"] == 3 {
+                break frame;
+            }
+        };
+        let blue = button(&restored["tree"], "Blue").unwrap();
+        for (serial, id) in [(1, red), (3, blue)] {
+            tx.send_blocking(json!({"kind":"event","serial":serial,"event":"click","id":id})).unwrap();
+        }
+        let draft = next(&frames, "draft");
+        assert_eq!(draft["serial"], 3);
+        assert_eq!(draft["progress"]["drafts"][0]["selected"], json!(["Blue"]));
+    }
+
+    #[test]
+    #[ignore = "requires the locked Desktop archive"]
     fn embedded_ui_composer_shows_real_input_bar() {
         let (sender, frames) = ReactClient::Composer.open::<Value>().unwrap();
         sender

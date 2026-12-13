@@ -47,10 +47,18 @@ def window(pid):
     return found[0] if found else None
 
 
-def click(hwnd, x, y):
+def mouse_position(hwnd, x, y):
     pt, rect = wt.POINT(), wt.RECT()
     check(u.ClientToScreen(hwnd, c.byref(pt)))
     check(u.GetWindowRect(hwnd, c.byref(rect)))
-    pos = (rect.top + y - pt.y) * 65536 + rect.left + x - pt.x
+    return (rect.top + y - pt.y) * 65536 + rect.left + x - pt.x
+
+
+def move_pointer(hwnd, x, y):
+    check(u.PostMessageW(hwnd, 512, 0, mouse_position(hwnd, x, y)))
+
+
+def click(hwnd, x, y):
+    pos = mouse_position(hwnd, x, y)
     for msg in [512, 513, 514]:
         check(u.PostMessageW(hwnd, msg, int(msg == 513), pos))

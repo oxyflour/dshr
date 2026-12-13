@@ -1,0 +1,699 @@
+{
+  "history": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 20,
+    "bytes": 939,
+    "storedSha256": "f5352ea163ddd8a7cf044bb3be5d04cefd88c544acfd2d8711d82e31698019f9",
+    "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+  },
+  "nativeSha256": "cf456f424d4806e2a1034248fefc10a964eaa8b4106216f60621c50ec53c96a8",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "modelSha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+  "serverSha256": "8f3d4c007ce18d85ceb1258030510c4270a4a6d4cc6273a29ac348d4a580f9a9",
+  "serverVersion": "b13171",
+  "prompt": "You must ask the user, never choose a color yourself. Call ask_user_question now. Use <tool_call> and </tool_call> for the function call. Use exactly these arguments: {\"questions\":[{\"id\":\"color\",\"header\":\"Color\",\"question\":\"Which color?\",\"options\":[{\"label\":\"Red\",\"description\":\"Red color\"},{\"label\":\"Blue\",\"description\":\"Blue color\"}]}]}. Wait for the tool result.",
+  "native": {
+    "events": [
+      [31, "start", 38700, "dshr.exe"],
+      [7391, "start", 42576, "DeepSeek Harness.exe", "node-executor"],
+      [93016, "start", 5844, "DeepSeek Harness.exe", "workspace-git-probe"],
+      [93219, "start", 19980, "git.exe"],
+      [93235, "start", 26360, "conhost.exe"],
+      [93266, "start", 39752, "git.exe"],
+      [93297, "exit", 39752],
+      [93297, "exit", 19980],
+      [93297, "exit", 26360],
+      [93313, "exit", 5844],
+      [107016, "exit", 42576],
+      [107047, "exit", 38700]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 550879232,
+    "samples": 3440,
+    "created": 6,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "sent": 7250,
+      "question": 93797,
+      "away": 94875,
+      "returned": 96078,
+      "hover": 97313,
+      "selected": 98563,
+      "afterSubmit": 100047,
+      "backgroundEndings": [
+        "completed"
+      ],
+      "settledAway": 103656,
+      "finished": 104938
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "The selected color is Blue."
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\": [{\"id\": \"color\", \"question\": \"Which color?\",\"options\":[{\"label\": \"Red\", \"description\": \"Red color\"},{\"label\": \"Blue\", \"description\": \"Blue color\"}]}]}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "ab7e70de-f4c4-4250-80f5-ea2d4837c440",
+            "role": "tool",
+            "toolCallId": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum",
+            "source": {
+              "kind": "tool",
+              "callId": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum"
+            },
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"answers\":[{\"id\":\"color\",\"selected\":[\"Blue\"]}]}"
+              }
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\": [{\"id\": \"color\", \"question\": \"Which color?\",\"options\":[{\"label\": \"Red\", \"description\": \"Red color\"},{\"label\": \"Blue\", \"description\": \"Blue color\"}]}]}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    },
+    "neighbor": {
+      "id": "question-neighbor",
+      "verified": 6
+    }
+  },
+  "nativeRestart": {
+    "events": [
+      [0, "start", 43756, "dshr.exe"],
+      [6235, "exit", 43756]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 186200064,
+    "samples": 201,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "reopened",
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "present",
+          "pwsh",
+          "read",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 5,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "The selected color is Blue."
+      ],
+      "retryCodes": [
+        "TIMEOUT"
+      ],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\": [{\"id\": \"color\", \"question\": \"Which color?\",\"options\":[{\"label\": \"Red\", \"description\": \"Red color\"},{\"label\": \"Blue\", \"description\": \"Blue color\"}]}]}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "id": "ab7e70de-f4c4-4250-80f5-ea2d4837c440",
+            "role": "tool",
+            "toolCallId": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum",
+            "source": {
+              "kind": "tool",
+              "callId": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum"
+            },
+            "isError": false,
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"answers\":[{\"id\":\"color\",\"selected\":[\"Blue\"]}]}"
+              }
+            ]
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "BAuFipPaIXe2XcXkvFteye9JV8aJEWum",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\": [{\"id\": \"color\", \"question\": \"Which color?\",\"options\":[{\"label\": \"Red\", \"description\": \"Red color\"},{\"label\": \"Blue\", \"description\": \"Blue color\"}]}]}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "turn/start",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "assistant/attempt",
+        "llm/retry",
+        "llm/retry-started",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    },
+    "neighbor": {
+      "id": "question-neighbor",
+      "verified": 6
+    }
+  },
+  "original": {
+    "events": [
+      [16, "start", 42584, "DeepSeek Harness.exe", "unclassified"],
+      [359, "start", 24660, "DeepSeek Harness.exe", "unclassified"],
+      [359, "start", 33268, "DeepSeek Harness.exe", "unclassified"],
+      [391, "start", 26500, "DeepSeek Harness.exe", "unclassified"],
+      [766, "start", 35700, "DeepSeek Harness.exe", "forbidden"],
+      [4328, "start", 27244, "powershell.exe"],
+      [4359, "start", 31856, "conhost.exe"],
+      [4359, "start", 30172, "powershell.exe"],
+      [4375, "start", 43016, "conhost.exe"],
+      [4750, "exit", 27244],
+      [4750, "exit", 31856],
+      [4828, "exit", 30172],
+      [4844, "exit", 43016],
+      [5031, "start", 13556, "reg.exe"],
+      [5047, "start", 42816, "conhost.exe"],
+      [5078, "exit", 13556],
+      [5078, "exit", 42816],
+      [5078, "start", 14484, "reg.exe"],
+      [5094, "start", 43712, "conhost.exe"],
+      [5141, "exit", 14484],
+      [5156, "exit", 43712],
+      [5156, "start", 38740, "reg.exe"],
+      [5172, "start", 36604, "conhost.exe"],
+      [5328, "exit", 38740],
+      [5344, "exit", 36604],
+      [5344, "start", 16408, "reg.exe"],
+      [5359, "start", 44072, "conhost.exe"],
+      [5688, "start", 42768, "DeepSeek Harness.exe", "workspace-git-probe"],
+      [5969, "start", 39244, "git.exe"],
+      [6000, "start", 42412, "conhost.exe"],
+      [6047, "start", 25328, "git.exe"],
+      [6078, "exit", 25328],
+      [6078, "exit", 39244],
+      [6094, "exit", 42412],
+      [6109, "exit", 42768],
+      [9578, "exit", 16408],
+      [9578, "exit", 44072],
+      [9594, "start", 37468, "reg.exe"],
+      [9609, "start", 42384, "conhost.exe"],
+      [12688, "exit", 37468],
+      [12688, "exit", 42384],
+      [120359, "start", 43948, "DeepSeek Harness.exe", "unclassified"],
+      [121891, "exit", 43948],
+      [161906, "exit", 35700],
+      [161969, "exit", 26500],
+      [162000, "exit", 33268],
+      [162047, "exit", 24660],
+      [162078, "exit", 42584]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1316057088,
+    "samples": 5159,
+    "created": 24,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "answered": true
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 6,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "The selected color is Blue."
+      ],
+      "retryCodes": [],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\":[{\"id\":\"color\",\"question\":\"Which color?\",\"options\":[{\"label\":\"Red\",\"description\":\"Red color\"},{\"label\":\"Blue\",\"description\":\"Blue color\"}]}]}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "role": "tool",
+            "source": {
+              "kind": "tool",
+              "callId": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf"
+            },
+            "toolCallId": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf",
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"answers\":[{\"id\":\"color\",\"selected\":[\"Blue\"]}]}"
+              }
+            ],
+            "isError": false,
+            "id": "7e2e2e31-b157-4eef-910c-b8dd82587152"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\":[{\"id\":\"color\",\"question\":\"Which color?\",\"options\":[{\"label\":\"Red\",\"description\":\"Red color\"},{\"label\":\"Blue\",\"description\":\"Blue color\"}]}]}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end"
+      ],
+      "writes": []
+    }
+  },
+  "originalRestart": {
+    "events": [
+      [16, "start", 44776, "DeepSeek Harness.exe", "unclassified"],
+      [422, "start", 38940, "DeepSeek Harness.exe", "unclassified"],
+      [453, "start", 21224, "DeepSeek Harness.exe", "unclassified"],
+      [485, "start", 7592, "DeepSeek Harness.exe", "unclassified"],
+      [1000, "start", 10852, "DeepSeek Harness.exe", "forbidden"],
+      [5781, "start", 40372, "powershell.exe"],
+      [5797, "start", 44316, "powershell.exe"],
+      [5797, "start", 28348, "conhost.exe"],
+      [5828, "start", 43228, "conhost.exe"],
+      [6406, "exit", 40372],
+      [6422, "exit", 28348],
+      [6563, "exit", 44316],
+      [6563, "exit", 43228],
+      [6750, "start", 21508, "reg.exe"],
+      [6781, "start", 16516, "conhost.exe"],
+      [6828, "exit", 21508],
+      [6828, "exit", 16516],
+      [6828, "start", 30472, "reg.exe"],
+      [6844, "start", 41076, "conhost.exe"],
+      [6922, "exit", 30472],
+      [6922, "exit", 41076],
+      [6922, "start", 22572, "reg.exe"],
+      [6938, "start", 38500, "conhost.exe"],
+      [7203, "exit", 22572],
+      [7203, "exit", 38500],
+      [7203, "start", 38976, "reg.exe"],
+      [7219, "start", 16992, "conhost.exe"],
+      [11578, "exit", 38976],
+      [11578, "exit", 16992],
+      [11594, "start", 44464, "reg.exe"],
+      [11610, "start", 44336, "conhost.exe"],
+      [14703, "exit", 44464],
+      [14703, "exit", 44336],
+      [15047, "exit", 10852],
+      [15094, "exit", 7592],
+      [15110, "exit", 21224],
+      [15172, "exit", 38940],
+      [15203, "exit", 44776]
+    ],
+    "confirmedAtDrain": [],
+    "treePeakSampledBytes": 1271939072,
+    "samples": 512,
+    "created": 19,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": {
+      "restart": true,
+      "stopped": false
+    },
+    "history": {
+      "verified": 20,
+      "toolNames": [
+        [
+          "ask_user_question",
+          "create_goal",
+          "edit",
+          "get_goal",
+          "glob",
+          "grep",
+          "job_kill",
+          "job_list",
+          "job_output",
+          "list_agents",
+          "list_subagent_models",
+          "load_workspace_dependencies",
+          "plugin_manager",
+          "present",
+          "pwsh",
+          "read",
+          "read_image",
+          "schedule_create",
+          "schedule_edit",
+          "schedule_list",
+          "schedule_view",
+          "send_message",
+          "skill",
+          "subagent",
+          "subagent_fork",
+          "todo_write",
+          "update_goal",
+          "wait_agent",
+          "web_fetch",
+          "workflow",
+          "working_directory",
+          "write"
+        ]
+      ],
+      "attempts": [
+        {
+          "streamLength": 6,
+          "types": [
+            "tool-call"
+          ]
+        },
+        {
+          "streamLength": 5,
+          "types": [
+            "text"
+          ]
+        }
+      ],
+      "replies": [
+        "",
+        "The selected color is Blue."
+      ],
+      "retryCodes": [],
+      "toolEvents": [
+        {
+          "turn": 4,
+          "step": 1,
+          "callId": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\":[{\"id\":\"color\",\"question\":\"Which color?\",\"options\":[{\"label\":\"Red\",\"description\":\"Red color\"},{\"label\":\"Blue\",\"description\":\"Blue color\"}]}]}"
+        },
+        {
+          "turn": 4,
+          "step": 1,
+          "message": {
+            "role": "tool",
+            "source": {
+              "kind": "tool",
+              "callId": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf"
+            },
+            "toolCallId": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf",
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"answers\":[{\"id\":\"color\",\"selected\":[\"Blue\"]}]}"
+              }
+            ],
+            "isError": false,
+            "id": "7e2e2e31-b157-4eef-910c-b8dd82587152"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "type": "tool-call",
+          "id": "AjhdS4rEwD6bg6NNNdnayBAL451YRnrf",
+          "name": "ask_user_question",
+          "arguments": "{\"questions\":[{\"id\":\"color\",\"question\":\"Which color?\",\"options\":[{\"label\":\"Red\",\"description\":\"Red color\"},{\"label\":\"Blue\",\"description\":\"Blue color\"}]}]}"
+        }
+      ],
+      "errorCodes": [],
+      "endings": [
+        "completed"
+      ],
+      "appended": [
+        "session/end-seed",
+        "permission/preset",
+        "sandbox/mode",
+        "approval/policy",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "user/message",
+        "request/header",
+        "request/context",
+        "session/title",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "tool/call",
+        "tool/result",
+        "step/end",
+        "step/start",
+        "session-log-deepseek/delivery-accepted",
+        "assistant/message",
+        "step/end",
+        "turn/end",
+        "session/end-seed"
+      ],
+      "writes": []
+    }
+  },
+  "referenceSeed": {
+    "releaseTag": "dsh-v0.2.2-rc.5",
+    "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "packageVersion": "0.2.2-rc.5",
+    "sessionId": "desktop-history-benchmark",
+    "turns": 3,
+    "events": 20,
+    "bytes": 939,
+    "storedSha256": "e12ae02de0d2fbecde4d81a04e82e5cb16a04a753a2bd38daba662cb99b63d2c",
+    "eventSha256": "2627c58383df1778a2a59fa9ba5af62e998b3518e747b13613a4beee191f13a3"
+  }
+}

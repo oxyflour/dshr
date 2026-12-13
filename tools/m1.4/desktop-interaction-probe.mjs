@@ -19,17 +19,24 @@ try {
     await until(() => page.evaluate(`Boolean([...document.querySelectorAll('button[aria-label="停止生成"]')]
       .find(e => e.getClientRects().length && !e.disabled))`));
   } else if (action === 'answer') {
-    const click = async label => until(() => page.evaluate(`(() => {
-      const matches = [...document.querySelectorAll('button,[role="option"],[role="radio"]')]
+    await until(() => page.evaluate(`(() => {
+      const matches = [...document.querySelectorAll('button[role="radio"]')]
         .filter(el => el.getClientRects().length && !el.disabled &&
-          (el.textContent.trim() === ${JSON.stringify(label)} ||
-           [...el.querySelectorAll('*')].some(span => span.textContent.trim() === ${JSON.stringify(label)})));
+          el.getAttribute('aria-label') === ${JSON.stringify(text)});
       if (matches.length !== 1) return false;
       matches[0].click();
       return true;
     })()`));
-    await click(text);
-    await click('提交');
+    await until(() => page.evaluate(`(() => {
+      const selected = [...document.querySelectorAll('button[role="radio"][aria-checked="true"]')]
+        .filter(el => el.getClientRects().length);
+      if (selected.length !== 1 || selected[0].getAttribute('aria-label') !== ${JSON.stringify(text)}) return false;
+      const submit = [...document.querySelectorAll('button')].filter(el =>
+        el.getClientRects().length && !el.disabled && el.textContent.trim() === '提交');
+      if (submit.length !== 1) return false;
+      submit[0].click();
+      return true;
+    })()`));
   } else if (action === 'inspect') {
     console.log(JSON.stringify(await page.evaluate(`[...document.querySelectorAll('button,[role="option"],[role="radio"]')]
       .filter(el => el.getClientRects().length).map(el => [el.textContent.slice(0,50), el.getAttribute('aria-label')])`)));
