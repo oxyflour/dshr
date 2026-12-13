@@ -938,7 +938,7 @@ pub fn run_interactive_compaction(
         &request.raw_input,
         request.has_attachments,
         cancellation,
-        |session| open_model(&mut options, session, true),
+        |session| open_model(&mut options, session, TurnOrigin::Interactive),
     )
 }
 
@@ -960,8 +960,22 @@ struct ClientTurn<'a> {
     outcome: &'a mut Option<TurnOutcome>,
     input: Option<crate::InteractiveInput>,
     submitted_prompt: Option<crate::SubmittedPrompt>,
-    goal_only: bool,
-    queued_wake: bool,
+    origin: TurnOrigin,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TurnOrigin {
+    Cli,
+    Interactive,
+    ArmedGoal,
+    JobWake,
+    ScheduleWake,
+}
+
+impl TurnOrigin {
+    fn queued(self) -> bool {
+        matches!(self, Self::JobWake | Self::ScheduleWake)
+    }
 }
 
 enum InteractiveSubject<'a> {
@@ -1183,10 +1197,12 @@ fn run_interactive(
     use crate::interactive_sessions::{
         agent_preset_locked, commit_agent_preset, recorded_agent_preset,
     };
-    let queued_wake = matches!(
-        subject,
-        InteractiveSubject::JobWake(_) | InteractiveSubject::ScheduleWake(_)
-    );
+    let origin = match subject {
+        InteractiveSubject::JobWake(_) => TurnOrigin::JobWake,
+        InteractiveSubject::ScheduleWake(_) => TurnOrigin::ScheduleWake,
+        InteractiveSubject::ArmedGoal => TurnOrigin::ArmedGoal,
+        InteractiveSubject::Child(_) | InteractiveSubject::Root => TurnOrigin::Interactive,
+    };
     let mut options = Options {
         root: Some(turn.data_dir),
         dsh_home: Some(turn.dsh_home),
@@ -1295,7 +1311,7 @@ fn run_interactive(
         } else if let Some(resolve) = preset {
             cancellation.check()?;
             let mut session =
-                Session::open_desktop(options.location(store)?, !queued_wake, Some(cancellation))?;
+                Session::open_desktop(options.location(store)?, !origin.queued(), Some(cancellation))?;
             let pending = match subject {
                 InteractiveSubject::JobWake(id) => session.inbox.has_job_wake(Some(id)),
                 InteractiveSubject::ScheduleWake(id) => {
@@ -1416,8 +1432,7 @@ fn run_interactive(
                 outcome: &mut outcome,
                 input: turn.input,
                 submitted_prompt: turn.submitted_prompt,
-                goal_only: matches!(subject, InteractiveSubject::ArmedGoal),
-                queued_wake,
+                origin,
             }),
         )
     })?;
@@ -1530,8 +1545,8 @@ fn run_for_client(
         .as_ref()
         .and_then(|client| client.submitted_prompt.as_ref())
         .is_some_and(|prompt| prompt.content.is_empty() || prompt.has_attachments());
-    let goal_only = client.as_ref().is_some_and(|client| client.goal_only);
-    let queued_wake = client.as_ref().is_some_and(|client| client.queued_wake);
+    let goal_only = client.as_ref().is_some_and(|client| client.origin == TurnOrigin::ArmedGoal);
+    let queued_wake = client.as_ref().is_some_and(|client| client.origin.queued());
     if prompt.trim().is_empty() && !queued_child && !structured_prompt && !goal_only && !queued_wake
     {
         return Err(input_error("prompt is empty"));
@@ -2370,7 +2385,7 @@ fn compact_session(mut options: Options, store: PersistenceBackend) -> io::Resul
             .and_then(|route| route["model"].as_str())
             .map(str::to_owned);
     }
-    let mut model = open_model(&mut options, &session, false)?;
+    let mut model = open_model(&mut options, &session, TurnOrigin::Cli)?;
     let signal = console_cancellation(options.cancel_after)?;
     let done = match config.compact_session(model.as_mut(), &mut session, &signal) {
         Ok(done) => done,
@@ -2388,8 +2403,9 @@ fn compact_session(mut options: Options, store: PersistenceBackend) -> io::Resul
 fn open_model(
     options: &mut Options,
     session: &Session,
-    interactive: bool,
+    origin: TurnOrigin,
 ) -> io::Result<Box<dyn Model>> {
+    let interactive = origin != TurnOrigin::Cli;
     if let Some(script) = options.script.take() {
         return Ok(Box::new(ScriptedModel::read(BufReader::new(File::open(
             script,
@@ -2479,35 +2495,46 @@ fn open_model(
                 key.is_none().then_some(selection.api_key_env.as_str()),
                 explicit_base_url.is_none(),
             )?;
-            let key = key.or(environment.key).ok_or_else(|| {
-                input_error(format!(
-                    "请在设置的模型页面填写 DeepSeek API 密钥，或设置 {}。",
-                    selection.api_key_env
-                ))
-            })?;
+            let key = key.or(environment.key);
             (key, explicit_base_url.or(environment.base_url))
         }
         _ => {
             let key = env::var(&selection.api_key_env).map_err(|_| {
                 input_error(format!("set {} or use --script", selection.api_key_env))
             })?;
-            (key, explicit_base_url)
+            (Some(key), explicit_base_url)
         }
     };
-    // The locked adapter uses JavaScript String.trim for credentials.
-    let key =
-        key.trim_matches(|ch: char| ch == '\u{feff}' || (ch.is_whitespace() && ch != '\u{85}'));
-    if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
-        return Err(input_error(format!(
-            "{} is empty or invalid",
-            selection.api_key_env
-        )));
-    }
+    use crate::deepseek::Credential;
+    let key = match key {
+        Some(key) => {
+            // The locked adapter uses JavaScript String.trim for credentials.
+            let key = key.trim_matches(|ch: char| {
+                ch == '\u{feff}' || (ch.is_whitespace() && ch != '\u{85}')
+            });
+            if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
+                return Err(input_error(format!("{} is empty or invalid", selection.api_key_env)));
+            }
+            Credential::Available(key.to_owned())
+        }
+        None => {
+            let message = format!(
+                "请在设置的模型页面填写 DeepSeek API 密钥，或设置 {}。",
+                selection.api_key_env
+            );
+            // A persisted reminder already belongs to the inbox. Consume it
+            // in the normal turn and fail at dispatch, before any network I/O.
+            if origin != TurnOrigin::ScheduleWake {
+                return Err(input_error(message));
+            }
+            Credential::Missing(message)
+        }
+    };
     let base_url = base_url.unwrap_or_else(|| DeepSeekModel::DEFAULT_BASE_URL.into());
-    let mut model = DeepSeekModel::new(
+    let mut model = DeepSeekModel::with_credential(
         &base_url,
         selection.model,
-        key.to_owned(),
+        key,
         selection.effort,
         image_config(options),
     )?
@@ -2853,8 +2880,7 @@ fn continuable_runner(template: Options, observe: Option<ObserveInteractiveChild
                     outcome: &mut outcome,
                     input: Some(input),
                     submitted_prompt: None,
-                    goal_only: false,
-                    queued_wake: false,
+                    origin: TurnOrigin::Interactive,
                 }),
             )
             .map(|_| ())
@@ -3216,7 +3242,8 @@ fn run_with_tools(
     let plan = (plan_active || review)
         .then(|| crate::plan_cli::PlanSettings::from_profile(options.dsh_plan.as_ref()))
         .transpose()?;
-    let mut model = open_model(options, session, client.is_some())?;
+    let origin = client.as_ref().map_or(TurnOrigin::Cli, |client| client.origin);
+    let mut model = open_model(options, session, origin)?;
     let desktop_plan = options
         .interactive_plan_section
         .as_deref()
@@ -3574,7 +3601,7 @@ fn run_with_tools(
                 preflight.model = Some(selected);
                 preflight.reasoning_effort = effort;
                 preflight.delegated_request = None;
-                match open_model(&mut preflight, parent, true) {
+                match open_model(&mut preflight, parent, TurnOrigin::Interactive) {
                     Ok(route) => Some(route),
                     Err(error) => return Ok(subagent_models::unavailable(error.to_string())),
                 }
@@ -4460,8 +4487,10 @@ fn run_with_tools(
     }
     if let Some(client) = client {
         *client.outcome = Some(match client.submitted_prompt {
-            _ if client.goal_only => agent.run_armed_goal(session, signal, client.notify)?,
-            _ if client.queued_wake => agent.run_queued(session, signal, client.notify)?,
+            _ if client.origin == TurnOrigin::ArmedGoal => {
+                agent.run_armed_goal(session, signal, client.notify)?
+            }
+            _ if client.origin.queued() => agent.run_queued(session, signal, client.notify)?,
             Some(submitted) => agent.run_submitted(session, &submitted, signal, client.notify)?,
             None if child_inbox.is_some() && prompt.is_empty() => {
                 agent.run_queued(session, signal, client.notify)?

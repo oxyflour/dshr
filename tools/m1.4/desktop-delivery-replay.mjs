@@ -23,6 +23,8 @@ await withDshHistory(join(resources, 'app.asar', 'dsh'), root, 'zstd', async sto
       }
     }
     console.log(JSON.stringify({ verified: expected.length,
+      errorCodes: appended.filter(e => e.type === 'turn/end' && e.data.reason.kind === 'error')
+        .map(e => e.data.reason.error?.code),
       endings: appended.filter(e => e.type === 'turn/end').map(e => e.data.reason.kind),
       appended: appended.map(e => e.type), writes }));
   } finally {

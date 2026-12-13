@@ -7,7 +7,8 @@ try {
   const stop = `[...document.querySelectorAll('button[aria-label="停止生成"]')]
     .find(e => e.getClientRects().length && !e.disabled)`;
   const restart = process.argv[3] === 'restart';
-  if (!restart) {
+  const stopTurn = !process.argv[3];
+  if (stopTurn) {
     await until(() => page.evaluate(`(() => {
       const button = ${stop};
       if (!button) return false;
@@ -15,9 +16,9 @@ try {
       return true;
     })()`));
   }
-  await delay(restart ? 6000 : 2000);
+  await delay(stopTurn ? 2000 : 6000);
   if (await page.evaluate(`Boolean(${stop})`)) throw new Error('delivery still running');
-  console.log(JSON.stringify({ restart, stopped: !restart }));
+  console.log(JSON.stringify({ restart, stopped: stopTurn }));
 } finally {
   page.close();
 }

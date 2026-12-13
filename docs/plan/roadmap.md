@@ -26,7 +26,7 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 ## M1-RT 桌面运行时收敛
 
-优先执行 [P-0009](../proposal/0009-desktop-runtime-ownership.md) 与 [S-0001 0.365-draft D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界)。下列任务完成前不能以旧架构的行为对照关闭 M1。
+优先执行 [P-0009](../proposal/0009-desktop-runtime-ownership.md) 与 [S-0001 0.366-draft D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界)。下列任务完成前不能以旧架构的行为对照关闭 M1。
 
 | 任务 | 状态 | 依赖 | 交付与完成条件 |
 | --- | --- | --- | --- |

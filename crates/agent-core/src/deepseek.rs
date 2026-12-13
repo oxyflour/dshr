@@ -53,10 +53,28 @@ impl ReasoningEffort {
     }
 }
 
+pub(crate) enum Credential {
+    Available(String),
+    Missing(String),
+}
+
+impl Credential {
+    fn require(&self) -> io::Result<&str> {
+        match self {
+            Self::Available(key) => Ok(key),
+            Self::Missing(message) => Err(RequestFailure::local(
+                "MISSING_CREDENTIAL",
+                io::ErrorKind::PermissionDenied,
+                message,
+            )),
+        }
+    }
+}
+
 pub struct DeepSeekModel {
     client: Client,
     model: String,
-    api_key: String,
+    api_key: Credential,
     effort: ReasoningEffort,
     images: Images,
     prefix: messages::PrefixCache,
@@ -116,10 +134,28 @@ impl DeepSeekModel {
         effort: ReasoningEffort,
         images: io::Result<ImageConfig>,
     ) -> io::Result<Self> {
+        Self::with_credential(
+            base_url,
+            model,
+            Credential::Available(api_key),
+            effort,
+            images,
+        )
+    }
+
+    pub(crate) fn with_credential(
+        base_url: &str,
+        model: String,
+        api_key: Credential,
+        effort: ReasoningEffort,
+        images: io::Result<ImageConfig>,
+    ) -> io::Result<Self> {
         if model.trim().is_empty() {
             return Err(invalid("DeepSeek model id is required"));
         }
-        if api_key.is_empty() || !api_key.bytes().all(|byte| byte.is_ascii_graphic()) {
+        if let Credential::Available(key) = &api_key
+            && (key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()))
+        {
             return Err(invalid("DEEPSEEK_API_KEY is empty or invalid"));
         }
         let client = Client::open(Endpoint::messages(base_url)?)?;
@@ -143,7 +179,9 @@ impl DeepSeekModel {
     }
 
     pub fn with_image_files(mut self, base_url: &str, options: FilesOptions) -> io::Result<Self> {
-        self.files = Some(Files::new(base_url, &self.api_key, options)?);
+        if let Credential::Available(key) = &self.api_key {
+            self.files = Some(Files::new(base_url, key, options)?);
+        }
         Ok(self)
     }
 
@@ -318,7 +356,7 @@ impl Model for DeepSeekModel {
     ) -> io::Result<ModelOutput> {
         let transport = Dispatch {
             client: &self.client,
-            key: &self.api_key,
+            key: self.api_key.require()?,
             files: self.files.as_ref(),
             delivery: prepare_delivery(&mut self.session_upload, input, cancellation)?,
         };
@@ -365,7 +403,7 @@ impl Model for DeepSeekModel {
         };
         let transport = Dispatch {
             client: &self.client,
-            key: &self.api_key,
+            key: self.api_key.require()?,
             files: self.files.as_ref(),
             delivery: prepare_delivery(&mut self.session_upload, input, cancellation)?,
         };
@@ -417,7 +455,7 @@ impl Model for DeepSeekModel {
             .unwrap_or(self.effort);
         let transport = Dispatch {
             client: &self.client,
-            key: &self.api_key,
+            key: self.api_key.require()?,
             files: self.files.as_ref(),
             delivery: prepare_delivery(&mut self.session_upload, input.conversation, cancellation)?,
         };

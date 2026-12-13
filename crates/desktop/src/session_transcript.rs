@@ -962,6 +962,11 @@ impl TranscriptRows {
             self.subagents.push(child);
         }
     }
+    pub(super) fn ends_with_failure(&self, through: Option<u64>, message: &str) -> bool {
+        matches!(self.rows.last(), Some(Row::TurnFailure { seq, failure })
+            if Some(*seq) == through && failure.message == message)
+    }
+
     pub(super) fn len(&self) -> usize {
         self.rows.len()
     }
@@ -2403,6 +2408,23 @@ impl ActivityCard {
                     .overflow_y_scroll()
             }))
     }
+}
+
+#[test]
+fn only_the_current_committed_failure_replaces_a_status_message() {
+    let mut transcript = TranscriptRows::default();
+    let message = "Model credentials missing";
+    assert!(!transcript.ends_with_failure(Some(9), message));
+    transcript.committed(&json!({
+        "type": "turn/end", "seq": 9,
+        "data": {"turn": 1, "reason": {"kind": "error", "error": {
+            "code": "MISSING_CREDENTIAL", "message": message
+        }}}
+    }));
+    assert!(transcript.ends_with_failure(Some(9), message));
+    assert!(!transcript.ends_with_failure(Some(10), message));
+    assert!(!transcript.ends_with_failure(None, message));
+    assert!(!transcript.ends_with_failure(Some(9), "Write failed"));
 }
 
 #[cfg(test)]

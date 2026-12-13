@@ -2080,6 +2080,10 @@ impl Conversation {
                 self.cancellation = None;
                 self.active_input = None;
                 self.reflect_goal_activation();
+                // A preflight failure has no row of its own. Never suppress it
+                // because an earlier turn happened to report the same error.
+                let failure_seq = recorded.as_ref().and_then(|history| history.through_seq);
+                let started = self.turn_started;
                 self.turn_started = false;
                 self.turn_journal = None;
                 self.turn_completion = None;
@@ -2110,7 +2114,9 @@ impl Conversation {
                     .map(|submission| submission.draft).collect();
                 drafts.extend(self.queue.take_unsubmitted());
                 self.restore_native_drafts(drafts, cx);
-                self.status = Self::turn_status(result);
+                self.status = Self::turn_status(result).filter(|message| {
+                    !started || !self.messages.ends_with_failure(failure_seq, message)
+                });
                 self.refresh_sessions(false, cx);
                 if let (Some(fork), Ok(workspace)) = (self.pending_fork.take(), &self.workspace) {
                     self.open_session(workspace.clone(), fork, cx);
