@@ -64,6 +64,12 @@ impl DesktopSchedule {
             .await
     }
 
+    /// Only a previously established subscription may recover after process
+    /// loss. Profile errors and failed activation must remain visible.
+    pub fn lost_subscription(&self) -> bool {
+        *self.ready.borrow() && !self.profile.is_alive()
+    }
+
     pub async fn close(self) -> io::Result<()> {
         self.profile.close().await
     }

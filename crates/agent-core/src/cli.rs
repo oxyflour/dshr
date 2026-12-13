@@ -3956,11 +3956,11 @@ fn run_with_tools(
                 }),
         );
     }
-    let mut manage_profile = |_: &mut Session, call: &ToolCall, cancellation: &Cancellation| {
+    let mut manage_profile = |grant: crate::ApprovedProfileCall<'_>, cancellation: &Cancellation| {
         profile_management
             .as_ref()
             .expect("registered profile tool")
-            .execute(call, cancellation)
+            .execute(grant, cancellation)
     };
     if let Some(management) = &profile_management {
         tools.push(Tool {

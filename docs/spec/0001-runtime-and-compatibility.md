@@ -1,6 +1,6 @@
 # 运行时与 DSH 兼容规格草案
 
-`S-0001` · `0.363-draft` · `draft`
+`S-0001` · `0.364-draft` · `draft`
 
 适用于 M0 的 Rust Core 与 DSH 后端兼容，以及 M1 的桌面兼容。M2 将另立原生模块规格，沿用本文件中已经验证的能力与回归用例。[框架提案](../proposal/0001-framework-direction.md) · [M0 性能优先提案](../proposal/0004-m0-performance-first.md) · [里程碑计划](../plan/roadmap.md)
 
@@ -12,6 +12,7 @@
 - **D-07.2** 内置 React 由 Rust 在进程内的专用 JS 线程统一驱动。多个窗口和组件共享同一运行时，各自拥有独立实例和生命周期。通过内存通道提交更新及回送事件。切换或释放后丢弃迟到帧与回调。运行时错误须可见，失败时不得扩大授权或回退到任何独立 React 进程。
 - **D-07.3** 允许外部工具、尚未迁移的后端插件及第三方 Web 内容按实际请求隔离运行，记录触发者和释放条件。不得用上述进程托管内置 React 或完整 DSH 后端。上游对照程序只能由独立测试启动。
 - **D-07.3a** 产品构建不包含旧宿主的启动、附加、会话镜像或兼容窗口入口。允许读取发行包的 profile 和预设元数据，不得启动内置 Web App。工作区侧栏由 GPUI 渲染，手动终端经 Core 校验工作区、会话和用户操作后调用原包控制器。外部浏览只接受显式打开的 HTTP(S) 地址，不提供宿主命令桥。切换会话后旧面板不得操作新会话的终端。
+- **D-07.3b** 服务实现、可导入的服务和最后一次卸载由 Rust 根决定。JS 只在获得的作用域内调用原包及其子插件。连接故障时原代请求失败，恢复须先回收旧进程，禁止将旧句柄转发给新实例或自动重放写操作。已就绪的活动定时订阅可从持久化记录重建一次。配置错误、未获授权或重复失败应报告给用户。用存活的另一消费者、强制退出、代码替换、重选和卸载验证。
 - **D-07.4** 验收同时检查静态启动入口、从启动到退出的进程创建记录和真实交互。覆盖空白、历史、多窗口、切换、审批、提问、轨迹、设置、插件启停、MCP、定时任务、异常恢复和退出。核对首次可操作时间、进程树内存、菜单变更重开、单次写入和迟到事件。任何瞬时违例、仅占位、禁用功能或测试替身均不能通过产品验收。既有违例在 M1-RT 逐项消除，禁止扩大范围。
 
 ## 基线和兼容矩阵
@@ -58,6 +59,8 @@ M0 以锁定 CLI 的 `headless` 默认 profile 为 Base 兼容参考。官方 CL
 原包的 `rename()` 要求传入 `sessions` 持有的同一 `Session` 实例。实测仅含相同 ID 的对象被拒绝，真实实例可同步写入 `session/title` 并更新标题投影。`llm/stream` 中间件在 Cordis 内同步调用下一层一次，返回同一异步流，卸载时移除。兼容边界应通过本地 IPC 传递会话 ID 和数据，由 Node 宿主解析活对象并执行同步 hook。当前结果覆盖这一原包及其注入路径。完整 profile 的运行时激活、通用 IPC 协议、停止和异常恢复仍需独立验收。[原包源码](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/session/session-title/src/index.ts)
 
 ### M1 Desktop 插件验证
+
+2026-12-13 · [M1-RT-03 装配与恢复验收](../progress/m1-rt-03-audit.md#2026-12-13-装配与恢复验收) · 锁定版 Desktop、CLI、dsh-tools、dsh-system-prompt、dsh-plugin-manager 0.2.2-rc.5，Cordis 4.1.0。原包审批、启停、重选、故障后恢复订阅及卸载有独立证据。D-07.4 全过程原版行为和性能对照由 RT-04 验收。
 
 2026-12-13 · [M1-RT-03 共用回合执行器与 QuickJS 兼容性](../progress/m1.md#m1-rt-03-共用回合执行器与-quickjs-兼容性) · 0.2.2-rc.5 标准无工具回合与三回合 MCP 各观察到一个 Node 插件执行器。QuickJS 的 UTF-8 跨块解码与 Node 对照通过。七类内置 Client、文档及 Office 回归通过。
 
@@ -1024,6 +1027,8 @@ Windows profile 管理 Worker 可显式启用锁定原包的 `authorization`、`
 Rust 向 Worker 提供可见会话表面、已授权工具声明和选中的模型预算。模型流映射到 Rust 的文本、推理、用量及工具调用结算，原包的 replay 元数据进入 v4 日志。Rust 持有工具授权和实际派发。取消运行中的请求时回收模型 Worker。解包对照覆盖 OpenAI Completions 的标准文本、顶层工具回填、缺凭据拒绝、改用本地凭据和双向续跑。附件、自动压缩和 pi-ai 子回合继续按对应能力验收。[Headless 对照](../progress/evidence/m0.5/r76-pi-ai-package.json) · [run 入口对照](../progress/evidence/m0.5/r76-pi-ai-run-entry.json) · [验证脚本](../../tools/m0.5/pi-ai-cli-interop.mjs)
 
 `R-77` 在 `run` 和 `headless` 中接入显式选择的 `deepseek-account`。该路由要求 profile 启用锁定原包的 `credentials`、`authorization`、`deepseek-account` 和 `llm-deepseek-account`。兼容 Worker 从当前 DSH Home 的原包记录读取凭据。模型清单、推理源校验、Messages 请求和 401 后删除被拒令牌由锁定原包负责。Rust 记录脱敏后的 `ACCOUNT_SIGN_IN_REQUIRED` 或 `ACCOUNT_TOKEN_INVALID`，保留适用的 HTTP 状态码，并沿用统一的工具授权、取消及 v4 写入。标准文本和顶层工具为当前验收范围。账号附件和子回合按相应入口验收。[解包对照](../progress/evidence/m0.5/r77-account-package.json) · [验证脚本](../../tools/m0.5/deepseek-account-cli-interop.mjs)
+
+`R-78a` Core 的 `ToolExecution::ProfileManagement` 回调消费审批产生的 `ApprovedProfileCall` 和取消令牌。该调用限定原工具、路径、调用 ID、已批准参数和模式。执行器使用 Rust 选择的原包注册表，向插件提供授权方法及原策略服务的单次解析结果，不改全局默认策略。通用管理请求拒绝自行声明的 `approvedTool`。验证批准后拒绝下一次操作、取消、重开及原版日志读取。
 
 `R-78` 为显式启用 `tool-plugin-manager` 的已初始化 DSH profile 开放根会话 `--allow-tool plugin_manager`。Rust 直接披露锁定工具定义。审批端显示 profile 实际路径和精确操作参数，Rust 按调用 ID 持久化审批请求和决定。拒绝、缺审批端和审批中取消时不装配管理 Worker。批准后启动现有 profile 管理 Worker，重查路径和已启用的原包工具定义，通过单次调用上下文派发给锁定原包。原包负责已派发操作的结算及重启要求。当前证据覆盖本地清单、停用和审批，安装、升级与卸载按各自入口验收。[解包对照](../progress/evidence/m0.5/r78-plugin-manager-package.json) · [复现脚本](../../tools/m0.5/plugin-manager-headless.mjs)
 

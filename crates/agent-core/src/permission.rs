@@ -422,13 +422,21 @@ struct Escalation<'a> {
     justification: &'a str,
 }
 
-pub(crate) fn admit_profile_management(
+/// A single admitted operation. Only the approval path can mint it.
+pub struct ApprovedProfileCall<'a> {
+    pub(crate) call: &'a ToolCall,
+    pub(crate) profile: &'a Path,
+    pub(crate) arguments: Value,
+    pub(crate) mode: SandboxMode,
+}
+
+pub(crate) fn admit_profile_management<'a>(
     session: &mut Session,
-    call: &ToolCall,
-    profile: &Path,
+    call: &'a ToolCall,
+    profile: &'a Path,
     cancellation: &Cancellation,
     responder: Option<&mut ApprovalResponder<'_>>,
-) -> io::Result<Option<ToolReply>> {
+) -> io::Result<Result<ApprovedProfileCall<'a>, ToolReply>> {
     let permissions = session.permissions()?;
     if permissions.preset == Some("danger-full-access") {
         return Err(invalid(
@@ -456,11 +464,10 @@ pub(crate) fn admit_profile_management(
         responder,
         Some((profile, None)),
     )?;
-    Ok(escalation_denial(
-        decision,
-        target,
-        "profile management operation",
-    ))
+    Ok(match escalation_denial(decision, target, "profile management operation") {
+        Some(reply) => Err(reply),
+        None => Ok(ApprovedProfileCall { call, profile, arguments, mode: target }),
+    })
 }
 
 pub(crate) enum ShellAdmission {

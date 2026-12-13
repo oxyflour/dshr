@@ -109,7 +109,9 @@ impl PluginRuntime {
     pub(crate) async fn acquire(&self, executable: &Path, profile: &Path) -> io::Result<Arc<DesktopShared>> {
         let mut slot = self.slot.lock().await;
         if let Some(previous) = slot.as_mut() {
-            if let Some(host) = previous.current.upgrade() {
+            if let Some(host) = previous.current.upgrade()
+                && host.transport.is_alive()
+            {
                 if host.executable != executable || host.profile != profile {
                     return Err(io::Error::other(
                         "desktop Cordis profile changed while in use",
@@ -141,10 +143,14 @@ impl PluginRuntime {
             _release: release,
         });
         runtime.spawn(async move {
-            let _ = released.await;
-            if let Ok(mut transport) = Arc::try_unwrap(transport) {
-                transport.close().await;
+            // A window may hold a dead generation indefinitely. Reap the
+            // failed worker before admitting a fresh lease. Never replay
+            // calls or redirect callbacks from the old generation.
+            tokio::select! {
+                _ = released => {},
+                _ = transport.failed() => {},
             }
+            transport.close().await;
             let _ = done.send(());
         });
         *slot = Some(Slot {

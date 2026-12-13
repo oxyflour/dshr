@@ -1,5 +1,7 @@
 # M1-RT-03 共享宿主审计
 
+当前状态为 done，见 [2026-12-13 装配与恢复验收](#2026-12-13-装配与恢复验收)。下文按时间保留各阶段记录。
+
 2026-12-12 · in-progress · Windows x64 · 审计范围 850eb0c 至 03109e0，以下注明本轮变化。[计划](../plan/roadmap.md#m1-rt-桌面运行时收敛) · [P-0002](../proposal/0002-rust-cordis-runtime.md) · [D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) · [M0 收尾](m0.md#m0-windows-x64-收尾复核)
 
 ## 可复用的边界
@@ -389,3 +391,31 @@ Windows Job 单跑 installed_plugin_manager_main_slot_without_host，测试进�
 - 会话页和 MCP 三回合测试 34984，原包执行器 30584，较上批同用例累计 4 次降至 1 次。另有 6 次 stdio 测试服务、3 次 dsh-subprocess-local runner.js、6 次 git、10 次控制台。全部退出。以上样本中旧 Host、监督程序及独立 React Worker 均为零。
 - Rust 根管理 profile 服务选择与租约。JS callFrame 仍执行局部依赖查找、Fiber、事件和释放。CLI 的 execute_profile_admin 路径仍为经 Rust 批准的 plugin_manager 调用手工提供工具和策略上下文。该路径与桌面服务装配分开，后续替换需验证批准、拒绝、撤销、profile 变更和越权调用。凭据及依赖进程环境的执行器未强行合并。
 - 修复前嵌入层会丢弃 DataView 内容并将跨块字节解成替换字符。修复后包含 BOM、中文与表情的 13 字节样本在全部 14 个切分位置与 Node 一致，另验截断、重用与错误。TextDecoder 限 UTF-8 及其别名，其他编码抛 RangeError。Intl、DOM、定时器和 Node API 仅覆盖内置组件所需子集。新版本客户端仍需逐项对照，第三方后端包不迁入 QuickJS。
+
+### 2026-12-13 装配与恢复验收
+
+[M1-RT-03](../plan/roadmap.md#m1-rt-桌面运行时收敛) · [S-0001 D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) · [逐项结果与进程记录](evidence/m1.4/rt03-acceptance.json)。以下结论更新本页先前的迁移状态。锁定 dsh-v0.2.2-rc.5，9c2670d3bce5275e0d1610272958121af87787bb，Windows x64 build 3f85d888b1297107937d9bd5b853f7e733e179a4。
+
+| 完成条件 | 代码和所有权 | 验收证据 |
+| --- | --- | --- |
+| Core 统一注册和授权 | [根服务](../../crates/agent-core/src/runtime.rs) 提供 PluginRuntime。Graph 决定实现，Leases 校验包、依赖、导出名与租约。JS 保留原包所需的局部 Fiber、事件、私有子插件及清理函数。 | desktop_graph、desktop_leases 单元测试拒绝缺失、循环、重复和跨租约借用。installed_shared_desktop_services 核对同时使用多个调用方时的 PID、取消和最后释放。 |
+| 自定义配置与动态回合 | TurnCatalog 在工作区与预设范围内选取实际声明。内置静态描述只用于未修改发行包的只读展示和对照。工具与 TeamBoard 共用 Core 提供的传输，回调队列彼此独立。 | installed_turn_bindings_without_host 对照预设和自定义只读工具，另验旧授权失效、附件暂存、斜杠菜单、图像消息和无工具回合。 |
+| 侧栏与会话 | GPUI 工作区、子会话、变更、文档、Office 和手动终端使用 Core 选中的会话。终端控制器只有显式操作可用，原会话句柄不跟随切换。 | installed_workspace_panel_without_host 覆盖 A → B → A、输出与关闭。installed_session_remote_without_host 拒绝跨会话操作。另验子会话、审阅、PDF 和 Office。 |
+| 设置、管理、自动化 | 管理页使用私有 Loader 投影。设置按版本写入。调度器借用 Core 的服务，Core 校验目标、提交提醒和持久化回执。 | 窗口操作、配置变更、安装和取消、任务详情编辑、侧栏切换、子会话拒绝及重启单次投递。已安装插件对照使用临时目录，未操作真实账号。 |
+| 动态 Cordis | 本地文件授权绑定路径、内容摘要和所需服务。插件只得到批准的导入。旧版不能接管新实例。 | installed_local_runner_without_desktop_host 与独立上游测试共用行为用例，覆盖拒绝、批准、恢复、停止和移除。主窗口主题更新期间保留活动卡片。installed_extension_reselection_without_host 验证多消费者、换版与卸载。 |
+| CLI 调用与跨语言注入 | [R-78 派发](../../crates/agent-core/src/plugin_manager_cli.rs) 消费单次批准。Rust 选择原包 systemPrompt 和 tools。管理方法保留原服务接收者，策略快照由原包按批准模式计算。JS 不再手工调用原插件 apply、伪造工具注册表或写死完全访问模式。 | 锁定 CLI 改动前后分别运行 plugin-manager-headless.mjs。比较分页、审批路径、允许一次、下一次拒绝、取消、配置重开与 v4 回读。另验普通管理请求伪造批准失败。 |
+| 故障与资源释放 | 通道出错即唤醒回收任务。新请求等待旧进程退出，旧请求不转发。活动定时订阅仅在已就绪的执行器断开后尝试一次恢复。 | installed_extension_recovers_after_executor_exit 保留另一消费者并触发退出。原调度通道再次成功列任务，代码替换被拒，恢复原字节后重新选取，旧句柄返回 BrokenPipe，禁用后观察到释放。 |
+| 旧入口与回退 | 产品无 Host 启动、附加、监督、会话镜像和独立 React Worker。上游旧宿主限测试编译。CEF 限用户主动打开的外部内容。 | runtime-boundary.test.mjs、产品二进制双编码标记检查和 Windows Job 记录。独立上游夹具未计入产品进程验收。 |
+
+**进程与隔离**
+
+- 无参数交付构建只有 dshr.exe 22992，窗口响应 859 ms，峰值工作集 151703552 B，退出码 0。仅为单次进程验收。输入框就绪和同机负载比较留给 RT-04。
+- 故障测试的执行器 PID 依次为 11856、32548、28640、44072，每次均先退出再创建。分别经历故障、订阅恢复、重选与禁用。应用层不要求所有 Node 负载强制单进程。对照测试控制台的 conhost 不属于普通启动。
+- CLI 原包管理使用单次进程隔离写事务及 profile 环境。批准执行后关闭。拒绝、取消和静默回合启动管理进程数均为零。桌面凭据读取隔离环境变量，原包附件处理按存储及提供方隔离，搜索按应用查询对象隔离内存 SQLite，语法高亮及公式在首次请求后由应用队列复用。对应对象关闭、出错重建或应用退出时释放。外部命令、MCP、手动终端和外部网页仍按实际动作运行。
+- QuickJS 仍限内置界面。七类 Client 的窗口隔离、迟到消息、定时器、超时和 UTF-8 切分用例通过。后端原包保留 Node 环境。完整浏览器 API、任意编码和任意第三方 UI 不在本轮兼容结论内。
+
+**复验**
+
+1. `cargo test --locked -p dshr-agent-core -p dshr-plugin-host --lib`、`cargo test --locked -p dshr-desktop --bin dshr`。按 JSON 中的 installedTests 分组将测试全名作为过滤器追加到对应测试命令的 `-- --ignored --test-threads=1` 后。使用锁定安装目录和隔离临时目录。
+2. 指向本机 Chrome 后运行 `node --test --test-concurrency=1 crates/desktop/compat/runtime-boundary.test.mjs crates/desktop/compat/sidebar-client.test.mjs crates/desktop/compat/react-cordis.test.mjs crates/desktop/compat/react-tool-cards.test.mjs`。
+3. `cargo build --locked -p dshr-desktop --bin dshr`，随后 `python tools/m1.4/verify-desktop-process.py`。以只读锁定版 app.asar 中的 dsh 目录解包副本为 CLI 安装源，执行 `node tools/m0.5/plugin-manager-headless.mjs target/rt03-cli-release target/debug/dshr.exe target/rt03-admin-delivered.json`。

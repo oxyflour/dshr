@@ -1,11 +1,12 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use dshr_agent_core::{Cancellation, ToolCall, ToolDefinition, ToolReply};
+use dshr_agent_core::{ApprovedProfileCall, Cancellation, ToolDefinition, ToolReply};
 use dshr_plugin_host::profile::ProfilePlan;
 use serde_json::{Value, json};
 
 pub(crate) const NAME: &str = "plugin_manager";
+const PACKAGE: &str = "@deepseek-ai/dsh-plugin-manager/tools";
 
 pub(crate) struct ProfileManagement {
     installation: PathBuf,
@@ -25,10 +26,7 @@ impl ProfileManagement {
         let profile = profile.ok_or_else(|| {
             invalid("plugin_manager requires an explicit initialized DSH profile")
         })?;
-        profile.enabled_config(
-            "tool-plugin-manager",
-            "@deepseek-ai/dsh-plugin-manager/tools",
-        )?;
+        profile.enabled_config("tool-plugin-manager", PACKAGE)?;
         let directory = profile
             .directory
             .as_deref()
@@ -65,21 +63,34 @@ impl ProfileManagement {
 
     pub(crate) fn execute(
         &self,
-        call: &ToolCall,
+        grant: ApprovedProfileCall<'_>,
         cancellation: &Cancellation,
     ) -> io::Result<ToolReply> {
         cancellation.check()?;
-        let arguments: Value = serde_json::from_str(&call.arguments)?;
+        if grant.call.name != NAME || grant.profile != self.directory {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let result = runtime.block_on(dshr_plugin_host::execute_profile_admin(
+        let result = runtime.block_on(crate::plugin_runtime().execute_approved_profile_tool(
             &self.installation,
-            Some(&self.home),
+            &self.home,
             json!({
                 "name": self.profile, "overlays": self.overlays, "edit": null,
                 "pluginOperation": { "action": "approvedTool", "profileDir": self.directory,
-                    "callId": call.id, "arguments": arguments, "schema": self.schema },
+                    "callId": grant.call.id, "arguments": grant.arguments, "schema": self.schema,
+                    "package": PACKAGE,
+                    "imports": {
+                        "pluginManager": { "methods": [
+                            "listPlugins", "listBundles", "listVersionExemptions",
+                            "setPluginEnabled", "setBundleEnabled", "setVersionExemption",
+                            "installBundle", "removeBundle"
+                        ] },
+                        "sandboxPolicy": { "snapshot": {
+                            "resolve": [{"mode": grant.mode.name()}]
+                        } }
+                    } },
             }),
         ))?;
         if result["ok"] == true {

@@ -71,6 +71,7 @@ async fn run(
 ) -> io::Result<()> {
     let executable = desktop_installation()?;
     let mut queue = VecDeque::new();
+    let mut recovered = false;
     loop {
         let worker = DesktopSchedule::open(dshr_agent_core::plugin_runtime(), &executable, home).await?;
         let changed = tokio::sync::Notify::new();
@@ -111,10 +112,24 @@ async fn run(
             result = worker.listen(&mut callback) => result.map(|_| false),
             idle = process_requests(&worker, &commands, &changed, &mut queue) => Ok(idle),
         };
+        if result.is_err() && !recovered && worker.lost_subscription() && !stop.is_cancelled() {
+            // The in-flight request was dropped by select. Never replay it.
+            // Reject buffered commands from the lost generation and let
+            // the release scheduler recover from its own durable records.
+            recovered = true;
+            queue.clear();
+            let _ = worker.close().await;
+            if stop.is_cancelled() {
+                return Ok(());
+            }
+            let _ = events.try_send(ScheduleEvent::Changed);
+            continue;
+        }
         worker.close().await?;
         if !result? {
             return Ok(());
         }
+        recovered = false;
         // Preserve the channel while Node is gone. A request arriving during
         // disposal waits for EOF and never opens a second JSON writer.
         #[cfg(test)]

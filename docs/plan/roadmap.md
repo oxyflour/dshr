@@ -26,13 +26,13 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 ## M1-RT 桌面运行时收敛
 
-优先执行 [P-0009](../proposal/0009-desktop-runtime-ownership.md) 与 [S-0001 0.363-draft D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界)。下列任务完成前不能以旧架构的行为对照关闭 M1。
+优先执行 [P-0009](../proposal/0009-desktop-runtime-ownership.md) 与 [S-0001 0.364-draft D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界)。下列任务完成前不能以旧架构的行为对照关闭 M1。
 
 | 任务 | 状态 | 依赖 | 交付与完成条件 |
 | --- | --- | --- | --- |
 | M1-RT-01 | done | D-06 | 分离 React 实例和进程传输，验证同一运行时并存、销毁及迟到事件隔离，建立防止扩增进程的检查。[验证记录](../progress/m1.md#m1-rt-01-实例隔离与进程边界检查) |
 | M1-RT-02 | done | RT-01 | 嵌入 JS 引擎，Rust 专用线程驱动原版组件和 GPUI 事件，移除全部独立 React 进程。[7/7 验证记录](../progress/m1.md#m1-rt-02-七类界面进程内运行) |
-| M1-RT-03 | in-progress | RT-01 | Core 统一选择服务实现和授权范围。完成动态装配、跨语言依赖注入和卸载，再把回合、侧栏与全局页面切到同一入口。移除官方 Host、监督进程和副本，覆盖按需和回退。[启动和菜单验证](../progress/m1.md#m1-rt-03-启动和菜单直连-core) · [服务装配与进程审计](../progress/m1-rt-03-audit.md) · [产品移除旧宿主](../progress/m1.md#m1-rt-03-产品移除旧宿主) |
+| M1-RT-03 | done | RT-01 | Core 统一选择服务实现和授权范围。完成动态装配、跨语言依赖注入和卸载，再把回合、侧栏与全局页面切到同一入口。移除官方 Host、监督进程和副本，覆盖按需和回退。[启动和菜单验证](../progress/m1.md#m1-rt-03-启动和菜单直连-core) · [服务装配与进程审计](../progress/m1-rt-03-audit.md) · [产品移除旧宿主](../progress/m1.md#m1-rt-03-产品移除旧宿主) · [装配与恢复验收](../progress/m1-rt-03-audit.md#2026-12-13-装配与恢复验收) |
 | M1-RT-04 | planned | RT-02、RT-03 | 按 D-07.4 验证全过程和原版行为对照，普通启动仅一个进程，提交计时、内存与进程证据。 |
 
 ## M1 GPUI Desktop 与 DSH 桌面插件

@@ -29,7 +29,7 @@ impl SharedProfile {
         home: Option<&Path>,
         request: Value,
     ) -> io::Result<(Self, Value)> {
-        let mut executor = SharedTransport::open(SOURCE, installation, home)?;
+        let executor = SharedTransport::open(SOURCE, installation, home)?;
         let start = async {
             let hello = executor
                 .request("hello", Value::Null, DEFAULT_TIMEOUT, None)

@@ -1,0 +1,204 @@
+{
+  "task": "M1-RT-03",
+  "date": "2026-12-13",
+  "platform": "windows-x64",
+  "desktopBuild": "3f85d888b1297107937d9bd5b853f7e733e179a4",
+  "product": {
+    "sha256": "12A5576FB00F66EFB88256236A2DB94859991ECA0E1209B91D322AEB98FC5CE4",
+    "libcefBytes": 289734656,
+    "job": {
+      "start": [
+        {
+          "pid": 22992,
+          "image": "dshr.exe"
+        }
+      ],
+      "exit": [
+        22992
+      ],
+      "exitCode": 0,
+      "responsiveMs": 859,
+      "peakWorkingSetBytes": 151703552
+    }
+  },
+  "defaults": {
+    "desktop": {
+      "passed": 84,
+      "ignored": 170,
+      "failed": 0
+    },
+    "core": {
+      "passed": 28,
+      "ignored": 1,
+      "failed": 0
+    },
+    "pluginHost": {
+      "passed": 11,
+      "ignored": 12,
+      "failed": 0
+    },
+    "js": {
+      "passed": 75,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "installedTests": {
+    "desktop": [
+      "compatibility_host::tests::installed_shared_model_scopes_without_host",
+      "conversation::composer_attachments::tests::installed_native_attachments_stage_cancel_and_submit_in_picker_order",
+      "conversation::profile_services::installed_account_flow_without_host",
+      "conversation::profile_services::installed_extension_recovers_after_executor_exit",
+      "conversation::profile_services::installed_extension_reselection_without_host",
+      "conversation::profile_services::installed_manager_cancels_only_the_requested_install",
+      "conversation::profile_services::installed_manager_cards_without_host",
+      "conversation::profile_services::installed_model_settings_without_host",
+      "conversation::profile_services::installed_profile_inventory_without_host",
+      "conversation::profile_services::installed_settings_contributions_without_host",
+      "conversation::profile_services::installed_settings_mutations_without_host",
+      "conversation::profile_services::installed_settings_projection_without_host",
+      "conversation::react_file_menu::workspace_read::installed_native_file_registration_changes",
+      "conversation::react_host::react_client::embedded::input_services::tests::installed_custom_catalog_is_scoped_to_the_current_request",
+      "conversation::react_host::react_client::embedded::tests::embedded_ui_all_clients_survive_guest_timeout_and_window_close",
+      "conversation::react_host::react_client::embedded::tests::embedded_ui_composer_shows_real_input_bar",
+      "conversation::react_host::react_client::embedded::tests::embedded_ui_decisions_are_scoped_and_timers_run",
+      "conversation::react_host::react_client::embedded::tests::embedded_ui_input_opens_permission_menu_before_host",
+      "conversation::react_input::installed_slash_menu_without_host",
+      "conversation::react_input::react_controls::window_tests::installed_core_controls_restore_without_host",
+      "conversation::react_tool_cards::review::installed_changes_review_without_host",
+      "conversation::react_tool_cards::review::installed_document_pages_without_host",
+      "conversation::react_tool_cards::review::installed_office_pages_without_host",
+      "conversation::react_tool_cards::window_tests::installed_main_window_applies_cordis_theme_and_keeps_the_running_card",
+      "conversation::react_workspace::window_tests::installed_child_panel_without_host",
+      "conversation::react_workspace::window_tests::installed_global_close_releases_mcp_before_next_turn",
+      "conversation::react_workspace::window_tests::installed_manager_window_installs_without_host",
+      "conversation::react_workspace::window_tests::installed_plugin_manager_main_slot_without_host",
+      "conversation::react_workspace::window_tests::installed_schedule_manager_retains_owner_across_sidebar_start",
+      "conversation::react_workspace::window_tests::installed_schedule_manager_without_host",
+      "conversation::react_workspace::window_tests::installed_session_close_releases_host_before_next_turn",
+      "conversation::react_workspace::window_tests::installed_settings_window_without_host",
+      "conversation::react_workspace::window_tests::installed_standard_turn_without_tools_or_host",
+      "conversation::react_workspace::window_tests::installed_workspace_panel_without_host",
+      "conversation::session_cordis::installed_local_runner_without_desktop_host",
+      "delegation_preferences::live::tests::installed_turn_bindings_without_host",
+      "delegation_preferences::menu::installed_preset_declarations_ignore_legacy_grants",
+      "input_catalog::installed_live_preset_catalog",
+      "mcp::installed_mcp_image_projection_without_host",
+      "schedule_worker::tests::installed_scoped_schedule",
+      "schedule_worker::tests::installed_scoped_schedule_delivery",
+      "conversation::code_highlights::tests::installed_frontend_grammar_colors_native_markdown_fences",
+      "conversation::code_highlights::tests::installed_frontend_projects_unified_diff_fences",
+      "conversation::markdown_math::tests::installed_frontend_typesets_native_markdown_formulas",
+      "conversation::session_search::tests::installed_sidebar_session_search_reads_original_sqlite_and_refreshes"
+    ],
+    "pluginHost": [
+      "desktop_profile::session_remote::tests::installed_session_remote_without_host",
+      "desktop_shared::tests::installed_shared_desktop_services",
+      "executor::tests::installed_desktop_title_and_web_share_the_multiplexed_worker"
+    ]
+  },
+  "faultRecoveryJob": [
+    "start 40112 dshr-33946b417574a100.exe",
+    "start 45004 conhost.exe",
+    "start 11856 DeepSeek Harness.exe",
+    "modules [b'dshr-node-executor.mjs']",
+    "direct 524 ['dshr-node-executor.mjs', '--input-type=module']",
+    "node bootstrap True supervisor False legacy False",
+    "exit 11856",
+    "start 32548 DeepSeek Harness.exe",
+    "modules [b'dshr-node-executor.mjs']",
+    "direct 524 ['dshr-node-executor.mjs', '--input-type=module']",
+    "node bootstrap True supervisor False legacy False",
+    "exit 32548",
+    "start 28640 DeepSeek Harness.exe",
+    "modules [b'dshr-node-executor.mjs']",
+    "direct 524 ['dshr-node-executor.mjs', '--input-type=module']",
+    "node bootstrap True supervisor False legacy False",
+    "exit 28640",
+    "start 44072 DeepSeek Harness.exe",
+    "modules [b'dshr-node-executor.mjs']",
+    "direct 524 ['dshr-node-executor.mjs', '--input-type=module']",
+    "node bootstrap True supervisor False legacy False",
+    "exit 44072",
+    "exit 40112",
+    "exit 45004"
+  ],
+  "beforeCli": {
+    "upstreamVersion": "0.2.2-rc.5",
+    "upstreamTag": "dsh-v0.2.2-rc.5",
+    "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "cliSha256": "20EB560AEB6E85FE0365998961D069AB185ADC7E08A305CBCA9D87E35E5E47B9",
+    "originalListPagination": true,
+    "modelDispatchAndOriginalV4Readback": true,
+    "deniedAndCancelledNoWorkerOrChanges": true,
+    "approvalOnceOnly": true,
+    "persistedToggleAfterReopen": true,
+    "profileScopeInApproval": true,
+    "workerCountForOneApprovedCall": 1,
+    "approvedListingMs": 4543.786700000001,
+    "approvedThenDeniedMs": 7787.322099999998,
+    "quietLaunchesWithZeroWorkers": true,
+    "quietWarmups": 2,
+    "quietSamples": [
+      {
+        "unlisted": 3920.533000000003,
+        "allowed": 3365.6227
+      },
+      {
+        "allowed": 3319.0642000000007,
+        "unlisted": 3382.1718000000037
+      },
+      {
+        "unlisted": 3388.2148000000016,
+        "allowed": 3380.297000000006
+      },
+      {
+        "allowed": 3410.49470000001,
+        "unlisted": 3466.88410000001
+      },
+      {
+        "unlisted": 3409.176099999997,
+        "allowed": 3494.9832999999926
+      }
+    ]
+  },
+  "deliveryCli": {
+    "upstreamVersion": "0.2.2-rc.5",
+    "upstreamTag": "dsh-v0.2.2-rc.5",
+    "upstreamCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "cliSha256": "12A5576FB00F66EFB88256236A2DB94859991ECA0E1209B91D322AEB98FC5CE4",
+    "originalListPagination": true,
+    "modelDispatchAndOriginalV4Readback": true,
+    "deniedAndCancelledNoWorkerOrChanges": true,
+    "approvalOnceOnly": true,
+    "persistedToggleAfterReopen": true,
+    "profileScopeInApproval": true,
+    "workerCountForOneApprovedCall": 1,
+    "approvedListingMs": 4345.161,
+    "approvedThenDeniedMs": 7803.686600000001,
+    "quietLaunchesWithZeroWorkers": true,
+    "quietWarmups": 2,
+    "quietSamples": [
+      {
+        "unlisted": 7226.621399999996,
+        "allowed": 7390.822899999992
+      },
+      {
+        "allowed": 6488.558399999994,
+        "unlisted": 6544.618499999997
+      },
+      {
+        "unlisted": 6844.998200000002,
+        "allowed": 6335.260999999999
+      },
+      {
+        "allowed": 6567.497000000003,
+        "unlisted": 6506.310799999992
+      },
+      {
+        "unlisted": 5811.941699999996,
+        "allowed": 5278.690199999997
+      }
+    ]
+  }
+}

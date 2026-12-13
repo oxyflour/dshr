@@ -62,6 +62,7 @@ struct Inflight {
 #[derive(Default)]
 struct Routing {
     inner: Mutex<Inflight>,
+    failed: tokio::sync::Notify,
 }
 
 impl Routing {
@@ -73,6 +74,7 @@ impl Routing {
         let mut state = self.inner.lock().unwrap();
         state.failure.get_or_insert_with(|| error.to_string());
         state.requests.clear();
+        self.failed.notify_one();
     }
 
     fn error(&self) -> io::Error {
@@ -106,7 +108,7 @@ impl Drop for Request<'_> {
 }
 
 pub(crate) struct SharedTransport {
-    child: Child,
+    child: tokio::sync::Mutex<Child>,
     writer: mpsc::UnboundedSender<Outgoing>,
     routing: Arc<Routing>,
 }
@@ -117,7 +119,13 @@ impl SharedTransport {
     }
 
     pub(crate) fn pid(&self) -> Option<u32> {
-        self.child.id()
+        self.child.try_lock().ok()?.id()
+    }
+
+    // One reaper per Desktop transport. Notify retains a permit even when
+    // the child fails before the task starts polling.
+    pub(crate) async fn failed(&self) {
+        self.routing.failed.notified().await;
     }
 
     pub(crate) fn open(source: &str, installation: &Path, home: Option<&Path>) -> io::Result<Self> {
@@ -161,7 +169,7 @@ impl SharedTransport {
             }
         });
         Ok(Self {
-            child,
+            child: tokio::sync::Mutex::new(child),
             writer,
             routing,
         })
@@ -297,14 +305,15 @@ impl SharedTransport {
         Err(self.routing.error())
     }
 
-    pub(crate) async fn close(&mut self) {
-        let _ = self.writer.send(Outgoing::Close);
-        if !matches!(
-            timeout(Duration::from_secs(30), self.child.wait()).await,
-            Ok(Ok(_))
-        ) {
-            let _ = self.child.kill().await;
+    pub(crate) async fn close(&self) {
+        let mut child = self.child.lock().await;
+        if self.is_alive() {
+            let _ = self.writer.send(Outgoing::Close);
+            if matches!(timeout(Duration::from_secs(30), child.wait()).await, Ok(Ok(_))) {
+                return;
+            }
         }
+        let _ = child.kill().await;
     }
 }
 

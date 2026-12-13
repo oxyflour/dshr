@@ -386,6 +386,10 @@ fn next_token() -> String {
 }
 
 impl DesktopProfile {
+    pub(crate) fn is_alive(&self) -> bool {
+        self.host.transport.is_alive()
+    }
+
     pub(crate) async fn reserve(
         owner: crate::PluginRuntime,
         executable: &Path,
@@ -509,6 +513,10 @@ pub struct DesktopRemote(DesktopProfile);
 pub mod session_remote;
 
 impl DesktopRemote {
+    pub fn is_alive(&self) -> bool {
+        self.0.is_alive()
+    }
+
     pub async fn close(self) -> io::Result<()> {
         self.0.close().await
     }

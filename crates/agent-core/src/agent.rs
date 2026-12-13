@@ -57,7 +57,8 @@ pub enum ToolExecution<'a> {
     Program(&'a mut ProgramTool<'a>),
     ProfileManagement {
         profile: &'a Path,
-        execute: &'a mut ExternalTool<'a>,
+        execute: &'a mut (dyn FnMut(crate::ApprovedProfileCall<'_>, &Cancellation)
+            -> io::Result<ToolReply> + 'a),
     },
     Goal(GoalTool),
     Present(usize),
@@ -1781,17 +1782,18 @@ impl<'a> Agent<'a> {
                     .next()
                     .ok_or_else(|| invalid("missing shared tool result")),
                 ToolExecution::ProfileManagement { profile, execute } => {
-                    if let Some(denied) = admit_profile_management(
+                    let grant = match admit_profile_management(
                         run.session,
                         call,
                         profile,
                         run.cancellation,
                         self.approval_responder.as_deref_mut(),
                     )? {
-                        return Ok(denied);
-                    }
+                        Ok(grant) => grant,
+                        Err(denied) => return Ok(denied),
+                    };
                     run.cancellation.check()?;
-                    execute(run.session, call, run.cancellation)
+                    execute(grant, run.cancellation)
                 }
                 ToolExecution::Goal(goal) => match &mut self.goals {
                     Some(runtime) => runtime.execute(*goal, run.session, call),

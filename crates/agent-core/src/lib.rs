@@ -162,7 +162,7 @@ pub use model::{
 pub use model_retry::ModelRetryPolicy;
 pub use permission::{
     ApprovalDecision, ApprovalPolicy, ApprovalRequest, ApprovalResponder, PermissionConfig,
-    PermissionPreset, SandboxMode, add_file_approval_fields,
+    ApprovedProfileCall, PermissionPreset, SandboxMode, add_file_approval_fields,
 };
 pub use persistence::{
     PersistenceBackend, PersistenceConfig, PersistencePlugin, PersistenceSelection,

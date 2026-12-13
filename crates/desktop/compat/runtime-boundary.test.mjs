@@ -654,3 +654,28 @@ test('concurrent and nested tool owners audit only their own requests', async t 
   assert.deepEqual(sent.sort(), ['A', 'A', 'B', 'B', 'inner', 'inner', 'unscoped']);
   assert.deepEqual(checked.slice(6), [['A', 'blocked']]);
 });
+
+test('approved calls retain the provider receiver and cannot widen a Core snapshot', async () => {
+  const { grantedPort } = await import('../../plugin-host/src/approved-tool.mjs');
+  const service = {
+    ctx: { private: true },
+    count: 0,
+    read() { return this.ctx.private; },
+    resolve({ mode }) { this.count++; return { mode }; },
+    hidden() { throw Error('ungranted'); },
+  };
+  const port = grantedPort(service, {
+    methods: ['read'], snapshot: { resolve: [{ mode: 'read-only' }] },
+  });
+  assert.equal(port.read.call({}), true);
+  assert.equal(port.ctx, undefined);
+  assert.equal(port.hidden, undefined);
+  assert.equal(Object.getPrototypeOf(port), null);
+  assert.equal(port.resolve({ mode: 'danger-full-access' }).mode, 'read-only');
+  assert.throws(() => { port.resolve().mode = 'danger-full-access'; }, TypeError);
+  assert.equal(service.count, 1);
+  assert.throws(() => grantedPort(service, { methods: ['missing'] }));
+  assert.throws(() => grantedPort(service, { methods: ['read', 'read'] }));
+  const admin = await readFile(new URL('../../plugin-host/src/settings.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(admin, /original\.apply|danger-full-access|tools:\s*\{\s*register/);
+});

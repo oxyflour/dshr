@@ -39,34 +39,6 @@ function describe(service, stamp) {
 const fail = (code, message) => ({ ok: false, code, message });
 const conflict = () => fail('SETTINGS_CONFLICT', 'Profile settings changed. Read them again before editing.');
 
-async function invokeApprovedManagementTool(context, manager, operation) {
-  const { schema, callId, arguments: args } = operation;
-  const visible = ({ name, description, parameters }) => ({ name, description, parameters });
-  const active = context.get('tools')?.definitions().find(tool => tool.name === 'plugin_manager');
-  if (!active || !isDeepStrictEqual(visible(active), schema)) {
-    return fail('PLUGIN_TOOL_UNAVAILABLE', 'Enable the locked tool-plugin-manager in the selected profile.');
-  }
-  let definition;
-  const original = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-plugin-manager/tools')));
-  // This facade lives for the single Rust-approved call. The profile-wide policy and tool registry stay untouched.
-  original.apply({ pluginManager: manager, get: () => undefined,
-    sandboxPolicy: { resolve: () => ({ mode: 'danger-full-access' }) },
-    tools: { register(tool) { definition = tool; } },
-  });
-  if (!definition || !isDeepStrictEqual(visible(definition), schema)) {
-    return fail('PLUGIN_TOOL_UNAVAILABLE', 'The locked plugin_manager definition does not match the published tool.');
-  }
-  try {
-    const text = await definition.execute(args, { callId, signal: new AbortController().signal });
-    if (typeof text !== 'string') throw Error('invalid plugin_manager result');
-    return { ok: true, text };
-  } catch (error) {
-    const code = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code)
-      ? error.code : 'TOOL_EXECUTION_FAILED';
-    return fail(code, 'The locked plugin manager rejected the operation.');
-  }
-}
-
 function packageChange({ application, changed, stage, target, enabled, restartReason, error,
   bundle, version, packageResult }) {
   return { ok: application !== 'failed' && application !== 'cancelled', application, changed, stage,
@@ -80,7 +52,7 @@ async function manageProfilePlugins(context, profile, operation) {
   if (manager === undefined) return fail('PLUGIN_MANAGER_UNAVAILABLE', 'Enable plugin-manager in this profile.');
   if (operation.action === 'plugins') return { ok: true, profile, plugins: await manager.listPlugins() };
   if (operation.action === 'bundles') return { ok: true, profile, bundles: await manager.listBundles() };
-  if (operation.action === 'approvedTool') return await invokeApprovedManagementTool(context, manager, operation);
+  if (operation.action === 'approvedTool') return await invokeApprovedTool(context, operation);
   const { target, enabled } = operation;
   if (operation.action === 'installBundle') return { profile, ...packageChange(await manager.installBundle(operation.spec)) };
   if (operation.action === 'removeBundle') return { profile, ...packageChange(await manager.removeBundle(target)) };

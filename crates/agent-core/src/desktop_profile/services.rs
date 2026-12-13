@@ -110,13 +110,15 @@ impl DesktopServices {
             // executor checks the pinned bytes on every call. A changed
             // registration requires a new profile selection.
             if selected.as_ref().is_ok_and(|rows| rows == &old.entries)
-                && old.remote.read().await.is_some()
+                && old.remote.read().await.as_ref().is_some_and(DesktopRemote::is_alive)
             {
                 return Ok(old.clone());
             }
             // Drain outstanding calls before unregistering. A stale view
             // cannot send its next call to the replacement instance.
-            if let Some(remote) = old.remote.write().await.take() {
+            if let Some(remote) = old.remote.write().await.take()
+                && remote.is_alive()
+            {
                 remote.close().await?;
             }
             pinned.clone_from(&old.grants);

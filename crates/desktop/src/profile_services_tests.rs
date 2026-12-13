@@ -203,6 +203,81 @@ async fn installed_manager_cancels_only_the_requested_install() -> io::Result<()
 }
 
 #[tokio::test]
+#[ignore = "terminates only the temporary profile's own Node executor"]
+async fn installed_extension_recovers_after_executor_exit() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let profile = home.join("official-desktop/profiles/desktop");
+    fs::create_dir_all(&profile)?;
+    let patch = profile.join("cordis.patch.yml");
+    let file = home.join("exit-probe.mjs");
+    let marker = home.join("events.txt");
+    let trigger = home.join("exit");
+    let name = url::Url::from_file_path(&file).unwrap();
+    fs::write(&patch, json!([{"insert":[{
+        "id":"local-extension", "name":name.as_str()
+    }]}]).to_string())?;
+    let source = format!(r#"
+        import {{ appendFileSync, existsSync }} from 'node:fs';
+        export const inject = ['dynamicCordisRunner'];
+        export function apply(ctx) {{
+            const record = event => appendFileSync({}, event + ' ');
+            record('open');
+            const timer = setInterval(() => {{
+                if (existsSync({})) process.exit(79);
+            }}, 25);
+            ctx.effect(() => () => {{ clearInterval(timer); record('close'); }});
+        }}
+    "#, json!(marker), json!(trigger));
+    fs::write(&file, &source)?;
+    let exe = crate::compatibility_host::desktop_installation()?;
+    let services = Services::default();
+    // Another consumer intentionally keeps the dead transport referenced.
+    let _held = dshr_plugin_host::DesktopRegistrations::open(
+        dshr_agent_core::plugin_runtime(), &exe, home,
+    ).await?;
+    let stale = services.acquire(home, &exe).await?;
+    assert_eq!(stale.call("inventory", vec![]).await?["ok"], true);
+    let (scheduler, updates) = crate::schedule_worker::Scheduler::start(home)?;
+    let tasks = || crate::schedule_worker::tasks(&scheduler.channel, None);
+    assert_eq!(tasks()?["ok"], true);
+    fs::write(&trigger, "")?;
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while stale.call("inventory", vec![]).await.is_ok() {
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+    }).await.map_err(io::Error::other)?;
+    fs::remove_file(trigger)?;
+    // The live schedule channel must survive the failed generation.
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            match updates.recv().await.unwrap() {
+                crate::schedule_worker::ScheduleEvent::Changed => break,
+                crate::schedule_worker::ScheduleEvent::Closed(result) => panic!("{result:?}"),
+                _ => {}
+            }
+        }
+    }).await.map_err(io::Error::other)?;
+    assert_eq!(tasks()?["ok"], true);
+    let finished = scheduler.finished.clone();
+    drop(scheduler);
+    let _ = finished.recv().await;
+    // A crash cannot silently grant changed code or redirect an old client.
+    fs::write(&file, format!("{source}\n// changed"))?;
+    assert!(services.acquire(home, &exe).await.is_err());
+    assert_eq!(fs::read_to_string(&marker)?, "open ");
+    fs::write(&file, source)?;
+    let fresh = services.acquire(home, &exe).await?;
+    assert!(!Arc::ptr_eq(&stale, &fresh));
+    assert_eq!(fresh.call("inventory", vec![]).await?["ok"], true);
+    assert_eq!(stale.call("inventory", vec![]).await.unwrap_err().kind(), io::ErrorKind::BrokenPipe);
+    fs::write(&patch, "[]")?;
+    let _disabled = services.acquire(home, &exe).await?;
+    assert_eq!(fs::read_to_string(&marker)?, "open open close ");
+    Ok(())
+}
+
+#[tokio::test]
 #[ignore = "uses the locked Desktop runner on a warm executor"]
 async fn installed_extension_reselection_without_host() -> io::Result<()> {
     let root = tempfile::tempdir()?;
