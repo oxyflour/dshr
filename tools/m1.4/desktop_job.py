@@ -133,7 +133,7 @@ def observe_events(job, port, started, stop, classify, handles):
     raise RuntimeError('job did not drain')
 
 
-def measure(args, env, workspace, interact, *, classify=False, pass_job=False):
+def measure(args, env, workspace, interact, *, classify=False, pass_job=False, start_barrier=None, crash_owner=False):
     job = wt.HANDLE(check(kernel.CreateJobObjectW(None, None)))
     port = wt.HANDLE(check(kernel.CreateIoCompletionPort(wt.HANDLE(-1), None, 0, 1)))
     association = (wt.HANDLE * 2)(1, port)
@@ -153,12 +153,23 @@ def measure(args, env, workspace, interact, *, classify=False, pass_job=False):
                 _winapi.TerminateProcess(process, 1)
                 raise error
             result = pool.submit(observe, job, port, started, stop, classify)
+            if start_barrier is not None:
+                start_barrier.wait(timeout=10)
             if kernel.ResumeThread(wt.HANDLE(thread)) != 1:
                 raise RuntimeError('test process did not resume')
-            ready = interact(pid, started, job) if pass_job else interact(pid, started)
+            if crash_owner:
+                ready = interact(pid, started, process)
+            else:
+                ready = interact(pid, started, job) if pass_job else interact(pid, started)
+            expected_exit = 0
+            if crash_owner and ready == 'owner':
+                expected_exit = 71
+                _winapi.TerminateProcess(process, expected_exit)
             report = result.result(timeout=20)
-            if _winapi.GetExitCodeProcess(process) != 0 or report['events'][0][2] != pid:
+            if _winapi.GetExitCodeProcess(process) != expected_exit or report['events'][0][2] != pid:
                 raise RuntimeError('unexpected exit or root process')
+            if crash_owner:
+                report['exitCode'] = expected_exit
             return dict(report, observation=ready)
         finally:
             kernel.TerminateJobObject(job, 1)

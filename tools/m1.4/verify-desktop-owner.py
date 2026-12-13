@@ -1,9 +1,11 @@
 """Exercise the shipped desktop's primary window ownership on Windows."""
+import _winapi
 import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
+import concurrent.futures
+import threading
 import tempfile
 import time
 
@@ -26,11 +28,11 @@ def close(h):
     check(user.PostMessageW(h, 0x10, 0, 0))
 
 
-def launch(home, interact, *args):
+def launch(home, interact, *args, **options):
     env = dict(os.environ, DSHR_DESKTOP_HOME=str(home), DSH_HOME=str(home))
     for key in ('DSHR_DESKTOP_SCRIPT', 'DSHR_FORCE_MOCK', 'DSHR_RENDER_PROBE_CONFIG'):
         env.pop(key, None)
-    result = measure([native, *args], env, home.parent, interact)
+    result = measure([native, *args], env, home.parent, interact, **options)
     if result['created'] != 1 or result['missingExits'] or result['missingStarts']:
         raise RuntimeError(result)
     return result
@@ -38,8 +40,9 @@ def launch(home, interact, *args):
 
 def open_and_close(pid, started):
     h = eventually(lambda: window(pid), 'expected independent window')
+    eventually(lambda: composer(h, False), 'independent composer')
     close(h)
-    return 'window opened'
+    return 'blank composer visible'
 
 
 def duplicate(pid, started):
@@ -100,26 +103,31 @@ with tempfile.TemporaryDirectory() as scratch:
     # Deliberately terminate only a process created by this test. Two launches
     # race for a fresh home. Exactly one must exit without becoming a writer.
     race = Path(scratch) / 'race'
-    env = dict(os.environ, DSHR_DESKTOP_HOME=str(race), DSH_HOME=str(race))
-    procs = []
-    try:
-        for _ in range(2):
-            procs.append(subprocess.Popen([native], env=env, cwd=scratch))
-        loser = eventually(lambda: next((p for p in procs if p.poll() is not None), None),
-                           'both processes stayed alive')
-        owner = next(p for p in procs if p != loser)
-        eventually(lambda: window(owner.pid), 'no race winner')
-        if loser.returncode != 0:
-            raise RuntimeError('duplicate launch failed')
-        owner.kill()
-        owner.wait(10)
-        report['race'] = dict(owner=owner.pid, duplicate=loser.pid, duplicateExit=loser.returncode,
-                              forcedExit=owner.returncode)
-    finally:
-        for p in procs:
-            if p.poll() is None:
-                p.kill()
-                p.wait(10)
+    barrier = threading.Barrier(2)
+    duplicate_done = threading.Event()
+
+    def compete(pid, started, process):
+        # The losing Job drains without opening a window. Keep the owner
+        # alive until that exit is confirmed and its own composer is ready.
+        h = eventually(lambda: window(pid) or _winapi.WaitForSingleObject(process, 0) == 0, 'no primary window or duplicate exit')
+        if h is True:
+            return 'duplicate'
+        eventually(lambda: composer(h, False), 'primary composer')
+        if not duplicate_done.wait(10):
+            raise RuntimeError('multiple owners')
+        return 'owner'
+
+    def contender():
+        result = launch(race, compete, start_barrier=barrier, crash_owner=True)
+        if result['observation'] == 'duplicate':
+            duplicate_done.set()
+        return result
+
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        contenders = [pool.submit(contender) for _ in range(2)]
+        report['race'] = [f.result() for f in contenders]
+    if sorted(r['observation'] for r in report['race']) != ['duplicate', 'owner']:
+        raise RuntimeError(report['race'])
     report['afterCrash'] = launch(race, open_and_close)
     report['original'] = run(Path(scratch), 'blank', 'original', None,
                              after_input=compare_original)
