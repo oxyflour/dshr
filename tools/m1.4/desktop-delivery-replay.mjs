@@ -9,7 +9,8 @@ await withDshHistory(join(resources, 'app.asar', 'dsh'), root, 'zstd', async sto
   const handle = await store.open('desktop-history-benchmark', 'read');
   try {
     const { events } = await handle.read();
-    const expected = deliveryHistory(3);
+    const mcp = process.argv[4] === 'mcp';
+    const expected = deliveryHistory(3, mcp);
     assert.deepEqual(events.slice(0, expected.length), expected);
     const appended = events.slice(expected.length);
     const writes = [];
@@ -22,7 +23,18 @@ await withDshHistory(join(resources, 'app.asar', 'dsh'), root, 'zstd', async sto
           textHash: createHash('sha256').update(text).digest('hex') });
       }
     }
-    console.log(JSON.stringify({ verified: expected.length,
+    const catalog = {};
+    if (mcp) {
+      const headers = appended.filter(e => e.type === 'request/header');
+      assert.equal(headers.length, 1);
+      const tools = headers[0].data.header.tools;
+      catalog.toolNames = tools.map(t => t.name);
+      const canonical = (_, value) => value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b, 'en'))) : value;
+      catalog.mcpSchemas = Object.fromEntries(tools.filter(t => t.name.startsWith('mcp__')).map(t =>
+        [t.name, createHash('sha256').update(JSON.stringify(t.parameters, canonical)).digest('hex')]));
+    }
+    console.log(JSON.stringify({ verified: expected.length, ...catalog,
       errorCodes: appended.filter(e => e.type === 'turn/end' && e.data.reason.kind === 'error')
         .map(e => e.data.reason.error?.code),
       endings: appended.filter(e => e.type === 'turn/end').map(e => e.data.reason.kind),

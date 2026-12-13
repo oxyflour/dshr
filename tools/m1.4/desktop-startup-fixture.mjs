@@ -60,8 +60,8 @@ const workspace = join(root, 'history workspace');
 const official = join(root, 'original', 'sessions');
 const native = join(root, 'native', 'sessions');
 await mkdir(workspace, { recursive: true });
-const events = process.argv[5] === 'delivery'
-  ? (await import('./desktop-delivery-history.mjs')).deliveryHistory(turns)
+const events = ['delivery', 'mcp'].includes(process.argv[5])
+  ? (await import('./desktop-delivery-history.mjs')).deliveryHistory(turns, process.argv[5] === 'mcp')
   : completedTextHistory(turns);
 const artifact = await withDshHistory(join(archive, 'dsh'), official, 'zstd', async store => {
   await writeHistory(store, sessionId, workspace, events);

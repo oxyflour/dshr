@@ -16,7 +16,7 @@ official = Path(os.environ['DSHR_DESKTOP_DSH'])
 node = dict(os.environ, ELECTRON_RUN_AS_NODE='1')
 
 
-def run(root, scenario, engine, interact_native, *, after_input=None):
+def run(root, scenario, engine, interact_native, *, after_input=None, classify=False):
     home = root / engine
     env = dict(os.environ, DSH_HOME=str(home), DSH_AGENTS_HOME=str(home / 'agents'))
     for key in ('DSHR_DESKTOP_SCRIPT', 'DSHR_RENDER_PROBE_CONFIG', 'ELECTRON_RUN_AS_NODE', 'DSHR_FORCE_MOCK'):
@@ -25,7 +25,7 @@ def run(root, scenario, engine, interact_native, *, after_input=None):
     workspace.mkdir(exist_ok=True)
     if engine == 'native':
         env['DSHR_DESKTOP_HOME'] = str(home)
-        result = measure([native], env, workspace, interact_native)
+        result = measure([native], env, workspace, interact_native, classify=classify)
         if result['created'] != 1 or len(result['events']) != 2 or result['events'][1][1] != 'exit':
             raise RuntimeError(result)
         return result
@@ -60,7 +60,7 @@ def run(root, scenario, engine, interact_native, *, after_input=None):
         return ready
 
     return measure([*launch, f'--inspect=127.0.0.1:{port}', '--remote-debugging-port=0'],
-                   env, workspace, interact)
+                   env, workspace, interact, classify=classify)
 
 
 fixture = here / 'desktop-startup-fixture.mjs'

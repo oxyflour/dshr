@@ -3966,7 +3966,11 @@ fn run_with_tools(
         },
         execute: ToolExecution::Native(count_chars),
     };
-    let mut tools = if options.allow.contains(RUN_CODE) {
+    // The demo tool is not a desktop profile contribution. An interactive
+    // caller must grant it explicitly before it can appear in the catalog.
+    let mut tools = if options.allow.contains(RUN_CODE)
+        || (client.is_some() && !options.allow.contains("count_chars"))
+    {
         Vec::new()
     } else {
         vec![demo_tool]

@@ -27,7 +27,7 @@ def check(result):
     return result
 
 
-def node_role(handle):
+def node_role(handle, external=None):
     # ProcessCommandLineInformation returns a UNICODE_STRING in our buffer.
     # Do not log command lines: the arguments can contain private profile data.
     raw = c.create_string_buffer(131072)
@@ -43,6 +43,16 @@ def node_role(handle):
         return 'forbidden'
     if '--input-type=module' in command and 'dshr-node-executor.mjs' in command:
         return 'node-executor'
+    if external:
+        shell = c.WinDLL('shell32', use_last_error=True)
+        shell.CommandLineToArgvW.restype = c.POINTER(wt.LPWSTR)
+        argc = c.c_int()
+        argv = check(shell.CommandLineToArgvW(wt.LPCWSTR(command), c.byref(argc)))
+        try:
+            if argv[:argc.value] == external:
+                return 'mcp-stdio'
+        finally:
+            kernel.LocalFree(c.cast(argv, wt.HANDLE))
     return 'unclassified'
 
 
@@ -111,7 +121,7 @@ def observe_events(job, port, started, stop, classify, handles):
                         row = next(row for row in reversed(events) if row[2] == pid)
                         row[3] = live[pid]
                         if classify and live[pid] in ('DeepSeek Harness.exe', 'node.exe'):
-                            row.append(node_role(handle))
+                            row.append(node_role(handle, classify if isinstance(classify, list) else None))
                 offset = 8 + c.sizeof(c.c_size_t)
                 counters = c.create_string_buffer(8 + 8 * c.sizeof(c.c_size_t))
                 if psapi.GetProcessMemoryInfo(wt.HANDLE(handle), counters, c.sizeof(counters)):
