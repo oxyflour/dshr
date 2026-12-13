@@ -27,7 +27,26 @@ def check(result):
     return result
 
 
-def observe(job, port, started, stop):
+def node_role(handle):
+    # ProcessCommandLineInformation returns a UNICODE_STRING in our buffer.
+    # Do not log command lines: the arguments can contain private profile data.
+    raw = c.create_string_buffer(131072)
+    query = c.WinDLL('ntdll').NtQueryInformationProcess
+    if query(wt.HANDLE(handle), 60, raw, len(raw), None) != 0:
+        return 'unknown'
+    pointer = c.c_void_p.from_buffer(raw, c.sizeof(c.c_void_p)).value
+    length = c.c_ushort.from_buffer(raw).value
+    if not pointer or not c.addressof(raw) <= pointer <= c.addressof(raw) + len(raw) - length:
+        return 'unknown'
+    command = c.wstring_at(pointer, length // 2)
+    if any(marker in command for marker in ('dsh-desktop-host', 'supervisor', 'react-worker.mjs')):
+        return 'forbidden'
+    if '--input-type=module' in command and 'dshr-node-executor.mjs' in command:
+        return 'node-executor'
+    return 'unclassified'
+
+
+def observe(job, port, started, stop, classify):
     events = []
     live = {}
     peak = samples = 0
@@ -71,7 +90,10 @@ def observe(job, port, started, stop):
                     size = wt.DWORD(len(name))
                     if kernel.QueryFullProcessImageNameW(wt.HANDLE(handle), 0, name, c.byref(size)):
                         live[pid] = Path(name.value).name
-                        next(row for row in reversed(events) if row[2] == pid)[3] = live[pid]
+                        row = next(row for row in reversed(events) if row[2] == pid)
+                        row[3] = live[pid]
+                        if classify and live[pid] in ('DeepSeek Harness.exe', 'node.exe'):
+                            row.append(node_role(handle))
                 offset = 8 + c.sizeof(c.c_size_t)
                 counters = c.create_string_buffer(8 + 8 * c.sizeof(c.c_size_t))
                 if psapi.GetProcessMemoryInfo(wt.HANDLE(handle), counters, c.sizeof(counters)):
@@ -83,7 +105,7 @@ def observe(job, port, started, stop):
     raise RuntimeError('job did not drain')
 
 
-def measure(args, env, workspace, interact):
+def measure(args, env, workspace, interact, *, classify=False):
     job = wt.HANDLE(check(kernel.CreateJobObjectW(None, None)))
     port = wt.HANDLE(check(kernel.CreateIoCompletionPort(wt.HANDLE(-1), None, 0, 1)))
     association = (wt.HANDLE * 2)(1, port)
@@ -102,7 +124,7 @@ def measure(args, env, workspace, interact):
                 error = c.WinError(c.get_last_error())
                 _winapi.TerminateProcess(process, 1)
                 raise error
-            result = pool.submit(observe, job, port, started, stop)
+            result = pool.submit(observe, job, port, started, stop, classify)
             if kernel.ResumeThread(wt.HANDLE(thread)) != 1:
                 raise RuntimeError('test process did not resume')
             ready = interact(pid, started)

@@ -1,0 +1,273 @@
+{
+  "native": {
+    "events": [
+      [16, "start", 3360, "dshr.exe"],
+      [2438, "start", 40528, "DeepSeek Harness.exe", "node-executor"],
+      [4625, "exit", 40528],
+      [5266, "start", 42148, "DeepSeek Harness.exe", "node-executor"],
+      [6719, "exit", 42148],
+      [7407, "start", 17176, "DeepSeek Harness.exe", "node-executor"],
+      [11532, "exit", 17176],
+      [12250, "start", 36000, "DeepSeek Harness.exe", "node-executor"],
+      [15313, "exit", 36000],
+      [17032, "exit", 3360]
+    ],
+    "treePeakSampledBytes": 392302592,
+    "samples": 549,
+    "created": 5,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": [
+      [
+        2000,
+        "blank"
+      ],
+      [
+        2344,
+        "open-settings"
+      ],
+      [
+        3641,
+        "settings-on"
+      ],
+      [
+        3985,
+        "toggle-work-view"
+      ],
+      [
+        4250,
+        "settings-off"
+      ],
+      [
+        4594,
+        "close-settings"
+      ],
+      [
+        4813,
+        "blank-after-settings"
+      ],
+      [
+        5157,
+        "reopen-settings"
+      ],
+      [
+        6344,
+        "persisted-off"
+      ],
+      [
+        6688,
+        "dismiss-settings"
+      ],
+      [
+        6907,
+        "blank-again"
+      ],
+      [
+        7250,
+        "open-manager"
+      ],
+      [
+        9094,
+        "plugin-off"
+      ],
+      [
+        9454,
+        "enable-plugin"
+      ],
+      [
+        10813,
+        "plugin-on"
+      ],
+      [
+        11157,
+        "close-manager"
+      ],
+      [
+        11782,
+        "manager-closed"
+      ],
+      [
+        12125,
+        "reopen-manager"
+      ],
+      [
+        13875,
+        "persisted-on"
+      ],
+      [
+        14219,
+        "disable-plugin"
+      ],
+      [
+        14657,
+        "plugin-disabled"
+      ],
+      [
+        15000,
+        "dismiss-manager"
+      ],
+      [
+        15610,
+        "back-to-chat"
+      ],
+      [
+        16969,
+        "quit"
+      ]
+    ],
+    "commits": [
+      [
+        4016,
+        "cordis.patch.yml"
+      ],
+      [
+        9750,
+        "package.json"
+      ],
+      [
+        14407,
+        "package.json"
+      ]
+    ]
+  },
+  "original": {
+    "events": [
+      [32, "start", 36156, "DeepSeek Harness.exe"],
+      [391, "start", 8092, "DeepSeek Harness.exe"],
+      [391, "start", 43696, "DeepSeek Harness.exe"],
+      [422, "start", 21836, "DeepSeek Harness.exe"],
+      [844, "start", 34600, "DeepSeek Harness.exe"],
+      [4719, "start", 38556, "powershell.exe"],
+      [4750, "start", 43896, "powershell.exe"],
+      [4750, "start", 2380, "conhost.exe"],
+      [4766, "start", 23528, "conhost.exe"],
+      [4813, "start", 38168, "DeepSeek Harness.exe"],
+      [5063, "exit", 38168],
+      [5219, "exit", 38556],
+      [5235, "exit", 2380],
+      [5375, "exit", 43896],
+      [5375, "exit", 23528],
+      [5719, "start", 43672, "reg.exe"],
+      [5735, "start", 34848, "conhost.exe"],
+      [5766, "exit", 43672],
+      [5766, "exit", 34848],
+      [5782, "start", 41388, "reg.exe"],
+      [5797, "start", 34968, "conhost.exe"],
+      [5844, "exit", 41388],
+      [5844, "exit", 34968],
+      [5844, "start", 38632, "reg.exe"],
+      [5860, "start", 12460, "conhost.exe"],
+      [5953, "start", 35296, "powershell.exe"],
+      [5969, "start", 41112, "conhost.exe"],
+      [6047, "exit", 38632],
+      [6047, "exit", 12460],
+      [6047, "start", 11596, "reg.exe"],
+      [6063, "start", 27440, "conhost.exe"],
+      [6203, "exit", 35296],
+      [6219, "exit", 41112],
+      [9391, "exit", 11596],
+      [9391, "exit", 27440],
+      [9875, "start", 25800, "reg.exe"],
+      [9891, "start", 34200, "conhost.exe"],
+      [12141, "exit", 25800],
+      [12141, "exit", 34200],
+      [15000, "exit", 34600],
+      [15063, "exit", 21836],
+      [15094, "exit", 43696],
+      [15157, "exit", 8092],
+      [15188, "exit", 36156]
+    ],
+    "treePeakSampledBytes": 1238622208,
+    "samples": 513,
+    "created": 22,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": [
+      [
+        "账号菜单",
+        null,
+        true
+      ],
+      [
+        "设置Ctrl+,",
+        null,
+        true
+      ],
+      [
+        "显示代码工作视图",
+        "true",
+        true
+      ],
+      [
+        "显示代码工作视图",
+        "false",
+        false
+      ],
+      [
+        "关闭",
+        null,
+        true
+      ],
+      [
+        "账号菜单",
+        null,
+        true
+      ],
+      [
+        "设置Ctrl+,",
+        null,
+        true
+      ],
+      [
+        "显示代码工作视图",
+        "false",
+        false
+      ],
+      [
+        "关闭",
+        null,
+        true
+      ],
+      [
+        "插件",
+        null,
+        true
+      ],
+      [
+        "启用 自定义插件索引",
+        "false",
+        true
+      ],
+      [
+        "启用 自定义插件索引",
+        "true",
+        false
+      ],
+      [
+        "新建会话",
+        null,
+        true
+      ],
+      [
+        "插件",
+        null,
+        true
+      ],
+      [
+        "启用 自定义插件索引",
+        "true",
+        true
+      ],
+      [
+        "启用 自定义插件索引",
+        "false",
+        false
+      ]
+    ]
+  },
+  "bundle": "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+  "nativeSha256": "c54dcf32291de50a5bed8409e50530f7dbce1a13971983ab5e6ffe17135e94f4",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a"
+}

@@ -1608,6 +1608,11 @@ test('locked settings contributions follow the profile and release the inventory
   send({ kind: 'show', snapshot: show(31) });
   reply(await action('describe'), { ok: true, value, enabled });
   const rendered = await next(frame => button(frame, '内置插件') && button(frame, label));
+  const description = nodes(panel(rendered)).find(n => n.tag === 'div'
+    && n.children.length === 2 && n.children[0].children.some(text => text.text === label));
+  assert.equal(description.style.flexDirection, 'column');
+  assert.equal(description.style.flexGrow, true);
+  assert.equal(description.style.minWidth, 0);
   event(button(rendered, '模型'), 'click');
   for (const operation of ['listProviders', 'listConfigurableProviders', 'describe']) {
     const request = await action('models');

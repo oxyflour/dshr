@@ -667,6 +667,17 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     // by a separate React component. Do not mutate their cached base style.
     for (let index = 0; index < children.length; index++) {
       const child = children[index];
+      // A block of text next to a fixed control has intrinsic width in CSS.
+      // GPUI can measure it at min-content width instead. Allocate the free
+      // space only to an otherwise unconstrained stack of text blocks.
+      if (parentStyle?.flexDirection === 'row' && parentStyle.justifyContent === 'space-between' &&
+          children.length === 2 && children[1 - index].style?.flexNone &&
+          child.tag === 'div' && !child.style?.flexDirection && !child.style?.flexNone &&
+          child.style?.width == null && child.style?.widthFraction == null && !child.style?.position &&
+          child.children?.length && child.children.every(block => block.tag === 'div' &&
+            block.children?.length && block.children.every(part => part.text != null))) {
+        child.style = { flexDirection: 'column', flexGrow: true, minWidth: 0, ...child.style };
+      }
       // DSH-CSS[wrap-span] 既有推断。可换行容器下未增长的单文本 span 默认整块换行。
       // 长标签可能超宽。显式样式优先，不适用于 div 或裸文本。
       if (parentStyle?.flexWrap === 'wrap' && child.tag === 'span' &&
