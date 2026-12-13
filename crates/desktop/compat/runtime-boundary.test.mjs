@@ -62,7 +62,13 @@ test('D-07 desktop process launch sites can only shrink', async () => {
       assert.doesNotMatch(source.split('pub(super) fn open(')[0], /Command::new|ShellExecuteW|\.spawn\(/);
       assert.match(source, /pub\(super\) fn open\([\s\S]*?discover\(\)[\s\S]*?Command::new\(exe\)/);
     }
+    if (path === 'code_highlights.rs') {
+      const production = source.split(/#\[cfg\(test\)\]\s*mod tests/)[0];
+      assert.match(production, /react_host::open_syntax\(\)/);
+      assert.doesNotMatch(production, /DesktopCodeHighlighter/);
+    }
     if (path === 'react_client.rs') {
+      assert.match(source, /embedded::open\("syntax"\)/);
       assert.match(source, /embedded::open\(match self/);
       for (const mode of ['Approval', 'Questions', 'Composer', 'Input', 'Workspace', 'Tools', 'Trajectory']) {
         assert(source.includes(`Self::${mode} => "${mode.toLowerCase()}"`), mode);

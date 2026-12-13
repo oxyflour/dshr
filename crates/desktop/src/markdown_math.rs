@@ -393,18 +393,17 @@ fn double_struck(ch: char) -> char {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dshr_plugin_host::DesktopCodeHighlighter;
+    use super::super::code_highlights::Syntax;
     use std::io;
 
     #[test]
     #[ignore = "runs the locked official Desktop KaTeX renderer"]
     fn installed_frontend_typesets_native_markdown_formulas() -> io::Result<()> {
-        let desktop = crate::compatibility_host::desktop_installation()?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         runtime.block_on(async {
-            let worker = DesktopCodeHighlighter::open(&desktop).await?;
+            let worker = Syntax::open()?;
             let inline = worker
                 .mathml(r"\frac{a_1}{\sqrt{x^2}}\in\mathbb{R}", false)
                 .await?

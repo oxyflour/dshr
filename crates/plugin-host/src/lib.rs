@@ -5,7 +5,7 @@ mod code_highlight;
 mod desktop_environment;
 mod executor;
 pub use code_highlight::{
-    CodeDiffKind, CodeDiffRow, CodeSpan, DesktopCodeHighlighter, code_diff_lines,
+    CodeDiffKind, CodeDiffRow, CodeSpan, DesktopCodeHighlighter, code_diff_lines, decode_diff, decode_syntax,
 };
 pub use desktop_environment::{DesktopProviderEnvironment, desktop_provider_environment};
 mod workspace_changes;

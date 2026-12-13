@@ -6,11 +6,13 @@ use std::{
 };
 
 use async_channel::Sender;
-use dshr_plugin_host::{CodeDiffRow, CodeSpan, DesktopCodeHighlighter};
+use dshr_plugin_host::{CodeDiffRow, CodeSpan, decode_diff, decode_syntax};
 use gpui::{
     App, FontStyle, FontWeight, Global, HighlightStyle, StrikethroughStyle, UnderlineStyle, px, rgb,
 };
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::io;
 
 use super::markdown_math::Formula;
 
@@ -80,6 +82,57 @@ struct Cache {
     retained_bytes: usize,
 }
 
+// A single consumer owns the request/reply sequence. The context lives on
+// the shared JS thread and opens only for the first visible code or formula.
+pub(super) struct Syntax {
+    commands: Sender<Value>,
+    replies: async_channel::Receiver<io::Result<Value>>,
+}
+
+impl Syntax {
+    pub(super) fn open() -> io::Result<Self> {
+        let (commands, replies) = super::react_host::open_syntax()?;
+        Ok(Self { commands, replies })
+    }
+
+    async fn request(&self, operation: &str, args: Value) -> io::Result<Value> {
+        self.commands
+            .send(json!({ "operation":operation, "args":args }))
+            .await
+            .map_err(|_| io::Error::other("syntax context closed"))?;
+        let mut reply = self.replies.recv().await.map_err(io::Error::other)??;
+        if let Some(error) = reply["error"].as_str() {
+            return Err(io::Error::other(error.to_owned()));
+        }
+        Ok(reply["value"].take())
+    }
+
+    async fn highlight(&self, code: &str, language: &str) -> io::Result<Vec<CodeSpan>> {
+        decode_syntax(
+            code,
+            self.request(
+                "code/highlight",
+                json!({ "code":code, "language":language }),
+            )
+            .await?,
+        )
+    }
+
+    async fn diff(&self, code: &str) -> io::Result<Option<Vec<CodeDiffRow>>> {
+        decode_diff(
+            code,
+            self.request("code/diff", json!({ "code":code })).await?,
+        )
+    }
+
+    pub(super) async fn mathml(&self, tex: &str, display: bool) -> io::Result<Option<String>> {
+        Ok(serde_json::from_value(
+            self.request("code/math", json!({ "tex":tex, "display":display }))
+                .await?,
+        )?)
+    }
+}
+
 pub(super) struct CodeHighlights {
     requests: Sender<Request>,
     cache: RefCell<Cache>,
@@ -92,9 +145,6 @@ impl CodeHighlights {
         if app.has_global::<Self>() {
             return;
         }
-        let Ok(desktop) = crate::compatibility_host::desktop_installation() else {
-            return;
-        };
         let (requests, queue) = async_channel::bounded::<Request>(32);
         let (complete, updates) = async_channel::bounded(16);
         app.set_global(Self {
@@ -106,42 +156,43 @@ impl CodeHighlights {
                 let Ok(first) = queue.recv().await else {
                     return;
                 };
-                let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                else {
-                    return;
-                };
-                let Ok(worker) = runtime.block_on(DesktopCodeHighlighter::open(&desktop)) else {
-                    return;
+                let worker = match Syntax::open() {
+                    Ok(worker) => worker,
+                    Err(error) => {
+                        eprintln!("dshr: cannot open embedded syntax context: {error}");
+                        return;
+                    }
                 };
                 let mut next = Some(first);
                 while let Some(Request { key, source }) = next {
-                    let content = runtime
-                        .block_on(async {
-                            match &key.kind {
-                                ContentKind::Diff => worker
-                                    .diff(&source)
-                                    .await
-                                    .map(|rows| rows.map_or(CodeContent::Plain, CodeContent::Diff)),
-                                ContentKind::Syntax(language) => worker
-                                    .highlight(&source, language)
-                                    .await
-                                    .map(CodeContent::Syntax),
-                                ContentKind::Math { display } => {
-                                    worker.mathml(&source, *display).await.map(|markup| {
-                                        markup
-                                            .and_then(|markup| {
-                                                Formula::parse(&markup).map(|formula| {
-                                                    CodeContent::Math(formula, markup.len())
-                                                })
+                    let content = async {
+                        match &key.kind {
+                            ContentKind::Diff => worker
+                                .diff(&source)
+                                .await
+                                .map(|rows| rows.map_or(CodeContent::Plain, CodeContent::Diff)),
+                            ContentKind::Syntax(language) => worker
+                                .highlight(&source, language)
+                                .await
+                                .map(CodeContent::Syntax),
+                            ContentKind::Math { display } => {
+                                worker.mathml(&source, *display).await.map(|markup| {
+                                    markup
+                                        .and_then(|markup| {
+                                            Formula::parse(&markup).map(|formula| {
+                                                CodeContent::Math(formula, markup.len())
                                             })
-                                            .unwrap_or_default()
-                                    })
-                                }
+                                        })
+                                        .unwrap_or_default()
+                                })
                             }
-                        })
-                        .unwrap_or_default();
+                        }
+                    }
+                    .await
+                    .unwrap_or_else(|error| {
+                        eprintln!("dshr: embedded syntax failed: {error}");
+                        CodeContent::Plain
+                    });
                     if complete.send((key, content)).await.is_err() {
                         break;
                     }
@@ -279,14 +330,71 @@ mod tests {
     use std::io;
 
     #[test]
-    #[ignore = "uses the locked official Desktop frontend and its language grammars"]
-    fn installed_frontend_grammar_colors_native_markdown_fences() -> io::Result<()> {
+    #[ignore = "compares embedded grammar output against the isolated locked Node renderer"]
+    fn installed_frontend_matches_node_projection() -> io::Result<()> {
         let desktop = crate::compatibility_host::desktop_installation()?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         runtime.block_on(async {
-            let worker = DesktopCodeHighlighter::open(&desktop).await?;
+            let reference = dshr_plugin_host::DesktopCodeHighlighter::open(&desktop).await?;
+            let embedded = Syntax::open()?;
+            for (language, code) in [
+                ("json", r#"{"status":"ready","count":42,"active":true}"#),
+                ("rust", "/* 中\n文 */ let x = 42;"),
+                ("python", "def f(x):\n    return '你好😀' + str(x)"),
+                ("html", "<span>说明</span>"),
+                ("js", "const smile = '😀'; // note"),
+                ("typescript", "const answer: number = 42"),
+                ("cpp", "int main() {return 0;}"),
+                ("go", "type Record struct { ID int }"),
+                ("vue", "<template><span>{{ name }}</span></template>"),
+                ("http", "GET /index HTTP/1.1"),
+                ("graphql", "query { user { name } }"),
+                ("ruby", "puts 'hello'"),
+                ("shellscript", "printf '%s' \"$HOME\""),
+            ] {
+                // The upstream tokenizer can exhaust its line budget compiling
+                // cold C++ rules. Compare a cold embedded request to warm Node.
+                if language == "cpp" {
+                    reference.highlight(code, language).await?;
+                    reference.highlight(code, language).await?;
+                }
+                let expected = reference.highlight(code, language).await?;
+                if language == "cpp" {
+                    assert!(
+                        expected
+                            .iter()
+                            .any(|(a, b, _, _)| &code[*a..*b] == "return"),
+                        "{expected:?}"
+                    );
+                }
+                assert!(!expected.is_empty(), "reference: {language}");
+                assert_eq!(
+                    embedded.highlight(code, language).await?,
+                    expected,
+                    "{language}"
+                );
+            }
+            for display in [true, false] {
+                let tex = r"\frac{a_1}{\sqrt{x^2}}\in\mathbb{R}";
+                assert_eq!(
+                    embedded.mathml(tex, display).await?,
+                    reference.mathml(tex, display).await?
+                );
+            }
+            Ok(())
+        })
+    }
+
+    #[test]
+    #[ignore = "uses the locked official Desktop frontend and its language grammars"]
+    fn installed_frontend_grammar_colors_native_markdown_fences() -> io::Result<()> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        runtime.block_on(async {
+            let worker = Syntax::open()?;
             let code = "/* 注释\n继续 */\nlet 一 = 42;\n";
             let rust = worker.highlight(code, "rs").await?;
             assert_eq!(rust, worker.highlight(code, "RUST").await?);
@@ -330,12 +438,11 @@ mod tests {
 
         assert!(is_diff_language("Diff") && is_diff_language("PATCH"));
         assert!(!is_diff_language("patches"));
-        let desktop = crate::compatibility_host::desktop_installation()?;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         runtime.block_on(async {
-            let worker = DesktopCodeHighlighter::open(&desktop).await?;
+            let worker = Syntax::open()?;
             let patch = concat!(
                 "diff --git a/demo.rs b/demo.rs\n",
                 "--- a/demo.rs\n+++ b/demo.rs\n@@ -1,3 +1,3 @@\n",

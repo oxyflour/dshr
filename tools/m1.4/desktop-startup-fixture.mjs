@@ -63,6 +63,10 @@ await mkdir(workspace, { recursive: true });
 const events = ['delivery', 'mcp'].includes(process.argv[5])
   ? (await import('./desktop-delivery-history.mjs')).deliveryHistory(turns, process.argv[5] === 'mcp')
   : completedTextHistory(turns);
+if (process.argv[5] === 'syntax') {
+  const last = events.findLast(event => event.type === 'assistant/message');
+  last.data.message.content[0].text = '```json\n{"status":"ready","count":42,"active":true}\n```';
+}
 const artifact = await withDshHistory(join(archive, 'dsh'), official, 'zstd', async store => {
   await writeHistory(store, sessionId, workspace, events);
   return (await store.stat(sessionId)).location.path;

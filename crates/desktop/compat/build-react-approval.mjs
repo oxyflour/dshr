@@ -62,7 +62,10 @@ function embeddedIndex(bundle) {
     for (const name of ['standard', 'ptc', 'minimal', 'cordis']) {
       add('dsh/node_modules/@deepseek-ai/dsh-web-app/presets/' + name + '.patch.yml');
     }
-    add('dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js');
+    const assets = 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/';
+    add(assets + 'index-Ciz7DZxv.js');
+    add(assets + 'vendor-BUMdD3V7.js');
+    for (const file of archive.list(assets + 'langs')) add(assets + 'langs/' + file);
     const scope = 'dsh/node_modules/@deepseek-ai';
     add(scope + '/dsh-client-ui-sidebar-documentpreview/lib/client.excel.js');
     // Include only Client entries explicitly pinned by a digest in the embedded build.

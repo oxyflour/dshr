@@ -6,6 +6,11 @@ use std::io;
 #[path = "react_embedded.rs"]
 mod embedded;
 
+pub(in crate::conversation) fn open_syntax()
+-> io::Result<(Sender<Value>, Receiver<io::Result<Value>>)> {
+    embedded::open("syntax")
+}
+
 // D-07.2: every built-in Client uses the same Rust-owned runtime.
 pub(in crate::conversation) enum ReactClient {
     Approval,

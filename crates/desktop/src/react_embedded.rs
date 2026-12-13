@@ -141,7 +141,15 @@ fn setup(
             frames.borrow_mut().push(text)
         })?,
     )?;
-    ctx.eval::<(), _>(SCRIPT)
+    if mode == "syntax" {
+        ctx.eval::<(), _>(concat!(
+            include_str!("../../plugin-host/src/syntax-projection.js"),
+            "\n",
+            include_str!("../compat/embedded-syntax.js")
+        ))
+    } else {
+        ctx.eval::<(), _>(SCRIPT)
+    }
 }
 
 async fn serve<T: DeserializeOwned>(

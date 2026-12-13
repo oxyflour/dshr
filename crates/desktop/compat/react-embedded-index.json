@@ -651,6 +651,306 @@
       "size": 1093870,
       "sha256": "65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b"
     },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/vendor-BUMdD3V7.js": {
+      "offset": 127980050,
+      "size": 741528,
+      "sha256": "7675048a90d0419365a342c4eb81713aa8582b82a76b08ba2a8fc27160575265"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/asciidoc-CSVQ5wI8.js": {
+      "offset": 124862620,
+      "size": 136097,
+      "sha256": "ccbe3ab4515748773c185140855a976f2f3723a4e482f8423c36cf9ee6954b12"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/bat-CickPsom.js": {
+      "offset": 124998717,
+      "size": 12935,
+      "sha256": "443aa1c3678e319e553f3ae7aef4ef7e6f068e2c83172ced17247d5ba850d6a3"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/bibtex-CHM0blh-.js": {
+      "offset": 125011652,
+      "size": 4839,
+      "sha256": "4af4d61dd9d7297f65b361204af72d53e91fa70a4ede5e85bcaf40b4a63cd4a2"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/c-BIGW1oBm.js": {
+      "offset": 125016491,
+      "size": 72152,
+      "sha256": "9c06263922b97a0e5890b832e23d44f3c0da54430ac6f971aa0ede8f4c2b8b66"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/clojure-P80f7IUj.js": {
+      "offset": 125088643,
+      "size": 6458,
+      "sha256": "e70b326f33d37ddb29dd71abcc72321f1b0d900888ef05db9d7821fdf60eab22"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/cmake-D1j8_8rp.js": {
+      "offset": 125095101,
+      "size": 9898,
+      "sha256": "f87d0ba1478aa4f5eb35b22e1276f0b330f30030b2c2e33cc7400a7b14f96eb2"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/cpp-DddhVWhK.js": {
+      "offset": 125104999,
+      "size": 797003,
+      "sha256": "532fe55f0cf99df5f27e5396453ffae2d2afa7da82cdb19abaf245004c67da1b"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/csharp-DSvCPggb.js": {
+      "offset": 125902002,
+      "size": 90233,
+      "sha256": "8443ef70cc6fec2de601c15c548ab1890e9bbc71a21ba9c216de77481c3cb6d6"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/css-CLj8gQPS.js": {
+      "offset": 125992235,
+      "size": 49082,
+      "sha256": "69ee0204c2c40a92b8368049da700f0d08d40f5274809cfb624fd09e73eb32ee"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/csv-fuZLfV_i.js": {
+      "offset": 126041317,
+      "size": 1184,
+      "sha256": "dc5872798e0825621bc48f5907e872a0fb34bd3bb2c7a5fd3c6841670675f830"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/dart-bE4Kk8sk.js": {
+      "offset": 126042501,
+      "size": 8665,
+      "sha256": "8d6d70a18e68e8c4ef0aecf78ed03f9768342b9953dd0e9f8963b070152b1ab5"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/diff-D97Zzqfu.js": {
+      "offset": 126051166,
+      "size": 2611,
+      "sha256": "710e6506726fe0befb51b8e40fc9aa12cf7fa733ec8f24019359276c4ea653dc"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/dotenv-Da5cRb03.js": {
+      "offset": 126053777,
+      "size": 1466,
+      "sha256": "c7dc2e241e78b22b2a8015afb7c759b019616267ace3ab7660b3a8aa2fe207d7"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/elixir-CvYZzuDY.js": {
+      "offset": 126055243,
+      "size": 16365,
+      "sha256": "be08af7448a3bc9de8e6d71e8fc351a09a5d5ba77784a8c4012199a9e3f5f5fe"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/erlang-DsQrWhSR.js": {
+      "offset": 126071608,
+      "size": 37524,
+      "sha256": "87ef69877dda1297912b0a7a12ee0f3f00de0f675bb6214b0f1adf58629b75fa"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/fish-BvzEVeQv.js": {
+      "offset": 126109132,
+      "size": 13080,
+      "sha256": "f7881c9158118435c2f1a6d3859ecd84ad7539c845584fd110ab844c69e7972b"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/fsharp-CXgrBDvD.js": {
+      "offset": 126122212,
+      "size": 25349,
+      "sha256": "7cda55ae2e03fd929e8d18dbde6c9dfbe48d91f02e4c65bbb88e21ef3e38653a"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/go-C27-OAKa.js": {
+      "offset": 126147561,
+      "size": 46858,
+      "sha256": "a6c3f73f1abb778ef3f5e489db1942542dc88ddac5b111ff55813fa1655dd23c"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/graphql-DFkUqiqq.js": {
+      "offset": 126194419,
+      "size": 371260,
+      "sha256": "fca0dd51a16d52c6f43f5bc6db63cc8c21d23a9c5c3fc603179636a1a50b26b6"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/groovy-gcz8RCvz.js": {
+      "offset": 126565679,
+      "size": 19223,
+      "sha256": "25aafe383369a4f78a33abdb518404d8836773f3dfb0f199e7d5104acea74832"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/haskell-Df6bDoY_.js": {
+      "offset": 126584902,
+      "size": 41535,
+      "sha256": "731f9a3ba301c738fbbb6278b596171b0195cb69bd42febdf6edc6da10f87faf"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/hcl-BWvSN4gD.js": {
+      "offset": 126626437,
+      "size": 10094,
+      "sha256": "2f141d770bcd86b2e056b76b6a65b74c534454f371490d3bdff2dec63ceb9fd8"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/html-derivative-DOyKdj44.js": {
+      "offset": 126636531,
+      "size": 888,
+      "sha256": "fa06bb6afb8b726edde9412e7aee065c560fe4afd21fcac4ac9992b783dd8ddb"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/html-fwsONPVS.js": {
+      "offset": 126637419,
+      "size": 57294,
+      "sha256": "98fab9ca36666a6cd0163a9c54349d9d05b891912056028d6fd1cf0f012c3cdf"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/http-BbPA7N5Y.js": {
+      "offset": 126694713,
+      "size": 4480,
+      "sha256": "2a8cc57fa0bee98cd0c04334d29d0a8b2306adda175dcd7cd12ad44e65f1d2c7"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/ini-BEwlwnbL.js": {
+      "offset": 126699193,
+      "size": 1566,
+      "sha256": "d72bde3de42bb1ef3268bd65afedecf54747c208ac24335f7c6b4456924091c1"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/java-CylS5w8V.js": {
+      "offset": 126700759,
+      "size": 27261,
+      "sha256": "934a0e63cf4cefb991100f15c42fdc60aaee3c7036a7ba6cb10ce5a6322a7ae9"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/javascript-DI5JR1nB.js": {
+      "offset": 126728020,
+      "size": 174869,
+      "sha256": "b0952ac6a3182b0c45b005da5d76a764890d6da3df2fe61affe471a59744a169"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/julia-BfSmLjIk.js": {
+      "offset": 126902889,
+      "size": 31068,
+      "sha256": "6523a4247b0a4a5c1d933134baa96cc12c9685a1b06237f0fce5ab6ed2059730"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/kotlin-BdnUsdx6.js": {
+      "offset": 126933957,
+      "size": 8829,
+      "sha256": "99d81f485d9366a1f3f8c84b0fc5cee69b0d28d6c8f7f1e8dac29e554e80d24f"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/latex-B2nUCzCX.js": {
+      "offset": 126942786,
+      "size": 82529,
+      "sha256": "265d43c3cae080cc97ac1f40a569aca48758cc680aad6a9f940dbdb584d55fc1"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/less-B1dDrJ26.js": {
+      "offset": 127025315,
+      "size": 97675,
+      "sha256": "50c4bace8838379b74e0a22dab369c3cb81b57ba1b5b17ea5af8668f8290e8bf"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/log-2UxHyX5q.js": {
+      "offset": 127122990,
+      "size": 2893,
+      "sha256": "7b2292970ede37be20c120a51d12bcbff43e82278aef1626816d71c344a07e27"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/lua-BaeVxFsk.js": {
+      "offset": 127125883,
+      "size": 15576,
+      "sha256": "b218901041a92a152f51a7f3f74f26120e931e258abb1c73bcee551721015f67"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/make-CHLpvVh8.js": {
+      "offset": 127141459,
+      "size": 9003,
+      "sha256": "9ef9765da0e58e256d97f4f2da8197a72ad4d84e8217b7160728d646c7e5e236"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/markdown-Cvjx9yec.js": {
+      "offset": 127150462,
+      "size": 59381,
+      "sha256": "d9a83df9f57287a1f3594d5231480ea90a14adf7a8550c7a57930c3cf5b3f47d"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/mdx-Cmh6b_Ma.js": {
+      "offset": 127209843,
+      "size": 136155,
+      "sha256": "8b88c45af52bcc95513e479bfce5b068d91f60a811acf8bb614bbb071d0e1151"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/nix-CwoSXNpI.js": {
+      "offset": 127345998,
+      "size": 15552,
+      "sha256": "1af30178686ebb1c86d28d0511450379ac22d55fe0c0a72d5fa323915128afce"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/perl-DsWkoyyU.js": {
+      "offset": 127361550,
+      "size": 43203,
+      "sha256": "170909d86f068983ff341d2effa52fdf73e870231a2527550c8b3b996faa3c82"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/php-BcJWnZHR.js": {
+      "offset": 127404753,
+      "size": 113144,
+      "sha256": "1a1cb9a8bf0d8043df90a6a88a7785205343fdeefa3a76df07f5912d52574d77"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/powershell-BmBUJMz7.js": {
+      "offset": 127517897,
+      "size": 20206,
+      "sha256": "8c4b6d7c57d7624ac4fcb6882377a78db37b617fc3974831961fe837c364f52c"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/proto-C7zT0LnQ.js": {
+      "offset": 127538103,
+      "size": 6591,
+      "sha256": "fc5a20a7755c13ecedd65173c09d76e4694d4db44771318d89872607e2559659"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/python-B6aJPvgy.js": {
+      "offset": 127544694,
+      "size": 69996,
+      "sha256": "1c6725168b498ade965cf0d8723c600fc9bf0de74988b6191106b304b571aaae"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/r-Cf5RLm7j.js": {
+      "offset": 127614690,
+      "size": 6774,
+      "sha256": "8b6463b604a4c77d19e14aef404c920e66f2f04585e258280f543e93ce52f3bd"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/rst-CtdShwKQ.js": {
+      "offset": 127621464,
+      "size": 10557,
+      "sha256": "61345ce0161431dbb22acbc798c160ab2f9f2d01dfbe914fc86ef20f3907b646"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/ruby-DllPV2XI.js": {
+      "offset": 127632021,
+      "size": 54754,
+      "sha256": "c110b7a41534ca0465f36587d29aff292d42930a324ce2c916dad569a88f372a"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/rust-B1yitclQ.js": {
+      "offset": 127686775,
+      "size": 15111,
+      "sha256": "c02d27696b07c37fa2cac9de826a967a30401a33959cd891ebbf11d5bf245ce3"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/scala-CqE71os6.js": {
+      "offset": 127701886,
+      "size": 28932,
+      "sha256": "5068f9ad81fc447782644ebe267a492032aee9580cfff6c96fb44984f71055ae"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/scss-D5BDwBP9.js": {
+      "offset": 127730818,
+      "size": 27246,
+      "sha256": "d873165bb797f0547966aa681ade9af96c06ec17c2b0c12708303d9ace461753"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/sql-CRqJ_cUM.js": {
+      "offset": 127758064,
+      "size": 23469,
+      "sha256": "60e00dca0f03a580d3717adbb9c730772e750909dc8c78408051091278eda6c0"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/svelte-ZPgsG5h9.js": {
+      "offset": 127781533,
+      "size": 24645,
+      "sha256": "77c50c994ab8ed4ad86dddb730607139c29c5f5842cb1d8958c72a93a2f3ba70"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/swift-C2oV4EkX.js": {
+      "offset": 127806178,
+      "size": 87274,
+      "sha256": "f77b5e491884859198e703e3e981a46e218c05a5b82ec33984c05ec851a8d3b3"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/system-verilog-0hqHdDBg.js": {
+      "offset": 127893452,
+      "size": 26608,
+      "sha256": "c9b9df256a28ddc9d5b60dcd0bd43137f3b3cdeb8ca472a4e8921f42232897b4"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/toml-vGWfd6FD.js": {
+      "offset": 127920060,
+      "size": 6468,
+      "sha256": "aeb916b96e9eb064aa87c8f765abfded0ab0d53aefa3aa9b90cc1af4d1ad75d2"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/vb-Cu-pLBUe.js": {
+      "offset": 127926528,
+      "size": 6115,
+      "sha256": "f5806bce4864a69a019a73599bf174bbdb32539ec19e8d6dc3ac0254262b8410"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/verilog-nZwndyjY.js": {
+      "offset": 127932643,
+      "size": 6452,
+      "sha256": "9f43d6af8cbbd2b38473fb28ca9f59043129433e021f2d9c308c85bf11333900"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/vue-CnLRC5W9.js": {
+      "offset": 127939095,
+      "size": 24982,
+      "sha256": "db9ef1340b99f48e292104279e6e911fea4218af06e3cea08742555dc34c5c0c"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/xml-sdJ4AIDG.js": {
+      "offset": 127964077,
+      "size": 5425,
+      "sha256": "d41d94621a62727ad56943d2d7e04e820c2642c3a9c246eb10e7d6e6e89d1fed"
+    },
+    "dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/langs/yaml-Buea-lGh.js": {
+      "offset": 127969502,
+      "size": 10548,
+      "sha256": "8aad9cddbe3602b06b194e66d021aa63d715df01cf94e8ffcac810e48f0529e3"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.excel.js": {
       "offset": 44474839,
       "size": 5606947,

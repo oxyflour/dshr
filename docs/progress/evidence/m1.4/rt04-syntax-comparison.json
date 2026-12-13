@@ -1,0 +1,66 @@
+{
+  "before": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 18,
+      "bytes": 850,
+      "storedSha256": "055fcf456b3253d537be80c542149c8f083deb4e72fe88665dc8c0a1e1886331",
+      "eventSha256": "78ebd022d903e7e0cdd690f2d63972b40f094ca4de88c0727f67f36bdeeff965"
+    },
+    "nativeSha256": "67ac55ef7c8a0132235cbebaee5858e99a617b33441e676131a7f26ca13e9985",
+    "native": {
+      "events": [
+        [0, "start", 43376, "dshr.exe"],
+        [3641, "start", 42176, "DeepSeek Harness.exe", "syntax-executor"],
+        [7234, "exit", 43376],
+        [7250, "exit", 42176]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 348672000,
+      "samples": 234,
+      "created": 2,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": "restored"
+    },
+    "codeCropSha256": "fdd6fd56995d3977e050088f9e1526b537df0eaf5eea2b86d397dff7d8cf75aa"
+  },
+  "after": {
+    "history": {
+      "releaseTag": "dsh-v0.2.2-rc.5",
+      "releaseCommit": "9c2670d3bce5275e0d1610272958121af87787bb",
+      "packageVersion": "0.2.2-rc.5",
+      "sessionId": "desktop-history-benchmark",
+      "turns": 3,
+      "events": 18,
+      "bytes": 851,
+      "storedSha256": "8e5bc6c4bd3df266f7b9e5fae59b7d7774742b62b60ed7c7a24f27ddc5aa6bb8",
+      "eventSha256": "78ebd022d903e7e0cdd690f2d63972b40f094ca4de88c0727f67f36bdeeff965"
+    },
+    "nativeSha256": "497a99b19601efa5ccdaa9f71be6cbe5afd64be6685337b339b3c3112dff5106",
+    "native": {
+      "events": [
+        [16, "start", 43472, "dshr.exe"],
+        [7266, "exit", 43472]
+      ],
+      "confirmedAtDrain": [],
+      "treePeakSampledBytes": 206061568,
+      "samples": 233,
+      "created": 1,
+      "activeAtDrain": 0,
+      "missingExits": [],
+      "missingStarts": 0,
+      "observation": {
+        "keys": 251,
+        "string": 111,
+        "constants": 102
+      }
+    },
+    "codeCropSha256": "fdd6fd56995d3977e050088f9e1526b537df0eaf5eea2b86d397dff7d8cf75aa"
+  }
+}

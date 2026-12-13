@@ -31,7 +31,7 @@ use react_svg::{HostedSvg, SvgSway};
 
 #[path = "react_client.rs"]
 mod react_client;
-pub(super) use react_client::ReactClient;
+pub(super) use react_client::{ReactClient, open_syntax};
 
 #[derive(Default)]
 struct HostedKeyboardFocus(bool);
