@@ -1,0 +1,160 @@
+{
+  "sha256": "e5a38a1683768d679b5afca01a06560f54c17b62d1a3d1c18980bd79ea04b9e9",
+  "originalSha256": "96062a66a78baa8a4e8ddbf16f21057f9719043c37c8de8c05d04fa062d3029a",
+  "doubleClick": {
+    "events": [
+      [0, "start", 30060, "dshr.exe"],
+      [47, "exit", 30060]
+    ],
+    "treePeakSampledBytes": 40906752,
+    "samples": 2,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "repeat launch"
+  },
+  "profile": {
+    "events": [
+      [16, "start", 17852, "dshr.exe"],
+      [47, "exit", 17852]
+    ],
+    "treePeakSampledBytes": 36139008,
+    "samples": 2,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "repeat launch"
+  },
+  "otherHome": {
+    "events": [
+      [16, "start", 40864, "dshr.exe"],
+      [875, "exit", 40864]
+    ],
+    "treePeakSampledBytes": 89563136,
+    "samples": 28,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "window opened"
+  },
+  "owner": {
+    "events": [
+      [16, "start", 4628, "dshr.exe"],
+      [3641, "exit", 4628]
+    ],
+    "treePeakSampledBytes": 151928832,
+    "samples": 117,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "same HWND and draft after both restores and independent launch"
+  },
+  "reopen": {
+    "events": [
+      [0, "start", 26904, "dshr.exe"],
+      [890, "exit", 26904]
+    ],
+    "treePeakSampledBytes": 87396352,
+    "samples": 29,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "window opened"
+  },
+  "race": {
+    "owner": 40564,
+    "duplicate": 42828,
+    "duplicateExit": 0,
+    "forcedExit": 1
+  },
+  "afterCrash": {
+    "events": [
+      [0, "start", 22672, "dshr.exe"],
+      [859, "exit", 22672]
+    ],
+    "treePeakSampledBytes": 87302144,
+    "samples": 28,
+    "created": 1,
+    "activeAtDrain": 0,
+    "missingExits": [],
+    "missingStarts": 0,
+    "observation": "window opened"
+  },
+  "original": {
+    "events": [
+      [15, "start", 43904, "DeepSeek Harness.exe"],
+      [390, "start", 43644, "DeepSeek Harness.exe"],
+      [390, "start", 28796, "DeepSeek Harness.exe"],
+      [422, "start", 11596, "DeepSeek Harness.exe"],
+      [828, "start", 31856, "DeepSeek Harness.exe"],
+      [4531, "start", 44260, "powershell.exe"],
+      [4562, "start", 34200, "powershell.exe"],
+      [4578, "start", 44916, "conhost.exe"],
+      [4578, "start", 12956, "conhost.exe"],
+      [4640, "start", 40764, "DeepSeek Harness.exe"],
+      [4890, "exit", 40764],
+      [5062, "exit", 44260],
+      [5062, "exit", 44916],
+      [5172, "exit", 34200],
+      [5172, "exit", 12956],
+      [5500, "start", 25304, "reg.exe"],
+      [5515, "start", 41720, "conhost.exe"],
+      [5562, "exit", 25304],
+      [5562, "exit", 41720],
+      [5562, "start", 1588, "reg.exe"],
+      [5578, "start", 31356, "conhost.exe"],
+      [5640, "exit", 1588],
+      [5640, "exit", 31356],
+      [5640, "start", 27772, "reg.exe"],
+      [5656, "start", 42872, "conhost.exe"],
+      [5734, "start", 43668, "powershell.exe"],
+      [5750, "start", 24740, "conhost.exe"],
+      [5843, "exit", 27772],
+      [5843, "exit", 42872],
+      [5859, "start", 44944, "reg.exe"],
+      [5859, "start", 42016, "conhost.exe"],
+      [6000, "exit", 43668],
+      [6015, "exit", 24740],
+      [8484, "exit", 31856],
+      [8484, "exit", 42016],
+      [8547, "exit", 11596],
+      [8562, "exit", 28796],
+      [8609, "exit", 43644],
+      [8640, "exit", 43904]
+    ],
+    "treePeakSampledBytes": 1241182208,
+    "samples": 301,
+    "created": 20,
+    "activeAtDrain": 0,
+    "missingExits": [
+      44944
+    ],
+    "missingStarts": 0,
+    "observation": {
+      "restoredSameWindow": true,
+      "repeat": {
+        "events": [
+          [16, "start", 30232, "DeepSeek Harness.exe"],
+          [453, "start", 21488, "DeepSeek Harness.exe"],
+          [453, "start", 40164, "DeepSeek Harness.exe"],
+          [500, "exit", 30232]
+        ],
+        "treePeakSampledBytes": 402087936,
+        "samples": 19,
+        "created": 3,
+        "activeAtDrain": 0,
+        "missingExits": [
+          21488,
+          40164
+        ],
+        "missingStarts": 0,
+        "observation": "repeat launch"
+      }
+    }
+  }
+}

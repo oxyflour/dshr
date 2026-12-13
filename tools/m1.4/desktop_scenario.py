@@ -16,7 +16,7 @@ official = Path(os.environ['DSHR_DESKTOP_DSH'])
 node = dict(os.environ, ELECTRON_RUN_AS_NODE='1')
 
 
-def run(root, scenario, engine, interact_native):
+def run(root, scenario, engine, interact_native, *, after_input=None):
     home = root / engine
     env = dict(os.environ, DSH_HOME=str(home), DSH_AGENTS_HOME=str(home / 'agents'))
     for key in ('DSHR_DESKTOP_SCRIPT', 'DSHR_RENDER_PROBE_CONFIG', 'ELECTRON_RUN_AS_NODE', 'DSHR_FORCE_MOCK'):
@@ -37,6 +37,9 @@ def run(root, scenario, engine, interact_native):
         listener.bind(('127.0.0.1', 0))
         port = str(listener.getsockname()[1])
 
+    launch = [official, f'--user-data-dir={profile}', '--disable-background-networking',
+              '--proxy-server=http://127.0.0.1:9']
+
     def interact(pid, started):
         probe = ['node', here / 'desktop-input-probe.mjs', profile]
         if scenario == 'history':
@@ -47,13 +50,14 @@ def run(root, scenario, engine, interact_native):
         else:
             subprocess.run(probe, timeout=90, check=True)
             ready = round(1000 * (time.monotonic() - started))
+        if after_input:
+            ready = after_input(pid, launch, env, workspace)
         time.sleep(1)
         subprocess.run([official, fixture, '--quit', port, str(pid)], env=node, check=True, timeout=10)
         return ready
 
-    return measure([official, f'--user-data-dir={profile}', f'--inspect=127.0.0.1:{port}',
-                    '--remote-debugging-port=0', '--disable-background-networking',
-                    '--proxy-server=http://127.0.0.1:9'], env, workspace, interact)
+    return measure([*launch, f'--inspect=127.0.0.1:{port}', '--remote-debugging-port=0'],
+                   env, workspace, interact)
 
 
 fixture = here / 'desktop-startup-fixture.mjs'

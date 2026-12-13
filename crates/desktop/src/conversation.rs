@@ -2645,7 +2645,7 @@ fn copy_io_error(error: &io::Error) -> io::Error {
     io::Error::new(error.kind(), error.to_string())
 }
 
-fn data_home() -> io::Result<PathBuf> {
+pub(super) fn data_home() -> io::Result<PathBuf> {
     let path = env::var_os("DSHR_DESKTOP_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("LOCALAPPDATA").map(|root| PathBuf::from(root).join("DSHR")))

@@ -13,6 +13,8 @@ mod compatibility_turns;
 #[cfg(windows)]
 mod conversation;
 #[cfg(windows)]
+mod desktop_instance;
+#[cfg(windows)]
 mod delegation_preferences;
 mod input_catalog;
 #[cfg(windows)]
@@ -168,8 +170,9 @@ fn main() -> std::process::ExitCode {
             println!("Usage: dshr --profile desktop\n       dshr");
             ExitCode::SUCCESS
         }
-        _ if desktop_profile || first.is_none() || flag == Some("--input-probe") => {
-            run_desktop();
+        _ if desktop_profile || first.is_none() => probe_exit(desktop_instance::run()),
+        Some("--input-probe") => {
+            run_desktop(None);
             ExitCode::SUCCESS
         }
         _ => dshr_agent_core::run_cli(),
@@ -217,10 +220,10 @@ fn desktop_application() -> Application {
     application
 }
 
-fn run_desktop() {
+fn run_desktop(#[cfg(windows)] primary: Option<desktop_instance::WindowKey>) {
     desktop_application()
         .with_assets(DesktopAssets)
-        .run(|app: &mut App| {
+        .run(move |app: &mut App| {
             rok_ui::init(app);
             #[cfg(windows)]
             conversation::bind_composer_keys(app);
@@ -241,12 +244,12 @@ fn run_desktop() {
                 ..WindowOptions::default()
             };
             #[cfg(windows)]
-            if !std::env::args_os()
-                .skip(1)
-                .any(|arg| arg == "--input-probe")
-            {
-                app.open_window(options, |window, app| {
-                    conversation::Conversation::open(window, app)
+            if let Some(primary) = primary {
+                app.open_window(options, move |window, app| {
+                    let view = conversation::Conversation::open(window, app);
+                    desktop_instance::publish(window, &primary)
+                        .expect("publish primary desktop window");
+                    view
                 })
                 .expect("open DSHR conversation window");
                 app.activate(true);
