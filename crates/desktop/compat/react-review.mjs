@@ -83,7 +83,7 @@ export function createReview(host, slots, locale, renderSlot) {
             button('下一页', page + 1)] }, 'paging'),
         jsx(entry.component, { ...commands, ...bindings, t, renderSlot, sessionId,
           useTabInfo: () => ({ tab }), useStore: store.useStore, actions: store.actions,
-          useSessions: select => select({ byId: { [sessionId]: { cwd: view.workspace } } }),
+          useSessions: select => select({ projectionsBySession: {}, byId: { [sessionId]: { cwd: view.workspace } } }),
           useChangesDiff: select => select({ [url]: pages[page] }),
         }, 'review'),
       ] });

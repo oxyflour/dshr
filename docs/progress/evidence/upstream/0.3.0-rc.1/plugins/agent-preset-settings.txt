@@ -1,0 +1,46 @@
+[UC-12]
+2026-12-15 dsh-v0.3.0-rc.1 bb6cdc38265d7e445b9ae6e18ff025cc918a9b87
+cargo build --locked -p dshr-desktop --bin dshr
+target/debug/dshr.exe SHA-256 0400E6B0762A6FAE8AC9551C84010A8881ECCDE590486D07D78236D3E16D24E3
+[pr-reg]
+ℹ Plan review rendered
+ℹ Original plan preview rendered
+ℹ Both original plan actions resolved
+ℹ Foreground question rendered
+ℹ Multi-select worked with mouse and keyboard
+ℹ Paginated to the second question
+ℹ Native edit stored in original draft
+ℹ Continued question restored original draft
+✔ Agent presets settings opens the original section and saves the PTC default (936.6965ms)
+ℹ tests 80
+ℹ suites 0
+ℹ pass 80
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 54847.9035
+[pr-view4]
+✔ Agent presets settings opens the original section and saves the PTC default (1043.3878ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1177.9076
+[pr4]
+running 7 tests
+test conversation::profile_services::installed_settings_agent_presets_without_host ... ok
+test conversation::profile_services::installed_settings_contributions_without_host ... ok
+test conversation::profile_services::installed_settings_mutations_without_host ... ok
+test conversation::profile_services::installed_settings_projection_without_host ... ok
+test conversation::react_workspace::window_tests::installed_settings_window_without_host ... ok
+test delegation_preferences::menu::installed_preset_declarations_ignore_legacy_grants ... ok
+test input_catalog::installed_live_preset_catalog ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 261 filtered out; finished in 15.19s
+[pr-repeat]
+running 1 test
+test conversation::react_workspace::window_tests::installed_settings_window_without_host ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 267 filtered out; finished in 8.05s

@@ -1,5 +1,7 @@
 # Rust Agent Framework 开发计划
 
+跨里程碑的版本变更按 [UC 上游兼容性计划](upstream-compatibility.md) 对照。候选版本通过全部检查并经评审后才可更新产品锁定基线。
+
 `planned` · [框架提案](../proposal/0001-framework-direction.md) · [运行时和兼容规格](../spec/0001-runtime-and-compatibility.md) · [M0 进度](../progress/m0.md)
 
 先做能从 CLI 运行的 Rust Core 和 DSH 后端兼容，再交付 GPUI Desktop 和桌面插件兼容，最后稳定原生模块规范并批量迁移。M0 和 M1 保留可用的兼容路径，作为 M2 行为对照和回退入口。

@@ -13,7 +13,9 @@ export function registerQuotaNotice(host, locale) {
   const connection = { state: createSnapshotStore(null) };
   const emptyTarget = createSnapshotStore(null);
   let chat;
+  const retained = createSnapshotStore({ retainedFacets: { conversation: 1 } });
   const ctx = {
+    sessions: { retainInfo: () => retained, binding: () => binding },
     slots, locale,
     uiConversation: {
       events: { register: noop, registerFallback: noop },
@@ -30,7 +32,8 @@ export function registerQuotaNotice(host, locale) {
   host.load({ chat: chatClientDigest }, { services: { '@tanstack/react-virtual': {} } }).get('chat').apply(ctx);
   // The Workspace root covers every selected session. Feed only committed
   // appends to the original Chat subscription, independently of card history.
-  chat.resolve({ ctx, eventSource });
+  const binding = { ctx, eventSource };
+  chat.resolve(binding);
 
   const entry = slots.get(overlay, seat);
   const { hooks: { notice }, dismissNotice, keepNoticeOpen } = entry.descriptor.inject();

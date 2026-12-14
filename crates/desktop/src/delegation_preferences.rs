@@ -249,7 +249,7 @@ fn preferred_preset(config: &Value) -> io::Result<&str> {
 }
 
 mod menu;
-pub(super) use menu::{declarations, menu};
+pub(super) use menu::{declarations, menu, settings_roster};
 
 #[cfg(test)]
 pub(super) fn comparison_menu(home: &Path) -> io::Result<PresetMenu> {
@@ -595,6 +595,7 @@ pub(super) fn load(
 pub(super) fn preset_label(id: &str) -> String {
     match id {
         "standard" => "标准模式",
+        "chat" => "聊天模式",
         "ptc" => "PTC 模式",
         "minimal" => "极简模式",
         "cordis" => "创造模式",

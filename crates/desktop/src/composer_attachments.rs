@@ -11,8 +11,9 @@ use dshr_plugin_host::UpstreamAttachments;
 use gpui::{
     ClipboardEntry, Context, EntityInputHandler, Image, ImageFormat, PathPromptOptions, Window,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use super::{Conversation, composer_references::ComposerText, copy_io_error};
 
@@ -55,27 +56,36 @@ impl InitialSubmission {
 impl NativeDraft {
     pub(super) fn submission_echo(&self, request_id: &str, placement: &str) -> Option<Value> {
         let text = self.text.serialized();
-        let attachments: Vec<_> = self.attachments.iter().filter_map(|row| {
-            let DraftState::Ready(staged) = &row.state else { return None; };
-            match &staged.content {
-                SubmittedContent::Image { attachment } => {
-                    let id = attachment["attachmentId"].as_str()?;
-                    let mut image = json!({"name":row.name, "previewUrl":format!("dshr-tool-image:{id}")});
-                    for key in ["width", "height"] {
-                        if let Some(value) = attachment[key].as_u64() {
-                            image[key] = value.into();
+        let attachments: Vec<_> = self
+            .attachments
+            .iter()
+            .filter_map(|row| {
+                let DraftState::Ready(staged) = &row.state else {
+                    return None;
+                };
+                match &staged.content {
+                    SubmittedContent::Image { attachment } => {
+                        let id = attachment["attachmentId"].as_str()?;
+                        let mut image =
+                            json!({"name":row.name, "previewUrl":format!("dshr-tool-image:{id}")});
+                        for key in ["width", "height"] {
+                            if let Some(value) = attachment[key].as_u64() {
+                                image[key] = value.into();
+                            }
                         }
+                        Some(json!({"type":"image", "value":image}))
                     }
-                    Some(json!({"type":"image", "value":image}))
-                }
-                SubmittedContent::File { attachment } => Some(json!({"type":"file",
+                    SubmittedContent::File { attachment } => Some(json!({"type":"file",
                     "value":{"name":row.name, "bytes":attachment["bytes"]}})),
-                SubmittedContent::Text { .. } => None,
-            }
-        }).collect();
+                    SubmittedContent::Text { .. } => None,
+                }
+            })
+            .collect();
         (!text.trim().is_empty() || !attachments.is_empty()).then(|| {
-            let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-                .ok().and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok());
+            let time = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()
+                .and_then(|elapsed| u64::try_from(elapsed.as_millis()).ok());
             json!({"requestId":request_id, "placement":placement, "text":text,
                 "time":time, "attachments":attachments})
         })
@@ -83,7 +93,9 @@ impl NativeDraft {
 
     pub(super) fn image_name(&self, id: &str) -> Option<&str> {
         self.attachments.iter().find_map(|row| {
-            let DraftState::Ready(staged) = &row.state else { return None; };
+            let DraftState::Ready(staged) = &row.state else {
+                return None;
+            };
             match &staged.content {
                 SubmittedContent::Image { attachment } if attachment["attachmentId"] == id => {
                     Some(row.name.as_str())
@@ -116,6 +128,7 @@ enum DraftState {
 enum Source {
     File(PathBuf),
     Clipboard(Arc<Image>),
+    Recovered(String, Arc<StagedAttachment>),
 }
 
 struct Upload {
@@ -124,14 +137,14 @@ struct Upload {
     cancel: Cancellation,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StagedAttachment {
     content: SubmittedContent,
     image_budget: Option<ImageBudget>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ImageBudget {
     source_bytes: u64,
@@ -140,6 +153,60 @@ struct ImageBudget {
 }
 
 impl ComposerAttachments {
+    fn recovery_path(home: &Path, scope: &Scope) -> PathBuf {
+        let mut key = Sha256::new();
+        key.update(scope.0.as_os_str().as_encoded_bytes());
+        key.update([0]);
+        key.update(scope.1.as_bytes());
+        home.join("draft-attachments/v1")
+            .join(format!("{:x}.json", key.finalize()))
+    }
+
+    fn checkpoint(&self, home: &Path, scope: &Scope) -> io::Result<()> {
+        let path = Self::recovery_path(home, scope);
+        let rows = self.rows(scope);
+        if rows.is_empty() {
+            return match fs::remove_file(path) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                result => result,
+            };
+        }
+        // Incomplete uploads leave a loss marker, never a path to reopen or clipboard data.
+        let refs: Vec<_> = rows
+            .iter()
+            .map(|row| {
+                let staged = match &row.state {
+                    DraftState::Ready(staged) => staged,
+                    DraftState::Uploading {
+                        source: Source::Recovered(_, staged),
+                        ..
+                    }
+                    | DraftState::Failed {
+                        source: Source::Recovered(_, staged),
+                        ..
+                    } => staged.as_ref(),
+                    _ => return None,
+                };
+                Some((&row.name, staged))
+            })
+            .collect();
+        let dir = path.parent().unwrap();
+        fs::create_dir_all(dir)?;
+        let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+        serde_json::to_writer(&mut temp, &refs)?;
+        temp.as_file().sync_all()?;
+        temp.persist(path).map_err(|e| e.error)?;
+        Ok(())
+    }
+
+    fn recover(home: &Path, scope: &Scope) -> io::Result<Vec<Option<(String, StagedAttachment)>>> {
+        match fs::File::open(Self::recovery_path(home, scope)) {
+            Ok(file) => Ok(serde_json::from_reader(io::BufReader::new(file))?),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
+    }
+
     fn rows(&self, scope: &Scope) -> &[DraftAttachment] {
         self.drafts
             .get(scope)
@@ -191,6 +258,7 @@ impl DraftAttachment {
 impl Source {
     fn name(&self) -> String {
         match self {
+            Self::Recovered(name, _) => name.clone(),
             Self::File(path) => path
                 .file_name()
                 .map_or_else(|| "文件".into(), |name| name.to_string_lossy().into_owned()),
@@ -216,6 +284,7 @@ impl Source {
     ) -> io::Result<StagedAttachment> {
         cancel.check()?;
         let result = match self {
+            Self::Recovered(..) => return Err(io::Error::other("恢复附件不使用上传服务。")),
             Self::File(path) => {
                 if !fs::metadata(path)?.is_file() {
                     return Err(io::Error::other("只能添加普通文件。"));
@@ -264,7 +333,37 @@ impl Conversation {
         }
     }
 
+    fn checkpoint_attachments(&mut self, scope: &Scope) {
+        if let Ok(home) = &self.data_home
+            && let Err(error) = self.attachments.checkpoint(home, scope)
+        {
+            self.status = Some(format!("无法更新草稿附件恢复记录：{error}"));
+        }
+    }
+
     pub(super) fn restore_composer_text(&mut self, cx: &mut Context<Self>) {
+        if let Some(scope) = self.composer_scope()
+            && self.attachments.rows(&scope).is_empty()
+            && let Ok(home) = &self.data_home
+        {
+            match ComposerAttachments::recover(home, &scope) {
+                Ok(refs) if !refs.is_empty() => {
+                    if refs.iter().any(Option::is_none) {
+                        self.status = Some("上次退出时部分附件未完成暂存，请重新添加。".into());
+                    }
+                    let sources = refs
+                        .into_iter()
+                        .flatten()
+                        .map(|(name, staged)| Source::Recovered(name, Arc::new(staged)));
+                    self.add_attachment_sources(scope.clone(), sources, cx);
+                    if self.attachments.rows(&scope).is_empty() {
+                        self.checkpoint_attachments(&scope);
+                    }
+                }
+                Err(error) => self.status = Some(format!("无法恢复草稿附件，请重新添加：{error}")),
+                _ => {}
+            }
+        }
         let text = self
             .composer_scope()
             .and_then(|scope| self.attachments.drafts.get(&scope))
@@ -350,6 +449,11 @@ impl Conversation {
             .composer_scope()
             .and_then(|scope| self.attachments.drafts.remove(&scope))
             .map_or_else(Vec::new, |draft| draft.attachments);
+        if !attachments.is_empty()
+            && let Some(scope) = self.composer_scope()
+        {
+            self.checkpoint_attachments(&scope);
+        }
         NativeDraft {
             text: draft,
             attachments,
@@ -398,6 +502,7 @@ impl Conversation {
             }
         }
         self.attachments.clear_empty(scope);
+        self.checkpoint_attachments(scope);
     }
 
     pub(super) fn accepts_attachments(&self) -> bool {
@@ -490,6 +595,7 @@ impl Conversation {
             jobs.push(Upload { id, source, cancel });
         }
         if !jobs.is_empty() {
+            self.checkpoint_attachments(&scope);
             self.run_uploads(scope, jobs, cx);
         }
     }
@@ -516,6 +622,7 @@ impl Conversation {
         {
             draft.attachments.remove(index).cancel();
             self.attachments.clear_empty(scope);
+            self.checkpoint_attachments(scope);
             cx.notify();
         }
     }
@@ -569,6 +676,7 @@ impl Conversation {
                 message: error.to_string(),
             },
         };
+        self.checkpoint_attachments(scope);
     }
 
     pub(super) fn hosted_attachments(&self) -> (Vec<Value>, serde_json::Map<String, Value>) {
@@ -694,6 +802,13 @@ fn upload_batch(
                 continue;
             }
             let result = async {
+                if let Source::Recovered(_, staged) = &job.source {
+                    staged
+                        .content
+                        .verify_staged_attachment(&home, &job.cancel)
+                        .map_err(|_| io::Error::other("草稿附件缺失或损坏，请重新添加。"))?;
+                    return Ok(staged.as_ref().clone());
+                }
                 if worker.is_none() {
                     worker = Some(
                         UpstreamAttachments::open_desktop(&executable, &settings, &provider)
@@ -738,6 +853,106 @@ mod tests {
     };
 
     #[test]
+    #[ignore = "subprocess fixture for abrupt exit after staging"]
+    fn checkpoint_before_exit() -> io::Result<()> {
+        let home = std::env::current_dir()?;
+        let input = home.join("fixture-staged.json");
+        if !input.is_file() {
+            return Ok(());
+        }
+        let staged: Vec<StagedAttachment> = serde_json::from_slice(&fs::read(input)?)?;
+        let scope = (home.join("workspace"), "owner".into());
+        let mut state = ComposerAttachments::default();
+        for (id, staged) in staged.into_iter().enumerate() {
+            state
+                .drafts
+                .entry(scope.clone())
+                .or_default()
+                .attachments
+                .push(DraftAttachment {
+                    id,
+                    name: format!("item-{id}"),
+                    state: DraftState::Ready(staged),
+                });
+            state.checkpoint(&home, &scope)?;
+        }
+        state
+            .drafts
+            .get_mut(&scope)
+            .unwrap()
+            .attachments
+            .push(DraftAttachment {
+                id: 2,
+                name: "pending".into(),
+                state: DraftState::Uploading {
+                    source: Source::File(home.join("never-reopen.txt")),
+                    cancel: Cancellation::default(),
+                },
+            });
+        state.checkpoint(&home, &scope)?;
+        std::process::exit(86);
+    }
+
+    fn verify_crash_recovery(
+        home: &Path,
+        file: &StagedAttachment,
+        image: &StagedAttachment,
+    ) -> io::Result<()> {
+        fs::write(
+            home.join("fixture-staged.json"),
+            serde_json::to_vec(&[file, image])?,
+        )?;
+        crate::compatibility_host::run_attachment_exit_fixture(home)?;
+        let scope = (home.join("workspace"), "owner".to_string());
+        let recover = ComposerAttachments::recover;
+        assert!(recover(home, &(scope.0.clone(), "neighbor".into()))?.is_empty());
+        assert!(recover(home, &(home.join("other"), scope.1.clone()))?.is_empty());
+        let mut refs = recover(home, &scope)?;
+        assert_eq!(refs.len(), 3);
+        assert!(refs.pop().unwrap().is_none());
+        let jobs = refs
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .map(|(id, (name, staged))| Upload {
+                id,
+                source: Source::Recovered(name, Arc::new(staged)),
+                cancel: Cancellation::default(),
+            })
+            .collect();
+        let (send, recv) = async_channel::unbounded();
+        upload_batch(Ok(home.to_owned()), jobs, send);
+        for (index, expected) in [file, image].into_iter().enumerate() {
+            let (id, actual) = recv.recv_blocking().unwrap();
+            assert_eq!(id, index);
+            assert_eq!(
+                serde_json::to_value(actual?)?,
+                serde_json::to_value(expected)?
+            );
+        }
+        let mut corrupt = file.clone();
+        let SubmittedContent::File { attachment } = &mut corrupt.content else {
+            unreachable!()
+        };
+        attachment["bytes"] = json!(1);
+        assert!(corrupt.content.verify_staged_attachment(home, &Cancellation::default()).is_err());
+        let mut missing = image.clone();
+        let SubmittedContent::Image { attachment } = &mut missing.content else {
+            unreachable!()
+        };
+        attachment["attachmentId"] = json!(format!("sha256:{}", "0".repeat(64)));
+        assert!(
+            missing
+                .content
+                .verify_staged_attachment(home, &Cancellation::default())
+                .is_err()
+        );
+        ComposerAttachments::default().checkpoint(home, &scope)?;
+        assert!(recover(home, &scope)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
     #[ignore = "requires the locked official Windows Desktop install"]
     fn installed_native_attachments_stage_cancel_and_submit_in_picker_order() -> io::Result<()> {
         let root = tempfile::tempdir()?;
@@ -756,7 +971,7 @@ mod tests {
             .build()?;
         let executable = crate::compatibility_host::desktop_installation()?;
         let cancel = Cancellation::default();
-        let parts = runtime.block_on(async {
+        let (file, image) = runtime.block_on(async {
             let (worker, _) = UpstreamAttachments::open_desktop(
                 &executable,
                 &json!({"dshHome": home}),
@@ -788,7 +1003,7 @@ mod tests {
             let file = Source::File(file).stage(&worker, &cancel).await?;
             let image = Source::File(gif).stage(&worker, &cancel).await?;
             assert_eq!(
-                image.image_budget.unwrap().source_bytes,
+                image.image_budget.as_ref().unwrap().source_bytes,
                 gif_bytes.len() as u64
             );
             let clipboard = Source::Clipboard(Arc::new(Image::from_bytes(
@@ -802,14 +1017,16 @@ mod tests {
             };
             assert_eq!(attachment["name"], "剪贴板.gif");
             worker.close().await;
-            Ok::<_, io::Error>(vec![
-                file.content,
-                image.content,
-                SubmittedContent::Text {
-                    text: "Picker order".into(),
-                },
-            ])
+            Ok::<_, io::Error>((file, image))
         })?;
+        verify_crash_recovery(&home, &file, &image)?;
+        let parts = vec![
+            file.content,
+            image.content,
+            SubmittedContent::Text {
+                text: "Picker order".into(),
+            },
+        ];
         let [
             SubmittedContent::File { attachment: file },
             SubmittedContent::Image { attachment: image },
@@ -836,20 +1053,38 @@ mod tests {
         );
         let mut draft_text = ComposerText::default();
         draft_text.reconcile("Picker order");
-        let pending = InitialSubmission::new(NativeDraft {
-            text: draft_text,
-            attachments: [("workspace-notes.txt", &parts[0]), ("workspace-image.gif", &parts[1])]
-                .into_iter().enumerate().map(|(id, (name, content))| DraftAttachment {
+        let pending = InitialSubmission::new(
+            NativeDraft {
+                text: draft_text,
+                attachments: [
+                    ("workspace-notes.txt", &parts[0]),
+                    ("workspace-image.gif", &parts[1]),
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(id, (name, content))| DraftAttachment {
                     id,
                     name: name.to_owned(),
-                    state: DraftState::Ready(StagedAttachment { content: content.clone(), image_budget: None }),
-                }).collect(),
-        }, "native-picker".into());
+                    state: DraftState::Ready(StagedAttachment {
+                        content: content.clone(),
+                        image_budget: None,
+                    }),
+                })
+                .collect(),
+            },
+            "native-picker".into(),
+        );
         let echo = pending.echo.as_ref().unwrap();
-        assert_eq!(echo["attachments"][0]["value"]["name"], "workspace-notes.txt");
+        assert_eq!(
+            echo["attachments"][0]["value"]["name"],
+            "workspace-notes.txt"
+        );
         assert_eq!(echo["attachments"][0]["value"]["bytes"], 21);
         let image_id = image["attachmentId"].as_str().unwrap();
-        assert_eq!(echo["attachments"][1]["value"]["previewUrl"], format!("dshr-tool-image:{image_id}"));
+        assert_eq!(
+            echo["attachments"][1]["value"]["previewUrl"],
+            format!("dshr-tool-image:{image_id}")
+        );
         assert_eq!(pending.image_name(image_id), Some("workspace-image.gif"));
         assert!(pending.image_name("sha256:unowned").is_none());
         let durable_content = serde_json::to_value(&parts)?;

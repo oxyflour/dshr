@@ -270,6 +270,8 @@ pub(super) struct Settings(Arc<tokio::sync::Mutex<Option<dshr_agent_core::Deskto
 #[serde(tag = "method", content = "input", rename_all = "camelCase", deny_unknown_fields)]
 enum SettingsCommand {
     Describe {},
+    AgentPresets {},
+    ReadPreset { id: String },
     PluginInventory {},
     Models(dshr_agent_core::ModelSettings),
     Account(dshr_agent_core::AccountRequest),
@@ -296,6 +298,32 @@ impl Settings {
                 Ok(json!({"ok":true,"enabled":current.enabled(),
                     "value":{"writable":true, "namespaces":current.namespaces()}}))
             }
+            SettingsCommand::AgentPresets {} | SettingsCommand::ReadPreset { .. } => {
+                let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+                if !current.enabled().contains(&"@deepseek-ai/dsh-client-ui-agent-preset")
+                    || !current.namespaces().iter().any(|row| row["ns"] == "agent-preset-registry")
+                {
+                    return Err(io::ErrorKind::PermissionDenied.into());
+                }
+                if !current.current() { return Err(io::ErrorKind::WouldBlock.into()); }
+                let presets = crate::delegation_preferences::settings_roster(home)?;
+                if let SettingsCommand::ReadPreset { id } = command {
+                    let row = presets.iter().find(|row| row["id"] == id)
+                        .ok_or(io::ErrorKind::NotFound)?;
+                    let name = row["name"].as_str().map(str::to_owned)
+                        .unwrap_or_else(|| crate::delegation_preferences::preset_label(&id));
+                    let content = if row["name"].is_null() &&
+                        matches!(id.as_str(), "standard" | "chat" | "ptc" | "minimal" | "cordis") {
+                        let exe = crate::compatibility_host::desktop_installation()?;
+                        let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
+                        archive.verified(&format!("dsh/node_modules/@deepseek-ai/dsh-web-app/presets/{id}.patch.yml"), "")?
+                    } else {
+                        serde_json::to_string_pretty(row)?
+                    };
+                    return Ok(json!({"ok":true,"value":{"name":name,"content":content}}));
+                }
+                Ok(json!({"ok":true,"value":{"presets":presets}}))
+            }
             SettingsCommand::InitializeDefaultModel {} => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
                 let selection = current.account_default(&crate::compatibility_host::desktop_installation()?).await?;
@@ -317,6 +345,18 @@ impl Settings {
             }
             SettingsCommand::Mutate { ns, ops, revision } => {
                 let current = slot.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
+                if ns == "agent-preset-registry" {
+                    let [dshr_agent_core::SettingsEdit::Set { path, value }] = ops.as_slice() else {
+                        return Err(io::ErrorKind::PermissionDenied.into());
+                    };
+                    if !current.enabled().contains(&"@deepseek-ai/dsh-client-ui-agent-preset")
+                        || path.as_slice() != ["selectedDefault"]
+                        || !crate::delegation_preferences::menu(home)?.options.iter()
+                            .any(|(id, _)| value.as_str() == Some(id.as_str()))
+                    {
+                        return Err(io::ErrorKind::PermissionDenied.into());
+                    }
+                }
                 current.mutate(&ns, revision, ops).await
             }
         }

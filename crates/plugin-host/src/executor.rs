@@ -317,9 +317,7 @@ impl Executor {
             Self::spawn(command, operation_timeout)?
         };
         match executor.request("hello", args).await {
-            Ok(hello)
-                if hello["dsh"] == crate::profile::DSH_VERSION && hello["cordis"] == "4.1.0" =>
-            {
+            Ok(hello) if crate::profile::supported_pair(&hello) => {
                 Ok(executor)
             }
             Ok(_) => {

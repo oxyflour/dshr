@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const packages = new Map([
   ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
-  ['tool-executor-native', 'dsh-tool-executor-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
+  ['tool-executor-native', 'dsh-tool-executor-native'], ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
   ['web', 'dsh-web'], ['web-fetch-http', 'dsh-web-fetch-http'],
   ['web-search-deepseek', 'dsh-web-search-deepseek'], ['web-deepseek-api', 'dsh-web-deepseek-api'],
 ]);
@@ -34,7 +34,12 @@ export function createWebHandlers(context, load, measure, withFetchAudit) {
     route = settings.modelRoute;
     searchAudit = settings.searchAudit;
     await mountWebAuth(context, load, settings);
-    context.provide('agents', { currentInitiator: () => activeCall.getStore()?.agent });
+    const currentAgent = () => activeCall.getStore()?.agent;
+    context.provide('agents', {
+      currentInitiator: currentAgent,
+      list: () => currentAgent() ? [currentAgent()] : [],
+      get: id => currentAgent()?.id === id ? currentAgent() : undefined,
+    });
     const beforeImport = measure ? performance.now() : undefined;
     const mounts = await Promise.all([...settings.shared, ...settings.mounts].map(async ({ id, config }) => {
       if (!packages.has(id)) throw Error('unexpected web dependency ' + id);
@@ -57,8 +62,11 @@ export function createWebHandlers(context, load, measure, withFetchAudit) {
       const available = name === 'web_search' ? await context.web.searchReady(route) : await context.web.fetchReady(route);
       if (available) ready.add(name);
     }
-    const visible = context.tools.definitions().filter(definition => ready.has(definition.name));
-    schemas = context.tools.selectExecutor().describe(visible).schemas;
+    const visible = (load.registryRelease ? context.tools.getAll() : context.tools.definitions())
+      .filter(definition => ready.has(definition.name));
+    const { projectToolSchema } = await load('dsh-tools');
+    schemas = load.registryRelease ? visible.map(tool => projectToolSchema(tool, false))
+      : context.tools.selectExecutor().describe(visible).schemas;
     const names = new Set(schemas.map(schema => 'tool:' + schema.name));
     const definitions = new Map(visible.map(definition => [definition.name, definition]));
     const { sections } = await context.systemPrompt.assemble({ toolSet: { view: () => definitions } });
@@ -87,7 +95,7 @@ export function createWebHandlers(context, load, measure, withFetchAudit) {
       return next;
     }
     const audits = [];
-    const agent = { id, session: {
+    const agent = { id, model: { current: () => ({ provider: route }) }, session: {
       id, header: { id, cwd: workspace }, surface: { nodes: [] },
       requestContext: () => ({ provider: route }),
       deriveMessages: () => question ? [question] : [],
@@ -115,7 +123,12 @@ export function createWebHandlers(context, load, measure, withFetchAudit) {
       const benchmark = measure ? {} : undefined;
       const result = await activeCall.run({ id, callId, name, agent, audits, requestHost }, () => withFetchAudit(auditedFetch, async () => {
         const started = measure ? performance.now() : undefined;
-        const toolSet = await context.tools.resolve({ agent, modelSelection: { provider: route }, signal: cancel.signal });
+        if (load.registryRelease) {
+          await context.parallel('agent/created', { agent });
+          if (!context.tools.get(name, agent)) throw Error('Web tool is unavailable on this route');
+        }
+        const toolSet = load.registryRelease ? undefined
+          : await context.tools.resolve({ agent, modelSelection: { provider: route }, signal: cancel.signal });
         const resolved = measure ? performance.now() : undefined;
         try {
           const execution = await context.tools.execute({ agent, toolSet, signal: cancel.signal,
@@ -127,7 +140,7 @@ export function createWebHandlers(context, load, measure, withFetchAudit) {
           }
           return execution;
         } finally {
-          toolSet.dispose();
+          toolSet?.dispose();
         }
       }));
       const [settled] = result.results;

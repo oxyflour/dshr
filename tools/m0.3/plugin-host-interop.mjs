@@ -14,8 +14,9 @@ assert.ok(installation && executable, 'pass the locked DSH installation and dshr
 const install = resolve(installation);
 const cli = resolve(executable);
 const require = createRequire(resolve(install, 'package.json'));
-assert.equal(require('@deepseek-ai/dsh/package.json').version, '0.2.2-rc.5');
-assert.equal(require('@deepseek-ai/cordis/package.json').version, '4.1.0');
+const release = require('@deepseek-ai/dsh/package.json').version;
+assert.ok(['0.2.2-rc.5', '0.3.0-rc.1'].includes(release));
+assert.equal(require('@deepseek-ai/cordis/package.json').version, release === '0.3.0-rc.1' ? '4.2.0' : '4.1.0');
 
 const host = spawn(cli, ['plugins', install], { stdio: ['pipe', 'pipe', 'inherit'], timeout: 45000 });
 const done = once(host, 'close');
@@ -162,7 +163,7 @@ const [{ Context }, { default: SessionStore, SessionId }, persistence] = await P
 ]);
 const runtime = new Context();
 try {
-  await runtime.plugin(SessionStore);
+  await runtime.plugin(release === '0.3.0-rc.1' ? (await load('dsh-session-store')).default : SessionStore);
   await runtime.plugin(persistence, { root, compression: 'zstd' });
   const handle = await runtime.sessionPersistence.open(SessionId('rename-试用'), 'read');
   try { assert.deepEqual((await handle.read()).events, afterRefresh.events); } finally { await handle.close(); }
@@ -218,7 +219,7 @@ async function verifyWorkerRestartWithinTurn() {
 const workerRestartWithinTurn = process.platform === 'win32';
 if (workerRestartWithinTurn) await verifyWorkerRestartWithinTurn();
 
-console.log(JSON.stringify({ cordisRust: '0.6.1', cordisNode: '4.1.0', dsh: '0.2.2-rc.5',
+console.log(JSON.stringify({ cordisRust: '0.6.1', cordisNode: require('@deepseek-ai/cordis/package.json').version, dsh: release,
   rustGatesActivation: true, withdrawalClearsRegistration: true, duplicateMountHasOneHook: true,
   workerCrashRevokesServices: true, workerReconnectRestartsOneGeneration: true,
   toolChainReconnectsWithTitle: true,

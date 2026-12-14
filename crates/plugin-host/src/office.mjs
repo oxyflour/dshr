@@ -17,7 +17,7 @@ export function createOfficeHandlers(ctx, load) {
     if (reply?.error) throw Object.assign(new Error(reply.error.message), { code: reply.error.code });
     return reply;
   }
-  ctx.provide('agents', { get: id => id === agent.id ? agent : undefined });
+  ctx.provide('agents', { get: id => id === agent.id ? agent : undefined, list: () => [agent] });
   ctx.provide('subagents', {
     rootOf(caller) {
       if (caller !== agent) throw Error('Office tool requested an unknown delegation caller');
@@ -78,11 +78,14 @@ export function createOfficeHandlers(ctx, load) {
     if (toolFiber && isDeepStrictEqual(toolConfig, config)) return;
     await toolFiber?.dispose();
     toolFiber = undefined;
-    const pkg = await load('dsh-tool-office');
+    const pkg = await load(load.registryRelease ? 'dsh-tool-document' : 'dsh-tool-office');
     const fiber = ctx.plugin(pkg.default ?? pkg, config);
     try {
       await fiber;
-      if (!isDeepStrictEqual(JSON.parse(JSON.stringify(ctx.tools.schemas())), schemas)) {
+      const { projectToolSchema } = await load('dsh-tools');
+      const actual = load.registryRelease ? ctx.tools.getAll(agent).map(tool => projectToolSchema(tool, false))
+        : ctx.tools.schemas();
+      if (!isDeepStrictEqual(JSON.parse(JSON.stringify(actual)), schemas)) {
         throw Error('Office tool schemas differ from the locked Desktop definitions');
       }
       toolFiber = fiber;
@@ -114,7 +117,6 @@ export function createOfficeHandlers(ctx, load) {
       schemas = settings.schemas;
     },
     async execute(args, callHost) {
-      if (!args.preview) await mountTool(args.tool);
       active = { ...args, callHost };
       const operation = new AbortController();
       const done = new AbortController();
@@ -133,6 +135,7 @@ export function createOfficeHandlers(ctx, load) {
       })();
       try {
         const { signal } = operation;
+        if (!args.preview) await mountTool(args.tool);
         if (args.preview) {
           const { extension, bytes } = args.preview;
           const version = args.callId;
@@ -159,7 +162,7 @@ export function createOfficeHandlers(ctx, load) {
         }
         // The Rust step has already admitted these schemas. The original when
         // handler also sees them in the request header of this execution view.
-        const toolSet = await ctx.tools.resolve({ agent, signal, selection: args.route });
+        const toolSet = load.registryRelease ? undefined : await ctx.tools.resolve({ agent, signal, selection: args.route });
         try {
           const batch = await ctx.tools.execute({ agent, signal, toolSet,
             calls: [{ type: 'tool-call', id: args.callId, name: args.name, arguments: args.arguments }] });
@@ -167,7 +170,7 @@ export function createOfficeHandlers(ctx, load) {
             throw Error('unexpected Office tool result');
           }
           return batch.results[0];
-        } finally { toolSet.dispose(); }
+        } finally { toolSet?.dispose(); }
       } finally {
         done.abort();
         await cancellation;

@@ -2,6 +2,91 @@ const syntaxLimit = 32 * 1024;
 const diffLimit = 256 * 1024;
 let engine;
 
+// 0.3 ships Shiki, KaTeX and diff fences in the primitives Client. Register
+// only its grammar chunks, never the main component factory or a Web application.
+function primitiveSyntax(read, incremental) {
+  const entry = read('client.js');
+  const section = (start, end) => {
+    const from = entry.indexOf(start);
+    const to = entry.indexOf(end, from);
+    if (from < 0 || to < 0) throw Error('Missing verified syntax section ' + start);
+    return entry.slice(from, to);
+  };
+  const factories = new Map();
+  const cache = new Map();
+  const loader = { load({ id, chunk, factory }) {
+    if (id !== '@deepseek-ai/dsh-client-ui-primitives' || !/^client\.[\w-]+\.js$/.test(chunk)) {
+      throw Error('Unexpected syntax module');
+    }
+    factories.set('./' + chunk, factory);
+  } };
+  function register(source) {
+    new Function('window', '"use strict";' + source)({ __ModuleLoader__: loader });
+  }
+  function load(key) {
+    if (!/^\.\/client\.[\w-]+\.js$/.test(key)) throw Error('Invalid grammar path');
+    if (cache.has(key)) return cache.get(key);
+    if (!factories.has(key)) register(read(key.slice(2)));
+    const value = factories.get(key)(load);
+    cache.set(key, value);
+    return value;
+  }
+  load.async = async key => load(key);
+  register(entry.slice(0, entry.lastIndexOf('window.__ModuleLoader__.load(')));
+  let shiki = section('var ShikiError=', 'if(typeof requestIdleCallback===');
+  if (incremental) {
+    // QuickJS needs u-mode output and bounded scanner warm-up batches.
+    shiki = shiki.replace('defaultJavaScriptRegexConstructor(pattern,{lazyCompileLength:',
+      'defaultJavaScriptRegexConstructor(pattern,{target:"ES2018",lazyCompileLength:')
+      .replace('const regexEngine=createJavaScriptRegexEngine(', 'const regexEngine=incremental(createJavaScriptRegexEngine)(');
+  }
+  const api = new Function('require', 'incremental', '"use strict";' +
+    section('const require_rolldown_runtime=require(', 'let react_jsx_runtime=require(') +
+    shiki + section('function highlightLines(', 'function useCodeHighlighter(') +
+    section('const DIFF_META_PREFIXES=', 'var CodeBlock_module_css_default=') +
+    ';return {highlighter, grammarForHint, LAZY_GRAMMARS, TOKENIZE_MAX_LINE_LENGTH, parseDiffFence, diffFenceTokens};'
+  )(load, incremental);
+  async function ensure(language) {
+    const resolved = api.grammarForHint(language);
+    if (!resolved) return;
+    const highlighter = api.highlighter();
+    if (incremental) incremental.ready = true;
+    if (!highlighter.getLoadedLanguages().includes(resolved)) {
+      const grammar = await api.LAZY_GRAMMARS.get(resolved)();
+      highlighter.loadLanguageSync(grammar.default);
+    }
+    return resolved;
+  }
+  let katex;
+  return {
+    async tokenize(code, language) {
+      const lang = await ensure(language);
+      return lang ? api.highlighter().codeToTokens(code, {
+        lang, theme: 'css-variables', tokenizeMaxLineLength: api.TOKENIZE_MAX_LINE_LENGTH,
+      }).tokens : [];
+    },
+    async unifiedDiff(code, highlight) {
+      const patch = api.parseDiffFence(code.endsWith('\n') ? code.slice(0, -1) : code);
+      let colors;
+      if (highlight) {
+        for (const language of new Set(patch.languages.values())) await ensure(language);
+        colors = api.diffFenceTokens(patch);
+      }
+      return patch.rows.map((row, index) => ({ ...row, tokens: colors?.get(index) }));
+    },
+    typeset(tex, displayMode) {
+      katex ??= new Function('"use strict";' + section('var ParseError=class ParseError', 'const parsingKatex=katex;')
+        + ';return katex;')();
+      const settings = { displayMode, output: 'mathml', trust: false, maxSize: 24 };
+      try {
+        return katex.renderToString(tex, { ...settings, throwOnError: true });
+      } catch {
+        return katex.renderToString(tex, { ...settings, strict: 'ignore', throwOnError: false });
+      }
+    },
+  };
+}
+
 function syntaxSource(entry, vendorUrl, lazy) {
   // Read the verified language registry, tokenizer and diff projection without
   // mounting the browser application. Imports do not need browser CSS preloading.

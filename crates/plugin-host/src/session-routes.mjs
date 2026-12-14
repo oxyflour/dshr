@@ -1,6 +1,13 @@
 // The CLI supplies a default context. Shared calls always supply their own
 // context, so snapshots and flush callbacks cannot cross owner boundaries.
-function sessionRoutes(loadDsh, context) {
+async function registrySession(loadDsh, context, id, header, events, cut, mode) {
+  const { ArraySessionData } = await loadDsh('dsh-session-data');
+  const { checkSessionLog } = await loadDsh('dsh-session');
+  const log = checkSessionLog(id, header, events, cut, mode === 'create' ? 'snapshot' : 'detached');
+  return context.sessions.prepare(new ArraySessionData(log, context.sessionData), { mode });
+}
+
+function sessionRoutes(loadDsh, context, registryRelease = false) {
   async function onSnapshot({ header, events }, operation, host = context) {
     const { type, ...meta } = header;
     if (type !== 'session' || meta.version !== 4) throw Error('expected a v4 session snapshot');
@@ -8,7 +15,9 @@ function sessionRoutes(loadDsh, context) {
     if (cut < 0) throw Error('seeded snapshot has no inherited boundary');
     const length = events.length;
     const { SessionLogOffset } = await loadDsh('dsh-session');
-    const session = host.sessions.prepare(meta.id, { meta, seed: events, inheritedEventCount: SessionLogOffset(cut), eventState: 'detached' });
+    const session = registryRelease
+      ? await registrySession(loadDsh, host, meta.id, meta, events, SessionLogOffset(cut), 'restore')
+      : host.sessions.prepare(meta.id, { meta, seed: events, inheritedEventCount: SessionLogOffset(cut), eventState: 'detached' });
     const detach = host.sessions.enter(session);
     try {
       host.sessions.announce(session);

@@ -15,6 +15,8 @@ const SOURCE: &str = concat!(
     "\n",
     include_str!("shared-driver.mjs"),
     "\n",
+    include_str!("session-routes.mjs"),
+    "\n",
     include_str!("shared-profile.mjs"),
     "\n",
     include_str!("shared-transport.mjs")
@@ -34,7 +36,7 @@ impl SharedProfile {
             let hello = executor
                 .request("hello", Value::Null, DEFAULT_TIMEOUT, None)
                 .await?;
-            if hello["dsh"] != crate::profile::DSH_VERSION || hello["cordis"] != "4.1.0" {
+            if !crate::profile::supported_pair(&hello) {
                 return Err(io::Error::other(
                     "shared Cordis disagrees with the pinned DSH release",
                 ));

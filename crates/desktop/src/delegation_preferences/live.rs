@@ -146,7 +146,8 @@ fn object(rows: &TurnBindings, id: &str) -> Option<Value> {
 }
 
 fn resolve(rows: &TurnBindings, bundled: bool) -> io::Result<PresetTools> {
-    if !rows.has("tools") || !(rows.has("tool-executor-native") || rows.has("tool-executor-ptc")) {
+    let roots = ["tool-registry-native", "tool-registry-ptc", "tool-executor-native", "tool-executor-ptc"];
+    if !rows.has("tools") || !roots.iter().any(|id| rows.has(id)) {
         return Err(io::Error::other("当前预设没有可用的工具执行服务。"));
     }
     let mut native = rows.native_tools.clone();
@@ -176,21 +177,28 @@ fn resolve(rows: &TurnBindings, bundled: bool) -> io::Result<PresetTools> {
     } else {
         None
     };
+    let document = rows.has("tool-document");
     let office = if let (Some(tool), Some(kit)) =
-        (object(rows, "tool-office"), object(rows, "office-kit"))
+        (object(rows, if document { "tool-document" } else { "tool-office" }), object(rows, "office-kit"))
     {
         if !crate::input_catalog::literal(&kit)
             && kit != json!({"outputDirectory":{"__jsExpr":"dshHomePath('office-kit', 'outputs')"}})
         {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        native.extend(["office_render", "office_convert", "office_recalculate"].map(str::to_owned));
-        Some(json!({"tool":tool,"kit":kit}))
+        let mut settings = json!({"tool":tool,"kit":kit});
+        if document {
+            native.extend(["document_render", "document_convert", "document_recalculate"].map(str::to_owned));
+            settings["document"] = json!(true);
+        } else {
+            native.extend(["office_render", "office_convert", "office_recalculate"].map(str::to_owned));
+        }
+        Some(settings)
     } else {
         None
     };
     let tools = delegation(rows)?;
-    let ptc = if let Some(executor) = rows.raw("tool-executor-ptc") {
+    let ptc = if let Some(executor) = rows.raw("tool-registry-ptc").or_else(|| rows.raw("tool-executor-ptc")) {
         // Only locked wire schemas are reusable. Membership comes from
         // this turn and cannot be inherited from another preset.
         let mut bindings: Vec<Value> =
@@ -378,7 +386,39 @@ mod tests {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let snapshot: Snapshot = serde_json::from_str(crate::stock_turn::CATALOG)?;
+        let mut snapshot: Snapshot = serde_json::from_str(crate::stock_turn::CATALOG)?;
+        // 0.3 keeps the working-directory service and replaces tool-office.
+        if catalog.lease.registry_release() {
+            assert!(!crate::stock_turn::eligible(home, Some("standard")));
+            let chat = runtime.block_on(catalog.lease.turn(Some("chat")))?;
+            assert!(chat.scoped("tool-web"));
+            assert!(!chat.scoped("tool-skill"));
+            for (id, preset) in &mut snapshot.presets {
+                if let Some(skills) = &mut preset.skills {
+                    match id.as_str() {
+                        "cordis" => skills["tool"]["excludedSkills"] =
+                            json!(["official-plugins", "personalized-pages"]),
+                        "ptc" => {
+                            skills["packagedPreset"] = json!(true);
+                            skills["filesystem"]["customSkillDirs"] = json!([]);
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some(names) = &mut preset.native_tools {
+                    names.retain(|name| !matches!(name.as_str(),
+                        "working_directory" | "office_render" | "office_convert" | "office_recalculate"));
+                }
+                if matches!(id.as_str(), "standard" | "ptc") {
+                    preset.native_tools.as_mut().unwrap().extend(
+                        ["document_render", "document_convert", "document_recalculate"].map(str::to_owned));
+                    preset.office = Some(json!({"document":true, "tool":{},
+                        "kit":{"outputDirectory":{"__jsExpr":"dshHomePath('office-kit', 'outputs')"}}}));
+                } else {
+                    preset.office = None;
+                }
+            }
+        }
         let read =
             |preset: Option<&str>| runtime.block_on(catalog.lease.turn(preset));
         for (id, expected) in snapshot.presets {

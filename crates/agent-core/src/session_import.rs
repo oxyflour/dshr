@@ -307,6 +307,28 @@ fn object_path(group: &str, digest: &str) -> PathBuf {
         .join(digest)
 }
 
+impl crate::SubmittedContent {
+    /// Check a staged draft against the same local content store used by imports.
+    /// Never resolve a path supplied by the draft or reopen the original source.
+    pub fn verify_staged_attachment(&self, home: &Path, cancel: &Cancellation) -> io::Result<()> {
+        let part = serde_json::to_value(self)?;
+        let mut objects = HashMap::new();
+        attachment(&part, &mut objects)?;
+        if objects.is_empty() {
+            return Err(invalid("草稿附件引用无效。"));
+        }
+        let home = home.canonicalize()?;
+        for (path, (_, info)) in objects {
+            cancel.check()?;
+            let parent = Parent::open(&home, path.parent().unwrap(), false)?;
+            let mut file = parent.existing(path.file_name().unwrap(), true)?
+                .ok_or_else(|| invalid("草稿附件缺失。"))?;
+            check_object(&mut file, &mut io::sink(), &info, cancel)?;
+        }
+        Ok(())
+    }
+}
+
 fn copy_attachments(
     source: &Path,
     destination: &Path,

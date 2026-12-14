@@ -14,6 +14,14 @@ use serde_json::Value;
 use patch::EntryTree;
 
 pub(crate) const DSH_VERSION: &str = "0.2.2-rc.5";
+pub(crate) const DSH_03: &str = "0.3.0-rc.1";
+
+pub(crate) fn supported_pair(hello: &Value) -> bool {
+    matches!(
+        (hello["dsh"].as_str(), hello["cordis"].as_str()),
+        (Some(DSH_VERSION), Some("4.1.0")) | (Some(DSH_03), Some("4.2.0"))
+    )
+}
 pub const SESSION_REFERENCE_PLUGIN: (&str, &str) =
     ("session-reference", "@deepseek-ai/dsh-session-reference");
 const BASE: &str = "@deepseek-ai/dsh-base";
@@ -70,7 +78,7 @@ impl ProfilePlan {
     pub fn desktop_builtins(home: &Path, entries: Vec<Value>) -> io::Result<Self> {
         Ok(Self {
             profile: "desktop".into(),
-            upstream_version: DSH_VERSION,
+            upstream_version: DSH_03,
             directory: Some(home.join("profiles/desktop")),
             bundles: Vec::new(),
             entries: desktop_builtin_overrides(home, entries)?,
@@ -299,7 +307,11 @@ pub fn resolve(
     let dsh = installation.join("node_modules/@deepseek-ai/dsh");
     let path = dsh.join("package.json");
     let manifest = read_manifest(&path)?;
-    require_version(&manifest, &path, "@deepseek-ai/dsh", Some(DSH_VERSION))?;
+    let upstream_version = match manifest["version"].as_str() {
+        Some(DSH_03) => DSH_03,
+        _ => DSH_VERSION,
+    };
+    require_version(&manifest, &path, "@deepseek-ai/dsh", Some(upstream_version))?;
     let home = home.map(std::path::absolute).transpose()?;
     let directory = home.as_ref().map(|path| path.join("profiles").join(name));
     let bundle_names = select_bundles(name, directory.as_deref())?;
@@ -311,7 +323,7 @@ pub fn resolve(
         let manifest = read_manifest(&path)?;
         let expected = (path.starts_with(&installation) && name.starts_with("@deepseek-ai/dsh-")
             || [BASE, HEADLESS].contains(&name.as_str()))
-        .then_some(DSH_VERSION);
+        .then_some(upstream_version);
         let version = require_version(&manifest, &path, &name, expected)?.to_owned();
         if !platform_supported(&manifest, &path)? {
             warnings.push(format!(
@@ -344,7 +356,7 @@ pub fn resolve(
     warnings.extend(patch_warnings);
     Ok(ProfilePlan {
         profile: name.to_owned(),
-        upstream_version: DSH_VERSION,
+        upstream_version,
         directory,
         bundles,
         entries,

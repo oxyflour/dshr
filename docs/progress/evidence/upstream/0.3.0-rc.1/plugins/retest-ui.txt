@@ -1,0 +1,15 @@
+✔ stock changed-files card folds, previews and opens the selected review coordinate (1995.543ms)
+✔ stock transcript file menu obtains file bytes and submits native Save As for the same target (663.8106ms)
+✔ stock file menu opens a line in the original floating document preview (725.3423ms)
+✔ PDF and Office file menus support docked and floating previews (699.4384ms)
+✔ stock image menus copy normalized PNG and send original attachment saves to the native host (690.4496ms)
+✖ stock user text renders references and quotes with session-local credential reveal (780.8032ms)
+✖ stock sent message cards display files and images and route copy, branch and rating actions (12006.9368ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 1
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17671.9386

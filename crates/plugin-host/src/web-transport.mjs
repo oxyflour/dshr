@@ -5,6 +5,14 @@ async function mountWebAuth(context, load, { environment, officialRoute }) {
     const { createLaunchEnvironmentSnapshot } = await load('dsh-launch-environment');
     context.provide('launchEnvironment', createLaunchEnvironmentSnapshot([{ source: 'process', values: environment }]));
   }
+  if (load.registryRelease) {
+    await context.plugin((await load('dsh-deepseek-auth')).default);
+    if (officialRoute != null) {
+      await context.plugin((await load('dsh-llm')).default);
+      await context.plugin(await load('dsh-llm-deepseek-api-key'), officialRoute.config ?? {});
+    }
+    return;
+  }
   if (officialRoute == null) return;
   const { Config } = await load('dsh-llm-deepseek-api-key');
   const provider = 'deepseek-official';

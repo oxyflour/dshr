@@ -162,7 +162,7 @@ fn has_receipt(events: &[Value], local_start: usize, path: &Path) -> bool {
             return false;
         }
         let creates_file =
-            |name: &Value| matches!(name.as_str(), Some("office_convert" | "office_recalculate"));
+            |name: &Value| matches!(name.as_str(), Some("office_convert" | "office_recalculate" | "document_convert" | "document_recalculate"));
         match event["type"].as_str() {
             Some("tool/ptc-dispatch") => data["isError"] == false && creates_file(&data["name"]),
             Some("tool/result") if data["message"]["isError"] == false => event["sourceEventSeqs"]

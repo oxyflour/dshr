@@ -12,6 +12,7 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
   let activeControl;
   let activeProgram;
   let ptcExecutor;
+  let ptcRegistry;
   let desktopChildProgram = false;
   let desktopTeamRelay;
   let desktopTeamBoard = false;
@@ -214,12 +215,14 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
     } };
   }
 
-  const officeTools = ['office_render', 'office_convert', 'office_recalculate'];
+  const officeTools = loadDsh.registryRelease
+    ? ['document_render', 'document_convert', 'document_recalculate']
+    : ['office_render', 'office_convert', 'office_recalculate'];
   async function relayedProgramTools(packageName, names, operation, office = false) {
     const { name, Config, apply } = await loadDsh(packageName);
     return { name, Config, inject: ['tools'], apply(context, config) {
       // The Rust turn runs the original tool in a worker outside the program's IPC channel.
-      apply({ on() {}, effect() {}, tools: { register(tool, registration) {
+      const relay = { register(tool, registration) {
         const toolName = tool.name;
         if (!names.includes(toolName)) throw Error(`unexpected tool in ${packageName}`);
         return context.tools.register({ ...tool, async execute(args, exec) {
@@ -236,7 +239,11 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
           return result.value;
         } }, office ? { ...registration, when: ({ agent }) => activeProgram?.args.officeActive === true
             && activeProgram.agent === agent } : registration);
-      } } }, config);
+      } };
+      apply({ on() {}, effect(fn) { if (loadDsh.registryRelease) fn(); },
+        agents: { list: () => [] }, tools: { ...relay, include(source) {
+          for (const tool of source.getAll()) relay.register(tool);
+        } } }, config);
     } };
   }
 
@@ -385,7 +392,9 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
     desktopTeamRelay = settings.desktopTeamRelay;
     desktopTeamBoard = settings.desktopTeamBoard === true;
     const mounts = [
-      ['dsh-session'], ['dsh-session-projection'], ['dsh-agent'], ['dsh-system-prompt'],
+      ...(loadDsh.registryRelease ? [[(await loadDsh('dsh-session-data')).SessionDataService],
+        ['dsh-session-projection'], ['dsh-session-store']] : [['dsh-session'], ['dsh-session-projection']]),
+      ['dsh-agent'], ['dsh-system-prompt'],
       ['dsh-fs-local', { cwd: settings.workspace }],
       ['dsh-working-directory', { defaultDirectory: settings.workspace }],
     ];
@@ -395,7 +404,10 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
       ['dsh-session-query-sqlite', { path: ':memory:', openAt: 'never' }],
       ['dsh-subagent', settings.subagent],
     );
-    mounts.push(['dsh-tools'], ['dsh-tool-executor-native', settings['tool-executor-native']]);
+    mounts.push(['dsh-tools']);
+    if (!loadDsh.registryRelease || !settings.program) {
+      mounts.push(['dsh-tool-executor-native', settings['tool-executor-native']]);
+    }
     if (typeof settings.desktopTodoParallel === 'boolean' && isolatedProgram) {
       mounts.push(['dsh-tool-todo', { allowParallelInProgress: settings.desktopTodoParallel }]);
     }
@@ -414,7 +426,8 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
     }
     if (settings.desktopOffice) {
       if (!isolatedProgram) throw Error('Office tools require an isolated program');
-      mounts.push([await relayedProgramTools('dsh-tool-office', officeTools, 'program/office', true), settings.desktopOffice]);
+      const pkg = loadDsh.registryRelease ? 'dsh-tool-document' : 'dsh-tool-office';
+      mounts.push([await relayedProgramTools(pkg, officeTools, 'program/office', true), settings.desktopOffice]);
     }
     if (settings.desktopMcp) {
       if (!isolatedProgram) throw Error('Desktop MCP tools require an isolated program');
@@ -522,9 +535,14 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
           return { mode, workspaceRoot: settings.workspace, sessionId: session.id };
         },
       });
+      // 0.3 defaults to a persistent REPL. Rust authorizes one fresh runtime per call.
+      const runtime = settings['ptc-runtime'];
+      if (runtime?.executionMode != null && runtime.executionMode !== 'per-call') {
+        throw Error('Program tools require per-call execution');
+      }
       mounts.push(['dsh-subprocess-local', settings.desktopShell ? settings.desktopShell.subprocess : settings.subprocess],
         ['dsh-sandbox-local', settings.desktopShell ? settings.desktopShell.sandbox : settings.sandbox],
-        ['dsh-ptc-runtime-node', settings['ptc-runtime']]);
+        ['dsh-ptc-runtime-node', loadDsh.registryRelease ? { ...runtime, executionMode: 'per-call' } : runtime]);
     }
     if (settings.desktopShell) {
       if (!isolatedProgram) throw Error('Desktop PowerShell requires an isolated program');
@@ -571,7 +589,33 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
       });
       for (const tool of definitions) ctx.tools.register(tool);
     }
-    if (settings.program) {
+    if (settings.program && loadDsh.registryRelease) {
+      const { PtcToolRegistry, renderToolsSdk } = await loadDsh('dsh-tool-registry-ptc');
+      const { projectToolSchema } = await loadDsh('dsh-tools');
+      // The registry resolves bindings itself in 0.3. Filter both lookup paths
+      // before inclusion so execution and the generated SDK share Rust grants.
+      class GrantedRegistry extends PtcToolRegistry {
+        include(source) {
+          const allowed = (name, scope) => grants.has(name) && (!officeTools.includes(name)
+            || scope === undefined || activeProgram?.agent === scope && activeProgram.args.officeActive === true);
+          return super.include({
+            get: (name, scope) => allowed(name, scope) ? source.get(name, scope) : undefined,
+            getAll: scope => source.getAll(scope).filter(tool => allowed(tool.name, scope)),
+          });
+        }
+      }
+      ptcRegistry = new GrantedRegistry(ctx, {
+        name: 'run_code', config: settings['tool-executor-ptc'] ?? undefined, host: 'bound',
+      });
+      ptcRegistry.mountRoot();
+      ptcExecutor = {
+        describe: () => ({ schemas: ptcRegistry.getAll().map(tool => projectToolSchema(tool, false)) }),
+        sections: [{ text: tools => renderToolsSdk(tools.map(tool => ({
+          ...projectToolSchema(tool, false), output: tool.output.schema,
+        })), ctx.ptcRuntime.programFormat) }],
+        execute: input => ctx.tools.execute(input),
+      };
+    } else if (settings.program) {
       const { PtcExecutor } = await loadDsh('dsh-tool-executor-ptc');
       ptcExecutor = new PtcExecutor(ctx, settings['tool-executor-ptc'] ?? undefined);
     }
@@ -687,7 +731,11 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
         }
         if (args.startup) await ctx.agents.announce(agent, 'startup', signal);
         async function run(caller) {
-          const toolSet = await ctx.tools.resolve({ agent: caller, signal, modelSelection: args.modelSelection });
+          const toolSet = loadDsh.registryRelease ? {
+            view: scope => new Map((ptcRegistry?.bindings(scope ?? caller) ?? ctx.tools.getAll(scope ?? caller))
+              .map(tool => [tool.name, tool])),
+            dispose() {},
+          } : await ctx.tools.resolve({ agent: caller, signal, modelSelection: args.modelSelection });
           try {
             const granted = {
               view(scope) {
@@ -746,17 +794,23 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
       return withAgent(args, callHost, async (agent, signal, toolSet) => {
         const assembly = await ctx.systemPrompt.assemble({
           agent, scope: agent, signal, modelSelection: args.modelSelection, toolSet,
+          ...(ptcRegistry && { toolStep: { agent, declarations: ctx.tools.getAll(agent) } }),
         });
         const schemas = assembly.tools.filter(schema => grants.has(schema.name));
         const policy = assembly.sections.find(section => section.name === 'team:policy')?.text;
         const identity = assembly.contexts.find(section => section.name === 'subagent:identity')?.text;
         if (ptcExecutor) {
           const definitions = [...toolSet.view(agent).values()].filter(tool => tool.name !== PLAN_REVIEW_TOOL);
-          const instructions = tools => [policy, identity, ...ptcExecutor.sections
+          const direct = assembly.sections.find(section => section.name === 'tools:ptc-only')?.text;
+          const instructions = tools => [policy, identity, direct, ...ptcExecutor.sections
             .map(({ text }) => typeof text === 'function' ? text(tools) : text), ...mcpInstructions].filter(Boolean);
-          const plan = grants.has(PLAN_REVIEW_TOOL) ? ctx.tools.get(PLAN_REVIEW_TOOL, agent) : undefined;
+          // Prepare the later plan-mode SDK without making the binding callable
+          // on this step. The 0.3 registry hides it until the agent enters plan mode.
+          const plan = ptcRegistry
+            ? ptcRegistry.bindings().find(tool => tool.name === PLAN_REVIEW_TOOL && grants.has(tool.name))
+            : toolSet.view(agent).get(PLAN_REVIEW_TOOL);
           const names = new Set(definitions.map(tool => tool.name));
-          const office = ctx.tools.definitions(agent).filter(tool => names.has(tool.name)
+          const office = (ptcRegistry?.bindings() ?? ctx.tools.definitions(agent)).filter(tool => names.has(tool.name)
             || officeTools.includes(tool.name) && grants.has(tool.name));
           return { schemas: ptcExecutor.describe(definitions).schemas, instructions: instructions(definitions),
             ...(plan === undefined ? {} : { planInstructions: instructions([...definitions, plan]) }),

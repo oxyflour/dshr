@@ -1,0 +1,13 @@
+{
+  "active": {
+    "tag": "dsh-v0.2.2-rc.5",
+    "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw=="
+  },
+  "candidate": {
+    "tag": "dsh-v0.3.0-rc.1",
+    "commit": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+    "integrity": "sha512-phmaf91dmom0fQ7aHhLz37fV8jl6NAbpZYCUd3/g8AJ6ifwRvly5bWRr9nzgoAFPJ/n0SGiGgJG9ksaSLmWPKA=="
+  },
+  "previous": null
+}

@@ -15,6 +15,7 @@ import { registerBrandFrame } from './react-brand-frame.mjs';
 import { registerQuotaNotice } from './react-chat-notice.mjs';
 import { registerCordisPanel } from './react-cordis-panel.mjs';
 import { registerShortcutReference } from './react-shortcut-reference.mjs';
+import { workspaceClients } from './react-registry.mjs';
 
 const noop = () => {};
 const unsubscribe = () => noop;
@@ -82,6 +83,7 @@ export function createWorkspaceClient(host, archive) {
   };
   const ctx = {
     sessions: { list: sessions, searchResultLimit: 20 },
+    uiSession: { sessionStatus: { readingReady: createSnapshotStore(false) } },
     workspaces: workspacesService,
     get(name) { return this[name]; },
     slots: { ...slots.scope(), provideRoot: noop },
@@ -152,6 +154,8 @@ export function createWorkspaceClient(host, archive) {
     },
     components: {
       relativeTime,
+      useHoverMarquee: () => ({}),
+      MarqueeText: props => jsx('span', { ...props, style: { ...props.style, minWidth: 0, noWrap: true, clip: true } }),
       useRowDragPreview: () => ({ start: noop, clear: () => true }),
       AnimatedRows: ({ children, className, role, label }) => jsx('div', { className, role, 'aria-label': label,
         style: { flexDirection: 'column', gap: 2 }, children }),
@@ -161,7 +165,7 @@ export function createWorkspaceClient(host, archive) {
       writeClipboard: async id => { notify('copy', { id }); return true; },
     },
   });
-  libraries.get('workspace').apply(ctx);
+  libraries.get('workspace').apply(ctx, { recentViewLimit: createSnapshotStore(10) });
   const openInApp = registerWorkspaceOpen(host, ctx, notify);
   const brand = registerBrandFrame(host, archive);
   const composerPicker = registerWorkspacePicker(host, archive, ctx, {
@@ -176,7 +180,7 @@ export function createWorkspaceClient(host, archive) {
     const key = '--dsh-sidebar-' + suffix;
     return [key, host.cssValue('wtg9ga_root', key)];
   }));
-  const renderSidebarSettings = registerSidebarSettings(host, locale);
+  const renderSidebarSettings = registerSidebarSettings(host, locale, shortcutReference);
   const renderCordisPanel = registerCordisPanel(host);
   const renderSidebarCorner = registerSidebarCorner(host, archive, locale);
   const { renderSlot: renderIcon } = createSlotRenderer(jsx, slots);
@@ -313,6 +317,7 @@ export function createWorkspaceClient(host, archive) {
         notifyArchivedNotOpenable: () => notify('archivedNotice'),
         searchSessions: search, renderSlot, renderFactorySlot,
         useContextMenuTarget: select => select(target),
+        useContextMenuOpener: select => select(target),
         useContextMenu: () => ({ getTriggerProps: (row, props) => ({
           ...props,
           onContextMenu: row?.kind === 'session' ? event => {
@@ -335,11 +340,12 @@ export function createWorkspaceClient(host, archive) {
       snapshot.schedule?.main && schedules.main(snapshot.schedule),
       schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
       notice && jsx(WorkspaceNotice, { view, notice }, `archive:${notice.seq}`), jsx(quota.QuotaNotice, {}, 'quota-notice'),
-      shortcutReference.render(),
+      !snapshot.hideShortcuts && shortcutReference.render(),
       dialog && jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`)] });
   }
 
-  function update(view, snapshot) {
+  function update(view, incoming) {
+    const snapshot = workspaceClients(incoming);
     const previous = view.state.getSnapshot();
     if (snapshot.sidebarNavigation?.collapsed && !previous.sidebarNavigation?.collapsed) {
       menu.set(null);
@@ -419,7 +425,7 @@ export function createWorkspaceClient(host, archive) {
       view.dragRevision.set(view.dragRevision.getSnapshot() + 1);
     }
     else if (message.kind === 'openSearch') services.requestSearch();
-    else if (message.kind === 'shortcutReference') shortcutReference.toggle(message.modal ?? null);
+    else if (message.kind === 'shortcutReference' && !view.state.getSnapshot().hideShortcuts) shortcutReference.toggle(message.modal ?? null);
     else if (message.kind === 'appResult') openInApp.result(message);
     else if (message.kind === 'dialogResult') {
       const done = view.dialogRequests.get(message.request);

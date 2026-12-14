@@ -5,13 +5,14 @@ import { basename, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 globalThis.console = new Console(process.stderr);
-const release = '0.2.2-rc.5';
-const cordis = '4.1.0';
 const require = createRequire(resolve(process.argv[1], 'package.json'));
+const release = require('@deepseek-ai/dsh/package.json').version;
+if (!['0.2.2-rc.5', '0.3.0-rc.1'].includes(release)) throw Error('incorrect DSH release');
+const cordis = release === '0.3.0-rc.1' ? '4.2.0' : '4.1.0';
 if (process.versions.electron !== undefined) {
   const desktop = require(resolve(process.argv[1], '../package.json'));
   if (desktop.name !== '@deepseek-ai/dsh-desktop' || desktop.version !== release
-    || desktop.dshBuildCommit !== '3f85d888b1297107937d9bd5b853f7e733e179a4') {
+    || desktop.dshBuildCommit !== (release === '0.3.0-rc.1' ? '644b8bfaad077cfdef8e12e9a99185faddc444bc' : '3f85d888b1297107937d9bd5b853f7e733e179a4')) {
     throw Error(`The image worker requires the locked Desktop ${release} build`);
   }
 }

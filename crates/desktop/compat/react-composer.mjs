@@ -68,6 +68,7 @@ export function createComposerClient(host, archive) {
     });
     const renderAttachments = (props = {}) => jsx('div', { 'data-dshr-seat': 'attachments', children: jsx(attachment.component, {
       ...attachmentServices, attachments, uploads, canAcceptDrop, onAddFiles: add, t: attachmentText,
+      useDocumentPortal: () => host.DocumentPortal,
       uploadFailureText: reason => reason,
       onRemoveAttachment: id => host.emit(view, 'remove', { id }),
       onRetryFile: id => host.emit(view, 'retry', { id }),

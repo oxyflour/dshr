@@ -128,7 +128,11 @@ fn resolve(home: &Path, registrations: Option<&[(&str, &str)]>) -> io::Result<Op
         .parent()
         .ok_or(io::ErrorKind::NotFound)?
         .join("resources/app.asar");
-    crate::react_archive::Archive::open(&archive)?;
+    let mut archive = crate::react_archive::Archive::open(&archive)?;
+    let manifest: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
+    if manifest["version"] != "0.2.2-rc.5" {
+        return Ok(None);
+    }
     Ok(Some(()))
 }
 

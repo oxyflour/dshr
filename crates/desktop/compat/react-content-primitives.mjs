@@ -12,19 +12,28 @@ export function contentPrimitives({ jsx, token, controls, action }) {
 
   function DisclosureRow({ className, rowClassName, leadingClassName, titleClassName, icon, title, running,
     open, expandable, onToggle, collapsedContent, keepContentWhenOpen, children }) {
+    const group = React.useId();
+    const leading = running ? jsx(controls.IconLoadingOutlineRegular, { size: 14 }) : icon;
+    const swap = globalThis.dshrClients03 && expandable && leading;
+    const arrow = expandable && jsx(open ? controls.IconChevronDownOutlineRegular : controls.IconChevronRightOutlineRegular,
+      { size: 13 }, 'toggle');
     const heading = jsx('div', { className: rowClassName, style: { ...row, fullWidth: true, gap: 8,
-      minHeight: 28, padding: [3, 5] }, children: [
+      minHeight: swap ? 26 : 28, padding: [3, 5] }, children: [
       jsx('span', { className: leadingClassName, style: { ...row, color: muted(), flexNone: true },
-        children: running ? jsx(controls.IconLoadingOutlineRegular, { size: 14 }) : icon }, 'icon'),
+        children: swap ? [
+          jsx('span', { style: { opacity: 1, groupOpacity: { group, value: 0 } }, children: leading }, 'normal'),
+          jsx('span', { style: { position: 'absolute', opacity: 0, groupOpacity: { group, value: 1 } },
+            children: arrow }, 'hover'),
+        ] : leading }, 'icon'),
       // DSH-ADAPT[disclosure] 既有折叠行标题不缩不换行，摘要只使用剩余宽度并裁剪。
       jsx('span', { className: titleClassName, style: { flexNone: true, noWrap: true, fontSize: 13 }, children: title }, 'label'),
       jsx('span', { style: { ...row, flexGrow: true, noWrap: true, clip: true },
         children: (!open || keepContentWhenOpen) && collapsedContent }, 'summary'),
-      expandable && jsx(open ? controls.IconChevronDownOutlineRegular : controls.IconChevronRightOutlineRegular,
-        { size: 13 }, 'toggle'),
+      !swap && arrow,
     ] });
     return jsx('div', { className, style: column, children: [expandable ? jsx('button', {
       'aria-expanded': open, 'aria-label': title, 'data-disclosure-row': '', onClick: onToggle, style: { ...column, radius: 6,
+        ...(swap ? { height: 26, hoverGroup: group } : {}),
         hoverColor: token('--dsw-alias-interactive-bg-hover') }, children: heading,
       onKeyDown: event => {
         if (event.target === event.currentTarget && !event.repeat

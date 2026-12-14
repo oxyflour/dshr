@@ -1,9 +1,12 @@
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, posix, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectDesktopArchive, readLockedDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
+import { inspectDesktopArchive } from '../../../tools/dsh/desktop-asar.mjs';
+
+import { desktopIndex } from '../../../tools/uc/desktop-index.mjs';
+import { clientRegistry } from '../../../tools/uc/client-registry.mjs';
 
 const source = dirname(fileURLToPath(import.meta.url));
 const install = resolve(source, '../../../target/gpuix-approval-probe');
@@ -15,66 +18,8 @@ const licenses = ['@gpuix/react', 'react', 'react-reconciler']
   .join('\n');
 
 function desktopArchive() {
-  const desktop = process.env.DSHR_DESKTOP_DSH || resolve(process.env.LOCALAPPDATA ?? '',
-    'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe');
+  const desktop = process.env.DSHR_DESKTOP_DSH || resolve(source, '../../../target/debug/dsh-0.3.0-rc.1/DeepSeek Harness.exe');
   return resolve(dirname(desktop), 'resources/app.asar');
-}
-
-// Index packed assets at build time. Each read is checked again in Rust.
-// No upstream Client source or general filesystem access enters the bundle.
-function embeddedIndex(bundle) {
-  const path = desktopArchive();
-  const bytes = readFileSync(path);
-  const inventory = JSON.parse(readFileSync(resolve(source, '../../../docs/progress/evidence/m1.1/desktop-inventory.json')));
-  const sha256 = data => createHash('sha256').update(data).digest('hex');
-  if (sha256(bytes) !== inventory.archiveSha256) throw new Error('Unexpected Desktop archive');
-  const base = 8 + bytes.readUInt32LE(4);
-  return inspectDesktopArchive(path, archive => {
-    readLockedDesktopRelease(archive);
-    const files = Object.create(null);
-    function add(name) {
-      if (files[name]) return;
-      const entry = archive.entry(name);
-      if (!entry || entry.unpacked) throw new Error('Missing packed asset ' + name);
-      const offset = base + Number(entry.offset);
-      const data = bytes.subarray(offset, offset + entry.size);
-      files[name] = { offset, size: data.length, sha256: sha256(data) };
-      if (name.endsWith('.cjs') || name.startsWith('dsh/node_modules/diff/')) {
-        for (const [, key] of data.toString().matchAll(/require\("([^"]+)"\)/g)) {
-          const dependency = posix.join(posix.dirname(name), key);
-          if (!dependency.startsWith(name.split('/').slice(0, 3).join('/') + '/')) throw new Error('Unexpected dependency');
-          add(dependency);
-        }
-      }
-    }
-    for (const name of ['package.json', 'dsh/desktop-runtime.json', 'dsh/node_modules/@deepseek-ai/dsh/package.json',
-      'dsh/node_modules/zod/index.cjs', 'dsh/node_modules/diff/libcjs/index.js']) add(name);
-    for (const name of ['theme/src/styles/base.css', 'theme/src/styles/design-platform.css',
-      'chat/lib/assets/running-whale@2x-06738fa29b2f.png', 'brand-official/lib/assets/breach-atlas-43c5305a3d4d.webp']) {
-      add('dsh/node_modules/@deepseek-ai/dsh-client-ui-' + name);
-    }
-    // Inert profile declarations for native menus. Never import the application.
-    for (const bundle of ['base', 'web-app']) {
-      const root = 'dsh/node_modules/@deepseek-ai/dsh-' + bundle;
-      add(root + '/package.json');
-      add(root + '/cordis.patch.yml');
-    }
-    for (const name of ['standard', 'ptc', 'minimal', 'cordis']) {
-      add('dsh/node_modules/@deepseek-ai/dsh-web-app/presets/' + name + '.patch.yml');
-    }
-    const assets = 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/';
-    add(assets + 'index-Ciz7DZxv.js');
-    add(assets + 'vendor-BUMdD3V7.js');
-    for (const file of archive.list(assets + 'langs')) add(assets + 'langs/' + file);
-    const scope = 'dsh/node_modules/@deepseek-ai';
-    add(scope + '/dsh-client-ui-sidebar-documentpreview/lib/client.excel.js');
-    // Include only Client entries explicitly pinned by a digest in the embedded build.
-    for (const pkg of archive.list(scope)) {
-      const path = scope + '/' + pkg + '/lib/client.js';
-      if (archive.entry(path) && bundle.includes(sha256(archive.readBytes(path)))) add(path);
-    }
-    return { size: bytes.length, files };
-  });
 }
 
 function lockedDesktopEntry(packageName, entry, digest) {
@@ -211,8 +156,9 @@ export async function bundleHostedClient(entry, outfile) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const embedded = resolve(source, 'react-embedded.bundle.js');
+  const index = desktopIndex(desktopArchive());
+  writeFileSync(resolve(source, 'client-registry-0.3.json'), JSON.stringify(clientRegistry(desktopArchive(), index), null, 2) + '\n');
   await bundleHostedClient('react-worker.mjs', resolve(source, 'react-approval.bundle.cjs'));
   await bundleHostedClient('react-embedded.mjs', embedded);
-  const index = embeddedIndex(readFileSync(embedded, 'utf8'));
-  writeFileSync(resolve(source, 'react-embedded-index.json'), JSON.stringify(index, null, 2) + '\n');
+  writeFileSync(resolve(source, 'desktop-index-0.3.json'), JSON.stringify(index, null, 2) + '\n');
 }

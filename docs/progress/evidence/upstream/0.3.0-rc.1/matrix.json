@@ -1,0 +1,236 @@
+{
+  "context": {
+    "registry": {
+      "active": {
+        "tag": "dsh-v0.2.2-rc.5",
+        "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+        "integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw=="
+      },
+      "candidate": {
+        "tag": "dsh-v0.3.0-rc.1",
+        "commit": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+        "integrity": "sha512-phmaf91dmom0fQ7aHhLz37fV8jl6NAbpZYCUd3/g8AJ6ifwRvly5bWRr9nzgoAFPJ/n0SGiGgJG9ksaSLmWPKA=="
+      },
+      "previous": null
+    },
+    "commit": "8848320d53e2184eee2badc0e140f4b6fdbfa078",
+    "worktree": "1732229d4d2813cccb11fc10d5c5ef83df00bd31696d17353cb10be7a7f7b6a8",
+    "node": "v24.14.0",
+    "platform": "win32",
+    "arch": "x64",
+    "machine": "cbd38a9c518419810710916f3d76aa38c7991fa7299c8777477166615e573ff5",
+    "binary": "d50f4cf77d4e5045103901c95c3543ddadc0fadb88398a2ee3b9086d899456c9",
+    "snapshots": [
+      "ef7e43ac8eeff6af1365f6a850f4d065f7480ddcf696bbe8eb5e894b8f3f0343",
+      "c84b2bb6b7ef8a674db2bbb623ab9a0efda6c7bd524d14f8a754d59f52b5bb86"
+    ]
+  },
+  "binding": "40bf0528f864c242bca970920d03d9b03612c16d8aa22aa98623c5a35fdcceb4",
+  "cli": [
+    true,
+    true
+  ],
+  "runtime": [
+    {
+      "host": 4,
+      "session": 4,
+      "origins": [
+        "subagent"
+      ],
+      "node": ">=24.9.0",
+      "cordis": "4.1.0",
+      "reactDev": "^18.2.0"
+    },
+    {
+      "host": 5,
+      "session": 4,
+      "origins": [
+        "subagent",
+        "side",
+        "rewind"
+      ],
+      "node": "^24.22.3 || >=26.13.1",
+      "cordis": "4.2.0",
+      "reactDev": "^19.3.1"
+    }
+  ],
+  "profiles": [
+    {
+      "base": 99,
+      "headless": 101,
+      "web": 198
+    },
+    {
+      "base": 104,
+      "headless": 106,
+      "web": 225
+    }
+  ],
+  "guidesAdded": 133,
+  "pathsOutsideExtraction": 10034,
+  "counts": {
+    "packages": 467,
+    "api": 13698,
+    "files": 2905,
+    "base": 17,
+    "headless": 17,
+    "web": 47
+  },
+  "risk": {
+    "P0": 1388,
+    "P1": 4156,
+    "P2": 7555,
+    "Unknown": 4196
+  },
+  "domains": [
+    {
+      "name": "persistence",
+      "implementation": "crates/session-log",
+      "test": "tools/m0.4/session-log-interop.mjs",
+      "direct": 173,
+      "affected": 173
+    },
+    {
+      "name": "session",
+      "implementation": "crates/agent-core",
+      "test": "tools/m0.5/agent-registry-baseline.mjs",
+      "direct": 2191,
+      "affected": 2192
+    },
+    {
+      "name": "tools",
+      "implementation": "crates/plugin-host/src/executor.mjs",
+      "test": "tools/m0.3/plugin-host-interop.mjs",
+      "direct": 1178,
+      "affected": 1178
+    },
+    {
+      "name": "authorization",
+      "implementation": "crates/agent-core",
+      "test": "tools/m1.4/verify-desktop-approval.py",
+      "direct": 468,
+      "affected": 468
+    },
+    {
+      "name": "profile",
+      "implementation": "crates/plugin-host/src/profile.rs",
+      "test": "tools/m0.5/profile-interop.mjs",
+      "direct": 495,
+      "affected": 495
+    },
+    {
+      "name": "model",
+      "implementation": "crates/plugin-host/src/model.rs",
+      "test": "tools/m1.4/verify-desktop-model.py",
+      "direct": 288,
+      "affected": 288
+    },
+    {
+      "name": "remote",
+      "implementation": "crates/desktop/src/react_file_menu.rs",
+      "test": "tools/m1.4/verify-desktop-menus.py",
+      "direct": 1005,
+      "affected": 3136
+    },
+    {
+      "name": "client",
+      "implementation": "crates/desktop/src/react_client.rs",
+      "test": "tools/m1.4/verify-embedded-sidebar.mjs",
+      "direct": 8801,
+      "affected": 11150
+    },
+    {
+      "name": "runtime",
+      "implementation": "crates/desktop",
+      "test": "tools/m1.4/verify-desktop-process.py",
+      "direct": 620,
+      "affected": 13099
+    }
+  ],
+  "data": {
+    "binary": "d50f4cf77d4e5045103901c95c3543ddadc0fadb88398a2ee3b9086d899456c9",
+    "fixture": "apps/cli/tests/profiles/headless/tests/expected/headless-profile/session.expected.jsonl",
+    "results": [
+      {
+        "tag": "dsh-v0.2.2-rc.5",
+        "input": "8f51f2d739110c34bc32b5e7efc13c0f80d2c93b5b1f6813cea4d43b0c3d0ba2",
+        "records": 27,
+        "ok": true
+      },
+      {
+        "tag": "dsh-v0.3.0-rc.1",
+        "input": "967611a8a4cdb52cbe66cb1d0ce7a97051dab149140dd85fdb577596e1adc112",
+        "records": 27,
+        "ok": true
+      }
+    ]
+  },
+  "current": false,
+  "diff": {
+    "session.fork": {
+      "status": "missing"
+    },
+    "tool.cancel": {
+      "status": "missing"
+    },
+    "client.lifecycle": {
+      "status": "missing"
+    },
+    "profile.activate": {
+      "status": "missing"
+    }
+  },
+  "gates": {
+    "G1": [
+      "desktop.active",
+      "desktop.candidate",
+      "npm.dependencies"
+    ],
+    "G2": [
+      "dynamicRegistrations",
+      "unparsedSources"
+    ],
+    "G3": [
+      "impactReview",
+      "unreviewed=9740"
+    ],
+    "G4": [
+      "functionalRegression",
+      "session.fork",
+      "tool.cancel",
+      "client.lifecycle",
+      "profile.activate"
+    ],
+    "G5": [
+      "officialActive-localCandidate",
+      "officialCandidate-localCandidate",
+      "localCandidate-officialCandidate",
+      "localActive-localCandidate",
+      "localCandidate-localActive",
+      "localCandidate-localCandidate",
+      "tailRecovery",
+      "singleWriter",
+      "migrationFailure"
+    ],
+    "G6": [
+      "processLifetime",
+      "coreOwnership",
+      "interaction",
+      "recovery"
+    ],
+    "G7": [
+      "startup",
+      "session",
+      "memory",
+      "tool",
+      "client"
+    ],
+    "G8": [
+      "build",
+      "install",
+      "upgrade",
+      "rollback"
+    ]
+  },
+  "readyForReview": false
+}

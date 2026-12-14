@@ -1,0 +1,133 @@
+# UC 候选兼容矩阵
+
+## 2026-12-13 · UC-01 至 UC-11 · in-progress
+
+依据 [S-0003 v1](../spec/0003-upstream-compatibility.md) 和 [UC 计划](../plan/upstream-compatibility.md)。Windows x64，Node 24.14.0 只用于分析，低于候选 CLI 的最低版本。当前环境未找到 Cargo，使用已有 debug 版 dshr-session-log.exe，其 SHA-256 已归档，未验证该二进制与当前源码构建一致。
+
+|角色|Release tag|Commit|CLI 和 Desktop 包版本|
+|---|---|---|---|
+|当前|dsh-v0.2.2-rc.5|9c2670d3bce5275e0d1610272958121af87787bb|0.2.2-rc.5|
+|候选|dsh-v0.3.0-rc.1|bb6cdc38265d7e445b9ae6e18ff025cc918a9b87|0.3.0-rc.1|
+
+两个源码快照来自官方 Git 标签，复用首次调查缓存。npm pack 获取的两个 CLI 压缩包与 [锁定摘要](../../tools/uc/registry.json) 一致。Desktop 只核实源码包版本，候选发行安装包未验。复现见 [开发工具](../../tools/uc/README.md)。
+
+|任务与能力|观察|验收边界|
+|---|---|---|
+|UC-01、02 版本与装配|Base 99→104，Headless 101→106，Web 198→225。当前 Headless 与 [官方转储](evidence/m0.1/headless-default.yml) 逐行深比较通过|静态配置，包含禁用项|
+|UC-03、04 服务与工具|session 同 ID 换包，Native 和 PTC Executor 改为 Registry，DesktopFiles 新增三项 Remote|原包激活与适配待验证|
+|UC-05、06 数据|两版官方 Headless 测试模板各 27 条，恢复缺失的 seq 和 time 后经 Rust inspect、转 Zstd、再转 JSONL，逐条结构相等|仅编解码，未验证侧栏派生、旧版回读、写入者、迁移或恢复|
+|UC-07、10 报告与门槛|[机器矩阵](evidence/upstream/0.3.0-rc.1/matrix.json) · [差异摘要](evidence/upstream/0.3.0-rc.1/report.md) · [测试](evidence/upstream/0.3.0-rc.1/tests.txt)|四方差分逻辑用合成输入测试。风险条数按观察计数，不能等同缺陷数量|
+|UC-08、09 Client 与运行时|Host 协议 4→5，React 开发依赖 18→19|无候选产品构建，未运行生命周期、D-07 进程和性能实测|
+|UC-11 首轮演练|报告退出 2，阻止升级|继续锁定 0.2.2-rc.5|
+
+未改产品路径、运行时所有权或用户配置。下一步先核实候选 Desktop 和依赖制品，在满足版本要求的独立环境采集官方动态注册、会话和审批轨迹。完成候选适配后，用同机四方对照补齐其余证据。
+
+## 2026-12-13 · UC-11 · Windows 0.3 开发构建 · in-progress
+
+按用户决定立即接入 dsh-v0.3.0-rc.1，源码 bb6cdc38265d7e445b9ae6e18ff025cc918a9b87，CLI、Desktop 均为 0.3.0-rc.1。Windows stable 包内构建 644b8bfaad077cfdef8e12e9a99185faddc444bc，协议 5，Cordis 4.2.0，Node 24.22.3。已找到 Rust 1.99.1 工具链并成功构建。详见 [S-0003 v1.1](../spec/0003-upstream-compatibility.md)、[复现步骤](../../tools/uc/README.md)和[制品摘要](evidence/upstream/0.3.0-rc.1/development/distribution.json)。
+
+|范围|本轮实测|限制|
+|---|---|---|
+|CLI|[配置对照](evidence/upstream/0.3.0-rc.1/development/profile.json) Base 104、Headless 106、用户层 108。[插件互操作](evidence/upstream/0.3.0-rc.1/development/plugin-host.json)覆盖原包读取 Rust 写入、标题、检查点及回合中断恢复|通过显式安装路径调用，未替换全局 Node 或 CLI|
+|桌面|[测试摘要和二进制摘要](evidence/upstream/0.3.0-rc.1/development/results.txt) 中 old 为 0.2.2-rc.5。两版各通过宿主 23 项、实际预设与技能 2 项。桌面单测 87 项、边界 31 项、UC 10 项通过|默认测试跳过的 174 项中另跑了上述 2 项。其余未全量验收|
+|预设|验证 chat 的 Web 和技能范围、PTC 预置技能目录、Cordis 排除列表、预设切换与撤权。旧版静态缓存不适用于新包|0.3 移除独立 working_directory，standard 和 ptc 从 tool-office 换到 tool-document。新文档工具尚未接入，React 19、语法高亮和全部 Client 生命周期未验收|
+|运行时|无安装路径覆盖，隔离空白目录启动到退出仅记录 dshr.exe，844 ms 可响应，工作集峰值 97,193,984 字节|单次冒烟结果，未覆盖真实模型交互、故障恢复或性能预算|
+
+开发构建默认从同目录取已准备的 0.3 分发包，保留显式路径优先级。未改系统安装。发布基线仍为 0.2.2-rc.5。运行 `node tools/uc/report.mjs` 返回 2，G1 至 G8 未通过。上述记录没有代替四方差分和独立评审，仍需补齐依赖闭包、动态注册与影响复核、会话跨版读写与恢复、交互进程、同机性能、安装升级与回退。
+
+## 2026-12-13 · UC-11 · 0.3 开发版桌面对话
+
+沿用上节锁定的 dsh-v0.3.0-rc.1、CLI 和 Windows 包。空白启动没有覆盖首次交互。补测发现原内嵌 UI 与新包资源不匹配、设置贡献已删除、账号回调改为中间件、技能增加执行主机查询、协作插件依赖拆分。已修复这些阻断。内嵌渲染器使用从 0.2.2-rc.5 校验并提取的独立 UI 资源包，展示 0.3 实际注册的服务与预设。插件清单服务禁用后同时撤下两个兼容视图。未切换到完整 0.3 React 19 客户端。
+
+|实际操作|证据|
+|---|---|
+|默认路径启动，输入消息，发送到隔离的本机 Messages 服务，窗口显示流式回复，退出重开后恢复标题及消息|标准模式[回复](evidence/upstream/0.3.0-rc.1/desktop-chat/standard-reply.png)、[重开](evidence/upstream/0.3.0-rc.1/desktop-chat/standard-reopened.png)，聊天模式[回复](evidence/upstream/0.3.0-rc.1/desktop-chat/chat-reply.png)、[重开](evidence/upstream/0.3.0-rc.1/desktop-chat/chat-reopened.png)|
+|每次发送时按需启动两个后端 Node 执行器，退出后进程清零。重开时只有 dshr.exe|[Windows Job 记录](evidence/upstream/0.3.0-rc.1/desktop-chat/process.txt)。未观察到官方 Host、监督进程或独立 React Worker|
+|标准预设拒绝写入，重开携带历史，第二次仅授权指定文件，读取结果和日志。登录取消、无效回调、有效回调、退出登录及模型配置使用隔离测试服务|[二进制摘要及 22 项集成、87 项单元、31 项边界、两版各 23 项宿主测试](evidence/upstream/0.3.0-rc.1/desktop-chat/tests.txt)及[复现步骤](../../tools/uc/README.md)|
+
+以上验证不使用用户账号、真实云端推理或已有会话。PTC 仍有旧执行器依赖，新文档工具和完整 Client 迁移仍待处理。UC-11 发布验收继续进行。
+
+### 2026-12-13 · UC-11 设置窗口
+
+更正上节的界面兼容范围。原先通用设置仍加载旧 Client，显示其内置的 0.2.2 版本号。现在从 dsh-v0.3.0-rc.1（源码 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，Windows Desktop 0.3.0-rc.1 构建 `644b8bfaad077cfdef8e12e9a99185faddc444bc`）的校验包读取设置组件。其余工作区仍使用兼容资源。模型列表由 GPUI 排版，不提供浏览器拖拽预览。
+
+|验证范围|结果与证据|
+|---|---|
+|默认启动 `target/debug/dshr.exe`，点击左下角头像|[实机窗口](evidence/upstream/0.3.0-rc.1/settings/settings.png)显示 0.3.0-rc.1。Windows Job 仅记录主进程和打开设置后按需启动的后端 Node 执行器，退出后无残留|
+|0.3.0-rc.1 和 0.2.2-rc.5 设置贡献、保存、模型密钥遮罩、关闭和重开|分别运行 `cargo test --locked -p dshr-desktop --bin dshr -- --ignored installed_settings_contributions_without_host installed_settings_window_without_host --test-threads=1`，各通过 2 项。新版断言分组和版本，旧版保留插件清单分页检查|
+|桌面运行时边界|`node --test crates/desktop/compat/runtime-boundary.test.mjs` 通过 31 项|
+
+### 2026-12-14 · UC-11 · 全量插件版本与内置 Rust 核对
+
+延续 [UC-11](../plan/upstream-compatibility.md) 和 [S-0003](../spec/0003-upstream-compatibility.md)。开发版使用 `dsh-v0.3.0-rc.1`，源码 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，Windows Desktop 构建 `644b8bfaad077cfdef8e12e9a99185faddc444bc`。DSH 包版本为 0.3.0-rc.1，Cordis 4.2.0，Node 24.22.3。以下结果更新此前只切换设置 Client 的记录。
+
+|范围|结果与复现|
+|---|---|
+|分发包|按[准备流程](../../tools/uc/README.md)执行 `node tools/uc/stage-windows.mjs`。Desktop 381 个 dsh-* 包、CLI 锁文件 379 个 dsh-* 包全部核验，Windows 实装 378 个，唯一跳过的可选包为 dsh-cua-macos。|
+|客户端|[新版索引](../../crates/desktop/compat/desktop-index-0.3.json)校验 110 个 Client 入口。旧索引的 52 个入口中 50 个改读新版，2 个上游删除的设置入口停止加载。保留 61 个 0.2.2-rc.5 Web 渲染辅助文件。新增入口仍由实际装配和权限决定是否启用。运行 `cargo test --locked -p dshr-desktop --bin dshr -- react_archive::`，3 项通过。|
+|Rust 与原包接口|[内置工具核对](../../tools/uc/builtin-schemas.mjs)通过。待办两种并行策略、技能、read/write/edit/glob/grep 的定义可复用。Rust 适配账户版本、注册表、预设工具授权、文档技能激活和预览。文档工具检查激活隔离和文件不存在的响应，PTC 检查授权前后 SDK 可见性。未覆盖完整文档转换和 PTC 程序执行。|
+|插件和会话|[Profile](evidence/upstream/0.3.0-rc.1/plugins/profile.json) 和 [Plugin Host](evidence/upstream/0.3.0-rc.1/plugins/plugin-host.json) 互操作通过，Base 104 项、Headless 106 项，覆盖挂载、撤销、恢复和原包读取 Rust 写入的记录。|
+|桌面|按仓库要求生成 `target/debug/dshr.exe`。运行 `python tools/uc/desktop-chat.py`，标准、聊天预设分别通过本机模拟对话和重开会话，Windows Job 退出无残留。运行时边界测试通过 31 项。|
+|最终回归|[23 项通过](evidence/upstream/0.3.0-rc.1/plugins/desktop.txt)，包括插件管理启停、设置保存、主窗口菜单键盘焦点、附件、审批、预设、账户与原生会话。开发构建 SHA-256 为 `FD1C893293D042F929A64E983DA88EB0FFE049C6DF92C74C3FD3773EEEF0F8C7`。|
+
+[原版交互脚本初测](evidence/upstream/0.3.0-rc.1/plugins/initial-ui.txt)通过 62 项，3 项断言失败，12 项超时。适配变更摘要的 cwd、desktopFiles 和复制路径后，[定向复测](evidence/upstream/0.3.0-rc.1/plugins/retest-ui.txt)5 项文件操作均通过。尚有 10 项未通过或未重新验收，涉及附件拖放、命令卡片、模型状态、技能资源和图标、Cordis 卡片、消息引用与反馈、插件管理和旧设置清单。部分脚本仍按旧标签和导航路径查找控件。新版插件管理和设置在 GPUI 窗口用例中单独验证。UC-11 保持 in-progress。
+
+## 2026-12-14 · UC-11 · 10 项交互回归复验
+
+沿用 [UC-11](../plan/upstream-compatibility.md) 和 [S-0003](../spec/0003-upstream-compatibility.md)。上游 `dsh-v0.3.0-rc.1`，提交 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，DSH 包版本 0.3.0-rc.1，Cordis 4.2.0。[定向和全量结果](evidence/upstream/0.3.0-rc.1/plugins/interaction-regression.txt)更新上一条记录，原 10 项全部通过。
+
+|范围|变更与验证|
+|---|---|
+|输入和消息|拖放浮层与上下文弹层复用宿主 Portal，验证 Escape 关闭。Rust 在当前工作区授权范围内检查文件引用，验证缺失文件、切换会话后的迟到响应、凭据隐藏和消息反馈。|
+|命令、模型和技能|按来源事件展示手动压缩摘要。验证重试倒计时、技能文件地址、技能行悬停、展开和查看详情。新版先展开 run_code，再操作技能和 Cordis 子调用。|
+|插件与设置|按新版“更多”路径进入实验性插件，验证过期回复失效。核对版本和已移除的清单入口，旧版继续验证分页与搜索。|
+
+将 `DSHR_DESKTOP_DSH` 指向目标分发包的可执行文件，运行 `node --test crates/desktop/compat/check-embedded-react.mjs` 可复测全套。此次按该入口的六个套件分文件并发运行，逐名比对一致，新旧版各 77/77。旧版对照采用本地 0.2.2-rc.5 nightly 缓存，按旧索引逐项校验 243 个文件并按原偏移还原测试资源，仅验证嵌入交互。官方 stable 同版渠道字段不同，未放宽索引校验。本机官方应用 0.3.0-rc.2 不在本次验收范围。
+
+运行时边界 31/31，桌面专项 23/23。执行 `cargo build --locked -p dshr-desktop --bin dshr` 更新开发构建，保留 CEF。未新增用户配置、官方 Host 或独立 React Worker。0.3 草稿装饰仍报告无法读取浏览器 localStorage 卸载标记，原生附件暂存、取消和提交用例通过，未验证异常退出后的草稿附件恢复。UC-11 仍为 in-progress，完整文档转换和 PTC 程序执行未纳入本轮。
+
+## 2026-12-14 · UC-11 · 附件恢复、文档转换和 PTC 程序
+
+对应 [UC-11](../plan/upstream-compatibility.md)、[S-0001 D-07.1b](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) 和 [S-0003 UC-R6](../spec/0003-upstream-compatibility.md)。测试对象为 `dsh-v0.3.0-rc.1`，源码 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，Windows Desktop 构建 `644b8bfaad077cfdef8e12e9a99185faddc444bc`，DSH 包 0.3.0-rc.1，Cordis 4.2.0。[复现步骤](../../tools/uc/README.md#uc-11-草稿文档及-ptc)使用本机模拟模型和真实分发包，三个专项用例均通过。
+
+|验证对象|结果和范围|
+|---|---|
+|原生草稿|上游 InputHub 使用页面卸载标记报告附件不可用。原生端按工作区和已有会话原子保存暂存引用，不保存原文件路径。测试进程写入文件、图片引用和一条未完成标记后以 86 退出。父进程重读并在后台校验内容，核对顺序、图片预算、跨工作区和会话隔离、缺失、大小不符及清空。Windows 校验前先规范化数据根路径。测试覆盖暂存和恢复逻辑，未强制终止用户桌面，未验证未建会话的首条草稿或未发送正文恢复。|
+|标准预设文档工具|通过 TurnCatalog 装配实际文档插件。激活 office 技能之前和同一步调用均被拒绝，下一步成功生成 PDF、重算 XLSX、渲染首页。验证 PDF 文件头、openpyxl 读回公式结果 3、模型收到图像及日志中的附件引用。越界输入被拒绝，下一回合工具仍可用。|
+|PTC 预设|修复计划模式声明缺失、直接调用提示缺失和默认持久 REPL 与逐次执行不符的问题。使用上游 run_code 和 inspect，完成 glob、grep、read、拒绝 write 及拒绝越界 grep 共五个子调用，核对 1,500 行中文结果、通知顺序与持久化内容。模型直接调用 grep 被拒绝。测试在私有临时目录运行，未放宽工作区 ACL。|
+
+[最终回归记录](evidence/upstream/0.3.0-rc.1/plugins/compatibility-gaps.txt)包括桌面 25/25（含上述三项）、运行时边界 31/31 和 Core 导入 1/1。相同 77 项嵌入交互在 0.3.0-rc.1 和 0.2.2-rc.5 缓存对照中均通过，草稿装饰不再报告 localStorage 错误。已按锁文件构建开发版，未新增配置入口。UC-11 的三项验证缺口关闭，完整发行验收仍按计划单独跟踪。
+
+## 2026-12-14 · UC-11 · 0.3 渲染资源独立验证
+
+更新此前保留 61 个旧版辅助文件的记录。沿用 [UC-11](../plan/upstream-compatibility.md) 和 [S-0003](../spec/0003-upstream-compatibility.md)。上游 `dsh-v0.3.0-rc.1`，提交 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，Windows build `644b8bfaad077cfdef8e12e9a99185faddc444bc`，DSH 0.3.0-rc.1，Cordis 4.2.0。
+
+|范围|[验证记录](evidence/upstream/0.3.0-rc.1/plugins/renderer.txt)|
+|---|---|
+|准备和运行|从开发目录移出两份旧缓存后，按[准备说明](../../tools/uc/README.md)重新生成客户端、校验分发包并构建。301 项逐个从同一份 app.asar 读取并校验 SHA-256，含 110 个 Client 入口、59 个 primitives 分块和虚拟列表。当前版本缺失或损坏的条目不回退到旧资源。旧索引仍用于独立基线及共享调用点的摘要匹配。|
+|交互|使用 check-embedded-react.mjs 的六组用例和 Rust 测试程序分组并发运行。修复添加应用图标的普通和紧凑样式后，0.3 开发版（render-ui）77/77，独立 0.2.2-rc.5 缓存对照（render-old）77/77。|
+|桌面与边界|render-gate 30/30，包括 25 项桌面用例、4 项代码高亮、差异和公式测试及全归档校验。归档单元测试 3/3，runtime-boundary.test.mjs（render-bound）31/31。未新增用户配置入口或运行时进程。|
+
+<a id="uc-12"></a>
+## 2026-12-15 · UC-12 · 按 Profile 装配内置 Client
+
+[计划](../plan/upstream-compatibility.md) · [S-0003 v1.2 UC-R7](../spec/0003-upstream-compatibility.md) · [操作说明](../../tools/uc/README.md) · [验证记录](evidence/upstream/0.3.0-rc.1/plugins/dynamic-clients.txt)
+
+上游 `dsh-v0.3.0-rc.1`，提交 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，Windows build `644b8bfaad077cfdef8e12e9a99185faddc444bc`，DSH 0.3.0-rc.1，Cordis 4.2.0。用户同意开放通过 Rust 校验的上游设置项。未新增 CLI 参数、环境变量或本地配置文件字段。
+
+|排查范围|结果与保留边界|
+|---|---|
+|目录|110 个归档 Client 入口中，78 个在三层内置声明中匹配到 client 包身份。15 个包含 settings 插槽声明（含设置壳），4 个贡献 plugins.item。这些是静态候选数。其余入口包括 API、独立扩展包和其他来源的客户端，不按文件存在自动启用。版本切换要重建目录并检查动态声明。|
+|设置|Core 校验 ID、包名和启用状态。复用原有账户、模型、Session Log、快捷键等客户端。跨界面依赖不足时，按 Schema 展示获准的数值、枚举、布尔及语言偏好。保留独立服务的 Schema 授权，通用控件不开放秘密、复杂对象或任意文本。保存语言偏好不代表原生窗口已完整本地化。|
+|插件管理|由插槽发现 Agent Loop、Shell、Subagent、Web Search。后两者通过受限表单展示可编辑字段，未伪造远程模型、凭据或网络服务。未接入子路径配置和完整的专用编辑器。|
+|输入栏和工作区|根据插槽、服务与 Profile 屏蔽项筛选并延迟加载输入插件。设置、快捷键、插件管理、计划、任务、子代理和右侧栏入口响应禁用。审批、提问、工具卡、消息、文档预览等已有专用桥接仍需明确的宿主接口，不能只凭静态声明新增操作。0.2.2 保留原有对照清单。|
+|验证|dyn-reg2 为六组嵌入交互 79/79，dyn-old2 为 77/77，跳过两项 0.3 专用用例。dyn-work 复测多插件同屏、单项写入与替换后移除，以及子代理限额卡。修复按条目选择时误渲染全部列表的问题。dyn-bound2 为目录、注册生命周期和运行时边界 41/41。dyn-unit2 通过 5 项，另 1 项真实归档测试计入 dyn-gate2 的 31/31。开发窗口正常关闭后执行锁定构建成功。|
+
+## 2026-12-15 · UC-12 · Agent 预设页补验
+
+补充 [UC-12](../plan/upstream-compatibility.md) 的装配验证。上游 `dsh-v0.3.0-rc.1`，提交 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，Windows build `644b8bfaad077cfdef8e12e9a99185faddc444bc`，DSH 0.3.0-rc.1，Cordis 4.2.0。
+
+|范围|[验证记录](evidence/upstream/0.3.0-rc.1/plugins/agent-preset-settings.txt)|
+|---|---|
+|预设装配|前次目录识别 ui-agent-preset 后缺少 sessions 和 remote.agentPresets，未实际挂载。现使用原包 settings.section，按输入栏同一份 Profile 生成目录。内置项保留原版名称、说明和配置查看，自定义项只返回公开元数据。默认值写入仅允许有效模式，沿用修订校验，禁用后拒绝请求。|
+|交互与保存|嵌入交互 80/80，增加配置预览关闭后再选择 PTC 的定向验证。真实 GPUI 测试发现切换预设时重置设置页，修正为只刷新预设菜单和输入栏。7 项定向回归通过，另复跑窗口测试通过。验证五种内置模式、保存后停留在预设页、重开读回、关闭代码工作视图后隐藏 PTC。未修改用户的默认预设。|

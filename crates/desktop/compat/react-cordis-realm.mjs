@@ -96,6 +96,7 @@ const stockImports = {
   react: { ...React, createElement: inRealmElement },
   'react/jsx-runtime': jsxRuntime,
   '@deepseek-ai/dsh-client-ui-primitives': {},
+  '@deepseek-ai/dsh-client-ui-primitives/client': {},
   '@deepseek-ai/dsh-client-store': { defineStore: definition => definition },
   '@deepseek-ai/cordis': { Context, Service },
 };

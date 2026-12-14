@@ -37,6 +37,10 @@ function load(name) {
 }
 
 function openHighlighter() {
+  if (globalThis.dshrClients03) {
+    const root = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/';
+    return primitiveSyntax(name => dshrRead(root + name, ''), incremental);
+  }
   const entry = dshrRead(assets + 'index-Ciz7DZxv.js', '');
   globalThis.document = { compatMode: 'CSS1Compat', createElement(tag) {
     if (tag !== 'i') throw Error('Unexpected browser API in syntax module');

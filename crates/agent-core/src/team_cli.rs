@@ -528,11 +528,13 @@ impl TeamSettings {
         let mut config = json!({ "root": std::path::absolute(root)?, "compression": "zstd",
             "teamTools": team_tools, "controlTools": control_tools, "workflow": workflow, "program": program });
         if let Some(profile) = profile {
+            let registry = profile.upstream_version == "0.3.0-rc.1";
+            let ptc_id = if registry { "tool-registry-ptc" } else { "tool-executor-ptc" };
             let configured_ptc = profile
                 .entries
                 .iter()
                 .rev()
-                .find(|entry| entry["id"] == "tool-executor-ptc")
+                .find(|entry| entry["id"] == ptc_id)
                 .is_some_and(|entry| !matches!(&entry["disabled"], Value::Bool(true)));
             for (enabled, id, package) in [
                 (team_tools, "agent-team", "@deepseek-ai/dsh-agent-team"),
@@ -578,7 +580,12 @@ impl TeamSettings {
                 if !enabled {
                     continue;
                 }
-                let settings = literal_tool_config(profile, id, package)?;
+                let (source, package) = match (registry, id) {
+                    (true, "tool-executor-ptc") => (ptc_id, "@deepseek-ai/dsh-tool-registry-ptc"),
+                    (true, "tool-executor-native") => ("tool-registry-native", "@deepseek-ai/dsh-tool-registry-native"),
+                    _ => (id, package),
+                };
+                let settings = literal_tool_config(profile, source, package)?;
                 config[id] = settings.clone();
             }
             if configured_ptc && !program {

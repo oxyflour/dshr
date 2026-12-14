@@ -43,8 +43,27 @@ pub(super) enum TranscriptView {
     Verbose,
 }
 
+// Keep preference snapshots Copy. The bit positions exist only for the
+// current binary and are never persisted or accepted from the Client.
+const CLIENTS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/client-identities.rs"));
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct DisabledClients([bool; CLIENTS.len()]);
+
+impl Default for DisabledClients {
+    fn default() -> Self { Self([false; CLIENTS.len()]) }
+}
+
+impl DisabledClients {
+    pub(super) fn names(self) -> Vec<&'static str> {
+        CLIENTS.iter().zip(self.0).filter_map(|(&(_, name), disabled)|
+            disabled.then_some(name)).collect()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct UiPreferences {
+    pub(super) disabled_clients: DisabledClients,
     pub(super) appearance: Appearance,
     pub(super) conversation_font_size: u8,
     pub(super) default_permission: Option<InteractivePermissionPreset>,
@@ -72,6 +91,7 @@ pub(super) struct UiPreferences {
 impl Default for UiPreferences {
     fn default() -> Self {
         Self {
+            disabled_clients: DisabledClients::default(),
             appearance: Appearance::System,
             conversation_font_size: 14,
             default_permission: None,
@@ -137,9 +157,8 @@ impl UiPreferences {
         );
         const PLAN: (&str, &str) = ("ui-plan", "@deepseek-ai/dsh-client-ui-plan");
         let profile = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
-        let entries = local_builtin_overrides(
-            &profile,
-            &[
+        let mut identities = CLIENTS.to_vec();
+        for binding in [
                 THEME,
                 PERMISSION,
                 CONVERSATION,
@@ -159,9 +178,17 @@ impl UiPreferences {
                 APPROVAL,
                 QUESTIONS,
                 PLAN,
-            ],
-        )?;
+            ] {
+            if !identities.iter().any(|row| row.0 == binding.0) {
+                identities.push(binding);
+            }
+        }
+        let entries = local_builtin_overrides(&profile, &identities)?;
         let active_entry = |key| active_builtin_override(&entries, key);
+        let mut disabled_clients = DisabledClients::default();
+        for (i, &row) in CLIENTS.iter().enumerate() {
+            disabled_clients.0[i] = active_entry(row).is_none();
+        }
         let config_for = |key| active_entry(key).and_then(|entry| entry.get("config"));
         let reference_ui =
             active_entry(INPUT_TRIGGER).is_some() && active_entry(REFERENCE).is_some();
@@ -197,6 +224,7 @@ impl UiPreferences {
                 .flatten()
                 .map(dshr_plugin_host::TitleSettings::max_title_bytes);
         Ok(Self {
+            disabled_clients,
             appearance,
             conversation_font_size,
             default_permission,
@@ -273,6 +301,21 @@ mod tests {
     use std::fs;
 
     use super::*;
+
+    #[test]
+    fn client_overrides_follow_the_locked_identity() -> io::Result<()> {
+        let home = tempfile::tempdir()?;
+        let profile = home.path().join("official-desktop/profiles/desktop");
+        fs::create_dir_all(&profile)?;
+        let patch = profile.join("cordis.patch.yml");
+        fs::write(&patch, "- id: ui-jobs\n  disabled: true\n- insert:\n    - id: ui-schedule\n      name: other\n")?;
+        let disabled = UiPreferences::load(home.path())?.disabled_clients.names();
+        assert!(disabled.contains(&"@deepseek-ai/dsh-client-ui-jobs"));
+        assert!(disabled.contains(&"@deepseek-ai/dsh-client-ui-schedule"));
+        fs::write(patch, "[]")?;
+        assert!(UiPreferences::load(home.path())?.disabled_clients.names().is_empty());
+        Ok(())
+    }
 
     #[test]
     fn reference_preferences_follow_the_owner_and_each_provider() -> io::Result<()> {

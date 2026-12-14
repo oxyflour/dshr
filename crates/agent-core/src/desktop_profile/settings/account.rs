@@ -10,6 +10,7 @@ const SERVICE: &str = "deepseekAccount";
 /// The panel owns one subscription. Reading a pending change must never hold
 /// the settings writer or prevent cancellation of a sign-in attempt.
 pub struct DesktopAccount {
+    version: &'static str,
     updates: Mutex<DesktopStream>,
     remote: Arc<DesktopRemote>,
 }
@@ -22,7 +23,7 @@ pub struct AccountClient {
 }
 
 impl AccountClient {
-    fn headers(&self) -> io::Result<Value> {
+    fn headers(&self, version: &str) -> io::Result<Value> {
         if self.locale.len() > 32
             || !self
                 .locale
@@ -33,7 +34,7 @@ impl AccountClient {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         Ok(
-            json!({"version":"0.2.2-rc.5","locale":self.locale,"timezoneOffsetSeconds":self.timezone_offset_seconds}),
+            json!({"version":version,"locale":self.locale,"timezoneOffsetSeconds":self.timezone_offset_seconds}),
         )
     }
 }
@@ -150,7 +151,8 @@ impl DesktopSettings {
                     .await?,
                 );
                 let updates = Mutex::new(remote.stream(SERVICE, "watch", vec![])?);
-                Ok::<_, io::Error>(Arc::new(DesktopAccount { updates, remote }))
+                let version = if self.registrations.registry_release() { "0.3.0-rc.1" } else { "0.2.2-rc.5" };
+                Ok::<_, io::Error>(Arc::new(DesktopAccount { updates, remote, version }))
             })
             .await?;
         self.inputs.check()?;
@@ -170,11 +172,11 @@ impl DesktopAccount {
                 let item = stream.next().await?.ok_or(io::ErrorKind::UnexpectedEof)?;
                 return Ok(json!({"ok":true,"value":item}));
             }
-            GetProfile { client } => ("getProfile", vec![client.headers()?]),
-            GetBalance { client } => ("getBalance", vec![client.headers()?]),
-            StartSignIn { client } => ("startSignIn", vec![client.headers()?, json!("desktop")]),
+            GetProfile { client } => ("getProfile", vec![client.headers(self.version)?]),
+            GetBalance { client } => ("getBalance", vec![client.headers(self.version)?]),
+            StartSignIn { client } => ("startSignIn", vec![client.headers(self.version)?, json!("desktop")]),
             CancelSignIn { id } => ("cancelSignIn", vec![json!(id)]),
-            SignOut { client } => ("signOut", vec![client.headers()?]),
+            SignOut { client } => ("signOut", vec![client.headers(self.version)?]),
         };
         self.remote.call(SERVICE, method, args).await
     }

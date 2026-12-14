@@ -41,10 +41,12 @@ export function createApprovalClient(host) {
     const matched = descriptor.select({ pendingInteraction: view.pending });
     if (!matched) throw new Error('Original approval Slot did not select the request');
     const { renderFactorySlot } = createSlotRenderer(jsx, slots, {
-      locale, bindFactory: () => ({ renderSlot: () => view.detail ? jsx('div', { children: view.detail }) : null }),
+      locale, bindFactory: () => ({ useDocumentPortal: () => React.Fragment,
+        renderSlot: () => view.detail ? jsx('div', { children: view.detail }) : null }),
     });
     host.mount(view, React.createElement(Panel, {
       matched,
+      useDocumentPortal: () => React.Fragment,
       t: locale.bind(descriptor.locale),
       resolveReason: locale.resolveText,
       renderFactorySlot,

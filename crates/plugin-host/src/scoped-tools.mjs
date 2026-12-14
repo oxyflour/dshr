@@ -4,8 +4,25 @@ import { isDeepStrictEqual as sameSchema } from 'node:util';
 // Only Rust-compiled adapter sources enter this factory. Each owner has
 // independent mutable handlers and paged results, without a session registry.
 const loadAdapter = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
-function createScopedTools(loadDsh, release, createScope) {
-  const { onSnapshot, installSessionRoute } = sessionRoutes(loadDsh);
+function createScopedTools(loadPackage, release, createScope) {
+  const current = release === '0.3.0-rc.1';
+  const loadDsh = name => loadPackage(current && name === 'dsh-tool-executor-native'
+    ? 'dsh-tool-registry-native' : name);
+  loadDsh.registryRelease = current;
+  const { onSnapshot, installSessionRoute } = sessionRoutes(loadDsh, undefined, current);
+  async function promptScope() {
+    const scope = createScope();
+    if (current) {
+      try {
+        await scope.plugin((await loadDsh('dsh-session-data')).SessionDataService);
+        await scope.plugin((await loadDsh('dsh-session-projection')).default);
+      } catch (error) {
+        await scope.fiber.dispose();
+        throw error;
+      }
+    }
+    return scope;
+  }
   let sequence = 0, team, web;
   let fileTools, skillTools, office, workspaceChanges, shell;
   async function handle(operation, args, callHost) {
@@ -15,7 +32,7 @@ function createScopedTools(loadDsh, release, createScope) {
         const started = args.benchmark ? performance.now() : undefined;
         const { createTeamHandlers } = await loadAdapter(args.adapter);
         const workflow = args.workflow ? (await loadAdapter(args.workflow)).createWorkflowActivation : undefined;
-        const files = args.files ? (await loadAdapter(args.files)).createFileToolHandlers(createScope(), loadDsh) : undefined;
+        const files = args.files ? (await loadAdapter(args.files)).createFileToolHandlers(await promptScope(), loadDsh) : undefined;
         const handlers = createTeamHandlers(createScope(), loadDsh, onSnapshot, installSessionRoute, workflow, files, withFetchAudit);
         try {
           const ready = args.benchmark ? performance.now() : undefined;
@@ -44,7 +61,7 @@ function createScopedTools(loadDsh, release, createScope) {
       case 'web/open': {
         if (web) throw Error('web tools are already active');
         const { createWebHandlers } = await loadAdapter(args.adapter);
-        const handlers = createWebHandlers(createScope(), loadDsh, args.measure, withFetchAudit);
+        const handlers = createWebHandlers(await promptScope(), loadDsh, args.measure, withFetchAudit);
         try {
           const response = await handlers.open(args.settings);
           web = handlers;
@@ -106,7 +123,7 @@ function createScopedTools(loadDsh, release, createScope) {
         const { createShellHandlers } = await loadAdapter(args.adapter);
         const workflow = args.workflow ? (await loadAdapter(args.workflow)).createWorkflowActivation : undefined;
         const handlers = createShellHandlers(createScope, loadDsh, name => name === 'package.json' ?
-          resolve(process.argv[1], 'package.json') : require.resolve(name), workflow);
+          resolve(process.argv[1], 'package.json') : require.resolve(name), workflow, await promptScope());
         try {
           const schema = await handlers.open(args.settings);
           shell = handlers;
@@ -135,7 +152,12 @@ function createScopedTools(loadDsh, release, createScope) {
       case 'fs/activate': {
         if (!fileTools) {
           const { createFileToolHandlers } = await loadAdapter(args.adapter);
-          fileTools = createFileToolHandlers(createScope(), loadDsh);
+          fileTools = createFileToolHandlers(await promptScope(), loadDsh);
+        }
+        if (release === '0.3.0-rc.1') {
+          for (const row of args.settings.mounts) {
+            if (row.id === 'tool-executor-native') row.id = 'tool-registry-native';
+          }
         }
         return fileTools.handle(operation, args.settings, callHost);
       }
@@ -148,7 +170,7 @@ function createScopedTools(loadDsh, release, createScope) {
         const { createSkillHandlers } = await loadAdapter(args.adapter);
         const packagedPreset = args.settings.packagedPreset === true
           ? joinToolPath(dirname(require.resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills') : undefined;
-        const handlers = createSkillHandlers(createScope(), loadDsh, args.measureStartup, packagedPreset);
+        const handlers = createSkillHandlers(await promptScope(), loadDsh, args.measureStartup, packagedPreset);
         try {
           const schema = await handlers.handle(operation, args.settings, callHost);
           skillTools = handlers;
@@ -167,7 +189,7 @@ function createScopedTools(loadDsh, release, createScope) {
       case 'office/open': {
         if (office) throw Error('Office tools are already active');
         const { createOfficeHandlers } = await loadAdapter(args.adapter);
-        const handlers = createOfficeHandlers(createScope(), loadDsh);
+        const handlers = createOfficeHandlers(await promptScope(), loadDsh);
         try {
           await handlers.open(args.settings);
           office = handlers;
@@ -181,7 +203,7 @@ function createScopedTools(loadDsh, release, createScope) {
         if (!office) throw Error('Office tools are inactive');
         return office.execute(args, callHost);
       case 'workspace-dependencies/execute': {
-        const scope = createScope();
+        const scope = await promptScope();
         try {
           const upstream = await loadDsh('dsh-tool-workspace-dependencies');
           if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== release) {
@@ -192,7 +214,9 @@ function createScopedTools(loadDsh, release, createScope) {
             await scope.plugin(pkg.default ?? pkg);
           }
           await scope.plugin(upstream, args.config);
-          const { schemas } = scope.tools.selectExecutor().describe(scope.tools.definitions());
+          const { projectToolSchema } = await loadDsh('dsh-tools');
+          const schemas = current ? scope.tools.getAll().map(tool => projectToolSchema(tool, false))
+            : scope.tools.selectExecutor().describe(scope.tools.definitions()).schemas;
           if (schemas.length !== 1 || !sameSchema(JSON.parse(JSON.stringify(schemas[0])), args.schema)) {
             throw Error('workspace dependency tool schema differs from the locked definition');
           }

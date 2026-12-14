@@ -53,7 +53,7 @@ export function inspectDesktopArchive(path, inspect) {
     }
 
     const readText = (name) => readBytes(name).toString('utf8');
-    return inspect({ entry, list, readBytes, readText, readJson: (path) => JSON.parse(readText(path)) });
+    return inspect({ archiveSize, contentOffset, entry, list, readBytes, readText, readJson: (path) => JSON.parse(readText(path)) });
   } finally {
     closeSync(archive);
   }

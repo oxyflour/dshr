@@ -58,6 +58,7 @@ export function registerInputBar(host, slot, locale) {
       }
     };
     return jsx(slot.component, {
+      useMobile: () => false, useDocumentPortal: () => host.DocumentPortal,
       t, variant: snapshot.blank ? 'hero' : 'composer', occurrence: 'main', sessionId: view.session,
       blocked: snapshot.enabled ? undefined : 'readonly',
       useInput: select => select(input),
@@ -79,6 +80,7 @@ export function registerInputBar(host, slot, locale) {
       useStopShortcut: select => select([]),
       useAccess: () => true,
       renderSlot,
+      renderSlotChain: (_name, _props, options) => options?.fallback ?? options?.children ?? null,
     });
   };
 }

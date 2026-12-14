@@ -32,11 +32,15 @@ export function createReactHost(archivePath, output) {
       },
     },
   };
+  const registry = globalThis.dshrClients03;
   const { design, base, frontend } = inspectDesktopArchive(archivePath, archive => {
     verifyRelease(archive);
     const theme = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/';
     return { design: archive.readText(theme + 'design-platform.css'), base: archive.readText(theme + 'base.css'),
-      frontend: verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js',
+      frontend: registry
+        ? verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
+          '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b')
+        : verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js',
         '65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b') };
   });
 
@@ -536,10 +540,27 @@ export function createReactHost(archivePath, output) {
   }
   const jsx = (tag, props, key) => hosted(runtime.jsx, tag, props, key);
   const jsxs = (tag, props, key) => hosted(runtime.jsxs, tag, props, key);
-  const icons = readControlIcons(frontend);
+  const icons = readControlIcons(frontend, registry && frontend);
   const controls = controlPrimitives({ jsx, token, document, icons });
   const iconTypes = new Set(Object.keys(icons).map(name => controls[name]));
-  const source = (first, last) => frontend.slice(frontend.indexOf(first), frontend.indexOf(last));
+  // Only evaluate the selected release's verified component definitions.
+  const source = (first, last) => {
+    const start = frontend.indexOf(first);
+    const end = frontend.indexOf(last, start);
+    if (start < 0 || end < 0) throw Error('Missing renderer definition: ' + first);
+    return frontend.slice(start, end);
+  };
+  function component(code, bindings) {
+    if (!registry) return runInNewContext(code, bindings);
+    return runInNewContext(code, { ...bindings, react: React, react_jsx_runtime: bindings.m,
+      react_dom: bindings.Tn, clsx: bindings.pe, IconCheckCircleOutlineRegular: bindings.nb,
+      Toast_module_css_default: bindings.Eo, ShortcutKeys_module_css_default: bindings.ga,
+      SettingsForm_module_css_default: bindings.Oo, fields_module_css_default: bindings.Mt,
+      IconInfoOutlineRegular: controls.IconInfoOutlineRegular, Tag: controls.Tag,
+      _deepseek_ai_dsh_client_store: { createSnapshotStore },
+      Tooltip: bindings.Gn, Button: bindings.Pi, Menu: bindings.zp,
+      IconChevronDownOutlineRegular: bindings.xp, IconPlusOutlineRegular: bindings.$p });
+  }
   const toastClasses = { toast: 'toast', text: 'text', icon: 'icon', success: 'success', action: 'action' };
   const toastNode = (create, tag, props, key) => {
     const style = {
@@ -554,23 +575,30 @@ export function createReactHost(archivePath, output) {
     if (!style && props.className !== 'text') return create(tag, props, key);
     return create(tag, { ...props, className: undefined, style, 'data-dshr-inline-flow': props.className === 'text' }, key);
   };
-  const StockToast = runInNewContext(source('const PZ=3e3', 'function UZ(') + ';RZ', {
+  const StockToast = component(registry ? source('const HOLD_MS=', 'function fileSizeText(') + ';Toast'
+    : source('const PZ=3e3', 'function UZ(') + ';RZ', {
     x: React, Eo: toastClasses, nb: controls.IconCheckCircleOutlineRegular, setTimeout, clearTimeout,
     m: { Fragment: React.Fragment, jsx: (tag, props, key) => toastNode(jsx, tag, props, key),
       jsxs: (tag, props, key) => toastNode(jsxs, tag, props, key) },
     Tn: { createPortal: content => React.cloneElement(content, { hostPortal: true }) }, document,
     window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
   });
-  const StockDraggableImage = runInNewContext(source('function FZ(', 'function Mp(') + ';xb', {
+  const StockDraggableImage = component(registry ? source('function useImageDrag(', 'var DropZone_module') + ';DraggableImage'
+    : source('function FZ(', 'function Mp(') + ';xb', {
     x: React, m: { jsx, jsxs }, URL: globalThis.URL, AbortController,
     location: { href: document.baseURI, origin: globalThis.URL ? new URL(document.baseURI).origin : 'null' },
     window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
   });
-  const fileLabels = runInNewContext(source('function bb(', 'function Nd(')
+  const fileLabels = runInNewContext(registry
+    ? source('function basename$1(', 'function classifyFileType(') + source('function fileSizeText(', 'function useImageDrag(')
+      + ';({ fileExtension, fileSizeText })'
+    : source('function bb(', 'function Nd(')
     + source('function UZ(', 'function FZ(') + ';({ fileExtension: Np, fileSizeText: UZ })');
-  const ranking = runInNewContext(source('function uB(', 'function pB(')
+  const ranking = runInNewContext(registry ? source('function relativeTime(', 'function isDarwinDesktop(') + ';({relativeTime})'
+    : source('function uB(', 'function pB(')
     + ';({ relativeTime: uB, rankByName: fB })');
-  const ShortcutKeys = runInNewContext(source('function Sp(', 'const vH=') + ';Sp', {
+  const ShortcutKeys = component(registry ? source('function ShortcutKeys(', 'const opposite=') + ';ShortcutKeys'
+    : source('function Sp(', 'const vH=') + ';Sp', {
     ga: { keys: 'keys', tooltip: 'tooltip', joined: 'joined', separator: 'separator', key: 'key' },
     pe: (...classes) => classes.filter(Boolean).join(' '),
     // DSH-ADAPT[keycap] 既有快捷键提示保持单个键名单行。
@@ -579,10 +607,16 @@ export function createReactHost(archivePath, output) {
       : jsx(tag, { ...props, style: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true } }, key) },
   });
   const modals = [];
-  const fish = runInNewContext(source('const Ca={width:', ';function WH(')
+  const fish = runInNewContext(registry ? source('const FISH_LOGO_VIEWBOX=', 'function FishLogo(')
+    + ';({ FISH_LOGO_VIEWBOX, FISH_LOGO_PATH })' : source('const Ca={width:', ';function WH(')
     + ';({ FISH_LOGO_VIEWBOX: Ca, FISH_LOGO_PATH: fb })');
   const primitives = {
     ...controls,
+    MarkdownDelegateProvider: ({ children }) => children,
+    InspectButton: ({ label, onClick, className }) => jsx(primitives.Button, {
+      'aria-label': label, title: label, onClick, className, icon: jsx(controls.IconSearchOutlineRegular, {}),
+      size: 'sm', variant: 'ghost', children: label, style: { focusOpacity: 1 },
+    }),
     PluginArtworkDefault: controls.IconPluginPinwheelOutlineRegular,
     PluginArtworkSubagent: controls.IconAgentPresetOutlineRegular,
     PluginArtworkLoop: controls.IconRefreshOutlineRegular,
@@ -604,7 +638,8 @@ export function createReactHost(archivePath, output) {
       if (current) emit(current, kind, fields);
     } }),
     ...fileLabels,
-    ...runInNewContext('const ' + source('Fw=new Map(', 'const qT=') + ';({ CODE_HIGHLIGHT_EXTENSIONS: WT, languageForPath: Hu })'),
+    ...runInNewContext(registry ? source('const LANGUAGES=', 'function useCodeHighlighter(')
+      + ';({CODE_HIGHLIGHT_EXTENSIONS, languageForPath})' : 'const ' + source('Fw=new Map(', 'const qT=') + ';({ CODE_HIGHLIGHT_EXTENSIONS: WT, languageForPath: Hu })'),
     FileTypeIcon: ({ size, className }) => jsx(controls.ReferenceIconRegular, { kind: 'file', size, className }),
     useCodeHighlighter: () => () => undefined,
     HoverCard({ anchor, content, openDelayMs = 0, width = 540, positionRight = false, disabled = false,
@@ -652,6 +687,11 @@ export function createReactHost(archivePath, output) {
       children: jsx('span', { style: { width: 16, height: 16, radius: 8,
         backgroundColor: token(checked ? '--dsw-alias-label-primary-foreground' : '--dsw-alias-switch-thumb') } }),
     }),
+    async writeClipboard(text) {
+      if (!current || !text || typeof text !== 'string') return false;
+      emit(current, 'copy', { text });
+      return true;
+    },
     useClipboardCopy(text) {
       const [copied, setCopied] = React.useState(false);
       const timer = React.useRef();
@@ -818,14 +858,19 @@ export function createReactHost(archivePath, output) {
       variant: className === 'save' ? 'primary' : 'outline', 'aria-label': props['aria-label'] ?? props.children }, key);
     return jsx(tag, { ...props, style: formStyles[className] }, key);
   };
-  Object.assign(primitives, runInNewContext(source('function VZ(', 'const qZ=[lC,cC,uC]')
+  Object.assign(primitives, component(registry
+    ? source('function SettingsForm(', 'var fields_module_css_default=') + source('function SettingsValueField(', 'var ShikiError=')
+      + ';({SettingsForm, SettingsValueField, SettingsFormModel, settingsNumberField, settingsTextField})'
+    : source('function VZ(', 'const qZ=[lC,cC,uC]')
     + ';({SettingsForm:VZ,SettingsValueField:HZ,SettingsFormModel:KZ,settingsNumberField:BZ,settingsTextField:WZ})', {
     x: React, m: { jsx: formNode, jsxs: formNode }, kp: createSnapshotStore,
     Oo: formClasses, Mt: formClasses, Yw: controls.IconQuestionOutlineRegular, Ep: controls.Tag,
   }));
 
   // The release frontend owns the zoom control's steps, menu and imperative label.
-  Object.assign(primitives, runInNewContext(source('const ar={minimum:', 'function jp(')
+  Object.assign(primitives, component(registry
+    ? source('const DOCUMENT_ZOOM=', 'var Pill_module_css_default=') + ';({DOCUMENT_ZOOM,ZoomControls})'
+    : source('const ar={minimum:', 'function jp(')
     + ';({DOCUMENT_ZOOM:ar,ZoomControls:zH})', {
     x: React, m: { jsx, jsxs }, pe: () => '', ri: {}, xp: controls.IconChevronDownOutlineRegular,
     Gn: ({ label, children }) => jsx('span', { title: label, children }),
@@ -836,22 +881,38 @@ export function createReactHost(archivePath, output) {
       jsx('path', { d: 'M2 8h12 M8 2v12', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 }) }),
   }));
 
+  function createPortal(children) {
+    const style = children?.props?.style;
+    if (style?.positionAnchor) {
+      return React.cloneElement(children, { hostPortal: true, style: {
+        ...style, position: undefined, fill: false, top: undefined, bottom: undefined,
+        left: undefined, right: undefined, width: style.width ?? style.viewportMinWidth,
+        backgroundColor: style.backgroundColor ?? token('--dsw-alias-bg-layer-2'),
+        borderColor: style.borderColor ?? token('--dsw-alias-border-l1'),
+      } });
+    }
+    return jsx('div', { 'data-dshr-portal': true, style: { position: 'fixed', fill: true }, children });
+  }
+  function DocumentPortal({ children, onKeyDown }) {
+    const portal = createPortal(children);
+    if (!onKeyDown) return portal;
+    // Hosted nodes bind handlers when their ref attaches, before cloned props are visible.
+    const owner = current;
+    return React.cloneElement(portal, { hostRole: 'focus', onKeyDown, ref(instance) {
+      const release = portal.props.ref(instance);
+      if (instance) {
+        const handlers = owner.handlers.get(instance.id);
+        owner.handlers.set(instance.id, { ...handlers, onKeyDown });
+      }
+      return release;
+    } });
+  }
+
   function load(packages, { services = {}, components = {}, globals = {}, windowGlobals = {} } = {}) {
     const imports = {
       react: React,
       'react/jsx-runtime': { ...runtime, jsx, jsxs },
-      'react-dom': { createPortal: children => {
-        const style = children?.props?.style;
-        if (style?.positionAnchor) {
-          return React.cloneElement(children, { hostPortal: true, style: {
-            ...style, position: undefined, fill: false, top: undefined, bottom: undefined,
-            left: undefined, right: undefined, width: style.width ?? style.viewportMinWidth,
-            backgroundColor: style.backgroundColor ?? token('--dsw-alias-bg-layer-2'),
-            borderColor: style.borderColor ?? token('--dsw-alias-border-l1'),
-          } });
-        }
-        return jsx('div', { 'data-dshr-portal': true, style: { position: 'fixed', fill: true }, children });
-      } },
+      'react-dom': { createPortal },
       '@deepseek-ai/cordis': {},
       '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel },
       '@deepseek-ai/dsh-client-store': { createSnapshotStore,
@@ -899,7 +960,16 @@ export function createReactHost(archivePath, output) {
       Object.defineProperties(sandbox, Object.getOwnPropertyDescriptors(globals));
       runInNewContext(verified(archive, path, digest), sandbox, { filename: path });
       if (published?.id !== name) throw new Error('Unexpected Client module: ' + name);
+      // In 0.3 styles are declared in bundle metadata, outside the factory.
+      for (const sheet of Object.values(published.meta?.().stylesheets ?? {})) {
+        addSheet(sheet.text({ asset: id => 'dshr-asset:' + encodeURIComponent(id) }));
+      }
       const requireModule = id => {
+        if (id === '@deepseek-ai/dsh-client-ui-dockkit/client') {
+          return load({ dockkit: '7e4c75fa42ab5bd54cc19c59a06af91bd833741eea6bad2e8c3175a2ff7621f8' }).get('dockkit');
+        }
+        if (id === '@deepseek-ai/dsh-client-ui-slots/client' ||
+            id === '@deepseek-ai/dsh-client-ui-primitives/client') id = id.slice(0, -7);
         if (!Object.hasOwn(imports, id)) throw new Error('Unsupported Client import: ' + id);
         return imports[id];
       };
@@ -911,8 +981,8 @@ export function createReactHost(archivePath, output) {
   function anchoredMenu(props, key) {
     const layout = styleFor(props.className);
     return jsx('div', { ...props, 'data-dshr-portal': true, 'data-dshr-anchored-menu': true,
-      'data-dshr-focus-target': true, style: { ...props.style, width: layout.width, minHeight: 0,
-        scroll: true, padding: layout.padding ?? [0], radius: layout.radius ?? Number.parseFloat(token('--dsw-radius-lg')),
+      'data-dshr-focus-target': true, style: { ...props.style, width: layout.width ?? props.style?.width, minHeight: 0,
+        scroll: true, padding: layout.padding ?? props.style?.padding ?? [0], radius: layout.radius ?? Number.parseFloat(token('--dsw-radius-lg')),
         flexDirection: 'column', backgroundColor: layout.backgroundColor ?? token('--dsw-specific-menu'),
         borderWidth: 0,
       } }, key);
@@ -1089,7 +1159,7 @@ export function createReactHost(archivePath, output) {
     }
   }
 
-  return { get current() { return current; }, document, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, open, mount, dispatch, close,
+  return { get current() { return current; }, document, DocumentPortal, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, open, mount, dispatch, close,
     anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, selectRequestSession, useSessionLifetime,
     cssValue,
     asset: (path, digest) => inspectDesktopArchive(archivePath, archive => verified(archive, path, digest)),

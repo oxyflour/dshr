@@ -40,6 +40,7 @@ export function createMessageQuote(host) {
       'data-dshr-portal': true, style: { positionAnchor: quoteSeat },
       children: host.jsx(entry.component, {
         t, useSession, dismiss: () => dismiss(view, record), clearSelection() {},
+        renderSlot: (_name, _props, options) => options?.fallback ?? null,
         readText: () => record === shown.getSnapshot() ? record.text : null,
         inputActions: { insertQuote: text => {
           if (record !== shown.getSnapshot() || text !== record.text) return false;

@@ -29,19 +29,30 @@ export function createUserTextClient(host, archive, goal) {
   const registries = new Map();
 
   function registry(flags, view) {
-    const cache = flags & skills ? (view.userTextRegistries ??= new Map()) : registries;
+    const cache = flags & (skills | references) ? (view.userTextRegistries ??= new Map()) : registries;
     if (cache.has(flags)) return cache.get(flags);
     const slots = createSlots([textNodes]);
     const { ctx, locale } = registerConversationClient(host, slots, archive);
+    // No live JS projection is retained. The Client falls back to the Rust session list.
+    ctx.sessions.binding = () => undefined;
     ctx.sessions.list = { getSnapshot() {
       const view = host.current;
-      return { byId: view ? { [view.session]: { cwd: view.workspace } } : {} };
+      return { projectionsBySession: {}, byId: view ? { [view.session]: { cwd: view.workspace } } : {} };
     } };
     ctx.sidebarRight = { openResource(address) {
       const view = host.current;
       if (view) host.emit(view, 'resource', { address });
     } };
     ctx.inputTriggers = { registerSource: noop };
+    if (flags & references) {
+      ctx.remote = { workspaceFiles: {
+        async stat(session, path, signal) {
+          const missing = { ok: false, error: { code: 'workspace-file/not-found' } };
+          if (session !== view.session || host.current !== view) return missing;
+          return await host.request(view, 'referenceStat', { path }, { signal }) ?? missing;
+        },
+      } };
+    }
     if (flags & references) packages.get('reference').apply(ctx);
     if (flags & secretMask) packages.get('secret-mask').apply(ctx);
     if (flags & quotes) packages.get('quotes').apply(ctx);
@@ -62,7 +73,13 @@ export function createUserTextClient(host, archive, goal) {
     const { useUserTextRevision } = bindClientHooks(props.hooks);
     const { renderSlot } = createSlotRenderer(jsx, slots, {
       locale, enabled: (_, key) => view.referenceUi || key !== 'session',
-      bind: ({ descriptor }) => ({ ...descriptor.inject?.(view.session), sessionId: view.session, useContextMenu }),
+      bind: ({ descriptor }) => {
+        const injected = descriptor.inject?.(view.session);
+        return { ...injected, sessionId: view.session, useContextMenu, usePathPresence(path) {
+          const source = injected.keyedHooks.pathPresence(path);
+          return React.useSyncExternalStore(fn => source.subscribe(fn), () => source.getSnapshot());
+        } };
+      },
     });
     const createUserTextEvaluator = () => {
       const evaluate = props.createUserTextEvaluator();

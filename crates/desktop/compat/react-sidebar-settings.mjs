@@ -1,12 +1,15 @@
+import { surfaceGroup } from './react-config-contributions.mjs';
 import * as React from 'react';
-import { createClientContext, createClientGroup, Service } from './react-client-context.mjs';
+import { createClientContext, Service } from './react-client-context.mjs';
 import { bindClientHooks } from './react-state.mjs';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 
 export const sidebarSettingsSeat = 'sidebar.settings';
 const noop = () => {};
+const useDocumentPortal = () => React.Fragment;
 const empty = [];
-const contributions = {
+const current = globalThis.dshrClients03 === true;
+const baselineContributions = {
   'settings-account': 'ba2a2d682590f51053bbc8c26a169f1e1805cf4d5b824201b83e2df489467920',
   'settings-models': '990317f75a4b8ce3d6b78d137b4f62718c63b9e539a48085355741b02ca60e63',
   'settings-session-log': 'b51aa371df474b44420ee186c3221a01d05e1010b5e1c801cf30ce9971960270',
@@ -20,7 +23,7 @@ export function installConfigForms(host, context) {
   }, { services: { '@deepseek-ai/cordis': { Service } }, globals: { structuredClone } }).get('settings'));
 }
 
-export function registerSidebarSettings(host, locale) {
+export function registerSidebarSettings(host, locale, shortcutReference) {
   const { jsx } = host;
   const slots = createSlots([sidebarSettingsSeat]);
   const settings = React.createContext(null);
@@ -43,13 +46,45 @@ export function registerSidebarSettings(host, locale) {
       ] });
   }
 
+  const row = { flexDirection: 'row', alignItems: 'center', gap: 10, fullWidth: true };
+  const card = { get backgroundColor() { return host.token('--dsw-alias-bg-layer-1'); }, radius: 10, padding: [14, 16], fullWidth: true };
+  const secondary = { get color() { return host.token('--dsw-alias-label-secondary'); }, fontSize: 13 };
+  const styles = {
+    AnXs9G_navTitle: { fontSize: 18, fontWeight: 600, padding: [6, 10, 16, 10] },
+    AnXs9G_navList: { gap: 4, fullWidth: true },
+    AnXs9G_navCell: { ...row, radius: 8, padding: [9, 10] },
+    'AnXs9G_navCell AnXs9G_active': { ...row, radius: 8, padding: [9, 10], get backgroundColor() { return host.token('--dsw-alias-bg-skeleton'); } },
+    RmVo8q_section: { gap: 18, fullWidth: true },
+    RmVo8q_group: { gap: 6, fullWidth: true },
+    RmVo8q_groupTitle: { fontSize: 13, fontWeight: 600, padding: [12, 0, 5, 0] },
+    RmVo8q_card: card,
+    RmVo8q_title: { fontSize: 20, fontWeight: 600 },
+    jxYm2G_description: secondary, uYSObG_description: secondary,
+    jrmgQW_section: { gap: 16, fullWidth: true },
+    jrmgQW_title: { fontSize: 20, fontWeight: 600 },
+    jrmgQW_intro: secondary,
+    jrmgQW_rowCard: card,
+    jrmgQW_rowHead: row,
+    jrmgQW_rowIdentity: { flexGrow: true },
+  };
+  function nativeItem(tag, props, key) {
+    if (current && ['jxYm2G_row', 'uYSObG_row'].includes(props.className)) {
+      const [copy, ...controls] = React.Children.toArray(props.children);
+      return jsx(tag, { ...props, style: row, children: [
+        React.cloneElement(copy, { style: { ...copy.props.style, flexDirection: 'column', flexGrow: true, minWidth: 0 } }),
+        ...controls,
+      ] }, key);
+    }
+    const style = current && styles[props.className?.trim()];
+    return jsx(tag, style ? { ...props, style } : props, key);
+  }
   function renderContribution(tag, props, key) {
     if (tag === 'ul') {
       const rows = React.Children.toArray(props.children);
       if (rows.length > pageSize) return jsx(PagedList, { rows, list: props },
         JSON.stringify([key, rows.length, rows[0].key, rows.at(-1).key]));
     }
-    return jsx(tag, props, key);
+    return nativeItem(tag, props, key);
   }
 
   // The account Client owns its snapshot, commands and conditional account section.
@@ -92,7 +127,7 @@ export function registerSidebarSettings(host, locale) {
     return jsx('button', { ...original, disabled: !enabled, 'aria-expanded': open,
       title: open ? undefined : original['aria-label'],
       style: { ...original.style, fullWidth: true, flexGrow: false, height: 44, padding: [6],
-        justifyContent: 'flex-start', alignItems: 'center',
+        flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center',
         hoverColor: host.token('--dsw-alias-interactive-bg-hover') },
       children: jsx('span', { 'aria-hidden': true, style: {
         width: 24, height: 24, radius: 12, flexNone: true,
@@ -126,11 +161,13 @@ export function registerSidebarSettings(host, locale) {
     if (props.className === 'AnXs9G_options') return jsx(tag, { ...props, style: {
       flexGrow: true, minHeight: 0, scroll: true, fullWidth: true } }, key);
     if (props.className === 'AnXs9G_close') return jsx(tag, { ...props, 'aria-label': t('close') }, key);
-    return jsx(tag, props, key);
+    if (current && props.className === 'AnXs9G_hiddenLabel') return null;
+    return nativeItem(tag, props, key);
   }
 
   const client = host.load({
-    'settings-general': 'fedff90d17d58c0b9deff2f24cbf891e2f133e3da7fbc134fc067fd602dd299a',
+    'settings-general': current ? '3fcd74dedc83bd1fc866bf1ec92d5ab2dd31a399fda20655c66fcd44a4fda411'
+      : 'fedff90d17d58c0b9deff2f24cbf891e2f133e3da7fbc134fc067fd602dd299a',
   }, {
     components: { ConnectionIndicator: () => null, useModalLayer: noop },
     services: {
@@ -188,6 +225,7 @@ export function registerSidebarSettings(host, locale) {
                 discoverModels: (ns, request) => models('discoverModels', { ns, request }),
               },
               session: { modelCatalog: () => models('modelCatalog') },
+              models: { catalog: () => models('modelCatalog'), initializeDefaultModel: () => request('initializeDefaultModel') },
               credentials: {
                 describe: refs => models('describe', { refs }),
                 set: (ref, value) => changeKey('set', ref, value),
@@ -217,7 +255,27 @@ export function registerSidebarSettings(host, locale) {
             if (enabled.includes('@deepseek-ai/dsh-host-plugin-inventory')) {
               endpoints.pluginInventory = { list: () => request('pluginInventory') };
             }
+            if (enabled.includes('@deepseek-ai/dsh-client-ui-agent-preset') &&
+                result.value.namespaces.some(row => row.ns === 'agent-preset-registry')) {
+              endpoints.agentPresets = {
+                list: () => request('agentPresets'),
+                read: id => request('readPreset', { id }),
+              };
+              endpoints.settings = { ...remote.settings, update(ns, changes, revision) {
+                if (ns !== 'agent-preset-registry' || typeof changes?.selectedDefault !== 'string') {
+                  throw new Error('无效的默认预设');
+                }
+                const expected = revision ?? context.configForms.get(ns).getSnapshot().revision;
+                return remote.settings.mutate(ns, [{ op: 'set', path: ['selectedDefault'],
+                  value: changes.selectedDefault }], expected);
+              } };
+            }
             await mount(enabled, { slots, locale: context.locale, configForms: context.configForms,
+              // This separate settings window owns no composer binding. Core
+              // refreshes the input catalog without rewriting a running turn.
+              sessions: { list: createSnapshotStore({ byId: {} }) },
+              sharedSlots: { shortcuts: shortcutReference?.settings },
+              uiResponsive: { useMediaQuery: () => false },
               settingsSchema: context.settingsSchema, remote: endpoints,
               theme: { getTheme: () => theme }, access: endpoints.account ? ['account/watch'] : [] });
           }
@@ -230,9 +288,7 @@ export function registerSidebarSettings(host, locale) {
         },
       } };
       const theme = { active: { colorScheme: view.state.getSnapshot().dark ? 'dark' : 'light' } };
-      const slots = createSlots([sidebarSettingsSeat, 'settings.section', 'settings.header', 'settings.launcher',
-        'settings.close', 'settings.general.item', 'settings.plugins.tab',
-        'settings.models.provider-card', 'settings.models.footer']);
+      const slots = createSlots(name => name === sidebarSettingsSeat || name.startsWith('settings.'));
       const context = createClientContext({ slots, connection, remote, shortcuts: { catalog, register: () => noop },
         locale: { ...locale, ...createSnapshotStore({ active: 'zh', revision: 0 }) },
         remoteAccess: { whenAccess: (action, run) => action === 'settings/describe' ? run() : noop },
@@ -257,7 +313,24 @@ export function registerSidebarSettings(host, locale) {
           },
         };
       };
-      const mount = createClientGroup(context, contributions, packages => host.load(packages, {
+      if (current) {
+        // GPUI doesn't apply GeneralSection's :has(...:empty) CSS rule.
+        const list = context.slots.entriesOfSlot;
+        context.slots.entriesOfSlot = name => name !== 'settings.general.group' ? list(name)
+          : list(name).filter(({ options: { id } }) => id === 'general' || list('settings.general.group.' + id + '.item').length);
+      }
+      const mount = surfaceGroup(host, context, false, baselineContributions, packages => host.load(packages, {
+        // GPUI lays out the keyed rows directly, without DOM transition measurements.
+        components: {
+          SegmentedTabs: ({ label, items, value, onChange }) => jsx('div', {
+            'aria-label': label, style: { flexDirection: 'row', gap: 8 },
+            children: items.map(item => jsx('button', { 'aria-pressed': item.value === value,
+              onClick: () => onChange(item.value), children: item.label }, item.value)),
+          }),
+          AnimatedRows: ({ className, children, resetKey }) => jsx('div', { className, children }, resetKey),
+          useRowDragPreview: () => ({ start: noop, clear: () => true }),
+          IconDragDotsFillRegular: () => jsx('span', { 'aria-hidden': true, children: '⠿' }),
+        },
         globals: { structuredClone, ...(packages['settings-account'] && { dshDesktop: {} }) },
         windowGlobals: { location: { origin: host.document.baseURI } },
         services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderContribution, jsxs: renderContribution } },
@@ -279,25 +352,32 @@ export function registerSidebarSettings(host, locale) {
           return { ...injected, ...bindClientHooks(hooks), renderSlot, t: injected.t ?? locale.bind(descriptor.locale),
             ...(store && { useStore: store.useStore, actions: store.actions }) };
         }, [row]);
-        return jsx(component, { ...props, ...bindings });
+        return jsx(component, { useDocumentPortal, ...props, ...bindings });
       }
       function Slot({ name, props, options }) {
         React.useSyncExternalStore(listener => slots.subscribe(name, listener), () => slots.getVersion(name));
-        if (name === 'settings.general.item' || name === 'settings.models.footer') {
+        const key = options?.entryKey ?? options?.only;
+        const list = current && slots.entries.some(row => row.descriptor.children?.[name]?.kind === 'list');
+        if (key == null && (list || name === 'settings.general.item' || name === 'settings.models.footer' ||
+            name.startsWith('settings.general.group.') && name.endsWith('.item'))) {
           const rows = slots.entriesOfSlot(name).sort((a, b) => a.descriptor.order - b.descriptor.order);
           const launcher = name === 'settings.general.item' && slots.get('settings.launcher');
           if (launcher) rows.unshift({ descriptor: { ...launcher.descriptor, id: 'account-actions' }, component: AccountActions });
           return rows.map(row => jsx(SlotEntry, { row, props }, row.descriptor.id));
         }
-        const row = slots.get(name, options?.entryKey ?? options?.only);
+        const row = slots.get(name, key);
         return row ? jsx(SlotEntry, { row, props }, row.descriptor.id) : options?.fallback ?? null;
       }
       function renderSlot(name, props, options) {
         return name === 'settings.launcher' ? null : jsx(Slot, { name, props, options }, name);
       }
+      function renderFactorySlot(name, props) {
+        const factory = slots.factory(name);
+        return factory ? jsx(factory.component, { ...props, renderSlot }, name) : null;
+      }
       return { entry, mirror: context.configForms.describe(),
         dispose() { lifetime.abort(); context.dispose(); },
-        props: { ...actions, ...bindClientHooks(hooks), wide: true, t, renderSlot, useStore: store.useStore,
+        props: { ...actions, ...bindClientHooks(hooks), wide: true, t, renderSlot, renderFactorySlot, useDocumentPortal, useStore: store.useStore,
           actions: { ...store.actions, close } } };
     }, [view, generation]);
     React.useEffect(() => instance.dispose, [instance]);
@@ -316,7 +396,7 @@ export function registerSidebarSettings(host, locale) {
       if (current?.enabled && !current.open) host.emit(view, 'action', { operation: 'openDesktopSettings' });
     };
     const launcher = jsx(settings.Provider, { value: state, children: jsx(entry.component, {
-      wide: true, t, renderSlot,
+      wide: true, t, renderSlot, useDocumentPortal,
       useStore: select => select({ open: false }),
       actions: { open, openSection: open, close: noop },
       useSessions: select => select(snapshot.sessions),

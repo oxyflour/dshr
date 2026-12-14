@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { anchoredMenu, nodes, startHostedWorker, workspaceSnapshot } from './react-test-worker.mjs';
+import { anchoredMenu, nodes, registryRelease, startHostedWorker, workspaceSnapshot } from './react-test-worker.mjs';
 
 test('stock shortcut reference opens, searches live bindings and restores its empty search', { timeout: 15000 }, async t => {
   const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
@@ -36,6 +36,45 @@ test('stock shortcut reference opens, searches live bindings and restores its em
   assert(text(frame).includes('搜索会话'));
   event(dialog(frame), 'key', { key: 'Escape' });
   await next(message => message.kind === 'frame' && !dialog(message));
+  await close();
+});
+
+test('registry forms mount by identity, save through Core and disappear on disable', { timeout: 15000 }, async t => {
+  if (!registryRelease()) return t.skip('0.3 registry only');
+  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
+  const panel = frame => find(frame, node => node.seat === 'workspace.settings');
+  const field = frame => nodes(panel(frame)).find(n => n.label === '对话字号 +');
+  const section = { ns: 'ui-theme', revision: 9, value: { fontSize: 14 }, base: {}, user: {}, secrets: [],
+    schema: { uid: 2, refs: { 1: { type: 'number', meta: { min: 10, max: 22 } },
+      2: { type: 'object', meta: {}, dict: { fontSize: 1 } } } } };
+  const chat = { ...section, ns: 'ui-chat', value: { transcriptView: 'standard' },
+    schema: { uid: 4, refs: { 1: { type: 'const', value: 'standard', meta: {} },
+      2: { type: 'const', value: 'compact', meta: {} }, 3: { type: 'union', list: [1, 2], meta: {} },
+      4: { type: 'object', meta: {}, dict: { transcriptView: 3 } } } } };
+  const display = { ...section, ns: 'action-cards', value: { enabled: true },
+    schema: { uid: 2, refs: { 1: { type: 'boolean', meta: {} },
+      2: { type: 'object', meta: {}, dict: { enabled: 1 } } } } };
+  const describe = async (enabled, generation) => reply(await next(frame => frame.method === 'describe' && frame.generation === generation),
+    { ok: true, value: { writable: true, namespaces: [section, chat, display] }, enabled });
+  send({ kind: 'show', snapshot: show(80) });
+  await describe(['theme', 'chat', 'action-cards', 'shortcuts'].map(n => '@deepseek-ai/dsh-client-ui-' + n), 80);
+  const shown = await next(field);
+  const labels = nodes(panel(shown)).map(node => node.text).filter(Boolean);
+  for (const text of ['对话字号', '对话显示', '操作卡片']) {
+    assert.equal(labels.filter(label => label === text).length, 1, JSON.stringify(labels));
+  }
+  assert(labels.some(text => text.includes('快捷键')), JSON.stringify(labels));
+  event(field(shown), 'click');
+  const write = await next(frame => frame.method === 'mutate');
+  assert.deepEqual(write.input, { ns: 'ui-theme', expectedRevision: 9,
+    ops: [{ op: 'set', path: ['fontSize'], value: 15 }] });
+  reply(write, { ok: true, value: { ...section, value: { fontSize: 15 }, revision: 10 } });
+  send({ kind: 'update', snapshot: show(null) });
+  send({ kind: 'update', snapshot: show(81) });
+  await describe(['@deepseek-ai/dsh-client-ui-theme-replacement'], 81);
+  const disabled = await next(frame => nodes(panel(frame)).some(node => node.text === '通用设置'));
+  assert(!field(disabled));
   await close();
 });
 
@@ -1424,7 +1463,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   const name = '@deepseek-ai/dsh-experimental-auto-review';
   const result = enabled => ({ ok: true, value: { capabilities: { managementAvailable: true }, plugins: [],
     bundles: [{ name, enabled, official: true, availability: 'installation', optional: true,
-      version: '0.2.2-rc.5', rows: [], meta: { title: { zh: '测试包' } } }] } });
+      version: registryRelease() ? '0.3.0-rc.1' : '0.2.2-rc.5', rows: [], meta: { title: { zh: '测试包' } } }] } });
   send({ kind: 'show', snapshot: snapshot(41) });
   const first = await next(inventory);
   assert.equal(first.generation, 41);
@@ -1432,6 +1471,15 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   reply(first, result(false));
   const button = (frame, label) => nodes(panel(frame)).find(node => node.label === label);
   const details = frame => frame.operation === 'panelRequest' && frame.method === 'readBundleDetail';
+  const openExperimental = async () => {
+    if (!registryRelease()) return;
+    const more = frame => nodes(panel(frame)).find(node => node.tag === 'button'
+      && nodes(node).some(child => child.text === '更多'));
+    const home = await next(frame => more(frame) || inventory(frame));
+    assert(more(home), 'stale edits must not refresh the new inventory');
+    event(more(home), 'click');
+  };
+  await openExperimental();
   const listed = await next(toggle);
   event(button(listed, '查看 测试包'), 'click');
   const read = await next(details);
@@ -1442,7 +1490,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   event(button(retry, '重试'), 'click');
   reply(await next(details), { ok: true, value: { status: 'found', path: 'docs/DETAIL.zh.md', markdown: '# 文档' } });
   const loaded = await next(frame => nodes(panel(frame)).some(node => node.markdown === '# 文档'));
-  event(button(loaded, '返回插件'), 'click');
+  event(button(loaded, registryRelease() ? '返回 实验性插件' : '返回插件'), 'click');
   event(toggle(await next(frame => button(frame, '查看 测试包'))), 'click');
   const edit = await next(frame => frame.operation === 'panelRequest');
   assert.equal(edit.generation, 41);
@@ -1455,6 +1503,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   assert.equal(reopened.generation, 42);
   reply(edit, { ok: true, value: { application: 'restart-required', changed: true } });
   reply(reopened, result(false));
+  await openExperimental();
   const frame = await next(frame => toggle(frame) || inventory(frame));
   assert.equal(toggle(frame)?.selected, false);
   await close();
@@ -1592,6 +1641,51 @@ test('locked account Client follows the settings lifetime', { timeout: 15000 }, 
   await close();
 });
 
+test('Agent presets settings opens the original section and saves the PTC default', { timeout: 15000 }, async t => {
+  if (!registryRelease()) return t.skip('0.3 registry only');
+  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const panel = frame => find(frame, node => node.seat === 'workspace.settings');
+  const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
+    (row.label === label || nodes(row).some(n => n.text === label)));
+  const section = (ns, key, value) => ({ ns, revision: 7, value: { [key]: value }, user: {}, base: {}, secrets: [],
+    schema: { uid: 2, refs: { 1: { type: typeof value, meta: {} },
+      2: { type: 'object', meta: {}, dict: { [key]: 1 } } } } });
+  const describe = (coding, id) => ({ ok: true, enabled: ['@deepseek-ai/dsh-client-ui-agent-preset'],
+    value: { writable: true, namespaces: [section('ui-settings', 'enabled', coding),
+      section('agent-preset-registry', 'selectedDefault', id)] } });
+  const roster = selected => ({ ok: true, value: { presets: ['standard', 'ptc', 'minimal', 'chat', 'cordis']
+    .map(id => ({ id, isDefault: id === selected })) } });
+  const show = generation => workspaceSnapshot({ sidebarSettings: { enabled: true, open: true }, settingsGeneration: generation });
+  send({ kind: 'show', snapshot: show(87) });
+  reply(await next(f => f.method === 'describe'), describe(true, 'standard'));
+  const tab = f => button(f, 'Agent 预设');
+  event(tab(await next(tab)), 'click');
+  reply(await next(f => f.method === 'agentPresets'), roster('standard'));
+  const ptc = f => button(f, '设为新任务默认: PTC 模式');
+  const shown = await next(ptc);
+  for (const label of ['标准模式', 'PTC 模式', '极简模式', '聊天模式', '创造模式']) {
+    assert(nodes(panel(shown)).some(n => n.text === label), label);
+  }
+  event(button(shown, '查看配置: PTC 模式'), 'click');
+  const read = await next(f => f.method === 'readPreset');
+  assert.deepEqual(read.input, { id: 'ptc' });
+  reply(read, { ok: true, value: { name: 'PTC', content: 'preset-ptc' } });
+  const dialog = f => find(f, n => n.domRole === 'dialog' && n.label === '查看配置 · PTC 模式' && nodes(n).some(child => child.text === 'preset-ptc'));
+  const preview = await next(dialog);
+  event(nodes(dialog(preview)).find(n => n.tag === 'button' && n.label === '关闭'), 'click');
+  event(ptc(await next(f => !dialog(f) && ptc(f))), 'click');
+  const write = await next(f => f.method === 'mutate');
+  assert.deepEqual(write.input, { ns: 'agent-preset-registry', expectedRevision: 7,
+    ops: [{ op: 'set', path: ['selectedDefault'], value: 'ptc' }] });
+  reply(write, { ok: true, value: { ...section('agent-preset-registry', 'selectedDefault', 'ptc'), revision: 8 } });
+  await next(f => {
+    if (f.method === 'agentPresets') reply(f, roster('ptc'));
+    if (f.method === 'describe') reply(f, describe(true, 'ptc'));
+    return button(f, '设为新任务默认: 标准模式');
+  });
+  await close();
+});
+
 test('locked settings contributions follow the profile and release the inventory tab', { timeout: 15000 }, async t => {
   const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
   const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
@@ -1607,7 +1701,13 @@ test('locked settings contributions follow the profile and release the inventory
   const label = '在使用官方模型 API 时上传 Session Log';
   send({ kind: 'show', snapshot: show(31) });
   reply(await action('describe'), { ok: true, value, enabled });
-  const rendered = await next(frame => button(frame, '内置插件') && button(frame, label));
+  const rendered = await next(frame => button(frame, label));
+  assert.equal(Boolean(button(rendered, '内置插件')), !registryRelease());
+  if (registryRelease()) {
+    for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.3.0-rc.1']) {
+      assert(nodes(panel(rendered)).some(node => node.text === text), text);
+    }
+  }
   const description = nodes(panel(rendered)).find(n => n.tag === 'div'
     && n.children.length === 2 && n.children[0].children.some(text => text.text === label));
   assert.equal(description.style.flexDirection, 'column');
@@ -1625,23 +1725,30 @@ test('locked settings contributions follow the profile and release the inventory
   const models = await next(frame => button(frame, '编辑 DeepSeek (deepseek-official)'));
   event(button(models, '编辑 DeepSeek (deepseek-official)'), 'click');
   const editor = await next(frame => nodes(panel(frame)).some(n => n.input?.masked));
-  event(button(editor, '内置插件'), 'click');
-  const inventory = await action('pluginInventory');
-  assert.equal(inventory.generation, 31);
-  reply(inventory, { ok: true, value: { entries: Array.from({ length: 60 }, (_, i) => ({
-    entryId: 'include:test' + i, moduleName: '@test/listed' + i, enabled: true, fiberPhase: null,
-  })) } });
-  const loaded = await next(frame => button(frame, '全局插件'));
-  event(button(loaded, '全局插件'), 'click');
-  const contains = (frame, i) => nodes(panel(frame)).some(n => n.label?.startsWith('listed' + i + ','));
-  const page = await next(frame => contains(frame, 0));
-  assert(!contains(page, 59));
-  event(button(page, '下一页'), 'click');
-  const second = await next(frame => contains(frame, 24));
-  assert(!contains(second, 0));
-  event(nodes(panel(second)).find(n => n.input), 'change', { value: 'listed59' });
-  const result = await next(frame => contains(frame, 59));
-  assert(!button(result, '下一页'));
+  if (registryRelease()) {
+    event(button(editor, '通用设置'), 'click');
+    const general = await next(frame => button(frame, label) || frame.method === 'pluginInventory');
+    assert(button(general, label) && !button(general, '内置插件'));
+    assert(!nodes(panel(general)).some(node => node.input?.masked));
+  } else {
+    event(button(editor, '内置插件'), 'click');
+    const inventory = await action('pluginInventory');
+    assert.equal(inventory.generation, 31);
+    reply(inventory, { ok: true, value: { entries: Array.from({ length: 60 }, (_, i) => ({
+      entryId: 'include:test' + i, moduleName: '@test/listed' + i, enabled: true, fiberPhase: null,
+    })) } });
+    const loaded = await next(frame => button(frame, '全局插件'));
+    event(button(loaded, '全局插件'), 'click');
+    const contains = (frame, i) => nodes(panel(frame)).some(n => n.label?.startsWith('listed' + i + ','));
+    const page = await next(frame => contains(frame, 0));
+    assert(!contains(page, 59));
+    event(button(page, '下一页'), 'click');
+    const second = await next(frame => contains(frame, 24));
+    assert(!contains(second, 0));
+    event(nodes(panel(second)).find(n => n.input), 'change', { value: 'listed59' });
+    const result = await next(frame => contains(frame, 59));
+    assert(!button(result, '下一页'));
+  }
   send({ kind: 'update', snapshot: show(null) });
   await next(frame => frame.tree && !panel(frame));
   send({ kind: 'update', snapshot: show(32) });
@@ -1650,6 +1757,30 @@ test('locked settings contributions follow the profile and release the inventory
   assert(!button(reopened, '内置插件'));
   assert(!button(reopened, '模型'));
   assert(!button(reopened, label));
+  await close();
+});
+
+test('registry card projects granted subagent limits without a model service', { timeout: 12000 }, async t => {
+  if (!registryRelease()) return t.skip('0.3 registry only');
+  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const panel = frame => find(frame, node => node.seat === 'workspace.main');
+  const section = { ns: 'subagent', revision: 3, value: { maxDepth: 2 }, user: {}, base: {}, secrets: [],
+    schema: { uid: 2, refs: { 1: { type: 'number', meta: { min: 1, max: 5 } },
+      2: { type: 'object', meta: {}, dict: { maxDepth: 1 } } } } };
+  send({ kind: 'show', snapshot: workspaceSnapshot({ manager: 66 }) });
+  reply(await next(frame => frame.method === 'inventory'), {
+    ok: true, value: { capabilities: { managementAvailable: true }, plugins: [], bundles: [] },
+    forms: { ok: true, enabled: ['@deepseek-ai/dsh-client-ui-settings-subagent'],
+      value: { writable: true, namespaces: [section] } } });
+  const card = f => nodes(panel(f)).find(n => n.label?.includes('子代理'));
+  event(card(await next(card)), 'click');
+  const add = f => nodes(panel(f)).find(n => n.label === '最大嵌套深度 +');
+  event(add(await next(add)), 'click');
+  const change = await next(frame => frame.method === 'mutate');
+  assert.equal(change.service, 'pluginManager');
+  assert.deepEqual(change.input, { ns: 'subagent', expectedRevision: 3,
+    ops: [{ op: 'set', path: ['maxDepth'], value: 3 }] });
+  reply(change, { ok: true, value: { ...section, revision: 4, value: { maxDepth: 3 } } });
   await close();
 });
 

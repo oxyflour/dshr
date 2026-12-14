@@ -359,7 +359,11 @@ async fn installed_settings_projection_without_host() -> io::Result<()> {
     assert!(!patch.exists() && !profile.join("package.json").exists());
     let section = |settings: &DesktopSettings, ns: &str| settings.namespaces().iter()
         .find(|row| row["ns"] == ns).unwrap_or_else(|| panic!("missing {ns}")).clone();
-    assert_eq!(first.namespaces().len(), 21);
+    if first.enabled().contains(&"@deepseek-ai/dsh-client-ui-sidebar-documentpreview") {
+        assert!(section(&first, "ui-sidebar-documentpreview")["value"]["newFilePreview"].is_boolean());
+        assert!(section(&first, "action-cards")["value"]["enabled"].is_boolean());
+    }
+    assert!(first.namespaces().iter().all(|row| row["schema"]["refs"].is_object()));
     let theme = section(&first, "ui-theme");
     let rev = theme["revision"].as_u64().unwrap();
     assert_eq!(theme["value"]["fontSize"], 14);
@@ -410,7 +414,15 @@ async fn installed_manager_cards_without_host() -> io::Result<()> {
     let first = read().await?;
     let forms = &first["forms"];
     let sections = forms["value"]["namespaces"].as_array().expect("card schemas");
-    assert!(sections.iter().all(|row| matches!(row["ns"].as_str(), Some("agent-loop" | "pwsh-sandbox" | "bash-sandbox"))));
+    let current = dshr_plugin_host::DesktopRegistrations::open(
+        dshr_agent_core::plugin_runtime(), &crate::compatibility_host::desktop_installation()?, home,
+    ).await?.registry_release();
+    if current {
+        for ns in ["subagent", "web", "web-search-deepseek"] {
+            assert!(sections.iter().any(|row| row["ns"] == ns), "{ns}");
+        }
+    }
+    assert!(!sections.iter().any(|row| row["ns"] == "ui-theme"));
     assert!(sections.iter().any(|row| row["ns"] == "pwsh-sandbox" || row["ns"] == "bash-sandbox"));
     let agent = sections.iter().find(|row| row["ns"] == "agent-loop").unwrap();
     let edit = |ns: &str| call("mutate", json!({"ns":ns,"expectedRevision":agent["revision"],
@@ -447,6 +459,41 @@ async fn installed_manager_cards_without_host() -> io::Result<()> {
 }
 
 #[tokio::test]
+#[ignore = "uses the 0.3 Desktop preset roster and settings schema"]
+async fn installed_settings_agent_presets_without_host() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let panel = Settings::default();
+    let call = |method: &str, input| panel.request(home, method.to_string(), input);
+    assert!(call("agentPresets", json!({})).await.is_err());
+    let initial = call("describe", json!({})).await?;
+    let section = initial["value"]["namespaces"].as_array().unwrap().iter()
+        .find(|row| row["ns"] == "agent-preset-registry").unwrap();
+    let rows = call("agentPresets", json!({})).await?;
+    assert!(rows["value"]["presets"].as_array().unwrap().iter()
+        .any(|row| row["id"] == "standard" && row["isDefault"] == true && row.get("name").is_none()));
+    assert!(call("readPreset", json!({"id":"../ptc"})).await.is_err());
+    assert!(call("readPreset", json!({"id":"ptc"})).await?["value"]["content"]
+        .as_str().unwrap().contains("preset-ptc"));
+    let change = |id: &str| call("mutate", json!({"ns":"agent-preset-registry",
+        "ops":[{"op":"set","path":["selectedDefault"],"value":id}],"expectedRevision":section["revision"]}));
+    assert!(change("missing").await.is_err());
+    let saved = change("ptc").await?;
+    assert_eq!(saved["ok"], true, "{saved}");
+    assert_eq!(crate::delegation_preferences::menu(home)?.default_preset.as_deref(), Some("ptc"));
+    let reopened = Settings::default();
+    reopened.request(home, "describe".into(), json!({})).await?;
+    let after = reopened.request(home, "agentPresets".into(), json!({})).await?;
+    assert!(after["value"]["presets"].as_array().unwrap().iter()
+        .any(|row| row["id"] == "ptc" && row["isDefault"] == true));
+    fs::write(home.join("official-desktop/profiles/desktop/cordis.patch.yml"),
+        "- id: ui-agent-preset\n  disabled: true\n")?;
+    call("describe", json!({})).await?;
+    assert!(call("agentPresets", json!({})).await.is_err());
+    Ok(())
+}
+
+#[tokio::test]
 #[ignore = "uses the locked Desktop settings Clients and inventory gateway"]
 async fn installed_settings_contributions_without_host() -> io::Result<()> {
     let root = tempfile::tempdir()?;
@@ -456,8 +503,22 @@ async fn installed_settings_contributions_without_host() -> io::Result<()> {
     let request = |method: &str| panel.request(home, method.to_string(), json!({}));
     assert!(request("pluginInventory").await.is_err());
     let first = request("describe").await?;
-    assert_eq!(first["enabled"].as_array().unwrap().len(), 6);
-    let data = request("pluginInventory").await?;
+    let lease = dshr_plugin_host::DesktopRegistrations::open(
+        dshr_agent_core::plugin_runtime(), &crate::compatibility_host::desktop_installation()?, home,
+    ).await?;
+    let current = lease.registry_release();
+    let initial = first["enabled"].as_array().unwrap();
+    if current {
+        for name in ["ui-theme", "locale", "ui-chat", "ui-conversation", "ui-settings-session-log"] {
+            assert!(initial.contains(&json!(format!("@deepseek-ai/dsh-client-{name}"))), "{name}");
+        }
+    } else { assert_eq!(initial.len(), 6); }
+    let data = if current {
+        assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        json!({"value":lease.plugin_inventory().await?})
+    } else {
+        request("pluginInventory").await?
+    };
     let presets = data["value"]["agentPresets"].as_array().unwrap();
     assert_eq!(presets.iter().filter(|preset| preset["isDefault"] == true).count(), 1);
     let standard = presets.iter().find(|preset| preset["id"] == "standard").unwrap();
@@ -472,7 +533,9 @@ async fn installed_settings_contributions_without_host() -> io::Result<()> {
     fs::write(profile.join("cordis.patch.yml"), "- id: plugin-inventory\n  disabled: true\n- id: ui-settings-session-log\n  disabled: true\n")?;
     assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::WouldBlock);
     let next = request("describe").await?;
-    assert_eq!(next["enabled"].as_array().unwrap().len(), 4);
+    let remaining = next["enabled"].as_array().unwrap();
+    assert_eq!(remaining.len() + 2, initial.len());
+    assert!(!remaining.contains(&json!("@deepseek-ai/dsh-client-ui-settings-session-log")));
     assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
     Ok(())
 }

@@ -63,7 +63,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
   const ctx = {
     slots, locale, effect: run => run(), inject: unsubscribe,
     reflect: { provide(name, value) { ctx[name] = value; return noop; } },
-    sidebarRightTabs: { register: unsubscribe }, configForms: { get: noop }, fileDrag: { actions: fileDrag },
+    sidebarRightTabs: { register: unsubscribe }, configForms: { get: noop, whileServed: unsubscribe }, fileDrag: { actions: fileDrag },
     resources: { source: () => shown.getSnapshot()?.resource ?? createSnapshotStore({ status: 'none' }) },
     remote: { workspaceFiles: {
       async read(session, path, { offset }, signal) {
@@ -118,7 +118,10 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     },
   };
   host.load({ 'sidebar-documentpreview': '4fc58640eae949e90f18429d9134091681fb9dfac3dfd74cdad336030b3fe762' },
-    { components, globals: { File: PreviewFile, URL: PreviewURL } }).get('sidebar-documentpreview').apply(ctx);
+    { components, globals: { File: PreviewFile, URL: PreviewURL } }).get('sidebar-documentpreview').apply(ctx, {
+      office: { get: () => undefined }, excel: { get: () => undefined },
+      newFilePreview: { get: () => false, subscribe: () => () => {} },
+    });
   // The direct host accepts renderers whose platform primitives it supports.
   // The published preview still chooses the viewer, page size and actions.
   const entry = slots.get(tabSlot, previewId);
@@ -232,7 +235,8 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
         services = { ...store, ...body.descriptor.inject?.(view.session, store?.actions) };
         owner.bodies.set(body, services);
       }
-      return { ...services, useTabInfo, useResource: resource, useContextMenu, sessionId: view.session };
+      return { ...services, useTabInfo, useResource: resource, useContextMenu, sessionId: view.session,
+        useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }) };
     } });
     return jsx('div', { 'data-dshr-portal': !docked, 'aria-label': owner.title,
       style: { position: 'relative', fullWidth: true, heightFraction: 1, flexDirection: 'column', radius: 8,
@@ -249,6 +253,8 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
       ] }, 'header'), jsx('div', { style: { fullWidth: true, flexGrow: true, minHeight: 0, clip: true }, children:
         owner.workbook ? jsx(Workbook, { owner, resource }) : owner.paged ? jsx(Pages, { owner, resource }) :
         jsx(entry.component, { ...face, ...owner.store, useTabInfo, useResource: resource,
+          useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }),
+          useDirectoryPreviews: select => select(false),
           useDocumentPreviews: select => select(definitions), renderSlot, renderFactorySlot: noop,
           useContextMenu, sessionId: view.session, t: locale.bind(entry.descriptor.locale) }) }, 'body'),
       !docked && jsx('div', { 'data-dshr-native-slot': 'file-preview-corner-grip',

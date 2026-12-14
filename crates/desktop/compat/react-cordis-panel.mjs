@@ -5,6 +5,8 @@ import { createSlots, createSnapshotStore } from './react-host.mjs';
 export const cordisPanelSeat = 'sidebar.cordis';
 const footerSlot = 'sidebar.footer.action';
 const noop = () => {};
+// GPUI positions the panel relative to its anchor, independent of browser pixels.
+const viewport = { height: 0 };
 const failure = message => ({ ok: false, error: { code: 'unavailable', message } });
 
 export function registerCordisPanel(host) {
@@ -100,6 +102,7 @@ export function registerCordisPanel(host) {
       return () => clearInterval(timer);
     }, [entry]);
     return jsx(entry.component, { ...entry.injected, wide: true, t: entry.t,
+      useDocumentPortal: () => React.Fragment, useDocumentViewport: () => viewport,
       useSessions: select => select(sessions) });
   }
 

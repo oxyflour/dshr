@@ -5,13 +5,15 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 const protocol = 1;
-const release = '0.2.2-rc.5';
 const require = createRequire(resolve(process.argv[1], 'package.json'));
+const release = require('@deepseek-ai/dsh/package.json').version;
+const registryRelease = release === '0.3.0-rc.1';
+if (!registryRelease && release !== '0.2.2-rc.5') throw Error('incorrect DSH release');
 for (const name of ['dsh', 'dsh-session', 'dsh-session-persistence', 'dsh-session-persistence-jsonl']) {
   if (require(`@deepseek-ai/${name}/package.json`).version !== release) throw Error(`${name} requires ${release}`);
 }
 const cordis = require('@deepseek-ai/cordis/package.json').version;
-if (cordis !== '4.1.0') throw Error('Cordis requires 4.1.0');
+if (cordis !== (registryRelease ? '4.2.0' : '4.1.0')) throw Error('incorrect Cordis release');
 
 globalThis.console = new Console(process.stderr);
 const load = (name) => import(pathToFileURL(require.resolve(`@deepseek-ai/${name}`)));
@@ -73,7 +75,8 @@ async function openWriter(store, { id, expected, create }) {
 async function operation(name, args) {
   if (name === 'mount') {
     if (mounted !== undefined) throw Error('persistence backend is already mounted');
-    await ctx.plugin(Sessions);
+    if (registryRelease) await ctx.plugin((await loadLocked('dsh-session-data')).SessionDataService);
+    await ctx.plugin(registryRelease ? (await loadLocked('dsh-session-store')).default : Sessions);
     const fiber = ctx.plugin(persistence, { root: args.root, compression: args.compression });
     await fiber;
     if (!ctx.get('sessionPersistence')) throw Error('original persistence package did not provide its service');
@@ -86,9 +89,11 @@ async function operation(name, args) {
     case 'open-write': return openWriter(store, args);
     case 'create-seeded': {
       const { type: _physicalType, ...header } = args.header;
-      const handle = await store.create(header, { inheritedEventCount: args.cut });
+      const parentSource = registryRelease && header.parentSession != null
+        ? { sessionId: header.parentSession, endSeq: args.cut, events: args.events } : undefined;
+      const handle = await store.create(header, { inheritedEventCount: args.cut, parentSource });
       try {
-        await handle.append(args.events);
+        if (!parentSource) await handle.append(args.events);
         writers.set(header.id, handle);
         return null;
       } catch (error) {
@@ -111,7 +116,13 @@ async function operation(name, args) {
         checkWorkspace(handle.header, args.expected);
         projections ??= mountSessionProjections(ctx, loadLocked);
         const registry = await projections;
-        const { events } = await handle.read();
+        const { events, eventState } = await handle.read();
+        if (registryRelease) {
+          const { ReadonlyArraySessionData } = await loadLocked('dsh-session-data');
+          const { checkSessionLog } = await loadLocked('dsh-session');
+          const log = checkSessionLog(handle.header.id, handle.header, events, handle.inheritedEventCount, eventState);
+          return registry.getProjections(new ReadonlyArraySessionData(log, ctx.sessionData));
+        }
         return registry.restore({}, events, 0, handle.header, handle.inheritedEventCount).snapshot;
       } finally {
         await handle.close();

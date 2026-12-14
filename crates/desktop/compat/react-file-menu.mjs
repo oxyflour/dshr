@@ -91,6 +91,13 @@ export function createFileMenu(host, slots) {
         current(action === 'reveal' ? 'reveal' : 'open', { path, application }),
     },
   };
+  if (globalThis.dshrClients03) {
+    remote.desktopFiles = {
+      canOpen: remote.session.canOpenWorkspacePath,
+      applications: remote.session.workspacePathApplications,
+      open: remote.session.openWorkspacePath,
+    };
+  }
   const sidebarRight = { openResourceIn(session, address, { destination, params }) {
     if (session !== host.current?.session || active?.kind !== 'file') return Promise.resolve(failed);
     return destination === 'float' ? current('float', { address, line: params?.line }) : current('sidebar');

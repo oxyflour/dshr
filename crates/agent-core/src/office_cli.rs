@@ -13,7 +13,10 @@ use crate::{
     Cancellation, Model, Session, ToolCall, ToolDefinition, ToolReply, fs_search::OfficeInput,
 };
 
-pub(crate) const NAMES: [&str; 3] = ["office_render", "office_convert", "office_recalculate"];
+pub(crate) const NAMES: [&str; 6] = [
+    "office_render", "office_convert", "office_recalculate",
+    "document_render", "document_convert", "document_recalculate",
+];
 
 pub(crate) fn in_latest_header(session: &Session) -> bool {
     session
@@ -247,8 +250,10 @@ pub(crate) struct WorkspaceOffice {
 
 impl WorkspaceOffice {
     pub(crate) fn new(config: &DesktopOffice, writable_roots: &[PathBuf]) -> io::Result<Self> {
+        let document = config.settings["document"] == true;
         let activation_skills = match config.settings["tool"].get("activationSkills") {
             Some(value) => serde_json::from_value(value.clone())?,
+            None if document => vec!["office".to_owned()],
             None => ["office", "office-docx", "office-xlsx", "office-pptx"]
                 .map(str::to_owned)
                 .to_vec(),
@@ -256,7 +261,11 @@ impl WorkspaceOffice {
         Ok(Self {
             config: config.clone(),
             writable_roots: writable_roots.to_vec(),
-            schemas: serde_json::from_str(include_str!("office-schemas.json"))?,
+            schemas: serde_json::from_str(if document {
+                include_str!("document-schemas.json")
+            } else {
+                include_str!("office-schemas.json")
+            })?,
             activation_skills,
         })
     }
@@ -317,7 +326,7 @@ impl WorkspaceOffice {
     ) -> io::Result<(ToolReply, Value)> {
         cancel.check()?;
         let route = json!({"provider":model.provider(),"model":model.name()});
-        let image_limits = if call.name == "office_render" {
+        let image_limits = if matches!(call.name.as_str(), "office_render" | "document_render") {
             model
                 .tool_image_limits(cancel)?
                 .map(|limits| json!({"maxImageBytes":limits.max_bytes}))

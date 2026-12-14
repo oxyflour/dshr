@@ -83,20 +83,20 @@ fn js_error(e: impl std::fmt::Display) -> io::Error {
 fn setup(
     ctx: &Ctx<'_>,
     mode: &str,
-    archive: archive::Archive<'static>,
+    mut archive: archive::Archive<'static>,
     frames: Rc<RefCell<Vec<String>>>,
 ) -> rquickjs::Result<()> {
     let globals = ctx.globals();
     web::install(ctx)?;
-    let binary = Rc::new(RefCell::new(archive));
+    globals.set("dshrClients03", archive.is_current())?;
+    let read = move |path: &str, digest: &str| archive.client_read(path, digest);
+    let binary = Rc::new(RefCell::new(read));
     let archive = binary.clone();
     globals.set(
         "dshrAsset",
         Function::new(ctx.clone(), move |path: String, digest: String| {
             use base64::{Engine, engine::general_purpose::STANDARD};
-            binary
-                .borrow_mut()
-                .read(&path, &digest)
+            binary.borrow_mut()(&path, &digest)
                 .map(|bytes| STANDARD.encode(bytes))
                 .map_err(|e| rquickjs::Error::new_into_js_message("ASAR", "bytes", e.to_string()))
         })?,
@@ -113,9 +113,8 @@ fn setup(
     globals.set(
         "dshrRead",
         Function::new(ctx.clone(), move |path: String, digest: String| {
-            archive
-                .borrow_mut()
-                .verified(&path, &digest)
+            archive.borrow_mut()(&path, &digest)
+                .and_then(|bytes| String::from_utf8(bytes).map_err(io::Error::other))
                 .map_err(|e| rquickjs::Error::new_into_js_message("ASAR", "String", e.to_string()))
         })?,
     )?;

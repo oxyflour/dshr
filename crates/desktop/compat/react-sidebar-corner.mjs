@@ -45,6 +45,7 @@ export function registerSidebarCorner(host, archive, locale) {
     const { session, expanded } = corner;
     return jsx(entry.component, {
       sessionId: session,
+      useMobile: () => false,
       t,
       useShortcuts: select => select(hooks.shortcuts.getSnapshot()),
       useStore: select => select({ bySession: { [session]: { layout: { expanded } } } }),

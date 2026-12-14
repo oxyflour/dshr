@@ -80,6 +80,7 @@ struct Slot {
 }
 
 pub(crate) struct DesktopShared {
+    registry_graph: std::sync::OnceLock<crate::desktop_graph::Graph>,
     pub(crate) graph: Arc<crate::desktop_graph::Graph>,
     pub(crate) projection: Mutex<()>,
     leases: std::sync::Mutex<crate::desktop_leases::Leases>,
@@ -134,6 +135,7 @@ impl PluginRuntime {
         let (release, released) = oneshot::channel();
         let (done, stopped) = oneshot::channel();
         let host = Arc::new(DesktopShared {
+            registry_graph: Default::default(),
             graph: self.graph.clone(),
             projection: Mutex::new(()),
             leases: Default::default(),
@@ -158,8 +160,12 @@ impl PluginRuntime {
             stopped,
         });
         let hello = host.request("hello", Value::Null).await?;
-        if hello["dsh"] != crate::profile::DSH_VERSION || hello["cordis"] != "4.1.0" {
+        if !crate::profile::supported_pair(&hello) {
             return Err(io::Error::other("unexpected desktop Cordis release"));
+        }
+        if hello["dsh"] == crate::profile::DSH_03 {
+            host.registry_graph.set(self.graph.registry_release()?)
+                .map_err(|_| io::Error::other("desktop registry already selected"))?;
         }
         Ok(host)
     }
@@ -167,6 +173,13 @@ impl PluginRuntime {
 }
 
 impl DesktopShared {
+    pub(crate) fn services(&self) -> &crate::desktop_graph::Graph {
+        self.registry_graph.get().unwrap_or(&self.graph)
+    }
+
+    pub(crate) fn uses_registry(&self) -> bool {
+        self.registry_graph.get().is_some()
+    }
     pub(crate) fn profile_dir(&self) -> &Path {
         &self.profile
     }
@@ -401,7 +414,12 @@ mod tests {
             })).await.is_err());
             owner.close().await?;
             let activated = a.request("profile/active", Value::Null).await?;
-            assert_eq!(activated, json!(["system-prompt","tools","tool-executor-native","timeout-policy"]));
+            let expected = if a.registry_graph.get().is_some() {
+                json!(["session-data-persisted","session-projection","system-prompt","tools","tool-registry-native","timeout-policy"])
+            } else {
+                json!(["system-prompt","tools","tool-executor-native","timeout-policy"])
+            };
+            assert_eq!(activated, expected);
             let models = crate::DesktopRemote::open(
                 core.clone(), &exe, &home, &["credentialsController", "llm"], vec![],
             ).await?;

@@ -2,13 +2,14 @@ async function bootProfile(location, args, suppressed, verifyHost) {
   const { boot, root } = location;
   const cmdline = await import(locked('dsh-cmdline'));
   const { profile, profileContext, entries } = composeProfile(location, args);
+  const patches = [...boot.readProfilePatches('dsh', profileContext, profile)];
   for (const entry of entries) {
-    if (suppressed.has(entry.name)) profileContext.overlays.push({ id: entry.id, disabled: true });
+    if (suppressed.has(entry.name)) patches.push({ id: entry.id, disabled: true });
   }
   const resolution = await boot.createRuntimeResolution({ installAnchor, profile });
   const readyListeners = new Set();
   let started = false;
-  const context = await boot.boot('dsh', root, boot.readProfilePatches('dsh', profileContext, profile), async host => {
+  const context = await boot.boot('dsh', root, patches, async host => {
     host.provide('profileContext', profileContext);
     cmdline.provideCmdline(host, {
       args: [], exit: () => { throw Error('unexpected application exit in profile worker'); },

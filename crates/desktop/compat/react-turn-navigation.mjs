@@ -164,7 +164,7 @@ export function createTurnNavigation(host) {
         children: jsx(entry.component, {
           t, sessionId: view.session, useSession, useChat, useConversation, usePresentation, useContextMenu,
           useInteractionIds, chatScroll, useProjection: noop, renderSlot: noop,
-          useSessions: select => select({ byId: { [view.session]: { cwd: view.workspace } } }),
+          useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }),
         }, position === null ? 'tail' : 'history'),
       }) });
     };

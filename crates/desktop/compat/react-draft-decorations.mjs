@@ -10,7 +10,9 @@ export function draftDecorations(host, input, view) {
     on: () => noop,
     inject: noop,
   };
-  const session = { projections: { faceOf: () => undefined } };
+  // This shell only decorates text. The native composer owns staged attachments.
+  const session = { projections: { faceOf: () => undefined },
+    getSnapshot: () => ({ removed: view.abort.signal.aborted }), subscribe: () => noop };
   const binding = { session, ctx, sessionId: view.session };
   let previous = '';
   let shell;

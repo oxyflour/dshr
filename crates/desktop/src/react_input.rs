@@ -29,6 +29,7 @@ use react_controls::{ControlTrees, Controls};
 
 #[derive(PartialEq)]
 struct Selection {
+    disabled_clients: crate::ui_preferences::DisabledClients,
     scope: TurnScope,
     directory: Option<PathBuf>,
     preset: Option<String>,
@@ -234,6 +235,7 @@ impl ReactInput {
                     "preset":selection.preset, "locked":selection.locked},
                 "dark": selection.dark,
                 "teamClient": selection.team_client, "presets": presets,
+                "disabledClients": selection.disabled_clients.names(),
                 "catalog": crate::compatibility_host::native_model_catalog(preferred),
                 "height": height, "commands": selection.commands,
                 "skills": selection.skills,
@@ -441,6 +443,7 @@ impl Conversation {
                 .collect(),
         };
         let selection = Selection {
+            disabled_clients: self.ui_preferences.disabled_clients,
             scope,
             directory: self.working_directory.clone(),
             preset: self.command_preset().map(str::to_owned),
@@ -1223,6 +1226,7 @@ pub(crate) fn assert_native_input_menu_geometry(home: &std::path::Path, workspac
                     let measurements = fixture.measurements.clone();
                     fixture.conversation.update(cx, |this, cx| {
                         this.react_input.selection = Some(Selection {
+                            disabled_clients: Default::default(),
                             scope: this.selected_scope().unwrap(), directory: None, preset: None, locked:false, commands: true, skills: false,
                             references: this.ui_preferences.references, team_client: true, models: true, permissions: true, agent_preset: false,
                             dark: selector.dark,

@@ -38,7 +38,8 @@ const fixedInputs = [
 
 export function registerShortcutReference(host, locale) {
   const { jsx } = host;
-  const slots = createSlots([overlay]);
+  const slots = createSlots(name => name === overlay ||
+    (globalThis.dshrClients03 && name.startsWith('settings.general.')));
   const catalog = createSnapshotStore([]);
   const fixedCatalog = createSnapshotStore(fixedInputs);
   const config = createSnapshotStore({ status: 'loading', document: parseShortcutDocument(null) });
@@ -108,6 +109,7 @@ export function registerShortcutReference(host, locale) {
 
   return {
     catalog,
+    settings: slots.entries.filter(row => row.descriptor.name.startsWith('settings.general.')),
     async open(view, home) {
       let document = 'read';
       try {

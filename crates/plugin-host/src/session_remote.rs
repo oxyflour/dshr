@@ -58,6 +58,7 @@ impl Services {
         let host = runtime
             .acquire(executable, &home.join("official-desktop"))
             .await?;
+        let graph = host.services().session(home, services)?;
         let plan = json!({"token":token,"grants":graph.grants,"services":services,
             "imports":[],"projected":graph.imports,"sessionScope":true});
         let profile = DesktopProfile {

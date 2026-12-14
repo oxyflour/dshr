@@ -54,6 +54,21 @@ function callFrame(inputs = new Map(), events = Object.create(null), invocation)
     for (const key of ['on','once','emit','parallel','serial','bail','waterfall']) {
       if (bus[key]) api[key] = bus[key].bind(bus);
     }
+    // 0.3 binds OAuth via middleware. Only the granted account plugin may
+    // bind this event, and only to its temporary, exact loopback endpoint.
+    if (entry?.callback && inputs.has('webServer')) {
+      const on = api.on;
+      api.on = (event, handler, ...args) => event !== 'webserver/request'
+        ? on(event, handler, ...args)
+        : api.effect(() => inputs.get('webServer').register({
+            kind: 'exact', path: entry.callback.path,
+            handler(req, res) {
+              Promise.resolve().then(() => handler(req, res, async () => {
+                res.writeHead(404, { 'cache-control': 'no-store' }).end();
+              })).catch(() => res.destroy());
+            },
+          }));
+    }
     let cleanup;
     const disposeFrame = () => cleanup ??= Promise.resolve().then(async () => {
       // Cordis 4.1.0 exposes unloading (5) while child disposers run.
@@ -74,6 +89,9 @@ function callFrame(inputs = new Map(), events = Object.create(null), invocation)
     const start = async () => {
       if (!plugin || fiber.uid === null || Object.keys(inject).some(key => lookup(key) === undefined)) return;
       const callback = typeof plugin === 'function' ? plugin : plugin.apply;
+      if (typeof callback !== 'function') {
+        throw Error('Missing Cordis plugin entry: ' + (plugin.name ?? Object.keys(plugin).join(', ')));
+      }
       const validated = abi.resolveConfig(plugin, config);
       await fiber.effect(() => {
         if (!abi.isConstructor(callback)) return callback(ctx, validated);

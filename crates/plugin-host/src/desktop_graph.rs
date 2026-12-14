@@ -55,6 +55,34 @@ impl Graph {
         Self::parse(include_str!("desktop-services.json"), native)
     }
 
+    pub(crate) fn registry_release(&self) -> io::Result<Self> {
+        let mut graph = Self::bundled(&self.native.iter().copied().collect::<Vec<_>>())?;
+        let additions: Vec<Provider<'static>> = serde_json::from_str(r#"[
+            {"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth","provides":"deepseekAuth","requires":["credentials"]},
+            {"id":"session-data-persisted","name":"@deepseek-ai/dsh-session-data-persisted","provides":"sessionData"},
+            {"id":"session-projection","name":"@deepseek-ai/dsh-session-projection","provides":"sessionProjections","requires":["sessionData"]}
+        ]"#)?;
+        for provider in additions {
+            let key = provider.provides.ok_or(io::ErrorKind::InvalidData)?;
+            if graph.native.contains(key) || graph.providers.insert(key, provider).is_some() {
+                return Err(io::Error::other(format!("duplicate {key} owner")));
+            }
+        }
+        graph.providers.get_mut("systemPrompt").ok_or(io::ErrorKind::InvalidData)?
+            .requires.push("sessionProjections");
+        for provider in graph.extensions.values_mut().flatten() {
+            match provider.id {
+                "tool-executor-native" => {
+                    provider.id = "tool-registry-native";
+                    provider.name = "@deepseek-ai/dsh-tool-registry-native";
+                }
+                "llm-deepseek" | "llm-deepseek-account" => provider.requires.push("deepseekAuth"),
+                _ => {}
+            }
+        }
+        Ok(graph)
+    }
+
     fn parse(source: &'static str, native: &[&'static str]) -> io::Result<Self> {
         let mut graph = Self {
             native: native.iter().copied().collect(),

@@ -608,7 +608,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         if (opacity !== undefined) style.opacity = Number(opacity);
       }
     }
-    style.hoverGroup = classes.find(name => hoverGroups.has(name));
+    style.hoverGroup ??= classes.find(name => hoverGroups.has(name));
     for (const name of classes) {
       const group = hoverOpacity.get(name);
       if (!group) continue;

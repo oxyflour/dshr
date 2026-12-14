@@ -41,6 +41,9 @@ pub(crate) fn standard_tool_packages(mounts: &[Mount]) -> Option<Vec<&'static st
             } else {
                 mount.config.is_null()
             };
+            if standard && mount.id == "tool-registry-native" {
+                return Some("@deepseek-ai/dsh-tool-registry-native");
+            }
             NATIVE_TOOLS
                 .iter()
                 .find(|(id, _)| standard && *id == mount.id)
@@ -50,12 +53,20 @@ pub(crate) fn standard_tool_packages(mounts: &[Mount]) -> Option<Vec<&'static st
 }
 
 pub(crate) fn locked_packages_present(installation: &Path, mut packages: Vec<&str>) -> bool {
+    let current = read_manifest(&installation.join("node_modules/@deepseek-ai/dsh/package.json"))
+        .is_ok_and(|manifest| manifest["version"] == super::profile::DSH_03);
     packages.extend(["@deepseek-ai/dsh", "@deepseek-ai/cordis"]);
     packages.into_iter().all(|name| {
+        let name = match (current, name) {
+            (true, "@deepseek-ai/dsh-tool-executor-native") => "@deepseek-ai/dsh-tool-registry-native",
+            _ => name,
+        };
         let package = installation.join("node_modules").join(name);
         let path = package.join("package.json");
         let version = if name == "@deepseek-ai/cordis" {
-            "4.1.0"
+            if current { "4.2.0" } else { "4.1.0" }
+        } else if current {
+            super::profile::DSH_03
         } else {
             DSH_VERSION
         };
@@ -86,6 +97,11 @@ pub(crate) fn native_tool_mounts(profile: Option<&ProfilePlan>) -> io::Result<Ve
     };
     let mut mounts = Vec::with_capacity(NATIVE_TOOLS.len());
     for (id, package) in NATIVE_TOOLS {
+        let (id, package) = if id == "tool-executor-native" && profile.upstream_version == crate::profile::DSH_03 {
+            ("tool-registry-native", "@deepseek-ai/dsh-tool-registry-native")
+        } else {
+            (id, package)
+        };
         if id == "timeout-policy"
             && profile
                 .entries

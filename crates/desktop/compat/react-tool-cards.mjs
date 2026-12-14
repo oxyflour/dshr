@@ -41,7 +41,7 @@ const commonLabels = {
 
 export function createToolCardClient(host, archive) {
   const { jsx } = host;
-  const slots = createSlots([chatSeat, commandView, toolSeat, turnTail, reasoningBody, composerDock,
+  const slots = createSlots([chatSeat, 'conversation.chat.flow', commandView, toolSeat, turnTail, reasoningBody, composerDock,
     'sidebar.right.pane.tab', 'deliverables.review.file.actions', 'deliverables.file.actions', 'contextMenu.icon', 'conversation.view', runningFlowSeat, markdownFenceSeat, ...imageSlots]);
   const { locale } = registerConversationClient(host, slots, archive);
   const cordis = registerCordisCards(host, locale, archive);
@@ -104,7 +104,7 @@ export function createToolCardClient(host, archive) {
       developerTools: { enabled: createSnapshotStore(false) } },
     remote: { $host: {}, ...fileMenu.remote },
     fileDrag,
-    sessions: { list: createSnapshotStore({ byId: {} }), binding: noop },
+    sessions: { list: createSnapshotStore({ byId: {}, projectionsBySession: {} }), binding: noop },
     sidebarRightTabs: { register: noop },
     contextMenus: fileMenu.contextMenus,
     sidebarRight: fileMenu.sidebarRight,
@@ -235,7 +235,18 @@ export function createToolCardClient(host, archive) {
   }
   const renderReasoningContent = (name, props) => name === reasoningContent
     ? jsx(reasoningFactory.component, { ...props, t: assistantText }) : null;
-  const { hooks: { presentation } } = assistant.descriptor.inject();
+  // 0.3 moved the presentation policy from individual nodes to the flow.
+  function presentationHooks() {
+    const flow = slots.get('conversation.chat.flow');
+    if (!globalThis.dshrClients03) return assistant.descriptor.inject().hooks;
+    const binding = { ctx, eventSource: createSnapshotStore(null) };
+    const inactive = createSnapshotStore({ retainedFacets: {} });
+    ctx.sessions.binding = () => binding;
+    ctx.sessions.retainInfo = () => inactive;
+    ctx.uiConversation.binding = () => ({ target: () => createSnapshotStore(null) });
+    return flow.descriptor.inject().hooks;
+  }
+  const { presentation } = presentationHooks();
   const useAssistantPresentation = select =>
     select(React.useSyncExternalStore(presentation.subscribe, presentation.getSnapshot));
 
@@ -300,6 +311,16 @@ export function createToolCardClient(host, archive) {
   const Command = React.memo(function Command({ card }) {
     const { name, result, seq, compactionEvents } = card.command;
     const id = result.commandId ?? card.key;
+    const [preview, setPreview] = React.useState(null);
+    const summary = compactionEvents.find(event => event.type === 'compaction/summary'
+      && event.data.sourceCommandId === id && event.seq === result.sourceEventSeq);
+    const text = summary?.data.summary?.filter(block => block.type === 'text').map(block => block.text).join('\n');
+    const openCompaction = React.useCallback(async (eventSeq, signal) => {
+      if (!signal.aborted && summary && eventSeq === summary.seq) {
+        setPreview(previous => previous === summary ? null : summary);
+      }
+      return null;
+    }, [summary]);
     const location = { kind: 'unresolved' };
     const start = { location, event: { type: 'command/run', seq: seq ?? 0, data: { commandId: id, name } } };
     const done = { type: 'command/done', seq: seq ?? 0, data: {
@@ -313,9 +334,10 @@ export function createToolCardClient(host, archive) {
       commandEvents.start(undefined, start));
     const node = commandEvents.buildViewNode({ key: card.key, id, start, matches, state });
     const entry = commandNodes.get(node.kind);
-    return jsx('div', { 'data-dshr-seat': card.key, style: { fullWidth: true }, children: jsx(entry.component, {
+    return jsx('div', { 'data-dshr-seat': card.key, style: { fullWidth: true }, children: [jsx(entry.component, {
       node, renderSlot: renderCommandSlot, t: locale.bind(entry.descriptor.locale),
-    }) });
+      useCompactionPreview: select => select(Boolean(text)), openCompaction,
+    }, 'command'), preview === summary && text && jsx(host.primitives.MarkdownText, { text }, 'summary')] });
   });
 
   const JobNotice = React.memo(function JobNotice({ card }) {
@@ -391,6 +413,7 @@ export function createToolCardClient(host, archive) {
     const detail = inspected && find(root, inspected);
     return jsx('div', { 'data-dshr-seat': card.key, style: { fullWidth: true, flexDirection: 'column', gap: 3 }, children: [
       jsx(entry.component, { renderSlot, node: { data: { root } }, cwd: view.workspace, sessionId: view.session,
+        usePresentation: useAssistantPresentation,
         openFile, inspectCall, loadImage: imageUrl, useDisclosure, useHostInfo: select => select({}),
         useContextMenu: useFileContext, resolveFilePath: path => path, t }, 'card'),
       detail && jsx(host.primitives.ContentBlock, { label: t('row.inspect'), labels: { copy: t('copy'), copied: t('copied') },
@@ -408,7 +431,7 @@ export function createToolCardClient(host, archive) {
       turn: { data: new Map([['deliverables', projection]]) },
       sessionId: view.session, t: locale.bind(deliverables.descriptor.locale),
       useContextMenu: fileMenu.useFor(view, card.key), useShowCodeDiff: select => select(Boolean(card.changes)),
-      useSessions: select => select({ byId: { [view.session]: { cwd: view.workspace } } }),
+      useSessions: select => select({ projectionsBySession: {}, byId: { [view.session]: { cwd: view.workspace } } }),
       usePresentedOpen: select => usePresented(presentedHooks.presentedOpen, select),
       usePresentedHost: select => usePresented(presentedHooks.presentedHost, select),
       useChangesSummary: select => usePresented(presentedHooks.changesSummary, select),

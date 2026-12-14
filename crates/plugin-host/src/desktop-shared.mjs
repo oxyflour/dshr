@@ -66,7 +66,10 @@ function scopedRequest({ token, method, input, next }, signal, callHost) {
   if (!owner) throw Error('Expired tool scope');
   const task = owner.tail.then(async () => {
     signal.throwIfAborted();
-    const invoke = (op, args) => owner.tools.handle(op, args, callHost);
+    const invoke = async (op, args) => {
+      try { return await owner.tools.handle(op, args, callHost); }
+      catch (error) { throw Error(op + ': ' + error.message, { cause: error }); }
+    };
     let result = await invoke(method, input);
     if (!next) return result;
     const parts = [];
@@ -145,6 +148,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
         throw Error('Invalid tool request');
       }
       owner.dispatch ??= createMcpDispatch(owner.ctx, args.root, {
+        registry: currentDesktop ? moduleUrl('dsh-tools') : undefined,
         scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'), unscoped: true,
       });
       return replyInChunks(await owner.dispatch(request, signal), callHost, signal);

@@ -157,7 +157,9 @@ export function registerBrandFrame(host, archivePath) {
   libraries.get('brand-official').apply({ slots });
   const entry = slots.get(brandFrameSlot, 'pixel-whale');
   return {
-    component: entry.component,
+    component: props => host.jsx(entry.component, { ...props, useTheme: select => select({
+      active: { colorScheme: host.current?.state.getSnapshot().dark ? 'dark' : 'light' },
+    }) }),
     layout(view, message) {
       const seat = view.brandCanvas;
       if (!seat || seat.id !== message.id) return;

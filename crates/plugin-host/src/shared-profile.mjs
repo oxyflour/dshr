@@ -12,6 +12,8 @@ let context, agentEvents, deepFreeze, BlockAssembler, markAgentLoopRequest, cord
 const tools = new Map();
 const mirrors = new Map();
 const currentCall = new AsyncLocalStorage();
+const registryRelease = dsh === '0.3.0-rc.1';
+const registeredTools = (ctx, scope) => registryRelease ? ctx.tools.getAll(scope) : ctx.tools.definitions(scope);
 
 async function start(args) {
   ({ agentEvents } = await import(locked('dsh-agent')));
@@ -23,7 +25,7 @@ async function start(args) {
   context = await bootProfile(await profileLocation(args.name), args, suppressed,
     cordisDriver ? attachDriverPersistence : undefined);
   if (!context.sessions || !context.agents || !context.tools) throw Error('the shared profile requires sessions, agents and tools');
-  const definitions = new Map(context.tools.definitions().map(tool => [tool.name, tool]));
+  const definitions = new Map(registeredTools(context).map(tool => [tool.name, tool]));
   for (const name of args.tools) {
     const tool = definitions.get(name);
     if (!tool) throw Error(`unknown allowed tool ${name}`);
@@ -39,7 +41,10 @@ async function start(args) {
       throw Error('Rust did not confirm the shared session flush');
     }
   });
-  const { schemas } = context.tools.selectExecutor().describe([...tools.values()]);
+  const allowed = [...tools.values()];
+  const { projectToolSchema } = await import(locked('dsh-tools'));
+  const schemas = registryRelease ? allowed.map(tool => projectToolSchema(tool, false))
+    : context.tools.selectExecutor().describe(allowed).schemas;
   const modelStream = !!context.llm &&
     context.events.dispatch('waterfall', [context.llm, 'llm/stream']).length > 0;
   return { modelStream, tools: schemas.map(schema => ({ schema, timeoutMs: tools.get(schema.name)?.timeoutMs ?? null })) };
@@ -55,7 +60,7 @@ function applyEvents(session, events, fromSeq, attached) {
   }
 }
 
-function sync({ header, sessionId, inheritedEventCount, fromSeq, events }) {
+async function sync({ header, sessionId, inheritedEventCount, fromSeq, events }) {
   const mirror = mirrors.get(sessionId);
   if (mirror) {
     if ([...mirror.running].some(signal => !signal.aborted)) throw Error('cannot sync during an active shared tool call');
@@ -77,7 +82,11 @@ function sync({ header, sessionId, inheritedEventCount, fromSeq, events }) {
     setup.seed = events.slice(0, localStart);
     setup.inheritedEventCount = inheritedEventCount;
   }
-  const session = context.sessions.prepare(sessionId, setup);
+  const { type, ...meta } = header;
+  const session = registryRelease
+    ? await registrySession(name => import(locked(name)), context, sessionId, meta,
+        setup.seed ?? [], setup.inheritedEventCount ?? 0, 'create')
+    : context.sessions.prepare(sessionId, setup);
   applyEvents(session, events.slice(localStart), localStart, false);
   Object.defineProperty(session, 'append', { value() { throw Error('the Rust host owns session writes'); } });
   const detach = context.sessions.enter(session);
@@ -104,7 +113,7 @@ function closeSession(sessionId) {
 
 function registeredTool(name, agent) {
   const tool = tools.get(name);
-  if (!tool || !context.tools.definitions(agent).includes(tool)) throw Error(`tool ${name} is no longer registered`);
+  if (!tool || !registeredTools(context, agent).includes(tool)) throw Error(`tool ${name} is no longer registered`);
   return tool;
 }
 

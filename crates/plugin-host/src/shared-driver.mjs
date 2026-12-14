@@ -77,7 +77,7 @@ async function driveAgent(ctx, { header, resume, eventCount, task, model, reason
     if (model != null) agentOptions.model = model;
     if (reasoningEffort != null) agentOptions.reasoningEffort = reasoningEffort;
     const setup = (agentCtx, agent) => {
-      const all = ctx.tools.definitions().map(tool => tool.name);
+      const all = registeredTools(ctx).map(tool => tool.name);
       if (tools.length > 0) agentCtx.tools.restrict({ allow:tools });
       else if (all.length > 0) agentCtx.tools.restrict({ deny:all });
       if (permissionMode != null) agentCtx.permissionPresets.set(agent.session, permissionMode);

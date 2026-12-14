@@ -396,11 +396,12 @@ impl DesktopProfile {
         home: &Path,
         services: &[&'static str],
     ) -> io::Result<Self> {
-        let plan = owner.graph.resolve(home, services)?;
+        owner.graph.resolve(home, services)?;
         let token = next_token();
         let host = owner
             .acquire(executable, &home.join("official-desktop"))
             .await?;
+        let plan = host.services().resolve(home, services)?;
         let roster = if plan.grants.iter().any(|grant| grant.scoped) {
             let roster: Roster = serde_json::from_value(
                 host.request("profile/bindings", json!({"grants":plan.grants}))

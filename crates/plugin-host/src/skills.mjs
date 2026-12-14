@@ -3,7 +3,7 @@ import { isAbsolute, relative, sep } from 'node:path';
 export function createSkillHandlers(context, load, measureStartup, packagedPreset) {
   const dependencies = new Map([
     ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
-    ['tool-executor-native', 'dsh-tool-executor-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
+    ['tool-executor-native', 'dsh-tool-executor-native'], ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
   ]);
   let active;
   let mounted = false;
@@ -17,7 +17,7 @@ export function createSkillHandlers(context, load, measureStartup, packagedPrese
   };
   const agent = { get id() { return active.id; }, session };
   context.provide('agents', {});
-  context.provide('workingDirectory', { ensure: () => active.cwd });
+  context.provide('workingDirectory', { host: () => undefined, ensure: () => active.cwd });
   context.provide('logger', console);
 
   async function access(operation, target) {
@@ -110,7 +110,9 @@ export function createSkillHandlers(context, load, measureStartup, packagedPrese
       });
     }
     await context.plugin(tool, args.tool ?? {});
-    const { schemas } = context.tools.selectExecutor().describe(context.tools.definitions());
+    const { projectToolSchema } = await load('dsh-tools');
+    const schemas = load.registryRelease ? context.tools.getAll().map(tool => projectToolSchema(tool, false))
+      : context.tools.selectExecutor().describe(context.tools.definitions()).schemas;
     if (schemas.length !== 1 || schemas[0].name !== 'skill') throw Error('unexpected skill registration');
     mounted = true;
     if (measureStartup) console.error('DSHR_SKILLS_JS_STARTUP ' + JSON.stringify({

@@ -58,6 +58,22 @@ fn has_plan(rows: &[Value]) -> bool {
 }
 
 pub(crate) fn menu(home: &Path) -> io::Result<PresetMenu> {
+    compose_menu(home, None)
+}
+
+// The settings Client needs the unfiltered roster to reconcile a default
+// when coding tools are switched off. Never forward profile config or secrets.
+pub(crate) fn settings_roster(home: &Path) -> io::Result<Vec<Value>> {
+    let mut rows = Vec::new();
+    let menu = compose_menu(home, Some(&mut rows))?;
+    rows.sort_by_key(|row| row["order"].as_i64().unwrap_or(0));
+    for row in &mut rows {
+        row["isDefault"] = Value::Bool(row["id"].as_str() == menu.default_preset.as_deref());
+    }
+    Ok(rows)
+}
+
+fn compose_menu(home: &Path, mut roster: Option<&mut Vec<Value>>) -> io::Result<PresetMenu> {
     use dshr_plugin_host::profile::ProfilePlan;
     let entries = match declarations() {
         Ok(entries) => entries,
@@ -113,6 +129,15 @@ pub(crate) fn menu(home: &Path) -> io::Result<PresetMenu> {
             return Err(io::Error::other("会话模式 ID 重复"));
         }
         let name = config["name"].as_str();
+        if let Some(rows) = roster.as_mut() {
+            let mut item = serde_json::json!({"id": id, "order": config["order"].as_i64().unwrap_or(0)});
+            for key in ["name", "description"] {
+                if let Some(text) = config[key].as_str() {
+                    item[key] = Value::String(text.to_owned());
+                }
+            }
+            rows.push(item);
+        }
         if let Some(team) = team {
             menu.preset_teams.insert(id.into(), team);
         }
@@ -147,21 +172,32 @@ fn installed_preset_declarations_ignore_legacy_grants() -> io::Result<()> {
     let home = root.path();
     fs::write(home.join(FILE), b"stale host file")?;
     let initial = menu(home)?;
+    let exe = crate::compatibility_host::desktop_installation()?;
+    let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
+    let manifest: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
+    let current = manifest["version"] == "0.3.0-rc.1";
+    let mut expected = vec!["standard", "ptc", "minimal", "cordis"];
+    if current {
+        expected.insert(1, "chat");
+    }
     assert_eq!(
         initial
             .options
             .iter()
             .map(|row| row.0.as_str())
             .collect::<Vec<_>>(),
-        ["standard", "ptc", "minimal", "cordis"]
+        expected
     );
     assert_eq!(initial.default_preset.as_deref(), Some("standard"));
     assert!(initial.plans.contains("standard") && !initial.plans.contains("minimal"));
-    assert!(
-        crate::input_catalog::Commands::local(home, Some("standard"), true)?
-            .unwrap()
-            .has("compact")
-    );
+    let commands = crate::input_catalog::Commands::local(home, Some("standard"), true)?;
+    if current {
+        assert!(commands.is_none());
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        assert!(rt.block_on(crate::input_catalog::Commands::project(home, Some("standard"), true))?.has("compact"));
+    } else {
+        assert!(commands.unwrap().has("compact"));
+    }
     let profile = home.join("official-desktop/profiles/desktop");
     fs::create_dir_all(&profile)?;
     let patch = profile.join("cordis.patch.yml");
@@ -186,13 +222,11 @@ fn installed_preset_declarations_ignore_legacy_grants() -> io::Result<()> {
     )?;
     let edited = menu(home)?;
     assert_eq!(edited.default_preset.as_deref(), Some("custom"));
-    assert_eq!(
-        edited.options,
-        vec![
-            ("standard".into(), "标准模式".into()),
-            ("custom".into(), "Custom".into())
-        ]
-    );
+    let mut options = vec![("standard".into(), "标准模式".into()), ("custom".into(), "Custom".into())];
+    if current {
+        options.insert(1, ("chat".into(), "聊天模式".into()));
+    }
+    assert_eq!(edited.options, options);
     assert_eq!(edited.team_default(None, false), Some(true));
     assert!(!edited.coding_tools && !edited.plans.contains("custom"));
     assert_eq!(edited.session_export, Some(false));

@@ -35,6 +35,8 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
       },
     },
   });
+  const factory = ctx.slots.factory('directory.browser.native');
+  if (factory) ctx.slots.register({ name: directoryFlow, inject: factory.descriptor.inject }, factory.component);
   const flow = ctx.slots.get(directoryFlow);
   const flowProps = flow.descriptor.inject();
   const renderFlow = (name, owner) => name === directoryFlow ? jsx(flow.component, { ...owner, ...flowProps }) : null;
@@ -122,7 +124,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
       useSession: noSession, useInput: noSession, useComposerBlock: noSession,
       useSessionStatus: noStatus, useSessions: selectSessions, useWorkspaces: selectWorkspaces,
       renderSlot, renderSlotChain: (_, __, opts) => opts.fallback, useFactorySlot: () => noop,
-      selectWorkspace, t: contentText,
+      selectWorkspace, onWorkspaceSelected: selectWorkspace, t: contentText,
     }) });
   }
 

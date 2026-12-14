@@ -88,6 +88,7 @@ enum Frame {
     CordisClientInvoke { serial: u64, request: u64, #[serde(flatten)] action: CordisInvoke },
     CordisClientResume { serial: u64, request: u64, #[serde(rename = "approvalRequestId")] approval_request_id: String },
     SkillCatalogRequest { serial: u64, request: u64 },
+    ReferenceStat { serial: u64, request: u64, path: String },
     SkillResource { serial: u64, address: String },
     ScheduleTask { serial: u64, card: String, task: String },
     WorkflowMember { serial: u64, card: String, child: String },
@@ -1287,6 +1288,7 @@ impl Conversation {
             | Frame::CordisClientInvoke { serial, .. }
             | Frame::CordisClientResume { serial, .. }
             | Frame::SkillCatalogRequest { serial, .. }
+            | Frame::ReferenceStat { serial, .. }
             | Frame::SkillResource { serial, .. }
             | Frame::ScheduleTask { serial, .. }
             | Frame::WorkflowMember { serial, .. }
@@ -1581,11 +1583,40 @@ impl Conversation {
                     self.react_tool_cards.file_menu.close();
                 }
             }
-            Frame::Resource { address, .. } => {
+            Frame::ReferenceStat { request, path, .. } => {
+                use super::react_file_menu::workspace_read::{self, Access};
+                let worker = self.react_tool_cards.worker.clone();
+                let home = self.data_home.as_ref().ok().cloned();
+                let enabled = self.ui_preferences.references.ui;
+                cx.background_executor().spawn(async move {
+                    // Mentions are untrusted text. Probe only the selected workspace
+                    // and never return file metadata or use the external preview route.
+                    let probe = || -> Option<Value> {
+                        let home = home.filter(|_| enabled)?;
+                        let cancel = Cancellation::default();
+                        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+                        let _lease = runtime.block_on(workspace_read::authorize(&home, Access::File, &cancel)).ok()?;
+                        let FileReply::Result(result) = workspace_read::read(
+                            FileRequest::Stat, &scope.0, &path, None, &cancel,
+                        ).ok()? else { return None };
+                        if result["ok"] == true || result["error"]["code"] == "workspace-file/not-regular-file" {
+                            Some(json!({"ok":true}))
+                        } else {
+                            None
+                        }
+                    };
+                    let result = probe().unwrap_or_else(|| json!({"ok":false,"error":{"code":"workspace-file/not-found"}}));
+                    if let Some(worker) = worker {
+                        let _ = worker.try_send(request_reply(serial, request, result));
+                    }
+                }).detach();
+            }
+            Frame::Resource { address, .. } if self.ui_preferences.references.ui => {
                 if let Some(file) = FilePreview::session_resource(&address, &scope.1) {
                     self.open_workspace_sidebar(&scope, file, cx);
                 }
             }
+            Frame::Resource { .. } => {}
             Frame::SkillResource { address, .. } if self.ui_preferences.skill_client => {
                 self.open_selected_preview(scope, serial, address, None, false, cx);
             }

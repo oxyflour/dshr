@@ -684,6 +684,9 @@ pub(super) fn allowed_tools() -> BTreeSet<String> {
         "office_render",
         "office_convert",
         "office_recalculate",
+        "document_render",
+        "document_convert",
+        "document_recalculate",
     ]
     .map(str::to_owned)
     .into_iter()

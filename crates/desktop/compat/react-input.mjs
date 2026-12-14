@@ -4,6 +4,7 @@ import * as React from 'react';
 import { flushSync } from '@gpuix/react';
 import { createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
 import { skillClientDigest } from './react-skill.mjs';
+import { clientKey, inputClients } from './react-registry.mjs';
 
 const packages = {
   'input-trigger': '72a40f4943f62446a77573290080210ff5e35a04a96fc6620edb91513a6e6a43',
@@ -23,6 +24,7 @@ const inputSeats = {
   'conversation.session.header.actions': 'agentLabel',
 };
 const modelOptions = 'conversation.input.model.options';
+const modelPane = 'conversation.input.model.pane';
 const overlay = 'shell.overlay';
 const teamDialogSeat = 'teamDialog';
 
@@ -59,9 +61,11 @@ function inputPopupFlow(node) {
 
 export function createInputClient(host, connect) {
   const { jsx, emit } = host;
-  const clients = host.load(packages, {
+  const InputPortal = ({ children }) => jsx('div', { 'data-dshr-portal': true, children });
+  const load = pins => host.load(pins, {
     services: { '@deepseek-ai/cordis': { Service } },
   });
+  const clients = globalThis.dshrClients03 ? new Map() : load(packages);
   function applyEdit(view, event, payload) {
     const span = payload.span ?? payload.guard?.span;
     if (!span || span.draftRev !== view.track?.revision || view.edited === span.draftRev) return false;
@@ -78,7 +82,7 @@ export function createInputClient(host, connect) {
     if (view !== host.current) return;
     const id = view.session;
     const locale = createLocale({ english: true });
-    const slots = createSlots([...Object.keys(inputSeats), modelOptions, overlay]);
+    const slots = createSlots([...Object.keys(inputSeats), modelOptions, modelPane, overlay]);
     const byId = Object.create(null);
     const sessionList = createSnapshotStore({ byId });
     const retainInfo = createSnapshotStore({ retainedBy: { mainView: 1 } });
@@ -187,6 +191,7 @@ export function createInputClient(host, connect) {
     ctx.remote = {
       $on: ctx.on,
       $host: {},
+      models: { catalog: () => call('session/modelCatalog', {}) },
       session: {
         modelCatalog: () => call('session/modelCatalog', {}),
         async selectModel(request) {
@@ -275,24 +280,38 @@ export function createInputClient(host, connect) {
         },
       },
     };
-    const install = createClientInstaller(ctx, clients, remoteHost.enabled);
-    if (install('input-trigger')) {
-      if (install('commands', !!view.commands)) {
+    const mountClient = createClientInstaller(ctx, clients, remoteHost.enabled);
+    // Native controls have session-specific prerequisites in addition to
+    // Profile membership. Other contributors must satisfy every injection.
+    const capabilities = {
+      'input-trigger': true, commands: !!view.commands, skill: !!view.skills, reference: !!view.references,
+      'model-selection': !!view.models, 'permission-presets': !!view.permissions,
+      'agent-preset': !!view.agentPreset, 'agent-team': !!view.models && view.teamClient !== false,
+    };
+    const rows = globalThis.dshrClients03 ? inputClients(remoteHost.enabled) :
+      Object.keys(packages).map(key => ({ name: '@deepseek-ai/dsh-client-ui-' + key }));
+    const install = row => {
+      const key = clientKey(row.name);
+      if (Object.hasOwn(capabilities, key) && !capabilities[key]) return;
+      if (row.services?.includes('inputTriggers') && !ctx.get('inputTriggers')) return;
+      if (!Object.hasOwn(capabilities, key) && row.services.some(service => ctx.get(service) === undefined)) return;
+      if (!clients.has(key)) clients.set(key, load({ [key]: row }).get(key));
+      if (mountClient(key) && key === 'commands') {
         ctx.get('commandUi').register({
           name: 'file', label: () => '添加文件', available: () => true,
           ui: { kind: 'action', run: () => emit(view, 'file', { revision: view.edited }) },
         });
       }
-      install('skill', !!view.skills);
-      install('reference', !!view.references);
-    }
+    };
+    const trigger = row => row.services?.includes('inputTriggers') ||
+      (!row.services && ['commands', 'reference', 'skill'].includes(clientKey(row.name)));
+    const provider = row => clientKey(row.name) === 'input-trigger';
+    rows.filter(provider).forEach(install);
+    if (ctx.get('inputTriggers')) rows.filter(trigger).forEach(install);
     view.commands = ctx.get('commandUi');
     ctx.commandUi ??= { decorate() {}, dismiss() {}, register: () => () => {} };
-    install('model-selection', !!view.models);
-    install('permission-presets', !!view.permissions);
     view.reflect();
-    install('agent-preset', !!view.agentPreset);
-    install('agent-team', !!view.models);
+    rows.filter(row => !provider(row) && !trigger(row)).forEach(install);
     view.controller = ctx.get('inputTriggers')?.sessionOf(ctx);
     view.commandPopup = view.commands?.popupFor(ctx);
     view.ready = true;
@@ -301,14 +320,17 @@ export function createInputClient(host, connect) {
     const sessionHooks = bindClientHooks({ sessions: sessionList, sessionRetainInfo: retainInfo, developerTools });
     const teamToggle = slots.get(modelOptions, 'agent-team');
     const teamForm = slots.get(overlay, 'agent-team.disable');
-    const teamToggleProps = teamToggle?.descriptor.inject(id);
+    const teamPane = slots.get(modelPane, 'agent-team');
+    const teamToggleProps = teamToggle?.descriptor.inject?.(id);
+    const teamPaneProps = teamPane?.descriptor.inject(id);
     const teamFormProps = teamForm?.descriptor.inject();
     if (teamFormProps) view.cancelTeamDisable = () => teamFormProps.cancelDisable(id);
     const renderModelOptions = (name, owner, options) => {
-      if (name !== modelOptions || !teamToggle) return options?.fallback ?? null;
-      return jsx(teamToggle.component, {
-        ...owner, ...teamToggleProps, sessionId: id,
-        t: locale.bind(teamToggle.descriptor.locale), useProjection: projection,
+      const item = name === modelOptions ? teamToggle : name === modelPane && options?.entryKey === 'agent-team' ? teamPane : null;
+      if (!item) return options?.fallback ?? null;
+      return jsx(item.component, {
+        ...owner, ...(item === teamPane ? teamPaneProps : teamToggleProps), sessionId: id,
+        t: locale.bind(item.descriptor.locale), useProjection: projection,
         useSession: select => select({ subagent: null }),
         ...sessionHooks,
       });
@@ -329,14 +351,16 @@ export function createInputClient(host, connect) {
           return jsx('div', { 'data-dshr-seat': seat, children: jsx(component, {
             ...injected, sessionId: id, t: locale.bind(descriptor.locale),
             ...bindClientHooks(hooks), ...sessionHooks, useAgentPresetSeat,
+            useMediaQuery: () => false, useMobile: () => false, useDocumentPortal: () => InputPortal,
           }) }, seat);
         }
-        const injected = descriptor.inject(id);
+        const injected = descriptor.inject?.(id) ?? {};
         return jsx('div', {
           'data-dshr-seat': seat,
           children: React.createElement(component, {
             ...injected, t: locale.bind(descriptor.locale), locked: view.controls?.locked ?? false,
-            renderSlot: renderModelOptions,
+            renderSlot: renderModelOptions, useMobile: () => false, useDocumentPortal: () => InputPortal,
+            useMediaQuery: () => false,
             useProjection: projection,
             ...bindClientHooks(injected.hooks),
           }),

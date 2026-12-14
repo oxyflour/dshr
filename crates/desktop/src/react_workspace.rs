@@ -1060,6 +1060,7 @@ impl Conversation {
             "settingsGeneration":self.settings_generation(),
             "manager":self.manager_panel_open().then_some(self.panel_generation),
             "profileRevision":self.react_workspace.profile_revision,
+            "disabledClients":self.ui_preferences.disabled_clients.names(),
             "schedule":{
                 "revision":self.schedule_revision,
                 "main":self.schedule_panel_open().then_some(self.panel_generation),
@@ -1637,6 +1638,9 @@ impl Conversation {
                     self.react_workspace.login_generation = Some(generation);
                 }
                 let initialize = method == "initializeDefaultModel";
+                let preset_change = method == "mutate"
+                    && matches!(input["ns"].as_str(), Some("agent-preset-registry" | "ui-settings"));
+                let preset_only = method == "mutate" && input["ns"] == "agent-preset-registry";
                 let receipt = self.react_workspace.receipt(request);
                 let stop = watch.then(|| {
                     let (cancel, stop) = tokio::sync::oneshot::channel();
@@ -1661,13 +1665,20 @@ impl Conversation {
                             } else { "无法读取或保存设置。" };
                             json!({"ok":false,"error":{"message":message}})
                         });
-                    let preferences = (write && result["ok"] == true)
+                    let preferences = (write && !preset_only && result["ok"] == true)
                         .then(|| crate::ui_preferences::UiPreferences::load(&home).ok()).flatten();
                     (result, preferences)
                 });
                 cx.spawn(async move |owner, cx| {
                     let (mut result, preferences) = work.await;
                     let _ = owner.update(cx, |this, cx| {
+                        // Changing the default must not reapply the system theme
+                        // and remount the settings window on its first tab.
+                        if preset_change && result["ok"] == true {
+                            this.refresh_preset_menu();
+                            this.refresh_react_input();
+                            cx.notify();
+                        }
                         if let Some(preferences) = preferences {
                             this.apply_ui_preferences(preferences, cx);
                         }

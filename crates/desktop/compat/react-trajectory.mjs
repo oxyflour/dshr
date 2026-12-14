@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { verified } from './react-assets.mjs';
 import { runInNewContext } from 'node:vm';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 import { registerConversationClient } from './react-work-docks.mjs';
@@ -7,11 +8,15 @@ const seat = 'conversation.view';
 const selectStore = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
 const noop = () => {};
 
-function virtualizerFromFrontend(frontend) {
-  const start = frontend.indexOf('function nN(e,t,r)');
-  const end = frontend.indexOf('const Z0=typeof document', start);
+function virtualizerFromFrontend(frontend, archive) {
+  const current = globalThis.dshrClients03;
+  if (current) frontend = verified(archive,
+    'dsh/node_modules/@deepseek-ai/dsh-client-ui-react/lib/client.react-virtual.js',
+    '3c3081b22444673ba8523e1f02b10400fa273eaf2fa902fd5aeca0c3a059701d');
+  const start = frontend.indexOf(current ? 'function createLazyMeasurementsView(' : 'function nN(e,t,r)');
+  const end = frontend.indexOf(current ? 'var esm_exports=' : 'const Z0=typeof document', start);
   // Use the locked frontend's TanStack core with GPUI scroll metrics.
-  const Virtualizer = runInNewContext(frontend.slice(start, end) + ';Ow');
+  const Virtualizer = runInNewContext(frontend.slice(start, end) + (current ? ';Virtualizer' : ';Ow'));
   return options => {
     const [, refresh] = React.useReducer(value => value + 1, 0);
     const [virtualizer] = React.useState(() => new Virtualizer(options));
@@ -57,6 +62,8 @@ export function createTrajectoryClient(host, archive) {
   let resolveHooks;
   ctx.uiSession.provide = ({ resolve }) => { resolveHooks = resolve; };
   ctx.sessions.binding = session => host.current?.session === session ? host.current.owner : undefined;
+  const retained = createSnapshotStore({ retainedFacets: { conversation: 1 } });
+  ctx.sessions.retainInfo = () => retained;
   ctx.logger = { warn: noop };
   // Persisted results already arrive through the session event feed.
   ctx.remote = { $stream: () => ({ async *[Symbol.asyncIterator]() {}, dispose: async () => {} }) };
@@ -130,7 +137,7 @@ export function createTrajectoryClient(host, archive) {
     trajectory: '1ecf2b126f8cd60deec659314a43194dbc51fb622078027f663a1d4fe5895bbf',
   }, { services: {
     'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
-    '@tanstack/react-virtual': { useVirtualizer: virtualizerFromFrontend(host.frontend) },
+    '@tanstack/react-virtual': { useVirtualizer: virtualizerFromFrontend(host.frontend, archive) },
   }, components: {
     JsonTree,
     extractMarkdownPlainText: text => text.replace(/!?(?:\[([^\]]*)\])\([^)]*\)/gu, '$1').replace(/[`*_~]/gu, ''),

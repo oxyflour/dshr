@@ -4,11 +4,12 @@ import { resolve } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-const release = '0.2.2-rc.5';
 const require = createRequire(resolve(process.argv[1], 'package.json'));
-if (require('@deepseek-ai/dsh/package.json').version !== release) throw Error(`dsh requires ${release}`);
+const release = require('@deepseek-ai/dsh/package.json').version;
+const registryRelease = release === '0.3.0-rc.1';
+if (!registryRelease && release !== '0.2.2-rc.5') throw Error('incorrect DSH release');
 const cordis = require('@deepseek-ai/cordis/package.json').version;
-if (cordis !== '4.1.0') throw Error('Cordis requires 4.1.0');
+if (cordis !== (registryRelease ? '4.2.0' : '4.1.0')) throw Error('incorrect Cordis release');
 
 globalThis.console = new Console(process.stderr);
 const load = (name) => import(pathToFileURL(require.resolve(`@deepseek-ai/${name}`)));
@@ -21,12 +22,14 @@ function loadDsh(name) {
   return packages.get(name);
 }
 const abi = await load('cordis');
-const providers = new Map([['sessions', 'dsh-session'], ['sessionProjections', 'dsh-session-projection'], ['agents', 'dsh-agent']]);
+const providers = new Map([['sessions', registryRelease ? 'dsh-session-store' : 'dsh-session'], ['sessionProjections', 'dsh-session-projection'], ['agents', 'dsh-agent']]);
 const toolPackages = new Map([
-  ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'], ['tool-executor-native', 'dsh-tool-executor-native'],
+  ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
+  [registryRelease ? 'tool-registry-native' : 'tool-executor-native', registryRelease ? 'dsh-tool-registry-native' : 'dsh-tool-executor-native'],
   ['timeout-policy', 'dsh-tool-call-timeout-policy'], ['tool-todo', 'dsh-tool-todo'],
 ]);
 const context = callFrame().ctx;
+if (registryRelease) await context.plugin((await loadDsh('dsh-session-data')).SessionDataService);
 const loaded = new Map();
 let mounted;
 let tools;
@@ -38,7 +41,8 @@ let sequence = 0;
 function state() {
   const hooks = context.events._hooks['llm/stream'] ?? [];
   return { titleActive: Boolean(context.get('sessionTitle')), hooks: hooks.length, activations,
-    toolPlugins: tools?.ids ?? [], toolNames: context.get('tools')?.definitions().map(tool => tool.name) ?? [] };
+    toolPlugins: tools?.ids ?? [], toolNames: tools ?
+      (registryRelease ? context.tools.getAll() : context.tools.definitions()).map(tool => tool.name) : [] };
 }
 
 function service(generation) {
@@ -48,7 +52,7 @@ function service(generation) {
   return title;
 }
 
-const { onSnapshot, installSessionRoute } = sessionRoutes(loadDsh, context);
+const { onSnapshot, installSessionRoute } = sessionRoutes(loadDsh, context, registryRelease);
 
 async function disposeFibers(fibers) {
   const errors = [];
@@ -84,6 +88,14 @@ async function mountTools(mounts) {
   if (tools) throw Error('tool chain is already mounted');
   const fibers = [];
   try {
+    if (registryRelease) {
+      if (!context.get('sessionProjections')) {
+        const projection = context.plugin((await loadDsh('dsh-session-projection')).default);
+        fibers.push(projection);
+        await projection;
+      }
+      mounts = mounts.map(row => row.id === 'tool-executor-native' ? { ...row, id: 'tool-registry-native' } : row);
+    }
     for (const { id, config } of mounts) {
       const name = toolPackages.get(id);
       if (!name) throw Error(`unknown tool plugin ${id}`);
@@ -99,7 +111,9 @@ async function mountTools(mounts) {
         throw Error(`tool plugin ${id} (@deepseek-ai/${name}): ${error.message}`, { cause: error });
       }
     }
-    const { schemas } = context.tools.selectExecutor().describe(context.tools.definitions());
+    const { projectToolSchema } = await loadDsh('dsh-tools');
+    const schemas = registryRelease ? context.tools.getAll().map(tool => projectToolSchema(tool, false))
+      : context.tools.selectExecutor().describe(context.tools.definitions()).schemas;
     if (schemas.length !== 1 || schemas[0].name !== 'todo_write') throw Error('unexpected tool registration');
     tools = { fibers, ids: mounts.map(mount => mount.id), generation: ++sequence };
     return { generation: sequence, schema: schemas[0] };
@@ -230,7 +244,10 @@ async function handle(operation, args, callHost) {
     case 'probe-title': {
       const title = service(args.generation);
       const { createUserMessage } = await loadDsh('dsh-llm');
-      const session = context.sessions.prepare(`probe-${++sequence}`);
+      const id = `probe-${++sequence}`;
+      const session = registryRelease
+        ? await registrySession(loadDsh, context, id, undefined, [], 0, 'create')
+        : context.sessions.prepare(id);
       const detach = context.sessions.enter(session);
       try {
         context.sessions.announce(session);
@@ -261,7 +278,7 @@ async function handle(operation, args, callHost) {
     case 'mcp/open': {
       if (mcp) throw Error('MCP tools are already active');
       const { createMcpHandlers } = await loadAdapter(args.adapter);
-      const handlers = createMcpHandlers(callFrame().ctx, loadDsh, args.measureStartup);
+      const handlers = createMcpHandlers(callFrame().ctx, loadDsh, args.measureStartup, registryRelease);
       try {
         const response = await handlers.open(args.settings);
         mcp = handlers;

@@ -1,0 +1,23 @@
+✖ composer Worker connects the stock seats, drag events, image portal and rail geometry (12013.3642ms)
+ℹ Plan review rendered
+ℹ Original plan preview rendered
+ℹ Both original plan actions resolved
+ℹ Foreground question rendered
+ℹ Multi-select worked with mouse and keyboard
+ℹ Paginated to the second question
+ℹ Native edit stored in original draft
+ℹ Continued question restored original draft
+✖ stock command cards render recorded results, team failures and manual compaction (15010.6177ms)
+✖ stock changed-files card folds, previews and opens the selected review coordinate (12011.3279ms)
+✖ stock model status cards count down, preserve disclosure and isolate sessions (12006.5695ms)
+✖ stock message skill references open the catalog file only in the owning session (891.0233ms)
+✖ stock skill tool rows show the recorded lifecycle and scope their details (600.9686ms)
+✖ stock Cordis cards render source tabs and follow the selected session inventory (20014.2338ms)
+✖ stock transcript file menu obtains file bytes and submits native Save As for the same target (12014.4289ms)
+✖ stock file menu opens a line in the original floating document preview (12015.0938ms)
+✖ PDF and Office file menus support docked and floating previews (12005.6449ms)
+✖ stock image menus copy normalized PNG and send original attachment saves to the native host (12012.4354ms)
+✖ stock user text renders references and quotes with session-local credential reveal (799.334ms)
+✖ stock sent message cards display files and images and route copy, branch and rating actions (12008.4763ms)
+✖ main slot binds plugin edits to the open inventory and retires stale replies (12009.6381ms)
+✖ locked settings contributions follow the profile and release the inventory tab (15003.2897ms)

@@ -212,11 +212,16 @@ async function declarations(selected, extensions, plugins) {
     const extension = extensions.find(row => row.id === entry.id && row.name === entry.name);
     // The executor can outlive a registration. Key ESM instances by the
     // authorized bytes so a re-enabled entry cannot reuse the prior version.
+    const stateOnly = currentDesktop && entry.id === 'session-data-persisted' && !extension;
     const module = await import(extension ? entry.name + '?sha256=' + extension.digest
-      : locked(entry.name.slice('@deepseek-ai/'.length)));
+      : locked(stateOnly ? 'dsh-session-data' : entry.name.slice('@deepseek-ai/'.length)));
     // The selected export comes from the Core grant, never the profile.
     // Controller modules can export several independent services.
-    const plugin = entry.symbol ? module[entry.symbol] : module.default ?? module;
+    // Only the state-definition registry is needed for prompt projections.
+    // Never install the persisted implementation or give it a storage handle.
+    const plugin = stateOnly
+      ? module.SessionDataService
+      : entry.symbol ? module[entry.symbol] : module.default ?? module;
     if (!plugin) throw Error('Missing registered export: ' + entry.id);
     plugins.set(entry.id, plugin);
     const inject = plugin.inject ?? [];

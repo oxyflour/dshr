@@ -4567,7 +4567,12 @@ fn session_list(_: Options, store: PersistenceBackend) -> io::Result<ExitCode> {
 fn session_query(mut options: Options) -> io::Result<ExitCode> {
     let persistence = options.persistence_config()?;
     let config = if let Some(plan) = options.dsh_plan.as_ref() {
-        plan.enabled_config("session", "@deepseek-ai/dsh-session")?;
+        let store = if plan.upstream_version == "0.3.0-rc.1" {
+            "@deepseek-ai/dsh-session-store"
+        } else {
+            "@deepseek-ai/dsh-session"
+        };
+        plan.enabled_config("session", store)?;
         let config = plan.enabled_config(
             "session-query-sqlite",
             "@deepseek-ai/dsh-session-query-sqlite",

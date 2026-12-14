@@ -21,6 +21,14 @@ export function createFeedbackClient(host) {
     };
     const context = createClientContext({
       locale, slots,
+      sessions: {
+        async using(session, { signal }, action) {
+          const live = () => host.current === view && session === view.session && !signal.aborted;
+          if (!live()) return unavailable;
+          const value = await action();
+          return live() ? value : unavailable;
+        },
+      },
       remote: { messageFeedback: { list: call('list'), put: call('put'), delete: call('delete') },
         sessionFeedback: { record: call('record') } },
     }, view);

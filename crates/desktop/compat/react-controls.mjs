@@ -387,15 +387,46 @@ function ancestry(view, id) {
 
 // The frontend digest is verified before reading these pure icon definitions.
 // Resolve its sprite entries and JSX outlines without running the Web bootstrap.
-export function readControlIcons(frontend) {
+export function readControlIcons(frontend, artwork) {
   const slice = (start, end) => frontend.slice(frontend.indexOf(start), frontend.indexOf(end));
-  const sprite = runInNewContext('const RR=1,' + slice('pi=1.3,Vw={', ',p7={') + ';Vw');
   const element = (type, props) => ({ type, props });
+  const outline = node => ({ svg: svgMarkup(node), size: 16 });
+  const current = {};
+  if (artwork) {
+    const start = artwork.indexOf('const ICON_REGULAR_STROKE=');
+    const end = artwork.indexOf('const STROKES=', start);
+    if (start < 0 || end < 0) throw new Error('Missing Client icon artwork');
+    const icons = runInNewContext(artwork.slice(start, end) + 'ICON_ARTWORK');
+    for (const [, name, glyph, weight] of artwork.matchAll(/const (Icon\w+)=productIcon\(`([\w-]+)`,`(regular|medium)`\)/g)) {
+      current[name] = { size: icons[glyph].size, svg: icons[glyph].svg(weight === 'medium' ? 1.3 : 1) };
+    }
+    // AppsAdd has its own compact variant outside the generated productIcon list.
+    for (const [weight, stroke] of [['Regular', 1], ['Medium', 1.3]]) {
+      const wide = icons['apps-add-outline'];
+      const compact = icons['apps-add-compact-outline'];
+      current['IconAppsAddOutline' + weight] = { size: wide.size, svg: wide.svg(stroke),
+        compact: { size: compact.size, svg: compact.svg(stroke) } };
+    }
+    const shapes = artwork.slice(artwork.indexOf('function ReadOnlyArtwork('), artwork.indexOf('function PermissionIconReadOnlyRegular('));
+    const permissions = runInNewContext(shapes + ';({ReadOnlyArtwork, WorkspaceWriteArtwork, FullAccessArtwork, AutoReviewArtwork})',
+      { react_jsx_runtime: { jsx: element, jsxs: element } });
+    for (const [name, draw] of Object.entries(permissions)) {
+      for (const [weight, strokeWidth] of [['Regular', 1], ['Medium', 1.3]]) {
+        current['PermissionIcon' + name.replace('Artwork', '') + weight] = outline(draw({ strokeWidth }));
+      }
+    }
+    const reference = runInNewContext(artwork.slice(artwork.indexOf('const ChatLinesOutlineArtwork='),
+      artwork.indexOf('function ReferenceIconRegular(')) + ';ReferenceIconArtwork',
+      { react_jsx_runtime: { jsx: element, jsxs: element } });
+    current.ReferenceIconRegular = Object.fromEntries(['file', 'folder', 'session']
+      .map(kind => [kind, outline(reference({ kind, strokeWidth: 1 }))]));
+    return current;
+  }
+  const sprite = runInNewContext('const RR=1,' + slice('pi=1.3,Vw={', ',p7={') + ';Vw');
   const outlines = runInNewContext(slice('function pb(', 'const aZ=') + ';({qH,GH,YH,eZ,_b})', {
     m: { jsx: element, jsxs: element },
   });
   const vector = (name, weight = 1) => ({ svg: sprite[name].svg(weight), size: sprite[name].size });
-  const outline = node => ({ svg: svgMarkup(node), size: 16 });
   return {
     IconAgentPresetOutlineRegular: vector('agent-preset-outline'),
     IconAgentPresetOutlineMedium: vector('agent-preset-outline', 1.3),
@@ -515,7 +546,7 @@ export function controlPrimitives({ jsx, token, document, icons }) {
     return vector ? jsx('svg', { className, width: size, height: size, style, hostSvg: vector.svg }) : null;
   }
   const iconPrimitives = Object.fromEntries(Object.entries(vectors).map(([name, vector]) =>
-    [name, props => renderIcon(vector, props)]));
+    [name, props => renderIcon(props.compact && vector.compact ? vector.compact : vector, props)]));
   const check = iconPrimitives.IconCheckOutlineRegular;
   const menuItemStyle = danger => ({
     flexDirection: 'row', alignItems: 'center', minHeight: 34, gap: 6, padding: [6, 8],

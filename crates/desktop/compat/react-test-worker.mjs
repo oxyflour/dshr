@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { inspectDesktopArchive } from '../../../tools/dsh/desktop-asar.mjs';
 
 export function nodes(node) {
   return node ? [node, ...node.children.flatMap(nodes)] : [];
@@ -12,6 +13,16 @@ export function nodes(node) {
 const find = (frame, predicate) => nodes(frame.tree).find(predicate);
 
 let embeddedFixture;
+let release;
+export function registryRelease() {
+  const executable = process.env.DSHR_DESKTOP_DSH || join(
+    process.env.LOCALAPPDATA ?? '', 'Programs', 'DeepSeek Harness', 'DeepSeek Harness.exe',
+  );
+  release ??= inspectDesktopArchive(join(dirname(executable), 'resources', 'app.asar'),
+    archive => archive.readJson('package.json').version);
+  assert(['0.2.2-rc.5', '0.3.0-rc.1'].includes(release));
+  return release === '0.3.0-rc.1';
+}
 export function useEmbeddedFixture(path) {
   embeddedFixture = path;
 }

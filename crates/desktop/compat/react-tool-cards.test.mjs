@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { nodes as flatten, startHostedWorker } from './react-test-worker.mjs';
+import { nodes as flatten, registryRelease, startHostedWorker } from './react-test-worker.mjs';
+
+async function expandProgram(next, event, key, serial) {
+  const frame = await next(frame => frame.key === key && frame.serial === serial);
+  const rows = flatten(frame.tree).filter(node => node.tag === 'button' && node.events.includes('click'));
+  assert.equal(rows.length, 1, 'only the program disclosure is visible before expansion');
+  const [row] = rows;
+  event(row, 'click', { serial });
+}
 
 function startTranscriptWorker(t, mode = 'tools') {
   const worker = startHostedWorker(t, mode);
@@ -704,7 +712,8 @@ test('stock model status cards count down, preserve disclosure and isolate sessi
     kind: 'model-retry', data: { current: { seq: attempt + 10, retry: attempt, mode: 'normal', maxRetries: 3,
       delayMs: 3250, retryState: state, failure: { code: 'SERVER', message: 'HTTP 503 synthetic response' } } },
   } } });
-  const retryFrame = (label, serial = 1) => next(frame => frame.key === key && frame.serial === serial && has(frame, label));
+  const retryFrame = (label, serial = 1) => next(frame => frame.key === key && frame.serial === serial &&
+    (has(frame, label) || nodes(frame).some(node => node.label === label)));
 
   send({ kind: 'show', session: 'owner' });
   retry('scheduled', 1);
@@ -883,7 +892,8 @@ test('stock message skill references open the catalog file only in the owning se
   const current = await next(frame => frame.kind === 'skillCatalogRequest' && frame.serial === 2);
   reply(2, current.request, 'C:/fixture/Current skill/SKILL.md');
   assert.deepEqual(await next(frame => frame.kind === 'skillResource'), { kind: 'skillResource', serial: 2,
-    address: 'dsh-resource://file/session/neighbor/Current%20skill/SKILL.md' });
+    address: registryRelease() ? 'dsh-resource://file/session/neighbor/C:/fixture/Current%20skill/SKILL.md'
+      : 'dsh-resource://file/session/neighbor/Current%20skill/SKILL.md' });
 
   send({ kind: 'skillCatalogChanged', serial: 2 });
   event(chip(frame), 'click', { serial: 2 });
@@ -910,14 +920,15 @@ test('stock skill tool rows show the recorded lifecycle and scope their details'
   const result = { ...call, kind: 'tool-result', call: { name: 'skill', argsRaw: call.argsRaw },
     content: [{ type: 'text', text: output }], isError: false };
   const put = (block, serial = 1) => send({ serial, kind: 'upsert', card: { key: block.callId, block } });
-  const disclosure = frame => nodes(frame).find(node => node.role === 'button' && node.events.includes('click')
+  // The collapsed program also takes its label from the nested skill.
+  const disclosure = frame => nodes(frame).findLast(node => node.role === 'button' && node.events.includes('click')
     && flatten(node).some(child => child.text === '加载技能'));
   const body = frame => nodes(frame).find(node => node.tag === 'pre' && flatten(node).some(child => child.text === output));
   send({ kind: 'show', session: 'owner', workspace: 'C:/fixture', fontSize: 16 });
   put({ ...call, phase: 'preparing' });
   let frame = await next(frame => frame.key === call.callId && nodes(frame).some(n => n.label === '准备加载技能'));
   assert(!has(frame, '准备加载技能'), 'screen-reader label must not create a second text run');
-  assert(nodes(frame).some(node => node.svg && node.style.width === 16));
+  assert(nodes(frame).some(node => node.svg && node.style.width === (registryRelease() ? 14 : 16)));
   assert.equal(disclosure(frame), undefined);
   put({ ...call, phase: 'start' });
   await next(frame => frame.key === call.callId && has(frame, 'project-guide'));
@@ -948,6 +959,7 @@ test('stock skill tool rows show the recorded lifecycle and scope their details'
   send({ kind: 'show', serial: 2, session: 'neighbor', workspace: 'C:/fixture' });
   const nested = { ...failure, parentCallId: 'ptc' };
   put({ callId: 'ptc', name: 'run_code', argsRaw: '{}', phase: 'start', subCalls: [nested] }, 2);
+  if (registryRelease()) await expandProgram(next, event, 'ptc', 2);
   frame = await next(frame => frame.serial === 2 && frame.key === 'ptc' && has(frame, '无法加载技能'));
   event(stale, 'click', { serial: 1 });
   assert(!has(frame, '错误明细'));
@@ -1032,6 +1044,7 @@ test('stock Cordis cards render source tabs and follow the selected session inve
   const remove = settled(call('cordis_undefine', 'remove', { pluginId }), 46, '已移除');
   put({ ...call('run_code', 'program', {}), phase: 'start', subCalls: [{ ...remove, parentCallId: 'program' }] });
   const removing = await inventory();
+  if (registryRelease()) await expandProgram(next, event, 'program', 1);
   await frameFor('program', '移除 Cordis 插件');
   reply(removing, { ok: true, value: [] });
   frame = await frameFor('latest', '包已不存在');
@@ -1649,14 +1662,21 @@ test('stock user text renders references and quotes with session-local credentia
   const upsert = (card, serial = 1) => send({ kind: 'upsert', card, serial });
   send(settings);
   upsert(card);
-  const hidden = await next(frame => frame.key === key);
+  if (registryRelease()) {
+    const probe = await next(frame => frame.kind === 'referenceStat');
+    assert.equal(probe.path, 'notes/read me.md');
+    send({ kind: 'reply', request: probe.request, result: { ok: true } });
+  }
+  const hidden = await next(frame => frame.key === key && control(frame, 'read me.md'));
   assert(nodes(hidden).some(node => node.inlineFlow));
   assert(nodes(hidden).some(node => node.inlineRun));
   assert(has(hidden, '原版引文') && has(hidden, '旧会话') && has(hidden, '末行'));
   assert(!JSON.stringify(hidden).includes(marker));
   event(control(hidden, 'read me.md'), 'key', { key: 'Enter' });
   assert.deepEqual(await next(frame => frame.kind === 'resource'),
-    { kind: 'resource', serial: 1, address: 'dsh-resource://file/session/s1/notes/read%20me.md' });
+    { kind: 'resource', serial: 1, address: registryRelease()
+      ? 'dsh-resource://file/session/s1/C:/fixture/notes/read%20me.md'
+      : 'dsh-resource://file/session/s1/notes/read%20me.md' });
   const reveal = control(hidden, '显示密钥');
   event(reveal, 'click');
   const shown = await next(frame => frame.key === key && has(frame, marker));
@@ -1670,13 +1690,27 @@ test('stock user text renders references and quotes with session-local credentia
   await next(frame => frame.key === key && has(frame, marker));
   send({ ...settings, serial: 2, session: 's2' });
   upsert(card, 2);
-  await next(frame => frame.key === key && frame.serial === 2);
+  const pending = await next(frame => frame.key === key && frame.serial === 2);
+  let staleProbe;
+  if (registryRelease()) {
+    assert(!control(pending, 'read me.md'));
+    staleProbe = await next(frame => frame.kind === 'referenceStat' && frame.serial === 2);
+  }
   event(reveal, 'click');
   send({ ...settings, serial: 3 });
   upsert(card, 3);
   const restored = await next(frame => frame.key === key);
   assert.equal(restored.serial, 3);
   assert(control(restored, '显示密钥') && !has(restored, marker));
+  if (staleProbe) {
+    const missing = await next(frame => frame.kind === 'referenceStat' && frame.serial === 3);
+    send({ kind: 'reply', serial: 2, request: staleProbe.request, result: { ok: true } });
+    send({ kind: 'reply', serial: 3, request: missing.request,
+      result: { ok: false, error: { code: 'workspace-file/not-found' } } });
+    event(control(restored, '显示密钥'), 'click', { serial: 3 });
+    const checked = await next(frame => frame.key === key && has(frame, marker));
+    assert(!control(checked, 'read me.md'));
+  }
   send({ ...settings, serial: 4, maskCredentials: false, referenceUi: false, messageQuotes: false });
   upsert(card, 4);
   const disabled = await next(frame => frame.key === key);

@@ -14,7 +14,7 @@ mod models;
 pub use models::ModelSettings;
 
 const INVENTORY: &str = "@deepseek-ai/dsh-host-plugin-inventory";
-const CONTRIBUTIONS: &[(&str, &str)] = &[
+const BASELINE_CONTRIBUTIONS: &[(&str, &str)] = &[
     ("plugin-inventory", INVENTORY),
     ("ui-settings-models", models::CLIENT),
     ("ui-settings-account", account::CLIENT),
@@ -82,7 +82,7 @@ const SCHEMAS: &[(&str, &str)] = &[
 
 // Each built-in configuration card can reach only its own selected namespaces.
 type Grant = (&'static str, &'static str);
-const CARDS: &[(Grant, &[Grant])] = &[
+const BASELINE_CARDS: &[(Grant, &[Grant])] = &[
     (
         ("ui-settings-agent-loop", "@deepseek-ai/dsh-client-ui-settings-agent-loop"),
         &[("agent-loop", "@deepseek-ai/dsh-agent-loop")],
@@ -96,17 +96,68 @@ const CARDS: &[(Grant, &[Grant])] = &[
     ),
 ];
 
+#[derive(serde::Deserialize)]
+struct Client<'a> {
+    id: &'a str,
+    name: &'a str,
+    #[serde(borrow)]
+    slots: Vec<&'a str>,
+    #[serde(borrow)]
+    grants: Vec<(&'a str, &'a str)>,
+}
+
+// Only release-generated identities may request a form. A profile can disable
+// them, but cannot supply a module name, a namespace or an RPC capability.
+async fn selection(registrations: &DesktopRegistrations, cards: bool)
+    -> io::Result<(Vec<&'static str>, Vec<Grant>)>
+{
+    let mut candidates = Vec::new();
+    let mut forms = Vec::new();
+    if registrations.registry_release() {
+        static DIRECTORY: std::sync::OnceLock<Vec<Client<'static>>> = std::sync::OnceLock::new();
+        let directory = DIRECTORY.get_or_init(|| serde_json::from_str(include_str!(
+            "../../../desktop/compat/client-registry-0.3.json"
+        )).expect("locked client directory"));
+        for row in directory {
+            let contributes = row.slots.iter().any(|slot| if cards {
+                *slot == "plugins.item"
+            } else {
+                slot.starts_with("settings.") && !row.slots.contains(&"sidebar.settings")
+            });
+            if contributes {
+                candidates.push((row.id, row.name));
+                forms.push((row.name, row.grants.as_slice()));
+            }
+        }
+        if !cards { candidates.push(("plugin-inventory", INVENTORY)); }
+    } else if cards {
+        for &(client, rows) in BASELINE_CARDS {
+            candidates.push(client);
+            forms.push((client.1, rows));
+        }
+    } else {
+        candidates.extend_from_slice(BASELINE_CONTRIBUTIONS);
+    }
+    let enabled = registrations.enabled(&candidates).await?;
+    // Core's independent account, model and settings contracts still need
+    // their own validated schemas even if a visual contribution is absent.
+    let mut grants = if cards { Vec::new() } else { SCHEMAS.to_vec() };
+    for (owner, rows) in forms {
+        if !enabled.contains(&owner) { continue; }
+        for &grant in rows {
+            if !grants.contains(&grant) { grants.push(grant); }
+        }
+    }
+    Ok((enabled, grants))
+}
+
 impl super::DesktopProfileSnapshot {
     pub async fn cards(&self) -> io::Result<DesktopSettings> {
         self.inputs.check()?;
-        let clients: Vec<_> = CARDS.iter().map(|&(client, _)| client).collect();
-        let enabled = self.registrations.enabled(&clients).await?;
-        let grants: Vec<_> = CARDS.iter()
-            .filter(|((_, name), _)| enabled.contains(name))
-            .flat_map(|(_, rows)| rows.iter().copied())
-            .collect();
+        let (enabled, grants) = selection(&self.registrations, true).await?;
         let namespaces = DesktopSettings::describe(&self.inputs, &self.registrations, &grants).await?;
         Ok(DesktopSettings {
+            card_scope: true,
             inputs: self.inputs.clone(),
             registrations: self.registrations.clone(),
             grants,
@@ -123,9 +174,8 @@ impl super::DesktopProfileSnapshot {
         revision: u64,
         ops: Vec<SettingsEdit>,
     ) -> io::Result<Value> {
-        if cards.inputs != self.inputs || !CARDS.iter().any(|((_, name), rows)| {
-            cards.enabled.contains(name) && rows.iter().any(|(id, _)| *id == ns)
-        }) {
+        if cards.inputs != self.inputs || !cards.card_scope
+            || !cards.grants.iter().any(|(id, _)| *id == ns) {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         let result = cards.mutate(ns, revision, ops).await?;
@@ -137,6 +187,7 @@ impl super::DesktopProfileSnapshot {
 }
 
 pub struct DesktopSettings {
+    card_scope: bool,
     account: tokio::sync::OnceCell<std::sync::Arc<DesktopAccount>>,
     grants: Vec<Grant>,
     inputs: Inputs,
@@ -150,12 +201,13 @@ impl DesktopSettings {
         let inputs = Inputs::capture(home)?;
         let registrations =
             DesktopRegistrations::open(crate::plugin_runtime(), executable, home).await?;
-        let enabled = registrations.enabled(CONTRIBUTIONS).await?;
-        let namespaces = Self::describe(&inputs, &registrations, SCHEMAS).await?;
+        let (enabled, grants) = selection(&registrations, false).await?;
+        let namespaces = Self::describe(&inputs, &registrations, &grants).await?;
         Ok(Self {
+            card_scope: false,
             inputs,
             registrations,
-            grants: SCHEMAS.to_vec(),
+            grants,
             namespaces,
             enabled,
             account: Default::default(),

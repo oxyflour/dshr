@@ -664,7 +664,8 @@ async fn exercise_menus(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
             assert!(bounds.left() >= px(0.) && bounds.right() <= viewport.width);
             assert!(bounds.top() >= anchor.bottom() && bounds.bottom() <= viewport.height,
                 "{name}: {bounds:?}, trigger {anchor:?}, viewport {viewport:?}");
-            assert!(bounds.size.height <= px(max_height + 1.).min(viewport.height - px(139.)));
+            assert!(bounds.size.height <= px(max_height + 1.).min(viewport.height - px(139.)),
+                "{name} menu {bounds:?} exceeds {max_height} in {viewport:?}");
             scroll
         }).unwrap();
 
@@ -1195,6 +1196,10 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                 }
                 if settings {
                     const SEAT: &str = "workspace.settings";
+                    let exe = crate::compatibility_host::desktop_installation()?;
+                    let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
+                    let manifest_json: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
+                    let current = manifest_json["version"] == "0.3.0-rc.1";
                     let control = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
                         node.handles("click") && !node.disabled && node.label.as_deref() == Some(label))
                         .map(|node| (node.id, node.selected));
@@ -1209,6 +1214,50 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             control(this, "登录 DeepSeek").is_some()
                                 && control(this, "显示代码工作视图").is_some_and(|(_, value)| value == expected)
                         }).await?;
+                        let find_group = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
+                            node.handles("click") && !node.disabled && node.find(|text|
+                                text.text.as_deref() == Some(label)).is_some()).map(|node| node.id);
+                        if current {
+                            window.update(cx, |this, _, _| {
+                                let tab = find_group(this, "Agent 预设").expect("preset settings");
+                                this.react_workspace.event(tab, "click", json!({}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "preset roster", |this, _| {
+                                control(this, "设为新任务默认: 聊天模式").is_some()
+                            }).await?;
+                            if expected {
+                                window.update(cx, |this, _, _| {
+                                    let id = control(this, "设为新任务默认: PTC 模式").unwrap().0;
+                                    this.react_workspace.event(id, "click", json!({}));
+                                }).unwrap();
+                                wait_for_main_window(window, cx, "PTC default saved", |this, _| {
+                                    control(this, "设为新任务默认: 标准模式").is_some()
+                                        && this.preset_menu.default_preset.as_deref() == Some("ptc")
+                                }).await.map_err(|err| {
+                                    let (menu, labels) = window.update(cx, |this, _, _| {
+                                        let mut labels = Vec::new();
+                                        if let Some(panel) = seat(this, SEAT) {
+                                            panel.visit(&mut |node| labels.extend(node.label.iter().chain(&node.text).cloned()));
+                                        }
+                                        (this.preset_menu.default_preset.clone(), labels)
+                                    }).unwrap();
+                                    let saved = fs::read_to_string(&patch).is_ok_and(|text| text.contains("selectedDefault: ptc"));
+                                    io::Error::other(format!("{err}, saved {saved}, menu {menu:?}, labels {labels:?}"))
+                                })?;
+                            } else {
+                                window.update(cx, |this, _, _| {
+                                    let panel = seat(this, SEAT).unwrap();
+                                    assert!(panel.find(|n| n.text.as_deref() == Some("PTC 模式")).is_none());
+                                }).unwrap();
+                            }
+                            window.update(cx, |this, _, _| {
+                                let tab = find_group(this, "通用设置").expect("general settings");
+                                this.react_workspace.event(tab, "click", json!({}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "back to general", |this, _| {
+                                control(this, "显示代码工作视图").is_some()
+                            }).await?;
+                        }
                         if expected {
                             window.update(cx, |this, _, cx| {
                                 assert!(!this.embedded_sidebar.read(cx).started());
@@ -1220,10 +1269,15 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                                     && fs::read_to_string(&patch).is_ok_and(|text| text.contains("enabled: false"))
                             }).await?;
                         }
-                        let find_group = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
-                            node.handles("click") && !node.disabled && node.find(|text|
-                                text.text.as_deref() == Some(label)).is_some()).map(|node| node.id);
                         window.update(cx, |this, _, _| {
+                            if current {
+                                let panel = seat(this, SEAT).unwrap();
+                                for expected in ["0.3.0-rc.1", "版本与更新", "数据管理", "会话偏好"] {
+                                    assert!(panel.find(|node| node.text.as_deref().is_some_and(|text| text.contains(expected))).is_some(), "{expected}");
+                                }
+                                assert!(find_group(this, "内置插件").is_none());
+                                assert!(find_group(this, "Agent 预设").is_some());
+                            }
                             assert!(control(this, "在使用官方模型 API 时上传 Session Log").is_some());
                             let id = find_group(this, "模型").expect("models section");
                             this.react_workspace.event(id, "click", json!({}));
@@ -1249,43 +1303,45 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         wait_for_main_window(window, cx, "masked model credential input", |this, _| {
                             this.react_workspace.panel_inputs.values().any(|field| field.masked)
                         }).await?;
-                        window.update(cx, |this, _, _| {
-                            let id = find_group(this, "内置插件").expect("built-in plugin section");
-                            this.react_workspace.event(id, "click", json!({}));
-                        }).unwrap();
-                        wait_for_main_window(window, cx, "settings plugin inventory", |this, _| {
-                            find_group(this, "全局插件").is_some() && find_group(this, "会话插件").is_some()
-                        }).await?;
-                        window.update(cx, |this, _, _| {
-                            let id = find_group(this, "会话插件").unwrap();
-                            this.react_workspace.event(id, "click", json!({}));
-                        }).unwrap();
-                        wait_for_main_window(window, cx, "collapsed session inventory", |this, _| {
-                            find_group(this, "全局插件").is_some() && control(this, "下一页").is_none()
-                        }).await?;
-                        window.update(cx, |this, _, _| {
-                            let id = find_group(this, "全局插件").unwrap();
-                            this.react_workspace.event(id, "click", json!({}));
-                        }).unwrap();
-                        wait_for_main_window(window, cx, "paged global inventory", |this, _| {
-                            control(this, "下一页").is_some()
-                        }).await?;
-                        window.update(cx, |this, _, _| {
-                            let next = control(this, "下一页").unwrap().0;
-                            this.react_workspace.event(next, "click", json!({}));
-                        }).unwrap();
-                        wait_for_main_window(window, cx, "next page", |this, _| {
-                            control(this, "上一页").is_some()
-                        }).await?;
-                        window.update(cx, |this, _, _| {
-                            let field = seat(this, SEAT).unwrap().find(|node| node.input.is_some()).unwrap().id;
-                            assert!(this.react_workspace.panel_inputs.contains_key(&field));
-                            this.react_workspace.event(field, "change", json!({"value":"ui-settings-general"}));
-                        }).unwrap();
-                        wait_for_main_window(window, cx, "original inventory entries", |this, _| {
-                            seat(this, SEAT).is_some_and(|panel| panel.find(|node| node.label.as_deref()
-                                .is_some_and(|label| label.contains("ui-settings-general"))).is_some())
-                        }).await?;
+                        if !current {
+                            window.update(cx, |this, _, _| {
+                                let id = find_group(this, "内置插件").expect("built-in plugin section");
+                                this.react_workspace.event(id, "click", json!({}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "settings plugin inventory", |this, _| {
+                                find_group(this, "全局插件").is_some() && find_group(this, "会话插件").is_some()
+                            }).await?;
+                            window.update(cx, |this, _, _| {
+                                let id = find_group(this, "会话插件").unwrap();
+                                this.react_workspace.event(id, "click", json!({}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "collapsed session inventory", |this, _| {
+                                find_group(this, "全局插件").is_some() && control(this, "下一页").is_none()
+                            }).await?;
+                            window.update(cx, |this, _, _| {
+                                let id = find_group(this, "全局插件").unwrap();
+                                this.react_workspace.event(id, "click", json!({}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "paged global inventory", |this, _| {
+                                control(this, "下一页").is_some()
+                            }).await?;
+                            window.update(cx, |this, _, _| {
+                                let next = control(this, "下一页").unwrap().0;
+                                this.react_workspace.event(next, "click", json!({}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "next page", |this, _| {
+                                control(this, "上一页").is_some()
+                            }).await?;
+                            window.update(cx, |this, _, _| {
+                                let field = seat(this, SEAT).unwrap().find(|node| node.input.is_some()).unwrap().id;
+                                assert!(this.react_workspace.panel_inputs.contains_key(&field));
+                                this.react_workspace.event(field, "change", json!({"value":"ui-settings-general"}));
+                            }).unwrap();
+                            wait_for_main_window(window, cx, "original inventory entries", |this, _| {
+                                seat(this, SEAT).is_some_and(|panel| panel.find(|node| node.label.as_deref()
+                                    .is_some_and(|label| label.contains("ui-settings-general"))).is_some())
+                            }).await?;
+                        }
                         window.update(cx, |this, _, cx| {
                             assert!(!this.embedded_sidebar.read(cx).started());
                             let id = control(this, "关闭").unwrap().0;
@@ -1309,12 +1365,15 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     let toggle = |this: &Conversation, enabled: bool| seat(this, PAGE)?.find(|node|
                         node.handles("click") && !node.disabled && node.selected == enabled
                             && node.label.as_deref() == Some("启用 自动授权审查")).map(|node| node.id);
+                    let more = |this: &Conversation| seat(this, PAGE)?.find(|node|
+                        node.handles("click") && node.find(|child| child.text.as_deref() == Some("更多")).is_some()
+                    ).map(|node| node.id);
                     wait_for_main_window(window, cx, "original plugin manager", |this, _| {
-                        toggle(this, false).is_some()
+                        toggle(this, false).is_some() || more(this).is_some()
                     }).await?;
                     let press = |cx: &mut AsyncApp, label: &str| window.update(cx, |this, _, _| {
                         let button = seat(this, PAGE).unwrap().find(|node| node.handles("click")
-                            && node.label.as_deref() == Some(label)).expect("detail navigation").id;
+                            && node.label.as_deref() == Some(label)).unwrap_or_else(|| panic!("detail navigation {label}")).id;
                         this.react_workspace.event(button, "click", json!({}));
                     }).unwrap();
                     let patch = manifest.with_file_name("cordis.patch.yml");
@@ -1357,7 +1416,17 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             && field(this).is_some()
                     }).await?;
                     press(cx, "返回插件");
-                    wait_for_main_window(window, cx, "back to installed packages", |this, _| toggle(this, false).is_some()).await?;
+                    wait_for_main_window(window, cx, "back to installed packages", |this, _| {
+                        toggle(this, false).is_some() || more(this).is_some()
+                    }).await?;
+                    let experimental = window.update(cx, |this, _, _| {
+                        if toggle(this, false).is_none() && let Some(id) = more(this) {
+                            this.react_workspace.event(id, "click", json!({}));
+                            return true;
+                        }
+                        false
+                    }).unwrap();
+                    wait_for_main_window(window, cx, "experimental packages", |this, _| toggle(this, false).is_some()).await?;
                     press(cx, "查看 自动授权审查");
                     wait_for_main_window(window, cx, "bundled detail and decoded preview", |this, _| {
                         this.react_workspace.panel_documents.values().any(|(text, document)| {
@@ -1365,7 +1434,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                                 .is_some_and(|(key, _)| key.starts_with("dshr-detail:") && document.has_image(key))
                         })
                     }).await?;
-                    press(cx, "返回插件");
+                    press(cx, if experimental { "返回 实验性插件" } else { "返回插件" });
                     wait_for_main_window(window, cx, "back to bundle list", |this, _| {
                         this.react_workspace.panel_documents.is_empty() && toggle(this, false).is_some()
                     }).await?;
@@ -1388,6 +1457,10 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     wait_for_main_window(window, cx, "bundle disabled", |this, _| {
                         !selected() && toggle(this, false).is_some()
                     }).await?;
+                    if experimental {
+                        press(cx, "返回插件");
+                        wait_for_main_window(window, cx, "manager home", |this, _| more(this).is_some()).await?;
+                    }
                     press(cx, "添加插件");
                     wait_for_main_window(window, cx, "package source dialog", |this, _| {
                         seat(this, PAGE).is_some_and(|page| page.find(|node|

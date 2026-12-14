@@ -4,16 +4,16 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 globalThis.console = new Console(process.stderr);
-const release = '0.2.2-rc.5';
 const require = createRequire(resolve(process.argv[1], 'package.json'));
+const release = require('@deepseek-ai/dsh/package.json').version;
 function locked(packageName, version) {
   if (require(packageName + '/package.json').version !== version) {
     throw Error(`${packageName} requires ${version}`);
   }
   return pathToFileURL(require.resolve(packageName));
 }
-if (require('@deepseek-ai/dsh/package.json').version !== release) throw Error('incorrect DSH release');
-const cordis = '4.1.0';
+if (!['0.2.2-rc.5', '0.3.0-rc.1'].includes(release)) throw Error('incorrect DSH release');
+const cordis = release === '0.3.0-rc.1' ? '4.2.0' : '4.1.0';
 const abi = await import(locked('@deepseek-ai/cordis', cordis));
 const context = callFrame().ctx;
 let active;
@@ -34,7 +34,7 @@ const inbox = {
 };
 const agent = { session, inbox };
 context.provide('agents', { turnBoundaryOf: () => ({ openTurnStartSeq: null }) });
-context.provide('workingDirectory', { ensure: () => active.cwd });
+context.provide('workingDirectory', { host: () => undefined, ensure: () => active.cwd });
 async function access(operation, path) {
   const response = await active.callHost(operation, { path });
   if (response?.error) throw Object.assign(Error(response.error), { code: response.code });

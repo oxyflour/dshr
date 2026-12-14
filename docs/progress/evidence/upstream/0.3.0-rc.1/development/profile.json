@@ -1,0 +1,33 @@
+{
+  "upstreamVersion": "0.3.0-rc.1",
+  "upstreamTag": "dsh-v0.3.0-rc.1",
+  "upstreamCommit": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+  "node": "v24.22.3",
+  "platform": "win32",
+  "arch": "x64",
+  "defaultEntries": {
+    "base": 104,
+    "headless": 106
+  },
+  "expandedUserProfileEntries": 108,
+  "runtime": {
+    "encoding": "jsonl",
+    "nativeAndOriginalHistoryEqual": true,
+    "title": {
+      "fallback": "one two",
+      "maxTitleBytes": 96
+    },
+    "disabledEntriesRejected": true
+  },
+  "verified": [
+    "ordered entries and config including unevaluated !!js",
+    "profile is read-only",
+    "legacy tuple",
+    "bundle patch array and install precedence",
+    "profile/home/argv precedence",
+    "replacement config, nested inserts and local file URL",
+    "warning on stale id and name mismatch",
+    "invalid patch, missing bundle, wrong release",
+    "default dump ignores broken user patch"
+  ]
+}

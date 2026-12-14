@@ -6,7 +6,7 @@ const scheduleTools = new Set(['schedule_create', 'schedule_list', 'schedule_vie
 export function hasMcpServers(ctx) {
   const manager = ctx.get('mcpManager');
   return manager?.list().some(({ status }) => status.state !== 'disabled')
-    || ctx.tools.definitions().some(({ name }) => isMcpTool(name));
+    || (ctx.tools.getAll ? ctx.tools.getAll() : ctx.tools.definitions()).some(({ name }) => isMcpTool(name));
 }
 
 export function createMcpDispatch(ctx, selectedSession, modules) {
@@ -39,6 +39,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     signal.throwIfAborted();
     const key = scope?.key;
     const tools = ctx.tools;
+    const executable = (name, scope) => modules.registry ? tools.get(name, scope) : tools.executable(name, scope);
     if (operation === 'catalog') {
       const manager = inSelectedSession ? ctx.get('mcpManager') : undefined;
       if (manager?.list().some(({ status }) => status.state === 'connecting')) {
@@ -48,9 +49,11 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
         }
         signal.throwIfAborted();
       }
-      const definitions = tools.schemas(key).flatMap(schema => {
+      const { projectToolSchema } = modules.registry ? await import(modules.registry) : {};
+      const schemas = modules.registry ? tools.getAll(key).map(t => projectToolSchema(t, false)) : tools.schemas(key);
+      const definitions = schemas.flatMap(schema => {
         if (!allowName(schema.name)) return [];
-        const tool = tools.executable(schema.name, key);
+        const tool = executable(schema.name, key);
         return tool ? [{ ...schema, output: tool.output.schema, generation: generation(tool) }] : [];
       });
       const assembly = definitions.length === 0 ? undefined
@@ -78,7 +81,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
       bindScopeParent(agent, key);
     }
     signal.throwIfAborted();
-    const tool = tools.executable(name, agent);
+    const tool = executable(name, agent);
     if (!tool || generation(tool) !== request.generation) return null;
     const delegation = typeof request.parentSession === 'string'
       ? { origin: 'subagent', parentSession: request.parentSession, delegationDepth: request.delegationDepth } : undefined;
@@ -95,7 +98,7 @@ export function createMcpDispatch(ctx, selectedSession, modules) {
     // enclosed dispatch belongs to DSH, including validation and approval.
     const { ToolExecutionPipeline } = await import(modules.pipeline);
     const pipeline = new ToolExecutionPipeline(ctx, {
-      get: (requested, scope) => requested === name && tools.executable(name, scope) === tool ? tool : undefined,
+      get: (requested, scope) => requested === name && executable(name, scope) === tool ? tool : undefined,
     });
     const nested = typeof rootCallId === 'string';
     const root = nested ? rootCallId : callId;

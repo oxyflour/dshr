@@ -59,7 +59,9 @@ export function createPresentedFiles(host, ctx, globals) {
       pending.set(id, result => {
         signal?.removeEventListener('abort', abort);
         resolve({ ok: result.status >= 200 && result.status < 300,
-          status: result.status, json: async () => result.body });
+          status: result.status, json: async () => fields.operation === 'changesSummary'
+            && globalThis.dshrClients03 && result.body && result.body.cwd === undefined
+            ? { ...result.body, cwd: view.workspace } : result.body });
       });
       host.emit(view, 'presentedFile', { request: id, ...fields });
     });
@@ -69,6 +71,10 @@ export function createPresentedFiles(host, ctx, globals) {
     components: { Menu: props => {
       const positionAnchor = React.useContext(anchor);
       return jsx(host.primitives.Menu, { ...props, positionAnchor });
+    }, async writeClipboard() {
+      // Rust resolves the path from the live menu owner, never from guest text.
+      try { await globals.navigator.clipboard.writeText(); return true; }
+      catch { return false; }
     } },
   });
   libraries.get('open-in-app').apply(ctx);

@@ -14,12 +14,14 @@ const install = resolve(installArgument);
 const exe = resolve(exeArgument);
 const upstream = createRequire(join(install, 'package.json'));
 const dshManifest = upstream('@deepseek-ai/dsh/package.json');
-assert.equal(dshManifest.version, '0.2.2-rc.5');
+const pins = JSON.parse(readFileSync(new URL('../uc/registry.json', import.meta.url)));
+const release = Object.values(pins).find(pin => pin?.tag === 'dsh-v' + dshManifest.version);
+assert.ok(release, 'profile reference must be pinned');
 const dshDir = dirname(upstream.resolve('@deepseek-ai/dsh/package.json'));
 const dsh = resolve(dshDir, dshManifest.bin.dsh);
 const includeEntry = upstream.resolve('@deepseek-ai/cordis-plugin-include');
-const { entryListSchema } = await import(pathToFileURL(includeEntry));
-const { load } = createRequire(includeEntry)('js-yaml');
+const { entryListSchema, parseEntryYaml } = await import(pathToFileURL(includeEntry));
+const load = parseEntryYaml ?? createRequire(includeEntry)('js-yaml').load;
 const base = '@deepseek-ai/dsh-base';
 const headless = '@deepseek-ai/dsh-headless';
 
@@ -235,8 +237,8 @@ function quantile(values, fraction) {
 }
 
 const evidence = {
-  upstreamVersion: dshManifest.version, upstreamTag: 'dsh-v0.2.2-rc.5',
-  upstreamCommit: '9c2670d3bce5275e0d1610272958121af87787bb',
+  upstreamVersion: dshManifest.version, upstreamTag: release.tag,
+  upstreamCommit: release.commit,
   node: process.version, platform: process.platform, arch: process.arch,
   defaultEntries: { base: baseDefault.entries.length, headless: headlessDefault.entries.length },
   expandedUserProfileEntries: layered.entries.length,

@@ -3,7 +3,7 @@ import { createSlotRenderer, resolveSlotLabel } from './react-slots.mjs';
 import { requireDesktopDependency } from './react-desktop-dependency.mjs';
 export { requireDesktopDependency };
 import * as React from 'react';
-import { createLocale } from './react-host.mjs';
+import { createLocale, createSnapshotStore } from './react-host.mjs';
 
 const dock = 'conversation.input.dock';
 const textFactory = 'conversation.user.text';
@@ -22,7 +22,10 @@ class Service {
 export function registerConversationClient(host, slots, archive, activate = noop, components = {}, services = {}) {
   const client = host.load({
     conversation: '2c3c39fddb37df9ee1168c279259aebb7cf484651a7e978ce9baaaf24d142a60',
-  }, { components, services: {
+  }, { components, globals: {
+    // Rust owns draft recovery. The decoration shell has no browser unload records.
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+  }, services: {
     zod: requireDesktopDependency(archive, 'zod'),
     '@deepseek-ai/cordis': { Service },
     '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel },
@@ -40,7 +43,7 @@ export function registerConversationClient(host, slots, archive, activate = noop
     effect: run => run() ?? noop,
     plugin: (plugin, config) => activate(plugin, ctx, config),
   };
-  client.apply(ctx);
+  client.apply(ctx, { maxConcurrentFileUploads: createSnapshotStore(2) });
   return { ctx, locale };
 }
 

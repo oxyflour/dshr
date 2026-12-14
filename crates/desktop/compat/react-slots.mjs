@@ -48,7 +48,7 @@ export function createSlots(allowed) {
         });
       },
       inject(name, callback) {
-        if (spec ? !spec(name) : allowed && !allowed.includes(name)) return () => {};
+        if (spec ? !spec(name) : typeof allowed === 'function' ? !allowed(name) : allowed && !allowed.includes(name)) return () => {};
         return effect(() => {
           const result = callback();
           if (typeof result?.next !== 'function') return result;

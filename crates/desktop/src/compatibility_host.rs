@@ -1064,6 +1064,7 @@ pub(crate) static PROFILE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::ne
 pub(super) fn desktop_installation() -> io::Result<PathBuf> {
     let executable = env::var_os("DSHR_DESKTOP_DSH")
         .map(PathBuf::from)
+        .or_else(development_distribution)
         .or_else(|| {
             env::var_os("LOCALAPPDATA").map(|root| {
                 PathBuf::from(root)
@@ -1080,6 +1081,19 @@ pub(super) fn desktop_installation() -> io::Result<PathBuf> {
                 "未找到 DeepSeek Harness Desktop。请安装锁定版本或设置 DSHR_DESKTOP_DSH。",
             )
         })
+}
+
+// Local development builds use the verified distribution staged by tools/uc.
+// A partial staging directory must fail closed instead of switching releases.
+fn development_distribution() -> Option<PathBuf> {
+    #[cfg(debug_assertions)]
+    {
+        let exe = env::current_exe().ok()?;
+        let directory = exe.parent()?.join("dsh-0.3.0-rc.1");
+        return directory.is_dir().then(|| directory.join("DeepSeek Harness.exe"));
+    }
+    #[cfg(not(debug_assertions))]
+    None
 }
 
 #[cfg(test)]
@@ -2400,7 +2414,7 @@ pub(super) fn stop_child(child: &mut Child) {
 }
 
 #[cfg(test)]
-pub(crate) use tests::{BundleRegistry, generate_office_fixture};
+pub(crate) use tests::{BundleRegistry, generate_office_fixture, run_attachment_exit_fixture};
 
 #[cfg(test)]
 mod tests {
@@ -3468,6 +3482,17 @@ mod tests {
             .join("runtime/primary-runtime/dependencies/python/python.exe"))
     }
 
+    /// Run only the test binary, with a disposable home and no application services.
+    pub(crate) fn run_attachment_exit_fixture(home: &Path) -> io::Result<()> {
+        let status = Command::new(std::env::current_exe()?)
+            .creation_flags(CREATE_NO_WINDOW)
+            .args(["--ignored", "composer_attachments::tests::checkpoint_before_exit"])
+            .current_dir(home)
+            .status()?;
+        assert_eq!(status.code(), Some(86));
+        Ok(())
+    }
+
     pub(crate) fn generate_office_fixture(notes: &Path) -> io::Result<()> {
         fs::create_dir_all(notes)?;
         let generated = Command::new(packaged_python()?)
@@ -3536,6 +3561,19 @@ book.save("budget.xlsx")
         Ok(())
     }
 
+    fn configure_native_fixture(home: &Path, endpoint: &str) -> io::Result<()> {
+        let provider = home.join("official-desktop");
+        let profile = provider.join("profiles/desktop");
+        fs::create_dir_all(&profile)?;
+        fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
+            {"id":"llm-deepseek", "config":{"apiKeyEnv":"DSHR_DESKTOP_MANAGED_KEY","baseURL":endpoint}}
+        ]))?)?;
+        fs::write(provider.join(".credentials.yaml"), serde_json::to_vec(&json!({
+            "version":1, "refs":{"DSHR_DESKTOP_MANAGED_KEY":"synthetic-desktop-settings-fixture"}
+        }))?)?;
+        Ok(())
+    }
+
     #[test]
     #[ignore = "uses the locked official Desktop and its bundled Office engine"]
     fn installed_standard_office_tools_follow_the_skill_activation_boundary() -> io::Result<()> {
@@ -3552,16 +3590,21 @@ book.save("budget.xlsx")
         )?;
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let endpoint = format!("http://{}/desktop-settings", listener.local_addr()?);
-        let fixture = FixtureHost::start(&home, None)?;
-        fixture.exercise_with_endpoint("provider-configure", None, Some(&endpoint))?;
-        fixture.close()?;
+        configure_native_fixture(&home, &endpoint)?;
         let cancellation = Cancellation::default();
-        prepare_catalog(&home, &cancellation)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "standard", false)?;
         store.set_permission(&workspace, id, "read-only")?;
         store.rename(&workspace, id, "Office fixture", 80)?;
+        store.set_model(&workspace, id, "deepseek-flash", None, None)?;
         let children = ChildTurns::default();
+        let lease = std::cell::RefCell::new(None);
+        let current = crate::delegation_preferences::TurnCatalog::read(&home, Some("standard"), &cancellation)?.lease.registry_release();
+        let [render, convert, recalculate] = if current {
+            ["document_render", "document_convert", "document_recalculate"]
+        } else {
+            ["office_render", "office_convert", "office_recalculate"]
+        };
         let mut replies = Vec::new();
         let installed = desktop_installation()?;
         let request = |prompt: &str| InteractiveTurn {
@@ -3580,15 +3623,17 @@ book.save("budget.xlsx")
             scripted_model: None,
             allowed_tools: [
                 "skill",
-                "office_render",
-                "office_convert",
-                "office_recalculate",
+                render,
+                convert,
+                recalculate,
             ]
             .map(str::to_owned)
             .into(),
         };
-        let resolve_preset = |recorded: Option<&str>, locked| {
-            let turn = children.resolve_preset(&home, &workspace, id, recorded, locked)?;
+        let resolve_preset = |recorded: Option<&str>, _locked| {
+            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancellation)?;
+            lease.replace(Some(catalog.lease));
+            let turn = children.bind_runtime(&workspace, id, catalog.runtime);
             assert!(
                 turn.office.is_some(),
                 "effective Standard Office tool and Kit"
@@ -3602,18 +3647,18 @@ book.save("budget.xlsx")
                 assert!(!body["tools"].as_array().unwrap().iter().any(|tool| {
                     tool["name"]
                         .as_str()
-                        .is_some_and(|name| name.starts_with("office_"))
+                        .is_some_and(|name| name.starts_with("office_") || name.starts_with("document_"))
                 }));
                 write_managed_fixture(
                     socket,
                     &managed_tool_calls(&[
-                        ("before-skill", "office_convert", fixture_path.clone()),
-                        ("load-skill", "skill", json!({"name":"office-docx"})),
-                        ("same-step", "office_convert", fixture_path.clone()),
+                        ("before-skill", convert, fixture_path.clone()),
+                        ("load-skill", "skill", json!({"name":if current { "office" } else { "office-docx" }})),
+                        ("same-step", convert, fixture_path.clone()),
                     ]),
                 )?;
                 let (socket, body) = managed_model_request(&listener)?;
-                for name in ["office_render", "office_convert", "office_recalculate"] {
+                for name in [render, convert, recalculate] {
                     assert!(
                         body["tools"]
                             .as_array()
@@ -3626,20 +3671,20 @@ book.save("budget.xlsx")
                 write_managed_fixture(
                     socket,
                     &managed_tool_calls(&[
-                        ("convert", "office_convert", fixture_path),
+                        ("convert", convert, fixture_path),
                         (
                             "recalculate",
-                            "office_recalculate",
+                            recalculate,
                             json!({"input":"budget.xlsx","format":"xlsx"}),
                         ),
                         (
                             "outside",
-                            "office_convert",
+                            convert,
                             json!({"input":"../outside.docx","format":"pdf"}),
                         ),
                         (
                             "render",
-                            "office_render",
+                            render,
                             json!({"input":"说明 #1.docx","pages":[1],"dpi":72}),
                         ),
                     ]),
@@ -3669,7 +3714,7 @@ book.save("budget.xlsx")
                         .as_array()
                         .unwrap()
                         .iter()
-                        .any(|tool| tool["name"] == "office_convert")
+                        .any(|tool| tool["name"] == convert)
                 );
                 write_managed_fixture(socket, MANAGED_MODEL_REPLY)
             });
@@ -7996,6 +8041,89 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         Ok((listings, turns))
     }
 
+    #[test]
+    #[ignore = "requires staged Desktop and an isolated loopback model"]
+    fn installed_native_turn_approval_and_reopen() -> io::Result<()> {
+        use dshr_agent_core::{ApprovalDecision, run_interactive_turn_with_preset};
+        let tmp = tempfile::tempdir()?;
+        let home = tmp.path().join("desktop");
+        let workspace = tmp.path().join("workspace");
+        let provider = home.join("official-desktop");
+        let data = home.join("sessions");
+        let id = "native-round-trip";
+        fs::create_dir(&workspace)?;
+        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let endpoint = format!("http://{}/desktop-settings", listener.local_addr()?);
+        configure_native_fixture(&home, &endpoint)?;
+        let store = InteractiveSessions::open(&data)?;
+        store.set_agent_preset(&workspace, id, "standard", false)?;
+        store.set_permission(&workspace, id, "read-only")?;
+        store.set_model(&workspace, id, "deepseek-flash", None, None)?;
+        drop(store);
+        let cancel = Cancellation::with_timeout(Duration::from_secs(45))?;
+        let children = ChildTurns::default();
+        let mut decisions = 0;
+        for (index, prompt) in ["Write the first file.", "Now write the second file."].iter().enumerate() {
+            let name = format!("result-{index}.txt");
+            let mut lease = None;
+            let mut reply = String::new();
+            let outcome = thread::scope(|scope| -> io::Result<_> {
+                let server = scope.spawn(|| -> io::Result<()> {
+                    let (socket, request) = managed_model_request(&listener)?;
+                    assert!(request["messages"].to_string().contains(prompt));
+                    assert!(request["tools"].as_array().unwrap().iter().any(|tool| tool["name"] == "write"));
+                    if index == 1 {
+                        assert!(request["messages"].to_string().contains("Write the first file."));
+                    }
+                    let call = format!("write-{index}");
+                    let stream = managed_tool_calls(&[(&call, "write", json!({
+                        "file_path": name, "content":"approved", "sandbox_permissions":"workspace-write",
+                        "justification":"Write a file in the temporary test directory"
+                    }))]);
+                    write_managed_fixture(socket, &stream)?;
+                    let (socket, result) = managed_model_request(&listener)?;
+                    let last = result["messages"].as_array().unwrap().last().unwrap();
+                    assert!(last.to_string().contains(&call));
+                    write_managed_fixture(socket, MANAGED_MODEL_REPLY)
+                });
+                let result = run_interactive_turn_with_preset(InteractiveTurn {
+                    data_dir: data.clone(), dsh_home: home.clone(), workspace: workspace.clone(),
+                    session_id: id.into(), prompt: (*prompt).into(), submitted_prompt: None,
+                    model: None, default_model: None, default_permission: None,
+                    input: Some(InteractiveInput::default()), managed_provider_home: Some(provider.clone()),
+                    desktop_image_runtime: Some(desktop_installation()?), scripted_model: None,
+                    allowed_tools: crate::child_turns::registered_tools(),
+                }, |recorded, _| {
+                    let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
+                    lease = Some(catalog.lease);
+                    let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
+                    preset.mcp = crate::mcp::turn(&home, catalog.services, None, None, recorded,
+                        &workspace, id, &cancel)?;
+                    Ok(preset)
+                }, &cancel, &mut |event| {
+                    if let Notification::Text { text, .. } = event { reply.push_str(&text); }
+                    Ok(())
+                }, Some(&mut |request, _| {
+                    assert_eq!(request.path, workspace.join(&name));
+                    decisions += 1;
+                    if index == 0 { ApprovalDecision::Reject } else { ApprovalDecision::AllowOnce }
+                }));
+                let served = server.join().expect("model endpoint");
+                let outcome = result?;
+                served?;
+                Ok(outcome)
+            })?;
+            assert_eq!(outcome, TurnOutcome::Completed);
+            assert!(!reply.is_empty());
+            assert_eq!(decisions, index + 1);
+            assert_eq!(workspace.join(&name).exists(), index == 1);
+            let reopened = InteractiveSessions::open(&data)?.committed_log(&workspace, id)?;
+            assert!(reopened.events().iter().any(|event| event.to_string().contains(&reply)));
+        }
+        assert_eq!(fs::read_to_string(workspace.join("result-1.txt"))?, "approved");
+        Ok(())
+    }
+
     fn respond_to_managed_model(
         listener: TcpListener,
         inspect: impl FnOnce(&Value),
@@ -11161,13 +11289,13 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         );
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let endpoint = format!("http://{}/desktop-settings", listener.local_addr()?);
-        let settings = FixtureHost::start(&home, None)?;
-        settings.exercise_with_endpoint("provider-configure", None, Some(&endpoint))?;
-        settings.close()?;
+        configure_native_fixture(&home, &endpoint)?;
         let store = InteractiveSessions::open(&data)?;
         store.set_agent_preset(&workspace, id, "ptc", false)?;
         store.set_permission(&workspace, id, "read-only")?;
+        store.set_model(&workspace, id, "deepseek-flash", None, None)?;
         let children = ChildTurns::default();
+        let lease = std::cell::RefCell::new(None);
         let mut nested_notifications = Vec::new();
         thread::scope(|scope| -> io::Result<()> {
             let server = scope.spawn(move || {
@@ -11186,7 +11314,9 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                     const file = await tools.read({file_path: 'sample.txt'})
                     try { await tools.write({file_path: 'unapproved.txt', content: 'denied'}) } catch {}
                     try { await tools.grep({pattern: 'outside-workspace-marker', path: '../outside.txt'}) } catch {}
-                    return { originalSearchShape: true, file }
+                    const summary = { originalSearchShape: true, file }
+                    if (typeof inspect === "function") inspect(summary)
+                    return summary
                 "#;
                 write_managed_fixture(socket, &managed_tool_calls(&[
                     ("desktop-ptc", "run_code", json!({"code":code,"description":"Read the local test file"})),
@@ -11218,13 +11348,16 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                     input: Some(InteractiveInput::default()),
                     submitted_prompt: None,
                     managed_provider_home: Some(home.join("official-desktop")),
-                    desktop_image_runtime: None,
+                    desktop_image_runtime: Some(desktop_installation()?),
                     scripted_model: None,
                     allowed_tools: crate::child_turns::allowed_tools(),
                 },
-                |recorded, locked| {
-                    let preset =
-                        children.resolve_preset(&home, &workspace, id, recorded, locked)?;
+                |recorded, _locked| {
+                    let catalog = crate::delegation_preferences::TurnCatalog::read(
+                        &home, recorded, &Cancellation::default(),
+                    )?;
+                    lease.replace(Some(catalog.lease));
+                    let preset = children.bind_runtime(&workspace, id, catalog.runtime);
                     assert!(
                         preset.ptc.is_some(),
                         "locked stock PTC executor must be recognized"
@@ -11256,8 +11389,9 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 },
                 None,
             );
-            server.join().unwrap()?;
+            let served = server.join().unwrap();
             assert_eq!(outcome?, TurnOutcome::Completed);
+            served?;
             Ok(())
         })?;
         assert!(!workspace.join("unapproved.txt").exists());

@@ -1,0 +1,75 @@
+2026-12-14 UC-11 Windows dsh-v0.3.0-rc.1
+node crates/desktop/compat/build-react-approval.mjs
+node tools/uc/stage-windows.mjs
+app.asar SHA-256 A9D03513BCD6028132CB9E8061715A0FFB42267D027AFF42A4A87F4D1B38CED1
+dshr*.dat files in resources = 0
+cargo build --locked -p dshr-desktop --bin dshr
+target/debug/dshr.exe SHA-256 E025732EB675D225018089A08AA3C016E4CF89F46BED12B0F2777A8168876F6D
+
+running 4 tests
+test react_archive::tests::installed_renderer_verifies_every_entry_from_one_archive ... ignored, requires the staged 0.3 Windows Desktop
+test react_archive::tests::embedded_ui_denies_unknown_and_modified_assets ... ok
+test react_archive::tests::current_clients_verify_selected_release_even_with_baseline_pins ... ok
+test react_archive::tests::current_clients_cover_all_retained_baseline_entries ... ok
+
+test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 262 filtered out; finished in 0.00s
+
+[render-ui]
+ℹ tests 77
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 60372.547
+[render-old]
+ℹ tests 77
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58002.9639
+[render-bound]
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 815.7213
+[render-gate]
+running 30 tests
+test compatibility_host::tests::installed_native_turn_approval_and_reopen ... ok
+test compatibility_host::tests::installed_ptc_preset_executes_the_original_program_with_rust_file_grants ... ok
+test compatibility_host::tests::installed_shared_model_scopes_without_host ... ok
+test compatibility_host::tests::installed_standard_office_tools_follow_the_skill_activation_boundary ... ok
+test conversation::code_highlights::tests::installed_frontend_grammar_colors_native_markdown_fences ... ok
+test conversation::code_highlights::tests::installed_frontend_matches_node_projection ... ok
+test conversation::code_highlights::tests::installed_frontend_projects_unified_diff_fences ... ok
+test conversation::composer_attachments::tests::installed_native_attachments_stage_cancel_and_submit_in_picker_order ...
+running 1 test
+ok
+test conversation::markdown_math::tests::installed_frontend_typesets_native_markdown_formulas ... ok
+test conversation::profile_services::installed_account_flow_without_host ... ok
+test conversation::profile_services::installed_model_settings_without_host ... ok
+test conversation::profile_services::installed_settings_contributions_without_host ... ok
+test conversation::profile_services::installed_settings_mutations_without_host ... ok
+test conversation::profile_services::installed_settings_projection_without_host ... ok
+test conversation::react_host::react_client::embedded::input_services::tests::installed_custom_catalog_is_scoped_to_the_current_request ... ok
+test conversation::react_host::react_client::embedded::tests::embedded_ui_all_clients_survive_guest_timeout_and_window_close ... ok
+test conversation::react_host::react_client::embedded::tests::embedded_ui_composer_shows_real_input_bar ... ok
+test conversation::react_host::react_client::embedded::tests::embedded_ui_decisions_are_scoped_and_timers_run ... ok
+test conversation::react_host::react_client::embedded::tests::embedded_ui_input_opens_permission_menu_before_host ... ok
+test conversation::react_host::react_client::embedded::tests::embedded_ui_question_reopens_without_accepting_old_clicks ... ok
+test conversation::react_input::installed_slash_menu_without_host ... ok
+test conversation::react_input::react_controls::window_tests::installed_core_controls_restore_without_host ... ok
+test conversation::react_workspace::window_tests::installed_main_window_keeps_header_menu_focus_visible ... ok
+test conversation::react_workspace::window_tests::installed_plugin_manager_main_slot_without_host ... ok
+test conversation::react_workspace::window_tests::installed_settings_window_without_host ... ok
+test conversation::react_workspace::window_tests::installed_standard_turn_without_tools_or_host ... ok
+test delegation_preferences::live::tests::installed_turn_bindings_without_host ... ok
+test delegation_preferences::menu::installed_preset_declarations_ignore_legacy_grants ... ok
+test input_catalog::installed_live_preset_catalog ... ok
+test react_archive::tests::installed_renderer_verifies_every_entry_from_one_archive ... ok
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 236 filtered out; finished in 106.81s

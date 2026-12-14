@@ -1,0 +1,61 @@
+{
+  "pin": {
+    "tag": "dsh-v0.3.0-rc.1",
+    "commit": "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87",
+    "integrity": "sha512-phmaf91dmom0fQ7aHhLz37fV8jl6NAbpZYCUd3/g8AJ6ifwRvly5bWRr9nzgoAFPJ/n0SGiGgJG9ksaSLmWPKA=="
+  },
+  "sha512": "uHDwdrAlSFAOWN6ZL7r7wxlxheD09/08gfqX7Z2buo376X1mw9QrJvO29unMXWhmPHyQMAQ8CWmSRbxbox4E2g==",
+  "exeHash": "73f88a9b5d75e915d3931f149205508e252cabd6782989115b10c2f9eeed9da5",
+  "asarHash": "a9d03513bcd6028132cb9e8061715a0ffb42267d027aff42a4a87f4d1b38ced1",
+  "desktop": {
+    "desktop": {
+      "name": "@deepseek-ai/dsh-desktop",
+      "version": "0.3.0-rc.1"
+    },
+    "bundledCli": {
+      "name": "@deepseek-ai/dsh",
+      "version": "0.3.0-rc.1"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "release": {
+      "schemaVersion": 1,
+      "version": "0.3.0-rc.1",
+      "hostProtocolVersion": 5,
+      "nodeVersion": "24.22.3",
+      "pnpmVersion": "11.28.5"
+    },
+    "build": "644b8bfaad077cfdef8e12e9a99185faddc444bc",
+    "cordis": "4.2.0"
+  },
+  "npm": {
+    "dsh": {
+      "version": "0.3.0-rc.1",
+      "integrity": "sha512-phmaf91dmom0fQ7aHhLz37fV8jl6NAbpZYCUd3/g8AJ6ifwRvly5bWRr9nzgoAFPJ/n0SGiGgJG9ksaSLmWPKA=="
+    },
+    "dsh-base": {
+      "version": "0.3.0-rc.1",
+      "integrity": "sha512-iTRIvrbzqpxR3oOUGMPCLOG4J7vs49hmFOSnw/UWz58GGZQTUtfpCmloztITwGmWYDAT5Vgs19bftVgbu82WyQ=="
+    },
+    "dsh-headless": {
+      "version": "0.3.0-rc.1",
+      "integrity": "sha512-Qm9mqpEWjYedEs9OL7aZL1tcatyn6SgVH2unf2tEmVZcJ39l7cPG0bcsxEhzqj79yuxOg+qBxxkYnqiUuvF/Ig=="
+    },
+    "dsh-session-store": {
+      "version": "0.3.0-rc.1",
+      "integrity": "sha512-rSRqqo5lSafGMSaHb05vwoEaXmqZWpiOqUWcLJoyzHNl8ejYqJf2HMojQ5r/JFmz+C+r953dklEWrur38bRJOg=="
+    },
+    "dsh-tools": {
+      "version": "0.3.0-rc.1",
+      "integrity": "sha512-UYJB/IMRx5D9+lUpKHxuK0S+SkG+CFztZVSrp8gvuJxOrqVKhIhzKwr8RaxondcRVdtwO/y7Ji/4/95k56JRoA=="
+    },
+    "dsh-tool-registry-native": {
+      "version": "0.3.0-rc.1",
+      "integrity": "sha512-sp2pGRTJzbOMmqXSzozKEJ5+pRSxYMxbanq2PWZV/QGCGIwsioRqCYDyYOcNhFJOTarwRQJNMH0L/jmky8KR+A=="
+    },
+    "cordis": {
+      "version": "4.2.0",
+      "integrity": "sha512-NOniEv7DkGADqTlj/EOFE/UwEWE+JGDGhp1km3jNjFBnQ6lDvHIFPp5v07FfMWxjAc5gMi2s5qShVUr4HB4Pig=="
+    }
+  }
+}

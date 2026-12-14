@@ -1,0 +1,18 @@
+✔ pins reject a mismatched commit and tarball digest (104.9227ms)
+✔ 0.3 candidate replaces session provider, changes Remote and retains format (1.9086ms)
+✔ both normalized CLI snapshots survive the Rust codec (0.2345ms)
+✔ without evidence no gate can silently pass (0.1385ms)
+✔ conditional expressions remain inert and config is replaced as a unit (9.9654ms)
+✔ interface members, registrations and dynamic names (8.0251ms)
+✔ same ID replacement, reorder, removal, opaque implementation change (1.0488ms)
+✔ consumer cycles terminate, persistence propagates to client (0.1955ms)
+✔ four-way comparison retains order, duplicate effects and missing runs (0.5099ms)
+✔ missing, stale, failed, and over-budget evidence blocks promotion (1.8668ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 457.6795

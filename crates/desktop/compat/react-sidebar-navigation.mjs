@@ -1,6 +1,7 @@
+import { surfaceGroup } from './react-config-contributions.mjs';
 import { platform } from './react-assets.mjs';
 import { installConfigForms } from './react-sidebar-settings.mjs';
-import { createClientGroup, createClientContext } from './react-client-context.mjs';
+import { createClientContext } from './react-client-context.mjs';
 import { bindClientHooks, createSnapshotStore } from './react-state.mjs';
 import { createSlotRenderer, projectRegions } from './react-slots.mjs';
 import * as React from 'react';
@@ -61,6 +62,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     const access = React.useContext(canNavigate);
     const selected = original['aria-current'] === 'page';
     const panel = original['data-dshr-panel'];
+    if (access.hidden?.includes(panel)) return null;
     const more = original['aria-haspopup'] === 'menu';
     const { hoverColor } = host.styleFor(original.className);
     return jsx('button', { ...original, 'aria-selected': selected, disabled: !(start || more ? access.start : access[panel]),
@@ -175,8 +177,8 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
           { signal: signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal, cancelKind: 'cancelPanelRequest' });
         return current() && result ? result : denied;
       };
-      // The original controller reads capability and both lists in sequence.
-      // All three must refer to one Core snapshot.
+      // 0.3 requests both lists concurrently and only probes capabilities on
+      // failure. The baseline probes capabilities first. Share one Core read.
       let snapshot, initial;
       const first = new Promise(resolve => { initial = resolve; });
       let forms = first;
@@ -184,14 +186,17 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         const response = await snapshot;
         return response?.ok ? { ok: true, value: response.value[key] } : { ok: false };
       };
-      const remote = {
-        pluginInventory: { list() {
+      const refreshInventory = () => {
           snapshot = request('pluginManager', 'inventory');
           forms = snapshot.then(response => response?.forms);
           if (initial) {
             initial(forms);
             initial = undefined;
           } else context.emit('settings/document-updated');
+      };
+      const remote = {
+        pluginInventory: { list() {
+          if (!globalThis.dshrClients03 || !snapshot) refreshInventory();
           return read('capabilities');
         } },
         pluginManager: {
@@ -204,7 +209,10 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
           waitForInstall: id => request('pluginManager', 'waitForInstall', { id }),
           updateBundle: (name, version, options) => request('pluginManager', 'updateBundle', { name, version, options }),
           removeBundle: name => request('pluginManager', 'removeBundle', { name }),
-          listBundles: () => read('bundles'),
+          listBundles() {
+            if (globalThis.dshrClients03) refreshInventory();
+            return read('bundles');
+          },
           listPlugins: () => read('plugins'),
           // The original controller refreshes its inventory after each change.
           setBundleEnabled: (name, enabled) => request('pluginManager', 'setBundleEnabled', { name, enabled }),
@@ -214,11 +222,12 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       const language = createSnapshotStore({ active: 'zh', revision: 0 });
       const context = createClientContext({
         slots, locale: { ...locale, ...language }, remote,
+        modules: { entries: { state: createSnapshotStore({ syncing: false, failures: [] }) } },
         layout: { ...ctx.layout, panelInfo }, remoteAccess: ctx.remoteAccess,
       });
       context.reflect = { provide: context.provide };
       remote.$on = context.on;
-      const mount = createClientGroup(context, {
+      const mount = surfaceGroup(host, context, true, {
         'settings-agent-loop': '28058c03ce09e23b1781b6a4b465f36ee54bbe1b1092b9184493709fae424dba',
         'settings-shell': '1c3af2d234db3d42f6c6b1db42404351a2e7bf9944d0dc8d4aacf6f3b1a83abc',
       }, pins => host.load(pins));
@@ -250,6 +259,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         dispose() { lifetime.abort(); context.dispose(); }, props: { ...actions, ...bindClientHooks(hooks),
         // GPUI lays out the header directly. No cloned DOM measurement tree.
         createHeaderRef: () => null,
+        useDocumentPortal: () => React.Fragment, useMobile: () => false,
         ...createSlotRenderer(jsx, slots, { locale, bind: ({ descriptor }) => {
           const { hooks, ...props } = descriptor.inject?.() ?? {};
           return { ...props, ...bindClientHooks(hooks) };

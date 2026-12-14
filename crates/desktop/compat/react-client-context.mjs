@@ -105,7 +105,12 @@ export function createClientContext(services, view) {
         if (listeners.get(name)?.has(listener)) listener(...args);
       }
     },
+    async parallel(name, ...args) {
+      assertOpen();
+      await Promise.all([...(listeners.get(name) ?? [])].map(listener => listener(...args)));
+    },
   };
+  ctx.reflect = { provide: ctx.provide };
   if (services.access) ctx.remoteAccess = {
     whenAccess(action, run) {
       if (!services.access.includes(action)) return () => {};
@@ -148,11 +153,11 @@ export function createClientGroup(owner, pins, load) {
     const failures = [];
     state.set({ syncing: true, failures: [] });
     for (const [key, digest] of Object.entries(pins)) {
-      const id = '@deepseek-ai/dsh-client-ui-' + key;
+      const id = digest.name ?? '@deepseek-ai/dsh-client-ui-' + key;
       if (mounted.has(id) || !enabled.has(id)) continue;
       const ctx = createClientContext({ ...services, modules: { entries }, logger: console });
       try {
-        const client = load({ [key]: digest }).get(key);
+        const client = load({ [key]: digest }, ctx).get(key);
         const installed = injectServices(ctx, client.inject, () => {
           ctx.plugin(client);
           return true;
@@ -180,9 +185,14 @@ export function createClientGroup(owner, pins, load) {
   return async (enabled, services) => {
     if (closed) return;
     const next = new Set(enabled);
-    if (selection && next.size === selection.enabled.size && [...next].every(id => selection.enabled.has(id))) return;
+    // Revisit pending dependencies when the surface gains or loses a service.
+    // Fresh RPC closures on each describe do not themselves invalidate stores.
+    const available = Object.keys(services).filter(key => services[key] !== undefined)
+      .concat(Object.keys(services.remote ?? {}).map(key => 'remote.' + key)).sort().join('\n');
+    if (selection && selection.available === available && selection.services.slots === services.slots &&
+        next.size === selection.enabled.size && [...next].every(id => selection.enabled.has(id))) return;
     clear();
-    selection = { enabled: next, services };
+    selection = { enabled: next, services, available };
     await retry();
   };
 }

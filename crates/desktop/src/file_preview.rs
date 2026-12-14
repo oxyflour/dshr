@@ -141,9 +141,9 @@ impl FilePreview {
 #[cfg(test)]
 pub(super) fn office_title(name: &str) -> Option<&'static str> {
     match name {
-        "office_render" => Some("渲染文档"),
-        "office_convert" => Some("转换文档"),
-        "office_recalculate" => Some("重算工作簿"),
+        "office_render" | "document_render" => Some("渲染文档"),
+        "office_convert" | "document_convert" => Some("转换文档"),
+        "office_recalculate" | "document_recalculate" => Some("重算工作簿"),
         _ => None,
     }
 }

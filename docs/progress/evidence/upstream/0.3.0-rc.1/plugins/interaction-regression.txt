@@ -1,0 +1,57 @@
+2026-12-14 UC-11 Windows x64
+dsh-v0.3.0-rc.1 bb6cdc38265d7e445b9ae6e18ff025cc918a9b87
+target/debug/dshr.exe SHA-256 A5E7C588FCAD39D0707D961B919E07A8DC40EE184F392F3064BB0BF9806CF704
+
+ten-check = node --test --test-name-pattern 'composer Worker connects|stock command cards|stock model status|stock message skill|stock skill tool|stock Cordis cards|stock user text|stock sent message|main slot binds|locked settings contributions' crates/desktop/compat/check-embedded-react.mjs
+all3 = 0.3.0-rc.1 Desktop app.asar
+all2 = 0.2.2-rc.5 nightly cached assets, 243 SHA-256 checks against react-embedded-index.json
+Both full runs used the Rust embedded_client_fixture and the same 77 test names.
+One Node test file per suite, --test-concurrency=4, matching check-embedded-react.mjs imports.
+bound-ten = node --test crates/desktop/compat/runtime-boundary.test.mjs
+final-gate = cargo test --locked -p dshr-desktop --bin dshr -- --ignored installed_plugin_manager_main_slot_without_host installed_native_turn_approval_and_reopen installed_standard_turn_without_tools_or_host installed_model_settings_without_host installed_settings_projection_without_host installed_native_attachments_stage_cancel_and_submit_in_picker_order installed_slash_menu_without_host installed_shared_model_scopes_without_host installed_account_flow_without_host installed_settings_mutations_without_host installed_settings_contributions_without_host installed_settings_window_without_host embedded_ui_ installed_core_controls_restore_without_host installed_turn_bindings_without_host installed_live_preset_catalog installed_main_window_keeps_header_menu_focus_visible installed_preset_declarations_ignore_legacy_grants installed_custom_catalog_is_scoped_to_the_current_request --test-threads=1 --nocapture
+React warning on 0.3: conversation draft attachment unload mark could not be read ReferenceError: localStorage is not defined
+
+[ten-check]
+✔ stock command cards render recorded results, team failures and manual compaction (780.4677ms)
+✔ stock model status cards count down, preserve disclosure and isolate sessions (973.2398ms)
+✔ stock message skill references open the catalog file only in the owning session (1037.1231ms)
+✔ stock skill tool rows show the recorded lifecycle and scope their details (773.928ms)
+✔ stock Cordis cards render source tabs and follow the selected session inventory (970.4895ms)
+✔ stock user text renders references and quotes with session-local credential reveal (1248.6685ms)
+✔ stock sent message cards display files and images and route copy, branch and rating actions (1004.585ms)
+✔ main slot binds plugin edits to the open inventory and retires stale replies (1087.7818ms)
+✔ locked settings contributions follow the profile and release the inventory tab (985.4051ms)
+✔ composer Worker connects the stock seats, drag events, image portal and rail geometry (874.3908ms)
+ℹ tests 10
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12580.5529
+[all3]
+ℹ tests 77
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 50704.0607
+[all2]
+ℹ tests 77
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 43492.6317
+[bound-ten]
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 562.1036
+[final-gate]
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 241 filtered out; finished in 61.88s
