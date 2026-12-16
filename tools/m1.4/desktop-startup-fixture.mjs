@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { completedTextHistory, withDshHistory, writeHistory } from '../m0.5/session-history-fixture.mjs';
-import { inspectDesktopArchive, readLockedDesktopRelease } from '../dsh/desktop-asar.mjs';
+import { inspectDesktopArchive, readDesktopRelease, readLockedDesktopRelease } from '../dsh/desktop-asar.mjs';
 
 const [desktopResources, scratch, requestedTurns] = process.argv.slice(2);
 if (desktopResources === '--quit') {
@@ -44,11 +44,20 @@ if (desktopResources === '--quit') {
 const turns = Number(requestedTurns);
 assert.ok(Number.isSafeInteger(turns) && turns > 0);
 const archive = join(resolve(desktopResources), 'app.asar');
+const index03 = JSON.parse(await readFile(new URL('../../crates/desktop/compat/desktop-index-0.3.json', import.meta.url), 'utf8'));
+const registry03 = JSON.parse(await readFile(new URL('../uc/registry.json', import.meta.url), 'utf8'));
 function readRelease() {
   const previous = process.noAsar;
   process.noAsar = true;
   try {
-    return inspectDesktopArchive(archive, readLockedDesktopRelease);
+    return inspectDesktopArchive(archive, a => {
+      if (a.archiveSize === index03.size) {
+        const info = readDesktopRelease(a);
+        assert.equal('dsh-v' + info.release.version, registry03.candidate.tag);
+        return { tag: registry03.candidate.tag, commit: a.readJson('package.json').dshBuildCommit, ...info };
+      }
+      return readLockedDesktopRelease(a);
+    });
   } finally {
     process.noAsar = previous;
   }

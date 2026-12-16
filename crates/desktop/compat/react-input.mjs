@@ -298,7 +298,7 @@ export function createInputClient(host, connect) {
       if (!clients.has(key)) clients.set(key, load({ [key]: row }).get(key));
       if (mountClient(key) && key === 'commands') {
         ctx.get('commandUi').register({
-          name: 'file', label: () => '添加文件', available: () => true,
+          name: 'file', label: () => '文件', icon: host.primitives.IconPaperclipOutlineRegular, available: () => true,
           ui: { kind: 'action', run: () => emit(view, 'file', { revision: view.edited }) },
         });
       }

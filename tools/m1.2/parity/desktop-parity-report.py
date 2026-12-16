@@ -50,6 +50,59 @@ def runtime_ok(native):
             and times.get('slashKey', float('inf')) <= child[0] <= exit_event[0] <= times.get('permissionClick', -1))
 
 
+def _box_rect(box):
+    r = box.get('rect', box)
+    x = float(r.get('x', 0))
+    y = float(r.get('y', 0))
+    w = max(0.0, float(r.get('width', 0)))
+    h = max(0.0, float(r.get('height', 0)))
+    return x, y, w, h
+
+
+def compare_bbox_pair(orig_path, native_path):
+    orig = json.loads(Path(orig_path).read_text('utf8'))
+    native = json.loads(Path(native_path).read_text('utf8'))
+    orig_boxes = [b for b in orig.get('boxes', []) if b.get('visible', True) and b.get('key')]
+    nat_boxes = [b for b in native.get('boxes', []) if b.get('visible', True) and b.get('key')]
+    nat_by_key = {}
+    for b in nat_boxes:
+        nat_by_key.setdefault(b['key'], []).append(b)
+    scale = min(float(orig.get('viewport', {}).get('scale', 1) or 1),
+                float(native.get('viewport', {}).get('scale', 1) or 1))
+    base_tol = max(2.0, 1.0 / max(0.5, scale))
+    matched, pass_count, warn_count, fail_count = 0, 0, 0, 0
+    max_delta = 0.0
+    missing = 0
+    for ob in orig_boxes:
+        candidates = nat_by_key.get(ob['key'])
+        if not candidates:
+            if any(ob['key'].startswith(p) for p in ('region:', 'control:', 'popup:')):
+                missing += 1
+            continue
+        matched += 1
+        nb = candidates[0]
+        ox, oy, ow, oh = _box_rect(ob)
+        nx, ny, nw, nh = _box_rect(nb)
+        delta = max(abs(nx - ox), abs(ny - oy), abs((nx + nw) - (ox + ow)), abs((ny + nh) - (oy + oh)))
+        max_delta = max(max_delta, delta)
+        if delta <= base_tol + 2:
+            pass_count += 1
+        elif delta <= 8.0:
+            warn_count += 1
+        else:
+            fail_count += 1
+    status = 'FAIL' if (fail_count or missing) else ('WARN' if warn_count else 'PASS')
+    return {
+        'status': status,
+        'matched': matched,
+        'pass': pass_count,
+        'warn': warn_count,
+        'fail': fail_count,
+        'missingCritical': missing,
+        'maxEdgeDelta': round(max_delta, 2),
+    }
+
+
 def compare(out):
     jobs = json.loads((out / 'jobs.json').read_text('utf8')) if (out / 'jobs.json').exists() else {}
     native = jobs.get('native', {})
@@ -95,9 +148,25 @@ def compare(out):
         except (OSError, ValueError, KeyError) as error:
             row['status'] = 'UNVERIFIED'
             row['issues'].append(str(error))
+        orig_bounds = out / f'original-{case}-bounds.json'
+        nat_bounds = out / f'native-{case}-bounds.json'
+        if orig_bounds.is_file() and nat_bounds.is_file():
+            row['bbox'] = compare_bbox_pair(orig_bounds, nat_bounds)
+        elif orig_bounds.is_file():
+            row['bbox'] = {'status': 'ORIGINAL_ONLY'}
         html.append(f'<h2>UI-{case} {title} · {row["status"]}</h2><p>{escape(" / ".join(row["issues"]))}</p>')
         html.append(f'<p>{STEPS[case]}</p>')
         html.append(f'<p>交互检查　官方 {row["original"]}　DSHR {row["native"]}</p>')
+        if 'bbox' in row:
+            bb = row['bbox']
+            if bb['status'] == 'ORIGINAL_ONLY':
+                html.append('<p>Bounding Box：已采集官方端基线</p>')
+            else:
+                html.append(
+                    f'<p>Bounding Box {escape(bb["status"])} · 匹配 {bb["matched"]} '
+                    f'(PASS {bb["pass"]} / WARN {bb["warn"]} / FAIL {bb["fail"]}) · '
+                    f'关键缺失 {bb["missingCritical"]} · 最大边偏移 {bb["maxEdgeDelta"]}px</p>'
+                )
         html.extend(links)
         for extra in {'07': ['down', 'clear'], '08': ['changed', 'reopen']}.get(case, []):
             label = {'down': '下移一项', 'clear': '关闭并清空', 'changed': '选择后', 'reopen': '重新打开'}[extra]

@@ -20,7 +20,7 @@ const labels = {
 };
 const label = key => Object.hasOwn(labels, key) ? labels[key] : String(key);
 const column = { fullWidth: true, flexDirection: 'column', gap: 8, flexNone: true };
-const row = { ...column, flexDirection: 'row', alignItems: 'center', padding: [6, 0] };
+const row = { ...column, flexDirection: 'row', alignItems: 'center', gap: 10, padding: [10, 0], minHeight: 44 };
 
 export function scalarFields({ ns, schema, secrets }) {
   const refs = schema?.refs;
@@ -64,22 +64,28 @@ function formContribution(host, client, page) {
         finally { busy(false); }
       }
       const displayed = typeof value === 'boolean' ? value ? '开启' : '关闭' : label(value ?? '未设置');
-      const button = (text, next, disabled = false, click = () => save(next)) => jsx('button', { 'aria-label': title + ' ' + text,
+      const button = (text, next, disabled = false, click = () => save(next), selected = false) => jsx('button', { 'aria-label': title + ' ' + text,
         disabled: !writable || pending || disabled, onClick: click,
-        style: { padding: [5, 9], radius: 6, backgroundColor: host.token('--dsw-alias-bg-layer-1') },
+        style: { flexNone: true, noWrap: true, padding: [5, 9], radius: 6, fontSize: 13, lineHeight: 20,
+          color: host.token('--dsw-alias-label-primary'),
+          backgroundColor: host.token(selected ? '--dsw-alias-bg-skeleton' : '--dsw-alias-bg-layer-1'),
+          hoverColor: host.token('--dsw-alias-interactive-bg-hover') },
         children: text }, text);
       const step = meta.step ?? 1;
       const header = jsx('div', { style: row, children: [
-        jsx('span', { style: { flexGrow: true }, children: failed ? title + '（保存失败）' : title }),
+        jsx('span', { style: { flexGrow: true, minWidth: 0, fontSize: 14, lineHeight: 22 }, children: failed ? title + '（保存失败）' : title }),
         ...(options ? [typeof value === 'boolean' ? button(displayed, !value)
           : button(displayed + (expanded ? ' ▴' : ' ▾'), null, false, () => expand(!expanded))]
           : [button('−', value - step, !Number.isFinite(value) || value - step < meta.min),
-            jsx('span', { children: displayed }), button('+', value + step, !Number.isFinite(value) || value + step > meta.max)]),
+            jsx('span', { style: { flexNone: true, noWrap: true, fontSize: 13, lineHeight: 20 }, children: displayed }),
+            button('+', value + step, !Number.isFinite(value) || value + step > meta.max)]),
       ] });
       if (!expanded || !options) return header;
       return jsx('div', { style: column, children: [header,
-        ...options.map(option => button(label(option), option === 'system' && form.spec?.namespace === 'locale' ? undefined : option,
-          option === value))] });
+        jsx('div', { style: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: [0, 0, 6, 0], fullWidth: true },
+          children: options.map(option => button(label(option),
+            option === 'system' && form.spec?.namespace === 'locale' ? undefined : option,
+            option === value, undefined, option === value)) })] });
     }
     function Form({ section }) {
       const form = ctx.configForms.get(section.ns);
@@ -109,6 +115,9 @@ export function surfaceGroup(host, owner, page, legacy, load) {
     if (shared?.length) return new Map([[key, { apply(scope) {
       for (const { descriptor, component } of shared) scope.slots.register(descriptor, component);
     } }]]);
+    // ui-settings-general is mounted directly by SettingsWindow, so skip fallback
+    // formContribution projection that would duplicate its raw config row.
+    if (!page && client.id === 'ui-settings-general') return new Map([[key, { apply() {} }]]);
     const missing = client.services.some(service => ctx.get(service) === undefined);
     const mixed = client.slots.some(s => s.startsWith('settings.general.')) && !client.id.startsWith('ui-settings-');
     if (missing || mixed) {

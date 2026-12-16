@@ -3,7 +3,7 @@ use std::{collections::HashMap, path::PathBuf, rc::Rc};
 use async_channel::Sender;
 use dshr_agent_core::{Cancellation, DesktopJobCommand};
 use gpui::{
-    AnyElement, Bounds, ClipboardItem, Context, Div, FocusHandle, Pixels, Point, ScrollHandle, Window,
+    AnyElement, Bounds, ClipboardItem, Context, FocusHandle, Pixels, Point, ScrollHandle, Window,
     deferred, div, prelude::*, px, relative,
 };
 use rok_ui::prelude::{ActiveTheme, InputEvent};
@@ -1090,8 +1090,13 @@ impl Conversation {
                 "enabled":self.can_open_session_plugins(),
                 "expanded":self.embedded_sidebar_open || self.child_panel.is_some() || self.document_fullscreen().is_some(),
             })),
-            "sessionTitle":selected.as_ref().filter(|_| !self.is_blank_conversation()).map(|(_, session)| json!({
-                "session":session, "title":self.display_title(session), "rename":self.can_rename_title(),
+            "sessionTitle":selected.as_ref().filter(|_| !self.is_blank_conversation()).map(|(workspace, session)| json!({
+                "session":session,
+                "title":self.title_for(session).map(str::to_owned).unwrap_or_else(|| {
+                    let base = folder_label(workspace);
+                    if base.is_empty() { self.display_title(session).to_owned() } else { base }
+                }),
+                "rename":self.can_rename_title(),
             })),
             "sessionHeaderMenu":self.session_header_menu_snapshot(),
             "composerWorkspace":(!self.agent_preset_locked).then(|| json!({
@@ -1296,6 +1301,7 @@ impl Conversation {
         eprintln!("DSHR workspace UI: {error}");
         self.react_workspace.error = true;
         self.react_workspace.tree = None;
+        super::react_host::prune_hover_sources(cx, "react-workspace", None);
         self.react_workspace.shortcut_keys.clear();
         self.react_workspace.canvas.clear();
         self.react_workspace.cancel_search();
@@ -1359,6 +1365,7 @@ impl Conversation {
                 client.menu_scrolls.bind(tree.as_ref(), &client.anchors);
                 client.tree = tree;
                 client.flush_quota_notice();
+                super::react_host::prune_hover_sources(cx, "react-workspace", client.tree.as_ref());
                 let mut fields = std::mem::take(&mut client.panel_inputs);
                 let mut scrolls = std::mem::take(&mut client.panel_scrolls);
                 let mut documents = std::mem::take(&mut client.panel_documents);
@@ -1957,9 +1964,7 @@ impl Conversation {
 
     fn sidebar_corner_scope(&self) -> Option<TurnScope> {
         let scope = self.selected_scope()?;
-        (!self.is_blank_conversation() && !self.workspace_state.flags(&scope.1).archived
-            && (self.turn_started || self.sessions.iter().any(|entry| entry.id == scope.1 && entry.workspace == scope.0)))
-            .then_some(scope)
+        (!self.workspace_state.flags(&scope.1).archived).then_some(scope)
     }
 
     fn composer_workspace_owner(&self, session: &Option<String>) -> bool {
@@ -2438,19 +2443,25 @@ impl Conversation {
 
     pub(super) fn react_sidebar_navigation(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let node = self.left_sidebar_seat(LEFT_SIDEBAR_NAVIGATION)?;
-        // The navigation has a 12px inset. Keep the workspace tree's existing gutter.
-        Some(div().mx(px(-4.)).child(self.render_workspace_node(node, false, cx)).into_any_element())
+        Some(div().flex().flex_col().child(self.render_workspace_surface(node, false, None, true, cx)).into_any_element())
     }
 
     fn left_sidebar_seat(&self, seat: &str) -> Option<&Node> {
         self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some(seat))
     }
 
-    pub(super) fn react_sidebar_caption(&self, cx: &Context<Self>) -> Option<Div> {
-        let node = self.left_sidebar_seat(LEFT_SIDEBAR_CAPTION)?;
-        Some(div().flex().items_center().flex_shrink_0().h(px(36.)).pl(px(12.))
-            .border_b_1().border_color(cx.theme().colors.border)
-            .child(self.render_workspace_node(node, false, cx)))
+    pub(super) fn react_sidebar_titlebar_controls(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if let Some(caption) = self.left_sidebar_seat(LEFT_SIDEBAR_CAPTION) {
+            return Some(self.render_workspace_node(caption, false, cx));
+        }
+        let toggle = self
+            .left_sidebar_seat(LEFT_SIDEBAR_NAVIGATION)?
+            .find(|node| node.native_slot.as_deref() == Some(LEFT_SIDEBAR_TOGGLE))?;
+        Some(self.render_workspace_node(toggle, false, cx))
+    }
+
+    pub(super) fn left_sidebar_collapsed(&self) -> bool {
+        self.react_workspace.left_sidebar.collapsed()
     }
 
     fn can_toggle_left_sidebar(&self) -> bool {
@@ -2611,6 +2622,7 @@ impl Conversation {
         Some(self.render_workspace_node(node, false, cx))
     }
 
+    #[allow(dead_code)]
     pub(super) fn react_workspace_open_control(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let node = self.react_workspace.tree.as_ref()?
             .find(|node| node.seat.as_deref() == Some("workspace.open-in-app"))?;
@@ -2672,7 +2684,7 @@ impl Conversation {
                     && let Some(portal) = anchored_portal_at(
                         &cx.entity(),
                         anchor.clone(),
-                        self.render_workspace_surface(node, true, Some(viewport), cx),
+                        self.render_workspace_surface(node, true, Some(viewport), false, cx),
                         if node.style.position_above {
                             PortalPlacement::Above
                         } else if node.style.position_right {
@@ -2734,11 +2746,11 @@ impl Conversation {
     }
 
     fn render_workspace_node(&self, node: &Node, portal: bool, cx: &Context<Self>) -> AnyElement {
-        self.render_workspace_surface(node, portal, None, cx)
+        self.render_workspace_surface(node, portal, None, false, cx)
     }
 
     fn render_workspace_surface(
-        &self, node: &Node, portal: bool, viewport: Option<gpui::Size<Pixels>>, cx: &Context<Self>,
+        &self, node: &Node, portal: bool, viewport: Option<gpui::Size<Pixels>>, omit_toggle: bool, cx: &Context<Self>,
     ) -> AnyElement {
         let client = &self.react_workspace;
         let serial = client.serial;
@@ -2746,6 +2758,7 @@ impl Conversation {
             namespace: "react-workspace",
             show_portals: portal,
             inline_text: false,
+            omit_native_slot: omit_toggle.then_some(LEFT_SIDEBAR_TOGGLE),
             markdown: None,
             present: &|node| {
                 let anchor = node.style.anchor_name.as_ref()

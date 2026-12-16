@@ -2241,6 +2241,41 @@ impl TranscriptRows {
                 .any(|item| matches!(item, DisplayRow::Process(_)))
     }
 
+    pub(super) fn render_reply_turn_process(
+        &self,
+        row: usize,
+        entity: &Entity<Conversation>,
+        cx: &App,
+    ) -> Option<AnyElement> {
+        if !entity.read(cx).can_render_process_control() {
+            return None;
+        }
+        let (turn, rows) = self.process_window(row)?;
+        let ending = turn.ending.as_ref()?;
+        if self.rows[rows].iter().any(Row::is_process_activity) {
+            return None;
+        }
+        react_tool_cards::render_message_text(
+            CardSource::Process {
+                turn: turn.turn,
+                projection: json!({
+                    "open": true,
+                    "foldable": false,
+                    "hasContent": false,
+                    "startTime": turn.started_at,
+                    "end": ending,
+                    "messageCount": 0,
+                    "toolCallCount": 0,
+                    "subagentCount": 0,
+                }),
+            },
+            row,
+            None,
+            entity,
+            cx,
+        )
+    }
+
     pub(super) fn render_process(
         &self,
         range: &Range<usize>,

@@ -1250,17 +1250,20 @@ test('locked Workspace browser owns the tree, session actions and search', { tim
     workspaceRow.style.gap);
   assert(nodes(buttonWith(ready, 'Session B')).some(node => node.text === '2分钟'));
   const selected = buttonWith(ready, 'Session A');
-  const actionB = tree => find(tree, node => node.label === '会话“Session B”的操作');
-  const restingB = tree => nodes(buttonWith(tree, 'Session B')).some(node => node.text === '2分钟');
-  assert(!actionB(ready));
-  event(buttonWith(ready, 'Session B'), 'pointerEnter');
-  const hovered = await next(frame => actionB(frame));
-  assert(!restingB(hovered));
-  const actions = nodes(buttonWith(hovered, 'Session B')).find(node => node.children.includes(actionB(hovered)));
+  const rowB = buttonWith(ready, 'Session B');
+  assert.equal(rowB.style.hoverDisplaySource, true);
+  assert(!rowB.pointerEvents?.includes('pointerEnter'));
+  assert(!rowB.pointerEvents?.includes('pointerLeave'));
+  const actionB = nodes(rowB).find(node => node.label === '会话“Session B”的操作');
+  assert.ok(actionB);
+  const actions = nodes(rowB).find(node => node.children.includes(actionB));
+  assert.deepEqual(actions.style.hoverDisplay, { source: rowB.id, showWhenHovered: true });
   assert.equal(actions.style.flexDirection, 'row');
   assert.deepEqual(actions.children.map(child => child.label), ['会话“Session B”的操作', '归档会话', '置顶会话']);
-  event(buttonWith(hovered, 'Session B'), 'pointerLeave');
-  await next(frame => frame.tree && restingB(frame) && !actionB(frame));
+  const resting = nodes(rowB).find(node => node.style?.hoverDisplay?.source === rowB.id
+    && node.style.hoverDisplay.showWhenHovered === false);
+  assert.ok(resting);
+  assert(nodes(resting).some(node => node.text === '2分钟'));
   assert(selected.pointerEvents.includes('contextMenu'));
   event(selected, 'contextMenu');
   const pin = await locate(n => n.domRole === 'menuitemradio' && nodes(n).some(child => child.text === '置顶会话'));
@@ -1608,7 +1611,11 @@ test('locked account Client follows the settings lifetime', { timeout: 15000 }, 
     value: { type: 'snapshot', state: { status, attempt, links: { usageUrl: 'https://example.test/usage', topUpUrl: 'https://example.test/top_up' } } } });
   snapshot(await action('watch'), null);
   const watch = await action('watch');
-  event(button(await next(frame => button(frame, '登录 DeepSeek')), '登录 DeepSeek'), 'click');
+  const loginFrame = await next(frame => button(frame, '登录 DeepSeek'));
+  const loginBtn = button(loginFrame, '登录 DeepSeek');
+  assert.equal(loginBtn.style.noWrap, true);
+  assert.equal(loginBtn.style.flexNone, true);
+  event(loginBtn, 'click');
   const start = await action('startSignIn');
   assert.equal(start.input.client.locale, 'zh');
   const attempt = { id: 'one', phase: 'waiting-browser' };
@@ -1666,6 +1673,16 @@ test('Agent presets settings opens the original section and saves the PTC defaul
   for (const label of ['标准模式', 'PTC 模式', '极简模式', '聊天模式', '创造模式']) {
     assert(nodes(panel(shown)).some(n => n.text === label), label);
   }
+  const cardsGrid = nodes(panel(shown)).find(n => n.style?.gridColumns >= 2);
+  assert(cardsGrid?.style.fullWidth, 'Agent presets card grid fills options width');
+  assert.equal(button(shown, '查看配置: PTC 模式')?.style?.flexNone, true);
+  assert.equal(ptc(shown)?.style?.flexGrow, true);
+  assert.equal(ptc(shown)?.style?.fullWidth, true);
+  const helpBtn = nodes(panel(shown)).find(n => n.tag === 'button' && n !== ptc(shown)
+    && n.label?.endsWith(': PTC 模式') && nodes(n).some(c => c.text));
+  assert(helpBtn);
+  assert.equal(helpBtn.style.noWrap, true);
+  assert.equal(helpBtn.style.flexNone, true);
   event(button(shown, '查看配置: PTC 模式'), 'click');
   const read = await next(f => f.method === 'readPreset');
   assert.deepEqual(read.input, { id: 'ptc' });
@@ -1707,6 +1724,14 @@ test('locked settings contributions follow the profile and release the inventory
     for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.3.0-rc.1']) {
       assert(nodes(panel(rendered)).some(node => node.text === text), text);
     }
+    assert(!nodes(panel(rendered)).some(node => node.text === 'enabled'),
+      'ui-settings-general must not render a duplicate raw enabled row');
+    const optionsScroll = nodes(panel(rendered)).find(node => node.style?.scroll && node.style.fullWidth);
+    assert.equal(optionsScroll?.style.flexDirection, 'column');
+    const closeBtn = button(rendered, '关闭');
+    assert.equal(closeBtn?.style?.flexNone, true);
+    assert.equal(closeBtn?.style?.width, 28);
+    assert.equal(closeBtn?.style?.height, 28);
   }
   const description = nodes(panel(rendered)).find(n => n.tag === 'div'
     && n.children.length === 2 && n.children[0].children.some(text => text.text === label));
@@ -1723,8 +1748,18 @@ test('locked settings contributions follow the profile and release the inventory
     reply(request, { ok: true, value });
   }
   const models = await next(frame => button(frame, '编辑 DeepSeek (deepseek-official)'));
-  event(button(models, '编辑 DeepSeek (deepseek-official)'), 'click');
+  const editBtn = button(models, '编辑 DeepSeek (deepseek-official)');
+  if (registryRelease()) {
+    assert.equal(editBtn.style.flexNone, true);
+    assert.equal(editBtn.style.noWrap, true);
+  }
+  event(editBtn, 'click');
   const editor = await next(frame => nodes(panel(frame)).some(n => n.input?.masked));
+  if (registryRelease()) {
+    const maskedCard = nodes(panel(editor)).find(n => n.tag === 'li' && n.style?.padding
+      && nodes(n).some(child => child.input?.masked));
+    assert(maskedCard?.style.fullWidth, 'expanded model editor card keeps fullWidth');
+  }
   if (registryRelease()) {
     event(button(editor, '通用设置'), 'click');
     const general = await next(frame => button(frame, label) || frame.method === 'pluginInventory');

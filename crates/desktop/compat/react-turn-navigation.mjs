@@ -75,7 +75,7 @@ export function createTurnNavigation(host) {
       case 'frame':
       case 'scroller':
       case 'marks':
-        props.style = { position: 'relative', width: 28, height, right: 0, scroll: false,
+        props.style = { position: 'relative', width: 28, height, left: 0, scroll: false,
           clip: part === 'marks' };
         break;
       case 'mark': {
@@ -88,7 +88,7 @@ export function createTurnNavigation(host) {
       }
       case 'preview': {
         const center = Number.parseFloat(props.style['--turn-preview-center']);
-        props.style = { right: 38, top: Math.max(0, Math.min(center - 50, height - 100)),
+        props.style = { left: 38, top: Math.max(0, Math.min(center - 50, height - 100)),
           width: previewWidth, maxHeight: 100, flexDirection: 'column', gap: 4,
           backgroundColor: host.token('--dsw-alias-bg-layer-2'), borderColor: host.token('--dsw-alias-border-l1') };
         break;

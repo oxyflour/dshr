@@ -463,7 +463,7 @@ impl Conversation {
         }
         let content = if let Some(tree) = &active.tree {
             Surface {
-                namespace: "react-trajectory", show_portals: true, inline_text: false,
+                namespace: "react-trajectory", show_portals: true, inline_text: false, omit_native_slot: None,
                 markdown: Some(&client.markdown),
                 present: &|node| {
                     let control = active.controls.get(&node.id).filter(|_| node.input.is_none());

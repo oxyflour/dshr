@@ -302,7 +302,7 @@ impl Conversation {
         let controls = &client.controls;
         let (node, label, width) = match seat {
             InputControlSeat::Model => (&controls.trees.model, Some("模型"), 315.),
-            InputControlSeat::Permission => (&controls.trees.permission, Some("权限"), 226.),
+            InputControlSeat::Permission => (&controls.trees.permission, Some("权限"), 160.),
             InputControlSeat::AgentPreset => (&controls.trees.agent_preset, Some("模式"), 350.),
             InputControlSeat::AgentLabel => (&controls.trees.agent_label, None, 180.),
         };
@@ -313,7 +313,7 @@ impl Conversation {
                 // 模型菜单由内层面板绘制背景，其他弹层缺少底色时才补主题色。
                 let layer = popup.sized_container(div(), width).w(px(width))
                     .when(popup.style.background_color.is_none() && !matches!(seat, InputControlSeat::Model),
-                        |div| div.bg(cx.theme().colors.popover))
+                        |div| div.bg(cx.theme().colors.popover).shadow_md())
                     .occlude()
                     .child(self.render_input_control(popup, true, cx));
                 #[cfg(test)]
@@ -368,6 +368,7 @@ impl Conversation {
             namespace: "react-input-control",
             show_portals,
             inline_text: false,
+            omit_native_slot: None,
             markdown: None,
             present: &|node| Presentation {
                 focus: controls

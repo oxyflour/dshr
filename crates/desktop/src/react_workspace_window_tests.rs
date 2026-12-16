@@ -518,6 +518,18 @@ async fn exercise_sidebar_button_hover(window: WindowHandle<Conversation>, cx: &
     wait_for_main_window(window, cx, "the sidebar toolbar button layout", |_, _| {
         targets.iter().all(|(_, bounds, _)| bounds.get().is_some())
     }).await?;
+    for (label, bounds, _) in &targets {
+        let rect = bounds.get().unwrap();
+        if matches!(label.as_str(), "插件" | "自动化任务" | "更多")
+            || (label == "新建会话" && rect.size.height >= px(34.))
+        {
+            assert!(
+                rect.size.width >= px(200.),
+                "expanded sidebar button {label:?} collapsed to {:?}",
+                rect.size
+            );
+        }
+    }
     let viewport = window.update(cx, |_, window, _| window.viewport_size()).unwrap();
     for (label, bounds, hovered) in &targets {
         send_pointer(handle, cx, bounds.get().unwrap().center(), PointerInput::Move)?;
@@ -553,6 +565,7 @@ async fn exercise_existing_shortcuts(window: WindowHandle<Conversation>, cx: &mu
     }).await?;
     let (row, avatar, glyph) = (row.get().unwrap(), avatar.get().unwrap(), glyph.get().unwrap());
     assert_eq!(row.size.height, px(44.));
+    assert!(row.size.width >= px(240.), "{row:?}");
     assert_eq!(avatar.size, size(px(24.), px(24.)));
     assert_eq!(glyph.size, size(px(16.), px(16.)));
     let (scale, viewport) = window.update(cx, |_, window, _| (window.scale_factor(), window.viewport_size())).unwrap();

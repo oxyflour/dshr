@@ -575,7 +575,7 @@ export function controlPrimitives({ jsx, token, document, icons }) {
     ] });
   }
   function Menu({ anchor, anchorRef, open, items = [], footer, children, selectedId, selectedIds, positionAnchor, menuStyle,
-    onSelect, onClose, contextual = false, autoFocus = false, returnFocus, isExternalTrigger }) {
+    className, anchorStyle, onSelect, onClose, contextual = false, autoFocus = false, returnFocus, isExternalTrigger }) {
     const root = React.useRef(null);
     const group = React.useRef(null);
     const [branchId, setBranch] = React.useState(null);
@@ -591,8 +591,10 @@ export function controlPrimitives({ jsx, token, document, icons }) {
       if (!open) setBranch(null);
       else if (anchorRef || autoFocus) group.current?.querySelector(activeItems)?.focus();
     }, [open, anchorRef, autoFocus, activeItems]);
+    if (!anchor && !open) return null;
     return jsx('div', {
       ref: root,
+      className,
       onKeyDown(event) {
         if (!open || event.defaultPrevented || event.nativeEvent.isComposing) return;
         const items = group.current?.querySelectorAll(activeItems) ?? [];
@@ -621,7 +623,7 @@ export function controlPrimitives({ jsx, token, document, icons }) {
       },
       children: [
         React.isValidElement(anchor) && (positionAnchor
-          ? jsx('div', { style: { anchorName: positionAnchor }, children: anchor }, 'anchor')
+          ? jsx('div', { style: { anchorName: positionAnchor, ...anchorStyle }, children: anchor }, 'anchor')
           : React.cloneElement(anchor, { key: 'anchor', 'aria-expanded': open })),
         open && jsx('div', {
           'data-dshr-portal': true, ref: group,

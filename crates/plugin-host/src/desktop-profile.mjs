@@ -79,8 +79,11 @@ async function presetDefinitions(entries) {
     throw Error('Ambiguous preset registry');
   }
   const config = registry[0].config;
-  const preferred = config?.selectedDefault ?? config?.default;
-  if (typeof config?.default !== 'string' || typeof preferred !== 'string') throw Error('Invalid default preset');
+  if (config != null && (typeof config !== 'object' || Array.isArray(config))
+      || config?.default != null && (typeof config.default !== 'string' || !config.default)
+      || config?.selectedDefault != null && (typeof config.selectedDefault !== 'string' || !config.selectedDefault)) {
+    throw Error('Invalid default preset');
+  }
   const [{ default: Preset }, { entryListProblem }] = await Promise.all([
     import(locked('dsh-agent-preset')), import(locked('dsh-agent-preset-registry')),
   ]);
@@ -93,6 +96,8 @@ async function presetDefinitions(entries) {
     if (problem) throw Error(problem);
     presets.set(definition.id, definition.plugins);
   }
+  const preferred = config?.selectedDefault ?? config?.default ?? presets.keys().next().value;
+  if (typeof preferred !== 'string') throw Error('Invalid default preset');
   return { preferred, presets };
 }
 

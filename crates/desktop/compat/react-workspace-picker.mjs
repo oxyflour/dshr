@@ -65,7 +65,8 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
         style: { fullWidth: true, heightFraction: null, justifyContent: 'center', alignItems: 'center' } }, key);
     }
     if (classes.includes('an3WzG_heroWorkspaceRow')) {
-      return jsx(tag, { ...props, 'data-dshr-seat': composerWorkspaceSeat }, key);
+      return jsx(tag, { ...props, 'data-dshr-seat': composerWorkspaceSeat,
+        style: { ...props.style, fullWidth: false, padding: [0], margin: [0] } }, key);
     }
     if (tag === 'button' && classes.includes('WOwLGG_workspace')) return jsx(Chip, props, key);
     return jsx(tag, props, key);

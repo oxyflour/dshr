@@ -33,10 +33,13 @@ export function createReactHost(archivePath, output) {
     },
   };
   const registry = globalThis.dshrClients03;
-  const { design, base, frontend } = inspectDesktopArchive(archivePath, archive => {
+  const { design, base, elevation, frontend } = inspectDesktopArchive(archivePath, archive => {
     verifyRelease(archive);
     const theme = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/';
     return { design: archive.readText(theme + 'design-platform.css'), base: archive.readText(theme + 'base.css'),
+      elevation: registry
+        ? archive.readText(theme + 'gradient-shadow-text.css')
+        : (archive.entry?.(theme + 'gradient-shadow-text.css') ? archive.readText(theme + 'gradient-shadow-text.css') : ''),
       frontend: registry
         ? verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
           '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b')
@@ -44,33 +47,123 @@ export function createReactHost(archivePath, output) {
         '65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b') };
   });
 
-  const { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle,
-    inherit, applyChildren, cssValue } = createStyleEngine([base, design], () => current);
+  const { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle,
+    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue } = createStyleEngine(elevation ? [base, design, elevation] : [base, design], () => current);
+
+  function buildElementMeta(view, id, siblingsMeta = [], index = 0, count = 1) {
+    const node = view.nodes.get(id);
+    if (!node) return null;
+    const hasChild = node.children.some(cid => view.nodes.has(cid));
+    const empty = !hasChild && !node.text && !node.nativeSlot && !node.svg && !node.image && !node.input && !node.markdown;
+    return {
+      id,
+      tag: node.tag,
+      domId: node.domId,
+      classes: node.cssClasses ?? [],
+      attrs: node.attrs ?? {},
+      empty,
+      disabled: Boolean(node.disabled),
+      hovered: Boolean(view.hovered?.has(id)),
+      siblings: siblingsMeta,
+      index,
+      count,
+    };
+  }
+
+  function normalizeStyleObject(raw) {
+    if (!raw) return raw;
+    const s = { ...raw };
+    for (const length of ['width', 'height']) {
+      if (typeof s[length] !== 'string') continue;
+      const parsed = /^([\d.]+)(px|%)?$/.exec(s[length]);
+      if (parsed?.[2] === '%') s[length + 'Fraction'] = Number(parsed[1]) / 100;
+      if (parsed && parsed[2] !== '%') s[length] = Number(parsed[1]);
+      else delete s[length];
+    }
+    return resolveColors(s);
+  }
+
+  function styleValuesEqual(a, b) {
+    if (Object.is(a, b)) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      return a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+    }
+    return false;
+  }
 
   function publish(view) {
-    const serialize = (id, zoom, noWrap = false, inherited, ancestors = [], displays) => {
+    const activeHoverSources = new Set();
+    const serialize = (id, zoom, noWrap = false, inherited, ancestors = [], restDisplays, hoverDisplays, ancMeta = [], elMeta) => {
       const node = view.nodes.get(id);
       if (!node) return undefined;
-      const { domAttributes, selectorAttributes, cssClasses, ...projected } = node;
+      const { domAttributes, selectorAttributes, cssClasses, attrs, explicitStyle, initialStyle, ...projected } = node;
       if (node.zoomFrame) {
         const frame = view.elements.get(id);
         zoom = { width: frame?.querySelector('[data-document-zoom-scrollport]')?.clientWidth ?? 0,
           mode: frame?.attributes.get('data-document-zoom-mode') ?? node.zoomMode,
           scale: Number(frame?.variables.get('--document-zoom') ?? 1) };
       }
-      const { style: computed, variables } = inherit(cssClasses, node.style, inherited);
-      let style = resolveDisplay(cssClasses, displays, computed);
+      elMeta ??= buildElementMeta(view, id);
+      const { style: matchedRaw, customVars } = matchRulesWithVars(
+        elMeta, ancMeta, elMeta.siblings, elMeta.index, elMeta.count, inherited,
+      );
+      const matched = resolveColors(matchedRaw);
+      const cloneOverrides = {};
+      if (initialStyle && node.style) {
+        for (const [k, v] of Object.entries(node.style)) {
+          if ((k === 'focusColor' || k === 'highlightColor') && initialStyle[k] === undefined) continue;
+          if (!styleValuesEqual(v, initialStyle[k])) cloneOverrides[k] = v;
+        }
+      }
+      const effectiveExplicit = { ...explicitStyle, ...cloneOverrides };
+      const merged = { ...matched, ...effectiveExplicit };
+      for (const [k, v] of Object.entries(merged)) {
+        if (v === null || v === undefined) delete merged[k];
+      }
+      if (effectiveExplicit.padding !== undefined) {
+        for (const side of ['paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
+          if (effectiveExplicit[side] === undefined) delete merged[side];
+        }
+      }
+      if (effectiveExplicit.margin !== undefined) {
+        for (const side of ['marginInline', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'marginLeftAuto']) {
+          if (effectiveExplicit[side] === undefined) delete merged[side];
+        }
+      }
+      for (const keep of ['focusColor', 'highlightColor', 'hoverGroup', 'groupOpacity', 'focusOpacity', 'svgSway', 'hoverDisplay', 'hoverDisplaySource']) {
+        if (node.style?.[keep] !== undefined && merged[keep] === undefined) merged[keep] = node.style[keep];
+      }
+      if (node.disabled && node.style?.opacity !== undefined && merged.opacity === undefined) {
+        merged.opacity = node.style.opacity;
+      }
+      if (node.tag === 'button' && merged.hoverTextColor && !merged.hoverColor && node.label && !node.disabled) {
+        merged.hoverColor ??= color(token('--dsw-alias-interactive-bg-hover'));
+      }
+      const baseVars = Object.keys(customVars).length ? { ...inherited, ...customVars } : inherited;
+      const { style: computed, variables: nextVars } = inherit(cssClasses, merged, baseVars);
+      const variables = computed.color !== undefined
+        ? { ...nextVars, $currentColor: computed.color }
+        : nextVars;
+      let style = resolveHoverDisplay(cssClasses, restDisplays, hoverDisplays, computed);
       if (style?.hidden) return;
-      const childDisplays = descendantDisplay(cssClasses, view.hovered?.has(id), displays);
-      noWrap = node.tag !== 'pre' && node.tag !== 'textarea' && (style?.noWrap || noWrap);
+      if (style?.hoverDisplay) activeHoverSources.add(style.hoverDisplay.source);
+      const childRestDisplays = descendantDisplay(cssClasses, Boolean(view.hovered?.has(id)), restDisplays);
+      const childHoverDisplays = descendantDisplay(cssClasses, true, hoverDisplays, id);
+      noWrap = node.tag !== 'pre' && node.tag !== 'textarea' && (style?.noWrap ?? noWrap);
       // DSH-CSS[nowrap] 既有规则。继承单行约束并折叠硬换行，pre 和 textarea 处重置。
       if (noWrap && typeof projected.text === 'string') {
         projected.text = projected.text.replace(/[ \t]*(?:(?:\r\n?|\n)[ \t]*)+/g, ' ');
       }
       const parents = parentClasses(cssClasses);
       const scope = parents.length ? ancestors.concat(parents) : ancestors;
-      const children = node.children.flatMap(id => {
-        const child = serialize(id, zoom, noWrap, variables, scope, childDisplays);
+      const nextAncMeta = ancMeta.concat([elMeta]);
+      const validChildIds = node.children.filter(cid => view.nodes.has(cid));
+      const childSibs = [];
+      for (let idx = 0; idx < validChildIds.length; idx++) {
+        childSibs.push(buildElementMeta(view, validChildIds[idx], childSibs, idx, validChildIds.length));
+      }
+      const children = validChildIds.flatMap((cid, idx) => {
+        const child = serialize(cid, zoom, noWrap, variables, scope, childRestDisplays, childHoverDisplays, nextAncMeta, childSibs[idx]);
         if (!child) return [];
         // DSH-CSS[contents] 公共规则。移除无交互的 display:contents 布局盒，保留事件、插槽和浮层边界。
         return child.style?.contents && !child.events?.length && !child.seat && !child.portal
@@ -78,7 +171,18 @@ export function createReactHost(archivePath, output) {
       });
       const classesFor = id => view.nodes.get(id)?.cssClasses;
       style = resolveHover(cssClasses, children, classesFor, variables, style);
-      applyChildren(cssClasses, children, classesFor, scope, style);
+      applyChildren(cssClasses, children, classesFor, scope, style, variables);
+      if (activeHoverSources.has(id)) {
+        style = { ...style, hoverDisplaySource: true };
+      }
+      if (node.portal && style.positionAnchor) {
+        const next = { ...style };
+        if (next.position === 'absolute') delete next.position;
+        for (const side of ['top', 'right', 'bottom', 'left', 'fill']) {
+          if (effectiveExplicit[side] === undefined) delete next[side];
+        }
+        style = next;
+      }
       // DSH-ADAPT[workspace-scroll] 原版 listArea 在滚动模式是块容器。GPUI 的列容器
       // 会把 flex:1 的包裹层压到视口高度。仅沿列表的纵向包裹层恢复内容高度，保留行内分宽。
       if (domAttributes?.includes('data-sidebar-list-area') && style.scroll) {
@@ -116,8 +220,27 @@ export function createReactHost(archivePath, output) {
       }
       return { ...projected, style, children };
     };
-    if (view.emit) view.emit(serialize(view.element) ?? null);
-    else emit(view, 'frame', { tree: serialize(view.element) ?? null });
+    const rootAttrs = platform === 'darwin'
+      ? { 'data-platform': 'darwin' }
+      : platform === 'win32'
+        ? { 'data-platform': 'win32', 'data-windows-titlebar': '' }
+        : { 'data-platform': platform };
+    const rootMeta = {
+      id: 0,
+      tag: 'html',
+      domId: null,
+      classes: [],
+      attrs: rootAttrs,
+      empty: false,
+      disabled: false,
+      hovered: false,
+      siblings: [],
+      index: 0,
+      count: 1,
+    };
+    const rootAncestors = [rootMeta];
+    if (view.emit) view.emit(serialize(view.element, undefined, false, undefined, [], undefined, undefined, rootAncestors) ?? null);
+    else emit(view, 'frame', { tree: serialize(view.element, undefined, false, undefined, [], undefined, undefined, rootAncestors) ?? null });
   }
 
   function invalidate(view) {
@@ -156,20 +279,10 @@ export function createReactHost(archivePath, output) {
         case 'setRoot': view.element = id; break;
         case 'setText': node.text = argument; dom.mutation(view, id, 'characterData'); break;
         case 'setStyle': {
-          node.style = { ...argument };
-          for (const length of ['width', 'height']) {
-            if (typeof node.style[length] !== 'string') continue;
-            const parsed = /^([\d.]+)(px|%)?$/.exec(node.style[length]);
-            if (parsed?.[2] === '%') node.style[length + 'Fraction'] = Number(parsed[1]) / 100;
-            if (parsed && parsed[2] !== '%') node.style[length] = Number(parsed[1]);
-            else delete node.style[length];
-          }
+          node.style = normalizeStyleObject(argument);
           if (node.style.scroll || node.role || node.previewLine !== undefined) {
-            node.style.highlightColor = token('--dsw-alias-interactive-bg-hover');
-            node.style.focusColor = token('--dsw-alias-state-business-primary');
-          }
-          for (const key of ['color', 'backgroundColor', 'borderColor', 'bottomBorderColor', 'focusColor', 'hoverColor', 'hoverTextColor', 'highlightColor']) {
-            node.style[key] = color(node.style[key]);
+            node.style.highlightColor = color(token('--dsw-alias-interactive-bg-hover'));
+            node.style.focusColor = color(token('--dsw-alias-state-business-primary'));
           }
           break;
         }
@@ -179,6 +292,13 @@ export function createReactHost(archivePath, output) {
           break;
         case 'setCustomProp':
           if (argument === 'hostCssClasses') node.cssClasses = detail?.split(/\s+/);
+          if (argument === 'hostAttrs') node.attrs = detail;
+          if (argument === 'hostInitialStyle') {
+            node.initialStyle = detail ? normalizeStyleObject(detail) : undefined;
+          }
+          if (argument === 'hostExplicitStyle') {
+            node.explicitStyle = detail ? normalizeStyleObject(detail) : undefined;
+          }
           if (argument === 'hostDomId') node.domId = detail;
           if (argument === 'hostTag') node.tag = detail;
           if (argument === 'hostDomRole') node.domRole = detail;
@@ -188,6 +308,7 @@ export function createReactHost(archivePath, output) {
           if (argument === 'hostPointerTarget') node.pointerTarget = detail || undefined;
           if (argument === 'hostRowDrag') node.rowDrag = detail;
           if (argument === 'hostSeat') node.seat = detail;
+          if (argument === 'hostRowKey') node.rowKey = detail;
           if (argument === 'hostNativeSlot') node.nativeSlot = detail;
           if (argument === 'hostPlaceholder') node.placeholder = detail;
           if (argument === 'hostInlineFlow') node.inlineFlow = detail;
@@ -283,7 +404,7 @@ export function createReactHost(archivePath, output) {
     ] });
   }
 
-  function Select({ value, disabled, onChange, children }) {
+  function Select({ value, disabled, onChange, children, className, style: inlineStyle, 'aria-label': ariaLabel }) {
     const [open, setOpen] = React.useState(false);
     const trigger = React.useRef(null);
     const options = React.Children.toArray(children);
@@ -291,7 +412,7 @@ export function createReactHost(archivePath, output) {
     function choose(option) {
       if (option && !option.props.disabled) onChange?.({ target: { value: option.props.value } });
     }
-    return jsx('div', { style: { minWidth: 0, flexGrow: true, flexDirection: 'column' }, onBlur(event) {
+    return jsx('div', { style: { minWidth: 0, flexGrow: true, flexDirection: 'column', fullWidth: true }, onBlur(event) {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }, onKeyDown(event) {
       if (event.nativeEvent.isComposing || disabled) return;
@@ -307,10 +428,21 @@ export function createReactHost(archivePath, output) {
           : options.slice(selected + 1).find(enabled));
       }
     }, children: [
-      jsx('button', { ref: trigger, disabled, 'aria-expanded': open && !disabled,
+      jsx('button', { ref: trigger, className, 'aria-label': ariaLabel, disabled, 'aria-expanded': open && !disabled,
+        style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', fullWidth: true, noWrap: true,
+          height: 34, padding: [0, 10], radius: 8, fontSize: 13, lineHeight: 20, borderWidth: 1,
+          borderColor: token('--dsw-alias-border-l3'), backgroundColor: token('--dsw-alias-bg-layer-2'),
+          color: token('--dsw-alias-label-primary'), hoverColor: token('--dsw-alias-interactive-bg-hover'),
+          ...styleFor(className), ...inlineStyle },
         onClick: () => setOpen(!open), children: options[selected]?.props.children }, 'trigger'),
-      open && !disabled && jsx('div', { role: 'listbox', style: { flexDirection: 'column' }, children: options.map(option =>
+      open && !disabled && jsx('div', { role: 'listbox', style: { flexDirection: 'column', fullWidth: true, gap: 2,
+        padding: [4], marginTop: 4, radius: 8, borderWidth: 1, borderColor: token('--dsw-alias-border-l2'),
+        backgroundColor: token('--dsw-alias-bg-layer-2') }, children: options.map(option =>
         jsx('button', { role: 'option', disabled: option.props.disabled, 'aria-selected': option.props.value === value,
+          style: { flexDirection: 'row', alignItems: 'center', fullWidth: true, noWrap: true, height: 30, padding: [0, 8],
+            radius: 6, fontSize: 13, lineHeight: 20, color: token('--dsw-alias-label-primary'),
+            hoverColor: token('--dsw-alias-interactive-bg-hover'),
+            ...(option.props.value === value ? { backgroundColor: token('--dsw-alias-bg-skeleton') } : {}) },
           onClick() { choose(option); setOpen(false); trigger.current?.focus(); }, children: option.props.children },
         option.key)) }, 'options'),
     ] });
@@ -323,67 +455,89 @@ export function createReactHost(archivePath, output) {
     }
     if (tag === 'details') return create(Details, props, key);
     if (tag === 'select') return create(Select, props, key);
-    const style = computeStyle(tag, props);
+    const link = tag === 'a' && typeof props.href === 'string';
+    const attrs = {};
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null) continue;
+      if (k.startsWith('data-') && !k.startsWith('data-dshr-')) {
+        if (v !== false) attrs[k] = v === true ? '' : String(v);
+      } else if (k.startsWith('aria-')) {
+        attrs[k] = v === true ? 'true' : v === false ? 'false' : String(v);
+      } else if ((k === 'role' || k === 'type') && typeof v === 'string') {
+        attrs[k] = v;
+      } else if (k === 'disabled' || k === 'open' || k === 'hidden' || k === 'checked' || k === 'readOnly') {
+        if (v === true) attrs[k.toLowerCase()] = '';
+      }
+    }
+    const effectiveTag = link ? 'button' : tag;
+    const classes = props.className?.split(/\s+/).filter(Boolean);
+    const style = computeStyle(tag, props, {
+      tag: effectiveTag,
+      domId: props.id,
+      classes: classes ?? [],
+      attrs,
+      disabled: props.disabled === true || (tag === 'textarea' && props.readOnly === true),
+    });
+    const explicitStyle = {
+      ...(['svg', 'img'].includes(tag) ? { width: props.width, height: props.height, flexNone: true } : {}),
+      ...props.style,
+    };
+    const setExplicit = patch => {
+      Object.assign(style, patch);
+      Object.assign(explicitStyle, patch);
+    };
     if (style.screenReaderOnly) {
       delete style.screenReaderOnly;
       const label = props['aria-label'] ?? (typeof props.children === 'string' ? props.children : undefined);
       if (!label) return null;
       props = { ...props, 'aria-label': label, children: undefined };
-      Object.assign(style, { width: 0, height: 0 });
+      setExplicit({ width: 0, height: 0 });
     }
     // The GPUI editor paints the placeholder beside its native caret.
     const zoomFrame = props['data-document-zoom-frame'] === true;
     const zoomScroll = props['data-document-zoom-scrollport'] === true;
     const zoomSurface = props['data-document-zoom-surface'] === true;
-    const classes = props.className?.split(/\s+/);
     if (props.hidden && !zoomSurface || style.hidden && !classes?.some(name => displayTargets.has(name)) || props['data-composer-placeholder']
       || props['data-document-zoom-reveal-zone']) return null;
-    if (zoomFrame || zoomScroll) Object.assign(style, { fullWidth: true, heightFraction: 1, minHeight: 0 });
-    if (zoomFrame) Object.assign(style, { position: 'relative', clip: true });
-    if (zoomScroll) Object.assign(style, { scroll: true, horizontalScroll: false });
-    if (props['data-image-preview'] === true) Object.assign(style, { fullWidth: true, minHeightFraction: 1,
+    if (zoomFrame || zoomScroll) setExplicit({ fullWidth: true, heightFraction: 1, minHeight: 0 });
+    if (zoomFrame) setExplicit({ position: 'relative', clip: true });
+    if (zoomScroll) setExplicit({ scroll: true, horizontalScroll: false });
+    if (props['data-image-preview'] === true) setExplicit({ fullWidth: true, minHeightFraction: 1,
       alignItems: 'center', justifyContent: 'center', padding: [12], flexNone: true });
     if (props['data-document-zoom-controls']) {
       if (!props['data-document-zoom-visible']) return null;
-      Object.assign(style, { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row',
+      setExplicit({ position: 'absolute', right: 12, bottom: 12, flexDirection: 'row',
         alignItems: 'center', gap: 4, padding: [4], radius: 8,
         backgroundColor: token('--dsw-alias-bg-layer-2'), borderColor: token('--dsw-alias-border-l2') });
     }
     const editor = props['data-composer-input'] === true;
     if (editor) {
-      style.padding = [0];
-      style.fullWidth = true;
+      setExplicit({ padding: [0], fullWidth: true });
     }
     if (props['data-input-scroll'] === true) {
-      style.scroll = false;
-      style.fullWidth = true;
+      setExplicit({ scroll: false, fullWidth: true });
     }
     if (tag === 'dt' && Array.isArray(props.children)) {
-      style.flexDirection = 'row';
-      style.alignItems = 'center';
-      style.gap = 6;
+      setExplicit({ flexDirection: 'row', alignItems: 'center', gap: 6 });
     }
-    if (style.gridColumns && props['data-single'] === true) style.gridColumns = 1;
+    if (style.gridColumns && props['data-single'] === true) setExplicit({ gridColumns: 1 });
     // DSH-CSS[clipped-span] 既有推断。单行裁剪的 span 未设方向时按水平居中行测量。
     if (tag === 'span' && style.noWrap && style.clip && !style.flexDirection) {
-      style.flexDirection = 'row';
-      style.alignItems = 'center';
+      setExplicit({ flexDirection: 'row', alignItems: 'center' });
     }
     for (const pseudo of [':before', ':after']) {
       const layer = styleFor(props.className, pseudo);
       if (layer.position === 'absolute' && layer.fill) {
-        style.backgroundColor ??= layer.backgroundColor;
-        style.borderColor ??= layer.borderColor;
+        if (style.backgroundColor === undefined && layer.backgroundColor !== undefined) setExplicit({ backgroundColor: layer.backgroundColor });
+        if (style.borderColor === undefined && layer.borderColor !== undefined) setExplicit({ borderColor: layer.borderColor });
       }
     }
 
     if (props['data-question-scroll'] || props['data-plan-preview']) {
-      style.scroll = true;
-      style.maxHeight = props['data-plan-preview'] ? 280 : 320;
+      setExplicit({ scroll: true, maxHeight: props['data-plan-preview'] ? 280 : 320 });
     }
     if (props['data-question-key'] || props['data-plan-review-key']) {
-      style.padding = [0];
-      style.fullWidth = true;
+      setExplicit({ padding: [0], fullWidth: true });
     }
 
     let svg = tag === 'svg' && (props.hostSvg ?? inlineSvg(tag, props));
@@ -442,21 +596,23 @@ export function createReactHost(archivePath, output) {
       }
     }
     if (tag === 'span' && Array.isArray(children) && children.some(child => child?.props?.['data-option-line'])) {
-      style.flexDirection = 'column';
-      style.alignItems = 'flex-start';
+      setExplicit({ flexDirection: 'column', alignItems: 'flex-start' });
       delete style.flexWrap;
+      delete explicitStyle.flexWrap;
     }
     if (props['data-option-line']) {
-      style.alignItems = 'center';
-      style.fullWidth = true;
+      setExplicit({ alignItems: 'center', fullWidth: true });
       delete style.flexWrap;
       delete style.maxWidthFraction;
+      delete explicitStyle.flexWrap;
+      delete explicitStyle.maxWidthFraction;
       const [label, badge] = children;
       children = [React.cloneElement(label, { style: { ...label.props.style, flexGrow: true } }), badge];
     }
     if (props['data-option-description']) {
-      style.fullWidth = true;
+      setExplicit({ fullWidth: true });
       delete style.maxWidthFraction;
+      delete explicitStyle.maxWidthFraction;
     }
 
     const owner = current;
@@ -472,14 +628,13 @@ export function createReactHost(archivePath, output) {
       props = { ...props, onPointerEnter: transition(true, props.onPointerEnter),
         onPointerLeave: transition(false, props.onPointerLeave) };
     }
-    const link = tag === 'a' && typeof props.href === 'string';
     if (link) {
       const click = props.onClick;
       props = { ...props, onClick: event => {
         click?.(event);
         if (!event.defaultPrevented && /^https?:\/\//i.test(props.href)) emit(owner, 'external', { url: props.href });
       } };
-      style.color ??= token('--dsw-alias-label-primary');
+      if (style.color === undefined) setExplicit({ color: token('--dsw-alias-label-primary') });
     }
     return create('dshr-dom-node', {
       ...props, style, children,
@@ -494,6 +649,9 @@ export function createReactHost(archivePath, output) {
       hostTag: link ? 'button' : tag,
       hostDomRole: props.role,
       hostDomAttributes: Object.keys(props).filter(name => name.startsWith('data-') && props[name] !== undefined),
+      hostAttrs: Object.keys(attrs).length ? attrs : undefined,
+      hostInitialStyle: Object.keys(style).length ? style : undefined,
+      hostExplicitStyle: Object.keys(explicitStyle).length ? explicitStyle : undefined,
       hostSelectorAttributes: props['data-dshr-selector-attributes'],
       hostMeasure: props['data-dshr-measure'] === true || undefined,
       hostPointerTarget: props['data-dshr-pointer-target'] === true || undefined,
@@ -511,6 +669,7 @@ export function createReactHost(archivePath, output) {
         .filter(event => props[events[event]]),
       hostSelected: ['page', 'true', true].includes(props['aria-current']) || props['aria-selected'] === true || props['aria-checked'] === true,
       hostSeat: props['data-dshr-seat'],
+      hostRowKey: typeof props['data-row-key'] === 'string' ? props['data-row-key'] : undefined,
       hostNativeSlot: editor ? 'draft' : props['data-dshr-native-slot']
         ?? (tag === 'button' && props['data-modal-autofocus'] ? 'modal-autofocus' : undefined),
       hostPreviewBody: props['data-textpreview-body'] === true,
@@ -820,9 +979,9 @@ export function createReactHost(archivePath, output) {
     Button: ({ variant, icon, children, size, ...props }) => {
       const primary = variant === 'primary';
       const small = size === 'sm';
-      const label = icon && children != null ? jsx('span', { children }) : children;
+      const label = icon && children != null ? jsx('span', { style: { noWrap: true }, children }) : children;
       return jsx('button', { ...props, style: {
-        flexDirection: 'row', flexNone: small, alignItems: 'center', justifyContent: 'center',
+        flexDirection: 'row', flexNone: true, noWrap: true, alignItems: 'center', justifyContent: 'center',
         height: small ? 28 : 36, padding: [0, small ? 10 : 14], gap: 4,
         fontSize: small ? 12 : 14, lineHeight: small ? 18 : 22,
         radius: Number.parseFloat(token(small ? '--dsw-radius-sm' : '--dsw-radius-md')),
@@ -844,10 +1003,10 @@ export function createReactHost(archivePath, output) {
   const formStyles = {
     form: { flexDirection: 'column', gap: 16, fullWidth: true },
     field: { flexDirection: 'column', gap: 6, fullWidth: true },
-    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    badges: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
-    hint: { fontSize: 12, color: token('--dsw-alias-label-secondary') },
+    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', fullWidth: true },
+    badges: { flexDirection: 'row', alignItems: 'center', gap: 8, flexNone: true },
+    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, fullWidth: true },
+    hint: { fontSize: 12, lineHeight: 18, fullWidth: true, color: token('--dsw-alias-label-secondary') },
     invalid: { color: token('--dsw-alias-state-error-label') },
     input: { fullWidth: true, height: 32, padding: [0, 8], radius: 6,
       borderWidth: 1, borderColor: token('--dsw-alias-border-l3') },

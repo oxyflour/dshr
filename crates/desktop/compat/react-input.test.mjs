@@ -331,7 +331,7 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   track(7, 10, '');
   await next(frame => frame.serial === 7 && !frame.open && frame.revision === 10);
   send({ kind: 'toggleCommands', serial: 7, revision: 10 });
-  const manual = await next(frame => frame.serial === 7 && frame.open && flatten(frame.tree).some(node => node.text === '添加文件'));
+  const manual = await next(frame => frame.serial === 7 && frame.open && flatten(frame.tree).some(node => node.text === '文件'));
   assert.equal(manual.tree.children[0].style.position, 'relative');
   send({ kind: 'toggleCommands', serial: 7, revision: 10 });
   await next(frame => frame.serial === 7 && !frame.open);

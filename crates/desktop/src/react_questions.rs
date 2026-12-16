@@ -584,6 +584,7 @@ impl Conversation {
                     namespace: "react-question-card",
                     show_portals: true,
                     inline_text: true,
+                    omit_native_slot: None,
                     markdown: Some(&client.markdown),
                     present: &|node| {
                         let control = client

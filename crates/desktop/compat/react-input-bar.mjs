@@ -50,9 +50,8 @@ export function registerInputBar(host, slot, locale) {
         case 'conversation.input.permission':
           return native('permission');
         case 'conversation.composer.dock':
-          // DSH-ADAPT[composer-inset] 原包 .root:not(.hero) > .dock 以内容盒保留 22px。
-          // 宿主未解析此组合选择器。外层原包已提供上下各 4px，较高的统计内容可继续撑开。
-          return native('statistics', snapshot.blank ? undefined : { minHeight: 22 });
+          // DSH-ADAPT[composer-inset] 空白页空 dock 按 :empty { display: none } 收起。
+          return snapshot.blank ? null : native('statistics', { minHeight: 22 });
         default:
           return null;
       }
@@ -60,6 +59,7 @@ export function registerInputBar(host, slot, locale) {
     return jsx(slot.component, {
       useMobile: () => false, useDocumentPortal: () => host.DocumentPortal,
       t, variant: snapshot.blank ? 'hero' : 'composer', occurrence: 'main', sessionId: view.session,
+      placeholder: snapshot.blank ? t('placeholder.hero') : undefined,
       blocked: snapshot.enabled ? undefined : 'readonly',
       useInput: select => select(input),
       inputActions: { pruneAttachments: noop },

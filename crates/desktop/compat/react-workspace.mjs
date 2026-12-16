@@ -110,11 +110,26 @@ export function createWorkspaceClient(host, archive) {
     const marker = ['wnFoaW_dropBefore', 'GAkraW_workspaceDropBefore'].some(name => classes.includes(name)) ? 'before'
       : ['wnFoaW_dropAfter', 'GAkraW_workspaceDropAfter'].some(name => classes.includes(name)) ? 'after' : undefined;
     if (props['data-sidebar-list-area'] !== undefined) {
-      style = { ...style, fullWidth: true, scroll: true };
+      style = { ...style, fullWidth: true, scroll: true, marginLeft: 0, marginRight: 0, paddingLeft: 0, paddingRight: 0 };
     }
     if (classes.includes('GAkraW_searchInput')) {
       if (props.tabIndex === -1) return null;
       style = { ...style, width: null, flexGrow: true, minHeight: 26 };
+    }
+    if (classes.includes('GAkraW_searchSlot')) {
+      style = {
+        ...style,
+        marginLeftAuto: false,
+        ...(!classes.includes('GAkraW_searchSlotExpanded') ? { width: 28, flexGrow: false, flexNone: true } : {}),
+      };
+    }
+    if (classes.includes('GAkraW_sectionLabel') && !classes.includes('GAkraW_sectionLabelHidden')) {
+      style = { ...style, flexGrow: true, flexNone: false, maxWidthFraction: null };
+    }
+    if (classes.includes('GAkraW_sectionHeader') && props['data-sidebar-workspace-header'] !== undefined) {
+      const searchExpanded = React.Children.toArray(props.children).some(child =>
+        child?.props?.className?.split(/\s+/).includes('GAkraW_searchSlotExpanded'));
+      if (!searchExpanded) style = { ...style, paddingRight: 1 };
     }
     const children = marker ? [...React.Children.toArray(props.children), jsx('div', {
       'data-dshr-insert-marker': marker,
@@ -176,10 +191,13 @@ export function createWorkspaceClient(host, archive) {
   const renderNavigation = registerSidebarNavigation(host, locale, notify, schedules.panel, shortcutReference.catalog);
   // DSH-ADAPT[workspace-gap] 工作区挂在侧栏根节点之外，显式恢复图文间距、行内边距和绘制缩进。
   // 升级时核对原版侧栏根类 wtg9ga_root 与下列三个变量。
-  const sidebarVariables = Object.fromEntries(['label-gap', 'row-padding', 'paint-inset'].map(suffix => {
-    const key = '--dsh-sidebar-' + suffix;
-    return [key, host.cssValue('wtg9ga_root', key)];
-  }));
+  const sidebarVariables = {
+    ...Object.fromEntries(['inline-padding', 'label-gap', 'row-padding', 'paint-inset'].map(suffix => {
+      const key = '--dsh-sidebar-' + suffix;
+      return [key, host.cssValue('wtg9ga_root', key)];
+    })),
+    '--dsh-scrollbar-width': '6px',
+  };
   const renderSidebarSettings = registerSidebarSettings(host, locale, shortcutReference);
   const renderCordisPanel = registerCordisPanel(host);
   const renderSidebarCorner = registerSidebarCorner(host, archive, locale);

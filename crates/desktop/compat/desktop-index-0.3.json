@@ -596,6 +596,11 @@
       "size": 30325,
       "sha256": "df38e571f894c0afb7dac78f02c17fe9ab2b591e5027bcd872e81d4a243a7d06"
     },
+    "dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/gradient-shadow-text.css": {
+      "offset": 78950338,
+      "size": 15273,
+      "sha256": "b6e1e8387edbfa60ec03bb29aad7c01245c0adbd22229d5a6f2916caa7e7b427"
+    },
     "dsh/node_modules/@deepseek-ai/dsh-client-ui-chat/lib/assets/running-whale@2x-06738fa29b2f.png": {
       "offset": 31898301,
       "size": 21631,

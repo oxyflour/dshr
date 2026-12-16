@@ -183,35 +183,43 @@ async fn serve<T: DeserializeOwned>(
         Tick,
         Close,
     }
+    fn prepare_command(mode: &str, services: &mut input_services::Services, message: &mut Value) {
+        if mode == "input" {
+            services.prepare(message);
+        }
+        if mode == "workspace" && message["kind"] == "show"
+            && let Some(home) = message["shortcutHome"].as_str()
+        {
+            let path = std::path::Path::new(home).join("keybindings.json");
+            message["shortcutHome"] = match std::fs::read_to_string(path) {
+                Ok(raw) => serde_json::json!({"raw":raw}),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Null,
+                Err(_) => serde_json::json!({"failed":true}),
+            };
+        }
+    }
+
     let mut services = input_services::Services::default();
     let mut wake = Wake::Tick;
     loop {
-        if mode == "input"
-            && let Wake::Command(message) = &mut wake
-        {
-            services.prepare(message);
-        }
-        if mode == "workspace"
-            && let Wake::Command(message) = &mut wake
-            && message["kind"] == "show"
-        {
-            if let Some(home) = message["shortcutHome"].as_str() {
-                let path = std::path::Path::new(home).join("keybindings.json");
-                message["shortcutHome"] = match std::fs::read_to_string(path) {
-                    Ok(raw) => serde_json::json!({"raw":raw}),
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Null,
-                    Err(_) => serde_json::json!({"failed":true}),
-                };
-            }
+        if let Wake::Command(message) = &mut wake {
+            prepare_command(mode, &mut services, message);
         }
         arm();
         let wait = context.with(|ctx| -> io::Result<i32> {
             let globals = ctx.globals();
-            let call = || -> rquickjs::Result<()> {
+            let mut call = || -> rquickjs::Result<()> {
                 match &wake {
-                    Wake::Command(value) => globals
-                        .get::<_, Function>("dshrReceive")?
-                        .call((value.to_string(),)),
+                    Wake::Command(value) => {
+                        let receive = globals.get::<_, Function>("dshrReceive")?;
+                        receive.call::<_, ()>((value.to_string(),))?;
+                        for _ in 0..64 {
+                            let Ok(mut next) = input.try_recv() else { break };
+                            prepare_command(mode, &mut services, &mut next);
+                            receive.call::<_, ()>((next.to_string(),))?;
+                        }
+                        Ok(())
+                    }
                     Wake::Guest(id, data) => globals
                         .get::<_, Function>("dshrGuestReply")?
                         .call((*id, data.as_str())),
@@ -232,17 +240,21 @@ async fn serve<T: DeserializeOwned>(
             return Ok(());
         }
         let frames = std::mem::take(&mut *pending.borrow_mut());
-        for frame in frames {
+        let is_frame = |text: &str| text.starts_with("{\"kind\":\"frame\",");
+        for (index, frame) in frames.iter().enumerate() {
+            if is_frame(frame) && frames.get(index + 1).is_some_and(|next| is_frame(next)) {
+                continue;
+            }
             if frame.len() > 1024 * 1024 {
                 return Err(io::Error::other("React Client 响应过大"));
             }
             let value = if mode == "input" {
-                let Some(message) = services.dispatch(serde_json::from_str(&frame)?)? else {
+                let Some(message) = services.dispatch(serde_json::from_str(frame)?)? else {
                     continue;
                 };
                 serde_json::from_value(message)?
             } else {
-                serde_json::from_str(&frame)?
+                serde_json::from_str(frame)?
             };
             if output.send(Ok(value)).await.is_err() {
                 return Ok(());

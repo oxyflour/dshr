@@ -88,13 +88,17 @@ impl Conversation {
         ) {
             return Some(
                 div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
                     .w(px(TURN_RAIL_WIDTH))
                     .h_full()
                     .flex_shrink_0()
                     .flex()
                     .flex_col()
                     .justify_center()
-                    .pr_2()
+                    .pl(px(12.))
                     .child(rail),
             );
         }
@@ -175,6 +179,10 @@ impl Conversation {
         .flex_shrink();
         Some(
             div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .bottom_0()
                 .w(px(TURN_RAIL_WIDTH))
                 .h_full()
                 .flex_shrink_0()
@@ -182,7 +190,7 @@ impl Conversation {
                 .flex_col()
                 .justify_center()
                 .py_3()
-                .pr_2()
+                .pl(px(12.))
                 .child(rail),
         )
     }
@@ -199,11 +207,10 @@ impl Conversation {
         cx.notify();
     }
 
-    pub(super) fn latest_turn_control(&self, has_rail: bool, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn latest_turn_control(&self, _has_rail: bool, cx: &Context<Self>) -> Option<Div> {
         let button = self.react_latest_control(cx)?;
         Some(
-            div().absolute().bottom(px(16.)).left_0()
-                .right(px(if has_rail { TURN_RAIL_WIDTH } else { 0. }))
+            div().absolute().bottom(px(16.)).left_0().right_0()
                 .child(div().w_full().max_w(px(780.)).mx_auto().pr_4().flex().justify_end().child(button)),
         )
     }

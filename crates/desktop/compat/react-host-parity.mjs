@@ -338,21 +338,25 @@ export async function compareHost(t, pilot = null) {
               assert.ok(await evaluate(item + '.textContent.startsWith("' + label + '")'));
             }
           }
-          // Compare the original session row with the same pointer sequence.
+          // Compare the original session row with GPUI-local hover descriptors.
           const resting = selector + '[2].querySelector("[class*=\\"_rowResting\\"]")';
           const shown = () => evaluate('getComputedStyle(' + resting + ').display !== "none"');
-          const hasActions = tree => nodes(tree).some(n => n.label === '会话“Session B”的操作');
+          const rowB = rows[2];
+          assert.equal(rowB.style.hoverDisplaySource, true);
+          assert(!rowB.pointerEvents?.includes('pointerEnter'));
+          const actionBtn = nodes(rowB).find(n => n.label === '会话“Session B”的操作');
+          assert.ok(actionBtn);
+          const actionsWrap = nodes(rowB).find(n => n.children.includes(actionBtn));
+          assert.deepEqual(actionsWrap.style.hoverDisplay, { source: rowB.id, showWhenHovered: true });
+          const restingWrap = nodes(rowB).find(n => n.style?.hoverDisplay?.source === rowB.id
+            && n.style.hoverDisplay.showWhenHovered === false);
+          assert.ok(restingWrap);
           assert.equal(await shown(), true);
-          assert(!hasActions(initial.tree));
           const rect = await evaluate('measure(' + selector + '[2])');
           await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rect.x + 12, y: rect.y + rect.height / 2 });
-          event(rows[2], 'pointerEnter');
           await eventually(async () => !(await shown()), title + ' resting content did not hide');
-          await frame(hasActions);
           await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
-          event(rows[2], 'pointerLeave');
           await eventually(shown, title + ' resting content did not return');
-          await frame(tree => !hasActions(tree));
           await click(selector + '[2]');
           event(rows[2], 'click');
           await action('openSession', { id: 'b' });

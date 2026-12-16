@@ -227,7 +227,7 @@ fn run_desktop(#[cfg(windows)] primary: Option<desktop_instance::WindowKey>) {
             rok_ui::init(app);
             #[cfg(windows)]
             conversation::bind_composer_keys(app);
-            let window_size = size(px(1100.), px(760.));
+            let window_size = size(px(1280.), px(820.));
             #[cfg(all(windows, feature = "render-probe"))]
             let window_size = if std::env::var_os("DSHR_RENDER_PROBE_CONFIG").is_some() {
                 size(px(1600.), px(1000.))
@@ -237,8 +237,10 @@ fn run_desktop(#[cfg(windows)] primary: Option<desktop_instance::WindowKey>) {
             let bounds = Bounds::centered(None, window_size, app);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_min_size: Some(size(px(520.), px(600.))),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("DSHR".into()),
+                    title: Some("DeepSeek Harness".into()),
+                    appears_transparent: true,
                     ..TitlebarOptions::default()
                 }),
                 ..WindowOptions::default()

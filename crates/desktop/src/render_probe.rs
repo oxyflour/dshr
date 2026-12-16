@@ -11,14 +11,28 @@ use serde::{Deserialize, Serialize};
 
 use super::Conversation;
 
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct BboxProbeConfig {
+    pub(super) trigger_path: PathBuf,
+    pub(super) output_dir: PathBuf,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Config {
-    session_id: String,
-    first_turn: u64,
-    oldest_prefix: String,
-    newest_prefix: String,
-    report_path: PathBuf,
+    #[serde(default)]
+    session_id: Option<String>,
+    #[serde(default)]
+    first_turn: Option<u64>,
+    #[serde(default)]
+    oldest_prefix: Option<String>,
+    #[serde(default)]
+    newest_prefix: Option<String>,
+    #[serde(default)]
+    report_path: Option<PathBuf>,
+    #[serde(default)]
+    bbox: Option<BboxProbeConfig>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -61,6 +75,10 @@ impl RenderProbe {
         }))))
     }
 
+    pub(super) fn bbox_config(&self) -> Option<BboxProbeConfig> {
+        self.0.borrow().config.bbox.clone()
+    }
+
     pub(super) fn marker(
         &self,
         session: &str,
@@ -68,13 +86,15 @@ impl RenderProbe {
         view: &Entity<Conversation>,
     ) -> Option<Canvas<()>> {
         let state = self.0.borrow();
-        if session != state.config.session_id {
+        let target_session = state.config.session_id.as_deref()?;
+        if session != target_session {
             return None;
         }
+        let first_turn = state.config.first_turn?;
         let phase = state.phase;
         let prefix = match phase {
-            Phase::Initial | Phase::Latest => &state.config.newest_prefix,
-            Phase::Oldest => &state.config.oldest_prefix,
+            Phase::Initial | Phase::Latest => state.config.newest_prefix.as_deref()?,
+            Phase::Oldest => state.config.oldest_prefix.as_deref()?,
             _ => return None,
         };
         if !text.starts_with(prefix) {
@@ -98,14 +118,13 @@ impl RenderProbe {
                         Phase::Initial => {
                             state.report.newest_frame_ms = now();
                             state.phase = Phase::JumpPending;
-                            let turn = state.config.first_turn;
                             drop(state);
                             window.on_next_frame(move |_, cx| {
                                 let mut state = probe.0.borrow_mut();
                                 state.phase = Phase::Oldest;
                                 state.report.jump_requested_ms = now();
                                 drop(state);
-                                let _ = view.update(cx, |view, cx| view.jump_to_turn(turn, cx));
+                                let _ = view.update(cx, |view, cx| view.jump_to_turn(first_turn, cx));
                             });
                             window.request_animation_frame();
                         }
@@ -150,7 +169,10 @@ fn now() -> u64 {
 }
 
 fn write_report(state: &State) -> io::Result<()> {
-    let staged_path = state.config.report_path.with_extension("tmp");
+    let Some(report_path) = state.config.report_path.as_ref() else {
+        return Ok(());
+    };
+    let staged_path = report_path.with_extension("tmp");
     fs::write(&staged_path, serde_json::to_vec(&state.report)?)?;
-    fs::rename(staged_path, &state.config.report_path)
+    fs::rename(staged_path, report_path)
 }

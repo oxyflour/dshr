@@ -31,6 +31,7 @@ export function desktopIndex(path) {
     for (const name of ['package.json', 'dsh/desktop-runtime.json', 'dsh/node_modules/@deepseek-ai/dsh/package.json',
       'dsh/node_modules/zod/index.cjs', 'dsh/node_modules/diff/libcjs/index.js']) add(name);
     for (const name of ['theme/src/styles/base.css', 'theme/src/styles/design-platform.css',
+      'theme/src/styles/gradient-shadow-text.css',
       'chat/lib/assets/running-whale@2x-06738fa29b2f.png', 'brand-official/lib/assets/breach-atlas-43c5305a3d4d.webp']) {
       add('dsh/node_modules/@deepseek-ai/dsh-client-ui-' + name);
     }

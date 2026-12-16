@@ -250,6 +250,7 @@ impl Conversation {
                     namespace: "react-approval",
                     show_portals: true,
                     inline_text: false,
+                    omit_native_slot: None,
                     markdown: None,
                     present: &|node| Presentation {
                         scroll: node.style.scroll.then_some(Scroll {

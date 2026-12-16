@@ -197,10 +197,11 @@ impl Conversation {
         let colors = &cx.theme().colors;
         Some(
             div()
-                .when(full_width, |panel| panel.flex_1())
+                .when(full_width, |panel| panel.flex_1().min_w_0())
                 .when(!full_width, |panel| panel.w(px(420.)))
                 .flex_shrink_0()
                 .min_h_0()
+                .overflow_hidden()
                 .flex()
                 .flex_col()
                 .border_l_1()
@@ -228,7 +229,9 @@ impl Conversation {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .min_h_0()
+                        .overflow_hidden()
                         .flex().flex_col()
                         .children(self.react_main_panel(cx)),
                 ),

@@ -219,7 +219,7 @@ export function createToolCardClient(host, archive) {
       children: jsx(process.component, {
         node: { location, data: { ...data, turn } }, t: assistantText,
         turnProcess: {
-          open: data.open, foldable: data.foldable, hasContent: true,
+          open: data.open, foldable: data.foldable, hasContent: data.hasContent ?? true,
           setOpen: open => host.emit(view, 'processDisclosure', { card: key, turn, open }),
         },
       }),

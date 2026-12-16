@@ -3725,6 +3725,7 @@ fn render_node(
         namespace: "react-tool-card",
         show_portals: portal,
         inline_text: true,
+        omit_native_slot: None,
         markdown: None,
         present: &|node| Presentation {
             pointer_serial: serial,

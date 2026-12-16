@@ -53,8 +53,9 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
   const selectStore = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
   const captionButton = () => ({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexNone: true,
+    position: null, top: null, right: null, bottom: null, left: null,
     width: 28, height: 28, fullWidth: false, padding: [0], margin: [0],
-    radius: 6, backgroundColor: undefined, borderColor: undefined,
+    radius: 6, backgroundColor: null, borderColor: null,
     hoverColor: token('--dsw-alias-interactive-bg-hover'),
     color: token('--dsw-alias-label-secondary'),
   });
@@ -65,6 +66,16 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     if (access.hidden?.includes(panel)) return null;
     const more = original['aria-haspopup'] === 'menu';
     const { hoverColor } = host.styleFor(original.className);
+    const children = !access.collapsed && !start && !more ? React.Children.map(original.children, child => {
+      const classes = child?.props?.className?.split(/\s+/) ?? [];
+      if (classes.includes('wtg9ga_panelTitle')) {
+        return React.cloneElement(child, { style: { ...child.props.style, flexGrow: true } });
+      }
+      if (classes.includes('wtg9ga_panelTrailing')) {
+        return React.cloneElement(child, { style: { ...child.props.style, marginLeftAuto: false } });
+      }
+      return child;
+    }) : original.children;
     return jsx('button', { ...original, 'aria-selected': selected, disabled: !(start || more ? access.start : access[panel]),
       'data-dshr-selector-attributes': more ? { 'aria-haspopup': 'menu' } : undefined,
       onKeyDown(event) {
@@ -75,8 +86,8 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         }
       },
       style: access.collapsed && start ? captionButton() : { ...original.style, fullWidth: true, flexGrow: false,
-        ...(!start && { padding: [5, 8], gap: 8 }),
         ...(selected || more && original['aria-expanded'] ? { backgroundColor: hoverColor } : {}) },
+      children,
     });
   }
 
@@ -88,8 +99,8 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       if (open && !visible) onClose();
       if (!open) owner.current = selected;
     }, [open, visible, selected, onClose]);
-    return jsx(host.primitives.Menu, { ...props, contextual: true, open: visible, onClose,
-      positionAnchor: moreAnchor, menuStyle: { width: 288 } });
+    return jsx(host.primitives.Menu, { ...props, className, contextual: true, open: visible, onClose,
+      positionAnchor: moreAnchor, anchorStyle: { flexDirection: 'column', fullWidth: true }, menuStyle: { width: 288 } });
   }
 
   function SessionAction({ children }) { return children; }
@@ -97,21 +108,39 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
   function Navigation({ children }) {
     const { collapsed } = React.useContext(canNavigate);
     const regions = projectRegions(children, (props, type) =>
-      props['data-window-drag'] || type === SessionAction || type === host.primitives.Toast ||
-      (!collapsed && props.hostTag === 'nav'));
+      props['data-window-drag']
+      || (collapsed ? type === SessionAction : props.className?.split(/\s+/).includes('wtg9ga_newSessionRow'))
+      || type === host.primitives.Toast
+      || (!collapsed && props.hostTag === 'nav'));
     return jsx('div', { 'data-dshr-seat': collapsed ? sidebarCaptionSeat : sidebarNavigationSeat,
+      className: collapsed ? undefined : 'wtg9ga_root',
       style: { flexDirection: collapsed ? 'row' : 'column', alignItems: collapsed ? 'center' : undefined,
-        fullWidth: !collapsed, gap: 8 },
-      children: regions.map((child, index) => React.cloneElement(child, { key: child.key ?? index })),
+        fullWidth: !collapsed, gap: collapsed ? 8 : 0, padding: [0],
+        backgroundColor: null, height: null, heightFraction: null },
+      children: regions.map((child, index) => React.cloneElement(child, {
+        key: child.key ?? index,
+        ...(collapsed && child.props?.['data-window-drag']
+          ? { style: { ...child.props.style, padding: [0], margin: [0], height: 28, alignItems: 'center' } }
+          : {}),
+      })),
     });
   }
 
   function SidebarBrand({ original, tag }) {
     const { start } = React.useContext(canNavigate);
+    const { FISH_LOGO_VIEWBOX: vb, FISH_LOGO_PATH: d } = host.primitives;
+    const logo = vb && d && jsx('svg', {
+      width: 24, height: Math.round(24 * vb.height / vb.width),
+      viewBox: `0 0 ${vb.width} ${vb.height}`, fill: 'none', 'aria-hidden': true,
+      children: jsx('path', { d, fill: token('--dsw-alias-label-primary') }),
+    }, 'fish');
     return jsx(tag, { ...original, disabled: tag === 'button' && !start,
-      style: { flexGrow: true, alignItems: 'center', height: 28, padding: [0], fontSize: 14, fontWeight: 600,
+      style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 5,
+        flexGrow: true, height: 24, padding: [0, 0, 0, 8], fontSize: 16, fontWeight: 600, lineHeight: 24,
         ...(tag === 'button' ? { radius: 6, hoverColor: token('--dsw-alias-interactive-bg-hover') } : {}) },
-      children: 'DSHR',
+      children: logo
+        ? [logo, jsx('span', { style: { fontSize: 16, fontWeight: 600, lineHeight: 24 }, children: 'DSHR' }, 'name')]
+        : 'DSHR',
     });
   }
 
@@ -119,10 +148,22 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
     const classes = props.className?.split(/\s+/) ?? [];
     if (Object.hasOwn(props, 'data-shortcut-modal')) return jsx(Navigation, { children: props.children }, key);
     if (props['data-sidebar-toggle']) {
-      return jsx('button', { ...props, 'data-dshr-native-slot': 'left-sidebar-toggle' }, key);
+      return jsx('button', { ...props, 'data-dshr-native-slot': 'left-sidebar-toggle',
+        style: { ...props.style, ...captionButton() } }, key);
     }
     if (classes.includes('wtg9ga_brand')) return jsx(SidebarBrand, { original: props, tag }, key);
     if (classes.includes('wtg9ga_newSession')) return jsx(Row, { original: props, start: true }, key);
+    if (classes.includes('wtg9ga_panelList')) {
+      return jsx(tag, { ...props, style: { ...props.style, marginTop: 12, marginBottom: 10 } }, key);
+    }
+    if (classes.includes('wtg9ga_newSessionLabelMask')) {
+      return jsx(tag, { ...props, style: { ...props.style, flexDirection: 'row', alignItems: 'center',
+        justifyContent: 'center', flexGrow: true, minWidth: 0 } }, key);
+    }
+    if (classes.includes('wtg9ga_newSessionContent')) {
+      return jsx(tag, { ...props, style: { ...props.style, flexDirection: 'row', alignItems: 'center',
+        justifyContent: 'center', gap: 6, fullWidth: true } }, key);
+    }
     if (classes.includes('wtg9ga_panelRow')) {
       const icon = React.Children.toArray(props.children)[0]?.props.children;
       const id = icon?.props?.id;
@@ -273,7 +314,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       observed.current = revision;
       instance.refresh();
     }, [instance, revision]);
-    return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { fullWidth: true, flexGrow: true, minHeight: 0 },
+    return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { flexDirection: 'column', fullWidth: true, flexGrow: true, minHeight: 0 },
       children: jsx(instance.component, instance.props) });
   }
   return function renderNavigation(snapshot) {

@@ -473,6 +473,14 @@ mod tests {
         assert_eq!(read(None)?.selected.as_deref(), Some("minimal"));
         assert_eq!(read(Some("standard"))?.selected.as_deref(), Some("standard"));
         assert_eq!(menu(home)?.default_preset.as_deref(), Some("minimal"));
+        fs::write(
+            &patch,
+            "- id: agent-preset-registry\n  name: '@deepseek-ai/dsh-agent-preset-registry'\n  config:\n    selectedDefault: ptc\n",
+        )?;
+        assert_eq!(read(None)?.selected.as_deref(), Some("ptc"));
+        assert_eq!(menu(home)?.default_preset.as_deref(), Some("ptc"));
+        fs::write(&patch, "- id: agent-preset-registry\n  config: {}\n")?;
+        assert_eq!(read(None)?.selected.as_deref(), Some("standard"));
         let custom = r#"
 - id: agent-preset-registry
   config: { default: custom }

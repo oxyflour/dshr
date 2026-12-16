@@ -1,31 +1,317 @@
+function stripComments(css) {
+  let out = '';
+  let i = 0;
+  const n = css.length;
+  while (i < n) {
+    const ch = css[i];
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      out += ch;
+      i++;
+      while (i < n) {
+        const c = css[i];
+        out += c;
+        i++;
+        if (c === '\\' && i < n) {
+          out += css[i];
+          i++;
+        } else if (c === quote) {
+          break;
+        }
+      }
+      continue;
+    }
+    if (ch === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      if (end === -1) break;
+      out += ' ';
+      i = end + 2;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function splitTopLevel(value, separator) {
+  const parts = [];
+  let paren = 0;
+  let bracket = 0;
+  let start = 0;
+  const n = value.length;
+  for (let i = 0; i < n; i++) {
+    const ch = value[i];
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      i++;
+      while (i < n) {
+        if (value[i] === '\\') i += 2;
+        else if (value[i] === quote) break;
+        else i++;
+      }
+      continue;
+    }
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (paren === 0 && bracket === 0 && (separator === ' ' ? /\s/.test(ch) : ch === separator)) {
+      const part = value.slice(start, i).trim();
+      if (part) parts.push(part);
+      start = i + 1;
+    }
+  }
+  const tail = value.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function findMatchingBrace(text, openIdx) {
+  let depth = 0;
+  const n = text.length;
+  for (let i = openIdx; i < n; i++) {
+    const ch = text[i];
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      i++;
+      while (i < n) {
+        if (text[i] === '\\') i += 2;
+        else if (text[i] === quote) break;
+        else i++;
+      }
+      continue;
+    }
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return n;
+}
+
+function scanHeader(text, startIdx) {
+  let paren = 0;
+  let bracket = 0;
+  const n = text.length;
+  for (let i = startIdx; i < n; i++) {
+    const ch = text[i];
+    if (ch === '\'' || ch === '"') {
+      const quote = ch;
+      i++;
+      while (i < n) {
+        if (text[i] === '\\') i += 2;
+        else if (text[i] === quote) break;
+        else i++;
+      }
+      continue;
+    }
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (paren === 0 && bracket === 0) {
+      if (ch === '{') return { kind: 'block', index: i };
+      if (ch === ';') return { kind: 'semi', index: i };
+    }
+  }
+  return { kind: 'eof', index: n };
+}
+
 function declarations(block) {
-  const css = block.replace(/\/\*[\s\S]*?\*\//g, '');
-  return Object.fromEntries(Array.from(css.matchAll(/([\w-]+)\s*:\s*([^;{}]+);?/g),
-    ([, key, value]) => [key, value.trim()]));
+  const clean = stripComments(block);
+  const result = {};
+  let i = 0;
+  const n = clean.length;
+  while (i < n) {
+    while (i < n && /[\s;]/.test(clean[i])) i++;
+    if (i >= n) break;
+    const term = scanHeader(clean, i);
+    if (term.kind === 'block') {
+      i = findMatchingBrace(clean, term.index) + 1;
+      continue;
+    }
+    const raw = clean.slice(i, term.index).trim();
+    i = term.index + 1;
+    const colon = raw.indexOf(':');
+    if (colon <= 0) continue;
+    const rawKey = raw.slice(0, colon).trim();
+    const key = rawKey.startsWith('--') ? rawKey : rawKey.toLowerCase();
+    let val = raw.slice(colon + 1).trim();
+    val = val.replace(/\s*!important\s*$/i, '').trim();
+    result[key] = val;
+  }
+  return result;
+}
+
+function evalColorMixParts(expr, resolveColorString) {
+  const mix = /^color-mix\(\s*in\s+srgb\s*,\s*([^,]+),\s*([^)]+)\)$/i.exec(expr.trim());
+  if (!mix) return undefined;
+  const parseSide = side => {
+    const tokens = splitTopLevel(side.trim(), ' ');
+    let pct;
+    const colorTokens = [];
+    for (const tok of tokens) {
+      if (/^[\d.]+%$/.test(tok)) pct = Number.parseFloat(tok);
+      else colorTokens.push(tok);
+    }
+    return { raw: colorTokens.join(' '), pct };
+  };
+  const left = parseSide(mix[1]);
+  const right = parseSide(mix[2]);
+  if (!left.raw || !right.raw) return undefined;
+  let p1 = left.pct;
+  let p2 = right.pct;
+  if (p1 === undefined && p2 === undefined) { p1 = 50; p2 = 50; }
+  else if (p1 === undefined) p1 = 100 - p2;
+  else if (p2 === undefined) p2 = 100 - p1;
+  const sum = p1 + p2;
+  if (sum <= 0) return undefined;
+  const f1 = p1 / sum;
+  const f2 = p2 / sum;
+  const resolve = raw => color(resolveColorString ? resolveColorString(raw) : raw);
+  const first = resolve(left.raw);
+  const second = resolve(right.raw);
+  if (first === undefined || second === undefined) return undefined;
+  const firstAlpha = (first & 255) * f1;
+  const secondAlpha = (second & 255) * f2;
+  const alpha = firstAlpha + secondAlpha;
+  const channels = [24, 16, 8].map(shift => alpha === 0 ? 0
+    : Math.round((((first >>> shift) & 255) * firstAlpha + ((second >>> shift) & 255) * secondAlpha) / alpha));
+  return `rgba(${channels.join(',')},${Number((alpha / 255).toFixed(4))})`;
 }
 
 export function color(value) {
-  if (!value) return;
-  if (value === 'transparent' || value === '#0000') return 0;
-  const hex = /^#([0-9a-f]{6})$/i.exec(value);
-  if (hex) return Number.parseInt(hex[1], 16) * 256 + 255;
-  const rgb = /^rgba?\(([^)]+)\)$/.exec(value);
+  if (value === undefined || value === null || value === '') return;
+  if (typeof value === 'number') return value;
+  const trimmed = String(value).trim();
+  if (trimmed === 'transparent') return 0;
+  if (trimmed === 'white') return 0xffffffff;
+  if (trimmed === 'black') return 0x000000ff;
+  if (/^color-mix\(/i.test(trimmed)) {
+    const mixed = evalColorMixParts(trimmed);
+    if (mixed) return color(mixed);
+    return;
+  }
+  const hex = /^#([0-9a-f]+)$/i.exec(trimmed)?.[1];
+  if (hex) {
+    if (hex.length === 3 || hex.length === 4) {
+      const [r, g, b, a = 255] = [...hex].map(ch => Number.parseInt(ch + ch, 16));
+      return (((r * 256 + g) * 256 + b) * 256) + a;
+    }
+    if (hex.length === 6) return Number.parseInt(hex, 16) * 256 + 255;
+    if (hex.length === 8) return Number.parseInt(hex, 16);
+    return;
+  }
+  const rgb = /^rgba?\(([^)]+)\)$/i.exec(trimmed);
   if (!rgb) return;
-  const [r, g, b, a = 1] = rgb[1].split(',').map(Number);
-  return r * 16777216 + g * 65536 + b * 256 + Math.round(a * 255);
+  const body = rgb[1].trim();
+  let channels;
+  let alpha = 1;
+  if (body.includes(',')) {
+    const parts = body.split(',').map(part => part.trim());
+    if (parts.length < 3 || parts.length > 4) return;
+    channels = parts.slice(0, 3).map(Number);
+    if (parts[3] !== undefined) alpha = parts[3].endsWith('%') ? Number.parseFloat(parts[3]) / 100 : Number(parts[3]);
+  } else {
+    const [left, right] = body.split('/').map(part => part.trim());
+    const parts = left.split(/\s+/);
+    if (parts.length !== 3) return;
+    channels = parts.map(Number);
+    if (right !== undefined) alpha = right.endsWith('%') ? Number.parseFloat(right) / 100 : Number(right);
+  }
+  if (channels.some(n => !Number.isFinite(n)) || !Number.isFinite(alpha)) return;
+  const [r, g, b] = channels.map(n => Math.max(0, Math.min(255, Math.round(n))));
+  const a = Math.max(0, Math.min(255, Math.round(alpha * 255)));
+  return (((r * 256 + g) * 256 + b) * 256) + a;
+}
+
+function parseBoxShadow(value) {
+  if (value === 'none') return { layers: [], insetStroke: undefined };
+  const layers = [];
+  let insetStroke;
+  for (const rawLayer of splitTopLevel(value, ',')) {
+    const tokens = splitTopLevel(rawLayer, ' ');
+    const isInset = tokens.includes('inset');
+    const lengths = [];
+    let shadowColor;
+    for (const tok of tokens) {
+      if (tok === 'inset') continue;
+      if (/^-?[\d.]+(?:px)?$/.test(tok)) {
+        lengths.push(Number.parseFloat(tok));
+      } else {
+        const parsed = color(tok);
+        if (parsed !== undefined) shadowColor = parsed;
+      }
+    }
+    if (lengths.length < 2 || shadowColor === undefined || shadowColor === 0) continue;
+    if (isInset) {
+      if (lengths[0] === 0 && lengths[1] === 0 && (lengths[2] ?? 0) === 0 && (lengths[3] ?? 0) > 0) {
+        insetStroke = { width: lengths[3], color: shadowColor };
+      }
+      continue;
+    }
+    layers.push({
+      x: lengths[0],
+      y: lengths[1],
+      blur: lengths[2] ?? 0,
+      spread: lengths[3] ?? 0,
+      color: shadowColor,
+    });
+  }
+  return { layers, insetStroke };
 }
 
 // Evaluate only CSS lengths that can be reduced without a containing block.
-// Leave percentages and viewport constraints to the layout adapter.
-function reduceLengths(value) {
-  if (!value.includes('(')) return value;
+// Leave 100vw and percentage-minus-px constraints to the layout adapter.
+function reduceLengths(value, viewportWidth = 960, viewportHeight) {
+  if (!value.includes('(') && !/[\d.](?:vw|vh|dvh|svh|lvh|rem)\b/i.test(value)) return value;
+  const evalCalc = expr => {
+    const tokens = expr.trim().match(/-?[\d.]+(?:px)?|[*/]|(?<=\s)[+-](?=\s)/g);
+    if (!tokens || tokens.length % 2 === 0 || tokens.join(' ').replace(/\s+/g, '') !== expr.trim().replace(/\s+/g, '')) {
+      return undefined;
+    }
+    const items = tokens.map((tok, i) => i % 2 === 1 ? tok
+      : { n: Number.parseFloat(tok), px: tok.endsWith('px') });
+    for (const opSet of [['*', '/'], ['+', '-']]) {
+      for (let i = 1; i < items.length; i += 2) {
+        if (!opSet.includes(items[i])) continue;
+        const left = items[i - 1], op = items[i], right = items[i + 1];
+        let n, px;
+        if (op === '*') {
+          if (left.px && right.px) return undefined;
+          n = left.n * right.n;
+          px = left.px || right.px;
+        } else if (op === '/') {
+          if (right.px || right.n === 0) return undefined;
+          n = left.n / right.n;
+          px = left.px;
+        } else {
+          if (left.px !== right.px) return undefined;
+          n = op === '+' ? left.n + right.n : left.n - right.n;
+          px = left.px;
+        }
+        if (!Number.isFinite(n)) return undefined;
+        items.splice(i - 1, 3, { n, px });
+        i -= 2;
+      }
+    }
+    if (items.length !== 1 || !Number.isFinite(items[0].n)) return undefined;
+    return items[0].n + (items[0].px ? 'px' : '');
+  };
   for (let depth = 0; depth < 8; depth++) {
-    const next = value.replace(/calc\(\s*(-?[\d.]+)(px)?\s*([-+*/])\s*(-?[\d.]+)(px)?\s*\)/g,
-      (expr, a, left, op, b, right) => {
-        if (op === '*' ? Boolean(left) === Boolean(right) : op === '/' ? right || !left : !left || !right) return expr;
-        const n = op === '*' ? a * b : op === '/' ? a / b : op === '+' ? Number(a) + Number(b) : a - b;
-        return Number.isFinite(n) ? n + 'px' : expr;
-      }).replace(/\b(min|max|clamp)\(([^()]+)\)/g, (expr, fn, args) => {
+    let next = value
+      .replace(/(^|[^\d.])(\d+(?:\.\d+)?)rem\b/gi, (_, prefix, count) => `${prefix}${Number(count) * 16}px`)
+      .replace(/(^|[^\d.])(\d+(?:\.\d+)?)vw\b/gi, (match, prefix, count) =>
+        Number(count) === 100 ? match : `${prefix}${(Number(count) * viewportWidth) / 100}px`);
+    if (Number.isFinite(viewportHeight)) {
+      next = next.replace(/(^|[^\d.])(\d+(?:\.\d+)?)(?:d|s|l)?vh\b/gi, (match, prefix, count) =>
+        `${prefix}${(Number(count) * viewportHeight) / 100}px`);
+    }
+    next = next
+      .replace(/calc\(([^()]+)\)/g, (expr, inner) => evalCalc(inner) ?? expr)
+      .replace(/\b(min|max|clamp)\(([^()]+)\)/g, (expr, fn, args) => {
         const parts = args.split(',').map(v => v.trim());
         if (parts.some(v => !/^-?[\d.]+px$/.test(v)) || fn === 'clamp' && parts.length !== 3) return expr;
         const ns = parts.map(Number.parseFloat);
@@ -37,6 +323,284 @@ function reduceLengths(value) {
   return value;
 }
 
+function unwrapGlobal(selector) {
+  let out = '';
+  let i = 0;
+  while (i < selector.length) {
+    if (selector.startsWith(':global(', i)) {
+      let depth = 1;
+      let j = i + 8;
+      while (j < selector.length && depth > 0) {
+        if (selector[j] === '(') depth++;
+        else if (selector[j] === ')') depth--;
+        j++;
+      }
+      out += selector.slice(i + 8, j - 1);
+      i = j;
+    } else {
+      out += selector[i++];
+    }
+  }
+  return out;
+}
+
+const SUPPORTED_PSEUDOS = new Set([
+  'first-child', 'last-child', 'only-child', 'empty', 'disabled', 'hover', 'focus-visible', 'before', 'after',
+]);
+
+function parseCompound(raw) {
+  const compound = {
+    tag: null, id: null, classes: [], attrs: [], pseudos: [],
+    nots: [], anyOf: [], unsupported: false, specificity: 0,
+  };
+  let i = 0;
+  const n = raw.length;
+  if (i < n && (raw[i] === '*' || /[a-zA-Z]/.test(raw[i]))) {
+    const start = i;
+    if (raw[i] === '*') i++;
+    else while (i < n && /[\w-]/.test(raw[i])) i++;
+    const tag = raw.slice(start, i).toLowerCase();
+    compound.tag = tag;
+    if (tag !== '*') compound.specificity += 1;
+  }
+  while (i < n) {
+    const ch = raw[i];
+    if (ch === '.') {
+      i++;
+      const start = i;
+      while (i < n && /[\w-]/.test(raw[i])) i++;
+      if (i === start) { compound.unsupported = true; break; }
+      compound.classes.push(raw.slice(start, i));
+      compound.specificity += 1024;
+    } else if (ch === '#') {
+      i++;
+      const start = i;
+      while (i < n && /[\w-]/.test(raw[i])) i++;
+      if (i === start) { compound.unsupported = true; break; }
+      compound.id = raw.slice(start, i);
+      compound.specificity += 1048576;
+    } else if (ch === '[') {
+      const start = i + 1;
+      let j = start;
+      while (j < n && raw[j] !== ']') {
+        if (raw[j] === '\'' || raw[j] === '"') {
+          const q = raw[j++];
+          while (j < n && raw[j] !== q) j += raw[j] === '\\' ? 2 : 1;
+        }
+        j++;
+      }
+      if (j >= n) { compound.unsupported = true; break; }
+      const inner = raw.slice(start, j).trim();
+      i = j + 1;
+      const m = /^([\w-]+)\s*(?:([*^$|~]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+)))?$/.exec(inner);
+      if (!m) { compound.unsupported = true; continue; }
+      compound.attrs.push({ name: m[1].toLowerCase(), op: m[2] ?? null, value: m[3] ?? m[4] ?? m[5] ?? '' });
+      compound.specificity += 1024;
+    } else if (ch === ':') {
+      let colons = 1;
+      if (raw[i + 1] === ':') colons = 2;
+      i += colons;
+      const start = i;
+      while (i < n && /[\w-]/.test(raw[i])) i++;
+      const name = raw.slice(start, i).toLowerCase();
+      if (raw[i] === '(') {
+        let depth = 1;
+        let j = i + 1;
+        while (j < n && depth > 0) {
+          if (raw[j] === '\'' || raw[j] === '"') {
+            const q = raw[j++];
+            while (j < n && raw[j] !== q) j += raw[j] === '\\' ? 2 : 1;
+          } else if (raw[j] === '(') depth++;
+          else if (raw[j] === ')') depth--;
+          j++;
+        }
+        const arg = raw.slice(i + 1, j - 1).trim();
+        i = j;
+        if (name === 'not' || name === 'is' || name === 'where') {
+          const parsedList = splitTopLevel(arg, ',').map(parseSelector).filter(Boolean);
+          if (!parsedList.length) { compound.unsupported = true; continue; }
+          const maxSpec = Math.max(...parsedList.map(sel => sel.specificity));
+          if (name === 'not') {
+            compound.nots.push(...parsedList);
+            compound.specificity += maxSpec;
+          } else {
+            compound.anyOf.push({ zeroSpecificity: name === 'where', selectors: parsedList });
+            if (name === 'is') compound.specificity += maxSpec;
+          }
+        } else {
+          compound.unsupported = true;
+        }
+      } else {
+        if (colons === 2 && name !== 'before' && name !== 'after') {
+          compound.unsupported = true;
+        } else if (!SUPPORTED_PSEUDOS.has(name)) {
+          compound.unsupported = true;
+        } else {
+          compound.pseudos.push(name);
+          compound.specificity += (name === 'before' || name === 'after') ? 1 : 1024;
+        }
+      }
+    } else {
+      compound.unsupported = true;
+      break;
+    }
+  }
+  return compound;
+}
+
+function parseSelector(rawSelector) {
+  const cleaned = unwrapGlobal(rawSelector).trim();
+  if (!cleaned) return null;
+  const parts = [];
+  let paren = 0;
+  let bracket = 0;
+  let start = 0;
+  let pendingCombinator = null;
+  const n = cleaned.length;
+
+  const pushToken = end => {
+    const token = cleaned.slice(start, end).trim();
+    if (token) {
+      parts.push({ combinator: pendingCombinator, compound: parseCompound(token) });
+      pendingCombinator = null;
+    }
+  };
+
+  for (let i = 0; i < n; i++) {
+    const ch = cleaned[i];
+    if (ch === '\'' || ch === '"') {
+      const q = ch;
+      i++;
+      while (i < n && cleaned[i] !== q) i += cleaned[i] === '\\' ? 2 : 1;
+      continue;
+    }
+    if (ch === '(') paren++;
+    else if (ch === ')') paren = Math.max(0, paren - 1);
+    else if (ch === '[') bracket++;
+    else if (ch === ']') bracket = Math.max(0, bracket - 1);
+    else if (paren === 0 && bracket === 0) {
+      if (ch === '>' || ch === '+' || ch === '~') {
+        pushToken(i);
+        pendingCombinator = ch;
+        while (i + 1 < n && /\s/.test(cleaned[i + 1])) i++;
+        start = i + 1;
+      } else if (/\s/.test(ch)) {
+        pushToken(i);
+        while (i + 1 < n && /\s/.test(cleaned[i + 1])) i++;
+        if (i + 1 < n && (cleaned[i + 1] === '>' || cleaned[i + 1] === '+' || cleaned[i + 1] === '~')) {
+          pendingCombinator = cleaned[++i];
+          while (i + 1 < n && /\s/.test(cleaned[i + 1])) i++;
+        } else if (parts.length && !pendingCombinator) {
+          pendingCombinator = ' ';
+        }
+        start = i + 1;
+      }
+    }
+  }
+  pushToken(n);
+  if (!parts.length || pendingCombinator) return null;
+  const unsupported = parts.some(p => p.compound.unsupported);
+  if (unsupported) return null;
+  const specificity = parts.reduce((sum, p) => sum + p.compound.specificity, 0);
+  return { parts, specificity, raw: cleaned };
+}
+
+function matchAttr(attrs, cond) {
+  if (!attrs || !Object.hasOwn(attrs, cond.name)) return false;
+  if (!cond.op) return true;
+  const actual = String(attrs[cond.name]);
+  const expected = cond.value;
+  switch (cond.op) {
+    case '=': return actual === expected;
+    case '^=': return expected !== '' && actual.startsWith(expected);
+    case '$=': return expected !== '' && actual.endsWith(expected);
+    case '*=': return expected !== '' && actual.includes(expected);
+    case '~=': return expected !== '' && actual.split(/\s+/).includes(expected);
+    case '|=': return actual === expected || actual.startsWith(expected + '-');
+    default: return false;
+  }
+}
+
+function matchCompound(compound, el, ctx, ignoreSubjectPseudos = false) {
+  if (compound.tag && compound.tag !== '*' && el.tag !== compound.tag) return false;
+  if (compound.id && el.domId !== compound.id) return false;
+  if (compound.classes.length) {
+    if (!el.classes?.length) return false;
+    for (const c of compound.classes) if (!el.classes.includes(c)) return false;
+  }
+  for (const attr of compound.attrs) {
+    if (!matchAttr(el.attrs, attr)) return false;
+  }
+  for (const pseudo of compound.pseudos) {
+    if (pseudo === 'first-child' && ctx.index !== 0) return false;
+    if (pseudo === 'last-child' && ctx.index !== ctx.count - 1) return false;
+    if (pseudo === 'only-child' && ctx.count !== 1) return false;
+    if (pseudo === 'empty' && !el.empty) return false;
+    if (pseudo === 'disabled' && !el.disabled) return false;
+    if (pseudo === 'hover') {
+      if (ignoreSubjectPseudos === 'hover') continue;
+      if (!el.hovered) return false;
+    }
+    if (pseudo === 'focus-visible' || pseudo === 'before' || pseudo === 'after') return false;
+  }
+  for (const notSel of compound.nots) {
+    if (notSel.parts.length === 1) {
+      if (matchCompound(notSel.parts[0].compound, el, ctx, ignoreSubjectPseudos === 'hover' ? false : ignoreSubjectPseudos)) {
+        return false;
+      }
+    } else if (matchSelectorChain(notSel.parts, el, ctx.ancestors, ctx.siblings, ctx.index, ctx.count, ignoreSubjectPseudos)) {
+      return false;
+    }
+  }
+  for (const group of compound.anyOf) {
+    const matched = group.selectors.some(sel => sel.parts.length === 1
+      ? matchCompound(sel.parts[0].compound, el, ctx, ignoreSubjectPseudos)
+      : matchSelectorChain(sel.parts, el, ctx.ancestors, ctx.siblings, ctx.index, ctx.count, ignoreSubjectPseudos));
+    if (!matched) return false;
+  }
+  return true;
+}
+
+function matchSelectorChain(parts, el, ancestors, siblings, index, count, subjectPseudoMode = false) {
+  const step = (partIdx, curEl, ancEnd, sibs, sibIdx, sibCount, isSubject) => {
+    const { compound, combinator } = parts[partIdx];
+    const ctx = {
+      index: sibIdx,
+      count: sibCount,
+      ancestors: ancestors.slice(0, ancEnd),
+      siblings: sibs,
+    };
+    if (!matchCompound(compound, curEl, ctx, isSubject ? subjectPseudoMode : false)) return false;
+    if (partIdx === 0) return true;
+    if (combinator === '>') {
+      if (ancEnd <= 0) return false;
+      const parent = ancestors[ancEnd - 1];
+      return step(partIdx - 1, parent, ancEnd - 1, parent.siblings ?? [], parent.index ?? 0, parent.count ?? 1, false);
+    }
+    if (combinator === ' ') {
+      for (let a = ancEnd - 1; a >= 0; a--) {
+        const anc = ancestors[a];
+        if (step(partIdx - 1, anc, a, anc.siblings ?? [], anc.index ?? 0, anc.count ?? 1, false)) return true;
+      }
+      return false;
+    }
+    if (combinator === '+') {
+      if (sibIdx <= 0) return false;
+      const prev = sibs[sibIdx - 1];
+      return prev ? step(partIdx - 1, prev, ancEnd, sibs, sibIdx - 1, sibCount, false) : false;
+    }
+    if (combinator === '~') {
+      for (let s = sibIdx - 1; s >= 0; s--) {
+        const prev = sibs[s];
+        if (prev && step(partIdx - 1, prev, ancEnd, sibs, s, sibCount, false)) return true;
+      }
+      return false;
+    }
+    return false;
+  };
+  return step(parts.length - 1, el, ancestors.length, siblings, index, count, true);
+}
+
 // No React, DOM or Client dependencies. One engine per host, with the
 // current theme and typography resolved when a style is requested.
 export function createStyleEngine(themeSheets = [], context = () => ({})) {
@@ -44,11 +608,76 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   const cascade = new Map();
   let order = 0;
   const childRules = new Map();
+  const directChildRules = new Map();
+  const directWildcardParents = new Set();
+  const directFirstChildParents = new Set();
+  const tagChildParents = new Set();
   const compoundRules = new Map();
   const hoverAnimations = new Map();
   const hoverGroups = new Set();
   const hoverSources = new Set();
   const hoverDescendants = new Map();
+  const hoverIgnoredProps = new Set([
+    'display', 'opacity', 'text-overflow', 'mask-image', '-webkit-mask-image', 'pointer-events',
+  ]);
+  let sheetGeneration = 0;
+  let lastEnvKey = '';
+  let evalCacheNoOverrides = new Map();
+  let evalCacheByOverrides = new WeakMap();
+  const ruleVarMeta = new Map();
+
+  // General compiled rule index for structured selector matching.
+  const compiledByClass = new Map();
+  const compiledByAttr = new Map();
+  const compiledByTag = new Map();
+  const compiledUniversal = [];
+
+  function indexCompiled(selector, layer, enabled) {
+    const parsed = parseSelector(selector);
+    if (!parsed) return;
+    const tail = parsed.parts.at(-1).compound;
+    if (tail.pseudos.includes('before') || tail.pseudos.includes('after')) return;
+    if (tail.pseudos.includes('focus-visible') && parsed.parts.length === 1) return;
+
+    const hasSubjectHover = tail.pseudos.includes('hover');
+    const needsJsAncestorHover = !hasSubjectHover && Object.keys(layer).some(
+      key => !key.startsWith('--') && !hoverIgnoredProps.has(key),
+    );
+    for (let i = 0; i < parsed.parts.length - 1; i++) {
+      const c = parsed.parts[i].compound;
+      if (c.pseudos.includes('hover') && needsJsAncestorHover) {
+        for (const cls of c.classes) hoverSources.add(cls);
+      }
+    }
+
+    const entry = {
+      parsed,
+      specificity: parsed.specificity,
+      order: order++,
+      layer,
+      enabled,
+      hasSubjectHover,
+      isSimpleLegacy: parsed.parts.length === 1 && !tail.attrs.length && !tail.nots.length &&
+        !tail.anyOf.length && !tail.tag && !tail.id && tail.classes.length >= 1 &&
+        tail.pseudos.every(p => p === 'hover' || p === 'disabled' || p === 'first-child'),
+    };
+
+    if (tail.classes.length) {
+      const key = tail.classes[0];
+      if (!compiledByClass.has(key)) compiledByClass.set(key, []);
+      compiledByClass.get(key).push(entry);
+    } else if (tail.attrs.length) {
+      const key = tail.attrs[0].name;
+      if (!compiledByAttr.has(key)) compiledByAttr.set(key, []);
+      compiledByAttr.get(key).push(entry);
+    } else if (tail.tag && tail.tag !== '*') {
+      if (!compiledByTag.has(tail.tag)) compiledByTag.set(tail.tag, []);
+      compiledByTag.get(tail.tag).push(entry);
+    } else {
+      compiledUniversal.push(entry);
+    }
+  }
+
   function resolveHover(classes, children, classesFor, variables, style) {
     if (!classes) return style;
     for (const name of classes) {
@@ -72,7 +701,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   const displayTargets = new Set();
   const displayRules = [];
 
-  function descendantDisplay(classes, hovered, inherited) {
+  function descendantDisplay(classes, hovered, inherited, sourceId) {
     if (!classes?.some(name => displaySources.has(name))) return inherited;
     let result;
     for (const rule of displayRules) {
@@ -80,32 +709,55 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           rule.enabled && !rule.enabled()) continue;
       result ??= new Map(inherited);
       const previous = result.get(rule.target);
-      if (!previous || previous.rank < rule.rank || previous.rank === rule.rank && previous.order < rule.order)
-        result.set(rule.target, rule);
+      if (!previous || previous.rank < rule.rank || previous.rank === rule.rank && previous.order < rule.order) {
+        result.set(rule.target, sourceId !== undefined && rule.hover ? { ...rule, sourceId } : rule);
+      }
     }
     return result ?? inherited;
   }
 
-  function resolveDisplay(classes, inherited, style) {
-    if (!inherited || !classes) return style;
+  function winningDisplayRule(classes, inherited) {
+    if (!inherited || !classes) return undefined;
     let best;
     for (const name of classes) {
       const rule = inherited.get(name);
       if (rule && (!best || rule.rank > best.rank || rule.rank === best.rank && rule.order > best.order)) best = rule;
     }
+    return best;
+  }
+
+  function resolveDisplay(classes, inherited, style) {
+    const best = winningDisplayRule(classes, inherited);
     if (!best) return style;
     const display = best.display;
     return { ...style, hidden: display === 'none', contents: display === 'contents',
       ...(/flex$/.test(display) && !style.flexDirection ? { flexDirection: 'row' } : {}) };
   }
+
+  function resolveHoverDisplay(classes, restDisplays, hoverDisplays, style) {
+    const rest = resolveDisplay(classes, restDisplays, style);
+    if (!hoverDisplays || hoverDisplays === restDisplays) return rest;
+    const hov = resolveDisplay(classes, hoverDisplays, style);
+    if (Boolean(rest.hidden) === Boolean(hov.hidden)) return rest;
+    const bestHover = winningDisplayRule(classes, hoverDisplays);
+    const source = bestHover?.sourceId;
+    if (source == null) return rest;
+    if (rest.hidden && !hov.hidden) {
+      return { ...hov, hidden: false, hoverDisplay: { source, showWhenHovered: true } };
+    }
+    return { ...rest, hidden: false, hoverDisplay: { source, showWhenHovered: false } };
+  }
   const hoverOpacity = new Map();
   const opacityPulses = new Map();
   const transforms = new Map();
-  // Only index rules supported by the native style projection. Keep hover paint
-  // separate so a state change never moves the hit target.
-  // Evaluate width breakpoints at projection time. Registration precedes the
-  // first view, and the same sheet is reused after resizes and theme changes.
+  const gridTrackClasses = new Set();
+
   function breakpoint(selector) {
+    const motion = /^@media\s*\(\s*prefers-reduced-motion\s*:\s*(reduce|no-preference)\s*\)$/.exec(selector);
+    if (motion) {
+      const wantReduced = motion[1] === 'reduce';
+      return () => Boolean(context()?.reducedMotion) === wantReduced;
+    }
     const query = /^@(media|container)(?:\s+([\w-]+))?\s*\(\s*(?:width\s*(<=|>=|<|>)|(min|max)-width\s*:)\s*([\d.]+)px\s*\)$/.exec(selector);
     if (!query) return;
     const [, kind, name, op, bound, px] = query;
@@ -120,19 +772,29 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
       return op === '<=' || bound === 'max' ? actual <= limit : actual >= limit;
     };
   }
+  function indexRule(key, layer, enabled, specificity = 1) {
+    if (!cascade.has(key)) cascade.set(key, []);
+    cascade.get(key).push({ order: order++, layer, enabled, specificity });
+    if (!enabled) css.set(key, { ...css.get(key), ...layer });
+  }
   function registerRules(sheet, enabled) {
-    sheet = sheet.replace(/\/\*[\s\S]*?\*\//g, '');
-    let depth = 0, start = 0, open;
-    for (const brace of sheet.matchAll(/[{}]/g)) {
-      if (brace[0] === '{') {
-        if (depth++ === 0) open = brace.index;
+    sheet = stripComments(sheet);
+    let i = 0;
+    const n = sheet.length;
+    while (i < n) {
+      while (i < n && /[\s;]/.test(sheet[i])) i++;
+      if (i >= n) break;
+      const term = scanHeader(sheet, i);
+      if (term.kind !== 'block') {
+        i = term.index + 1;
         continue;
       }
-      if (--depth !== 0) continue;
-      const selectors = sheet.slice(start, open).trim();
-      const body = sheet.slice(open + 1, brace.index);
-      start = brace.index + 1;
-      if (/^@media\s*\(hover:\s*hover\)(?: and \(prefers-reduced-motion:no-preference\))?$/.test(selectors)) {
+      const selectors = sheet.slice(i, term.index).trim();
+      const close = findMatchingBrace(sheet, term.index);
+      const body = sheet.slice(term.index + 1, close);
+      i = close + 1;
+
+      if (/^@media\s*\(hover:\s*hover\)(?: and \(prefers-reduced-motion:\s*no-preference\))?$/.test(selectors)) {
         registerRules(body, enabled);
         continue;
       }
@@ -142,7 +804,8 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         continue;
       }
       const layer = declarations(body);
-      for (const raw of selectors.split(',')) {
+      for (const raw of splitTopLevel(selectors, ',')) {
+        indexCompiled(raw, layer, enabled);
         const selector = raw.trim().replace(/:hover:not\(:disabled\)$/, ':hover');
         // DSH-CSS[disabled] 仅提取禁用透明度，额外识别提交按钮的 [data-sending]:disabled。
         const disabled = /^\.([\w-]+(?:\[data-sending\])?):disabled$/.exec(selector);
@@ -156,13 +819,38 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         if (display && layer.display) {
           const parents = display[1].split('.');
           displaySources.add(parents[0]);
-          if (display[2]) hoverSources.add(parents[0]);
           displayTargets.add(display[3]);
           displayRules.push({ parents, hover: !!display[2], target: display[3], display: layer.display,
             enabled, rank: parents.length + Number(!!display[2]), order: displayRules.length });
         }
         const siblings = /^\.([\w-]+)\s*>\s*\*\s*\+\s*\*$/.exec(selector);
         if (siblings && !enabled) css.set(siblings[1] + '>*+*', layer);
+        const directWildcard = /^\.([\w-]+)\s*>\s*\*$/.exec(selector);
+        if (directWildcard) {
+          directWildcardParents.add(directWildcard[1]);
+          indexRule(directWildcard[1] + '>*', layer, enabled, 1);
+          continue;
+        }
+        const directFirst = /^\.([\w-]+)\s*>\s*:first-child$/.exec(selector);
+        if (directFirst) {
+          directFirstChildParents.add(directFirst[1]);
+          indexRule(directFirst[1] + '>:first-child', layer, enabled, 2);
+          continue;
+        }
+        const directChild = /^\.([\w-]+)\s*>\s*\.([\w-]+)(:hover)?$/.exec(selector);
+        if (directChild) {
+          const direct = directChildRules.get(directChild[1]) ?? new Set();
+          direct.add(directChild[2]);
+          directChildRules.set(directChild[1], direct);
+          indexRule(directChild[1] + '>.' + directChild[2] + (directChild[3] ?? ''), layer, enabled, 2);
+          continue;
+        }
+        const tagDesc = /^\.([\w-]+)\s+(h[1-6]|p)$/.exec(selector);
+        if (tagDesc) {
+          tagChildParents.add(tagDesc[1]);
+          indexRule(tagDesc[1] + ' ' + tagDesc[2], layer, enabled, 1);
+          continue;
+        }
         const child = /^\.([\w-]+) \.([\w-]+)(:hover)?$/.exec(selector);
         if (child) {
           const children = childRules.get(child[1]) ?? new Set();
@@ -180,6 +868,7 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         if (!cascade.has(match[1])) cascade.set(match[1], []);
         cascade.get(match[1]).push({ order: order++, layer, enabled, specificity: match[1].split('.').length });
         if (!enabled) css.set(match[1], { ...css.get(match[1]), ...layer });
+        if (layer['grid-template-columns']) gridTrackClasses.add(match[1]);
         const compound = /^([\w-]+(?:\.[\w-]+)+)(?::hover|:focus-visible)?$/.exec(match[1])?.[1];
         if (compound) {
           const parts = compound.split('.');
@@ -191,6 +880,11 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   }
 
   function addSheet(sheet) {
+    sheetGeneration++;
+    evalCacheNoOverrides.clear();
+    evalCacheByOverrides = new WeakMap();
+    ruleVarMeta.clear();
+    lastEnvKey = '';
     for (const [, name, start, middle] of sheet.matchAll(
       /@keyframes\s+([\w-]+)\s*\{0%,to\{opacity:([\d.]+)\}50%\{opacity:([\d.]+)\}\}/g,
     )) {
@@ -217,8 +911,8 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   const lightTokens = {};
   const darkTokens = {};
   for (const sheet of themeSheets) {
-    for (const rule of sheet.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
-      if (!/:root|\bbody\b/.test(rule[1]) || /darwin/.test(rule[1])) continue;
+    for (const rule of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/:root|\bbody\b/.test(rule[1]) || /darwin|\[data-menu-material\]/.test(rule[1])) continue;
       const tokens = Object.fromEntries(Object.entries(declarations(rule[2]))
         .filter(([key]) => key.startsWith('--')));
       Object.assign(/dark/.test(rule[1]) ? darkTokens : lightTokens, tokens);
@@ -240,20 +934,17 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   function mixedToken(key) {
     const value = token(key);
     if (!value) return value;
-    const mix = /^color-mix\(in srgb,\s*var\((--[\w-]+)\)\s+([\d.]+)%,\s*var\((--[\w-]+)\)\)$/.exec(value);
-    if (!mix) return value;
-    const first = color(token(mix[1]));
-    const second = color(token(mix[3]));
-    if (first === undefined || second === undefined) return value;
-    const firstAlpha = (first & 255) * Number(mix[2]) / 100;
-    const secondAlpha = (second & 255) * (1 - Number(mix[2]) / 100);
-    const alpha = firstAlpha + secondAlpha;
-    const channels = [24, 16, 8].map(shift => alpha === 0 ? 0
-      : Math.round((((first >>> shift) & 255) * firstAlpha + ((second >>> shift) & 255) * secondAlpha) / alpha));
-    return `rgba(${channels.join(',')},${alpha / 255})`;
+    return evalColorMixParts(value, raw => {
+      const ref = /^var\((--[\w-]+)\)$/.exec(raw.trim());
+      return ref ? token(ref[1]) : raw;
+    }) ?? value;
   }
 
   function paintValue(value, overrides) {
+    if (typeof value === 'string' && /color-mix\(/i.test(value)) {
+      const mixed = evalColorMixParts(value, raw => paintValue(raw.trim(), overrides));
+      if (mixed) return mixed;
+    }
     const ref = /^var\((--[\w-]+)(?:,\s*([^()]+))?\)$/.exec(value);
     if (!ref) return value;
     // A container variable may be provided by the surrounding GPUI layout.
@@ -273,45 +964,40 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
       (_, base, op, delta) => (Number(base) + (op === '+' ? 1 : -1) * Number(delta)) + 'px');
   }
 
-  function styleFor(classes, suffix = '', stylesheet = css, overrides) {
+  function evaluateLayers(layers, overrides) {
     const style = {};
-    const names = classes?.split(/\s+/) ?? [];
-    const selectors = [...names];
-    if (stylesheet === css) {
-      // Compound selector order is independent of the order in className.
-      const matches = [];
-      for (const name of names) {
-        for (const [key, parts] of compoundRules.get(name) ?? []) {
-          if (parts.every(part => names.includes(part))) matches.push([key, parts.length]);
-        }
-      }
-      selectors.push(...matches.sort((a, b) => a[1] - b[1]).map(([key]) => key));
-    } else {
-      selectors.push(...names.flatMap((name, index) => names.slice(index + 1).map(next => name + '.' + next)));
-    }
-    const keys = [...new Set(selectors.map(name => name + suffix))];
-    const layers = stylesheet === css && keys.some(key => cascade.has(key))
-      ? keys.flatMap(key => cascade.get(key) ?? []).filter(entry => !entry.enabled || entry.enabled()).sort((a, b) => a.specificity - b.specificity || a.order - b.order)
-        .map(entry => entry.layer)
-      : keys.map(key => stylesheet.get(key)).filter(Boolean);
     const custom = Object.assign({}, ...layers);
+    const resolveVarExpr = (raw, extra = {}) => {
+      let val = contentMetrics(raw);
+      for (let pass = 0; pass < 8 && val.includes('var('); pass++) {
+        const next = val.replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (expr, name, fallback) =>
+          extra[name] ?? custom[name] ?? overrides?.[name] ?? context()?.cssVariables?.[name] ?? token(name) ?? (name.startsWith('--dsh-') && !overrides ? expr : fallback ?? expr));
+        if (next === val || next.length > 8192) break;
+        val = next;
+      }
+      if (/color-mix\(/i.test(val)) {
+        val = evalColorMixParts(val, rawColor => resolveVarExpr(rawColor)) ?? val;
+      }
+      return val;
+    };
+
+    let resolvedTextColor = overrides?.$currentColor;
+    if (custom.color) {
+      const c = resolveVarExpr(custom.color);
+      if (c && c !== 'inherit' && c !== 'currentColor') resolvedTextColor = c;
+    }
+
     for (const rules of layers) {
       for (const [key, raw] of Object.entries(rules)) {
         if (key.startsWith('--')) continue;
-        let value = contentMetrics(raw);
-        for (let pass = 0; pass < 8 && value.includes('var('); pass++) {
-          // DSH-CSS[seat-vars] 跨挂载点补回祖先变量。目前由工作区提供，局部声明优先。
-          const next = value.replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (expr, name, fallback) =>
-            custom[name] ?? overrides?.[name] ?? context()?.cssVariables?.[name] ?? token(name) ?? (name.startsWith('--dsh-') && !overrides ? expr : fallback ?? expr));
-          if (next === value || next.length > 8192) break;
-          value = next;
-        }
-        value = reduceLengths(value);
+        let value = resolveVarExpr(raw);
         if (key === 'max-width' || key === 'max-height') {
           const limit = value.match(/100d?v([wh])\s*-\s*([\d.]+)px/);
           if (limit?.[1] === 'w' && key === 'max-width') style.viewportInsetX = Number(limit[2]);
           if (limit?.[1] === 'h' && key === 'max-height') style.viewportInsetY = Number(limit[2]);
         }
+        value = reduceLengths(value, context()?.viewportWidth ?? 960, context()?.viewportHeight);
+        if (value === 'currentColor' && resolvedTextColor) value = resolvedTextColor;
         switch (key) {
           case 'display':
             if (value === 'grid' || value === 'inline-grid') {
@@ -324,6 +1010,11 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             style.contents = value === 'contents';
             break;
           case 'visibility': style.hidden = value === 'hidden'; break;
+          case 'opacity': {
+            const num = Number(value);
+            if (Number.isFinite(num)) style.opacity = num;
+            break;
+          }
           case 'flex-direction': style.flexDirection = value; break;
           case 'align-items': style.alignItems = value; break;
           case 'align-self': style.alignSelf = value; break;
@@ -336,33 +1027,62 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           case 'justify-content': style.justifyContent = value; break;
           case 'flex-wrap': style.flexWrap = value; break;
           case 'grid-template-columns': {
+            const autoRepeat = /^repeat\((auto-fill|auto-fit),\s*minmax\(([\d.]+)px,\s*1fr\)\)$/.exec(value);
             const columns = /^repeat\((\d+),\s*(?:minmax\(|1fr\))/.exec(value);
-            if (columns) style.gridColumns = Number(columns[1]);
-            else if (/^minmax\([^()]+\)(?:\s+minmax\([^()]+\))+$/.test(value)) {
-              style.gridColumns = value.match(/minmax\(/g).length;
+            if (autoRepeat) {
+              const available = Math.min(620, Math.max(280, (context()?.viewportWidth ?? 960) - 260));
+              style.gridColumns = Math.max(1, Math.floor(available / Math.max(1, Number(autoRepeat[2]))));
+              style.fullWidth = true;
+            } else if (columns) {
+              style.gridColumns = Number(columns[1]);
+              style.fullWidth = true;
+            } else {
+              const tracks = splitTopLevel(value, ' ');
+              if (tracks.length >= 2 && tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track))) {
+                style.gridColumns = tracks.length;
+              } else if (tracks.length >= 2 && tracks.some(track => /fr\)?$/.test(track))) {
+                delete style.gridColumns;
+                style.fullWidth = true;
+              }
             }
             break;
           }
-          case 'width':
-            if (value === '100%') style.fullWidth = true;
+          case 'width': {
+            const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
+            if (value === 'auto') {
+              style.width = undefined;
+              style.fullWidth = undefined;
+              style.widthFraction = undefined;
+            } else if (cap) {
+              delete style.width;
+              delete style.widthFraction;
+              style.fullWidth = true;
+              style.maxWidth = Number.parseFloat(cap[1] ?? cap[2]);
+            } else if (value === '100%' || /^calc\(100%\s*\+/.test(value)) style.fullWidth = true;
             else if (value?.endsWith('px')) style.width = Number.parseFloat(value);
             else if (value?.endsWith('em') && !value.endsWith('rem')) style.width = Number.parseFloat(value) * (context()?.fontSize ?? 14);
             else if (value?.endsWith('%')) style.widthFraction = Number.parseFloat(value) / 100;
             else if (/^min\([\d.]+px,\s*(?:calc\()?100vw/.test(value)) style.width = Number.parseFloat(value.slice(4));
             break;
-          case 'min-width':
-            if (value === '0' || value.endsWith('px')) style.minWidth = Number.parseFloat(value);
+          }
+          case 'min-width': {
+            const cap = /^min\(([\d.]+)px,\s*100%\)$|^min\(100%,\s*([\d.]+)px\)$/.exec(value);
+            if (cap) style.minWidth = Number.parseFloat(cap[1] ?? cap[2]);
+            else if (value === '0' || value.endsWith('px')) style.minWidth = Number.parseFloat(value);
             else if (value === '100%') style.fullWidth = true;
             else if (/^min\([\d.]+px,\s*100vw/.test(value)) style.viewportMinWidth = Number.parseFloat(value.slice(4));
             break;
+          }
           case 'max-width': {
-            const cap = /^min\(100%,\s*([\d.]+)px\)$/.exec(value);
+            const cap = /^min\(100%,\s*([\d.]+)px\)$|^min\(([\d.]+)px,\s*100%\)$/.exec(value);
             if (cap || value.endsWith('px') || value === '0') {
               delete style.maxWidthFraction;
-              style.maxWidth = Number.parseFloat(cap?.[1] ?? value);
+              style.maxWidth = Number.parseFloat(cap?.[1] ?? cap?.[2] ?? value);
             } else if (value.endsWith('%')) {
+              const fraction = Number.parseFloat(value) / 100;
               delete style.maxWidth;
-              style.maxWidthFraction = Number.parseFloat(value) / 100;
+              if (fraction > 0 && fraction < 1) style.maxWidthFraction = fraction;
+              else delete style.maxWidthFraction;
             } else if (value === 'none') {
               delete style.maxWidth;
               delete style.maxWidthFraction;
@@ -372,8 +1092,13 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             break;
           }
           case 'height':
-            if (value === '100%') style.heightFraction = 1;
-            if (value?.endsWith('px')) style.height = Number.parseFloat(value);
+            if (value === 'auto') {
+              style.height = undefined;
+              style.heightFraction = undefined;
+            } else if (value === '100%') {
+              style.heightFraction = 1;
+              style.minHeight ??= 0;
+            } else if (value?.endsWith('px')) style.height = Number.parseFloat(value);
             else if (value?.endsWith('em') && !value.endsWith('rem')) style.height = Number.parseFloat(value) * (context()?.fontSize ?? 14);
             break;
           case 'min-height': if (value === '0' || value?.endsWith('px')) style.minHeight = Number.parseFloat(value); break;
@@ -388,19 +1113,41 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           case 'flex-shrink': if (value === '0') style.flexNone = true; break;
           case 'flex':
             delete style.flexBasisFraction;
-            if (/^0 0 [\d.]+%$/.test(value)) {
-              style.flexNone = true;
-              style.flexBasisFraction = Number.parseFloat(value.slice(4)) / 100;
-            }
-            if (value === 'auto' || value === '1' || value?.startsWith('1 ')) style.flexGrow = true;
-            if (value === 'none' || value === '0 0 auto') style.flexNone = true;
-            if (/^0 0 [\d.]+px$/.test(value)) {
-              style.flexNone = true;
-              style.width = Number.parseFloat(value.slice(4));
+            if (value === '0 1 auto' || value === '0 auto') {
+              delete style.flexGrow;
+              delete style.flexNone;
+            } else if (/^[\d.]+px$/.test(value)) {
+              style.flexGrow = true;
+              style.minWidth ??= 0;
+            } else {
+              if (/^0 0 [\d.]+%$/.test(value)) {
+                style.flexNone = true;
+                style.flexBasisFraction = Number.parseFloat(value.slice(4)) / 100;
+              }
+              if (value === 'auto' || value === '1' || value?.startsWith('1 ')) style.flexGrow = true;
+              if (value === 'none' || value === '0 0 auto') style.flexNone = true;
+              if (/^0 0 [\d.]+px$/.test(value)) {
+                style.flexNone = true;
+                style.width = Number.parseFloat(value.slice(4));
+              }
             }
             break;
-          case 'text-align': if (value === 'right') style.textRight = true; break;
-          case 'white-space': if (value === 'nowrap') style.noWrap = true; break;
+          case 'text-align':
+            if (value === 'right') {
+              style.textRight = true;
+              delete style.textCenter;
+            } else if (value === 'center') {
+              style.textCenter = true;
+              delete style.textRight;
+            } else if (value === 'left' || value === 'start') {
+              delete style.textRight;
+              delete style.textCenter;
+            }
+            break;
+          case 'white-space':
+            if (value === 'nowrap') style.noWrap = true;
+            else if (value === 'normal' || value === 'pre-wrap' || value === 'pre-line') style.noWrap = false;
+            break;
           case 'object-fit': style.objectFit = value; break;
           case 'overflow-wrap': if (value === 'anywhere' || value === 'break-word') style.flattenText = true; break;
           case 'text-overflow':
@@ -416,31 +1163,104 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           case 'margin': {
             // Keep the known sides when a container supplies the remaining
             // clearance. Parentheses can contain spaces and nested variables.
-            let depth = 0, part = '';
-            const edges = [];
-            for (const ch of value + ' ') {
-              if (ch === '(') depth++;
-              if (ch === ')') depth--;
-              if (!depth && /\s/.test(ch)) {
-                if (part) edges.push(/^-?[\d.]+(?:px)?$/.test(part) ? Number.parseFloat(part) : null);
-                part = '';
-              } else part += ch;
+            const rawEdges = splitTopLevel(value, ' ');
+            if (key === 'margin' && rawEdges.length >= 2 && (
+              (rawEdges.length <= 3 && rawEdges[1] === 'auto') ||
+              (rawEdges.length === 4 && rawEdges[1] === 'auto' && rawEdges[3] === 'auto')
+            )) {
+              style.alignSelf ??= 'center';
+              if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
             }
-            if (edges.length <= 4 && edges.some(edge => edge != null)) style[key] = edges.map(edge => edge ?? 0);
+            const edges = rawEdges.map(tok => /^-?[\d.]+(?:px)?$/.test(tok) ? Number.parseFloat(tok) : null);
+            if (edges.length <= 4 && edges.some(edge => edge != null)) {
+              style[key] = edges.map(edge => edge ?? 0);
+              if (key === 'padding') {
+                delete style.paddingInline;
+                delete style.paddingTop;
+                delete style.paddingRight;
+                delete style.paddingBottom;
+                delete style.paddingLeft;
+              }
+            }
             break;
           }
           case 'padding-inline':
-            if (value === '0' || /^\d+px$/.test(value)) style.paddingInline = Number.parseFloat(value);
+            if (value === '0' || /^[\d.]+px$/.test(value)) {
+              const px = Number.parseFloat(value);
+              style.paddingInline = px;
+              style.paddingLeft = px;
+              style.paddingRight = px;
+            }
             break;
-          case 'padding-top': if (value?.endsWith('px')) style.paddingTop = Number.parseFloat(value); break;
-          case 'padding-bottom': if (value?.endsWith('px')) style.paddingBottom = Number.parseFloat(value); break;
-          case 'margin-top': if (value === '0' || value?.endsWith('px')) style.marginTop = Number.parseFloat(value); break;
-          case 'margin-right': if (value?.endsWith('px')) style.marginRight = Number.parseFloat(value); break;
-          case 'margin-bottom': if (value?.endsWith('px')) style.marginBottom = Number.parseFloat(value); break;
-          case 'border-radius':
-            style.radius = Number.parseFloat(value);
-            delete style.corners;
+          case 'padding-inline-start':
+          case 'padding-left':
+            if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingLeft = Number.parseFloat(value);
             break;
+          case 'padding-inline-end':
+          case 'padding-right':
+            if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingRight = Number.parseFloat(value);
+            break;
+          case 'padding-block': {
+            const parts = splitTopLevel(value, ' ');
+            if (parts.length >= 1 && parts.length <= 2 && parts.every(p => p === '0' || /^[\d.]+px$/.test(p))) {
+              style.paddingTop = Number.parseFloat(parts[0]);
+              style.paddingBottom = Number.parseFloat(parts[1] ?? parts[0]);
+            }
+            break;
+          }
+          case 'padding-top': if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingTop = Number.parseFloat(value); break;
+          case 'padding-bottom': if (value === '0' || /^[\d.]+px$/.test(value)) style.paddingBottom = Number.parseFloat(value); break;
+          case 'margin-block': {
+            const parts = splitTopLevel(value, ' ');
+            if (parts.length >= 1 && parts.length <= 2 && parts.every(p => p === '0' || /^-?[\d.]+px$/.test(p))) {
+              style.marginTop = Number.parseFloat(parts[0]);
+              style.marginBottom = Number.parseFloat(parts[1] ?? parts[0]);
+            }
+            break;
+          }
+          case 'margin-top': if (value === '0' || /^-?[\d.]+px$/.test(value)) style.marginTop = Number.parseFloat(value); break;
+          case 'margin-inline-end':
+          case 'margin-right':
+            if (value === 'auto') {
+              style.marginRightAuto = true;
+              delete style.marginRight;
+            } else if (value === '0' || /^-?[\d.]+px$/.test(value)) {
+              style.marginRight = Number.parseFloat(value);
+              delete style.marginRightAuto;
+            }
+            break;
+          case 'margin-bottom': if (value === '0' || /^-?[\d.]+px$/.test(value)) style.marginBottom = Number.parseFloat(value); break;
+          case 'margin-inline-start':
+          case 'margin-left':
+            if (value === 'auto') {
+              style.marginLeftAuto = true;
+              delete style.marginLeft;
+            } else if (value === '0' || /^-?[\d.]+px$/.test(value)) {
+              style.marginLeft = Number.parseFloat(value);
+              delete style.marginLeftAuto;
+            }
+            break;
+          case 'border-radius': {
+            if (value === '50%') {
+              style.radius = 9999;
+              delete style.corners;
+            } else {
+              const parts = splitTopLevel(value, ' ');
+              if (parts.length >= 2 && parts.length <= 4 && parts.every(p => p === '0' || /^[\d.]+px$/.test(p))) {
+                const ns = parts.map(Number.parseFloat);
+                const [tl, tr = tl, br = tl, bl = tr] = ns;
+                style.corners = [tl, tr, br, bl];
+                delete style.radius;
+              } else {
+                const n = Number.parseFloat(value);
+                if (Number.isFinite(n)) {
+                  style.radius = n;
+                  delete style.corners;
+                }
+              }
+            }
+            break;
+          }
           case 'border-top-left-radius': case 'border-top-right-radius':
           case 'border-bottom-right-radius': case 'border-bottom-left-radius': {
             if (!/^(?:0|[\d.]+px)$/.test(value)) break;
@@ -453,13 +1273,42 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             const [row, column] = value.split(/\s+/).map(Number.parseFloat);
             if (Number.isFinite(row)) style.gap = row;
             if (Number.isFinite(column)) style.columnGap = column;
+            delete style.rowGap;
             break;
           }
+          case 'column-gap':
+            if (value === '0' || /^[\d.]+px$/.test(value)) style.columnGap = Number.parseFloat(value);
+            break;
+          case 'row-gap':
+            if (value === '0' || /^[\d.]+px$/.test(value)) style.rowGap = Number.parseFloat(value);
+            break;
           case 'font-size':
             if (value?.endsWith('em') && !value.endsWith('rem')) style.fontSize = Number.parseFloat(value) * (context()?.fontSize ?? 14);
             else style.fontSize = Number.parseFloat(value);
             break;
-          case 'font-weight': style.fontWeight = Number.parseFloat(value); break;
+          case 'font-weight': {
+            if (value === 'bold') style.fontWeight = 700;
+            else if (value === 'normal') style.fontWeight = 400;
+            else {
+              const weight = Number.parseFloat(value);
+              if (Number.isFinite(weight)) style.fontWeight = weight;
+            }
+            break;
+          }
+          case 'font-style':
+            if (value === 'italic') style.italic = true;
+            else if (value === 'normal') style.italic = false;
+            break;
+          case 'text-decoration':
+          case 'text-decoration-line':
+            if (value === 'none') {
+              delete style.underline;
+              delete style.lineThrough;
+            } else {
+              if (/\bunderline\b/.test(value)) style.underline = true;
+              if (/\bline-through\b/.test(value)) style.lineThrough = true;
+            }
+            break;
           case 'line-height': {
             const number = Number.parseFloat(value);
             if (value?.endsWith('px')) {
@@ -473,50 +1322,101 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
           }
           case '-webkit-line-clamp': style.lineClamp = Number.parseInt(value, 10); break;
           case 'border': {
+            if (value === 'none' || value === '0' || value === '0px') {
+              style.borderWidth = 0;
+              style.borderColor = undefined;
+              break;
+            }
             const width = /^([\d.]+)px\s+/.exec(value);
             if (width) style.borderWidth = Number(width[1]);
-            const color = /var\((--[\w-]+)\)/.exec(raw);
-            style.borderColor = color ? token(color[1], 8, overrides)
-              : /(?:transparent|#0000)$/.test(value) ? 'transparent' : undefined;
-            if (width && style.borderColor === 'transparent') style.borderWidth = Math.max(1, style.borderWidth);
+            const ref = /var\((--[\w-]+)\)/.exec(raw);
+            const parts = splitTopLevel(value, ' ');
+            const tail = parts.at(-1);
+            let resolved = ref ? token(ref[1], 8, overrides) : (tail === 'currentColor' && resolvedTextColor ? resolvedTextColor : color(tail) !== undefined ? tail : undefined);
+            if (resolved === 'currentColor' && resolvedTextColor) resolved = resolvedTextColor;
+            style.borderColor = resolved;
+            if (width && (resolved === 'transparent' || resolved === '#0000')) {
+              style.borderWidth = Math.max(1, style.borderWidth);
+            }
             break;
           }
-          case 'background': style.backgroundColor = value; break;
+          case 'background': style.backgroundColor = (value === '0 0' || value === 'none') ? 'transparent' : value; break;
           case 'background-color': style.backgroundColor = value; break;
+          case 'box-shadow': {
+            const { layers, insetStroke } = parseBoxShadow(value);
+            if (layers.length) style.boxShadow = layers;
+            else delete style.boxShadow;
+            if (insetStroke && style.borderColor === undefined) {
+              style.borderWidth ??= insetStroke.width;
+              style.borderColor = insetStroke.color;
+            }
+            break;
+          }
           case 'fill': style.svgFill = value; break;
           case 'stroke': style.svgStroke = value; break;
           case 'stroke-width': style.svgStrokeWidth = value; break;
           case 'stroke-linecap': style.svgStrokeLinecap = value; break;
           case 'border-color': style.borderColor = value; break;
-          case 'border-bottom': {
-            const border = /^([\d.]+)px\s+solid\s+var\((--[\w-]+)\)$/.exec(raw);
+          case 'border-top':
+          case 'border-bottom':
+          case 'border-left':
+          case 'border-right':
+          case 'border-inline': {
+            const sides = key === 'border-inline' ? ['left', 'right'] : [key.slice(7)];
+            if (value === 'none' || value === '0' || value === '0px') {
+              for (const prefix of sides) {
+                style[prefix + 'BorderWidth'] = 0;
+                delete style[prefix + 'BorderColor'];
+              }
+              break;
+            }
+            const border = /^([\d.]+)px\s+(?:solid|dashed)\s+(.+)$/.exec(value);
             if (border) {
-              style.bottomBorderWidth = Number(border[1]);
-              style.bottomBorderColor = token(border[2], 8, overrides);
+              const rawColor = splitTopLevel(raw, ' ').slice(2).join(' ').trim();
+              const ref = /var\((--[\w-]+)\)/.exec(rawColor);
+              let resolved = ref ? token(ref[1], 8, overrides) : (border[2] === 'currentColor' && resolvedTextColor ? resolvedTextColor : color(border[2]) !== undefined ? border[2] : undefined);
+              if (resolved === 'currentColor' && resolvedTextColor) resolved = resolvedTextColor;
+              if (resolved !== undefined) {
+                for (const prefix of sides) {
+                  style[prefix + 'BorderWidth'] = Number(border[1]);
+                  style[prefix + 'BorderColor'] = resolved;
+                }
+              }
             }
             break;
           }
-          case 'color': style.color = value; break;
+          case 'color':
+            if (value !== 'inherit' && value !== 'currentColor') style.color = value;
+            break;
           case 'overflow': {
             const [x, y = x] = value.split(/\s+/);
-            if (y === 'auto') style.scroll = true;
+            if (y === 'auto') {
+              style.scroll = true;
+              style.flexDirection ??= 'column';
+              if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
+            }
             if (x === 'auto' && y !== 'auto') style.horizontalScroll = true;
             if (x === 'hidden' || y === 'hidden') style.clip = true;
             break;
           }
           case 'overflow-x': if (value === 'auto') style.horizontalScroll = true; break;
-          case 'overflow-y': if (value === 'auto') style.scroll = true; break;
+          case 'overflow-y':
+            if (value === 'auto') {
+              style.scroll = true;
+              style.flexDirection ??= 'column';
+              if (style.width == null && style.widthFraction == null) style.fullWidth ??= true;
+            }
+            break;
           case 'position': style.position = value; break;
           case 'inset': if (value === '0') style.fill = true; break;
           case 'top':
           case 'right':
           case 'bottom':
           case 'left':
-            if (value === '0' || value.endsWith('px')) style[key] = Number.parseFloat(value);
+            if (value === '0' || /^-?[\d.]+px$/.test(value)) style[key] = Number.parseFloat(value);
             if (key === 'top' && value === '50%') style.centerY = true;
             break;
           case 'z-index': style.zIndex = Number.parseInt(value, 10); break;
-          case 'margin-left': if (value === 'auto') style.marginLeftAuto = true; break;
           case 'transform':
             if (value === 'rotate(180deg)') style.rotateIcon = true;
             if (value === 'translateY(-50%)') style.translateHalfHeight = true;
@@ -537,6 +1437,35 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         }
       }
     }
+    // Screen-reader-only labels in the original CSS must not become an
+    // extra text run or take up space in GPUI.
+    if (custom.position === 'absolute' && /^rect\(0(?:[ ,]+0){3}\)$/.test(custom.clip)) {
+      style.screenReaderOnly = true;
+    }
+    return { style, custom };
+  }
+
+  function styleFor(classes, suffix = '', stylesheet = css, overrides) {
+    const names = classes?.split(/\s+/).filter(Boolean) ?? [];
+    const selectors = [...names];
+    if (stylesheet === css) {
+      // Compound selector order is independent of the order in className.
+      const matches = [];
+      for (const name of names) {
+        for (const [key, parts] of compoundRules.get(name) ?? []) {
+          if (parts.every(part => names.includes(part))) matches.push([key, parts.length]);
+        }
+      }
+      selectors.push(...matches.sort((a, b) => a[1] - b[1]).map(([key]) => key));
+    } else {
+      selectors.push(...names.flatMap((name, index) => names.slice(index + 1).map(next => name + '.' + next)));
+    }
+    const keys = [...new Set(selectors.map(name => name + suffix))];
+    const layers = stylesheet === css && keys.some(key => cascade.has(key))
+      ? keys.flatMap(key => cascade.get(key) ?? []).filter(entry => !entry.enabled || entry.enabled()).sort((a, b) => a.specificity - b.specificity || a.order - b.order)
+        .map(entry => entry.layer)
+      : keys.map(key => stylesheet.get(key)).filter(Boolean);
+    const { style, custom } = evaluateLayers(layers, overrides);
     if (!suffix) {
       for (const selector of selectors) {
         const hover = stylesheet.get(selector + ':hover');
@@ -548,12 +1477,92 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         }
       }
     }
-    // Screen-reader-only labels in the original CSS must not become an
-    // extra text run or take up space in GPUI.
-    if (custom.position === 'absolute' && /^rect\(0(?:[ ,]+0){3}\)$/.test(custom.clip)) {
-      style.screenReaderOnly = true;
-    }
     return style;
+  }
+
+  function currentEnvKey() {
+    const c = context();
+    const vars = c?.cssVariables;
+    const varSig = vars ? Object.keys(vars).sort().map(k => `${k}=${vars[k]}`).join(';') : '';
+    return `${sheetGeneration}|${c?.dark ? 1 : 0}|${c?.viewportWidth ?? ''}|${c?.fontSize ?? ''}|${c?.reducedMotion ? 1 : 0}|${varSig}`;
+  }
+
+  function matchRulesWithVars(element, ancestors = [], siblings = [], index = 0, count = 1, overrides) {
+    const candidates = new Set();
+    for (const cls of element.classes ?? []) {
+      for (const entry of compiledByClass.get(cls) ?? []) candidates.add(entry);
+    }
+    if (element.attrs) {
+      for (const attr of Object.keys(element.attrs)) {
+        for (const entry of compiledByAttr.get(attr) ?? []) candidates.add(entry);
+      }
+    }
+    if (element.tag) {
+      for (const entry of compiledByTag.get(element.tag) ?? []) candidates.add(entry);
+    }
+    for (const entry of compiledUniversal) candidates.add(entry);
+    if (!candidates.size) return { style: {}, customVars: {} };
+
+    const normal = [];
+    const hover = [];
+    for (const entry of candidates) {
+      if (entry.enabled && !entry.enabled()) continue;
+      if (entry.hasSubjectHover) {
+        if (matchSelectorChain(entry.parsed.parts, element, ancestors, siblings, index, count, 'hover')) {
+          hover.push(entry);
+        }
+      } else if (matchSelectorChain(entry.parsed.parts, element, ancestors, siblings, index, count, false)) {
+        normal.push(entry);
+      }
+    }
+    normal.sort((a, b) => a.specificity - b.specificity || a.order - b.order);
+    if (hover.length) hover.sort((a, b) => a.specificity - b.specificity || a.order - b.order);
+
+    const envKey = currentEnvKey();
+    if (envKey !== lastEnvKey) {
+      lastEnvKey = envKey;
+      evalCacheNoOverrides.clear();
+      evalCacheByOverrides = new WeakMap();
+    }
+    const orderKey = `${normal.map(e => e.order).join(',')}|${hover.map(e => e.order).join(',')}`;
+    let cacheMap;
+    if (overrides) {
+      cacheMap = evalCacheByOverrides.get(overrides);
+      if (!cacheMap) {
+        cacheMap = new Map();
+        evalCacheByOverrides.set(overrides, cacheMap);
+      }
+    } else {
+      cacheMap = evalCacheNoOverrides;
+    }
+    const cached = cacheMap.get(orderKey);
+    if (cached) {
+      return { style: { ...cached.style }, customVars: cached.customVars };
+    }
+
+    const { style, custom } = evaluateLayers(normal.map(e => e.layer), overrides);
+
+    if (hover.length) {
+      for (const entry of hover) {
+        const h = entry.layer;
+        for (const [key, raw] of Object.entries(h)) {
+          const property = key === 'color' ? 'hoverTextColor'
+            : key === 'background' || key === 'background-color' ? 'hoverColor' : undefined;
+          if (property) style[property] = paintValue(raw, { ...overrides, ...custom, ...h });
+        }
+      }
+    }
+    const customVars = {};
+    for (const [k, v] of Object.entries(custom)) {
+      if (k.startsWith('--')) customVars[k] = v;
+    }
+    if (cacheMap.size >= 2048) cacheMap.clear();
+    cacheMap.set(orderKey, { style, customVars });
+    return { style: { ...style }, customVars };
+  }
+
+  function matchRules(element, ancestors = [], siblings = [], index = 0, count = 1, overrides) {
+    return matchRulesWithVars(element, ancestors, siblings, index, count, overrides).style;
   }
 
   function scopedCss(sheets, overrides) {
@@ -584,18 +1593,26 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     return { frames, originY: y === undefined ? 0.5 : Number(y) / 100 };
   }
 
-  function computeStyle(tag, props) {
+  function computeStyle(tag, props, elementMeta) {
     const modifierStyles = ['data-align', 'data-variant'].map(name => {
       const value = props[name];
       return typeof value === 'string' && /^[\w-]+$/.test(value)
         ? styleFor(props.className, `[${name}=${value}]`) : {};
     });
+    const baseStyle = elementMeta
+      ? matchRules(elementMeta, [], [], 0, 1)
+      : styleFor(props.className);
     const style = {
       ...(['svg', 'img'].includes(tag) ? { width: props.width, height: props.height, flexNone: true } : {}),
-      ...styleFor(props.className), ...Object.assign({}, ...modifierStyles),
+      ...baseStyle, ...Object.assign({}, ...modifierStyles),
       ...(props['data-error'] === true ? styleFor(props.className, '[data-error]') : {}),
       ...props.style,
     };
+    if (props.style?.padding !== undefined) {
+      for (const side of ['paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
+        if (props.style[side] === undefined) delete style[side];
+      }
+    }
     if (tag === 'button' && style.hoverTextColor && !style.hoverColor && props['aria-label'] && !props.disabled) {
       style.hoverColor = token('--dsw-alias-interactive-bg-hover');
     }
@@ -626,14 +1643,36 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     return style;
   }
 
+  function getRuleVarMeta(name) {
+    let meta = ruleVarMeta.get(name);
+    if (meta !== undefined) return meta;
+    const rule = css.get(name);
+    if (!rule) {
+      ruleVarMeta.set(name, null);
+      return null;
+    }
+    const varDeps = [];
+    const customEntries = [];
+    for (const [k, v] of Object.entries(rule)) {
+      if (k.startsWith('--')) customEntries.push([k, v]);
+      else if (typeof v === 'string' && v.includes('var(--')) {
+        for (const [, dep] of v.matchAll(/var\((--[\w-]+)/g)) {
+          if (!varDeps.includes(dep)) varDeps.push(dep);
+        }
+      }
+    }
+    meta = { varDeps, customEntries };
+    ruleVarMeta.set(name, meta);
+    return meta;
+  }
+
   function inherit(cssClasses, style, inherited) {
     let variables = inherited;
     if (cssClasses?.length) {
       for (const name of cssClasses) {
-        const rule = css.get(name);
-        if (!rule) continue;
-        if (inherited && Object.values(rule).some(v => /var\(--/.test(v) &&
-            [...v.matchAll(/var\((--[\w-]+)/g)].some(([, key]) => Object.hasOwn(inherited, key)))) {
+        const meta = getRuleVarMeta(name);
+        if (!meta) continue;
+        if (inherited && meta.varDeps.some(key => Object.hasOwn(inherited, key))) {
           const resolved = styleFor(name, '', css, inherited);
           const base = styleFor(name);
           for (const [property, value] of Object.entries(resolved)) {
@@ -642,10 +1681,9 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             style = { ...style, [property]: paint ? color(value) : value };
           }
         }
-        for (const key of Object.keys(rule)) {
-          if (!key.startsWith('--')) continue;
+        for (const [key, value] of meta.customEntries) {
           if (variables === inherited) variables = { ...inherited };
-          variables[key] = rule[key];
+          variables[key] = value;
         }
       }
     }
@@ -672,14 +1710,90 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     }
   }
 
-  function applyChildren(cssClasses, children, classesFor, ancestors = [], parentStyle) {
+  function mixedGridTracks(cssClasses) {
+    if (!cssClasses?.some(name => gridTrackClasses.has(name))) return undefined;
+    const layers = cssClasses.flatMap(name => cascade.get(name) ?? [])
+      .filter(entry => !entry.enabled || entry.enabled())
+      .sort((a, b) => a.specificity - b.specificity || a.order - b.order);
+    let raw;
+    let rows;
+    for (const entry of layers) {
+      if (entry.layer['grid-template-columns']) raw = entry.layer['grid-template-columns'];
+      if (entry.layer['grid-template-rows']) rows = entry.layer['grid-template-rows'];
+    }
+    if (rows || !raw || /^repeat\(/.test(raw)) return undefined;
+    const tracks = splitTopLevel(raw, ' ');
+    if (tracks.length < 2 || tracks.every(track => /^(?:minmax\([^()]+\)|1fr)$/.test(track)) ||
+        !tracks.some(track => /fr\)?$/.test(track)) ||
+        !tracks.every(track => track === 'auto' || /fr\)?$/.test(track))) return undefined;
+    return tracks;
+  }
+
+  const paintKeys = ['color', 'backgroundColor', 'borderColor', 'topBorderColor', 'bottomBorderColor',
+    'leftBorderColor', 'rightBorderColor', 'focusColor', 'hoverColor', 'hoverTextColor', 'highlightColor'];
+  function resolveColors(layer) {
+    let next;
+    for (const key of paintKeys) {
+      if (!Object.hasOwn(layer, key)) continue;
+      next ??= { ...layer };
+      const resolved = color(next[key]);
+      if (resolved === undefined) delete next[key];
+      else next[key] = resolved;
+    }
+    return next ?? layer;
+  }
+
+  function applyChildren(cssClasses, children, classesFor, ancestors = [], parentStyle, variables) {
     if (parentStyle?.scroll && parentStyle.positionAnchor && parentStyle.width != null) {
       constrainColumns(parentStyle, children);
     }
+    const rowTracks = parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns
+      ? mixedGridTracks(cssClasses) : undefined;
+    const stretchScrollColumn = parentStyle?.scroll && parentStyle.fullWidth &&
+      parentStyle.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch');
+    const stretchColumn = parentStyle?.gridColumns ||
+      (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch'));
+    const flowCount = children.filter(item => !item.portal && item.style?.position !== 'absolute').length;
     // Resolve relationships after reconciliation, including children returned
     // by a separate React component. Do not mutate their cached base style.
     for (let index = 0; index < children.length; index++) {
       const child = children[index];
+      if (stretchScrollColumn && ['div', 'section', 'ul', 'form', 'article', 'main'].includes(child.tag) &&
+          !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
+          !child.style?.flexNone && child.style?.position !== 'absolute' &&
+          (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
+        child.style = { fullWidth: true, ...child.style };
+      }
+      if (parentStyle?.scroll && parentStyle.flexDirection === 'column' && !child.portal &&
+          child.style?.position !== 'absolute' && !child.style?.flexGrow && !child.style?.flexNone &&
+          child.style?.heightFraction == null) {
+        child.style = { ...child.style, flexNone: true };
+      }
+      if (stretchColumn && child.tag === 'li' && !child.style?.flexDirection &&
+          child.style?.width == null && child.style?.widthFraction == null && child.style?.position !== 'absolute') {
+        child.style = { flexDirection: 'column', fullWidth: true, minWidth: 0, ...child.style };
+      }
+      if (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') &&
+          ['div', 'span'].includes(child.tag) &&
+          (child.style?.flexDirection === 'row' || child.style?.flexDirection === 'column') &&
+          !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
+          !child.style?.flexNone && child.style?.position !== 'absolute' &&
+          (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
+        child.style = { fullWidth: true, ...child.style };
+      }
+      if (parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns && children.length >= 2 &&
+          ((child.text != null && !child.tag) || ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(child.tag)) &&
+          !child.style?.flexNone && child.style?.width == null && child.style?.widthFraction == null &&
+          !child.style?.position &&
+          children.every(item => item === child || item.style?.flexNone || item.style?.width != null)) {
+        child.style = { flexGrow: true, minWidth: 0, ...child.style };
+      }
+      if (rowTracks && child.style?.position !== 'absolute') {
+        const track = rowTracks[Math.min(index, rowTracks.length - 1)];
+        if (track === 'auto') child.style = { flexNone: true, ...child.style };
+        else if (/fr\)?$/.test(track)) child.style = { flexGrow: true, minWidth: 0, ...child.style };
+        else if (/^[\d.]+px$/.test(track)) child.style = { flexNone: true, width: Number.parseFloat(track), ...child.style };
+      }
       if (child.style?.flexBasisFraction != null) {
         const axis = parentStyle?.flexDirection === 'column' ? 'heightFraction' : 'widthFraction';
         child.style = { ...child.style, [axis]: child.style.flexBasisFraction };
@@ -715,11 +1829,78 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
         const { marginTop } = styleFor(cssClasses.join(' '), '>*+*');
         if (marginTop !== undefined) child.style = { ...child.style, marginTop };
       }
+      if (cssClasses?.length) {
+        for (const parent of cssClasses) {
+          if (directWildcardParents.has(parent) && !child.portal && child.style?.position !== 'absolute') {
+            const wildcard = styleFor(parent, '>*', css, variables);
+            const next = { ...child.style };
+            for (const key of ['flexNone', 'flexGrow', 'fullWidth', 'width', 'maxWidth', 'minWidth', 'marginTop']) {
+              if (wildcard[key] !== undefined && next[key] === undefined) next[key] = wildcard[key];
+            }
+            child.style = next;
+          }
+          if (index === 0 && directFirstChildParents.has(parent)) {
+            const first = resolveColors(styleFor(parent, '>:first-child', css, variables));
+            const next = { ...first, ...child.style };
+            if (first.flexGrow && child.style?.flexGrow !== false) next.flexGrow = true;
+            if (first.minWidth !== undefined) next.minWidth = first.minWidth;
+            if (first.heightFraction !== undefined) next.heightFraction = first.heightFraction;
+            if (first.padding !== undefined) next.padding = first.padding;
+            if (first.radius !== undefined) next.radius = first.radius;
+            if (first.backgroundColor !== undefined) next.backgroundColor = first.backgroundColor;
+            if (css.get(parent + '>:first-child')?.border === '0') {
+              next.borderWidth = 0;
+              next.borderColor = undefined;
+            }
+            child.style = next;
+          }
+          if (tagChildParents.has(parent) && /^(?:h[1-6]|p)$/.test(child.tag) && css.has(parent + ' ' + child.tag)) {
+            const tagLayer = resolveColors(styleFor(parent, ' ' + child.tag, css, variables));
+            child.style = { ...child.style, ...tagLayer };
+          }
+        }
+      }
       if (!names) continue;
       for (const name of names) {
         if (index === 0 && css.has(name + ':first-child')) {
           const first = styleFor(name, ':first-child');
           if (first.marginTop !== undefined) child.style = { ...child.style, marginTop: first.marginTop };
+        }
+        for (const parent of cssClasses ?? []) {
+          if (!directChildRules.get(parent)?.has(name)) continue;
+          const layer = resolveColors(styleFor(parent, '>.' + name, css, variables));
+          const hover = styleFor(parent, '>.' + name + ':hover', css, variables);
+          const next = { ...child.style, ...layer };
+          if (layer.flexGrow && !layer.flexNone) delete next.flexNone;
+          if (css.get(parent + '>.' + name)?.['max-width'] === 'none') {
+            delete next.maxWidth;
+            delete next.maxWidthFraction;
+          }
+          const marginInline = css.get(parent + '>.' + name)?.['margin-inline'];
+          if (marginInline && /-1\s*\*|^-/.test(marginInline)) {
+            const hasParentHPad = (parentStyle?.padding?.[1] > 0) || (parentStyle?.paddingLeft > 0) ||
+              (parentStyle?.paddingInline > 0);
+            if (layer.flexGrow && layer.scroll && flowCount === 1) {
+              if (parentStyle.padding) {
+                const [top = 0, , bottom = top] = parentStyle.padding;
+                parentStyle.padding = [top, 0, bottom, 0];
+              }
+              delete parentStyle.paddingInline;
+              delete parentStyle.paddingLeft;
+              delete parentStyle.paddingRight;
+            } else if (hasParentHPad) {
+              if (next.padding) {
+                const [top = 0, , bottom = top] = next.padding;
+                next.padding = [top, 0, bottom, 0];
+              }
+              delete next.paddingInline;
+              delete next.paddingLeft;
+              delete next.paddingRight;
+            }
+          }
+          if (hover.backgroundColor !== undefined) next.hoverColor = color(hover.backgroundColor);
+          if (hover.color !== undefined) next.hoverTextColor = color(hover.color);
+          child.style = next;
         }
         for (const parent of ancestors) {
           if (!childRules.get(parent)?.has(name)) continue;
@@ -742,6 +1923,6 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   }
 
   const parentClasses = classes => classes?.filter(name => childRules.has(name)) ?? [];
-  return { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle, inherit, applyChildren,
+  return { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors,
     cssValue: (className, property) => css.get(className)?.[property] };
 }

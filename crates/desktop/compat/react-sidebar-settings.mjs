@@ -46,27 +46,92 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       ] });
   }
 
+  const extend = (base, extra) => Object.defineProperties({}, {
+    ...Object.getOwnPropertyDescriptors(base),
+    ...Object.getOwnPropertyDescriptors(extra),
+  });
   const row = { flexDirection: 'row', alignItems: 'center', gap: 10, fullWidth: true };
-  const card = { get backgroundColor() { return host.token('--dsw-alias-bg-layer-1'); }, radius: 10, padding: [14, 16], fullWidth: true };
+  const card = { flexDirection: 'column', get backgroundColor() { return host.token('--dsw-alias-bg-layer-1'); }, radius: 10, padding: [14, 16], fullWidth: true };
   const secondary = { get color() { return host.token('--dsw-alias-label-secondary'); }, fontSize: 13 };
   const styles = {
     AnXs9G_navTitle: { fontSize: 18, fontWeight: 600, padding: [6, 10, 16, 10] },
     AnXs9G_navList: { gap: 4, fullWidth: true },
     AnXs9G_navCell: { ...row, radius: 8, padding: [9, 10] },
-    'AnXs9G_navCell AnXs9G_active': { ...row, radius: 8, padding: [9, 10], get backgroundColor() { return host.token('--dsw-alias-bg-skeleton'); } },
+    AnXs9G_active: { get backgroundColor() { return host.token('--dsw-alias-bg-skeleton'); } },
     RmVo8q_section: { gap: 18, fullWidth: true },
     RmVo8q_group: { gap: 6, fullWidth: true },
     RmVo8q_groupTitle: { fontSize: 13, fontWeight: 600, padding: [12, 0, 5, 0] },
-    RmVo8q_card: card,
+    RmVo8q_card: extend(card, { padding: [0, 16] }),
     RmVo8q_title: { fontSize: 20, fontWeight: 600 },
     jxYm2G_description: secondary, uYSObG_description: secondary,
     jrmgQW_section: { gap: 16, fullWidth: true },
+    jrmgQW_sectionHeader: { flexDirection: 'column', gap: 4, fullWidth: true },
     jrmgQW_title: { fontSize: 20, fontWeight: 600 },
     jrmgQW_intro: secondary,
+    jrmgQW_rows: { flexDirection: 'column', gap: 10, fullWidth: true },
+    jrmgQW_list: { flexDirection: 'column', gap: 10, fullWidth: true },
     jrmgQW_rowCard: card,
     jrmgQW_rowHead: row,
-    jrmgQW_rowIdentity: { flexGrow: true },
+    jrmgQW_rowIdentity: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, flexGrow: true, minWidth: 0 },
+    jrmgQW_rowActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexNone: true },
+    jrmgQW_editor: { flexDirection: 'column', gap: 14, fullWidth: true },
+    jrmgQW_editorHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, fullWidth: true },
+    jrmgQW_field: { flexDirection: 'column', gap: 6, fullWidth: true },
+    jrmgQW_fieldPair: { fullWidth: true },
+    jrmgQW_fieldLabel: { flexDirection: 'row', alignItems: 'center', gap: 10, noWrap: true, fullWidth: true },
+    jrmgQW_helpButton: { flexNone: true },
+    jrmgQW_keyInput: { position: 'relative', fullWidth: true },
+    jrmgQW_keyDisplay: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, fullWidth: true },
+    jrmgQW_keyDisplayValue: { flexGrow: true, minWidth: 0, noWrap: true, clip: true },
+    jrmgQW_fold: { flexDirection: 'column', gap: 12, fullWidth: true },
+    jrmgQW_foldHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 28, fullWidth: true },
+    jrmgQW_foldToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true, noWrap: true },
+    jrmgQW_foldTitle: { noWrap: true, flexNone: true },
+    jrmgQW_foldBody: { flexDirection: 'column', gap: 12, fullWidth: true },
+    jrmgQW_modelEmpty: { fullWidth: true },
+    jrmgQW_modelList: { flexDirection: 'column', gap: 12, fullWidth: true },
+    jrmgQW_modelField: { flexDirection: 'column', gap: 6, minWidth: 0, fullWidth: true },
+    jrmgQW_editorFooter: { flexDirection: 'column', gap: 12, fullWidth: true },
+    jrmgQW_editorNotes: { flexDirection: 'column', gap: 4, minWidth: 0, fullWidth: true },
+    jrmgQW_editorActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fullWidth: true },
+    jrmgQW_primaryButton: { flexNone: true, noWrap: true },
+    jrmgQW_secondaryButton: { flexNone: true, noWrap: true },
+    jrmgQW_dangerButton: { flexNone: true, noWrap: true },
+    jrmgQW_addButton: { flexNone: true, noWrap: true },
+    jrmgQW_addModelButton: { flexNone: true, noWrap: true },
+    jrmgQW_form: { flexDirection: 'column', gap: 12, fullWidth: true },
+    jrmgQW_footer: { flexDirection: 'column', alignItems: 'stretch', gap: 10, fullWidth: true },
+    jrmgQW_actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fullWidth: true },
+    Wsg8iW_section: { flexDirection: 'column', gap: 16, fullWidth: true },
+    Wsg8iW_sectionHeader: { flexDirection: 'column', gap: 4, fullWidth: true },
+    Wsg8iW_group: { flexDirection: 'column', gap: 10, fullWidth: true },
+    Wsg8iW_cards: { fullWidth: true },
+    Wsg8iW_card: { flexDirection: 'column', fullWidth: true },
+    Wsg8iW_cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, fullWidth: true },
+    Wsg8iW_cardIdentity: { flexDirection: 'row', alignItems: 'center', gap: 6, flexGrow: true, minWidth: 0 },
+    Wsg8iW_cardName: { noWrap: true, minWidth: 0 },
+    Wsg8iW_cardId: { noWrap: true, flexNone: true },
+    Wsg8iW_cardMain: { flexDirection: 'column', gap: 8, fullWidth: true },
+    Wsg8iW_cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, fullWidth: true },
+    Wsg8iW_iconButton: { flexNone: true },
+    Wsg8iW_creatorButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, fullWidth: true, noWrap: true },
   };
+  function styleFor(className) {
+    const trimmed = className?.trim();
+    if (!current || !trimmed) return;
+    const merged = {};
+    let matched = false;
+    for (const token of trimmed.split(/\s+/)) {
+      if (!styles[token]) continue;
+      Object.defineProperties(merged, Object.getOwnPropertyDescriptors(styles[token]));
+      matched = true;
+    }
+    if (styles[trimmed]) {
+      Object.defineProperties(merged, Object.getOwnPropertyDescriptors(styles[trimmed]));
+      matched = true;
+    }
+    return matched ? merged : undefined;
+  }
   function nativeItem(tag, props, key) {
     if (current && ['jxYm2G_row', 'uYSObG_row'].includes(props.className)) {
       const [copy, ...controls] = React.Children.toArray(props.children);
@@ -75,8 +140,8 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
         ...controls,
       ] }, key);
     }
-    const style = current && styles[props.className?.trim()];
-    return jsx(tag, style ? { ...props, style } : props, key);
+    const style = styleFor(props.className);
+    return jsx(tag, style ? { ...props, style: extend(style, props.style ?? {}) } : props, key);
   }
   function renderContribution(tag, props, key) {
     if (tag === 'ul') {
@@ -116,7 +181,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       : pending ? '请在浏览器中完成登录' : account.loginFailed || ['expired', 'failed'].includes(attempt?.phase)
         ? '登录未完成，请重试。' : 'DeepSeek 账号');
     return jsx('div', { style: { fullWidth: true, flexDirection: 'row', alignItems: 'center', gap: 10, padding: [12, 0] },
-      children: [jsx('span', { style: { flexGrow: true }, children: status }),
+      children: [jsx('span', { style: { flexGrow: true, minWidth: 0, fontSize: 14, lineHeight: 22 }, children: status }),
         signedIn && confirm && button('取消', () => setConfirm(false)),
         !account.view ? null : signedIn ? button(confirm ? '确认退出' : '退出登录', leave)
           : pending ? button('取消登录', () => cancel(attempt.id)) : button('登录 DeepSeek', start)] });
@@ -124,16 +189,17 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
 
   function SettingsTrigger({ original }) {
     const { enabled, open } = React.useContext(settings);
+    const MoreIcon = host.primitives.IconEllipsisOutlineMedium ?? host.primitives.IconEllipsisOutlineRegular;
     return jsx('button', { ...original, disabled: !enabled, 'aria-expanded': open,
       title: open ? undefined : original['aria-label'],
-      style: { ...original.style, fullWidth: true, flexGrow: false, height: 44, padding: [6],
+      style: { ...original.style, fullWidth: true, flexGrow: false, height: 32, padding: [6, 12],
+        gap: 8, radius: 12,
         flexDirection: 'row', justifyContent: 'flex-start', alignItems: 'center',
         hoverColor: host.token('--dsw-alias-interactive-bg-hover') },
-      children: jsx('span', { 'aria-hidden': true, style: {
-        width: 24, height: 24, radius: 12, flexNone: true,
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        backgroundColor: host.token('--dsw-alias-bg-skeleton'), color: host.token('--dsw-alias-label-tertiary'),
-      }, children: jsx(host.primitives.IconUserOutlineMedium, { size: 16 }) }),
+      children: [
+        jsx(MoreIcon, { size: 14, style: { flexNone: true, color: host.token('--dsw-alias-label-primary') } }, 'icon'),
+        jsx('span', { style: { fontSize: 14, lineHeight: 20, color: host.token('--dsw-alias-label-primary') }, children: '更多' }, 'label'),
+      ],
     });
   }
 
@@ -143,7 +209,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     }
     if (tag === 'div' && props.className?.split(/\s+/).includes('AnXs9G_triggerRow')) {
       return jsx(tag, { ...props, 'data-dshr-seat': sidebarSettingsSeat,
-        style: { ...props.style, fullWidth: true, margin: [0] } }, key);
+        style: { ...props.style, flexDirection: 'column', fullWidth: true, margin: [0] } }, key);
     }
     if (props['data-shortcut-modal'] === 'settings') {
       const [title, nav, header, options] = props.children;
@@ -152,14 +218,14 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       return jsx(tag, { ...props, className: undefined, 'data-dshr-seat': 'workspace.settings',
         style: { flexDirection: 'row', fullWidth: true, heightFraction: 1, minHeight: 0 },
         children: [column([title, nav], { width: 188, flexNone: true, padding: [14],
-          backgroundColor: host.token('--dsw-alias-bg-layer-1') }),
+          corners: [12, 0, 0, 12], backgroundColor: host.token('--dsw-alias-bg-layer-1') }),
           column([header, options], { flexGrow: true, minWidth: 0, padding: [14, 22] })] }, key);
     }
     if (props.className === 'AnXs9G_overlay') return props.children[1];
     if (props.className === 'AnXs9G_header') return jsx(tag, { ...props, style: {
-      flexDirection: 'row', justifyContent: 'flex-end', fullWidth: true, height: 32 } }, key);
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', fullWidth: true, height: 32, padding: [0], flexNone: true } }, key);
     if (props.className === 'AnXs9G_options') return jsx(tag, { ...props, style: {
-      flexGrow: true, minHeight: 0, scroll: true, fullWidth: true } }, key);
+      flexDirection: 'column', flexGrow: true, minHeight: 0, scroll: true, fullWidth: true } }, key);
     if (props.className === 'AnXs9G_close') return jsx(tag, { ...props, 'aria-label': t('close') }, key);
     if (current && props.className === 'AnXs9G_hiddenLabel') return null;
     return nativeItem(tag, props, key);
@@ -323,9 +389,16 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
         // GPUI lays out the keyed rows directly, without DOM transition measurements.
         components: {
           SegmentedTabs: ({ label, items, value, onChange }) => jsx('div', {
-            'aria-label': label, style: { flexDirection: 'row', gap: 8 },
-            children: items.map(item => jsx('button', { 'aria-pressed': item.value === value,
-              onClick: () => onChange(item.value), children: item.label }, item.value)),
+            'aria-label': label, style: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+            children: items.map(item => {
+              const active = item.value === value;
+              return jsx('button', { 'aria-pressed': active,
+                style: { flexNone: true, noWrap: true, height: 30, padding: [0, 12], radius: 8,
+                  fontSize: 13, lineHeight: 20, color: host.token('--dsw-alias-label-primary'),
+                  backgroundColor: host.token(active ? '--dsw-alias-bg-skeleton' : '--dsw-alias-bg-layer-1'),
+                  hoverColor: host.token('--dsw-alias-interactive-bg-hover') },
+                onClick: () => onChange(item.value), children: item.label }, item.value);
+            }),
           }),
           AnimatedRows: ({ className, children, resetKey }) => jsx('div', { className, children }, resetKey),
           useRowDragPreview: () => ({ start: noop, clear: () => true }),

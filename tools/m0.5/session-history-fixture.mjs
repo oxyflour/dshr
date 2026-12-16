@@ -27,12 +27,12 @@ export function completedTextHistory(turns) {
 export async function withDshHistory(install, root, compression, use) {
   const require = createRequire(resolve(install, 'package.json'));
   const load = name => import(pathToFileURL(require.resolve(`@deepseek-ai/${name}`)));
-  const [{ Context }, { default: SessionStore }, persistence] = await Promise.all([
+  const [{ Context }, session, persistence] = await Promise.all([
     load('cordis'), load('dsh-session'), load('dsh-session-persistence-jsonl'),
   ]);
   const context = new Context();
   try {
-    await context.plugin(SessionStore);
+    if (session.default) await context.plugin(session.default);
     await context.plugin(persistence, { root, compression });
     return await use(context.sessionPersistence);
   } finally {

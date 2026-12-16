@@ -1,3 +1,4 @@
+param([string]$NativeBinary = '')
 # Stage only the fixture and binaries. Never share the user's DSH profile.
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..\..").Path
@@ -5,12 +6,13 @@ $shared = "$repo\tools\m1.4"
 $root = Join-Path $repo ('.tmp\desktop-parity\' + [guid]::NewGuid().ToString('N'))
 $stage = "$root\input"
 $out = "$root\output"
-$official = if ($env:DSHR_DESKTOP_DSH) { Split-Path $env:DSHR_DESKTOP_DSH } else { "$HOME\AppData\Local\Programs\DeepSeek Harness" }
+$official = if ($env:DSHR_DESKTOP_DSH) { Split-Path $env:DSHR_DESKTOP_DSH } elseif (Test-Path "$repo\target\uc\desktop\DeepSeek Harness.exe") { "$repo\target\uc\desktop" } else { "$HOME\AppData\Local\Programs\DeepSeek Harness" }
 if (Get-Process WindowsSandboxClient -ErrorAction SilentlyContinue) { throw 'An existing Sandbox session is open' }
-New-Item -ItemType Directory -Path $out,"$stage\tools\m1.2\parity","$stage\tools\m1.4","$stage\tools\dsh","$stage\tools\m0.5","$stage\docs\progress\evidence\m0.1" | Out-Null
+New-Item -ItemType Directory -Path $out,"$stage\tools\m1.2\parity","$stage\tools\m1.4","$stage\tools\dsh","$stage\tools\m0.5","$stage\tools\uc","$stage\crates\desktop\compat","$stage\docs\progress\evidence\m0.1" | Out-Null
 Write-Host $out
-Copy-Item "$repo\target\debug\dshr.exe" $stage
-Copy-Item "$PSScriptRoot\desktop-parity-guest.py","$PSScriptRoot\desktop-parity-ready.mjs" "$stage\tools\m1.2\parity"
+$nativeSource = if ($NativeBinary) { (Resolve-Path -LiteralPath $NativeBinary).Path } else { "$repo\target\debug\dshr.exe" }
+Copy-Item $nativeSource "$stage\dshr.exe"
+Copy-Item "$PSScriptRoot\desktop-parity-guest.py","$PSScriptRoot\desktop-parity-ready.mjs","$PSScriptRoot\dom-bounds-extractor.mjs" "$stage\tools\m1.2\parity"
 Copy-Item "$shared\desktop_job.py","$shared\desktop_input.py" "$stage\tools\m1.4"
 $src = New-Item -ItemType Directory -Path "$stage\crates\plugin-host\src"
 foreach ($module in 'code_highlight','executor-protocol','call-frame','attachments') {
@@ -19,6 +21,8 @@ foreach ($module in 'code_highlight','executor-protocol','call-frame','attachmen
 Copy-Item "$shared\desktop-startup-fixture.mjs","$shared\desktop-renderer.mjs" "$stage\tools\m1.4"
 Copy-Item "$repo\tools\dsh\desktop-asar.mjs" "$stage\tools\dsh"
 Copy-Item "$repo\tools\m0.5\session-history-fixture.mjs" "$stage\tools\m0.5"
+Copy-Item "$repo\tools\uc\registry.json" "$stage\tools\uc"
+Copy-Item "$repo\crates\desktop\compat\desktop-index-0.3.json" "$stage\crates\desktop\compat"
 Copy-Item "$repo\docs\progress\evidence\m0.1\baseline.json" "$stage\docs\progress\evidence\m0.1"
 Copy-Item (Get-Command node.exe).Source $stage
 $python = if (Test-Path C:\Python312\python.exe) { 'C:\Python312' } else { Split-Path (Get-Command python.exe).Source }
@@ -64,11 +68,89 @@ $maps = foreach ($pair in @(@($stage,'Input'),@($out,'Result'))) {
 <LogonCommand><Command>cmd.exe /c C:\Input\start.cmd</Command></LogonCommand>
 </Configuration>
 "@ | Set-Content "$root\parity.wsb" -Encoding utf8
+if (-not ('Win32SandboxWindow' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class Win32SandboxWindow {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    public struct MONITORINFO {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr SetProcessDpiAwarenessContext(IntPtr value);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForSystem();
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hwnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+    public static bool EnsureWide(IntPtr hwnd) {
+        if (hwnd == IntPtr.Zero) return false;
+        try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch {}
+        uint dpi = GetDpiForWindow(hwnd);
+        if (dpi == 0) dpi = GetDpiForSystem();
+        if (dpi == 0) dpi = 96;
+
+        IntPtr mon = MonitorFromWindow(hwnd, 2);
+        MONITORINFO mi = new MONITORINFO();
+        mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        int workLeft = 0, workTop = 0, workW = 2048, workH = 1280;
+        if (mon != IntPtr.Zero && GetMonitorInfo(mon, ref mi)) {
+            workLeft = mi.rcWork.Left;
+            workTop = mi.rcWork.Top;
+            workW = mi.rcWork.Right - mi.rcWork.Left;
+            workH = mi.rcWork.Bottom - mi.rcWork.Top;
+        }
+        int targetW = Math.Min(workW, Math.Max(2040, (int)Math.Round(1180.0 * dpi / 96.0)));
+        int targetH = Math.Min(workH, Math.Max(1240, (int)Math.Round(720.0 * dpi / 96.0)));
+        RECT wr;
+        if (GetWindowRect(hwnd, out wr) && (wr.Right - wr.Left) >= targetW - 40 && (wr.Bottom - wr.Top) >= targetH - 40) {
+            return true;
+        }
+        int x = workLeft + Math.Max(0, (workW - targetW) / 2);
+        int y = workTop + Math.Max(0, (workH - targetH) / 2);
+        SetWindowPos(hwnd, IntPtr.Zero, x, y, targetW, targetH, 0x0014);
+        return GetWindowRect(hwnd, out wr) && (wr.Right - wr.Left) >= targetW - 40;
+    }
+}
+'@ | Out-Null
+}
 Start-Process "$env:windir\System32\WindowsSandbox.exe" -ArgumentList ('"' + "$root\parity.wsb" + '"') -WindowStyle Hidden
 $end = (Get-Date).AddMinutes(6)
 $client = $null
+$resizeAttempts = 0
+$resized = $false
 while (!(Test-Path "$out\exit.txt") -and (Get-Date) -lt $end) {
-    if (!$client -and (Test-Path "$out\setup.log")) { $client = Get-Process WindowsSandboxClient -ErrorAction SilentlyContinue }
+    if (!$client) { $client = Get-Process WindowsSandboxClient -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if ($client -and !$resized -and $resizeAttempts -lt 5) {
+        $client.Refresh()
+        if ($client.MainWindowHandle -ne [IntPtr]::Zero) {
+            $resized = [Win32SandboxWindow]::EnsureWide($client.MainWindowHandle)
+            $resizeAttempts++
+        }
+    }
     Start-Sleep 2
 }
 if (!(Test-Path "$out\exit.txt")) { throw "Sandbox timeout, see $out" }
@@ -79,8 +161,19 @@ if ($client -and !$client.WaitForExit(5000)) {
 # Drop only this batch's private staging tree, never the writable evidence directory.
 if ((Resolve-Path -LiteralPath $stage).Path -eq "$root\input" -and
     $root.StartsWith("$repo\.tmp\desktop-parity\") -and !(Get-Item -LiteralPath $stage).LinkType) {
-    Remove-Item -LiteralPath $stage -Recurse -Force
+    for ($attempt = 0; $attempt -lt 5; $attempt++) {
+        try {
+            Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop
+            break
+        } catch {
+            if ($attempt -eq 4) { Write-Warning $_ } else { Start-Sleep 1 }
+        }
+    }
 }
 Get-Content "$out\guest.log" -ErrorAction SilentlyContinue
 & "$python\python.exe" -B -X utf8 "$PSScriptRoot\desktop-parity-report.py" $out
-if ($LASTEXITCODE -or [int](Get-Content "$out\exit.txt")) { throw "Parity incomplete or failed, see $out\index.html" }
+$reportExit = $LASTEXITCODE
+if (Get-ChildItem "$out\*-bounds.json" -ErrorAction SilentlyContinue) {
+    & node "$PSScriptRoot\bbox-parity.mjs" batch $out
+}
+if ($reportExit -or [int](Get-Content "$out\exit.txt")) { throw "Parity incomplete or failed, see $out\index.html" }

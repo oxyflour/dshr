@@ -71,8 +71,14 @@ export function registerScheduleCatalog(host, locale, { transcript = false, sess
   });
   ctx.remote.$on = ctx.on;
 
+  const renderNode = (tag, props, key) => {
+    if (props?.className?.split(/\s+/).includes('olCj9W_searchField')) {
+      return menu.render(tag, { ...props, style: { ...props.style, borderWidth: 0, borderColor: undefined, padding: [0] } }, key);
+    }
+    return menu.render(tag, props, key);
+  };
   ctx.plugin(host.load({ schedule: 'a9efa840a95dfcdd3bbd7539ae79585d0113f956e25f688a5a0eb89077604d5d' }, {
-    services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: menu.render, jsxs: menu.render } },
+    services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderNode, jsxs: renderNode } },
   }).get('schedule'));
   const catalog = slots.get(header, 'schedule-catalog');
   const clock = slots.get(rowLeading, 'schedule-mark');
@@ -91,7 +97,7 @@ export function registerScheduleCatalog(host, locale, { transcript = false, sess
       navigation: { params: task, revision: 1 }, actions: { close: () => notify('closePanel', { id: task.id, generation }) } };
     const store = React.useMemo(() => entry.descriptor.store.create(), []);
     const { hooks, ...actions } = React.useMemo(() => entry.descriptor.inject(), []);
-    return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { fullWidth: true, flexGrow: true, minHeight: 0 },
+    return jsx('div', { 'data-dshr-seat': 'workspace.main', style: { flexDirection: 'column', fullWidth: true, flexGrow: true, minHeight: 0 },
       children: jsx(entry.component, { ...actions, ...bindClientHooks({ ...hooks, sessions, workspaces }),
         sessionId: task?.sessionId, useTabInfo: () => ({ tab }),
         t: locale.bind(entry.descriptor.locale), useStore: store.useStore, actions: store.actions }) });

@@ -88,6 +88,7 @@ pub(super) fn bind_keys(app: &mut App) {
 }
 
 impl Conversation {
+    #[allow(dead_code)]
     pub(super) fn workspace_open_control(&self, cx: &mut Context<Self>) -> Option<Div> {
         let scope = self.workspace_open_scope()?;
         let available = self

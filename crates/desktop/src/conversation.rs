@@ -109,6 +109,9 @@ impl ComposerPrimary {
 
 #[path = "agent_presets.rs"]
 mod agent_presets;
+#[cfg(any(test, feature = "render-probe"))]
+#[path = "bbox_probe.rs"]
+mod bbox_probe;
 #[path = "background_turns.rs"]
 mod background_turns;
 #[path = "code_highlights.rs"]
@@ -224,6 +227,8 @@ mod session_transcript;
 #[cfg(test)]
 #[path = "session_web.rs"]
 mod session_web;
+#[path = "titlebar.rs"]
+mod titlebar;
 #[path = "turn_navigation.rs"]
 pub(super) mod turn_navigation;
 #[cfg(test)]
@@ -724,6 +729,8 @@ pub struct Conversation {
     turn_navigation: turn_navigation::TurnNavigation,
     #[cfg(feature = "render-probe")]
     render_probe: Option<render_probe::RenderProbe>,
+    #[cfg(feature = "render-probe")]
+    pending_bbox_capture: Option<(String, PathBuf)>,
     cancellation: Option<Cancellation>,
     active_input: Option<InteractiveInput>,
     turn_started: bool,
@@ -737,6 +744,7 @@ pub struct Conversation {
     hosted_pointer: Option<react_host::PointerOwner>,
     react_trajectory: react_trajectory::ReactTrajectory,
     react_workspace: react_workspace::ReactWorkspace,
+    titlebar: titlebar::TitlebarState,
     scheduler: Option<crate::schedule_worker::Scheduler>,
     profile_services: profile_services::Services,
     schedule_revision: u64,
@@ -899,6 +907,8 @@ impl Conversation {
             turn_navigation: Default::default(),
             #[cfg(feature = "render-probe")]
             render_probe: render_probe::RenderProbe::load(),
+            #[cfg(feature = "render-probe")]
+            pending_bbox_capture: None,
             cancellation: None,
             active_input: None,
             turn_started: false,
@@ -912,6 +922,7 @@ impl Conversation {
             react_composer: react_composer::ReactComposer::new(cx),
             react_tool_cards: react_tool_cards::ReactToolCards::default(),
             react_workspace: react_workspace::ReactWorkspace::new(cx),
+            titlebar: titlebar::TitlebarState::default(),
             embedded_sidebar,
             child_panel: None,
             workspace_panel: None,
@@ -973,6 +984,38 @@ impl Conversation {
             }
         })
         .detach();
+        #[cfg(feature = "render-probe")]
+        if let Some(cfg) = conversation
+            .render_probe
+            .as_ref()
+            .and_then(render_probe::RenderProbe::bbox_config)
+        {
+            cx.spawn(async move |view, cx| {
+                loop {
+                    cx.background_executor().timer(Duration::from_millis(40)).await;
+                    if !cfg.trigger_path.exists() {
+                        continue;
+                    }
+                    let case_id = std::fs::read_to_string(&cfg.trigger_path)
+                        .map(|text| text.trim().to_owned())
+                        .unwrap_or_default();
+                    let _ = std::fs::remove_file(&cfg.trigger_path);
+                    if case_id.is_empty() {
+                        continue;
+                    }
+                    if view
+                        .update(cx, |this, cx| {
+                            this.pending_bbox_capture = Some((case_id, cfg.output_dir.clone()));
+                            cx.notify();
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            })
+            .detach();
+        }
         conversation
     }
 
@@ -2510,6 +2553,7 @@ impl Conversation {
         let navigation = self.react_sidebar_navigation(cx);
         let hosted = self.react_workspace_sidebar(cx);
         let use_react = hosted.is_some();
+        let react_chrome = use_react || navigation.is_some();
         let search = (!use_react)
             .then(|| self.session_search_sidebar(window, cx))
             .flatten();
@@ -2554,13 +2598,11 @@ impl Conversation {
             .relative()
             .w(px(self.left_sidebar_width()))
             .flex_shrink_0()
-            .p(px(SIDEBAR_PADDING))
+            .when(react_chrome, |sidebar| sidebar.py(px(6.)).px(px(8.)))
+            .when(!react_chrome, |sidebar| sidebar.p(px(SIDEBAR_PADDING)).gap_2())
             .bg(colors.muted)
-            .border_r_1()
-            .border_color(colors.border)
             .flex()
             .flex_col()
-            .gap_2()
             .track_focus(&self.react_workspace.left_sidebar_scope)
             .when(navigation.is_none(), |sidebar| {
                 sidebar.child(div().px_2().pb_2().text_sm().font_weight(FontWeight::SEMIBOLD).child("DSHR"))
@@ -2635,7 +2677,14 @@ impl Conversation {
                     .flex_col()
                     .children(self.react_cordis_panel(cx))
                     .children(self.react_sidebar_settings(cx).map(|settings| {
-                        div().mx(settings_offset).mb(settings_offset).mt(px(4.)).child(settings)
+                        div()
+                            .flex()
+                            .flex_col()
+                            .when(!react_chrome, |footer| {
+                                footer.mx(settings_offset).mb(settings_offset)
+                            })
+                            .mt(px(4.))
+                            .child(settings)
                     })),
             )
             .child(self.left_sidebar_grip(cx))
@@ -2671,12 +2720,24 @@ fn folder_label(path: &Path) -> String {
 
 impl Render for Conversation {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        #[cfg(feature = "render-probe")]
+        if let Some((case_id, output_dir)) = self.pending_bbox_capture.take() {
+            bbox_probe::begin_capture();
+            window.on_next_frame(move |window, _app| {
+                let snapshot = bbox_probe::finish_capture(&case_id, window.viewport_size(), window.scale_factor());
+                if let Err(error) = bbox_probe::write_snapshot_atomic(&output_dir, &snapshot) {
+                    eprintln!("desktop bbox probe: {error}");
+                }
+            });
+            window.request_animation_frame();
+        }
         self.sync_react_composer(window, cx);
         self.sync_react_workspace(window, cx);
         self.sync_tool_cards(cx);
         self.sync_tool_card_inputs(window, cx);
         let occluded = self.title_editor.is_some() || self.archive_confirm.is_some()
-            || self.floating_file_visible() || self.hosted_feedback_visible() || self.input_control_dialog_visible();
+            || self.floating_file_visible() || self.hosted_feedback_visible() || self.input_control_dialog_visible()
+            || self.titlebar.is_occluding();
         self.embedded_sidebar
             .update(cx, |view, _| view.set_occluded(occluded));
         let colors = cx.theme().colors.clone();
@@ -2711,47 +2772,60 @@ impl Render for Conversation {
         );
         let interrupt = (running && primary == ComposerPrimary::Sending)
             .then(|| Self::stop_composer_button("interrupt-submission", stopping, cx));
-        let primary_button = if primary == ComposerPrimary::Stop {
-            Self::stop_composer_button(primary.button_id(), stopping, cx)
-        } else {
-            let button = Button::new(primary.button_id());
-            let button = if primary == ComposerPrimary::Continue {
-                button.label("继续生成").px_3()
+        let primary_button = {
+            let button = if primary == ComposerPrimary::Stop {
+                Self::stop_composer_button(primary.button_id(), stopping, cx).into_any_element()
             } else {
-                button.icon_only(IconName::ArrowUp).w(px(34.)).p_0()
+                let button = Button::new(primary.button_id());
+                let button = if primary == ComposerPrimary::Continue {
+                    button.label("继续生成").px_3()
+                } else {
+                    button.icon_only(IconName::ArrowUp).w(px(34.)).p_0()
+                };
+                button
+                    .tooltip(primary.tooltip())
+                    .h(px(34.))
+                    .rounded_full()
+                    .disabled(!can_send && primary != ComposerPrimary::Continue)
+                    // DSH-ADAPT[composer-submit] 原生提交按钮模拟禁用透明度，继续操作不依赖输入内容。
+                    .when(!can_send && primary != ComposerPrimary::Continue, |button| button.opacity(0.4))
+                    .loading(primary == ComposerPrimary::Sending)
+                    .when(primary == ComposerPrimary::Sending, |button| {
+                        button.opacity(1.)
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if primary == ComposerPrimary::Continue {
+                            this.continue_failed_turn(cx);
+                        } else {
+                            this.send(false, cx);
+                        }
+                    }))
+                    .into_any_element()
             };
-            button
-                .tooltip(primary.tooltip())
-                .h(px(34.))
-                .rounded_full()
-                .disabled(!can_send && primary != ComposerPrimary::Continue)
-                // DSH-ADAPT[composer-submit] 原生提交按钮模拟禁用透明度，继续操作不依赖输入内容。
-                .when(!can_send && primary != ComposerPrimary::Continue, |button| button.opacity(0.4))
-                .loading(primary == ComposerPrimary::Sending)
-                .when(primary == ComposerPrimary::Sending, |button| {
-                    button.opacity(1.)
-                })
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if primary == ComposerPrimary::Continue {
-                        this.continue_failed_turn(cx);
-                    } else {
-                        this.send(false, cx);
-                    }
-                }))
+            #[cfg(any(test, feature = "render-probe"))]
+            {
+                bbox_probe::wrap(button, "control:composer.send", "button", primary.tooltip(), true, "base")
+            }
+            #[cfg(not(any(test, feature = "render-probe")))]
+            {
+                button
+            }
         };
         let entity = cx.entity();
         let image_home = self.data_home.as_ref().ok().cloned();
         let message_font_size = f32::from(self.ui_preferences.conversation_font_size);
         let mask_credentials = self.ui_preferences.mask_credentials;
         let viewport = self.transcript.viewport_bounds().size.width;
-        let sidebar_caption = self.react_sidebar_caption(cx);
-        let sidebar_collapsed = sidebar_caption.is_some();
+        let sidebar_collapsed = self.left_sidebar_collapsed();
         let initial_viewport = window.viewport_size().width - px(if sidebar_collapsed { 0. } else { self.left_sidebar_width() });
         let viewport = if viewport > px(0.) {
             viewport
         } else {
             initial_viewport
         };
+        let chat_content_width = (f32::from(viewport) * 0.64).clamp(680., 880.);
+        let transcript_max_width = chat_content_width + TRANSCRIPT_ROW_PADDING * 2.;
+        let composer_outer_max_width = chat_content_width + 64.;
         let bubble_content_width = ((viewport - px(TRANSCRIPT_ROW_PADDING * 2.))
             * USER_BUBBLE_WIDTH
             - px(USER_BUBBLE_PADDING * 2.))
@@ -2815,10 +2889,18 @@ impl Render for Conversation {
                 message, index, bubble_content_width, &entity, cx,
             )).flatten();
             let has_hosted_user = hosted_user.is_some();
+            let turn_process = (!has_hosted_user
+                && !message.text.is_empty()
+                && message.role == MessageRole::Assistant
+                && message.reply_actions.is_some())
+                .then(|| messages.render_reply_turn_process(index, &entity, cx))
+                .flatten();
+            let has_turn_process = turn_process.is_some();
             let row = div()
                 .w_full()
                 .px(px(TRANSCRIPT_ROW_PADDING))
-                .py_3()
+                .when(has_turn_process, |row| row.pt_1().pb_3())
+                .when(!has_turn_process, |row| row.py_3())
                 .flex()
                 .when(user, |row| row.justify_end())
                 .child(
@@ -2869,7 +2951,9 @@ impl Render for Conversation {
                         .when(!has_hosted_user && !message.text.is_empty(), |stack| {
                             if message.role == MessageRole::Assistant {
                                 let running = messages.is_streaming(index);
-                                return stack.child(
+                                return stack
+                                    .children(turn_process.map(|tp| div().mb_2().child(tp)))
+                                    .child(
                                     react_tool_cards::render_message_text(
                                         react_tool_cards::CardSource::Assistant {
                                             id: message.hosted_text_id,
@@ -2942,7 +3026,7 @@ impl Render for Conversation {
         .min_h_0()
         .flex_1()
         .w_full()
-        .max_w(px(780.))
+        .max_w(px(transcript_max_width))
         .mx_auto()
         .pt_4();
         let rail = self.turn_rail(window, cx);
@@ -2963,7 +3047,7 @@ impl Render for Conversation {
                     .when(stopping, |column| column.child(
                         div()
                             .w_full()
-                            .max_w(px(780.))
+                            .max_w(px(transcript_max_width))
                             .mx_auto()
                             .px(px(TRANSCRIPT_ROW_PADDING))
                             .py_2()
@@ -3066,7 +3150,23 @@ impl Render for Conversation {
                         cx,
                     );
                 }))
-                .child(self.composer_field(composing_enabled, cx));
+                .child({
+                    #[cfg(any(test, feature = "render-probe"))]
+                    {
+                        bbox_probe::wrap(
+                            self.composer_field(composing_enabled, blank, cx),
+                            "control:composer.editor",
+                            "textbox",
+                            "Editor",
+                            true,
+                            "base",
+                        )
+                    }
+                    #[cfg(not(any(test, feature = "render-probe")))]
+                    {
+                        self.composer_field(composing_enabled, blank, cx)
+                    }
+                });
         let shell = match self.react_input_bar(composer_input.into_any_element(), cx) {
             Ok(shell) => shell,
             Err(composer_input) => div()
@@ -3139,20 +3239,22 @@ impl Render for Conversation {
         };
         let composer = div()
             .w_full()
-            .max_w(px(780.))
+            .max_w(px(composer_outer_max_width))
             .mx_auto()
-            .px_5()
+            .px(px(16.))
             .flex_none()
             .flex()
             .flex_col()
-            .gap_2()
+            .gap(px(6.))
             .when(!self.agent_preset_locked, |composer| {
                 composer.child(
                     div()
                         .flex()
                         .flex_wrap()
                         .items_center()
-                        .gap_2()
+                        .gap(px(4.))
+                        .mt(px(4.))
+                        .pl(px(4.))
                         .children(self.react_composer_workspace_picker(cx))
                         .children(
                             self.input_control_seat(react_input::InputControlSeat::AgentPreset, cx),
@@ -3191,7 +3293,16 @@ impl Render for Conversation {
                     .children(
                         input_overlay.and_then(|overlay| self.place_composer_overlay(overlay, cx)),
                     )
-                    .child(shell),
+                    .child({
+                        #[cfg(any(test, feature = "render-probe"))]
+                        {
+                            bbox_probe::wrap(shell, "region:composer", "region", "", false, "base")
+                        }
+                        #[cfg(not(any(test, feature = "render-probe")))]
+                        {
+                            shell
+                        }
+                    }),
             );
 
         let trajectory = self.trajectory_panel(window, cx);
@@ -3215,230 +3326,390 @@ impl Render for Conversation {
                         cx.notify();
                     }))
             });
-        AppRoot::new()
-            .children(image_preview)
+        let titlebar = self.windows_titlebar(window, cx);
+        let fullscreen = window.is_fullscreen();
+        let (bg_muted, fg, bg_base, border_color, muted_fg, font_family) = {
+            let theme = cx.theme();
+            let colors = &theme.colors;
+            (
+                colors.muted,
+                colors.foreground,
+                colors.background,
+                colors.border,
+                colors.muted_foreground,
+                theme.font_family.clone(),
+            )
+        };
+        let window_root = div()
+            .size_full()
+            .relative()
+            .flex()
+            .flex_col()
+            .bg(bg_muted)
+            .text_color(fg)
+            .font_family(font_family)
+            .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
+                if event.button == gpui::MouseButton::Left { this.hosted_pointer = None; }
+                react_host::set_hosted_keyboard_focus(false, window, cx);
+            }))
+            .children({
+                #[cfg(any(test, feature = "render-probe"))]
+                {
+                    titlebar.map(|bar| bbox_probe::wrap(bar, "region:titlebar", "region", "", false, "base"))
+                }
+                #[cfg(not(any(test, feature = "render-probe")))]
+                {
+                    titlebar
+                }
+            })
+            .children(self.titlebar_overlay(cx))
             .child(
                 div()
-                    .key_context(if self.shortcuts_managed() { "DshrConversation HostedShortcuts" } else { "DshrConversation" })
-                    .on_action(
-                        cx.listener(|this, _: &RenameSession, _, cx| this.begin_title_edit(cx)),
-                    )
-                    .on_action(
-                        cx.listener(|this, _: &SearchSessions, _, cx| this.open_session_search(cx)),
-                    )
-                    .on_action(
-                        cx.listener(|this, _: &ForkSession, _, cx| this.fork_current_session(cx)),
-                    )
-                    .on_action(cx.listener(|this, _: &ArchiveSession, _, cx| {
-                        this.request_archive(false, cx)
-                    }))
-                    .on_action(cx.listener(
-                        |this, _: &workspace_open::OpenWorkspaceInApp, _, cx| {
-                            this.open_workspace_in_app(cx);
-                        },
-                    ))
-                    .size_full()
-                    .relative()
-                    .on_drag_move::<ExternalPaths>(
-                        cx.listener(|this, _, _, cx| this.hosted_file_drag(cx)),
-                    )
-                    .on_drag_move::<react_host::HostedRowDrag>(cx.listener(|this, event: &gpui::DragMoveEvent<react_host::HostedRowDrag>, _, _| {
-                        if let Some(drag) = event.dragged_item().downcast_ref::<react_host::HostedRowDrag>() {
-                            this.move_sidebar_drag(drag, event.event.position);
-                        }
-                    }))
-                    .on_drop(cx.listener(|this, drag: &react_host::HostedRowDrag, window, _| {
-                        this.drop_sidebar_drag(drag, window.mouse_position());
-                    }))
-                    .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
-                        this.hosted_file_drop(files.paths(), cx);
-                    }))
-                    .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
-                        if event.button == gpui::MouseButton::Left { this.hosted_pointer = None; }
-                        react_host::set_hosted_keyboard_focus(false, window, cx);
-                    }))
-                    .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
-                        if event.keystroke.key == "escape" && this.cancel_sidebar_drag(window, cx) { return; }
-                        if !this.shortcut_key_down(event, window, cx)
-                            && !this.input_control_dialog_key(event, window, cx)
-                            && !this.react_workspace_dialog_key(event, window, cx)
-                            && !this.react_composer_keyboard(event, cx)
-                            && !this.react_tool_keyboard(event, window, cx)
-                        {
-                            this.input_control_keyboard(event, window, cx);
-                            if !window.default_prevented() {
-                                this.trajectory_panel_key(event, window, cx);
-                            }
-                        }
-                    }))
-                    .capture_key_up(cx.listener(Self::shortcut_key_up))
-                    .flex()
-                    .flex_col()
-                    .bg(colors.background)
-                    .text_color(colors.foreground)
-                    .child(self.track_hosted_image_drag(cx))
-                    .children(sidebar_caption)
-                    .children(self.react_workspace_portals(window.viewport_size(), cx))
-                    .children(self.react_composer_portals(cx))
-                    .children(self.react_tool_portals(window.viewport_size(), cx))
-                    .children(self.input_control_dismiss(cx))
-                    .children(self.input_control_dialog(cx))
+                    .flex_1()
+                    .min_h_0()
+                    .min_w_0()
                     .child(
-                        div().flex().flex_1().min_h_0().min_w_0()
-                    .when(!sidebar_collapsed, |layout| layout.child(self.sidebar(window, cx)))
+                        AppRoot::new()
+                            .children(image_preview)
+                            .children(self.about_dialog(cx))
+                            .child(
+                                div()
+                                    .key_context(if self.shortcuts_managed() { "DshrConversation HostedShortcuts" } else { "DshrConversation" })
+                                    .on_action(
+                                        cx.listener(|this, _: &RenameSession, _, cx| this.begin_title_edit(cx)),
+                                    )
+                                    .on_action(
+                                        cx.listener(|this, _: &SearchSessions, _, cx| this.open_session_search(cx)),
+                                    )
+                                    .on_action(
+                                        cx.listener(|this, _: &ForkSession, _, cx| this.fork_current_session(cx)),
+                                    )
+                                    .on_action(cx.listener(|this, _: &ArchiveSession, _, cx| {
+                                        this.request_archive(false, cx)
+                                    }))
+                                    .on_action(cx.listener(
+                                        |this, _: &workspace_open::OpenWorkspaceInApp, _, cx| {
+                                            this.open_workspace_in_app(cx);
+                                        },
+                                    ))
+                                    .size_full()
+                                    .relative()
+                                    .on_drag_move::<ExternalPaths>(
+                                        cx.listener(|this, _, _, cx| this.hosted_file_drag(cx)),
+                                    )
+                                    .on_drag_move::<react_host::HostedRowDrag>(cx.listener(|this, event: &gpui::DragMoveEvent<react_host::HostedRowDrag>, _, _| {
+                                        if let Some(drag) = event.dragged_item().downcast_ref::<react_host::HostedRowDrag>() {
+                                            this.move_sidebar_drag(drag, event.event.position);
+                                        }
+                                    }))
+                                    .on_drop(cx.listener(|this, drag: &react_host::HostedRowDrag, window, _| {
+                                        this.drop_sidebar_drag(drag, window.mouse_position());
+                                    }))
+                                    .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
+                                        this.hosted_file_drop(files.paths(), cx);
+                                    }))
+                                    .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                                        if event.keystroke.key == "escape" && this.cancel_sidebar_drag(window, cx) { return; }
+                                        if !this.titlebar_key_down(event, cx)
+                                            && !this.shortcut_key_down(event, window, cx)
+                                            && !this.input_control_dialog_key(event, window, cx)
+                                            && !this.react_workspace_dialog_key(event, window, cx)
+                                            && !this.react_composer_keyboard(event, cx)
+                                            && !this.react_tool_keyboard(event, window, cx)
+                                        {
+                                            this.input_control_keyboard(event, window, cx);
+                                            if !window.default_prevented() {
+                                                this.trajectory_panel_key(event, window, cx);
+                                            }
+                                        }
+                                    }))
+                                    .capture_key_up(cx.listener(Self::shortcut_key_up))
+                                    .flex()
+                                    .flex_col()
+                                    .bg(bg_muted)
+                                    .text_color(fg)
+                                    .child(self.track_hosted_image_drag(cx))
+                                    .children(self.react_workspace_portals(window.viewport_size(), cx))
+                                    .children(self.react_composer_portals(cx))
+                                    .children(self.react_tool_portals(window.viewport_size(), cx))
+                                    .children(self.input_control_dismiss(cx))
+                                    .children(self.input_control_dialog(cx))
+                                    .child(
+                                        div().flex().flex_1().min_h_0().min_w_0()
+                    .when(!sidebar_collapsed, |layout| layout.child({
+                        #[cfg(any(test, feature = "render-probe"))]
+                        {
+                            bbox_probe::wrap(self.sidebar(window, cx), "region:sidebar", "region", "Sidebar", false, "base")
+                        }
+                        #[cfg(not(any(test, feature = "render-probe")))]
+                        {
+                            self.sidebar(window, cx)
+                        }
+                    }))
                     .when(
                         self.embedded_plugin_page == Some(PluginsPage::Settings)
                             || self.current_schedule_task().is_some()
                             || (!self.child_panel.as_ref().map(|panel| panel.full).or_else(|| self.document_fullscreen()).unwrap_or(self.embedded_sidebar_fullscreen)
                                 && self.embedded_plugin_page.is_none()),
                         |frame| {
-                            frame.child(
+                            let header = if blank {
                                 div()
-                                    .min_w_0()
-                                    .flex_1()
+                                    .pt(px(10.))
+                                    .pr(px(12.))
+                                    .pl(px(20.))
                                     .flex()
                                     .flex_col()
-                                    .when(!blank, |column| {
-                                        column.child(
-                                            div()
-                                                .pl_5()
-                                                .pr_3()
-                                                .py_3()
-                                                .gap_3()
-                                                .border_b_1()
-                                                .border_color(colors.border)
-                                                .flex()
-                                                .items_start()
-                                                .justify_between()
-                                                .child(
-                                                    div()
-                                                        .min_w_0()
-                                                        .flex()
-                                                        .flex_col()
-                                                        .gap_1()
-                                                        .child(self.session_title_row(title, cx))
-                                                        .children(
-                                                            self.workspace.as_ref().ok().map(
-                                                                |path| {
-                                                                    div()
-                                                                .flex()
-                                                                .items_center()
-                                                                .gap_2()
-                                                                .child(
-                                                                    div()
-                                                                        .text_xs()
-                                                                        .text_color(
-                                                                            colors.muted_foreground,
-                                                                        )
-                                                                        .truncate()
-                                                                        .child(folder_label(path)),
-                                                                )
-                                                                .children(self.trajectory_button(
-                                                                    archived, cx,
-                                                                ))
-                                                                },
-                                                            ),
-                                                        ),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .flex()
-                                                        .items_center()
-                                                        .gap_1()
-                                                        .children(
-                                                            self.react_workspace_open_control(cx)
-                                                                .or_else(|| self.workspace_open_control(cx).map(|control| control.into_any_element())),
-                                                        )
-                                                        .children(self.react_subagent_catalog(cx))
-                                                        .children(self.react_job_list(cx))
-                                                        .children(self.react_schedule_catalog(cx))
-                                                        .children(self.react_session_header_menu(cx))
-                                                        .children(
-                                                            self.react_sidebar_corner(cx),
-                                                        ),
-                                                ),
-                                        )
-                                    })
-                                    .when(!archived, |column| {
-                                        if blank {
-                                            column.child(
+                                    .child(
+                                        div()
+                                            .min_h(px(30.))
+                                            .flex()
+                                            .items_center()
+                                            .justify_end()
+                                            .children(self.react_sidebar_corner(cx)),
+                                    )
+                            } else {
+                                let tabs = self.session_header_tabs(archived, cx);
+                                let show_tabs = tabs.is_some();
+                                div()
+                                    .pt(px(10.))
+                                    .pr(px(12.))
+                                    .pl(px(20.))
+                                    .border_b_1()
+                                    .border_color(border_color)
+                                    .when(show_tabs, |header| header.min_h(px(76.)))
+                                    .when(!show_tabs, |header| header.pb(px(10.)))
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .min_h(px(30.))
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .gap_3()
+                                            .child(
                                                 div()
-                                                    .id("new-conversation")
+                                                    .min_w_0()
                                                     .flex_1()
-                                                    .min_h_0()
-                                                    .relative()
-                                                    .overflow_y_scroll()
-                                                    .flex()
-                                                    .flex_col()
-                                                    .children(self.react_conversation_background(cx))
-                                                    .child(
-                                                        div()
-                                                            .my_auto()
-                                                            .py_5()
-                                                            .flex()
-                                                            .flex_col()
-                                                            .gap_3()
-                                                            .occlude()
-                                                            .children(self.react_conversation_welcome(cx))
-                                                            .child(composer),
-                                                    ),
+                                                    .child(self.session_title_row(title, cx)),
                                             )
-                                        } else {
-                                            column.child(trajectory.unwrap_or_else(|| transcript.into_any_element())).child(composer)
-                                        }
-                                    })
-                                    .when(archived, |column| {
-                                        column.child(
-                                            div()
-                                                .flex_1()
-                                                .flex()
-                                                .items_center()
-                                                .justify_center()
-                                                .text_sm()
-                                                .text_color(colors.muted_foreground)
-                                                .child("会话已归档"),
-                                        )
-                                    }),
-                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap_1()
+                                                    .children(self.react_subagent_catalog(cx))
+                                                    .children(self.react_job_list(cx))
+                                                    .children(self.react_schedule_catalog(cx))
+                                                    .children(self.react_session_header_menu(cx))
+                                                    .children(self.react_sidebar_corner(cx)),
+                                            ),
+                                    )
+                                    .children(tabs)
+                            };
+                            let header_el: gpui::AnyElement = {
+                                #[cfg(any(test, feature = "render-probe"))]
+                                {
+                                    bbox_probe::wrap(
+                                        header,
+                                        "region:session.header",
+                                        "region",
+                                        "",
+                                        false,
+                                        "base",
+                                    )
+                                }
+                                #[cfg(not(any(test, feature = "render-probe")))]
+                                {
+                                    header.into_any_element()
+                                }
+                            };
+                            let main_body: gpui::AnyElement = if archived {
+                                div()
+                                    .flex_1()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_sm()
+                                    .text_color(muted_fg)
+                                    .child("会话已归档")
+                                    .into_any_element()
+                            } else if blank {
+                                div()
+                                    .id("new-conversation")
+                                    .flex_1()
+                                    .min_h_0()
+                                    .relative()
+                                    .overflow_y_scroll()
+                                    .flex()
+                                    .flex_col()
+                                    .children(self.react_conversation_background(cx))
+                                    .child(
+                                        div()
+                                            .my_auto()
+                                            .pb(px(32.))
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(8.))
+                                            .occlude()
+                                            .children(self.react_conversation_welcome(cx))
+                                            .child(composer),
+                                    )
+                                    .into_any_element()
+                            } else {
+                                #[cfg(any(test, feature = "render-probe"))]
+                                let transcript_el = bbox_probe::wrap(
+                                    transcript,
+                                    "region:transcript",
+                                    "region",
+                                    "",
+                                    false,
+                                    "base",
+                                );
+                                #[cfg(not(any(test, feature = "render-probe")))]
+                                let transcript_el = transcript.into_any_element();
+                                div()
+                                    .flex_1()
+                                    .min_h_0()
+                                    .min_w_0()
+                                    .flex()
+                                    .flex_col()
+                                    .child(trajectory.unwrap_or(transcript_el))
+                                    .child(composer)
+                                    .into_any_element()
+                            };
+                            let main_el: gpui::AnyElement = {
+                                #[cfg(any(test, feature = "render-probe"))]
+                                {
+                                    bbox_probe::wrap(main_body, "region:main", "region", "", false, "base")
+                                }
+                                #[cfg(not(any(test, feature = "render-probe")))]
+                                {
+                                    main_body
+                                }
+                            };
+                            let main_column = div()
+                                .min_w_0()
+                                .flex_1()
+                                .relative()
+                                .bg(bg_base)
+                                .when(!fullscreen, |col| col.rounded_tl(px(16.)))
+                                .overflow_hidden()
+                                .flex()
+                                .flex_col()
+                                .child(header_el)
+                                .child(main_el);
+                            frame.child(main_column)
                         },
                     )
                     .children(self.render_embedded_sidebar(cx)),
                     )
                     .children(self.settings_overlay(cx)),
-            )
+            ),
+            ),
+            );
+        #[cfg(any(test, feature = "render-probe"))]
+        {
+            bbox_probe::wrap(window_root, "region:window", "window", "", false, "base")
+        }
+        #[cfg(not(any(test, feature = "render-probe")))]
+        {
+            window_root.into_any_element()
+        }
     }
 }
 
 impl Conversation {
-    fn trajectory_button(&self, archived: bool, cx: &Context<Self>) -> Option<Button> {
+    fn session_header_tabs(&self, archived: bool, cx: &Context<Self>) -> Option<Div> {
         let scope = self.selected_scope()?;
         let open = self.trajectory_is_open(&scope);
-        if !open && (archived
-            || !self.turn_started
-                && !self
-                    .sessions
-                    .iter()
-                    .any(|entry| entry.workspace == scope.0 && entry.id == scope.1))
+        if !open
+            && (archived
+                || !self.turn_started
+                    && !self
+                        .sessions
+                        .iter()
+                        .any(|entry| entry.workspace == scope.0 && entry.id == scope.1))
         {
             return None;
         }
         let view = cx.entity();
-        // DSH-ADAPT[trajectory] 原版以标签切换视图，原生“轨迹/返回对话”单按钮取非活动标签色。
-        let button = Button::new("session-trajectory")
-            .label(if open { "返回对话" } else { "轨迹" })
-            .tooltip(if open { "返回当前会话的对话" } else { "查看当前会话的轨迹" })
-            .small()
-            .ghost()
+        let colors = &cx.theme().colors;
+        let active_blue: gpui::Hsla = gpui::rgb(0x4176e6).into();
+        let trajectory_disabled = !open && !self.can_open_session_plugins();
+        let chat_scope = scope.clone();
+        let chat_tab = div()
+            .id("session-tab-chat")
+            .relative()
+            .pb(px(9.))
             .text_size(px(13.))
-            .text_color(cx.theme().colors.muted_foreground)
-            .disabled(!open && !self.can_open_session_plugins())
-            .on_click(move |_, window, cx| {
-                view.update(cx, |this, cx| this.toggle_trajectory(scope.clone(), window, cx));
+            .line_height(px(16.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if !open { active_blue } else { colors.muted_foreground })
+            .cursor_pointer()
+            .when(open, |tab| {
+                let view = view.clone();
+                tab.on_click(move |_, window, cx| {
+                    view.update(cx, |this, cx| this.toggle_trajectory(chat_scope.clone(), window, cx));
+                })
+            })
+            .child("对话")
+            .when(!open, |tab| {
+                tab.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom(px(-1.))
+                        .h(px(2.))
+                        .rounded(px(2.))
+                        .bg(active_blue),
+                )
+            });
+
+        let trajectory_tab = div()
+            .id("session-trajectory")
+            .relative()
+            .pb(px(9.))
+            .text_size(px(13.))
+            .line_height(px(16.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(if open { active_blue } else { colors.muted_foreground })
+            .when(!trajectory_disabled, |tab| tab.cursor_pointer())
+            .when(trajectory_disabled, |tab| tab.opacity(0.4))
+            .when(!trajectory_disabled && !open, |tab| {
+                let view = view.clone();
+                let scope = scope.clone();
+                tab.on_click(move |_, window, cx| {
+                    view.update(cx, |this, cx| this.toggle_trajectory(scope.clone(), window, cx));
+                })
+            })
+            .child("轨迹")
+            .when(open, |tab| {
+                tab.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom(px(-1.))
+                        .h(px(2.))
+                        .rounded(px(2.))
+                        .bg(active_blue),
+                )
             });
         #[cfg(all(test, windows))]
-        let button = button.relative()
+        let trajectory_tab = trajectory_tab
             .child(react_host::track_popup_anchor(self.react_trajectory.button_bounds.clone()));
-        Some(button)
+
+        Some(
+            div()
+                .pt(px(10.))
+                .flex()
+                .items_center()
+                .gap(px(32.))
+                .child(chat_tab)
+                .child(trajectory_tab),
+        )
     }
 }
 

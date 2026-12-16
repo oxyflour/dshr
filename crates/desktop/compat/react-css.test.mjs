@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createStyleEngine } from './react-css.mjs';
+import { color, createStyleEngine } from './react-css.mjs';
 
 test('CSS resolves specificity, stylesheet order and isolated theme changes', () => {
   const view = { dark: false };
@@ -121,4 +121,467 @@ test('implicit grid rows and percentage flex bases respect the parent axis', () 
     assert.equal(item.style[key], 0.47);
     assert.equal(style[key], undefined);
   }
+});
+
+test('CSS parses short/alpha hex, CSS Color 4 syntax, borders and multi-layer box-shadow', () => {
+  assert.equal(color('#fff'), 0xffffffff);
+  assert.equal(color('#0003'), 0x00000033);
+  assert.equal(color('#0000001f'), 0x0000001f);
+  assert.equal(color('rgb(38 49 72 / 0.06)'), (38 << 24 | 49 << 16 | 72 << 8 | 15) >>> 0);
+  const css = createStyleEngine([':root{--border:#0000001f;--lv3:0 0 1px 0 #0003, 0 12px 32px 0 rgba(0, 0, 0, 0.08)}'], () => ({}));
+  css.addSheet(`
+    .card { border: 1px solid var(--border); border-bottom: 2px solid #12345680; box-shadow: var(--lv3) }
+  `);
+  const style = css.styleFor('card');
+  assert.equal(style.borderWidth, 1);
+  assert.equal(style.borderColor, '#0000001f');
+  assert.equal(style.bottomBorderWidth, 2);
+  assert.equal(style.bottomBorderColor, '#12345680');
+  assert.deepEqual(style.boxShadow, [
+    { x: 0, y: 0, blur: 1, spread: 0, color: 0x00000033 },
+    { x: 0, y: 12, blur: 32, spread: 0, color: 20 },
+  ]);
+});
+
+test('CSS resolves DSH elevation shadows with local stroke-color overrides', () => {
+  const css = createStyleEngine([
+    ':root{--dsw-alias-border-l2:rgba(0,0,0,0.1);--dsw-alias-border-l4:rgba(0,0,0,0.16)}',
+    'body{--dsw-elevation-stroke-color:var(--dsw-alias-border-l4)}',
+    'body[data-ds-dark-theme] [data-menu-material]{--dsw-elevation-stroke-color:rgba(255,0,0,0.5)}',
+    'body,body *{--dsw-elevation-stroke:0 0 0 0.5px var(--dsw-elevation-stroke-color);--dsw-elevation-soft:var(--dsw-elevation-stroke), 0 4px 16px 0 rgba(0,0,0,0.03), 0 0 24px 0 rgba(0,0,0,0.03)}',
+  ], () => ({ dark: true }));
+  css.addSheet(`
+    .composerCard { border: 0; --dsw-elevation-stroke-color: var(--dsw-alias-border-l2); box-shadow: var(--dsw-elevation-soft); }
+  `);
+  const style = css.styleFor('composerCard');
+  assert.deepEqual(style.boxShadow, [
+    { x: 0, y: 0, blur: 0, spread: 0.5, color: 26 },
+    { x: 0, y: 4, blur: 16, spread: 0, color: 8 },
+    { x: 0, y: 0, blur: 24, spread: 0, color: 8 },
+  ]);
+});
+
+test('CSS supports side padding, auto margin, text-align center, row-gap, top border, white-space reset, and dynamic grids', () => {
+  const view = { viewportWidth: 960 };
+  const css = createStyleEngine([':root{--line:#11223344}'], () => view);
+  css.addSheet(`
+    .box { padding: 8px 16px; padding-right: 4px; padding-left: 12px; margin-right: auto;
+      text-align: center; row-gap: 6px; column-gap: 10px; border-top: 1px solid var(--line); white-space: normal }
+    .shorthand { padding-right: 4px; padding: 10px }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)) }
+    .reasoning { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto }
+  `);
+  const box = css.styleFor('box');
+  assert.deepEqual(box.padding, [8, 16]);
+  assert.equal(box.paddingRight, 4);
+  assert.equal(box.paddingLeft, 12);
+  assert.equal(box.marginRightAuto, true);
+  assert.equal(box.textCenter, true);
+  assert.equal(box.rowGap, 6);
+  assert.equal(box.columnGap, 10);
+  assert.equal(box.topBorderWidth, 1);
+  assert.equal(box.topBorderColor, '#11223344');
+  assert.equal(box.noWrap, false);
+
+  const shorthand = css.styleFor('shorthand');
+  assert.deepEqual(shorthand.padding, [10]);
+  assert.equal(shorthand.paddingRight, undefined);
+
+  const cards = css.styleFor('cards');
+  assert.equal(cards.gridColumns, 2);
+  assert.equal(cards.fullWidth, true);
+
+  const reasoning = css.styleFor('reasoning');
+  assert.equal(reasoning.flexDirection, 'row');
+  assert.equal(reasoning.gridColumns, undefined);
+  assert.equal(reasoning.fullWidth, true);
+  const items = [
+    { tag: 'div', style: {}, children: [] },
+    { tag: 'div', style: {}, children: [] },
+    { tag: 'button', style: {}, children: [] },
+  ];
+  css.applyChildren(['reasoning'], items, () => [], [], reasoning);
+  assert.equal(items[0].style.flexGrow, true);
+  assert.equal(items[0].style.minWidth, 0);
+  assert.equal(items[1].style.flexGrow, true);
+  assert.equal(items[2].style.flexNone, true);
+
+  const section = { tag: 'section', style: { flexDirection: 'column' }, children: [] };
+  const btn = { tag: 'button', style: {}, children: [] };
+  css.applyChildren([], [section, btn], () => [], [], { scroll: true, fullWidth: true, flexDirection: 'column' });
+  assert.equal(section.style.fullWidth, true);
+  assert.equal(btn.style.fullWidth, undefined);
+
+  css.addSheet(`
+    .scrollArea { display: grid; grid-template-columns: 4px minmax(0, 1fr) 6px; grid-template-rows: 8px max-content; }
+    .wideRow { padding: 5px 12px; padding-right: 38px; }
+  `);
+  const scrollArea = css.styleFor('scrollArea');
+  assert.equal(scrollArea.gridColumns, undefined);
+  const scrollItems = [{ tag: 'nav', style: {}, children: [] }];
+  css.applyChildren(['scrollArea'], scrollItems, () => [], [], scrollArea);
+  assert.equal(scrollItems[0].style.width, undefined);
+  const overridden = css.computeStyle('button', { className: 'wideRow', style: { padding: [5, 8] } });
+  assert.deepEqual(overridden.padding, [5, 8]);
+  assert.equal(overridden.paddingRight, undefined);
+});
+
+test('CSS supports height auto, vw/clamp length reduction, direct-child combinators, margin auto centering, and grid li stretch', () => {
+  const view = { viewportWidth: 1200 };
+  const css = createStyleEngine([], () => view);
+  css.addSheet(`
+    .recommendation { height: auto; padding: 12px; width: 100%; }
+    .page { --inset: clamp(24px, 4vw, 48px); display: flex; flex-direction: column; height: 100%; padding: 0 var(--inset); }
+    .page > * { flex: none; width: 100%; max-width: 960px; }
+    .page > .pageBody { flex: 1; min-height: 0; max-width: none; width: calc(100% + 2 * var(--inset)); margin-inline: calc(-1 * var(--inset)); padding: 0 var(--inset) 48px; overflow: hidden auto; }
+    .pageScroll { flex: 1; min-height: 0; overflow: auto; }
+    .pageContent { max-width: calc(960px + 2 * clamp(24px, 4vw, 48px)); margin: 0 auto; padding: 0 clamp(24px, 4vw, 48px) 48px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  `);
+
+  const rec = css.styleFor('recommendation');
+  const mergedBtn = { height: 36, ...rec };
+  assert.equal(mergedBtn.height, undefined);
+
+  const page = css.styleFor('page');
+  assert.equal(page.heightFraction, 1);
+  assert.equal(page.minHeight, 0);
+  const body = { id: 2, tag: 'div', style: {}, children: [] };
+  const bodyVars = css.inherit(['page'], page).variables;
+  css.applyChildren(['page'], [body], id => id === 2 ? ['pageBody'] : [], ['page'], page, bodyVars);
+  assert.equal(body.style.flexGrow, true);
+  assert.equal(body.style.flexNone, undefined);
+  assert.equal(body.style.maxWidth, undefined);
+  assert.equal(body.style.scroll, true);
+  assert.deepEqual(body.style.padding, [0, 48, 48]);
+  assert.deepEqual(page.padding, [0, 0, 0, 0]);
+
+  const scroll = css.styleFor('pageScroll');
+  assert.equal(scroll.flexDirection, 'column');
+  assert.equal(scroll.fullWidth, true);
+
+  const content = css.styleFor('pageContent');
+  assert.equal(content.maxWidth, 1056);
+  assert.equal(content.alignSelf, 'center');
+  assert.equal(content.fullWidth, true);
+  assert.deepEqual(content.padding, [0, 48, 48]);
+
+  const grid = css.styleFor('grid');
+  assert.equal(grid.gridColumns, 2);
+  assert.equal(grid.fullWidth, true);
+  const li = { id: 3, tag: 'li', style: {}, children: [] };
+  css.applyChildren(['grid'], [li], () => [], [], grid);
+  assert.equal(li.style.flexDirection, 'column');
+  assert.equal(li.style.fullWidth, true);
+
+  css.addSheet(`
+    .searchField > :first-child { flex: 1; padding: 0; border: 0; background: 0 0; }
+    .heading h1 { color: #123456; margin: 0; }
+  `);
+  const input = { id: 4, tag: 'div', style: { backgroundColor: 0xffffffff, borderWidth: 1 }, children: [] };
+  css.applyChildren(['searchField'], [input], () => [], [], {});
+  assert.equal(input.style.backgroundColor, 0);
+  assert.equal(input.style.borderWidth, 0);
+  const h1 = { id: 5, tag: 'h1', style: {}, children: [] };
+  css.applyChildren(['heading'], [h1], () => [], [], {});
+  assert.equal(h1.style.color, 0x123456ff);
+
+  css.addSheet(`
+    .cappedFull { max-width: 100%; }
+    .cappedPartial { max-width: 85%; }
+  `);
+  assert.equal(css.styleFor('cappedFull').maxWidthFraction, undefined);
+  assert.equal(css.styleFor('cappedPartial').maxWidthFraction, 0.85);
+
+  const whenRow = { id: 6, tag: 'span', style: { flexDirection: 'row' }, children: [] };
+  css.applyChildren([], [whenRow], () => [], [], { flexDirection: 'column' });
+  assert.equal(whenRow.style.fullWidth, true);
+
+  const icon = { id: 7, tag: 'svg', style: { flexNone: true, width: 14 }, children: [] };
+  const label = { id: 8, text: '工作日 10:00', style: {}, children: [] };
+  css.applyChildren([], [icon, label], () => [], [], { flexDirection: 'row' });
+  assert.equal(label.style.flexGrow, true);
+  assert.equal(label.style.minWidth, 0);
+
+  const heading = { id: 9, tag: 'h1', style: { minWidth: 0 }, children: [{ id: 10, text: '自动化任务' }] };
+  const actions = { id: 11, tag: 'div', style: { flexNone: true }, children: [] };
+  css.applyChildren([], [heading, actions], () => [], [], { flexDirection: 'row', flexWrap: 'wrap' });
+  assert.equal(heading.style.flexGrow, true);
+  assert.equal(heading.style.minWidth, 0);
+});
+
+test('structured matcher handles [attr], :not(), :is(), :where(), combinators, and sibling pseudos', () => {
+  const view = { reducedMotion: false };
+  const css = createStyleEngine([':root{--accent:#224466}'], () => view);
+  css.addSheet(`
+    .root:not(.hero) > .dock { min-height: 22px; padding-block: 4px 8px; }
+    .seat[aria-expanded="true"] { background-color: #112233; }
+    .item[data-state=done] { color: #00aa55; }
+    .seat:not(:disabled):hover { background: var(--accent); color: white; }
+    :where(.card) .title { color: #999999; font-weight: 700; }
+    :is(.card) .title { color: #333333; }
+    .card > .inner > .label { font-style: italic; text-decoration: underline; }
+    .group + .group { margin-top: 12px; }
+    .row:last-child { border-bottom: 1px solid #eeeeee; }
+    .only:only-child { opacity: 0.75; }
+    .a .b:hover { background-color: #445566; }
+    @media (prefers-reduced-motion: reduce) {
+      .anim { opacity: 0.5; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .anim { opacity: 1; }
+    }
+  `);
+
+  const heroRoot = { id: 1, tag: 'div', classes: ['root', 'hero'], attrs: {}, disabled: false, hovered: false };
+  const normalRoot = { id: 2, tag: 'div', classes: ['root'], attrs: {}, disabled: false, hovered: false };
+  const dockEl = { id: 3, tag: 'div', classes: ['dock'], attrs: {}, disabled: false, hovered: false };
+
+  assert.equal(css.matchRules(dockEl, [heroRoot], [dockEl], 0, 1).minHeight, undefined);
+  const dockStyle = css.matchRules(dockEl, [normalRoot], [dockEl], 0, 1);
+  assert.equal(dockStyle.minHeight, 22);
+  assert.equal(dockStyle.paddingTop, 4);
+  assert.equal(dockStyle.paddingBottom, 8);
+
+  const seatEnabled = { id: 4, tag: 'button', classes: ['seat'], attrs: { 'aria-expanded': 'true' }, disabled: false, hovered: false };
+  const seatEnabledStyle = css.matchRules(seatEnabled, [], [seatEnabled], 0, 1);
+  assert.equal(seatEnabledStyle.backgroundColor, '#112233');
+  assert.equal(seatEnabledStyle.hoverColor, '#224466');
+  assert.equal(seatEnabledStyle.hoverTextColor, 'white');
+
+  const seatDisabled = { id: 5, tag: 'button', classes: ['seat'], attrs: { disabled: '' }, disabled: true, hovered: false };
+  assert.equal(css.matchRules(seatDisabled, [], [seatDisabled], 0, 1).hoverColor, undefined);
+
+  const doneItem = { id: 6, tag: 'div', classes: ['item'], attrs: { 'data-state': 'done' }, disabled: false, hovered: false };
+  assert.equal(css.matchRules(doneItem, [], [doneItem], 0, 1).color, '#00aa55');
+
+  const card = { id: 7, tag: 'div', classes: ['card'], attrs: {}, disabled: false, hovered: false };
+  const inner = { id: 8, tag: 'div', classes: ['inner'], attrs: {}, disabled: false, hovered: false };
+  const title = { id: 9, tag: 'span', classes: ['title'], attrs: {}, disabled: false, hovered: false };
+  const titleStyle = css.matchRules(title, [card], [title], 0, 1);
+  assert.equal(titleStyle.color, '#333333');
+  assert.equal(titleStyle.fontWeight, 700);
+
+  const label = { id: 10, tag: 'span', classes: ['label'], attrs: {}, disabled: false, hovered: false };
+  const labelStyle = css.matchRules(label, [card, inner], [label], 0, 1);
+  assert.equal(labelStyle.italic, true);
+  assert.equal(labelStyle.underline, true);
+
+  const g1 = { id: 11, tag: 'div', classes: ['group'], attrs: {}, disabled: false, hovered: false };
+  const g2 = { id: 12, tag: 'div', classes: ['group'], attrs: {}, disabled: false, hovered: false };
+  assert.equal(css.matchRules(g1, [], [g1, g2], 0, 2).marginTop, undefined);
+  assert.equal(css.matchRules(g2, [], [g1, g2], 1, 2).marginTop, 12);
+
+  const r1 = { id: 13, tag: 'div', classes: ['row'], attrs: {}, disabled: false, hovered: false };
+  const r2 = { id: 14, tag: 'div', classes: ['row'], attrs: {}, disabled: false, hovered: false };
+  assert.equal(css.matchRules(r1, [], [r1, r2], 0, 2).bottomBorderWidth, undefined);
+  assert.equal(css.matchRules(r2, [], [r1, r2], 1, 2).bottomBorderWidth, 1);
+
+  const only = { id: 15, tag: 'div', classes: ['only'], attrs: {}, disabled: false, hovered: false };
+  assert.equal(css.matchRules(only, [], [only], 0, 1).opacity, 0.75);
+  assert.equal(css.matchRules(only, [], [only, r1], 0, 2).opacity, undefined);
+
+  const a = { id: 16, tag: 'div', classes: ['a'], attrs: {}, disabled: false, hovered: false };
+  const b = { id: 17, tag: 'div', classes: ['b'], attrs: {}, disabled: false, hovered: false };
+  assert.equal(css.matchRules(b, [a], [b], 0, 1).hoverColor, '#445566');
+
+  const anim = { id: 18, tag: 'div', classes: ['anim'], attrs: {}, disabled: false, hovered: false };
+  assert.equal(css.matchRules(anim, [], [anim], 0, 1).opacity, 1);
+  view.reducedMotion = true;
+  assert.equal(css.matchRules(anim, [], [anim], 0, 1).opacity, 0.5);
+});
+
+test('CSS handles inline color-mix, currentColor, margins, side borders, multi-radii, flex, and units', () => {
+  const view = { viewportWidth: 1000, viewportHeight: 800 };
+  const css = createStyleEngine([':root{--warn:#ff0000}'], () => view);
+  css.addSheet(`
+    .mix {
+      border: 1px solid currentColor;
+      color: #123456;
+      background: color-mix(in srgb, var(--warn) 20%, transparent);
+    }
+    .spacing {
+      margin-left: -6px;
+      margin-block: 4px 10px;
+      padding-inline-start: 12px;
+      padding-inline-end: 16px;
+      border-left: 2px solid #112233;
+      border-right: 1px dashed #445566;
+      border-inline: 3px solid #778899;
+      border-radius: 8px 8px 0 0;
+    }
+    .pill {
+      border-radius: 50%;
+      width: min(640px, 100%);
+      max-height: 50vh;
+      padding: 1rem 0.5rem;
+      font-weight: bold;
+      text-decoration: line-through;
+      flex: 0 1 auto;
+      box-shadow: inset 0 0 0 1px #abcdef;
+    }
+    .inherited { color: inherit; }
+  `);
+
+  const mix = css.styleFor('mix');
+  assert.equal(mix.color, '#123456');
+  assert.equal(mix.borderColor, '#123456');
+  assert.equal(color(mix.backgroundColor), 0xff000033);
+
+  const spacing = css.styleFor('spacing');
+  assert.equal(spacing.marginLeft, -6);
+  assert.equal(spacing.marginTop, 4);
+  assert.equal(spacing.marginBottom, 10);
+  assert.equal(spacing.paddingLeft, 12);
+  assert.equal(spacing.paddingRight, 16);
+  assert.equal(spacing.leftBorderWidth, 3);
+  assert.equal(spacing.leftBorderColor, '#778899');
+  assert.equal(spacing.rightBorderWidth, 3);
+  assert.equal(spacing.rightBorderColor, '#778899');
+  assert.deepEqual(spacing.corners, [8, 8, 0, 0]);
+
+  const pill = css.styleFor('pill');
+  assert.equal(pill.radius, 9999);
+  assert.equal(pill.fullWidth, true);
+  assert.equal(pill.maxWidth, 640);
+  assert.equal(pill.maxHeight, 400);
+  assert.deepEqual(pill.padding, [16, 8]);
+  assert.equal(pill.fontWeight, 700);
+  assert.equal(pill.lineThrough, true);
+  assert.equal(pill.flexGrow, undefined);
+  assert.equal(pill.flexNone, undefined);
+  assert.equal(pill.borderWidth, 1);
+  assert.equal(pill.borderColor, 0xabcdefff);
+
+  assert.equal(css.styleFor('inherited').color, undefined);
+});
+
+test('explicit cloneElement style overrides beat matched CSS properties including shorthand padding', () => {
+  const css = createStyleEngine([], () => ({}));
+  css.addSheet(`
+    .wtg9ga_logoRow { height: 60px; padding: 8px 0 8px 8px; }
+  `);
+  const matched = css.matchRules({
+    tag: 'div',
+    classes: ['wtg9ga_logoRow'],
+    attrs: {},
+    disabled: false,
+    hovered: false,
+  });
+  assert.equal(matched.height, 60);
+  assert.deepEqual(matched.padding, [8, 0, 8, 8]);
+
+  const initialStyle = { ...matched };
+  const clonedNodeStyle = { ...initialStyle, height: 28, padding: [0], margin: [0] };
+  const cloneOverrides = {};
+  for (const [k, v] of Object.entries(clonedNodeStyle)) {
+    const eq = Object.is(v, initialStyle[k])
+      || (Array.isArray(v) && Array.isArray(initialStyle[k])
+        && v.length === initialStyle[k].length && v.every((x, i) => Object.is(x, initialStyle[k][i])));
+    if (!eq) cloneOverrides[k] = v;
+  }
+  const merged = { ...matched, ...cloneOverrides };
+  assert.equal(merged.height, 28);
+  assert.deepEqual(merged.padding, [0]);
+  assert.deepEqual(merged.margin, [0]);
+});
+
+test(':empty hides empty containers while preserving non-empty or native-slotted elements', () => {
+  const css = createStyleEngine([], () => ({}));
+  css.addSheet(`
+    .hero .dock:empty { display: none; }
+    .hero .header:empty { display: none; }
+  `);
+  const hero = { id: 1, tag: 'div', classes: ['hero'], attrs: {}, empty: false };
+  const emptyDock = { id: 2, tag: 'div', classes: ['dock'], attrs: {}, empty: true };
+  const filledDock = { id: 3, tag: 'div', classes: ['dock'], attrs: {}, empty: false };
+  assert.equal(css.matchRules(emptyDock, [hero], [emptyDock], 0, 1).hidden, true);
+  assert.equal(css.matchRules(filledDock, [hero], [filledDock], 0, 1).hidden, undefined);
+});
+
+test('resolveHoverDisplay moves parent hover display rules to GPUI and keeps hoverSources narrow', () => {
+  const ctx = { dark: false, viewportWidth: 1200, fontSize: 14, reducedMotion: false };
+  const css = createStyleEngine([], () => ctx);
+  css.addSheet(`
+    .wnFoaW_rowActions { display: none }
+    .wnFoaW_rowResting { display: inline-flex }
+    .wnFoaW_sessionRow:hover .wnFoaW_rowActions,
+    .wnFoaW_sessionRow.wnFoaW_menuOpen .wnFoaW_rowActions { display: inline-flex }
+    .wnFoaW_sessionRow:hover .wnFoaW_rowResting,
+    .wnFoaW_sessionRow.wnFoaW_menuOpen .wnFoaW_rowResting { display: none }
+    .wnFoaW_sessionRow:hover .wnFoaW_title { text-overflow: clip }
+    .wnFoaW_projectRow .wnFoaW_chevron { display: none }
+    .wnFoaW_projectRow:hover .wnFoaW_chevron { display: inline-flex }
+    .wnFoaW_projectRow:hover .wnFoaW_folder { display: none }
+    .V7pFBG_rowOpen:hover .V7pFBG_rowOpenIcon { color: #112233 }
+  `);
+  assert.equal(css.hoverSources.has('wnFoaW_sessionRow'), false);
+  assert.equal(css.hoverSources.has('wnFoaW_projectRow'), false);
+  assert.equal(css.hoverSources.has('V7pFBG_rowOpen'), true);
+
+  const restDisplays = css.descendantDisplay(['wnFoaW_sessionRow'], false, undefined);
+  const hoverDisplays = css.descendantDisplay(['wnFoaW_sessionRow'], true, undefined, 42);
+  const actionsShow = css.resolveHoverDisplay(['wnFoaW_rowActions'], restDisplays, hoverDisplays, { hidden: true });
+  assert.equal(actionsShow.hidden, false);
+  assert.equal(actionsShow.flexDirection, 'row');
+  assert.deepEqual(actionsShow.hoverDisplay, { source: 42, showWhenHovered: true });
+
+  const restingHide = css.resolveHoverDisplay(['wnFoaW_rowResting'], restDisplays, hoverDisplays, { flexDirection: 'row' });
+  assert.equal(restingHide.hidden, false);
+  assert.deepEqual(restingHide.hoverDisplay, { source: 42, showWhenHovered: false });
+
+  // Static menuOpen override keeps actions visible even when not hovered.
+  const openRest = css.descendantDisplay(['wnFoaW_sessionRow', 'wnFoaW_menuOpen'], false, undefined);
+  const openHover = css.descendantDisplay(['wnFoaW_sessionRow', 'wnFoaW_menuOpen'], true, undefined, 42);
+  const openActions = css.resolveHoverDisplay(['wnFoaW_rowActions'], openRest, openHover, { hidden: true });
+  assert.equal(openActions.hidden, false);
+  assert.equal(openActions.hoverDisplay, undefined);
+});
+
+test('matchRulesWithVars cache invalidates on theme and viewport changes without leaking mutations', () => {
+  const ctx = { dark: false, viewportWidth: 1200, fontSize: 14, reducedMotion: false };
+  const css = createStyleEngine([':root{--fg:#111111}:root.dark{--fg:#eeeeee}'], () => ctx);
+  css.addSheet(`
+    .card { color: var(--fg); padding: 4px 8px }
+    @media (max-width: 720px) { .card { padding: 2px 4px } }
+  `);
+  const node = { id: 1, tag: 'div', classes: ['card'], attrs: {} };
+  const first = css.matchRulesWithVars(node, [], [node], 0, 1);
+  assert.equal(first.style.color, '#111111');
+  assert.deepEqual(first.style.padding, [4, 8]);
+  first.style.color = '#999999';
+
+  const second = css.matchRulesWithVars(node, [], [node], 0, 1);
+  assert.equal(second.style.color, '#111111');
+
+  ctx.dark = true;
+  ctx.viewportWidth = 640;
+  const updated = css.matchRulesWithVars(node, [], [node], 0, 1);
+  assert.equal(updated.style.color, '#eeeeee');
+  assert.deepEqual(updated.style.padding, [2, 4]);
+});
+
+test('border-inline resolves color from color token only and matches :global([data-windows-titlebar]) root', () => {
+  const css = createStyleEngine([':root{--inset:3px;--tint:#123456}'], () => ({}));
+  css.addSheet(`
+    .row { border-inline: var(--inset) solid transparent; }
+    .tinted { border-inline: var(--inset) solid var(--tint); }
+    :global([data-windows-titlebar]) .root .logoRow { height: 40px; }
+  `);
+
+  const row = css.styleFor('row');
+  assert.equal(row.leftBorderWidth, 3);
+  assert.equal(row.rightBorderWidth, 3);
+  assert.equal(row.leftBorderColor, 'transparent');
+  assert.equal(row.rightBorderColor, 'transparent');
+
+  const tinted = css.styleFor('tinted');
+  assert.equal(tinted.leftBorderColor, '#123456');
+  assert.equal(tinted.rightBorderColor, '#123456');
+
+  const html = { id: 0, tag: 'html', classes: [], attrs: { 'data-windows-titlebar': '' } };
+  const root = { id: 1, tag: 'div', classes: ['root'], attrs: {} };
+  const logoRow = { id: 2, tag: 'div', classes: ['logoRow'], attrs: {} };
+  assert.equal(css.matchRules(logoRow, [root], [logoRow], 0, 1).height, undefined);
+  assert.equal(css.matchRules(logoRow, [html, root], [logoRow], 0, 1).height, 40);
 });

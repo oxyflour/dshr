@@ -787,6 +787,7 @@ impl Conversation {
             namespace: "react-composer",
             show_portals: portal,
             inline_text: matches!(node.seat.as_deref(), Some("todos" | "queue")),
+            omit_native_slot: None,
             markdown: None,
             present: &|node| Presentation {
                 native: match node.native_slot.as_deref() {

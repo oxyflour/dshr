@@ -53,14 +53,20 @@ export function registerShortcutReference(host, locale) {
     St8tea_searchField: { padding: [0, 14], flexDirection: 'row' },
     St8tea_search: { fullWidth: false, flexGrow: true, minWidth: 0, height: 26 },
     St8tea_list: { fullWidth: true, flexDirection: 'column' },
+    St8tea_setting: { fullWidth: true, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    St8tea_rows: { fullWidth: true, flexDirection: 'column' },
     St8tea_row: { fullWidth: true, flexDirection: 'row' },
     St8tea_commandLabel: { flexGrow: true, minWidth: 0 },
+    St8tea_key: { flexNone: true, noWrap: true },
   };
   function render(tag, props, key) {
     if (['St8tea_rowButton', 'St8tea_rowActions', 'St8tea_footer'].includes(props.className)) return null;
+    const base = tag === 'section' ? { fullWidth: true, flexDirection: 'column' }
+      : tag === 'kbd' ? { flexNone: true, noWrap: true } : undefined;
     const style = layout[props.className];
+    const merged = base || style ? { ...base, ...props.style, ...style } : props.style;
     const slot = tag === 'input' ? { 'data-dshr-native-slot': 'shortcut-search' } : {};
-    return jsx(tag, { ...props, ...slot, style: style ? { ...props.style, ...style } : props.style }, key);
+    return jsx(tag, { ...props, ...slot, ...(merged ? { style: merged } : {}) }, key);
   }
 
   const plugin = host.load({ shortcuts: '0227adc08d7345a8a4da07fd4baa21779bec35f8d1748df0e60159c400cea9f1' }, {

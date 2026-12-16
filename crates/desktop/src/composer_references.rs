@@ -20,8 +20,10 @@ const CHIP_SPACE: char = '\u{a0}';
 const CHIP_START: char = '\u{2060}';
 const FONT_SIZE: Pixels = px(14.);
 static NEXT_CHIP: AtomicUsize = AtomicUsize::new(1);
-const PADDING_X: Pixels = px(12.);
-const PADDING_Y: Pixels = px(8.);
+const PADDING_LEFT: Pixels = px(14.);
+const PADDING_RIGHT: Pixels = px(8.);
+const PADDING_TOP: Pixels = px(4.);
+const PADDING_BOTTOM: Pixels = px(0.);
 
 #[derive(Clone)]
 pub(super) enum ReferenceKind {
@@ -548,7 +550,12 @@ impl Conversation {
         }
     }
 
-    pub(super) fn composer_field(&self, enabled: bool, cx: &Context<Self>) -> impl IntoElement {
+    pub(super) fn composer_field(
+        &self,
+        enabled: bool,
+        blank: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
         let text = self.composer.clone();
         let draft = self.composer_draft(cx);
         let view = cx.entity();
@@ -567,8 +574,11 @@ impl Conversation {
                     .disabled(!enabled)
                     .without_focus_ring()
                     .border_0()
-                    .px(PADDING_X)
-                    .py(PADDING_Y),
+                    .min_h(px(if blank { 52. } else { 36. }))
+                    .pt(PADDING_TOP)
+                    .pb(PADDING_BOTTOM)
+                    .pl(PADDING_LEFT)
+                    .pr(PADDING_RIGHT),
             )
             .when(!draft.chips.is_empty(), |field| {
                 let elements = draft
@@ -605,10 +615,14 @@ impl Conversation {
                             if text.read(cx).text().as_ref() != draft.text() {
                                 return Vec::new();
                             }
-                            let origin = bounds.origin + point(PADDING_X, PADDING_Y);
+                            let origin = bounds.origin + point(PADDING_LEFT, PADDING_TOP);
                             let layout = Bounds::new(
                                 origin,
-                                bounds.size - size(PADDING_X * 2., PADDING_Y * 2.),
+                                bounds.size
+                                    - size(
+                                        PADDING_LEFT + PADDING_RIGHT,
+                                        PADDING_TOP + PADDING_BOTTOM,
+                                    ),
                             );
                             let positions = text.update(cx, |input, cx| {
                                 draft
@@ -673,8 +687,12 @@ impl Conversation {
                         },
                         |bounds, elements, window, cx| {
                             let layout = Bounds::new(
-                                bounds.origin + point(PADDING_X, PADDING_Y),
-                                bounds.size - size(PADDING_X * 2., PADDING_Y * 2.),
+                                bounds.origin + point(PADDING_LEFT, PADDING_TOP),
+                                bounds.size
+                                    - size(
+                                        PADDING_LEFT + PADDING_RIGHT,
+                                        PADDING_TOP + PADDING_BOTTOM,
+                                    ),
                             );
                             window.with_content_mask(
                                 Some(ContentMask { bounds: layout }),

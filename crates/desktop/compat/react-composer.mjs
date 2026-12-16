@@ -66,14 +66,18 @@ export function createComposerClient(host, archive) {
       host.emit(view, 'goal', { receipt, action: { operation, objective,
         target: { id: current.id, revision: current.revision } } });
     });
-    const renderAttachments = (props = {}) => jsx('div', { 'data-dshr-seat': 'attachments', children: jsx(attachment.component, {
+    const renderAttachmentElement = (props = {}) => jsx(attachment.component, {
       ...attachmentServices, attachments, uploads, canAcceptDrop, onAddFiles: add, t: attachmentText,
       useDocumentPortal: () => host.DocumentPortal,
       uploadFailureText: reason => reason,
       onRemoveAttachment: id => host.emit(view, 'remove', { id }),
       onRetryFile: id => host.emit(view, 'retry', { id }),
       ...props,
-    }) });
+    });
+    const renderAttachments = (props = {}) => jsx('div', {
+      'data-dshr-seat': 'attachments',
+      children: renderAttachmentElement(props),
+    });
     const renderPlan = (props = {}) => jsx('div', { 'data-dshr-seat': 'plan', children: planStatus && jsx(plan.component, {
       ...plan.descriptor.inject(view.session), useProjection: () => planStatus, locked: planLocked || props.locked,
       t: locale.bind(plan.descriptor.locale),
@@ -90,7 +94,8 @@ export function createComposerClient(host, archive) {
       jsx('div', { 'data-dshr-seat': 'queue', children: queue && jsx(work.Queue, { view, snapshot: queue }) }, 'queue'),
       bar ? jsx('div', { 'data-dshr-seat': 'input-bar', style: { fullWidth: true }, children: jsx(InputBar, {
         view, snapshot: { ...bar, plan: planStatus }, attachments, uploads, addFiles: add,
-        renderAttachments, renderPlan,
+        renderAttachments: props => renderAttachmentElement(props),
+        renderPlan: props => planStatus ? renderPlan(props) : null,
       }) }, 'input-bar') : jsx(React.Fragment, { children: [renderAttachments(), renderPlan()] }, 'fallback'),
     ] });
   }

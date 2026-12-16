@@ -1,6 +1,6 @@
 use std::{
     cell::Cell,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     rc::Rc,
     time::Duration,
 };
@@ -107,6 +107,9 @@ pub(super) struct Node {
     #[serde(rename = "rowDrag")]
     pub(super) row_drag: Option<RowDragNode>,
     pub(super) seat: Option<String>,
+    #[cfg(any(test, feature = "render-probe"))]
+    #[serde(default, rename = "rowKey")]
+    pub(super) row_key: Option<String>,
     #[serde(rename = "nativeSlot")]
     pub(super) native_slot: Option<String>,
     pub(super) placeholder: Option<String>,
@@ -117,7 +120,7 @@ pub(super) struct Node {
     title: Option<String>,
     #[serde(rename = "domRole")]
     pub(super) dom_role: Option<String>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "render-probe"))]
     pub(super) label: Option<String>,
     svg: Option<HostedSvg>,
     role: Option<Role>,
@@ -201,6 +204,9 @@ pub(super) struct Style {
     opacity: Option<f32>,
     hover_group: Option<String>,
     group_opacity: Option<GroupOpacity>,
+    #[serde(default)]
+    hover_display_source: bool,
+    hover_display: Option<HoverDisplay>,
     focus_opacity: Option<f32>,
     svg_sway: Option<SvgSway>,
     pub(super) anchor_name: Option<String>,
@@ -242,12 +248,16 @@ pub(super) struct Style {
     monospace: bool,
     padding: Option<Vec<f32>>,
     padding_top: Option<f32>,
+    padding_right: Option<f32>,
     padding_bottom: Option<f32>,
+    padding_left: Option<f32>,
     margin: Option<Vec<f32>>,
     margin_top: Option<f32>,
     margin_right: Option<f32>,
     margin_bottom: Option<f32>,
+    margin_left: Option<f32>,
     gap: Option<f32>,
+    row_gap: Option<f32>,
     column_gap: Option<f32>,
     radius: Option<f32>,
     corners: Option<[Option<f32>; 4]>,
@@ -266,17 +276,27 @@ pub(super) struct Style {
     #[serde(default)]
     margin_left_auto: bool,
     #[serde(default)]
+    margin_right_auto: bool,
+    #[serde(default)]
     flex_grow: bool,
     #[serde(default)]
     flex_none: bool,
     #[serde(default)]
     text_right: bool,
     #[serde(default)]
+    text_center: bool,
+    #[serde(default)]
     no_wrap: bool,
     #[serde(default)]
     flatten_text: bool,
     #[serde(default)]
     rotate_icon: bool,
+    #[serde(default)]
+    italic: bool,
+    #[serde(default)]
+    underline: bool,
+    #[serde(default)]
+    line_through: bool,
     line_clamp: Option<usize>,
     font_size: Option<f32>,
     line_height: Option<f32>,
@@ -285,19 +305,95 @@ pub(super) struct Style {
     pub(super) color: Option<u32>,
     pub(super) background_color: Option<u32>,
     border_color: Option<u32>,
+    top_border_width: Option<f32>,
+    top_border_color: Option<u32>,
     bottom_border_width: Option<f32>,
     bottom_border_color: Option<u32>,
+    left_border_width: Option<f32>,
+    left_border_color: Option<u32>,
+    right_border_width: Option<f32>,
+    right_border_color: Option<u32>,
     hover_color: Option<u32>,
     hover_text_color: Option<u32>,
     highlight_color: Option<u32>,
     border_width: Option<f32>,
     focus_color: Option<u32>,
+    box_shadow: Option<Vec<HostedShadow>>,
+}
+
+fn font_weight_scale(weight: f32) -> FontWeight {
+    if weight < 150. {
+        FontWeight::THIN
+    } else if weight < 250. {
+        FontWeight::EXTRA_LIGHT
+    } else if weight < 350. {
+        FontWeight::LIGHT
+    } else if weight < 450. {
+        FontWeight::NORMAL
+    } else if weight < 550. {
+        FontWeight::MEDIUM
+    } else if weight < 650. {
+        FontWeight::SEMIBOLD
+    } else if weight < 750. {
+        FontWeight::BOLD
+    } else if weight < 850. {
+        FontWeight::EXTRA_BOLD
+    } else {
+        FontWeight::BLACK
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct HostedShadow {
+    x: f32,
+    y: f32,
+    blur: f32,
+    spread: f32,
+    color: u32,
 }
 
 #[derive(Deserialize)]
 struct GroupOpacity {
     group: String,
     value: f32,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HoverDisplay {
+    source: u32,
+    show_when_hovered: bool,
+}
+
+#[derive(Default)]
+pub(super) struct HostedHoverSources(HashSet<(gpui::EntityId, &'static str, u32)>);
+impl gpui::Global for HostedHoverSources {}
+
+pub(super) fn prune_hover_sources(
+    cx: &mut Context<Conversation>,
+    namespace: &'static str,
+    tree: Option<&Node>,
+) {
+    let entity = cx.entity_id();
+    if !cx
+        .try_global::<HostedHoverSources>()
+        .is_some_and(|s| s.0.iter().any(|(e, ns, _)| *e == entity && *ns == namespace))
+    {
+        return;
+    }
+    let Some(root) = tree else {
+        cx.global_mut::<HostedHoverSources>()
+            .0
+            .retain(|(e, ns, _)| !(*e == entity && *ns == namespace));
+        return;
+    };
+    let mut live = HashSet::new();
+    root.visit(&mut |node| {
+        live.insert(node.id);
+    });
+    cx.global_mut::<HostedHoverSources>()
+        .0
+        .retain(|(e, ns, id)| !(*e == entity && *ns == namespace) || live.contains(id));
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -366,6 +462,25 @@ impl Node {
         self.style.flatten_text && self.collect_text() == text
     }
 
+    fn is_plain_text(&self) -> bool {
+        self.text.is_some()
+            && self.children.is_empty()
+            && self.events.is_empty()
+            && self.pointer_events.is_empty()
+            && self.role.is_none()
+            && self.dom_role.is_none()
+            && self.seat.is_none()
+            && self.native_slot.is_none()
+            && self.svg.is_none()
+            && self.image.is_none()
+            && self.input.is_none()
+            && self.markdown.is_none()
+            && !self.portal
+            && !self.anchored_menu
+            && !self.inline_flow
+            && self.title.is_none()
+    }
+
     fn collect_text(&self) -> String {
         let mut text = String::new();
         self.visit(&mut |node| {
@@ -374,6 +489,116 @@ impl Node {
             }
         });
         text
+    }
+
+    #[cfg(any(test, feature = "render-probe"))]
+    pub(super) fn bbox_meta(&self, namespace: &str) -> Option<super::bbox_probe::HostedBboxMeta> {
+        if self.style.opacity == Some(0.) {
+            return None;
+        }
+        let is_composer_card = namespace == "react-composer"
+            && self.style.background_color.is_some()
+            && self.find(|child| child.native_slot.as_deref() == Some("draft")).is_some();
+        if self.seat.is_none()
+            && self.native_slot.is_none()
+            && !is_composer_card
+            && !self.portal
+            && !self.anchored_menu
+            && self.dom_role.is_none()
+            && self.input.is_none()
+            && !matches!(self.role, Some(Role::Button))
+            && self.row_key.is_none()
+            && self.handles("click")
+            && self.children.iter().any(|child| {
+                child.find(|n| matches!(n.role, Some(Role::Button)) || n.input.is_some()).is_some()
+            })
+        {
+            return None;
+        }
+        let interesting = self.seat.is_some()
+            || is_composer_card
+            || self.row_key.is_some()
+            || self.native_slot.is_some()
+            || self.portal
+            || self.anchored_menu
+            || self.dom_role.is_some()
+            || self.input.is_some()
+            || matches!(self.role, Some(Role::Button))
+            || self.handles("click");
+        if !interesting {
+            return None;
+        }
+        let label_raw = self.label.as_deref().filter(|s| !s.trim().is_empty())
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| self.collect_text());
+        let label: String = label_raw.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+        let role: &'static str = if is_composer_card {
+            "region"
+        } else if self.input.is_some() {
+            "textbox"
+        } else if self.row_key.is_some() || self.dom_role.as_deref() == Some("treeitem") {
+            "treeitem"
+        } else if matches!(self.role, Some(Role::Button)) {
+            "button"
+        } else {
+            match self.dom_role.as_deref() {
+                Some("dialog") => "dialog",
+                Some("menu") => "menu",
+                Some("listbox") => "listbox",
+                Some("menuitem") => "menuitem",
+                Some("menuitemradio") => "menuitemradio",
+                Some("option") => "option",
+                Some("treeitem") => "treeitem",
+                Some("checkbox") => "checkbox",
+                _ if self.seat.is_some() || self.native_slot.is_some() => "region",
+                _ => "container",
+            }
+        };
+        let own_z_layer = if self.dom_role.as_deref() == Some("dialog") {
+            "dialog"
+        } else if self.portal || self.anchored_menu || matches!(role, "menu" | "listbox" | "menuitem" | "menuitemradio" | "option") {
+            "popup"
+        } else {
+            "base"
+        };
+        let z_layer = super::bbox_probe::effective_layer(own_z_layer);
+        let key = if is_composer_card {
+            "region:composer.card".into()
+        } else if let Some(slot) = &self.native_slot {
+            format!("slot:{slot}")
+        } else if let Some(seat) = &self.seat {
+            format!("seat:{seat}")
+        } else if let Some(row_key) = &self.row_key {
+            format!("row:{row_key}")
+        } else if (self.portal || self.anchored_menu || matches!(role, "menu" | "listbox"))
+            && (label.contains("仅可查看") || label.contains("工作区内修改"))
+        {
+            "popup:permission.menu".into()
+        } else if self.anchored_menu || matches!(role, "menu" | "listbox") {
+            "popup:menu".into()
+        } else if role == "dialog" {
+            let short: String = label.chars().take(32).collect();
+            format!("dialog:{}", if short.is_empty() { "modal" } else { &short })
+        } else if self.input.is_some() {
+            format!("{namespace}:input")
+        } else if role == "button" && z_layer == "base" && label.starts_with("访问模式") {
+            "control:permission.trigger".into()
+        } else if role == "button" && z_layer == "base"
+            && matches!(label.as_str(), "发送消息" | "发送 · Enter" | "停止" | "继续生成")
+        {
+            "control:composer.send".into()
+        } else if !label.is_empty() {
+            let short: String = label.chars().take(48).collect();
+            format!("{role}:{short}")
+        } else {
+            format!("{namespace}#{}", self.id)
+        };
+        let interactive = (matches!(self.role, Some(Role::Button)) || self.input.is_some() || self.handles("click")
+            || matches!(role, "menuitem" | "menuitemradio" | "option" | "treeitem" | "checkbox"))
+            && !self.disabled;
+        let scrollable_child = role == "treeitem"
+            || (z_layer == "popup" && matches!(role, "button" | "menuitem" | "menuitemradio" | "option"));
+        Some(super::bbox_probe::HostedBboxMeta { key, role, label, interactive, z_layer, scrollable_child })
     }
 
     pub(super) fn handles(&self, event: &str) -> bool {
@@ -434,7 +659,22 @@ impl Node {
 
     fn element(&self, namespace: &'static str) -> gpui::Stateful<Div> {
         let style = &self.style;
-        let mut element = div().id((namespace, self.id)).min_w_0();
+        let mut element = div().id((namespace, self.id));
+        if !style.flex_none || style.min_width == Some(0.) {
+            element = element.min_w_0();
+        }
+        if style.flex_none
+            && style.width.is_none()
+            && style.max_width.is_none()
+            && style.flex_wrap.is_none()
+            && (self.text.is_some()
+                || (!self.children.is_empty() && self.children.iter().all(Node::is_plain_text)))
+        {
+            if style.flex_direction.is_none() && style.grid_columns.is_none() {
+                element = element.flex().flex_row();
+            }
+            element = element.whitespace_nowrap();
+        }
         if let Some(columns) = style.grid_columns {
             element = element.grid().grid_cols(columns);
         } else if let Some(direction) = &style.flex_direction {
@@ -524,22 +764,43 @@ impl Node {
         if let Some(top) = style.padding_top {
             element = element.pt(px(top));
         }
+        if let Some(right) = style.padding_right {
+            element = element.pr(px(right));
+        }
         if let Some(bottom) = style.padding_bottom {
             element = element.pb(px(bottom));
         }
+        if let Some(left) = style.padding_left {
+            element = element.pl(px(left));
+        }
+        // Taffy 0.9.0 divides negative intrinsic flex_fraction by max(1, flex_shrink * basis)
+        // and multiplies by max(1, flex_shrink) * basis (`flexbox.rs:1091 vs 1127`), collapsing
+        // auto-sized `flex_none` items that carry a negative horizontal margin.
+        let clamp_h_margin = |value: f32| {
+            if style.flex_none && style.width.is_none() {
+                value.max(0.)
+            } else {
+                value
+            }
+        };
         if let Some(margin) = &style.margin {
             match margin.as_slice() {
-                [all] => element = element.m(px(*all)),
-                [vertical, horizontal] => element = element.my(px(*vertical)).mx(px(*horizontal)),
+                [all] => element = element.my(px(*all)).mx(px(clamp_h_margin(*all))),
+                [vertical, horizontal] => {
+                    element = element.my(px(*vertical)).mx(px(clamp_h_margin(*horizontal)))
+                }
                 [top, horizontal, bottom] => {
-                    element = element.mt(px(*top)).mx(px(*horizontal)).mb(px(*bottom))
+                    element = element
+                        .mt(px(*top))
+                        .mx(px(clamp_h_margin(*horizontal)))
+                        .mb(px(*bottom))
                 }
                 [top, right, bottom, left] => {
                     element = element
                         .mt(px(*top))
-                        .mr(px(*right))
+                        .mr(px(clamp_h_margin(*right)))
                         .mb(px(*bottom))
-                        .ml(px(*left))
+                        .ml(px(clamp_h_margin(*left)))
                 }
                 _ => {}
             }
@@ -548,13 +809,19 @@ impl Node {
             element = element.mt(px(top));
         }
         if let Some(right) = style.margin_right {
-            element = element.mr(px(right));
+            element = element.mr(px(clamp_h_margin(right)));
         }
         if let Some(bottom) = style.margin_bottom {
             element = element.mb(px(bottom));
         }
+        if let Some(left) = style.margin_left {
+            element = element.ml(px(clamp_h_margin(left)));
+        }
         if let Some(gap) = style.gap {
             element = element.gap(px(gap));
+        }
+        if let Some(gap) = style.row_gap {
+            element = element.gap_y(px(gap));
         }
         if let Some(gap) = style.column_gap {
             element = element.gap_x(px(gap));
@@ -604,8 +871,13 @@ impl Node {
         if style.margin_left_auto {
             element = element.ml_auto();
         }
+        if style.margin_right_auto {
+            element = element.mr_auto();
+        }
         if style.text_right {
             element = element.flex().justify_end().text_right().overflow_hidden();
+        } else if style.text_center {
+            element = element.text_center();
         }
         if style.no_wrap {
             element = element.whitespace_nowrap();
@@ -624,14 +896,44 @@ impl Node {
         } else if let Some(scale) = style.line_height_scale {
             element = element.line_height(relative(scale));
         }
-        if style.font_weight.is_some_and(|weight| weight >= 500.) {
-            element = element.font_weight(FontWeight::MEDIUM);
+        if let Some(weight) = style.font_weight {
+            element = element.font_weight(font_weight_scale(weight));
+        }
+        if style.italic {
+            element = element.italic();
+        }
+        if style.underline {
+            element = element.underline();
+        }
+        if style.line_through {
+            element = element.line_through();
         }
         if let Some(color) = style.color {
             element = element.text_color(rgba(color));
         }
         if let Some(background) = style.background_color {
             element = element.bg(rgba(background));
+        }
+        let mut stroke_border: Option<(f32, u32)> = None;
+        let mut remaining_shadows = Vec::new();
+        if let Some(shadows) = &style.box_shadow {
+            for shadow in shadows {
+                if style.border_color.is_none()
+                    && shadow.x == 0.
+                    && shadow.y == 0.
+                    && shadow.blur == 0.
+                    && shadow.spread > 0.
+                {
+                    stroke_border = Some((shadow.spread, shadow.color));
+                } else {
+                    remaining_shadows.push(gpui::BoxShadow {
+                        color: rgba(shadow.color).into(),
+                        offset: point(px(shadow.x), px(shadow.y)),
+                        blur_radius: px(shadow.blur),
+                        spread_radius: px(shadow.spread),
+                    });
+                }
+            }
         }
         if let Some(border) = style.border_color {
             let width = Some(px(style.border_width.unwrap_or(1.)).into());
@@ -641,10 +943,33 @@ impl Node {
             edges.bottom = width;
             edges.left = width;
             element = element.border_color(rgba(border));
+        } else if let Some((spread, border)) = stroke_border {
+            let width = Some(px(spread).into());
+            let edges = &mut element.style().border_widths;
+            edges.top = width;
+            edges.right = width;
+            edges.bottom = width;
+            edges.left = width;
+            element = element.border_color(rgba(border));
+        }
+        if let Some((width, color)) = style.top_border_width.zip(style.top_border_color) {
+            element.style().border_widths.top = Some(px(width).into());
+            element = element.border_color(rgba(color));
         }
         if let Some((width, color)) = style.bottom_border_width.zip(style.bottom_border_color) {
             element.style().border_widths.bottom = Some(px(width).into());
             element = element.border_color(rgba(color));
+        }
+        if let Some((width, color)) = style.left_border_width.zip(style.left_border_color) {
+            element.style().border_widths.left = Some(px(width).into());
+            element = element.border_color(rgba(color));
+        }
+        if let Some((width, color)) = style.right_border_width.zip(style.right_border_color) {
+            element.style().border_widths.right = Some(px(width).into());
+            element = element.border_color(rgba(color));
+        }
+        if !remaining_shadows.is_empty() {
+            element = element.shadow(remaining_shadows);
         }
         if let Some(opacity) = style.opacity {
             element = element.opacity(opacity);
@@ -1322,6 +1647,313 @@ fn anchored_menu_keys_follow_the_focused_popup_or_anchor() {
     assert_eq!(tree.anchored_menu_key_target(&key("Tab"), |node| node.id == 7), None);
 }
 
+#[cfg(test)]
+#[test]
+fn style_maps_font_weights_decorations_margins_and_side_borders() {
+    assert_eq!(font_weight_scale(400.), FontWeight::NORMAL);
+    assert_eq!(font_weight_scale(500.), FontWeight::MEDIUM);
+    assert_eq!(font_weight_scale(600.), FontWeight::SEMIBOLD);
+    assert_eq!(font_weight_scale(700.), FontWeight::BOLD);
+
+    let style: Style = serde_json::from_value(json!({
+        "marginLeft": -6.0,
+        "fontWeight": 600.0,
+        "italic": true,
+        "underline": true,
+        "lineThrough": true,
+        "leftBorderWidth": 1.0,
+        "leftBorderColor": 0x112233ff_u32,
+        "rightBorderWidth": 2.0,
+        "rightBorderColor": 0x445566ff_u32,
+    }))
+    .unwrap();
+    assert_eq!(style.margin_left, Some(-6.0));
+    assert_eq!(style.font_weight, Some(600.0));
+    assert!(style.italic);
+    assert!(style.underline);
+    assert!(style.line_through);
+    assert_eq!(style.left_border_width, Some(1.0));
+    assert_eq!(style.left_border_color, Some(0x112233ff));
+    assert_eq!(style.right_border_width, Some(2.0));
+    assert_eq!(style.right_border_color, Some(0x445566ff));
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires a hidden GPUI window"]
+fn hover_display_renders_without_reentrant_entity_borrow() {
+    use gpui::{AnyWindowHandle, WindowBounds, WindowOptions};
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&workspace).unwrap();
+
+    struct HoverProbeView {
+        host: Entity<Conversation>,
+        tree: Node,
+    }
+    impl gpui::Render for HoverProbeView {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let tree = &self.tree;
+            self.host.update(cx, |_, host_cx| {
+                let owner = host_cx.entity();
+                let present = |_: &Node| Presentation::default();
+                let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
+                Surface {
+                    namespace: "react-workspace",
+                    show_portals: false,
+                    inline_text: false,
+                    omit_native_slot: None,
+                    markdown: None,
+                    present: &present,
+                    on_event,
+                }
+                .render_on(tree, &owner, host_cx)
+            })
+        }
+    }
+
+    let (send, received) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = gpui::Bounds::new(point(px(24.), px(24.)), size(px(640.), px(480.)));
+            let tree: Node = serde_json::from_value(json!({
+                "id": 1, "tag": "div", "events": [],
+                "style": { "hoverDisplaySource": true, "flexDirection": "row", "width": 240.0, "height": 32.0 },
+                "children": [
+                    { "id": 2, "tag": "div", "events": [],
+                      "style": { "hoverDisplay": { "source": 1, "showWhenHovered": false }, "width": 40.0, "height": 20.0 },
+                      "children": [] },
+                    { "id": 3, "tag": "div", "events": [],
+                      "style": { "hoverDisplay": { "source": 1, "showWhenHovered": true }, "width": 60.0, "height": 20.0 },
+                      "children": [] }
+                ]
+            }))
+            .unwrap();
+            let host = app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+            let entity_id = host.entity_id();
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |_, cx| cx.new(|_| HoverProbeView { host: host.clone(), tree }),
+                )
+                .expect("open hidden window");
+            let handle: AnyWindowHandle = window.into();
+            handle.update(app, |_, window, cx| { window.draw(cx).clear(); }).unwrap();
+            app.default_global::<HostedHoverSources>().0.insert((entity_id, "react-workspace", 1));
+            handle.update(app, |_, window, cx| { window.draw(cx).clear(); }).unwrap();
+            app.default_global::<HostedHoverSources>().0.clear();
+            let _ = send.send(());
+            app.quit();
+        });
+    received.recv().unwrap();
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires a hidden GPUI window"]
+fn session_row_timestamp_and_section_header_layout() {
+    use gpui::{AnyWindowHandle, WindowBounds, WindowOptions};
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let workspace = root.path().join("workspace");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&workspace).unwrap();
+
+    struct LayoutProbeView {
+        host: Entity<Conversation>,
+        tree: Node,
+        probes: HashMap<u32, ScrollHandle>,
+    }
+    impl gpui::Render for LayoutProbeView {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let tree = &self.tree;
+            let probes = &self.probes;
+            self.host.update(cx, |_, host_cx| {
+                let owner = host_cx.entity();
+                let present = |node: &Node| Presentation {
+                    bounds_probe: probes.get(&node.id),
+                    ..Default::default()
+                };
+                let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
+                div()
+                    .w(px(264.))
+                    .flex()
+                    .flex_col()
+                    .child(
+                        Surface {
+                            namespace: "react-workspace",
+                            show_portals: false,
+                            inline_text: false,
+                            omit_native_slot: None,
+                            markdown: None,
+                            present: &present,
+                            on_event,
+                        }
+                        .render_on(tree, &owner, host_cx),
+                    )
+            })
+        }
+    }
+
+    let (send, received) = std::sync::mpsc::channel();
+    gpui::Application::new()
+        .with_assets(rok_ui::prelude::Assets)
+        .run(move |app| {
+            rok_ui::init(app);
+            crate::conversation::code_highlights::CodeHighlights::install(app);
+            let bounds = gpui::Bounds::new(point(px(0.), px(0.)), size(px(400.), px(300.)));
+            let header: Value = json!({
+                "id": 15, "tag": "div", "events": [],
+                "style": {
+                    "height": 36.0, "paddingLeft": 12.0, "paddingRight": 1.0, "marginBottom": 0.0,
+                    "flexNone": true, "justifyContent": "flex-end", "alignItems": "center",
+                    "gap": 4.0, "flexDirection": "row", "clip": true
+                },
+                "children": [
+                    {
+                        "id": 2, "tag": "span", "events": [],
+                        "style": {
+                            "noWrap": true, "minWidth": 0.0,
+                            "flexGrow": true, "lineHeight": 20.0, "position": "relative", "left": -1.0,
+                            "clip": true, "flexDirection": "row", "alignItems": "center"
+                        },
+                        "children": [{ "id": 101, "events": [], "text": "工作区", "style": {}, "children": [] }]
+                    },
+                    {
+                        "id": 6, "tag": "div", "events": [],
+                        "style": {
+                            "width": 28.0, "flexNone": true, "alignItems": "center",
+                            "paddingLeft": 0.0, "flexDirection": "row"
+                        },
+                        "children": [
+                            {
+                                "id": 5, "tag": "div", "events": [],
+                                "style": {
+                                    "fullWidth": true, "height": 28.0, "flexNone": true,
+                                    "alignItems": "center", "gap": 0.0, "margin": [0.0], "padding": [0.0],
+                                    "flexDirection": "row", "clip": true
+                                },
+                                "children": [
+                                    {
+                                        "id": 4, "tag": "button", "role": "button", "label": "搜索会话", "events": [],
+                                        "style": { "width": 28.0, "height": 28.0, "flexNone": true, "padding": [0.0], "flexDirection": "row" },
+                                        "children": []
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "id": 13, "tag": "div", "events": [],
+                        "style": {
+                            "maxWidth": 60.0, "flexNone": true, "alignItems": "center",
+                            "gap": 4.0, "flexDirection": "row", "clip": true
+                        },
+                        "children": [
+                            {
+                                "id": 10, "tag": "div", "events": [], "style": {},
+                                "children": [
+                                    {
+                                        "id": 9, "tag": "div", "events": [], "style": {},
+                                        "children": [
+                                            {
+                                                "id": 8, "tag": "button", "role": "button", "label": "视图选项", "events": [],
+                                                "style": { "width": 28.0, "height": 28.0, "flexNone": true, "padding": [0.0], "flexDirection": "row" },
+                                                "children": []
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "id": 12, "tag": "button", "role": "button", "label": "添加工作区", "events": [],
+                                "style": { "width": 28.0, "height": 28.0, "flexNone": true, "padding": [0.0], "flexDirection": "row" },
+                                "children": []
+                            }
+                        ]
+                    }
+                ]
+            });
+            let row: Value = json!({
+                "id": 80, "tag": "div", "role": "button", "events": [],
+                "style": {
+                    "alignItems": "center", "gap": 0.0, "leftBorderWidth": 3.0, "leftBorderColor": 0,
+                    "rightBorderWidth": 3.0, "rightBorderColor": 0, "padding": [0.0, 8.0], "paddingLeft": 9.0,
+                    "flexDirection": "row", "height": 32.0, "fullWidth": true, "flexNone": true
+                },
+                "children": [
+                    { "id": 66, "tag": "span", "events": [], "style": { "width": 16.0, "height": 20.0, "flexNone": true }, "children": [] },
+                    {
+                        "id": 68, "tag": "span", "events": [],
+                        "style": { "noWrap": true, "clip": true, "minWidth": 0.0, "fontSize": 14.0, "lineHeight": 20.0, "margin": [0.0, 12.0, 0.0, 6.0], "flexGrow": true, "flexDirection": "row", "alignItems": "center" },
+                        "children": [{ "id": 67, "events": [], "text": "未命名", "style": {}, "children": [] }]
+                    },
+                    {
+                        "id": 71, "tag": "span", "events": [],
+                        "style": { "flexNone": true, "alignItems": "center", "gap": 6.0, "flexDirection": "row" },
+                        "children": [
+                            {
+                                "id": 70, "tag": "span", "events": [],
+                                "style": { "flexNone": true, "marginRight": -1.0, "fontSize": 10.0, "lineHeight": 16.0 },
+                                "children": [{ "id": 69, "events": [], "text": "17天", "style": {}, "children": [] }]
+                            }
+                        ]
+                    }
+                ]
+            });
+            let tree: Node = serde_json::from_value(json!({
+                "id": 1, "tag": "div", "events": [],
+                "style": { "flexDirection": "column", "fullWidth": true },
+                "children": [header, row]
+            }))
+            .unwrap();
+            let mut probes = HashMap::new();
+            for id in [4u32, 8, 12, 70, 71, 80] {
+                probes.insert(id, ScrollHandle::new());
+            }
+            let host = app.new(|cx| Conversation::with_location(Ok(home.clone()), Ok(workspace.clone()), cx));
+            let window = app
+                .open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        show: false,
+                        focus: false,
+                        ..Default::default()
+                    },
+                    |_, cx| cx.new(|_| LayoutProbeView { host: host.clone(), tree, probes: probes.clone() }),
+                )
+                .expect("open hidden window");
+            let handle: AnyWindowHandle = window.into();
+            handle.update(app, |_, window, cx| { window.draw(cx).clear(); }).unwrap();
+            let b4 = probes[&4].bounds();
+            let b8 = probes[&8].bounds();
+            let b12 = probes[&12].bounds();
+            let b70 = probes[&70].bounds();
+            let b71 = probes[&71].bounds();
+            let b80 = probes[&80].bounds();
+            let fx = |v: Pixels| f32::from(v);
+            assert!(fx(b71.size.width) >= 14.0, "wnFoaW_rowResting collapsed: {:?}", b71);
+            assert!(fx(b70.size.width) >= 14.0, "wnFoaW_time collapsed: {:?}", b70);
+            assert!(fx(b70.right()) <= 264.0 - 8.0 + 0.5, "wnFoaW_time overflowed row {:?}: {:?}", b80, b70);
+            assert!((fx(b4.left()) - 171.0).abs() <= 1.0, "search btn left: {:?}", b4);
+            assert!((fx(b8.left()) - 203.0).abs() <= 1.0, "view options btn left: {:?}", b8);
+            assert!((fx(b12.left()) - 235.0).abs() <= 1.0, "add workspace btn left: {:?}", b12);
+            let _ = send.send(());
+            app.quit();
+        });
+    received.recv().unwrap();
+}
+
 pub(super) struct MarkdownPresentation<'a> {
     pub(super) quote_transcript: bool,
     pub(super) renderer: &'a Markdown,
@@ -1446,6 +2078,7 @@ pub(super) struct Surface<'a> {
     pub(super) namespace: &'static str,
     pub(super) show_portals: bool,
     pub(super) inline_text: bool,
+    pub(super) omit_native_slot: Option<&'static str>,
     pub(super) markdown: Option<&'a Markdown>,
     pub(super) present: &'a dyn Fn(&Node) -> Presentation<'a>,
     pub(super) on_event: Rc<EventHandler>,
@@ -1457,6 +2090,43 @@ impl Surface<'_> {
     }
 
     pub(super) fn render_on(
+        &self,
+        node: &Node,
+        owner: &Entity<Conversation>,
+        cx: &App,
+    ) -> AnyElement {
+        if let Some(rule) = node.style.hover_display {
+            let hovered = cx
+                .try_global::<HostedHoverSources>()
+                .is_some_and(|s| s.0.contains(&(owner.entity_id(), self.namespace, rule.source)));
+            if hovered != rule.show_when_hovered {
+                return gpui::Empty.into_any_element();
+            }
+        }
+        #[cfg(any(test, feature = "render-probe"))]
+        {
+            let _layer = if super::bbox_probe::is_active() {
+                let own = if node.dom_role.as_deref() == Some("dialog") {
+                    "dialog"
+                } else if node.portal || node.anchored_menu || matches!(node.dom_role.as_deref(), Some("menu" | "listbox")) {
+                    "popup"
+                } else {
+                    "base"
+                };
+                super::bbox_probe::enter_layer(own)
+            } else {
+                None
+            };
+            let element = self.render_on_inner(node, owner, cx);
+            super::bbox_probe::wrap_hosted(self.namespace, node, element)
+        }
+        #[cfg(not(any(test, feature = "render-probe")))]
+        {
+            self.render_on_inner(node, owner, cx)
+        }
+    }
+
+    fn render_on_inner(
         &self,
         node: &Node,
         owner: &Entity<Conversation>,
@@ -1655,13 +2325,15 @@ impl Surface<'_> {
             .iter()
             .any(|event| event == "pointerMove");
         let measured_pointer = node.zoom_frame || node.measure;
+        let local_hover = node.style.hover_display_source;
+        let namespace = self.namespace;
         #[cfg(test)]
         let hover_probe = presentation.hover_probe.filter(|_| !node.disabled && node.style.hover_color.is_some());
         #[cfg(test)]
         let observe_hover = hover_probe.is_some();
         #[cfg(not(test))]
         let observe_hover = false;
-        if enters || leaves || previews || observe_hover {
+        if enters || leaves || previews || observe_hover || local_hover {
             let send = self.on_event.clone();
             element = element.on_hover(hosted_listener(
                 owner,
@@ -1669,6 +2341,18 @@ impl Surface<'_> {
                     #[cfg(test)]
                     if let Some(probe) = &hover_probe {
                         probe.set(*inside);
+                    }
+                    if local_hover {
+                        let key = (cx.entity_id(), namespace, id);
+                        let sources = cx.default_global::<HostedHoverSources>();
+                        let changed = if *inside {
+                            sources.0.insert(key)
+                        } else {
+                            sources.0.remove(&key)
+                        };
+                        if changed {
+                            cx.notify();
+                        }
                     }
                     if *inside && enters {
                         send(this, id, Event::Pointer("pointerEnter"), window, cx);
@@ -1790,7 +2474,7 @@ impl Surface<'_> {
                     .into_any_element();
             }
         }
-        if node.style.flatten_text
+        if (node.style.flatten_text
             && node
                 .find(|child| {
                     child.focusable()
@@ -1801,14 +2485,24 @@ impl Surface<'_> {
                         || child.inline_flow
                         || !child.events.is_empty()
                 })
-                .is_none()
+                .is_none())
+            || (node.style.flex_none
+                && node.style.width.is_none()
+                && node.style.max_width.is_none()
+                && !node.children.is_empty()
+                && node.children.iter().all(Node::is_plain_text))
         {
             return element.child(node.collect_text()).into_any_element();
         }
         let children = node
             .children
             .iter()
-            .filter(|child| self.show_portals || !child.portal);
+            .filter(|child| {
+                (self.show_portals || !child.portal)
+                    && self
+                        .omit_native_slot
+                        .is_none_or(|slot| child.native_slot.as_deref() != Some(slot))
+            });
         let mut children: Vec<_> = children.collect();
         if children.iter().any(|child| child.style.z_index.is_some()) {
             children.sort_by_key(|child| child.style.z_index.unwrap_or_default());
@@ -2016,12 +2710,13 @@ pub(super) fn anchored_portal_at(
         .occlude()
         .on_mouse_down_out(hosted_listener(
             owner,
-            move |this, event: &gpui::MouseDownEvent, _, _| {
+            move |this, event: &gpui::MouseDownEvent, _, cx| {
                 if !anchor
                     .get()
                     .is_some_and(|bounds| bounds.contains(&event.position))
                 {
                     dismiss(this);
+                    cx.notify();
                 }
             },
         ))
@@ -2056,4 +2751,51 @@ pub(super) fn hidden_window_size(window: &Window, size: Size<Pixels>) -> impl Fn
         };
         if ok == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn bbox_meta_filters_hidden_and_clickable_wrappers_and_emits_row_keys() {
+    let hidden_unpin: Node = serde_json::from_value(serde_json::json!({
+        "id": 90,
+        "role": "button",
+        "label": "从侧边栏取消固定",
+        "style": { "opacity": 0.0 },
+        "children": [],
+        "events": ["click"]
+    }))
+    .unwrap();
+    assert!(hidden_unpin.bbox_meta("react-workspace").is_none());
+
+    let search_wrapper: Node = serde_json::from_value(serde_json::json!({
+        "id": 104,
+        "style": {},
+        "children": [{
+            "id": 103,
+            "role": "button",
+            "label": "搜索会话",
+            "style": {},
+            "children": [],
+            "events": ["click"]
+        }],
+        "events": ["click"]
+    }))
+    .unwrap();
+    assert!(search_wrapper.bbox_meta("react-workspace").is_none());
+    let child_meta = search_wrapper.children[0].bbox_meta("react-workspace").unwrap();
+    assert_eq!(child_meta.key, "button:搜索会话");
+
+    let session_row: Node = serde_json::from_value(serde_json::json!({
+        "id": 136,
+        "role": "button",
+        "domRole": "treeitem",
+        "rowKey": "session:desktop-history-benchmark",
+        "style": {},
+        "children": [{ "id": 137, "text": "未命名", "style": {}, "children": [], "events": [] }],
+        "events": ["click"]
+    }))
+    .unwrap();
+    let row_meta = session_row.bbox_meta("react-workspace").unwrap();
+    assert_eq!(row_meta.key, "row:session:desktop-history-benchmark");
+    assert_eq!(row_meta.role, "treeitem");
 }

@@ -283,6 +283,8 @@ impl UiPreferences {
         // DSH-ADAPT[native-theme] 全局覆盖 rok-ui 色板以匹配锁定版 DSH，所有读取这些颜色的原生控件都会受影响。
         let dark = mode.is_dark();
         let colors = &mut theme.colors;
+        colors.background = rgb(if dark { 0x151517 } else { 0xffffff }).into();
+        colors.muted = rgb(if dark { 0x1b1b1c } else { 0xf9fafb }).into();
         colors.primary = rgb(if dark { 0x7aaaff } else { 0x4176e6 }).into();
         colors.primary_foreground = rgb(0xffffff).into();
         colors.ring = colors.primary;

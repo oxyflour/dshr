@@ -34,6 +34,7 @@ impl Render for Scene {
                 namespace: "parity",
                 show_portals: true,
                 inline_text: false,
+                omit_native_slot: None,
                 markdown: None,
                 present: &|node| Presentation {
                     bounds_probe: self.markers.get(&node.id),
