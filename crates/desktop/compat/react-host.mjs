@@ -11,7 +11,7 @@ import { consumeEscape, useOutsidePress, controlPrimitives, createControlDocumen
 import { contentPrimitives } from './react-content-primitives.mjs';
 import { createSnapshotStore } from './react-snapshot.mjs';
 
-export { createSnapshotStore };
+export { batchUpdates, createSnapshotStore } from './react-snapshot.mjs';
 
 import { bindStore } from './react-state.mjs';
 export { bindStore, createLocale, createSlots } from './react-state.mjs';
@@ -42,7 +42,7 @@ export function createReactHost(archivePath, output) {
         '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b') };
   });
 
-  const { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle,
+  const { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle,
     inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue } = createStyleEngine([base, design, elevation], () => current);
 
   function buildElementMeta(view, id, siblingsMeta = [], index = 0, count = 1) {
@@ -86,6 +86,27 @@ export function createReactHost(archivePath, output) {
     return false;
   }
 
+  function styleShallowEqual(a, b) {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    const ka = Object.keys(a);
+    const kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++) {
+      const k = ka[i];
+      if (!styleValuesEqual(a[k], b[k])) return false;
+    }
+    return true;
+  }
+
+  function markPath(view, id) {
+    let cur = id;
+    while (cur !== undefined && !view.dirtyPath.has(cur)) {
+      view.dirtyPath.add(cur);
+      cur = view.parents?.get(cur);
+    }
+  }
+
   function topChildId(view, id) {
     let cur = id;
     while (cur !== undefined && cur !== view.element) {
@@ -109,84 +130,204 @@ export function createReactHost(archivePath, output) {
   }
 
   function publish(view, dirtyTopIds) {
+    beginFrame();
+    try {
     const activeHoverSources = new Set();
-    const serialize = (id, zoom, noWrap = false, inherited, ancestors = [], restDisplays, hoverDisplays, ancMeta = [], elMeta) => {
+    const envKey = currentEnvKey();
+    const isReset = view.fullDirty || view.lastEnvKey !== envKey;
+    if (isReset) {
+      view.projCache.clear();
+      view.lastEnvKey = envKey;
+      view.fullDirty = true;
+    }
+    const frameRev = ++view.frameRev;
+    const recomputedIds = new Set();
+    const patchUpsert = view.patchMode ? [] : null;
+    const emittedInPatch = view.patchMode ? new Set() : null;
+    const emitPatchNode = proj => {
+      if (!patchUpsert || !proj || emittedInPatch.has(proj.id)) return;
+      emittedInPatch.add(proj.id);
+      const { children: ch, ...rest } = proj;
+      patchUpsert.push({ ...rest, childIds: ch ? ch.map(c => c.id) : [] });
+    };
+    const serialize = (id, zoom, noWrap = false, inherited, ancestors = [], restDisplays, hoverDisplays, ancMeta = [], elMeta, ancDirty = false, sibDirty = false, idx = 0, cnt = 1) => {
       const node = view.nodes.get(id);
       if (!node) return undefined;
-      const { domAttributes, selectorAttributes, cssClasses, attrs, explicitStyle, initialStyle, ...projected } = node;
-      if (node.zoomFrame) {
-        const frame = view.elements.get(id);
-        zoom = { width: frame?.querySelector('[data-document-zoom-scrollport]')?.clientWidth ?? 0,
-          mode: frame?.attributes.get('data-document-zoom-mode') ?? node.zoomMode,
-          scale: Number(frame?.variables.get('--document-zoom') ?? 1) };
-      }
-      elMeta ??= buildElementMeta(view, id);
-      const { style: matchedRaw, customVars } = matchRulesWithVars(
-        elMeta, ancMeta, elMeta.siblings, elMeta.index, elMeta.count, inherited,
+      const inNoWrap = noWrap;
+      const cached = !view.fullDirty ? view.projCache.get(id) : undefined;
+      const onPath = view.dirtyPath.has(id);
+      const selfDirty = view.dirtySelf.has(id);
+      const childrenDirty = view.dirtyChildren.has(id);
+      const canReuseOwn = Boolean(
+        cached &&
+        !node.zoomFrame &&
+        !selfDirty &&
+        !ancDirty &&
+        !sibDirty &&
+        !childrenDirty &&
+        cached.inNoWrap === inNoWrap &&
+        cached.zoom === zoom &&
+        cached.inherited === inherited &&
+        cached.restDisplays === restDisplays &&
+        cached.hoverDisplays === hoverDisplays &&
+        cached.index === idx &&
+        cached.count === cnt
       );
-      const matched = resolveColors(matchedRaw);
-      const cloneOverrides = {};
-      if (initialStyle && node.style) {
-        for (const [k, v] of Object.entries(node.style)) {
-          if ((k === 'focusColor' || k === 'highlightColor') && initialStyle[k] === undefined) continue;
-          if (!styleValuesEqual(v, initialStyle[k])) cloneOverrides[k] = v;
+      if (canReuseOwn && !onPath) {
+        if (cached.hoverSources) {
+          for (const src of cached.hoverSources) activeHoverSources.add(src);
         }
+        return cached.hidden ? undefined : cached.node;
       }
-      const effectiveExplicit = { ...explicitStyle, ...cloneOverrides };
-      const merged = { ...matched, ...effectiveExplicit };
-      for (const [k, v] of Object.entries(merged)) {
-        if (v === null || v === undefined) delete merged[k];
-      }
-      if (effectiveExplicit.padding !== undefined) {
-        for (const side of ['paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
-          if (effectiveExplicit[side] === undefined) delete merged[side];
+
+      const { domAttributes, selectorAttributes, cssClasses, attrs, explicitStyle, initialStyle, ...projected } = node;
+      let style;
+      let effectiveExplicit;
+      let variables;
+      let scope;
+      let childRestDisplays;
+      let childHoverDisplays;
+      let childNoWrap;
+      let nextAncMeta;
+      if (canReuseOwn) {
+        elMeta = cached.elMeta;
+        style = cached.ownStyle ? { ...cached.ownStyle } : undefined;
+        effectiveExplicit = explicitStyle;
+        variables = cached.variables;
+        scope = cached.scope;
+        childRestDisplays = cached.childRestDisplays;
+        childHoverDisplays = cached.childHoverDisplays;
+        childNoWrap = cached.childNoWrap;
+        nextAncMeta = cached.nextAncMeta;
+        if (cached.hidden) return undefined;
+      } else {
+        if (node.zoomFrame) {
+          const frame = view.elements.get(id);
+          zoom = { width: frame?.querySelector('[data-document-zoom-scrollport]')?.clientWidth ?? 0,
+            mode: frame?.attributes.get('data-document-zoom-mode') ?? node.zoomMode,
+            scale: Number(frame?.variables.get('--document-zoom') ?? 1) };
         }
-      }
-      if (effectiveExplicit.margin !== undefined) {
-        for (const side of ['marginInline', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'marginLeftAuto']) {
-          if (effectiveExplicit[side] === undefined) delete merged[side];
+        elMeta ??= buildElementMeta(view, id, [], idx, cnt);
+        const { style: matchedRaw, customVars } = matchRulesWithVars(
+          elMeta, ancMeta, elMeta.siblings, elMeta.index, elMeta.count, inherited,
+        );
+        const matched = resolveColors(matchedRaw);
+        const cloneOverrides = {};
+        if (initialStyle && node.style) {
+          for (const [k, v] of Object.entries(node.style)) {
+            if ((k === 'focusColor' || k === 'highlightColor') && initialStyle[k] === undefined) continue;
+            if (!styleValuesEqual(v, initialStyle[k])) cloneOverrides[k] = v;
+          }
         }
+        effectiveExplicit = { ...explicitStyle, ...cloneOverrides };
+        const merged = { ...matched, ...effectiveExplicit };
+        for (const [k, v] of Object.entries(merged)) {
+          if (v === null || v === undefined) delete merged[k];
+        }
+        if (effectiveExplicit.padding !== undefined) {
+          for (const side of ['paddingInline', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft']) {
+            if (effectiveExplicit[side] === undefined) delete merged[side];
+          }
+        }
+        if (effectiveExplicit.margin !== undefined) {
+          for (const side of ['marginInline', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft', 'marginLeftAuto']) {
+            if (effectiveExplicit[side] === undefined) delete merged[side];
+          }
+        }
+        for (const keep of ['focusColor', 'highlightColor', 'hoverGroup', 'groupOpacity', 'focusOpacity', 'svgSway', 'hoverDisplay', 'hoverDisplaySource']) {
+          if (node.style?.[keep] !== undefined && merged[keep] === undefined) merged[keep] = node.style[keep];
+        }
+        if (node.disabled && node.style?.opacity !== undefined && merged.opacity === undefined) {
+          merged.opacity = node.style.opacity;
+        }
+        if (node.tag === 'button' && merged.hoverTextColor && !merged.hoverColor && node.label && !node.disabled) {
+          merged.hoverColor ??= color(token('--dsw-alias-interactive-bg-hover'));
+        }
+        const baseVars = Object.keys(customVars).length ? { ...inherited, ...customVars } : inherited;
+        const { style: computed, variables: nextVars } = inherit(cssClasses, merged, baseVars);
+        variables = computed.color !== undefined
+          ? { ...nextVars, $currentColor: computed.color }
+          : nextVars;
+        style = resolveHoverDisplay(cssClasses, restDisplays, hoverDisplays, computed);
+        if (style?.hidden) {
+          view.projCache.set(id, {
+            hidden: true, elMeta, inNoWrap, zoom, inherited, restDisplays, hoverDisplays, index: idx, count: cnt,
+            rev: frameRev, hoverSources: null,
+          });
+          if (view.patchMode && cached && !cached.hidden) view.pendingRemoved.add(id);
+          return undefined;
+        }
+        if (style?.hoverDisplay) activeHoverSources.add(style.hoverDisplay.source);
+        childRestDisplays = descendantDisplay(cssClasses, Boolean(view.hovered?.has(id)), restDisplays);
+        childHoverDisplays = descendantDisplay(cssClasses, true, hoverDisplays, id);
+        childNoWrap = node.tag !== 'pre' && node.tag !== 'textarea' && (style?.noWrap ?? inNoWrap);
+        const parents = parentClasses(cssClasses);
+        scope = parents.length ? ancestors.concat(parents) : ancestors;
+        nextAncMeta = ancMeta.concat([elMeta]);
       }
-      for (const keep of ['focusColor', 'highlightColor', 'hoverGroup', 'groupOpacity', 'focusOpacity', 'svgSway', 'hoverDisplay', 'hoverDisplaySource']) {
-        if (node.style?.[keep] !== undefined && merged[keep] === undefined) merged[keep] = node.style[keep];
-      }
-      if (node.disabled && node.style?.opacity !== undefined && merged.opacity === undefined) {
-        merged.opacity = node.style.opacity;
-      }
-      if (node.tag === 'button' && merged.hoverTextColor && !merged.hoverColor && node.label && !node.disabled) {
-        merged.hoverColor ??= color(token('--dsw-alias-interactive-bg-hover'));
-      }
-      const baseVars = Object.keys(customVars).length ? { ...inherited, ...customVars } : inherited;
-      const { style: computed, variables: nextVars } = inherit(cssClasses, merged, baseVars);
-      const variables = computed.color !== undefined
-        ? { ...nextVars, $currentColor: computed.color }
-        : nextVars;
-      let style = resolveHoverDisplay(cssClasses, restDisplays, hoverDisplays, computed);
-      if (style?.hidden) return;
-      if (style?.hoverDisplay) activeHoverSources.add(style.hoverDisplay.source);
-      const childRestDisplays = descendantDisplay(cssClasses, Boolean(view.hovered?.has(id)), restDisplays);
-      const childHoverDisplays = descendantDisplay(cssClasses, true, hoverDisplays, id);
-      noWrap = node.tag !== 'pre' && node.tag !== 'textarea' && (style?.noWrap ?? noWrap);
+
+      const ownStyleSnap = style;
       // DSH-CSS[nowrap] 既有规则。继承单行约束并折叠硬换行，pre 和 textarea 处重置。
-      if (noWrap && typeof projected.text === 'string') {
+      if (childNoWrap && typeof projected.text === 'string') {
         projected.text = projected.text.replace(/[ \t]*(?:(?:\r\n?|\n)[ \t]*)+/g, ' ');
       }
-      const parents = parentClasses(cssClasses);
-      const scope = parents.length ? ancestors.concat(parents) : ancestors;
-      const nextAncMeta = ancMeta.concat([elMeta]);
-      const validChildIds = node.children.filter(cid => view.nodes.has(cid));
-      const childSibs = [];
-      for (let idx = 0; idx < validChildIds.length; idx++) {
-        childSibs.push(buildElementMeta(view, validChildIds[idx], childSibs, idx, validChildIds.length));
+      const validChildIds = canReuseOwn ? cached.validChildIds : node.children.filter(cid => view.nodes.has(cid));
+      let childSibs;
+      if (canReuseOwn && cached.childSibs) {
+        childSibs = cached.childSibs;
+        let clonedSibs = false;
+        for (let cidx = 0; cidx < validChildIds.length; cidx++) {
+          const cid = validChildIds[cidx];
+          if (view.dirtySelf.has(cid) || view.dirtySubtree.has(cid) || view.dirtyPath.has(cid)) {
+            if (!clonedSibs) {
+              childSibs = childSibs.slice();
+              clonedSibs = true;
+            }
+            childSibs[cidx] = buildElementMeta(view, cid, childSibs, cidx, validChildIds.length);
+          }
+        }
+      } else {
+        childSibs = [];
+        for (let cidx = 0; cidx < validChildIds.length; cidx++) {
+          childSibs.push(buildElementMeta(view, validChildIds[cidx], childSibs, cidx, validChildIds.length));
+        }
       }
-      const children = validChildIds.flatMap((cid, idx) => {
-        const child = serialize(cid, zoom, noWrap, variables, scope, childRestDisplays, childHoverDisplays, nextAncMeta, childSibs[idx]);
-        if (!child) return [];
+
+      const childAncDirty = ancDirty || view.dirtySubtree.has(id);
+      const preHoverSize = activeHoverSources.size;
+      const children = [];
+      let prevChildSubtreeDirty = false;
+      for (let cidx = 0; cidx < validChildIds.length; cidx++) {
+        const cid = validChildIds[cidx];
+        const child = serialize(
+          cid, zoom, childNoWrap, variables, scope, childRestDisplays, childHoverDisplays,
+          nextAncMeta, childSibs[cidx], childAncDirty, prevChildSubtreeDirty || childrenDirty, cidx, validChildIds.length,
+        );
+        prevChildSubtreeDirty = view.dirtySubtree.has(cid);
+        if (!child) continue;
         // DSH-CSS[contents] 公共规则。移除无交互的 display:contents 布局盒，保留事件、插槽和浮层边界。
-        return child.style?.contents && !child.events?.length && !child.seat && !child.portal
-          ? child.children : [child];
-      });
-      const classesFor = id => view.nodes.get(id)?.cssClasses;
+        if (child.style?.contents && !child.events?.length && !child.seat && !child.portal) {
+          for (const gc of child.children) {
+            children.push(view.patchMode || !recomputedIds.has(gc.id) ? { ...gc } : gc);
+          }
+        } else {
+          children.push(recomputedIds.has(child.id) ? child : { ...child });
+        }
+      }
+      const subtreeHoverSources = [];
+      if (activeHoverSources.size > preHoverSize || (cached?.hoverSources && !canReuseOwn)) {
+        for (const src of activeHoverSources) {
+          if (src !== id) subtreeHoverSources.push(src);
+        }
+      } else if (cached?.hoverSources) {
+        for (const src of cached.hoverSources) {
+          if (src !== id) subtreeHoverSources.push(src);
+        }
+      }
+      if (style?.hoverDisplay) subtreeHoverSources.push(style.hoverDisplay.source);
+
+      const classesFor = cid => view.nodes.get(cid)?.cssClasses;
+      const beforeChildStyles = children.map(c => c.style);
       style = resolveHover(cssClasses, children, classesFor, variables, style);
       applyChildren(cssClasses, children, classesFor, scope, style, variables);
       if (activeHoverSources.has(id)) {
@@ -196,19 +337,30 @@ export function createReactHost(archivePath, output) {
         const next = { ...style };
         if (next.position === 'absolute') delete next.position;
         for (const side of ['top', 'right', 'bottom', 'left', 'fill']) {
-          if (effectiveExplicit[side] === undefined) delete next[side];
+          if (effectiveExplicit?.[side] === undefined) delete next[side];
         }
         style = next;
       }
       // DSH-ADAPT[workspace-scroll] 原版 listArea 在滚动模式是块容器。GPUI 的列容器
       // 会把 flex:1 的包裹层压到视口高度。仅沿列表的纵向包裹层恢复内容高度，保留行内分宽。
+      const touchedDeepChildren = [];
       if (domAttributes?.includes('data-sidebar-list-area') && style.scroll) {
-        const sizeContent = item => {
+        const sizeContent = (item, topLevel) => {
           if (!item.style || item.portal || item.style.position === 'absolute') return;
+          const prevStyle = item.style;
           item.style = { ...item.style, flexGrow: false, flexNone: true };
-          if (item.style.flexDirection === 'column' && !item.style.scroll) item.children.forEach(sizeContent);
+          if (!topLevel && !recomputedIds.has(item.id) && !styleShallowEqual(prevStyle, item.style)) {
+            touchedDeepChildren.push(item);
+          }
+          if (item.style.flexDirection === 'column' && !item.style.scroll) {
+            item.children = item.children.map(sub => {
+              const copy = recomputedIds.has(sub.id) ? sub : { ...sub };
+              sizeContent(copy, false);
+              return copy;
+            });
+          }
         };
-        children.forEach(sizeContent);
+        for (const item of children) sizeContent(item, true);
       }
       // DSH-ADAPT[session-actions] 会话悬浮按钮按宽度、外边距和间隔预留整排空间，避免标题把按钮挤成多行。
       // 依赖锁定版 CSS 模块类名，升级时核对 wnFoaW_rowActions。
@@ -235,7 +387,47 @@ export function createReactHost(archivePath, output) {
           image.style = { ...image.style, ...size, fullWidth: false, flexNone: true };
         }
       }
-      return { ...projected, style, children };
+      if (view.patchMode) {
+        for (const deep of touchedDeepChildren) emitPatchNode(deep);
+        const prevPost = cached?.childPostStyles;
+        for (let cidx = 0; cidx < children.length; cidx++) {
+          const c = children[cidx];
+          if (recomputedIds.has(c.id)) {
+            emitPatchNode(c);
+          } else {
+            const oldPost = prevPost?.get(c.id) ?? beforeChildStyles[cidx];
+            if (!styleShallowEqual(oldPost, c.style)) emitPatchNode(c);
+          }
+        }
+      }
+      const childPostStyles = view.patchMode ? new Map(children.map(c => [c.id, c.style])) : undefined;
+      const result = { ...projected, style, children };
+      recomputedIds.add(id);
+      view.projCache.set(id, {
+        hidden: false,
+        node: result,
+        ownStyle: ownStyleSnap,
+        elMeta,
+        variables,
+        scope,
+        childRestDisplays,
+        childHoverDisplays,
+        childNoWrap,
+        nextAncMeta,
+        validChildIds,
+        childSibs,
+        childPostStyles,
+        inNoWrap,
+        zoom,
+        inherited,
+        restDisplays,
+        hoverDisplays,
+        index: idx,
+        count: cnt,
+        hoverSources: subtreeHoverSources.length ? subtreeHoverSources : null,
+        rev: frameRev,
+      });
+      return result;
     };
     const rootAttrs = platform === 'darwin'
       ? { 'data-platform': 'darwin' }
@@ -306,13 +498,49 @@ export function createReactHost(archivePath, output) {
         }
       }
       view.emitSeats(serialized, activeSeats);
+      view.dirtySelf.clear();
+      view.dirtySubtree.clear();
+      view.dirtyChildren.clear();
+      view.dirtyPath.clear();
+      view.pendingRemoved.clear();
+      view.fullDirty = false;
       return;
     }
-    if (view.emit) view.emit(serialize(view.element, undefined, false, undefined, [], undefined, undefined, rootAncestors) ?? null);
-    else emit(view, 'frame', { tree: serialize(view.element, undefined, false, undefined, [], undefined, undefined, rootAncestors) ?? null });
+    const root = serialize(view.element, undefined, false, undefined, [], undefined, undefined, rootAncestors) ?? null;
+    if (view.patchMode && !view.emit && !view.emitSeats) {
+      if (root) emitPatchNode(root);
+      const remove = [...view.pendingRemoved];
+      view.pendingRemoved.clear();
+      const rootId = root ? root.id : null;
+      if (isReset || patchUpsert.length || remove.length || rootId !== view.lastRootId) {
+        view.lastRootId = rootId;
+        emit(view, 'patch', { root: rootId, reset: isReset, upsert: patchUpsert, remove });
+      }
+    } else if (view.emit) {
+      view.emit(root);
+    } else {
+      emit(view, 'frame', { tree: root });
+    }
+    view.dirtySelf.clear();
+    view.dirtySubtree.clear();
+    view.dirtyChildren.clear();
+    view.dirtyPath.clear();
+    view.fullDirty = false;
+    } finally {
+      endFrame();
+    }
   }
 
   function invalidate(view, nodeId) {
+    if (view) {
+      if (nodeId !== undefined) {
+        view.dirtySelf.add(nodeId);
+        view.dirtySubtree.add(nodeId);
+        markPath(view, nodeId);
+      } else {
+        view.fullDirty = true;
+      }
+    }
     if (view.emitSeats) {
       if (nodeId !== undefined && !view.dirtyAll) {
         const top = topChildId(view, nodeId);
@@ -346,11 +574,14 @@ export function createReactHost(archivePath, output) {
       view.dirtyAll = false;
       if (dirtyAll) view.pendingDirtyTopIds = undefined;
     }
-    for (const [op, id, argument, detail] of JSON.parse(wire)) {
+    const ops = typeof wire === 'string' ? JSON.parse(wire) : wire;
+    for (const [op, id, argument, detail] of ops) {
       const node = nodes.get(id);
       switch (op) {
         case 'createElement':
           nodes.set(id, { id, children: [], events: [] });
+          view.dirtySelf.add(id);
+          markPath(view, id);
           if (incremental && !dirtyAll) touchedIds.add(id);
           break;
         case 'destroyElement': {
@@ -363,7 +594,16 @@ export function createReactHost(archivePath, output) {
             const parent = nodes.get(parentId);
             if (parent) parent.children = parent.children.filter(child => child !== id);
             view.parents.delete(id);
+            view.dirtySelf.add(parentId);
+            view.dirtyChildren.add(parentId);
+            markPath(view, parentId);
           }
+          view.projCache.delete(id);
+          view.dirtySelf.delete(id);
+          view.dirtySubtree.delete(id);
+          view.dirtyChildren.delete(id);
+          view.dirtyPath.delete(id);
+          view.pendingRemoved.add(id);
           dom.mutation(view, id, 'childList');
           view.hovered?.delete(id);
           nodes.delete(id);
@@ -378,11 +618,23 @@ export function createReactHost(archivePath, output) {
           node.children = node.children.filter(child => child !== argument);
           const before = op === 'insertBefore' ? node.children.indexOf(detail) : -1;
           node.children.splice(before < 0 ? node.children.length : before, 0, argument);
-          if (incremental && !dirtyAll && view.parents?.has(argument)) {
+          const prevParentId = view.parents?.get(argument);
+          if (prevParentId !== undefined && prevParentId !== id) {
+            view.dirtySelf.add(prevParentId);
+            view.dirtyChildren.add(prevParentId);
+            markPath(view, prevParentId);
+            view.dirtySelf.add(argument);
+            view.dirtySubtree.add(argument);
+          }
+          if (incremental && !dirtyAll && prevParentId !== undefined) {
             const oldTop = topChildId(view, argument);
             if (oldTop !== undefined && oldTop !== argument) dirtyTopIds.add(oldTop);
           }
           view.parents?.set(argument, id);
+          view.dirtySelf.add(id);
+          view.dirtyChildren.add(id);
+          markPath(view, id);
+          if (view.dirtyPath.has(argument) || view.dirtySelf.has(argument)) markPath(view, argument);
           if (incremental && !dirtyAll) {
             if (id === view.element) dirtyTopIds.add(argument);
             else {
@@ -395,10 +647,13 @@ export function createReactHost(archivePath, output) {
         }
         case 'setRoot':
           view.element = id;
+          view.fullDirty = true;
           if (incremental) dirtyAll = true;
           break;
         case 'setText':
           node.text = argument;
+          view.dirtySelf.add(id);
+          markPath(view, id);
           dom.mutation(view, id, 'characterData');
           if (incremental && !dirtyAll) {
             if (id === view.element) dirtyAll = true;
@@ -411,6 +666,9 @@ export function createReactHost(archivePath, output) {
             node.style.highlightColor = color(token('--dsw-alias-interactive-bg-hover'));
             node.style.focusColor = color(token('--dsw-alias-state-business-primary'));
           }
+          view.dirtySelf.add(id);
+          view.dirtySubtree.add(id);
+          markPath(view, id);
           if (incremental && !dirtyAll) {
             if (id === view.element) dirtyAll = true;
             else touchedIds.add(id);
@@ -420,12 +678,36 @@ export function createReactHost(archivePath, output) {
         case 'setEventListener':
           node.events = node.events.filter(event => event !== argument);
           if (detail) node.events.push(argument);
+          view.dirtySelf.add(id);
+          markPath(view, id);
           if (incremental && !dirtyAll) {
             if (id === view.element) dirtyAll = true;
             else touchedIds.add(id);
           }
           break;
         case 'setCustomProp':
+          view.dirtySelf.add(id);
+          if (
+            argument === 'hostCssClasses' ||
+            argument === 'hostAttrs' ||
+            argument === 'hostInitialStyle' ||
+            argument === 'hostExplicitStyle' ||
+            argument === 'hostDomId' ||
+            argument === 'hostTag' ||
+            argument === 'hostDomAttributes' ||
+            argument === 'hostSelectorAttributes' ||
+            argument === 'hostDisabled' ||
+            argument === 'hostSelected' ||
+            argument === 'hostZoomFrame' ||
+            argument === 'hostZoomMode' ||
+            argument === 'hostZoomHidden' ||
+            argument === 'hostZoomSurface' ||
+            argument === 'hostPortal' ||
+            argument === 'hostSeat'
+          ) {
+            view.dirtySubtree.add(id);
+          }
+          markPath(view, id);
           if (incremental && !dirtyAll) {
             if (id === view.element) dirtyAll = true;
             else touchedIds.add(id);
@@ -1603,7 +1885,10 @@ export function createReactHost(archivePath, output) {
     close();
     current = { ...message, ...fields, abort: new AbortController(), disposers: [],
       requests: new Map(), selection: new AbortController(),
-      nodes: new Map(), parents: new Map(), elements: new Map(), handlers: new Map() };
+      nodes: new Map(), parents: new Map(), elements: new Map(), handlers: new Map(),
+      dirtySelf: new Set(), dirtySubtree: new Set(), dirtyChildren: new Set(), dirtyPath: new Set(),
+      projCache: new Map(), pendingRemoved: new Set(), fullDirty: true, lastEnvKey: '', frameRev: 0,
+      patchMode: Boolean(message.patch), lastRootId: undefined };
     return current;
   }
 
@@ -1619,6 +1904,7 @@ export function createReactHost(archivePath, output) {
     if (view !== current || message.serial !== view.serial) return;
     if (message.kind === 'viewport' && view.component && view.viewportWidth !== message.viewportWidth) {
       view.viewportWidth = message.viewportWidth;
+      view.fullDirty = true;
       return flushSync(() => view.root.render(React.cloneElement(view.component)));
     }
     if (message.kind === 'reply') return view.requests.get(message.request)?.(message.result);

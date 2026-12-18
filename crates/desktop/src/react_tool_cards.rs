@@ -2,7 +2,7 @@
 use std::time::Duration;
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     ops::Range,
     path::{Path, PathBuf},
     rc::Rc,
@@ -53,6 +53,8 @@ mod document_pages;
 mod review;
 
 const CARD_CACHE: usize = 128;
+const SESSION_VISUAL_CACHE: usize = 4;
+const SESSION_VISUAL_CARD_LIMIT: usize = 64;
 const QUOTE_SEAT: &str = "transcript-quote";
 const DOCKED_SEAT: &str = "docked-file-preview:";
 const PREVIEW_SEAT: &str = "floating-file-preview:";
@@ -288,18 +290,28 @@ struct Requests {
     cards: HashMap<String, Request>,
 }
 
-struct Request {
-    index: usize,
+#[derive(Clone, PartialEq, Eq)]
+struct CachedCardFingerprint {
     revision: u64,
     child: bool,
     questions: Vec<String>,
     reply: Option<ReplyState>,
     process: Option<Value>,
     workflow: Option<WorkflowView>,
+}
+
+struct CachedCard {
+    card: Card,
+    fingerprint: CachedCardFingerprint,
+}
+
+struct Request {
+    index: usize,
+    fingerprint: CachedCardFingerprint,
     touched: u64,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct ReplyState {
     fork_at: Option<u64>,
     can_fork: bool,
@@ -307,14 +319,14 @@ struct ReplyState {
     rating: Option<FeedbackRating>,
 }
 
-#[derive(PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WorkflowView {
     abandoned: bool,
     active_members: Vec<WorkflowMember>,
 }
 
-#[derive(PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 struct WorkflowMember {
     id: String,
     mode: &'static str,
@@ -712,6 +724,8 @@ pub(super) struct ReactToolCards {
     scope: Option<TranscriptScope>,
     requests: RefCell<Requests>,
     cards: HashMap<String, Card>,
+    stale_cards: HashMap<String, CachedCard>,
+    session_card_cache: VecDeque<(TranscriptScope, HashMap<String, CachedCard>)>,
     statistics: Option<Card>,
     statistics_snapshot: Option<Value>,
     running_status: Option<Card>,
@@ -982,18 +996,33 @@ impl ReactToolCards {
         }
     }
 
-    fn request(
-        &self,
-        key: &str,
-        source: CardSource<'_>,
-        index: usize,
+    fn is_cacheable_card(key: &str, card: &Card) -> bool {
+        const PREFIXES: [&str; 16] = [
+            "user:",
+            "assistant:",
+            "assistant-image:",
+            "reply:",
+            "tool:",
+            "command:",
+            "process:",
+            "step-process:",
+            "deliverables:",
+            "workspace-review:",
+            "job-notice:",
+            "model-status:",
+            "goal-command-input:",
+            "schedule-created:",
+            "submitted-plans:",
+            "workflow-run:",
+        ];
+        card.inputs.is_empty() && PREFIXES.iter().any(|prefix| key.starts_with(prefix))
+    }
+
+    fn card_fingerprint(
+        source: &CardSource<'_>,
         conversation: &Conversation,
-    ) {
-        if self.worker.is_none() || self.scope.is_none() || self.error.is_some() {
-            return;
-        }
-        let mut requests = self.requests.borrow_mut();
-        let (revision, child, questions) = match &source {
+    ) -> CachedCardFingerprint {
+        let (revision, child, questions) = match source {
             CardSource::Tool(tool) => (
                 tool.hosted_revision,
                 tool.hosted_child(conversation).is_some(),
@@ -1029,33 +1058,59 @@ impl ReactToolCards {
                 Vec::new(),
             ),
         };
-        let reply = match &source {
+        let reply = match source {
             CardSource::Reply(message) => Some(ReplyState::new(message, conversation)),
             _ => None,
         };
-        let process = match &source {
+        let process = match source {
             CardSource::Process { projection, .. } | CardSource::StepProcess { projection, .. } => {
-                Some(projection)
+                Some(projection.clone())
             }
             _ => None,
         };
-        let workflow = match &source {
+        let workflow = match source {
             CardSource::WorkflowRun(run) => Some(WorkflowView::new(conversation, run)),
             _ => None,
         };
+        CachedCardFingerprint {
+            revision,
+            child,
+            questions,
+            reply,
+            process,
+            workflow,
+        }
+    }
+
+    fn cached_card(&self, key: &str, fingerprint: &CachedCardFingerprint) -> Option<(&Card, bool)> {
+        if let Some(card) = self.cards.get(key) {
+            return Some((card, true));
+        }
+        self.stale_cards
+            .get(key)
+            .filter(|cached| cached.fingerprint == *fingerprint)
+            .map(|cached| (&cached.card, false))
+    }
+
+    fn request(
+        &self,
+        key: &str,
+        source: CardSource<'_>,
+        index: usize,
+        conversation: &Conversation,
+    ) -> CachedCardFingerprint {
+        let fingerprint = Self::card_fingerprint(&source, conversation);
+        if self.worker.is_none() || self.scope.is_none() || self.error.is_some() {
+            return fingerprint;
+        }
+        let mut requests = self.requests.borrow_mut();
         requests.clock += 1;
         let touched = requests.clock;
         if let Some(request) = requests.cards.get_mut(key) {
             request.index = index;
             request.touched = touched;
-            if request.revision == revision
-                && request.child == child
-                && request.questions == questions
-                && request.reply == reply
-                && request.process.as_ref() == process
-                && request.workflow == workflow
-            {
-                return;
+            if request.fingerprint == fingerprint {
+                return fingerprint;
             }
         } else {
             let step_process = matches!(source, CardSource::StepProcess { .. });
@@ -1079,7 +1134,7 @@ impl ReactToolCards {
         }
         let card = match source {
             CardSource::Tool(tool) => json!({ "key":key, "block":tool.hosted_block(None),
-                "child":child, "questions":questions }),
+                "child":fingerprint.child, "questions":fingerprint.questions }),
             CardSource::Deliverables { files, .. } => {
                 let files: Vec<_> = files.iter().map(PresentedFile::hosted).collect();
                 json!({"key":key, "files":files})
@@ -1095,7 +1150,7 @@ impl ReactToolCards {
                 json!({"key":key, "submittedPlans":{"turn":turn, "events":events}})
             }
             CardSource::WorkflowRun(run) => json!({"key":key, "workflowRun":{
-                "events":run.events, "view":workflow,
+                "events":run.events, "view":&fingerprint.workflow,
             }}),
             CardSource::WorkspaceReview { seq, turn } => {
                 json!({"key":key, "changes":{"seq":seq, "turn":turn}})
@@ -1131,7 +1186,7 @@ impl ReactToolCards {
                 json!({"key":key, "assistant":{"image":image.hosted()["attachment"]}})
             }
             CardSource::Reply(message) => {
-                let state = reply.as_ref().expect("reply state");
+                let state = fingerprint.reply.as_ref().expect("reply state");
                 let usage = message.reply_actions.as_ref().and_then(|actions| {
                     conversation.messages.stats.turn_usage_events(actions.turn)
                 });
@@ -1168,16 +1223,18 @@ impl ReactToolCards {
                 key.to_owned(),
                 Request {
                     index,
-                    revision,
-                    child,
-                    questions,
-                    reply,
-                    process: process.cloned(),
-                    workflow,
+                    fingerprint,
                     touched,
                 },
             );
+            return requests
+                .cards
+                .get(key)
+                .expect("inserted request")
+                .fingerprint
+                .clone();
         }
+        fingerprint
     }
 
     fn card_event(&self, id: u32, event: &str, fields: Value) {
@@ -1464,9 +1521,63 @@ impl Conversation {
             if client.worker.is_none()
                 || client.send(json!({"kind":"appearance", "serial":client.serial, "dark":appearance.dark, "theme":appearance}))
             {
+                client.session_card_cache.clear();
+                client.stale_cards.clear();
                 client.scope = selected;
             }
         } else if client.scope != selected {
+            let old_scope = client.scope.take();
+            let appearance_changed = old_scope
+                .as_ref()
+                .zip(selected.as_ref())
+                .is_some_and(|(old, next)| old.appearance != next.appearance);
+            if let Some(old_scope) = old_scope {
+                if appearance_changed || client.error.is_some() {
+                    client.session_card_cache.clear();
+                } else {
+                    let requests = &client.requests.get_mut().cards;
+                    let mut saved = HashMap::new();
+                    for (key, card) in client.cards.drain() {
+                        if saved.len() < SESSION_VISUAL_CARD_LIMIT
+                            && ReactToolCards::is_cacheable_card(&key, &card)
+                            && let Some(req) = requests.get(&key)
+                        {
+                            saved.insert(
+                                key,
+                                CachedCard {
+                                    card,
+                                    fingerprint: req.fingerprint.clone(),
+                                },
+                            );
+                        }
+                    }
+                    for (key, cached) in client.stale_cards.drain() {
+                        if saved.len() >= SESSION_VISUAL_CARD_LIMIT {
+                            break;
+                        }
+                        saved.entry(key).or_insert(cached);
+                    }
+                    if !saved.is_empty() {
+                        client
+                            .session_card_cache
+                            .retain(|(scope, _)| scope != &old_scope);
+                        if client.session_card_cache.len() >= SESSION_VISUAL_CACHE {
+                            client.session_card_cache.pop_front();
+                        }
+                        client.session_card_cache.push_back((old_scope, saved));
+                    }
+                }
+            }
+            client.stale_cards.clear();
+            if let Some(next_scope) = selected.as_ref()
+                && let Some(pos) = client
+                    .session_card_cache
+                    .iter()
+                    .position(|(scope, _)| scope == next_scope)
+                && let Some((_, cached)) = client.session_card_cache.remove(pos)
+            {
+                client.stale_cards = cached;
+            }
             client.serial += 1;
             client.scope = selected;
             if client.worker.is_none() {
@@ -1651,11 +1762,7 @@ impl Conversation {
         self.apply_tool_card_batch(vec![frame], cx);
     }
 
-    fn flush_card_batch_effects(
-        &mut self,
-        effects: &mut CardBatchEffects,
-        cx: &mut Context<Self>,
-    ) {
+    fn flush_card_batch_effects(&mut self, effects: &mut CardBatchEffects, cx: &mut Context<Self>) {
         let limit = self.messages.display_len();
         for range in contiguous_ranges(std::mem::take(&mut effects.dirty_rows), limit) {
             let count = range.len();
@@ -1906,6 +2013,7 @@ impl Conversation {
                     let message_changed = key.starts_with("assistant:")
                         || key.starts_with("schedule-created:")
                         || (old.is_none() && (key.starts_with("user:") || submitted_plans));
+                    client.stale_cards.remove(&key);
                     client.cards.insert(key, Card::update(*tree, old, cx));
                     let position = self.messages.display_index(request.index);
                     if position < self.messages.display_len() {
@@ -4122,9 +4230,9 @@ pub(super) fn render_card(
         CardSource::ScheduleCreated { .. } | CardSource::SubmittedPlans { .. }
     );
     let command_input = matches!(source, CardSource::GoalCommandInput { .. });
-    client.request(&key, source, index, view);
-    let frame = client.cards.get(&key);
-    if optional_tail && frame.is_some_and(|card| card.tree.children.is_empty()) {
+    let fingerprint = client.request(&key, source, index, view);
+    let frame = client.cached_card(&key, &fingerprint);
+    if optional_tail && frame.is_some_and(|(card, _)| card.tree.children.is_empty()) {
         return div().into_any_element();
     }
     div()
@@ -4135,7 +4243,9 @@ pub(super) fn render_card(
         })
         .when(!command_input, |row| row.px_2().py_1())
         .child(match frame {
-            Some(card) => render_node(card, &card.tree, false, view, owner, cx, None),
+            Some((card, live)) => {
+                render_node_with_live(card, &card.tree, false, live, view, owner, cx, None)
+            }
             None => div()
                 .h(px(28.))
                 .overflow_hidden()
@@ -5016,11 +5126,10 @@ pub(super) fn render_message_text(
         return None;
     }
     let key = source.key();
-    client.request(&key, source, index, view);
-    client
-        .cards
-        .get(&key)
-        .map(|card| render_node(card, &card.tree, false, view, owner, cx, width))
+    let fingerprint = client.request(&key, source, index, view);
+    client.cached_card(&key, &fingerprint).map(|(card, live)| {
+        render_node_with_live(card, &card.tree, false, live, view, owner, cx, width)
+    })
 }
 
 pub(super) fn render_step_process(
@@ -5035,8 +5144,8 @@ pub(super) fn render_step_process(
     let limit = projection["maxHeight"].as_f64()? as f32;
     let source = CardSource::StepProcess { key, projection };
     let key = source.key();
-    client.request(&key, source, range.start, view);
-    let card = client.cards.get(&key)?;
+    let fingerprint = client.request(&key, source, range.start, view);
+    let (card, live) = client.cached_card(&key, &fingerprint)?;
     let font_size = f32::from(view.ui_preferences.conversation_font_size);
     Some(
         div()
@@ -5051,7 +5160,9 @@ pub(super) fn render_step_process(
                     .flat_map(|group| &group.children)
                     .map(|node| {
                         if node.seat.as_deref() != Some("step-process-body") {
-                            return render_node(card, node, false, view, owner, cx, None);
+                            return render_node_with_live(
+                                card, node, false, live, view, owner, cx, None,
+                            );
                         }
                         // Compose the body at the list row, alongside its React header.
                         // Native members already render their own hosted trees.
@@ -5092,6 +5203,20 @@ fn render_node(
     cx: &App,
     inline_width: Option<Pixels>,
 ) -> AnyElement {
+    render_node_with_live(card, node, portal, true, view, owner, cx, inline_width)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_node_with_live(
+    card: &Card,
+    node: &Node,
+    portal: bool,
+    live: bool,
+    view: &Conversation,
+    owner: &Entity<Conversation>,
+    cx: &App,
+    inline_width: Option<Pixels>,
+) -> AnyElement {
     let client = &view.react_tool_cards;
     let serial = client.serial;
     let seat = card.tree.seat.clone();
@@ -5124,17 +5249,21 @@ fn render_node(
         omit_native_slot: None,
         markdown: None,
         present: &|node| Presentation {
-            pointer_serial: serial,
+            pointer_serial: if live { serial } else { 0 },
             #[cfg(test)]
             geometry: client
                 .markdown_probe
                 .as_ref()
                 .filter(|(text, _, _)| node.markdown.as_deref() == Some(*text))
                 .map(|(_, geometry, sender)| (geometry, sender.clone(), serial)),
-            input: feedback_input
-                .filter(|input| input.id == Some(node.id))
-                .map(|input| &input.state)
-                .or_else(|| card.inputs.get(&node.id).map(|input| &input.field.state)),
+            input: if live {
+                feedback_input
+                    .filter(|input| input.id == Some(node.id))
+                    .map(|input| &input.state)
+                    .or_else(|| card.inputs.get(&node.id).map(|input| &input.field.state))
+            } else {
+                None
+            },
             panel_grip: preview.and_then(|preview| match node.native_slot.as_deref() {
                 Some("file-preview-title-grip") => Some((&preview.panel, PanelGrip::Title)),
                 Some("file-preview-corner-grip") => Some((&preview.panel, PanelGrip::Corner)),
@@ -5150,11 +5279,14 @@ fn render_node(
                     max_height: None,
                     shrink: node.preview_body,
                 }),
-            horizontal: card
-                .horizontal
-                .get(&node.id)
-                .zip(client.worker.clone())
-                .map(|(handle, worker)| (handle, worker, serial)),
+            horizontal: live
+                .then(|| {
+                    card.horizontal
+                        .get(&node.id)
+                        .zip(client.worker.clone())
+                        .map(|(handle, worker)| (handle, worker, serial))
+                })
+                .flatten(),
             image: card
                 .inline_images
                 .get(&node.id)
@@ -5206,11 +5338,14 @@ fn render_node(
                 let anchor = anchor.or_else(|| client.layout_probes.get(&node.id).cloned());
                 anchor
             },
-            ..Presentation::control(card.focus.get(&node.id), FocusStyle::Ring)
+            ..Presentation::control(
+                live.then(|| card.focus.get(&node.id)).flatten(),
+                FocusStyle::Ring,
+            )
         },
         on_event: Rc::new(move |this, id, event, window, cx| {
             let client = &this.react_tool_cards;
-            if client.serial != serial {
+            if !live || client.serial != serial {
                 return;
             }
             match event {

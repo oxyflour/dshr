@@ -39,6 +39,8 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 ## M1 GPUI Desktop 与 DSH 桌面插件
 
+`M1.2-QJS-01` · `done` · [P-0011](../proposal/0011-layered-ui-and-quickjs-stabilization.md) · [验证记录](../progress/m1.md#m12-qjs-01--2026-12-18) · 依赖 RT-04。隔离 `syntax` 至独立进程内线程并改为 500 ms 空闲防抖 GC；修复 `react-css.mjs` 跨帧缓存失效；同主题切会话保留 `ReactComposer` / `ReactInput` 过渡帧并按 `serial` 隔离交互；为 `ReactToolCards` 增加最近会话只读视觉缓存以消除切会话卡顿与闪烁。
+
 `M1.2-PAR-02` · `done` · [P-0008](../proposal/0008-desktop-parity.md) · 依赖 RT-04。在 Windows Sandbox 中分批各启动一次官方参照和产品，验证空白、输入、历史、斜杠和权限五项。输出自动判定、原图、差异和进程记录，缺失证据不得通过。[测试搭建完成，五项画面未通过](../progress/m1.md#m12-par-02-windows-sandbox-五项对照)
 
 `M1.2-PAR-01` · `done` · [P-0008](../proposal/0008-desktop-parity.md) 运行时长技术验证，依赖 M1.2 D-06.81。单次加载原包，顺序检查输入栏 CSS、侧栏、斜杠菜单和权限切换，复用隐藏 GPUI 窗口对照组件几何。以分段计时、可复验报告和已知偏差检出为完成条件。[验证记录](../progress/m1.md#m12-par-01-桌面组件快速对照)

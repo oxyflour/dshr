@@ -1,7 +1,7 @@
 import { bindClientHooks } from './react-state.mjs';
 import { createSlotRenderer } from './react-slots.mjs';
 import * as React from 'react';
-import { bindStore, createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
+import { batchUpdates, bindStore, createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
 import { registerWorkspaceOpen } from './react-workspace-open.mjs';
 import { composerWorkspaceAnchor, composerWorkspaceSeat, registerWorkspacePicker } from './react-workspace-picker.mjs';
 import { registerSidebarNavigation } from './react-sidebar-navigation.mjs';
@@ -392,6 +392,21 @@ export function createWorkspaceClient(host, archive) {
         }, descriptor.id);
       });
     };
+    const stableOpen = React.useCallback(id => notify('openSession', { id }), []);
+    const stableStart = React.useCallback(id => notify('newSession', { id }), []);
+    const stableAddWs = React.useCallback(() => notify('chooseWorkspace'), []);
+    const stableUnarchive = React.useCallback(async id => notify('unarchive', { id }), []);
+    const stableRename = React.useCallback(id => notify('rename', { id }), []);
+    const stableArchivedNotice = React.useCallback(() => notify('archivedNotice'), []);
+    const stableUseContextMenu = React.useCallback(() => ({ getTriggerProps: (row, props, rowOpener) => ({
+      ...props,
+      onContextMenu: (row?.kind === 'session' || row?.kind === 'workspace') ? event => {
+        event.preventDefault();
+        event.stopPropagation();
+        menu.set({ target: row, opener: rowOpener });
+      } : undefined,
+    }) }), []);
+    const hostInfo = React.useMemo(() => ({ home: snapshot.home }), [snapshot.home]);
     const collapsed = snapshot.sidebarNavigation?.collapsed === true;
     const sidebar = jsx('div', {
       // Keep the original search state mounted when GPUI removes the tree from layout.
@@ -409,27 +424,20 @@ export function createWorkspaceClient(host, archive) {
         ...bindClientHooks({ sessions, workspaces }),
         useSessionStatus: select => select(statuses),
         useStore: viewStore.useStore, actions: view.actions,
-        useSessionAccess, useWorkspaceAccess, useHostInfo: select => select({ home: snapshot.home }),
+        useSessionAccess, useWorkspaceAccess, useHostInfo: select => select(hostInfo),
         useWorkspaceActionRequest: select => selectStore(services.hooks.workspaceActionRequest, select),
         useWorkspaceShortcuts: select => selectStore(services.hooks.workspaceShortcuts, select),
         useShortcuts: select => selectStore(shortcutReference.catalog, select), useDirectoryFlow: select => select(snapshot.canNavigate),
-        requestAddWorkspace: () => notify('chooseWorkspace'),
-        startSession: id => notify('newSession', { id }),
-        open: id => notify('openSession', { id }),
-        unarchiveSession: async id => notify('unarchive', { id }),
-        requestSessionRename: id => notify('rename', { id }),
-        notifyArchivedNotOpenable: () => notify('archivedNotice'),
+        requestAddWorkspace: stableAddWs,
+        startSession: stableStart,
+        open: stableOpen,
+        unarchiveSession: stableUnarchive,
+        requestSessionRename: stableRename,
+        notifyArchivedNotOpenable: stableArchivedNotice,
         searchSessions: search, renderSlot, renderFactorySlot,
         useContextMenuTarget: select => select(target),
         useContextMenuOpener: select => select(opener),
-        useContextMenu: () => ({ getTriggerProps: (row, props, rowOpener) => ({
-          ...props,
-          onContextMenu: (row?.kind === 'session' || row?.kind === 'workspace') ? event => {
-            event.preventDefault();
-            event.stopPropagation();
-            menu.set({ target: row, opener: rowOpener });
-          } : undefined,
-        }) }),
+        useContextMenu: stableUseContextMenu,
       }, 'workspace:' + dragRevision), jsx(WorkspaceMenu, { target }, 'menu')] }, sidebarSeat);
     const dialog = snapshot.dialog;
     const notice = snapshot.archiveNotice;
@@ -450,32 +458,121 @@ export function createWorkspaceClient(host, archive) {
       dialog && jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`)] });
   }
 
+  function sameStringArray(a, b) {
+    if (a === b) return true;
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  function reuseSessions(prev, next) {
+    if (!prev || !next || prev.phase !== next.phase) return next;
+    const pMap = prev.byId ?? {};
+    const nMap = next.byId ?? {};
+    const pKeys = Object.keys(pMap);
+    const nKeys = Object.keys(nMap);
+    let byIdSame = pKeys.length === nKeys.length;
+    const mergedById = {};
+    for (const id of nKeys) {
+      const p = pMap[id];
+      const n = nMap[id];
+      if (p && p.id === n.id && p.cwd === n.cwd && p.title === n.title &&
+          p.updatedAt === n.updatedAt && p.blank === n.blank && p.archived === n.archived &&
+          (p.retainedBy?.mainView ?? 0) === (n.retainedBy?.mainView ?? 0)) {
+        mergedById[id] = p;
+      } else {
+        mergedById[id] = n;
+        byIdSame = false;
+      }
+    }
+    const idsSame = sameStringArray(prev.ids, next.ids);
+    if (byIdSame && idsSame && Object.keys(next.projectionsBySession ?? {}).length === 0 &&
+        Object.keys(prev.projectionsBySession ?? {}).length === 0) {
+      return prev;
+    }
+    return {
+      ...next,
+      ids: idsSame ? prev.ids : next.ids,
+      byId: byIdSame ? pMap : mergedById,
+    };
+  }
+
+  function reuseWorkspaces(prev, next) {
+    if (!prev || !next || prev.phase !== next.phase || prev.state !== next.state) return next;
+    const pItems = prev.items ?? [];
+    const nItems = next.items ?? [];
+    let itemsSame = pItems.length === nItems.length;
+    const mergedItems = nItems.map((n, i) => {
+      const p = pItems[i];
+      if (p && p.workspaceId === n.workspaceId && p.path === n.path &&
+          p.title === n.title && sameStringArray(p.sessionIds, n.sessionIds)) {
+        return p;
+      }
+      itemsSame = false;
+      return n;
+    });
+    const pinSame = sameStringArray(prev.pinnedSessionIds, next.pinnedSessionIds);
+    const archSame = sameStringArray(prev.archivedSessionIds, next.archivedSessionIds);
+    if (itemsSame && pinSame && archSame) return prev;
+    return {
+      ...next,
+      items: itemsSame ? pItems : mergedItems,
+      pinnedSessionIds: pinSame ? prev.pinnedSessionIds : next.pinnedSessionIds,
+      archivedSessionIds: archSame ? prev.archivedSessionIds : next.archivedSessionIds,
+    };
+  }
+
+  function reuseStatuses(prev, next) {
+    if (!prev || !next || prev.length !== next.length) return next;
+    for (let i = 0; i < next.length; i++) {
+      const [pid, ps] = prev[i];
+      const [nid, ns] = next[i];
+      if (pid !== nid || Boolean(ps?.running) !== Boolean(ns?.running) ||
+          Boolean(ps?.completionUnread) !== Boolean(ns?.completionUnread) ||
+          (ps?.pendingInteraction?.kind ?? null) !== (ns?.pendingInteraction?.kind ?? null)) {
+        return next;
+      }
+    }
+    return prev;
+  }
+
   function update(view, incoming) {
     const snapshot = workspaceClients(incoming);
     const previous = view.state.getSnapshot();
-    if (snapshot.sidebarNavigation?.collapsed && !previous.sidebarNavigation?.collapsed) {
-      menu.set(null);
-      services.closeAddWorkspace();
-      delete view.rowTransfer;
-    }
-    host.selectRequestSession(view, snapshot.selected ?? null);
-    if (snapshot.workspaceView && view.pendingView === undefined) restoreView(view, snapshot.workspaceView);
-    if (viewStore.getSnapshot().archivedFilter !== snapshot.archivedFilter) {
-      view.lastArchivedFilter = snapshot.archivedFilter;
-      viewStore.actions.setArchivedFilter(snapshot.archivedFilter);
-    }
-    for (const [id, expanded] of Object.entries(snapshot.expanded)) {
-      if (viewStore.getSnapshot().groupExpansion[id] !== expanded) viewStore.actions.setGroupExpanded(id, expanded);
-    }
-    sessions.set(snapshot.sessions);
-    workspaces.set(snapshot.workspaces);
-    openInApp.update(snapshot.appOpen);
-    view.headerMenu.update(snapshot.sessionHeaderMenu);
-    view.state.set(snapshot);
+    const nextSessions = reuseSessions(sessions.getSnapshot(), snapshot.sessions);
+    const nextWorkspaces = reuseWorkspaces(workspaces.getSnapshot(), snapshot.workspaces);
+    const nextStatuses = reuseStatuses(previous?.statuses, snapshot.statuses);
+    const stableSnapshot = {
+      ...snapshot,
+      sessions: nextSessions,
+      workspaces: nextWorkspaces,
+      statuses: nextStatuses,
+    };
+    batchUpdates(() => {
+      if (stableSnapshot.sidebarNavigation?.collapsed && !previous.sidebarNavigation?.collapsed) {
+        menu.set(null);
+        services.closeAddWorkspace();
+        delete view.rowTransfer;
+      }
+      host.selectRequestSession(view, stableSnapshot.selected ?? null);
+      if (stableSnapshot.workspaceView && view.pendingView === undefined) restoreView(view, stableSnapshot.workspaceView);
+      if (viewStore.getSnapshot().archivedFilter !== stableSnapshot.archivedFilter) {
+        view.lastArchivedFilter = stableSnapshot.archivedFilter;
+        viewStore.actions.setArchivedFilter(stableSnapshot.archivedFilter);
+      }
+      for (const [id, expanded] of Object.entries(stableSnapshot.expanded)) {
+        if (viewStore.getSnapshot().groupExpansion[id] !== expanded) viewStore.actions.setGroupExpanded(id, expanded);
+      }
+      sessions.set(nextSessions);
+      workspaces.set(nextWorkspaces);
+      openInApp.update(stableSnapshot.appOpen);
+      view.headerMenu.update(stableSnapshot.sessionHeaderMenu);
+      view.state.set(stableSnapshot);
+    });
     // The header only needs active reminders. Refresh the shared catalog
     // when a manager first subscribes to paused and ended tasks too.
-    if (previous.schedule?.revision !== snapshot.schedule?.revision
-      || (!previous.schedule?.main && snapshot.schedule?.main)) schedules.changed();
+    if (previous.schedule?.revision !== stableSnapshot.schedule?.revision
+      || (!previous.schedule?.main && stableSnapshot.schedule?.main)) schedules.changed();
   }
 
   function restoreView(view, preferences) {

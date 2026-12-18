@@ -56,6 +56,7 @@ pub(super) struct ReactInput {
     sender: Option<Sender<Value>>,
     selection: Option<Selection>,
     serial: u64,
+    controls_serial: u64,
     revision: u64,
     draft: Option<Draft>,
     ready: bool,
@@ -185,6 +186,7 @@ impl ReactInput {
             sender: None,
             selection: None,
             serial: 0,
+            controls_serial: 0,
             revision: 0,
             draft: None,
             ready: false,
@@ -218,6 +220,7 @@ impl ReactInput {
         self.send(json!({ "kind": "hide" }));
         self.selection = None;
         self.serial += 1;
+        self.controls_serial = 0;
         self.draft = None;
         self.ready = false;
         self.open = false;
@@ -229,6 +232,23 @@ impl ReactInput {
         self.highlight = None;
         self.scrollbar = ScrollHandle::new();
         self.controls.clear();
+        self.projection = None;
+    }
+
+    fn begin_switch(&mut self) {
+        self.selection = None;
+        self.serial += 1;
+        self.draft = None;
+        self.ready = false;
+        self.open = false;
+        self.tree = None;
+        self.error = None;
+        self.enter = None;
+        self.accepted_edit = None;
+        self.toggle_commands = false;
+        self.highlight = None;
+        self.scrollbar = ScrollHandle::new();
+        self.controls.dismiss_popups();
         self.projection = None;
     }
 
@@ -355,6 +375,7 @@ impl Conversation {
                 client.open = false;
                 client.tree = None;
                 client.controls.clear();
+                client.controls_serial = 0;
                 client.enter = None;
                 if client.selection.is_some() && client.error.is_none() {
                     client.error = Some("原版输入 Client 已退出。".into());
@@ -476,7 +497,18 @@ impl Conversation {
         let changed = self.react_input.selection.as_ref() != Some(&selection);
         let height = (f32::from(window.viewport_size().height) / 2. - 45.).clamp(125., 400.);
         if changed {
-            self.refresh_react_input();
+            let keep_triggers = self.react_input.sender.is_some()
+                && self.react_input.selection.as_ref().is_some_and(|old| {
+                    old.dark == selection.dark
+                        && old.models == selection.models
+                        && old.permissions == selection.permissions
+                        && old.agent_preset == selection.agent_preset
+                });
+            if keep_triggers {
+                self.react_input.begin_switch();
+            } else {
+                self.refresh_react_input();
+            }
             self.react_input.selection = Some(selection);
             self.react_input.toggle_commands = toggle_commands;
         }
@@ -624,6 +656,7 @@ impl Conversation {
                     client.highlight = highlight;
                 }
                 client.controls.apply(*controls, popup, tree.as_deref(), cx);
+                client.controls_serial = client.serial;
                 client.tree = tree.map(|node| *node);
                 cx.notify();
                 self.apply_input_control_focus(cx);
@@ -898,7 +931,7 @@ fn selected_row(node: &Node) -> Option<(u32, usize)> {
             .find(|(_, child)| child.selected)
             .map(|(index, child)| (child.id, index));
     }
-    node.children.iter().find_map(selected_row)
+    node.children.iter().find_map(|child| selected_row(child))
 }
 
 #[cfg(test)]
@@ -1272,7 +1305,7 @@ pub(crate) fn assert_native_input_menu_geometry(
                         child.dom_role.as_deref() == Some("switch"))).expect("team toggle row");
                     let label = row.find(|child| child.text.as_deref() == Some("启用智能体团队协作"))
                         .expect("team label");
-                    let info = row.find(|child| child.children.iter().any(Node::has_svg))
+                    let info = row.find(|child| child.children.iter().any(|item| item.has_svg()))
                         .expect("team info button");
                     let toggle = row.find(|child| child.dom_role.as_deref() == Some("switch")).unwrap();
                     let ids = [row.id, label.id, info.id, toggle.id];
@@ -1312,6 +1345,7 @@ pub(crate) fn assert_native_input_menu_geometry(
                             dark: selector.dark,
                         });
                         this.react_input.serial = selector.serial;
+                        this.react_input.controls_serial = selector.serial;
                         this.react_input.sender = Some(events);
                         this.react_input.controls.geometry_probe = Some((selector.popup, Geometry::default(), measurements));
                         this.react_input.controls.menu_bounds = probes.clone();

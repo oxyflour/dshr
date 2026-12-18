@@ -23,20 +23,26 @@ mod input_services;
 mod web;
 
 const SCRIPT: &str = include_str!("../compat/react-embedded.bundle.js");
+const IDLE_GC_DELAY: Duration = Duration::from_millis(500);
 type Launch = Box<dyn FnOnce(Runtime, Rc<Cell<Instant>>) + Send>;
 static UI: Mutex<Option<Sender<Launch>>> = Mutex::new(None);
+static SYNTAX: Mutex<Option<Sender<Launch>>> = Mutex::new(None);
 
-fn launch(task: Launch) -> io::Result<()> {
-    let mut slot = UI
+fn launch_on(
+    slot: &'static Mutex<Option<Sender<Launch>>>,
+    thread_name: &'static str,
+    task: Launch,
+) -> io::Result<()> {
+    let mut slot = slot
         .lock()
-        .map_err(|_| io::Error::other("JS UI 线程不可用"))?;
+        .map_err(|_| io::Error::other(format!("{thread_name} 线程不可用")))?;
     if slot.as_ref().is_none_or(Sender::is_closed) {
         let (tx, rx) = async_channel::unbounded::<Launch>();
         let executor = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         thread::Builder::new()
-            .name("dshr-js-ui".into())
+            .name(thread_name.into())
             .stack_size(8 * 1024 * 1024)
             .spawn(move || {
                 let Ok(runtime) = Runtime::new() else { return };
@@ -57,7 +63,15 @@ fn launch(task: Launch) -> io::Result<()> {
     slot.as_ref()
         .unwrap()
         .try_send(task)
-        .map_err(|_| io::Error::other("JS UI 线程已关闭"))
+        .map_err(|_| io::Error::other(format!("{thread_name} 线程已关闭")))
+}
+
+fn launch(mode: &str, task: Launch) -> io::Result<()> {
+    if mode == "syntax" {
+        launch_on(&SYNTAX, "dshr-js-syntax", task)
+    } else {
+        launch_on(&UI, "dshr-js-ui", task)
+    }
 }
 
 pub(super) fn open<T: DeserializeOwned + Send + 'static>(
@@ -65,14 +79,17 @@ pub(super) fn open<T: DeserializeOwned + Send + 'static>(
 ) -> io::Result<(Sender<Value>, Receiver<io::Result<T>>)> {
     let (commands, input) = async_channel::unbounded();
     let (output, frames) = async_channel::bounded(32);
-    launch(Box::new(move |runtime, deadline| {
-        tokio::task::spawn_local(async move {
-            if let Err(error) = serve(&runtime, deadline, mode, input, &output).await {
-                let _ = output.send(Err(error)).await;
-            }
-            runtime.run_gc();
-        });
-    }))?;
+    launch(
+        mode,
+        Box::new(move |runtime, deadline| {
+            tokio::task::spawn_local(async move {
+                if let Err(error) = serve(&runtime, deadline, mode, input, &output).await {
+                    let _ = output.send(Err(error)).await;
+                }
+                runtime.run_gc();
+            });
+        }),
+    )?;
     Ok((commands, frames))
 }
 
@@ -180,6 +197,7 @@ async fn serve<T: DeserializeOwned>(
         Command(Value),
         Guest(u32, String),
         Tick,
+        IdleGc,
         Close,
     }
     fn prepare_command(mode: &str, services: &mut input_services::Services, message: &mut Value) {
@@ -201,13 +219,18 @@ async fn serve<T: DeserializeOwned>(
 
     let mut services = input_services::Services::default();
     let mut wake = Wake::Tick;
+    let mut gc_pending = false;
     let is_switch = |message: &Value| matches!(message["kind"].as_str(), Some("show" | "hide"));
     loop {
         if let Wake::Command(message) = &mut wake {
             prepare_command(mode, &mut services, message);
+            gc_pending |= is_switch(message);
         }
-        let mut should_gc = matches!(&wake, Wake::Command(message) if is_switch(message));
         arm();
+        if matches!(wake, Wake::IdleGc) {
+            runtime.run_gc();
+            gc_pending = false;
+        }
         let wait = context.with(|ctx| -> io::Result<i32> {
             let globals = ctx.globals();
             let mut call = || -> rquickjs::Result<()> {
@@ -219,7 +242,7 @@ async fn serve<T: DeserializeOwned>(
                             let Ok(mut next) = input.try_recv() else {
                                 break;
                             };
-                            should_gc |= is_switch(&next);
+                            gc_pending |= is_switch(&next);
                             prepare_command(mode, &mut services, &mut next);
                             receive.call::<_, ()>((next.to_string(),))?;
                         }
@@ -229,6 +252,7 @@ async fn serve<T: DeserializeOwned>(
                         .get::<_, Function>("dshrGuestReply")?
                         .call((*id, data.as_str())),
                     Wake::Tick => globals.get::<_, Function>("dshrTick")?.call(()),
+                    Wake::IdleGc => Ok(()),
                     Wake::Close => globals.get::<_, Function>("dshrClose")?.call(()),
                 }
             };
@@ -241,9 +265,6 @@ async fn serve<T: DeserializeOwned>(
                 .catch(&ctx)
                 .map_err(js_error)
         })?;
-        if should_gc {
-            runtime.run_gc();
-        }
         if matches!(wake, Wake::Close) {
             return Ok(());
         }
@@ -287,10 +308,24 @@ async fn serve<T: DeserializeOwned>(
             }
         };
         wake = if wait < 0 {
-            receive.await
+            if gc_pending {
+                futures_lite::future::or(receive, async {
+                    tokio::time::sleep(IDLE_GC_DELAY).await;
+                    Wake::IdleGc
+                })
+                .await
+            } else {
+                receive.await
+            }
         } else if wait == 0 {
             tokio::task::yield_now().await;
             Wake::Tick
+        } else if gc_pending && (wait as u64) >= IDLE_GC_DELAY.as_millis() as u64 {
+            futures_lite::future::or(receive, async {
+                tokio::time::sleep(IDLE_GC_DELAY).await;
+                Wake::IdleGc
+            })
+            .await
         } else {
             futures_lite::future::or(receive, async {
                 tokio::time::sleep(Duration::from_millis(wait as u64)).await;
@@ -618,5 +653,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn syntax_and_ui_launch_on_distinct_threads() {
+        let (ui_tx, ui_rx) = std::sync::mpsc::channel();
+        let (syntax_tx, syntax_rx) = std::sync::mpsc::channel();
+        launch(
+            "tools",
+            Box::new(move |_, _| {
+                let current = std::thread::current();
+                let _ = ui_tx.send((current.id(), current.name().unwrap_or_default().to_owned()));
+            }),
+        )
+        .unwrap();
+        launch(
+            "syntax",
+            Box::new(move |_, _| {
+                let current = std::thread::current();
+                let _ =
+                    syntax_tx.send((current.id(), current.name().unwrap_or_default().to_owned()));
+            }),
+        )
+        .unwrap();
+        let (ui_id, ui_name) = ui_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let (syntax_id, syntax_name) = syntax_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_ne!(ui_id, syntax_id);
+        assert_eq!(ui_name, "dshr-js-ui");
+        assert_eq!(syntax_name, "dshr-js-syntax");
     }
 }

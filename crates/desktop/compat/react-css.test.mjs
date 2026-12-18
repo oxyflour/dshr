@@ -594,3 +594,31 @@ test('border-inline resolves color from color token only and matches :global([da
   assert.equal(css.matchRules(logoRow, [root], [logoRow], 0, 1).height, undefined);
   assert.equal(css.matchRules(logoRow, [html, root], [logoRow], 0, 1).height, 40);
 });
+
+test('matchRulesWithVars reuses cache across fresh override objects with identical values and invalidates on env/value changes', () => {
+  const ctx = { dark: false, viewportWidth: 1200, fontSize: 14, reducedMotion: false, cssVariables: { '--bg': '#ffffff' } };
+  const css = createStyleEngine([], () => ctx);
+  css.addSheet(`
+    .item { color: var(--tint); background: var(--bg); }
+  `);
+  const node = { id: 1, tag: 'div', classes: ['item'], attrs: {} };
+  css.beginFrame();
+  try {
+    const first = css.matchRulesWithVars(node, [], [node], 0, 1, { '--tint': '#112233' });
+    assert.equal(first.style.color, '#112233');
+    assert.equal(first.style.backgroundColor, '#ffffff');
+    // Fresh object reference with identical entries simulates next publish() frame.
+    const second = css.matchRulesWithVars(node, [], [node], 0, 1, { '--tint': '#112233' });
+    assert.equal(second.style.color, '#112233');
+    assert.equal(second.style.backgroundColor, '#ffffff');
+    // Different override value must not hit stale cache.
+    const third = css.matchRulesWithVars(node, [], [node], 0, 1, { '--tint': '#445566' });
+    assert.equal(third.style.color, '#445566');
+  } finally {
+    css.endFrame();
+  }
+  ctx.cssVariables = { '--bg': '#000000' };
+  const fourth = css.matchRulesWithVars(node, [], [node], 0, 1, { '--tint': '#112233' });
+  assert.equal(fourth.style.color, '#112233');
+  assert.equal(fourth.style.backgroundColor, '#000000');
+});

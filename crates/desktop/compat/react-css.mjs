@@ -622,8 +622,12 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   ]);
   let sheetGeneration = 0;
   let lastEnvKey = '';
+  let inFrame = false;
+  let frameEnvSheetGen = -1;
+  let frameEnvKey = '';
   let evalCacheNoOverrides = new Map();
-  let evalCacheByOverrides = new WeakMap();
+  let evalCacheByVarSig = new Map();
+  let overrideSigByObj = new WeakMap();
   const ruleVarMeta = new Map();
 
   // General compiled rule index for structured selector matching.
@@ -886,9 +890,11 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     seenSheets.add(sheet);
     sheetGeneration++;
     evalCacheNoOverrides.clear();
-    evalCacheByOverrides = new WeakMap();
+    evalCacheByVarSig.clear();
+    overrideSigByObj = new WeakMap();
     ruleVarMeta.clear();
     lastEnvKey = '';
+    frameEnvSheetGen = -1;
     for (const [, name, start, middle] of sheet.matchAll(
       /@keyframes\s+([\w-]+)\s*\{0%,to\{opacity:([\d.]+)\}50%\{opacity:([\d.]+)\}\}/g,
     )) {
@@ -1484,11 +1490,46 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     return style;
   }
 
-  function currentEnvKey() {
+  function computeEnvKey() {
     const c = context();
     const vars = c?.cssVariables;
     const varSig = vars ? Object.keys(vars).sort().map(k => `${k}=${vars[k]}`).join(';') : '';
     return `${sheetGeneration}|${c?.dark ? 1 : 0}|${c?.viewportWidth ?? ''}|${c?.fontSize ?? ''}|${c?.reducedMotion ? 1 : 0}|${varSig}`;
+  }
+
+  function currentEnvKey() {
+    if (inFrame && frameEnvSheetGen === sheetGeneration) return frameEnvKey;
+    const key = computeEnvKey();
+    if (inFrame) {
+      frameEnvSheetGen = sheetGeneration;
+      frameEnvKey = key;
+    }
+    return key;
+  }
+
+  function beginFrame() {
+    inFrame = true;
+    frameEnvSheetGen = sheetGeneration;
+    frameEnvKey = computeEnvKey();
+  }
+
+  function endFrame() {
+    inFrame = false;
+  }
+
+  function overrideSignature(overrides) {
+    let sig = overrideSigByObj.get(overrides);
+    if (sig !== undefined) return sig;
+    const keys = Object.keys(overrides).sort();
+    const parts = [];
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const v = overrides[k];
+      if (v !== undefined) parts.push(k, v);
+    }
+    sig = JSON.stringify(parts);
+    overrideSigByObj.set(overrides, sig);
+    return sig;
   }
 
   function matchRulesWithVars(element, ancestors = [], siblings = [], index = 0, count = 1, overrides) {
@@ -1526,15 +1567,18 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     if (envKey !== lastEnvKey) {
       lastEnvKey = envKey;
       evalCacheNoOverrides.clear();
-      evalCacheByOverrides = new WeakMap();
+      evalCacheByVarSig.clear();
+      overrideSigByObj = new WeakMap();
     }
     const orderKey = `${normal.map(e => e.order).join(',')}|${hover.map(e => e.order).join(',')}`;
     let cacheMap;
     if (overrides) {
-      cacheMap = evalCacheByOverrides.get(overrides);
+      const varSig = overrideSignature(overrides);
+      cacheMap = evalCacheByVarSig.get(varSig);
       if (!cacheMap) {
+        if (evalCacheByVarSig.size >= 256) evalCacheByVarSig.clear();
         cacheMap = new Map();
-        evalCacheByOverrides.set(overrides, cacheMap);
+        evalCacheByVarSig.set(varSig, cacheMap);
       }
     } else {
       cacheMap = evalCacheNoOverrides;
@@ -1928,6 +1972,6 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
   }
 
   const parentClasses = classes => classes?.filter(name => childRules.has(name)) ?? [];
-  return { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors,
+  return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors,
     cssValue: (className, property) => css.get(className)?.[property] };
 }

@@ -11,3 +11,5 @@ GPUIX 的桌面 `render()` 自带原生窗口。隔离试验用它的 Windows Di
 先验证真实工具审批的同窗渲染、鼠标及键盘应答、切换与撤回。随后复用同一宿主接口验证 `/`、`@`、模型、权限、计划审阅和提问。待验证项包括锁定 CSS Modules 的样式映射、portal 的层级与定位、React 与 GPUI 的焦点和 IME、插件启停与请求清理，以及原版服务的跨会话作用域。
 
 2026-12-12 补充。运行时边界由 [P-0009](0009-desktop-runtime-ownership.md) 接替，保留本文的交互目标及历史决策。
+
+2026-12-18 补充。后续三层 UI 分层（Tier 1/2 原生 `rok-ui`、Tier 3 QuickJS 兼容层）及 QuickJS 切会话管线稳定化见 [P-0011](0011-layered-ui-and-quickjs-stabilization.md)。

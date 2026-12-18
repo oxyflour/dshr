@@ -98,6 +98,18 @@ impl Controls {
         }
     }
 
+    pub(super) fn dismiss_popups(&mut self) {
+        self.trees.team_dialog = None;
+        self.command_popup = false;
+        self.search.id = None;
+        self.requested_focus = None;
+        self.requested_scroll = None;
+        self.last_focus = None;
+        self.dialog_focus.clear();
+        self.focus.clear();
+        self.scroll.clear();
+    }
+
     pub(super) fn clear(&mut self) {
         self.trees = ControlTrees::default();
         for anchor in &self.anchors {
@@ -244,17 +256,19 @@ impl Controls {
 
 impl Conversation {
     pub(in crate::conversation) fn agent_preset_popup_open(&self) -> bool {
-        self.react_input
-            .controls
-            .trees
-            .agent_preset
-            .as_ref()
-            .is_some_and(|node| node.find(|node| node.portal).is_some())
+        self.react_input.controls_serial == self.react_input.serial
+            && self
+                .react_input
+                .controls
+                .trees
+                .agent_preset
+                .as_ref()
+                .is_some_and(|node| node.find(|node| node.portal).is_some())
     }
 
     pub(super) fn input_control_event(&self, id: u32, event: &str, fields: Value) {
         let client = &self.react_input;
-        if !client.is_current(self) {
+        if !client.is_current(self) || client.controls_serial != client.serial {
             return;
         }
         let model = event == "click"
@@ -282,7 +296,9 @@ impl Conversation {
         &self,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        self.react_input.controls.popup_open().then(|| {
+        (self.react_input.controls_serial == self.react_input.serial
+            && self.react_input.controls.popup_open())
+        .then(|| {
             deferred(
                 div()
                     .id("input-controls-dismiss")
@@ -308,6 +324,9 @@ impl Conversation {
         &self,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
+        if self.react_input.controls_serial != self.react_input.serial {
+            return None;
+        }
         let controls = &self.react_input.controls;
         let dialog = controls.trees.team_dialog.as_ref()?;
         let focus = &controls.modal_focus;
@@ -337,7 +356,8 @@ impl Conversation {
     }
 
     pub(in crate::conversation) fn input_control_dialog_visible(&self) -> bool {
-        self.react_input.controls.trees.team_dialog.is_some()
+        self.react_input.controls_serial == self.react_input.serial
+            && self.react_input.controls.trees.team_dialog.is_some()
     }
 
     pub(in crate::conversation) fn input_control_seat(
@@ -347,6 +367,7 @@ impl Conversation {
     ) -> Option<Div> {
         let client = &self.react_input;
         let controls = &client.controls;
+        let current = client.controls_serial == client.serial;
         let (node, label, width) = match seat {
             InputControlSeat::Model => (&controls.trees.model, Some("模型"), 315.),
             InputControlSeat::Permission => (&controls.trees.permission, Some("权限"), 160.),
@@ -355,9 +376,9 @@ impl Conversation {
         };
         if let Some(node) = node {
             let anchor = &controls.anchors[seat as usize];
-            let popup = anchor
-                .get()
-                .zip(node.find(|node| node.portal))
+            let popup = current
+                .then(|| anchor.get().zip(node.find(|node| node.portal)))
+                .flatten()
                 .map(|(bounds, popup)| {
                     // DSH-ADAPT[input-popup] 所有输入控件弹层先定宽再计算百分比行宽，防止权限选项被挤窄。
                     // 模型菜单由内层面板绘制背景，其他弹层缺少底色时才补主题色。
@@ -419,7 +440,8 @@ impl Conversation {
         cx: &Context<Self>,
     ) -> AnyElement {
         let controls = &self.react_input.controls;
-        let popup_open = controls.popup_open();
+        let popup_open =
+            self.react_input.controls_serial == self.react_input.serial && controls.popup_open();
         let modal = controls
             .trees
             .team_dialog
@@ -492,6 +514,9 @@ impl Conversation {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.react_input.controls_serial != self.react_input.serial {
+            return;
+        }
         let controls = &self.react_input.controls;
         if controls.trees.team_dialog.is_some() || !controls.popup_open() {
             return;
@@ -525,6 +550,9 @@ impl Conversation {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.react_input.controls_serial != self.react_input.serial {
+            return false;
+        }
         let Some(dialog) = &self.react_input.controls.trees.team_dialog else {
             return false;
         };

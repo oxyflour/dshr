@@ -126,6 +126,7 @@ pub(super) struct ReactComposer {
     starting: bool,
     error: Option<String>,
     serial: u64,
+    tree_serial: u64,
     selection: Option<(TurnScope, bool)>,
     snapshot: Value,
     tree: Option<Node>,
@@ -168,6 +169,7 @@ impl ReactComposer {
             starting: false,
             error: None,
             serial: 0,
+            tree_serial: 0,
             selection: None,
             snapshot: Value::Null,
             tree: None,
@@ -197,7 +199,14 @@ impl ReactComposer {
             .is_some_and(|worker| worker.try_send(message).is_ok())
     }
 
+    fn is_tree_current(&self) -> bool {
+        self.tree.is_some() && self.tree_serial == self.serial
+    }
+
     fn event(&self, id: u32, event: &str, fields: Value) {
+        if !self.is_tree_current() {
+            return;
+        }
         let mut message = json!({"kind":"event", "serial":self.serial, "id":id, "event":event});
         if let Value::Object(fields) = fields {
             message.as_object_mut().unwrap().extend(fields);
@@ -217,6 +226,9 @@ impl ReactComposer {
     }
 
     fn dialog(&self) -> Option<&Node> {
+        if !self.is_tree_current() {
+            return None;
+        }
         self.tree.as_ref()?.find(|node| {
             node.portal
                 && node.style.position_anchor.is_none()
@@ -226,6 +238,7 @@ impl ReactComposer {
 
     fn apply_tree(&mut self, tree: Option<Node>, cx: &mut Context<Conversation>) {
         let had_dialog = self.dialog().is_some();
+        self.tree_serial = if tree.is_some() { self.serial } else { 0 };
         self.tree = tree;
         for (field, seat) in self.inputs.iter_mut().zip(EDITOR_SEATS) {
             let editor = self
@@ -282,7 +295,9 @@ impl ReactComposer {
             "composer Worker error: {:?}",
             self.error
         );
-        self.tree.as_ref()
+        self.is_tree_current()
+            .then_some(self.tree.as_ref())
+            .flatten()
     }
 
     #[cfg(test)]
@@ -337,13 +352,23 @@ impl Conversation {
             .unwrap_or(Value::Null);
         let client = &mut self.react_composer;
         if client.selection != selected {
+            let keep_bar = matches!(
+                (&client.selection, &selected),
+                (Some((_, old_dark)), Some((_, new_dark))) if old_dark == new_dark
+            ) && client.tree.is_some();
             client.serial += 1;
             client.selection = selected;
             client.snapshot = snapshot;
             client.drops.clear();
             client.dragging = false;
             client.restore_focus = None;
-            client.apply_tree(None, cx);
+            if keep_bar {
+                for field in &mut client.inputs {
+                    field.bind(None, cx);
+                }
+            } else {
+                client.apply_tree(None, cx);
+            }
             client.requested_focus = None;
             client.focus_after_dialog = None;
             client.focus_draft = false;
@@ -681,7 +706,7 @@ impl Conversation {
             json!({"nativeIndex":native_index, "name":path.file_name().map(|name| name.to_string_lossy())})
         }).collect();
         if client.selection.is_some()
-            && client.tree.is_some()
+            && client.is_tree_current()
             && client.send(json!({"kind":"fileDrag",
             "serial":client.serial, "phase":"drop", "token":token, "files":files}))
         {
@@ -703,6 +728,9 @@ impl Conversation {
                     .into_any_element(),
             );
         }
+        if name != "input-bar" && !client.is_tree_current() {
+            return None;
+        }
         let node = client
             .tree
             .as_ref()?
@@ -715,6 +743,9 @@ impl Conversation {
 
     pub(super) fn react_composer_portals(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let mut portals = Vec::new();
+        if !self.react_composer.is_tree_current() {
+            return portals;
+        }
         if let Some(tree) = &self.react_composer.tree {
             tree.visit(&mut |node| {
                 if node.portal {
@@ -755,6 +786,9 @@ impl Conversation {
         id: usize,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
+        if !self.react_composer.is_tree_current() {
+            return None;
+        }
         let seat = format!("draft-reference-{id}");
         let root = self.react_composer.tree.as_ref()?;
         let node = root.find(|node| node.seat.as_deref() == Some(seat.as_str()))?;
@@ -789,7 +823,7 @@ impl Conversation {
         cx: &Context<Self>,
     ) -> AnyElement {
         let client = &self.react_composer;
-        let serial = client.serial;
+        let serial = client.tree_serial;
         let draft = RefCell::new(draft);
         Surface {
             namespace: "react-composer",
@@ -899,9 +933,7 @@ impl Conversation {
         event: &KeyDownEvent,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(dialog) = self.react_composer.tree.as_ref().and_then(|tree| {
-            tree.find(|node| node.portal && node.dom_role.as_deref() == Some("dialog"))
-        }) else {
+        let Some(dialog) = self.react_composer.dialog() else {
             return false;
         };
         if let Some(key) = Key::from_event(event) {

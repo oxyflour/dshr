@@ -2,6 +2,7 @@ use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
     rc::Rc,
+    sync::Arc,
     time::Duration,
 };
 
@@ -86,6 +87,14 @@ impl RequestReceipt {
     }
 }
 
+fn deserialize_arc_children<'de, D>(deserializer: D) -> Result<Vec<Arc<Node>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = Vec::<Node>::deserialize(deserializer)?;
+    Ok(raw.into_iter().map(Arc::new).collect())
+}
+
 #[derive(Deserialize)]
 pub(super) struct Node {
     pub(super) id: u32,
@@ -138,7 +147,10 @@ pub(super) struct Node {
     pub(super) disabled: bool,
     #[serde(default)]
     pub(super) selected: bool,
-    pub(super) children: Vec<Node>,
+    #[serde(default, deserialize_with = "deserialize_arc_children")]
+    pub(super) children: Vec<Arc<Node>>,
+    #[serde(default, rename = "childIds")]
+    pub(super) child_ids: Vec<u32>,
     pub(super) events: Vec<String>,
     #[serde(default, rename = "pointerEvents")]
     pointer_events: Vec<String>,
@@ -147,6 +159,45 @@ pub(super) struct Node {
     pub(super) portal: bool,
     #[serde(default, rename = "anchoredMenu")]
     pub(super) anchored_menu: bool,
+}
+
+#[derive(Default)]
+pub(super) struct PatchTree {
+    built: HashMap<u32, Arc<Node>>,
+}
+
+impl PatchTree {
+    pub(super) fn clear(&mut self) {
+        self.built.clear();
+    }
+
+    pub(super) fn apply(
+        &mut self,
+        root: Option<u32>,
+        reset: bool,
+        upsert: Vec<Node>,
+        remove: Vec<u32>,
+    ) -> Option<Arc<Node>> {
+        if reset {
+            self.built.clear();
+        }
+        for id in remove {
+            self.built.remove(&id);
+        }
+        // JS emits upserts in post-order (children before parent).
+        for mut node in upsert {
+            let child_ids = std::mem::take(&mut node.child_ids);
+            if !child_ids.is_empty() {
+                node.children = child_ids
+                    .into_iter()
+                    .filter_map(|cid| self.built.get(&cid).map(Arc::clone))
+                    .collect();
+            }
+            let id = node.id;
+            self.built.insert(id, Arc::new(node));
+        }
+        root.and_then(|id| self.built.get(&id).map(Arc::clone))
+    }
 }
 
 #[derive(Deserialize)]
@@ -742,7 +793,8 @@ impl Node {
             && style.max_width.is_none()
             && style.flex_wrap.is_none()
             && (self.text.is_some()
-                || (!self.children.is_empty() && self.children.iter().all(Node::is_plain_text)))
+                || (!self.children.is_empty()
+                    && self.children.iter().all(|child| child.is_plain_text())))
         {
             if style.flex_direction.is_none() && style.grid_columns.is_none() {
                 element = element.flex().flex_row();
@@ -2790,7 +2842,7 @@ impl Surface<'_> {
                 && node.style.width.is_none()
                 && node.style.max_width.is_none()
                 && !node.children.is_empty()
-                && node.children.iter().all(Node::is_plain_text))
+                && node.children.iter().all(|child| child.is_plain_text()))
         {
             return element.child(node.collect_text()).into_any_element();
         }

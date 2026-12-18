@@ -32,3 +32,5 @@
 只比较组件树速度快，无法发现宿主布局错误。只比较整图容易受字体和动态内容干扰，也无法证明交互正确。建议联合使用行为、几何与图像证据。
 
 当前可复用[原版浏览器对照](../../crates/desktop/compat/react-host-parity.mjs)、[隐藏主窗口](../../crates/desktop/src/react_workspace_window_tests.rs)和[回归脚本](../../tools/m1.2/react-host-regression.ps1)。仍需验证 Windows 后台捕获真实 GPUI 与 CEF 合成结果的方法，评估抗锯齿容差和运行时长。尚未采纳为发布条件，评审后关联后继规格与计划。
+
+2026-12-18 补充。按 [P-0011](0011-layered-ui-and-quickjs-stabilization.md) 校准对照口径：以交互行为与关键布局几何门禁为准，停止在兼容样式引擎中追逐逐像素抗锯齿差异。

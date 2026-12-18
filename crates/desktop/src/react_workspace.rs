@@ -146,6 +146,16 @@ enum Frame {
         serial: u64,
         tree: Option<Box<Node>>,
     },
+    Patch {
+        serial: u64,
+        root: Option<u32>,
+        #[serde(default)]
+        reset: bool,
+        #[serde(default)]
+        upsert: Vec<Node>,
+        #[serde(default)]
+        remove: Vec<u32>,
+    },
     ShortcutBindings {
         serial: u64,
         bindings: Vec<ShortcutBinding>,
@@ -411,7 +421,8 @@ pub(super) struct ReactWorkspace {
     dark: Option<bool>,
     snapshot: Value,
     pub(super) view_preferences: WorkspaceView,
-    tree: Option<Node>,
+    tree: Option<std::sync::Arc<Node>>,
+    tree_patch: super::react_host::PatchTree,
     input: TextField,
     rename_input: TextField,
     shortcut_input: TextField,
@@ -517,6 +528,7 @@ impl ReactWorkspace {
             snapshot: Value::Null,
             view_preferences: WorkspaceView::default(),
             tree: None,
+            tree_patch: Default::default(),
             input,
             rename_input,
             shortcut_input,
@@ -665,7 +677,7 @@ impl ReactWorkspace {
     }
 
     fn show(&self) {
-        self.send(json!({"kind":"show", "dark":self.dark, "snapshot":self.snapshot, "shortcutHome":self.shortcut_home}));
+        self.send(json!({"kind":"show", "dark":self.dark, "snapshot":self.snapshot, "shortcutHome":self.shortcut_home, "patch":true}));
     }
 
     pub(super) fn observe_live_turn(&mut self, event: &Value) {
@@ -929,7 +941,7 @@ mod tests {
             assert!(corner.find(Node::has_svg).is_some());
             let welcome = tree.find(|node| node.seat.as_deref() == Some("conversation.hero.welcome"))
                 .ok_or("missing original welcome area")?;
-            let fish = welcome.find(|node| node.children.iter().any(Node::has_svg))
+            let fish = welcome.find(|node| node.children.iter().any(|child| child.has_svg()))
                 .ok_or("missing original welcome fish")?;
             commands.send(json!({"kind":"event", "serial":1, "id":fish.id, "event":"pointerEnter", "reducedMotion":false})).await?;
             tokio::time::timeout(Duration::from_secs(5), async {
@@ -1329,6 +1341,17 @@ impl Conversation {
                 "pinnedSessionIds":pinned.into_iter().map(|(_, id)| id).collect::<Vec<_>>()}})
     }
 
+    fn defer_focus(
+        window: &Window,
+        cx: &mut Context<Self>,
+        apply: impl FnOnce(&mut Window, &mut gpui::App) + 'static,
+    ) {
+        // Run after AppRoot::render's same-frame reclaim-focus window.defer in flush_effects().
+        window.defer(cx, move |window, cx| {
+            window.defer(cx, apply);
+        });
+    }
+
     pub(super) fn sync_react_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let workspace = &mut self.react_workspace;
         workspace.shortcut_home = self.data_home.as_ref().ok().cloned();
@@ -1410,6 +1433,7 @@ impl Conversation {
             client.serial += 1;
             client.snapshot = snapshot;
             client.tree = None;
+            client.tree_patch.clear();
             client.menu_scrolls.bind(None, &client.anchors);
             client.canvas.clear();
             client.picked_workspace = None;
@@ -1418,6 +1442,8 @@ impl Conversation {
             client.drag = None;
             client.cancel_search();
             client.show();
+        } else if self.loading && client.tree.is_some() {
+            // Skip transient loading snapshot updates during async session disk reads.
         } else if client.snapshot != snapshot {
             if snapshot["emptyHero"] != true || snapshot["selected"] != client.snapshot["selected"]
             {
@@ -1464,7 +1490,7 @@ impl Conversation {
                     let owner = cx.weak_entity();
                     let dialog_id = dialog.id;
                     let serial = client.serial;
-                    window.defer(cx, move |window, cx| {
+                    Self::defer_focus(window, cx, move |window, cx| {
                         if owner
                             .read_with(cx, |this, _| {
                                 this.react_workspace.serial == serial
@@ -1486,7 +1512,7 @@ impl Conversation {
                     });
                 } else {
                     let target = client.menu_scrolls.target(id);
-                    window.defer(cx, move |window, _| {
+                    Self::defer_focus(window, cx, move |window, _| {
                         FloatingPanel::focus(window, &focus);
                         if let Some((scroll, bounds)) = target
                             && let Some(bounds) = bounds.get()
@@ -1501,12 +1527,12 @@ impl Conversation {
                 .shortcut_origin
                 .take()
                 .unwrap_or_else(|| self.composer.read(cx).focus_handle_ref().clone());
-            window.defer(cx, move |window, _| window.focus(&focus));
+            Self::defer_focus(window, cx, move |window, _| window.focus(&focus));
         } else if std::mem::take(&mut client.restore_settings_focus)
             && self.embedded_plugin_page == Some(PluginsPage::Settings)
         {
             let focus = self.settings_focus.clone();
-            window.defer(cx, move |window, _| window.focus(&focus));
+            Self::defer_focus(window, cx, move |window, _| window.focus(&focus));
         }
         if let Some(id) = client.reveal
             && let Some(row) = client.rows.get(&id).cloned()
@@ -1569,6 +1595,7 @@ impl Conversation {
         eprintln!("DSHR workspace UI: {error}");
         self.react_workspace.error = true;
         self.react_workspace.tree = None;
+        self.react_workspace.tree_patch.clear();
         super::react_host::prune_hover_sources(cx, "react-workspace", None);
         self.react_workspace.shortcut_keys.clear();
         self.react_workspace.canvas.clear();
@@ -1580,9 +1607,174 @@ impl Conversation {
         cx.notify();
     }
 
+    fn apply_workspace_tree(&mut self, tree: Option<std::sync::Arc<Node>>, cx: &mut Context<Self>) {
+        let client = &mut self.react_workspace;
+        let previous_canvas = client.canvas_id();
+        let previous_dialog = client.dialog().map(|dialog| dialog.id);
+        let previous_shortcuts = client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some();
+        let previous_settings_dialog = client.portal_dialog("workspace.settings").is_some();
+        let mut previous = std::mem::take(&mut client.focus);
+        let mut anchors = std::mem::take(&mut client.anchors);
+        let mut rows = std::mem::take(&mut client.rows);
+        if let Some(root) = &tree {
+            root.visit(&mut |node| {
+                if node.focusable() {
+                    let focus = if node.native_slot.as_deref() == Some(LEFT_SIDEBAR_TOGGLE) {
+                        client.left_sidebar_toggle.clone()
+                    } else {
+                        previous
+                            .remove(&node.id)
+                            .unwrap_or_else(|| cx.focus_handle())
+                    };
+                    client.focus.insert(node.id, focus);
+                }
+                if let Some(anchor) = node.style.anchor_name.as_ref() {
+                    client
+                        .anchors
+                        .insert(anchor.clone(), anchors.remove(anchor).unwrap_or_default());
+                }
+                if node.dom_role.as_deref() == Some("treeitem") || node.row_drag.is_some() {
+                    client
+                        .rows
+                        .insert(node.id, rows.remove(&node.id).unwrap_or_default());
+                }
+            });
+        }
+        client.menu_scrolls.bind(tree.as_deref(), &client.anchors);
+        client.tree = tree;
+        client.flush_quota_notice();
+        super::react_host::prune_hover_sources(cx, "react-workspace", client.tree.as_deref());
+        let mut fields = std::mem::take(&mut client.panel_inputs);
+        let mut scrolls = std::mem::take(&mut client.panel_scrolls);
+        let mut documents = std::mem::take(&mut client.panel_documents);
+        let mut icons = std::mem::take(&mut client.panel_icons);
+        if let Some(panel) = client.tree.as_ref().and_then(|root| {
+            root.find(|node| {
+                matches!(
+                    node.seat.as_deref(),
+                    Some("workspace.main" | "workspace.settings")
+                )
+            })
+        }) {
+            panel.visit(&mut |node| {
+                let id = node.id;
+                if node.style.scroll {
+                    client
+                        .panel_scrolls
+                        .insert(id, scrolls.remove(&id).unwrap_or_default());
+                }
+                if let Some(source) = &node.markdown
+                    && let Some(manager) = &client.manager
+                {
+                    let entry = documents
+                        .remove(&id)
+                        .filter(|(text, _)| text == source)
+                        .unwrap_or_else(|| (source.clone(), manager.renderer()));
+                    client.panel_documents.insert(id, entry);
+                }
+                if let Some(image) = &node.image {
+                    let existing = icons
+                        .remove(&id)
+                        .filter(|(source, _)| *source == image.source);
+                    if let Some(icon) = existing.or_else(|| {
+                        super::react_presented_files::application_icon(&image.source)
+                            .map(|icon| (image.source.clone(), gpui::ImageSource::Image(icon)))
+                    }) {
+                        client.panel_icons.insert(id, icon);
+                    }
+                }
+                let Some(input) = &node.input else { return };
+                let mut field = fields
+                    .remove(&id)
+                    .filter(|field| field.masked == input.masked)
+                    .unwrap_or_else(|| {
+                        let field = TextField::with_mask(input.multiline, input.masked, cx);
+                        cx.subscribe(&field.state, move |this, _, event, _| {
+                            let client = &mut this.react_workspace;
+                            if let InputEvent::Changed(value) = event
+                                && let Some(id) = client
+                                    .panel_inputs
+                                    .get_mut(&id)
+                                    .and_then(|field| field.edited(value))
+                            {
+                                client.event(id, "change", json!({"value":value.as_ref()}));
+                            }
+                        })
+                        .detach();
+                        field
+                    });
+                if field.bind(Some((id, input)), cx).is_some() {
+                    client.requested_focus = Some(id);
+                }
+                client.panel_inputs.insert(id, field);
+            });
+        }
+        if client.canvas_id() != previous_canvas {
+            client.canvas.clear();
+        }
+        let field = client
+            .tree
+            .as_ref()
+            .and_then(|root| {
+                root.find(|node| {
+                    node.input.is_some()
+                        && !client.panel_inputs.contains_key(&node.id)
+                        && !matches!(
+                            node.native_slot.as_deref(),
+                            Some("session-rename" | SHORTCUT_SEARCH)
+                        )
+                })
+            })
+            .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
+        if let Some(id) = client.input.bind(field, cx) {
+            client.requested_focus = Some(id);
+        }
+        let rename = client
+            .tree
+            .as_ref()
+            .and_then(|root| {
+                root.find(|node| node.native_slot.as_deref() == Some("session-rename"))
+            })
+            .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
+        if let Some(id) = client.rename_input.bind(rename, cx) {
+            client.requested_focus = Some(id);
+        } else if let Some(dialog) = client.dialog()
+            && previous_dialog != Some(dialog.id)
+        {
+            client.requested_focus = dialog
+                .find(|node| {
+                    node.native_slot.as_deref() == Some("modal-autofocus")
+                        || node.input.as_ref().is_some_and(|input| input.auto_focus)
+                })
+                .or_else(|| dialog.find(Node::focusable))
+                .map(|node| node.id);
+        }
+        if previous_shortcuts && client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none() {
+            client.requested_focus = None;
+            client.restore_dialog_focus = true;
+        }
+        if previous_settings_dialog
+            && client.portal_dialog("workspace.settings").is_none()
+            && self.embedded_plugin_page == Some(PluginsPage::Settings)
+        {
+            client.requested_focus = None;
+            client.restore_settings_focus = true;
+        }
+        let field = client
+            .tree
+            .as_ref()
+            .and_then(|root| root.find(|node| node.native_slot.as_deref() == Some(SHORTCUT_SEARCH)))
+            .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
+        if let Some(id) = client.shortcut_input.bind(field, cx) {
+            client.requested_focus = Some(id);
+        }
+        cx.notify();
+    }
+
     fn apply_workspace_frame(&mut self, frame: Frame, cx: &mut Context<Self>) {
         let serial = match &frame {
             Frame::Frame { serial, .. }
+            | Frame::Patch { serial, .. }
             | Frame::Focus { serial, .. }
             | Frame::ShortcutBindings { serial, .. }
             | Frame::Scroll { serial, .. }
@@ -1602,171 +1794,18 @@ impl Conversation {
         let client = &mut self.react_workspace;
         match frame {
             Frame::Frame { tree, .. } => {
-                let tree = tree.map(|node| *node);
-                let previous_canvas = client.canvas_id();
-                let previous_dialog = client.dialog().map(|dialog| dialog.id);
-                let previous_shortcuts = client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some();
-                let previous_settings_dialog = client.portal_dialog("workspace.settings").is_some();
-                let mut previous = std::mem::take(&mut client.focus);
-                let mut anchors = std::mem::take(&mut client.anchors);
-                let mut rows = std::mem::take(&mut client.rows);
-                if let Some(root) = &tree {
-                    root.visit(&mut |node| {
-                        if node.focusable() {
-                            let focus = if node.native_slot.as_deref() == Some(LEFT_SIDEBAR_TOGGLE)
-                            {
-                                client.left_sidebar_toggle.clone()
-                            } else {
-                                previous
-                                    .remove(&node.id)
-                                    .unwrap_or_else(|| cx.focus_handle())
-                            };
-                            client.focus.insert(node.id, focus);
-                        }
-                        if let Some(anchor) = node.style.anchor_name.as_ref() {
-                            client
-                                .anchors
-                                .insert(anchor.clone(), anchors.remove(anchor).unwrap_or_default());
-                        }
-                        if node.dom_role.as_deref() == Some("treeitem") || node.row_drag.is_some() {
-                            client
-                                .rows
-                                .insert(node.id, rows.remove(&node.id).unwrap_or_default());
-                        }
-                    });
-                }
-                client.menu_scrolls.bind(tree.as_ref(), &client.anchors);
-                client.tree = tree;
-                client.flush_quota_notice();
-                super::react_host::prune_hover_sources(cx, "react-workspace", client.tree.as_ref());
-                let mut fields = std::mem::take(&mut client.panel_inputs);
-                let mut scrolls = std::mem::take(&mut client.panel_scrolls);
-                let mut documents = std::mem::take(&mut client.panel_documents);
-                let mut icons = std::mem::take(&mut client.panel_icons);
-                if let Some(panel) = client.tree.as_ref().and_then(|root| {
-                    root.find(|node| {
-                        matches!(
-                            node.seat.as_deref(),
-                            Some("workspace.main" | "workspace.settings")
-                        )
-                    })
-                }) {
-                    panel.visit(&mut |node| {
-                        let id = node.id;
-                        if node.style.scroll {
-                            client
-                                .panel_scrolls
-                                .insert(id, scrolls.remove(&id).unwrap_or_default());
-                        }
-                        if let Some(source) = &node.markdown
-                            && let Some(manager) = &client.manager
-                        {
-                            let entry = documents
-                                .remove(&id)
-                                .filter(|(text, _)| text == source)
-                                .unwrap_or_else(|| (source.clone(), manager.renderer()));
-                            client.panel_documents.insert(id, entry);
-                        }
-                        if let Some(image) = &node.image {
-                            let existing = icons
-                                .remove(&id)
-                                .filter(|(source, _)| *source == image.source);
-                            if let Some(icon) = existing.or_else(|| {
-                                super::react_presented_files::application_icon(&image.source).map(
-                                    |icon| (image.source.clone(), gpui::ImageSource::Image(icon)),
-                                )
-                            }) {
-                                client.panel_icons.insert(id, icon);
-                            }
-                        }
-                        let Some(input) = &node.input else { return };
-                        let mut field = fields
-                            .remove(&id)
-                            .filter(|field| field.masked == input.masked)
-                            .unwrap_or_else(|| {
-                                let field = TextField::with_mask(input.multiline, input.masked, cx);
-                                cx.subscribe(&field.state, move |this, _, event, _| {
-                                    let client = &mut this.react_workspace;
-                                    if let InputEvent::Changed(value) = event
-                                        && let Some(id) = client
-                                            .panel_inputs
-                                            .get_mut(&id)
-                                            .and_then(|field| field.edited(value))
-                                    {
-                                        client.event(id, "change", json!({"value":value.as_ref()}));
-                                    }
-                                })
-                                .detach();
-                                field
-                            });
-                        if field.bind(Some((id, input)), cx).is_some() {
-                            client.requested_focus = Some(id);
-                        }
-                        client.panel_inputs.insert(id, field);
-                    });
-                }
-                if client.canvas_id() != previous_canvas {
-                    client.canvas.clear();
-                }
-                let field = client
-                    .tree
-                    .as_ref()
-                    .and_then(|root| {
-                        root.find(|node| {
-                            node.input.is_some()
-                                && !client.panel_inputs.contains_key(&node.id)
-                                && !matches!(
-                                    node.native_slot.as_deref(),
-                                    Some("session-rename" | SHORTCUT_SEARCH)
-                                )
-                        })
-                    })
-                    .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
-                if let Some(id) = client.input.bind(field, cx) {
-                    client.requested_focus = Some(id);
-                }
-                let rename = client
-                    .tree
-                    .as_ref()
-                    .and_then(|root| {
-                        root.find(|node| node.native_slot.as_deref() == Some("session-rename"))
-                    })
-                    .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
-                if let Some(id) = client.rename_input.bind(rename, cx) {
-                    client.requested_focus = Some(id);
-                } else if let Some(dialog) = client.dialog()
-                    && previous_dialog != Some(dialog.id)
-                {
-                    client.requested_focus = dialog
-                        .find(|node| {
-                            node.native_slot.as_deref() == Some("modal-autofocus")
-                                || node.input.as_ref().is_some_and(|input| input.auto_focus)
-                        })
-                        .or_else(|| dialog.find(Node::focusable))
-                        .map(|node| node.id);
-                }
-                if previous_shortcuts && client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none() {
-                    client.requested_focus = None;
-                    client.restore_dialog_focus = true;
-                }
-                if previous_settings_dialog
-                    && client.portal_dialog("workspace.settings").is_none()
-                    && self.embedded_plugin_page == Some(PluginsPage::Settings)
-                {
-                    client.requested_focus = None;
-                    client.restore_settings_focus = true;
-                }
-                let field = client
-                    .tree
-                    .as_ref()
-                    .and_then(|root| {
-                        root.find(|node| node.native_slot.as_deref() == Some(SHORTCUT_SEARCH))
-                    })
-                    .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
-                if let Some(id) = client.shortcut_input.bind(field, cx) {
-                    client.requested_focus = Some(id);
-                }
-                cx.notify();
+                client.tree_patch.clear();
+                self.apply_workspace_tree(tree.map(|node| std::sync::Arc::new(*node)), cx);
+            }
+            Frame::Patch {
+                root,
+                reset,
+                upsert,
+                remove,
+                ..
+            } => {
+                let tree = client.tree_patch.apply(root, reset, upsert, remove);
+                self.apply_workspace_tree(tree, cx);
             }
             Frame::Focus { id, .. } => {
                 if client
@@ -3826,16 +3865,15 @@ impl Conversation {
             return false;
         }
         let target = if let Some(dialog) = client.dialog() {
-            if key.key != "Escape"
-                || (client.rename_input.id.is_some()
-                    && composing(&client.rename_input.state, window, cx))
+            let composing_any = (client.rename_input.id.is_some()
+                && composing(&client.rename_input.state, window, cx))
                 || (client.shortcut_input.id.is_some()
                     && composing(&client.shortcut_input.state, window, cx))
                 || client
                     .panel_inputs
                     .values()
-                    .any(|field| composing(&field.state, window, cx))
-            {
+                    .any(|field| composing(&field.state, window, cx));
+            if key.key != "Escape" || composing_any {
                 return false;
             }
             Some(dialog.id)
