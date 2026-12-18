@@ -77,7 +77,7 @@ export function registerScheduleCatalog(host, locale, { transcript = false, sess
     }
     return menu.render(tag, props, key);
   };
-  ctx.plugin(host.load({ schedule: 'a9efa840a95dfcdd3bbd7539ae79585d0113f956e25f688a5a0eb89077604d5d' }, {
+  ctx.plugin(host.load({ schedule: '6dbf8def0b985f33d585e10411bbc32024e8319b9669dd137acf7bfb075a38b7' }, {
     services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderNode, jsxs: renderNode } },
   }).get('schedule'));
   const catalog = slots.get(header, 'schedule-catalog');

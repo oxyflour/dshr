@@ -124,7 +124,8 @@ impl RenderProbe {
                                 state.phase = Phase::Oldest;
                                 state.report.jump_requested_ms = now();
                                 drop(state);
-                                let _ = view.update(cx, |view, cx| view.jump_to_turn(first_turn, cx));
+                                let _ =
+                                    view.update(cx, |view, cx| view.jump_to_turn(first_turn, cx));
                             });
                             window.request_animation_frame();
                         }

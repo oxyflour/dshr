@@ -36,12 +36,16 @@ static FRAGMENT: LazyLock<Regex> =
 impl FilePreview {
     pub(super) fn page_format(&self) -> Option<&'static str> {
         let (_, ext) = self.path.rsplit_once('.')?;
-        ["pdf", "doc", "docx", "ppt", "pptx"].into_iter().find(|format| ext.eq_ignore_ascii_case(format))
+        ["pdf", "doc", "docx", "ppt", "pptx"]
+            .into_iter()
+            .find(|format| ext.eq_ignore_ascii_case(format))
     }
 
     pub(super) fn workbook_format(&self) -> Option<&'static str> {
         let (_, ext) = self.path.rsplit_once('.')?;
-        ["xls", "xlsx"].into_iter().find(|format| ext.eq_ignore_ascii_case(format))
+        ["xls", "xlsx"]
+            .into_iter()
+            .find(|format| ext.eq_ignore_ascii_case(format))
     }
 
     pub(super) fn session_resource(address: &str, session_id: &str) -> Option<Self> {

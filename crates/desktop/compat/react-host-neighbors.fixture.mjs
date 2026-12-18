@@ -10,21 +10,21 @@ process.noAsar = true;
 const host = createReactHost(process.argv[2], message => process.stdout.write(JSON.stringify(message) + '\n'));
 const clients = host.load({
   skill: skillClientDigest,
-  'permission-presets': '715f1458576d4ec5de2fd8c83528588fa7eff84bb63e452441f904bf29f1c349',
-  goal: 'e32166e094a2d14ba24aff5aff39aabc26b86c67b5de5f803b84fab000ab1544',
-  attachment: 'e7b05941d172c5096a34be7a90a119b52c53dcb6669d4e0a18f6b1177293e254',
+  'permission-presets': '794dda3df2e36361eb961fac12ed02f0a1805ac16c2bff81661a08f1a8962233',
+  goal: '9e5a666378d68f1dc4330f175e5974b8a615cd9540559141ca18584150b9c6ca',
+  attachment: '1fb4c5468ce5859112516969abeb679c575aa8ae899df8891e775f11fa92036e',
 });
-const trigger = host.load({ 'model-selection': '48ccaabb92a3b40ac88ad42b2e1695057381ee53047da7d7b9bd04045040a96e', 'input-trigger': '72a40f4943f62446a77573290080210ff5e35a04a96fc6620edb91513a6e6a43' },
+const trigger = host.load({ 'model-selection': 'b3e2d7acd1255f644720a0f330bf054f07f2a19f08329d9e42d85d2deff420b9', 'input-trigger': 'b045fa7871c394613c9b62bb2726ea04c65b6b68a0360ce89014060cbc68e208' },
   { services: { '@deepseek-ai/cordis': { Service: class {} } } });
 for (const [name, client] of trigger) clients.set(name, client);
 const menu = jobMenu(host);
-clients.set('jobs', host.load({ jobs: '7aaa256aa34ce182db29ea4966478cc16f1dba98aa21fe322cc448987a9a7bfb' }, {
+clients.set('jobs', host.load({ jobs: 'f2b6b1af957b757fd1ff61b0f50dddf5202322d42ae5f865c5eab1aec2dc5a30' }, {
   services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: menu.render, jsxs: menu.render } },
   components: { MenuSurface: menu.MenuSurface },
 }).get('jobs'));
 const pages = host.load({
-  'settings-general': 'fedff90d17d58c0b9deff2f24cbf891e2f133e3da7fbc134fc067fd602dd299a',
-  'plugin-manager': 'd61e67486dcbdcd5a26096f830a6a76844424cea2ac9b4cdd196ba038946339a',
+  'settings-general': '3fcd74dedc83bd1fc866bf1ec92d5ab2dd31a399fda20655c66fcd44a4fda411',
+  'plugin-manager': 'c2e985cae66829c2a83b3afd9db8eb50b02f9baab5ba9c2e402d79d66f4cd759',
 }, {
   components: { ConnectionIndicator: () => null, useModalLayer: () => {} },
 });

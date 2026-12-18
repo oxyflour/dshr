@@ -38,7 +38,9 @@ impl ComposerQueue {
         placement: InputPlacement,
         draft: Option<NativeDraft>,
     ) {
-        let echo = draft.as_ref().and_then(|draft| draft.submission_echo(&id, "steering"));
+        let echo = draft
+            .as_ref()
+            .and_then(|draft| draft.submission_echo(&id, "steering"));
         self.staged.push(StagedInput {
             id,
             text,
@@ -56,7 +58,8 @@ impl ComposerQueue {
 
     pub(super) fn restore(&mut self, rows: Vec<Value>, next_step: Vec<Value>) {
         self.replace(rows);
-        self.staged.retain(|pending| !next_step.iter().any(|row| row["id"] == pending.id));
+        self.staged
+            .retain(|pending| !next_step.iter().any(|row| row["id"] == pending.id));
         self.next_step = next_step;
     }
 
@@ -69,27 +72,35 @@ impl ComposerQueue {
             Some("next-step") => &mut self.next_step,
             _ => return,
         };
-        let start = splice["start"].as_u64().and_then(|n| usize::try_from(n).ok());
+        let start = splice["start"]
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok());
         let removed = usize::try_from(splice["removedCount"].as_u64().unwrap_or(0));
         if let (Some(start), Ok(removed)) = (start, removed)
             && let Some(end) = start.checked_add(removed)
             && end <= rows.len()
         {
             rows.splice(start..end, inserted.iter().cloned());
-            self.staged.retain(|pending| !inserted.iter().any(|item| item["id"] == pending.id));
+            self.staged
+                .retain(|pending| !inserted.iter().any(|item| item["id"] == pending.id));
         }
     }
 
     fn staged_steering(&self) -> impl Iterator<Item = &StagedInput> {
-        self.staged.iter().filter(|row| row.placement == InputPlacement::Steer)
+        self.staged
+            .iter()
+            .filter(|row| row.placement == InputPlacement::Steer)
     }
 
     fn pending_step_users(&self) -> impl Iterator<Item = &Value> {
-        self.next_step.iter().filter(|row| row["source"]["kind"] == "user")
+        self.next_step
+            .iter()
+            .filter(|row| row["source"]["kind"] == "user")
     }
 
     pub(super) fn steering_inputs(&self) -> impl Iterator<Item = &Value> {
-        self.pending_step_users().chain(self.staged_steering().filter_map(|row| row.echo.as_ref()))
+        self.pending_step_users()
+            .chain(self.staged_steering().filter_map(|row| row.echo.as_ref()))
     }
 
     pub(super) fn steering_image_name(&self, id: &str) -> Option<&str> {
@@ -98,7 +109,9 @@ impl ComposerQueue {
             .or_else(|| {
                 self.pending_step_users()
                     .flat_map(|row| row["content"].as_array().into_iter().flatten())
-                    .find(|part| part["type"] == "image" && part["attachment"]["attachmentId"] == id)
+                    .find(|part| {
+                        part["type"] == "image" && part["attachment"]["attachmentId"] == id
+                    })
                     .and_then(|part| part["attachment"]["name"].as_str())
             })
     }
@@ -154,38 +167,6 @@ impl ComposerQueue {
         self.committed()
             .flat_map(|row| row["content"].as_array().into_iter().flatten())
             .any(|block| block["type"] == "image" && block["attachment"]["attachmentId"] == id)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn queue_echo_is_not_editable_until_the_row_is_committed() {
-        let mut queue = ComposerQueue::default();
-        queue.stage(
-            "pending".into(),
-            "original".into(),
-            InputPlacement::Queue,
-            None,
-        );
-        assert!(queue.submission_pending());
-        assert!(!queue.contains_user_row("pending"));
-        assert_eq!(
-            queue.hosted_snapshot(true, true)["pending"][0]["text"],
-            "original"
-        );
-        queue.replace(vec![serde_json::json!({
-            "id": "pending", "source": {"kind": "user"},
-            "content": [{"type": "text", "text": "original"}]
-        })]);
-        assert!(!queue.submission_pending());
-        assert!(queue.contains_user_row("pending"));
-        assert_eq!(
-            queue.hosted_snapshot(true, true)["rows"][0]["content"][0]["text"],
-            "original"
-        );
     }
 }
 
@@ -299,5 +280,37 @@ fn append_attachment_label(text: &mut String, label: &str, attachment: &Value) {
     if let Some(name) = attachment["name"].as_str() {
         text.push(' ');
         text.push_str(name);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queue_echo_is_not_editable_until_the_row_is_committed() {
+        let mut queue = ComposerQueue::default();
+        queue.stage(
+            "pending".into(),
+            "original".into(),
+            InputPlacement::Queue,
+            None,
+        );
+        assert!(queue.submission_pending());
+        assert!(!queue.contains_user_row("pending"));
+        assert_eq!(
+            queue.hosted_snapshot(true, true)["pending"][0]["text"],
+            "original"
+        );
+        queue.replace(vec![serde_json::json!({
+            "id": "pending", "source": {"kind": "user"},
+            "content": [{"type": "text", "text": "original"}]
+        })]);
+        assert!(!queue.submission_pending());
+        assert!(queue.contains_user_row("pending"));
+        assert_eq!(
+            queue.hosted_snapshot(true, true)["rows"][0]["content"][0]["text"],
+            "original"
+        );
     }
 }

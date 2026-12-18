@@ -108,8 +108,6 @@ fn compose_menu(home: &Path, mut roster: Option<&mut Vec<Value>>) -> io::Result<
             feedback && service("message-feedback", "message-feedback").is_some(),
         ),
         feedback_command: Some(commands && feedback),
-        #[cfg(test)]
-        ready: crate::stock_turn::eligible(home, None),
         ..Default::default()
     };
     let Some(registry) = service("agent-preset-registry", "agent-preset-registry") else {
@@ -130,7 +128,8 @@ fn compose_menu(home: &Path, mut roster: Option<&mut Vec<Value>>) -> io::Result<
         }
         let name = config["name"].as_str();
         if let Some(rows) = roster.as_mut() {
-            let mut item = serde_json::json!({"id": id, "order": config["order"].as_i64().unwrap_or(0)});
+            let mut item =
+                serde_json::json!({"id": id, "order": config["order"].as_i64().unwrap_or(0)});
             for key in ["name", "description"] {
                 if let Some(text) = config[key].as_str() {
                     item[key] = Value::String(text.to_owned());
@@ -173,13 +172,11 @@ fn installed_preset_declarations_ignore_legacy_grants() -> io::Result<()> {
     fs::write(home.join(FILE), b"stale host file")?;
     let initial = menu(home)?;
     let exe = crate::compatibility_host::desktop_installation()?;
-    let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
+    let mut archive =
+        crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
     let manifest: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
-    let current = manifest["version"] == "0.3.0-rc.1";
-    let mut expected = vec!["standard", "ptc", "minimal", "cordis"];
-    if current {
-        expected.insert(1, "chat");
-    }
+    assert_eq!(manifest["version"], "0.3.0-rc.1");
+    let expected = vec!["standard", "chat", "ptc", "minimal", "cordis"];
     assert_eq!(
         initial
             .options
@@ -190,14 +187,17 @@ fn installed_preset_declarations_ignore_legacy_grants() -> io::Result<()> {
     );
     assert_eq!(initial.default_preset.as_deref(), Some("standard"));
     assert!(initial.plans.contains("standard") && !initial.plans.contains("minimal"));
-    let commands = crate::input_catalog::Commands::local(home, Some("standard"), true)?;
-    if current {
-        assert!(commands.is_none());
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-        assert!(rt.block_on(crate::input_catalog::Commands::project(home, Some("standard"), true))?.has("compact"));
-    } else {
-        assert!(commands.unwrap().has("compact"));
-    }
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    assert!(
+        rt.block_on(crate::input_catalog::Commands::project(
+            home,
+            Some("standard"),
+            true
+        ))?
+        .has("compact")
+    );
     let profile = home.join("official-desktop/profiles/desktop");
     fs::create_dir_all(&profile)?;
     let patch = profile.join("cordis.patch.yml");
@@ -222,15 +222,15 @@ fn installed_preset_declarations_ignore_legacy_grants() -> io::Result<()> {
     )?;
     let edited = menu(home)?;
     assert_eq!(edited.default_preset.as_deref(), Some("custom"));
-    let mut options = vec![("standard".into(), "标准模式".into()), ("custom".into(), "Custom".into())];
-    if current {
-        options.insert(1, ("chat".into(), "聊天模式".into()));
-    }
+    let options = vec![
+        ("standard".into(), "标准模式".into()),
+        ("chat".into(), "聊天模式".into()),
+        ("custom".into(), "Custom".into()),
+    ];
     assert_eq!(edited.options, options);
     assert_eq!(edited.team_default(None, false), Some(true));
     assert!(!edited.coding_tools && !edited.plans.contains("custom"));
     assert_eq!(edited.session_export, Some(false));
-    assert!(crate::input_catalog::Commands::local(home, Some("custom"), true)?.is_none());
     assert_eq!(fs::read(home.join(FILE))?, b"stale host file");
     assert!(!home.join("compat-runtime").exists());
     Ok(())

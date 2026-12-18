@@ -36,35 +36,30 @@ impl Cache {
             return render(bytes, index, cancel);
         }
         let exe = crate::compatibility_host::desktop_installation()?;
-        let mut kit = json!({});
-        let mut lease = None;
-        let mut runtime = None;
-        if !crate::stock_turn::eligible(&home, None) {
-            let rt = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()?;
-            let (registrations, config) = rt.block_on(async {
-                let services = dshr_plugin_host::DesktopRegistrations::open(
-                    dshr_agent_core::plugin_runtime(),
-                    &exe,
-                    &home,
-                )
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        let (registrations, config) = rt.block_on(async {
+            let services = dshr_plugin_host::DesktopRegistrations::open(
+                dshr_agent_core::plugin_runtime(),
+                &exe,
+                &home,
+            )
+            .await?;
+            let mut rows = services
+                .require(&[("office-kit", "@deepseek-ai/dsh-office-kit")])
                 .await?;
-                let mut rows = services
-                    .require(&[("office-kit", "@deepseek-ai/dsh-office-kit")])
-                    .await?;
-                Ok::<_, io::Error>((services, rows.pop().ok_or(io::ErrorKind::PermissionDenied)?))
-            })?;
-            if !crate::input_catalog::literal(&config)
-                && config
-                    != json!({"outputDirectory":{"__jsExpr":"dshHomePath('office-kit', 'outputs')"}})
-            {
-                return Err(io::ErrorKind::PermissionDenied.into());
-            }
-            lease = Some(registrations);
-            runtime = Some(rt);
-            kit = config;
+            Ok::<_, io::Error>((services, rows.pop().ok_or(io::ErrorKind::PermissionDenied)?))
+        })?;
+        if !crate::input_catalog::literal(&config)
+            && config
+                != json!({"outputDirectory":{"__jsExpr":"dshHomePath('office-kit', 'outputs')"}})
+        {
+            return Err(io::ErrorKind::PermissionDenied.into());
         }
+        let lease = Some(registrations);
+        let runtime = Some(rt);
+        let kit = config;
         cancel.check()?;
         let digest: [u8; 32] = Sha256::digest(bytes).into();
         let mut cached = self.0.lock().unwrap_or_else(|e| e.into_inner());

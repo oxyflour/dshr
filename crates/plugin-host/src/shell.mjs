@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 const packages = new Map([
   ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
-  ['tool-executor-native', 'dsh-tool-executor-native'], ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
+  ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
   ['subprocess', 'dsh-subprocess-local'], ['sandbox', 'dsh-sandbox-local'],
   ['pwsh-sandbox', 'dsh-pwsh-sandbox'], ['shell-env', 'dsh-shell-env'], ['tool-pwsh', 'dsh-tool-pwsh'],
   ['pty', 'dsh-terminal'], ['terminal-pwsh', 'dsh-terminal-bash'], ['persistent-pwsh', 'dsh-tool-pwsh-persistent'],
@@ -264,8 +264,7 @@ export function createShellHandlers(createScope, load, resolveRunner, createWork
       };
     }
     const { projectToolSchema } = await load('dsh-tools');
-    const schemas = load.registryRelease ? context.tools.getAll().map(tool => projectToolSchema(tool, false))
-      : context.tools.selectExecutor().describe(context.tools.definitions()).schemas;
+    const schemas = context.tools.getAll().map(tool => projectToolSchema(tool, false));
     const selected = schemas.filter(schema => allowed.includes(schema.name));
     if (selected.length !== allowed.length) throw Error('missing original PowerShell or job tool registration');
     if (settings.expectedSchemas) {

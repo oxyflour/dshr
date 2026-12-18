@@ -38,12 +38,15 @@ pub type ObserveInteractiveChild = Arc<
         + Sync,
 >;
 
+pub type ActiveInteractiveChild =
+    Arc<dyn Fn(&str) -> Option<InteractiveChildControl> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct InteractiveDelegation {
     pub tools: InteractiveSubagentTools,
     pub new_session_model_policy: Option<Vec<ChildModelRoute>>,
     pub observe: ObserveInteractiveChild,
-    pub active_child: Arc<dyn Fn(&str) -> Option<InteractiveChildControl> + Send + Sync>,
+    pub active_child: ActiveInteractiveChild,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]

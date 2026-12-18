@@ -57,8 +57,13 @@ pub enum ToolExecution<'a> {
     Program(&'a mut ProgramTool<'a>),
     ProfileManagement {
         profile: &'a Path,
-        execute: &'a mut (dyn FnMut(crate::ApprovedProfileCall<'_>, &Cancellation)
-            -> io::Result<ToolReply> + 'a),
+        execute: &'a mut (
+                    dyn FnMut(
+            crate::ApprovedProfileCall<'_>,
+            &Cancellation,
+        ) -> io::Result<ToolReply>
+                        + 'a
+                ),
     },
     Goal(GoalTool),
     Present(usize),
@@ -570,10 +575,10 @@ impl<'a> Agent<'a> {
         if let Some(input) = self.interactive_input {
             input.checkpoint(session, boundary, cancellation, !idle_hook)?;
         }
-        if let Some(checkpoint) = &mut self.turn_checkpoint {
-            if !matches!(boundary, TurnBoundary::Idle) || !session.inbox.has_turn_inputs() {
-                checkpoint(session, boundary)?;
-            }
+        if let Some(checkpoint) = &mut self.turn_checkpoint
+            && (!matches!(boundary, TurnBoundary::Idle) || !session.inbox.has_turn_inputs())
+        {
+            checkpoint(session, boundary)?;
         }
         if idle_hook && let Some(input) = self.interactive_input {
             input.checkpoint(session, boundary, cancellation, true)?;
@@ -1088,7 +1093,9 @@ impl<'a> Agent<'a> {
             output,
             mut first_call_seq,
         } = output;
-        if first_call_seq.is_some() && let Some(changes) = &mut run.changes {
+        if first_call_seq.is_some()
+            && let Some(changes) = &mut run.changes
+        {
             changes.before_dispatch(run.session);
         }
         let mut reminders = Vec::new();

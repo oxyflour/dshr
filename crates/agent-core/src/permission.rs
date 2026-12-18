@@ -464,10 +464,22 @@ pub(crate) fn admit_profile_management<'a>(
         responder,
         Some((profile, None)),
     )?;
-    Ok(match escalation_denial(decision, target, "profile management operation", cancellation) {
-        Some(reply) => Err(reply),
-        None => Ok(ApprovedProfileCall { call, profile, arguments, mode: target }),
-    })
+    Ok(
+        match escalation_denial(
+            decision,
+            target,
+            "profile management operation",
+            cancellation,
+        ) {
+            Some(reply) => Err(reply),
+            None => Ok(ApprovedProfileCall {
+                call,
+                profile,
+                arguments,
+                mode: target,
+            }),
+        },
+    )
 }
 
 pub(crate) enum ShellAdmission {
@@ -782,8 +794,15 @@ fn bind_target(
 fn approval_cancellation_distinguishes_an_aborted_turn() {
     let cancellation = Cancellation::default();
     let error = |decision| {
-        escalation_denial(decision, SandboxMode::WorkspaceWrite, "operation", &cancellation)
-            .unwrap().error.unwrap()
+        escalation_denial(
+            decision,
+            SandboxMode::WorkspaceWrite,
+            "operation",
+            &cancellation,
+        )
+        .unwrap()
+        .error
+        .unwrap()
     };
     let cancelled = error(ApprovalDecision::Cancel);
     assert_eq!(cancelled.name, "SandboxEscalationError");
@@ -792,5 +811,8 @@ fn approval_cancellation_distinguishes_an_aborted_turn() {
     let aborted = error(ApprovalDecision::Cancel);
     assert_eq!(aborted.name, "AbortError");
     assert_eq!(aborted.code, "ABORTED");
-    assert_eq!(error(ApprovalDecision::Reject).code, "SANDBOX_ESCALATION_REJECTED");
+    assert_eq!(
+        error(ApprovalDecision::Reject).code,
+        "SANDBOX_ESCALATION_REJECTED"
+    );
 }

@@ -246,7 +246,9 @@ impl DesktopProfileSnapshot {
         cancel: &Cancellation,
     ) -> io::Result<Value> {
         cancel.check()?;
-        let inspected = self.inspect_with_cancel(spec, registry, cancel.cancelled()).await?;
+        let inspected = self
+            .inspect_with_cancel(spec, registry, cancel.cancelled())
+            .await?;
         let info = &inspected["value"];
         if inspected["ok"] != true
             || info["status"] != "accepted"

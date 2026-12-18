@@ -11,7 +11,7 @@ use super::{
     COMPOSER_PLACEHOLDER, Conversation, TurnScope,
     react_host::{
         Event, FocusStyle, HorizontalRequest, HorizontalScroll, Key, Node, PopupAnchor,
-        Presentation, Scroll, Surface, TextField, anchored_portal, composing, ReactClient,
+        Presentation, ReactClient, Scroll, Surface, TextField, anchored_portal, composing,
     },
     react_input::InputControlSeat,
 };
@@ -50,10 +50,11 @@ impl From<QueueMutation> for QueueAction {
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[allow(clippy::enum_variant_names)]
 enum Frame {
     Frame {
         serial: u64,
-        tree: Option<Node>,
+        tree: Option<Box<Node>>,
     },
     Goal {
         serial: u64,
@@ -276,7 +277,11 @@ impl ReactComposer {
 
     #[cfg(test)]
     pub(super) fn hosted_tree(&self) -> Option<&Node> {
-        assert!(self.error.is_none(), "composer Worker error: {:?}", self.error);
+        assert!(
+            self.error.is_none(),
+            "composer Worker error: {:?}",
+            self.error
+        );
         self.tree.as_ref()
     }
 
@@ -460,7 +465,9 @@ impl Conversation {
                     cx.defer(move |app| {
                         let _ = window.update(app, |_, window, app| {
                             let _ = owner.update(app, |this, cx| {
-                                if this.react_composer.serial == serial && this.is_turn_scope(&scope) {
+                                if this.react_composer.serial == serial
+                                    && this.is_turn_scope(&scope)
+                                {
                                     this.remove_draft_quote(id, window, cx);
                                 }
                             });
@@ -469,6 +476,7 @@ impl Conversation {
                 }
             }
             Frame::Frame { tree, .. } => {
+                let tree = tree.map(|node| *node);
                 self.set_hosted_placeholder(
                     tree.as_ref()
                         .and_then(|root| {
@@ -811,7 +819,9 @@ impl Conversation {
                 bounds_probe: if node.native_slot.as_deref() == Some("statistics") {
                     Some(&client.statistics_bounds)
                 } else if node.style.background_color.is_some()
-                    && node.find(|child| child.native_slot.as_deref() == Some("draft")).is_some()
+                    && node
+                        .find(|child| child.native_slot.as_deref() == Some("draft"))
+                        .is_some()
                 {
                     Some(&client.card_bounds)
                 } else {
@@ -846,7 +856,11 @@ impl Conversation {
                     .map(Into::into),
                 ..Presentation::control(
                     client.focus.get(&node.id),
-                    if portal { FocusStyle::Ring } else { FocusStyle::Fill },
+                    if portal {
+                        FocusStyle::Ring
+                    } else {
+                        FocusStyle::Fill
+                    },
                 )
             },
             on_event: Rc::new(move |this, id, event, window, cx| {
@@ -857,9 +871,14 @@ impl Conversation {
                 match event {
                     Event::SubmitText => client.event(id, "key", json!({"key":"Enter"})),
                     event => {
-                        if let Some((name, fields)) = event.control_message(&["Enter", " ", "Escape"]) {
+                        if let Some((name, fields)) =
+                            event.control_message(&["Enter", " ", "Escape"])
+                        {
                             if matches!(event, Event::Key(_)) {
-                                if client.input(id).is_some_and(|input| composing(&input.state, window, cx)) {
+                                if client
+                                    .input(id)
+                                    .is_some_and(|input| composing(&input.state, window, cx))
+                                {
                                     return;
                                 }
                                 cx.stop_propagation();

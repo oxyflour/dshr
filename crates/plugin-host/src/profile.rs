@@ -13,13 +13,12 @@ use serde_json::Value;
 
 use patch::EntryTree;
 
-pub(crate) const DSH_VERSION: &str = "0.2.2-rc.5";
-pub(crate) const DSH_03: &str = "0.3.0-rc.1";
+pub(crate) const DSH_VERSION: &str = "0.3.0-rc.1";
 
 pub(crate) fn supported_pair(hello: &Value) -> bool {
     matches!(
         (hello["dsh"].as_str(), hello["cordis"].as_str()),
-        (Some(DSH_VERSION), Some("4.1.0")) | (Some(DSH_03), Some("4.2.0"))
+        (Some(DSH_VERSION), Some("4.2.0"))
     )
 }
 pub const SESSION_REFERENCE_PLUGIN: (&str, &str) =
@@ -78,7 +77,7 @@ impl ProfilePlan {
     pub fn desktop_builtins(home: &Path, entries: Vec<Value>) -> io::Result<Self> {
         Ok(Self {
             profile: "desktop".into(),
-            upstream_version: DSH_03,
+            upstream_version: DSH_VERSION,
             directory: Some(home.join("profiles/desktop")),
             bundles: Vec::new(),
             entries: desktop_builtin_overrides(home, entries)?,
@@ -201,7 +200,9 @@ pub fn unrelated_config_only(
 ) -> io::Result<bool> {
     let patches = yaml::parse(path, std::str::from_utf8(bytes).map_err(io::Error::other)?)?;
     Ok(patches.iter().all(|(patch, _)| {
-        let Some(id) = patch["id"].as_str() else { return false };
+        let Some(id) = patch["id"].as_str() else {
+            return false;
+        };
         patch.as_object().is_some_and(|fields| fields.len() == 2)
             && patch["config"].is_object()
             && !crate::tools::contains_expression(patch)
@@ -217,15 +218,24 @@ pub fn unrelated_config_only(
 pub fn desktop_mcp_only_patch(path: &Path, bytes: &[u8]) -> io::Result<Option<bool>> {
     let text = std::str::from_utf8(bytes).map_err(io::Error::other)?;
     let patches = yaml::parse(path, text)?;
-    let [(patch, _)] = patches.as_slice() else { return Ok(None) };
-    let Some(servers) = patch["config"]["servers"].as_object() else { return Ok(None) };
-    if patch != &serde_json::json!({
-        "id":"mcp-manager", "name":"@deepseek-ai/dsh-mcp-manager",
-        "config":{"servers":servers}
-    }) || crate::tools::contains_expression(patch) {
+    let [(patch, _)] = patches.as_slice() else {
+        return Ok(None);
+    };
+    let Some(servers) = patch["config"]["servers"].as_object() else {
+        return Ok(None);
+    };
+    if patch
+        != &serde_json::json!({
+            "id":"mcp-manager", "name":"@deepseek-ai/dsh-mcp-manager",
+            "config":{"servers":servers}
+        })
+        || crate::tools::contains_expression(patch)
+    {
         return Ok(None);
     }
-    Ok(Some(servers.values().any(|server| server["enabled"] != false)))
+    Ok(Some(
+        servers.values().any(|server| server["enabled"] != false),
+    ))
 }
 
 #[test]
@@ -235,10 +245,16 @@ fn manager_only_patch_excludes_activation_and_other_plugins() -> io::Result<()> 
     let parse = |text: &str| desktop_mcp_only_patch(path, text.as_bytes());
     assert_eq!(parse(entry)?, Some(false));
     assert_eq!(parse(&entry.replace("false", "true"))?, Some(true));
-    for suffix in ["  disabled: true\n", "- id: tool-schedule\n  disabled: true\n"] {
+    for suffix in [
+        "  disabled: true\n",
+        "- id: tool-schedule\n  disabled: true\n",
+    ] {
         assert_eq!(parse(&format!("{entry}{suffix}"))?, None);
     }
-    assert_eq!(parse(&entry.replace("false", "!!js process.platform"))?, None);
+    assert_eq!(
+        parse(&entry.replace("false", "!!js process.platform"))?,
+        None
+    );
     Ok(())
 }
 
@@ -307,10 +323,7 @@ pub fn resolve(
     let dsh = installation.join("node_modules/@deepseek-ai/dsh");
     let path = dsh.join("package.json");
     let manifest = read_manifest(&path)?;
-    let upstream_version = match manifest["version"].as_str() {
-        Some(DSH_03) => DSH_03,
-        _ => DSH_VERSION,
-    };
+    let upstream_version = DSH_VERSION;
     require_version(&manifest, &path, "@deepseek-ai/dsh", Some(upstream_version))?;
     let home = home.map(std::path::absolute).transpose()?;
     let directory = home.as_ref().map(|path| path.join("profiles").join(name));

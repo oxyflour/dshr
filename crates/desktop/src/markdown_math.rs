@@ -392,8 +392,8 @@ fn double_struck(ch: char) -> char {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::code_highlights::Syntax;
+    use super::*;
     use std::io;
 
     #[test]

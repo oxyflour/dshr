@@ -1,7 +1,5 @@
 use std::path::{Component, Path, PathBuf};
 
-use gpui::{App, ClipboardItem, Div, div, prelude::*};
-use rok_ui::prelude::{ActiveTheme, Button, IconName};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -66,87 +64,6 @@ impl ShellCommand {
         }
         Some(normalized.display().to_string())
     }
-
-    pub(super) fn render(
-        &self,
-        result: Option<&TerminalResult>,
-        text: &str,
-        workspace: Option<&Path>,
-        cx: &App,
-    ) -> Div {
-        let colors = &cx.theme().colors;
-        let command = self.command.clone();
-        let cwd = self.cwd(result, workspace);
-        let output = result.and_then(|result| result.output(text));
-        let status = match result {
-            None => Some(if self.run_in_background {
-                "正在启动作业".into()
-            } else {
-                "运行中".into()
-            }),
-            Some(result) => result.status.badge(),
-        };
-        div()
-            .ml_3()
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .rounded_md()
-            .border_1()
-            .border_color(colors.border)
-            .bg(colors.muted)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px_2()
-                    .py_1()
-                    .text_xs()
-                    .when_some(cwd, |row, cwd| {
-                        row.child(div().flex_1().min_w_0().truncate().child(cwd))
-                    })
-                    .when_some(status, |row, status| {
-                        row.child(div().flex_none().child(status))
-                    })
-                    .child(
-                        Button::new("copy-shell-command")
-                            .small()
-                            .ghost()
-                            .icon(IconName::Copy)
-                            .tooltip("复制命令")
-                            .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(command.clone()));
-                            }),
-                    ),
-            )
-            .child(
-                div()
-                    .id("shell-command")
-                    .w_full()
-                    .min_w_0()
-                    .overflow_x_scroll()
-                    .px_3()
-                    .pb_2()
-                    .font_family("Consolas")
-                    .child(div().whitespace_nowrap().child(self.command.clone())),
-            )
-            .when_some(output, |row, output| {
-                row.child(
-                    div()
-                        .id("shell-output")
-                        .w_full()
-                        .min_w_0()
-                        .overflow_x_scroll()
-                        .px_3()
-                        .py_2()
-                        .border_t_1()
-                        .border_color(colors.border)
-                        .font_family("Consolas")
-                        .child(div().whitespace_nowrap().child(output.to_owned())),
-                )
-            })
-    }
 }
 
 pub(super) struct TerminalResult {
@@ -169,14 +86,6 @@ impl TerminalStatus {
             Self::Exit(Some(code)) => Some(format!("退出码 {code}")),
             Self::Exit(None) => Some("无退出码".into()),
             Self::Signal(signal) => Some(format!("信号 {signal}")),
-        }
-    }
-
-    fn badge(&self) -> Option<String> {
-        match self {
-            Self::Background => Some("后台作业".into()),
-            Self::Promoted => Some("已转后台".into()),
-            other => other.failure_badge(),
         }
     }
 }

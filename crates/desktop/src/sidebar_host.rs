@@ -20,7 +20,6 @@ use crate::{
     compatibility_host::{
         HostFrame, desktop_installation, desktop_node, prepare_bridge, stop_child,
     },
-    ui_preferences::UiPreferences,
     web_compat::host_url,
 };
 
@@ -31,14 +30,12 @@ pub(crate) struct SidebarSelection {
 }
 
 pub(crate) enum SidebarHostEvent {
-    Ready(Url),
     Activated {
         id: String,
         session_id: String,
         error: Option<String>,
     },
     Failed(String),
-    UiPreferences(UiPreferences),
 }
 
 #[derive(Deserialize)]
@@ -68,7 +65,6 @@ enum Frame {
 
 pub(crate) struct SidebarHost {
     pub(super) shared: SharedHost,
-    pub(super) preset_changes: Receiver<()>,
     shutdown: Cancellation,
     pub(crate) finished: Receiver<()>,
 }
@@ -170,7 +166,9 @@ struct Lane {
 
 impl SidebarHost {
     #[cfg(test)]
-    pub(crate) fn comparison(home: &Path) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
+    pub(crate) fn comparison(
+        home: &Path,
+    ) -> io::Result<(Self, Receiver<SidebarHostEvent>, PathBuf)> {
         SidebarHost::start(home, Vec::new())
     }
 
@@ -192,7 +190,6 @@ impl SidebarHost {
         let (complete, finished) = async_channel::bounded(1);
         let shutdown = Cancellation::default();
         let stop = shutdown.clone();
-        let (changed, preset_changes) = async_channel::bounded(1);
         let shared = SharedHost {
             requests,
             _scratch: files.clone(),
@@ -202,7 +199,7 @@ impl SidebarHost {
             .spawn(move || {
                 // Serialise only legacy views. Core turns never wait on CEF.
                 let result = wait_for_close(&closing, &stop)
-                    .and_then(|()| run(&files, &data_home, pending, &send, &stop, changed));
+                    .and_then(|()| run(&files, &data_home, pending, &send, &stop));
                 if let Err(error) = result
                     && !stop.is_cancelled()
                 {
@@ -214,7 +211,6 @@ impl SidebarHost {
         Ok((
             Self {
                 shared,
-                preset_changes,
                 shutdown,
                 finished,
             },
@@ -308,7 +304,6 @@ fn run(
     requests: mpsc::Receiver<Command>,
     events: &Sender<SidebarHostEvent>,
     shutdown: &Cancellation,
-    changed: Sender<()>,
 ) -> io::Result<()> {
     let home = files.path().join("dsh");
     prepare(&home, data_home)?;
@@ -349,9 +344,7 @@ fn run(
     let result = (|| {
         let mut ready = None;
         let mut online = false;
-        let mut announced = false;
         let mut pending = None;
-        let mut preferences = UiPreferences::load(data_home).ok();
         let mut lanes = HashMap::<String, Lane>::new();
         // A session id can be selected again before its previous lane finishes closing.
         // Only an acknowledgement for this attachment can release a pending selection.
@@ -368,14 +361,7 @@ fn run(
                                 })?)
                         }
                         Frame::SidebarOnline => online = true,
-                        Frame::UiSettingsChanged => {
-                            if let Ok(updated) = UiPreferences::load(data_home)
-                                && preferences.as_ref() != Some(&updated)
-                            {
-                                preferences = Some(updated);
-                                let _ = events.try_send(SidebarHostEvent::UiPreferences(updated));
-                            }
-                        }
+                        Frame::UiSettingsChanged => {}
                         Frame::SidebarActivated {
                             id,
                             session_id,
@@ -404,13 +390,13 @@ fn run(
                                         });
                                     }
                                     let _ = lane.send.send(Err(io::Error::other(error)));
-                                } else if let Some(url) = &ready {
-                                    if !lane.cancellation.is_cancelled() {
-                                        lane.ready = true;
-                                        let _ = lane.send.send(Ok(HostFrame::Ready {
-                                            url: url.to_string(),
-                                        }));
-                                    }
+                                } else if let Some(url) = &ready
+                                    && !lane.cancellation.is_cancelled()
+                                {
+                                    lane.ready = true;
+                                    let _ = lane.send.send(Ok(HostFrame::Ready {
+                                        url: url.to_string(),
+                                    }));
                                 }
                             }
                         }
@@ -421,11 +407,13 @@ fn run(
                                 .and_then(|frame| frame.remove("dshrScope"));
                             let kind = frame["type"].as_str();
                             // A legacy lane cannot submit, observe or own scheduled work.
-                            if matches!(kind, Some("schedule" | "scheduleActive" | "scheduleChanged")) {
+                            if matches!(
+                                kind,
+                                Some("schedule" | "scheduleActive" | "scheduleChanged")
+                            ) {
                                 return Err(io::Error::other("旧侧栏尝试接管自动化任务"));
                             }
                             if scope.is_none() && kind == Some("presetCatalogChanged") {
-                                let _ = changed.try_send(());
                                 continue;
                             }
                             let session = frame["sessionId"].as_str();
@@ -466,8 +454,10 @@ fn run(
                         if cancellation.is_cancelled() {
                             continue;
                         }
-                        let session = config["sessionId"].as_str()
-                            .ok_or_else(|| io::Error::other("missing sidebar session"))?.to_owned();
+                        let session = config["sessionId"]
+                            .as_str()
+                            .ok_or_else(|| io::Error::other("missing sidebar session"))?
+                            .to_owned();
                         active_lane = Some(id.clone());
                         let lane = Lane {
                             send,
@@ -497,11 +487,7 @@ fn run(
                     }
                 }
             }
-            if let Some(url) = ready.as_ref().filter(|_| online) {
-                if !announced {
-                    announced = true;
-                    let _ = events.try_send(SidebarHostEvent::Ready(url.clone()));
-                }
+            if ready.as_ref().filter(|_| online).is_some() {
                 if let Some(id) = &active_lane
                     && let Some(lane) = lanes.get_mut(id)
                     && !lane.cancellation.is_cancelled()
@@ -529,11 +515,15 @@ fn run(
                         &json!({"type":"dshr:compat-attach", "id":id, "config":config}),
                     )?;
                 }
-                let selected = active_lane.as_ref()
+                let selected = active_lane
+                    .as_ref()
                     .and_then(|id| lanes.get(id))
                     .filter(|lane| lane.ready && !lane.cancellation.is_cancelled())
                     .map(|lane| &lane.session);
-                if !pending.as_ref().is_some_and(|(_, selection)| selected == Some(&selection.id)) {
+                if !pending
+                    .as_ref()
+                    .is_some_and(|(_, selection)| selected == Some(&selection.id))
+                {
                     continue;
                 }
                 if let Some((id, session)) = pending.take() {

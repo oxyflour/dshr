@@ -324,7 +324,7 @@ test('D-07 file and review cards cannot acquire a session host', async () => {
   assert.doesNotMatch(child, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar|Host::attach/);
   assert.doesNotMatch(await readFile(new URL('file_preview.rs', src), 'utf8'), /childSessionId|SidebarItem/);
   assert.doesNotMatch(dock, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar/);
-  assert.match(dock, /this\.open_selected_preview\(scope, this\.react_tool_cards\.serial, address, None, true, cx\)/);
+  assert.match(dock, /this\.open_selected_preview\(\s*scope,\s*this\.react_tool_cards\.serial,\s*address,\s*None,\s*true,\s*cx,?\s*\)/);
   assert.doesNotMatch(await readFile(new URL('sidebar_webview.rs', src), 'utf8'), /SidebarRequest|SidebarTab|\.resources/);
   assert.match(cards, /self\.show_review\(card, seq, turn, index, cx\)/);
   assert.match(await readFile(new URL('react_input_services.rs', src), 'utf8'), /input_catalog::skills\(/);
@@ -589,7 +589,7 @@ test('D-07 profile edits stay in Core without a supervisor or a client writer', 
 test('dynamic desktop clients cannot attach a second session or start the legacy supervisor', async () => {
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const entry = (await read('../src/session_cordis.rs')).split('impl Conversation {').at(-1);
-  assert.match(entry, /services\.acquire/);
+  assert.match(entry, /services\s*\.acquire/);
   const registry = await read('../../agent-core/src/desktop_profile/services.rs');
   assert.match(registry, /try_service::<DesktopRegistry>/);
   assert.match(registry, /remote\.close\(\)\.await/);
@@ -684,4 +684,108 @@ test('approved calls retain the provider receiver and cannot widen a Core snapsh
   assert.throws(() => grantedPort(service, { methods: ['read', 'read'] }));
   const admin = await readFile(new URL('../../plugin-host/src/settings.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(admin, /original\.apply|danger-full-access|tools:\s*\{\s*register/);
+});
+
+test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async t => {
+  const { existsSync } = await import('node:fs');
+  const { dirname, join } = await import('node:path');
+  const { randomUUID } = await import('node:crypto');
+  const vm = await import('node:vm');
+  const { inspectDesktopArchive } = await import('../../../tools/dsh/desktop-asar.mjs');
+
+  const exe = process.env.DSHR_DESKTOP_DSH || new URL('../../../target/debug/dsh-0.3.0-rc.1/DeepSeek Harness.exe', import.meta.url);
+  const asarPath = typeof exe === 'string'
+    ? join(dirname(exe), 'resources', 'app.asar')
+    : new URL('./resources/app.asar', exe);
+  if (!existsSync(asarPath)) return t.skip('0.3.0-rc.1 app.asar not staged');
+
+  const bundle = await readFile(new URL('./react-embedded.bundle.js', import.meta.url), 'utf8');
+  const asarBytes = path => inspectDesktopArchive(asarPath, archive => archive.readBytes(path));
+  let primitives;
+  const start = Date.now();
+  const sandbox = {
+    dshrMode: 'workspace',
+    dshrNow: () => Date.now() - start,
+    dshrUUID: () => randomUUID(),
+    dshrBytes: (s, b64) => new Uint8Array(Buffer.from(s, b64 ? 'base64' : 'utf8')),
+    dshrString: (u8, b64) => Buffer.from(u8).toString(b64 ? 'base64' : 'utf8'),
+    dshrByteLength: s => Buffer.byteLength(s),
+    dshrUrl: (input, base) => {
+      const u = new URL(input, base || undefined);
+      return JSON.stringify({
+        href: u.href, origin: u.origin, protocol: u.protocol, host: u.host,
+        hostname: u.hostname, port: u.port, pathname: u.pathname, search: u.search,
+        hash: u.hash, entries: [...u.searchParams.entries()],
+      });
+    },
+    dshrQuery: q => JSON.stringify([...new URLSearchParams(q).entries()]),
+    dshrQueryFormat: entries => new URLSearchParams(JSON.parse(entries)).toString(),
+    dshrRead: path => asarBytes(path).toString('utf8'),
+    dshrAsset: path => asarBytes(path).toString('base64'),
+    dshrRandom: len => JSON.stringify(Array.from({ length: len }, (_, i) => i & 255)),
+    dshrLog: () => {},
+    dshrEmit: () => {},
+    dshrCapture: value => { primitives ??= new Set(Object.keys(value)); },
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  const patched = bundle.replace(
+    /"@deepseek-ai\/dsh-client-ui-primitives":\{\.\.\.([\w$]+),\.\.\.([\w$]+)\}/,
+    (_, base, overrides) => `"@deepseek-ai/dsh-client-ui-primitives":(dshrCapture(${base}),{...${base},...${overrides}})`,
+  );
+  assert.notEqual(patched, bundle, 'expected ui-primitives binding in react-embedded.bundle.js');
+  vm.runInContext(patched, vm.createContext(sandbox));
+  assert(primitives?.size > 200, 'captured host.primitives');
+
+  // Mounted 0.3 clients plus per-surface components/globals overrides declared in compat/*.mjs.
+  // Entries with separate slot rendering (e.g. brand-official sidebar mark, chat fences) list only
+  // the primitives rendered by their mounted slot.
+  const mounted = new Map([
+    ['ui-approval', []],
+    ['ui-chat', ['FenceCodeBlock', 'FenceMathBlock']],
+    ['ui-context-menu', ['MENU_TRANSITION_MS']],
+    ['ui-conversation', []],
+    ['ui-deliverables', ['PathLabel']],
+    ['ui-dockkit', []],
+    ['ui-input-trigger', []],
+    ['ui-jobs', []],
+    ['ui-model-selection', []],
+    ['ui-permission-presets', []],
+    ['ui-plan', ['extractMarkdownPlainText']],
+    ['ui-plugin-manager', []],
+    ['ui-reference', ['DropZone']],
+    ['ui-schedule', ['PathLabel']],
+    ['ui-settings-account', []],
+    ['ui-settings-general', ['ConnectionIndicator', 'useModalLayer']],
+    ['ui-settings-models', ['AnimatedRows', 'useRowDragPreview']],
+    ['ui-settings-session-log', []],
+    ['ui-agent-preset', []],
+    ['ui-shortcuts', []],
+    ['ui-sidebar', ['FishLogo', 'isDarwinDesktop', 'useModalLayer']],
+    ['ui-subagent', ['DropZone']],
+    ['ui-tool', ['DiffBlock', 'diffTotals']],
+    ['ui-trajectory', ['JsonTree', 'extractMarkdownPlainText']],
+    ['ui-user-questions', ['extractMarkdownPlainText']],
+    ['ui-workspace', ['AnimatedRows', 'MarqueeText', 'useHoverMarquee', 'useRowDragPreview']],
+  ]);
+
+  inspectDesktopArchive(asarPath, asar => {
+    const version = asar.readJson('package.json').version;
+    if (version !== '0.3.0-rc.1') return t.skip(`expected 0.3.0-rc.1 archive, got ${version}`);
+    const missing = [];
+    for (const [id, extra] of mounted) {
+      const path = `dsh/node_modules/@deepseek-ai/dsh-client-${id}/lib/client.js`;
+      assert(asar.entry(path), `missing client entry ${path}`);
+      const text = asar.readText(path);
+      const available = new Set([...primitives, ...extra]);
+      const imports = [...text.matchAll(/(?:let|var|const)\s+([\w$]+)\s*=\s*require\(["']@deepseek-ai\/dsh-client-ui-primitives(?:\/client)?["']\)/g)];
+      for (const match of imports) {
+        const re = new RegExp(match[1].replace(/\$/g, '\\$') + '\\.([\\w$]+)', 'g');
+        for (const hit of text.matchAll(re)) {
+          if (!available.has(hit[1])) missing.push(`${id}.${hit[1]}`);
+        }
+      }
+    }
+    assert.deepEqual([...new Set(missing)], []);
+  });
 });

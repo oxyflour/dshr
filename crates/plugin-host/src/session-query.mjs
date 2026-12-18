@@ -7,14 +7,13 @@ globalThis.console = new Console(process.stderr);
 const installation = resolve(process.argv[1]);
 const require = createRequire(join(installation, 'package.json'));
 const release = require('@deepseek-ai/dsh/package.json').version;
-const registryRelease = release === '0.3.0-rc.1';
-if (!registryRelease && release !== '0.2.2-rc.5') throw Error('incorrect DSH release');
-const cordis = registryRelease ? '4.2.0' : '4.1.0';
+if (release !== '0.3.0-rc.1') throw Error('incorrect DSH release');
+const cordis = '4.2.0';
 const desktopArchive = dirname(installation);
 if (basename(desktopArchive) === 'app.asar') {
   const desktop = require(join(desktopArchive, 'package.json'));
   if (desktop.name !== '@deepseek-ai/dsh-desktop' || desktop.version !== release
-    || desktop.dshBuildCommit !== (registryRelease ? '644b8bfaad077cfdef8e12e9a99185faddc444bc' : '3f85d888b1297107937d9bd5b853f7e733e179a4')) {
+    || desktop.dshBuildCommit !== '644b8bfaad077cfdef8e12e9a99185faddc444bc') {
     throw Error(`The session query worker requires the locked Desktop ${release} build`);
   }
 }
@@ -30,7 +29,7 @@ function load(name) {
 checkVersion('dsh');
 checkVersion('dsh-session-query');
 const abi = await load('cordis');
-const { default: Sessions } = await load(registryRelease ? 'dsh-session-store' : 'dsh-session');
+const { default: Sessions } = await load('dsh-session-store');
 const ctx = callFrame().ctx;
 let active;
 let enabled = false;
@@ -137,10 +136,8 @@ function provideNativePersistence() {
 
 async function activate({ config, original }) {
   if (enabled) throw Error('session query is already mounted');
-  if (registryRelease) {
-    await ctx.plugin((await load('dsh-session-data-persisted')).default);
-    await ctx.plugin((await load('dsh-session-projection')).default);
-  }
+  await ctx.plugin((await load('dsh-session-data-persisted')).default);
+  await ctx.plugin((await load('dsh-session-projection')).default);
   await ctx.plugin(Sessions);
   if (original) {
     checkVersion('dsh-session-persistence');

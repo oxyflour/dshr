@@ -60,6 +60,7 @@ impl ResourceOperation {
         }
     }
 
+    #[allow(clippy::result_large_err)]
     pub(super) fn arguments(self, text: &str) -> Result<(String, ResourceRequest), ToolReply> {
         let arguments: Value = serde_json::from_str(text).map_err(|_| arguments_error())?;
         let arguments = arguments.as_object().ok_or_else(arguments_error)?;

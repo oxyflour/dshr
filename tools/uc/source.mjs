@@ -10,7 +10,7 @@ export const cache = join(root, 'target', 'uc');
 export const repo = join(cache, 'upstream.git');
 export const registry = JSON.parse(readFileSync(new URL('registry.json', import.meta.url)));
 export const versions = [registry.active, registry.candidate, registry.previous].filter(Boolean);
-assert.notEqual(registry.active.commit, registry.candidate.commit);
+if (registry.candidate) assert.notEqual(registry.active.commit, registry.candidate.commit);
 export const digest = data => createHash('sha256').update(data).digest('hex');
 export const git = (args, input) => execFileSync('git', ['-C', repo, ...args],
   { input, maxBuffer: 256 * 1024 * 1024, windowsHide: true });

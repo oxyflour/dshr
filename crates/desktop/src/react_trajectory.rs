@@ -2,8 +2,8 @@ use std::{collections::HashMap, rc::Rc, time::Duration};
 
 use async_channel::Sender;
 use gpui::{
-    AnyElement, ClipboardItem, Context, FocusHandle, KeyDownEvent, ScrollHandle, Subscription, Task, Window, div,
-    prelude::*,
+    AnyElement, ClipboardItem, Context, FocusHandle, KeyDownEvent, ScrollHandle, Subscription,
+    Task, Window, div, prelude::*,
 };
 use rok_ui::prelude::{ActiveTheme, InputEvent};
 use serde::Deserialize;
@@ -15,7 +15,7 @@ use super::{
     markdown_view::Markdown,
     react_host::{
         Event, FloatingPanel, Focus, FocusStyle, Geometry, HorizontalRequest, Keyboard, Node,
-        Presentation, Scroll, Surface, TextField, composing, ReactClient,
+        Presentation, ReactClient, Scroll, Surface, TextField, composing,
     },
 };
 
@@ -23,9 +23,10 @@ const PAGE_SIZE: usize = 200;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[allow(clippy::enum_variant_names)]
 enum Frame {
     Frame {
-        tree: Option<Node>,
+        tree: Option<Box<Node>>,
     },
     LoadOlder,
     Scroll {
@@ -160,10 +161,18 @@ impl ReactTrajectory {
 
 impl Conversation {
     pub(super) fn trajectory_is_open(&self, scope: &TurnScope) -> bool {
-        self.react_trajectory.active.as_ref().is_some_and(|active| &active.scope == scope)
+        self.react_trajectory
+            .active
+            .as_ref()
+            .is_some_and(|active| &active.scope == scope)
     }
 
-    pub(super) fn toggle_trajectory(&mut self, scope: TurnScope, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_trajectory(
+        &mut self,
+        scope: TurnScope,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.trajectory_is_open(&scope) {
             self.return_from_trajectory(window, cx);
             return;
@@ -319,9 +328,18 @@ impl Conversation {
         }
     }
 
-    pub(super) fn trajectory_panel_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn trajectory_panel_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if event.keystroke.key != "escape"
-            || !self.react_trajectory.active.as_ref().is_some_and(|active| self.is_turn_scope(&active.scope))
+            || !self
+                .react_trajectory
+                .active
+                .as_ref()
+                .is_some_and(|active| self.is_turn_scope(&active.scope))
             || self.embedded_plugin_page.is_some()
             || self.markdown_image_preview.is_some()
             || composing(&self.react_trajectory.input.state, window, cx)
@@ -335,7 +353,9 @@ impl Conversation {
     }
 
     #[cfg(all(test, windows))]
-    pub(super) fn rendered_trajectory_search(&self) -> Option<&gpui::Entity<rok_ui::prelude::InputState>> {
+    pub(super) fn rendered_trajectory_search(
+        &self,
+    ) -> Option<&gpui::Entity<rok_ui::prelude::InputState>> {
         self.react_trajectory.active.as_ref()?.tree.as_ref()?;
         self.react_trajectory.input.id?;
         Some(&self.react_trajectory.input.state)
@@ -343,8 +363,14 @@ impl Conversation {
 
     #[cfg(all(test, windows))]
     pub(super) fn rendered_trajectory_record(&self, text: &str) -> bool {
-        self.react_trajectory.active.as_ref().and_then(|active| active.tree.as_ref())
-            .is_some_and(|tree| tree.find(|node| node.text.as_deref() == Some(text)).is_some())
+        self.react_trajectory
+            .active
+            .as_ref()
+            .and_then(|active| active.tree.as_ref())
+            .is_some_and(|tree| {
+                tree.find(|node| node.text.as_deref() == Some(text))
+                    .is_some()
+            })
     }
 
     fn apply_trajectory_frame(&mut self, frame: Frame, cx: &mut Context<Self>) {
@@ -354,6 +380,7 @@ impl Conversation {
         };
         match frame {
             Frame::Frame { tree } if active.error.is_none() => {
+                let tree = tree.map(|node| *node);
                 let input = tree
                     .as_ref()
                     .and_then(|tree| tree.find(|node| node.input.is_some()))

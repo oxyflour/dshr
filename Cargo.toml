@@ -7,3 +7,10 @@ resolver = "3"
 # Optimize its C implementation while leaving application code debuggable.
 [profile.dev.package.rquickjs-sys]
 opt-level = 2
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+correctness = "deny"
+suspicious = "deny"

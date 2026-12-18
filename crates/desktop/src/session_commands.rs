@@ -1,7 +1,8 @@
 use std::{env, io, path::PathBuf};
 
 use dshr_agent_core::{
-    Cancellation, CompactionConfig, InteractiveCompaction, InteractiveSessions, run_interactive_compaction,
+    Cancellation, CompactionConfig, InteractiveCompaction, InteractiveSessions,
+    run_interactive_compaction,
 };
 use gpui::Context;
 use serde_json::json;
@@ -11,9 +12,7 @@ use crate::{
     compatibility_turns::{ActionReply, ActionResult},
 };
 
-use super::{
-    Conversation, Message, composer_attachments::NativeDraft,
-};
+use super::{Conversation, Message, composer_attachments::NativeDraft};
 
 pub(super) fn command_input<'a>(line: &'a str, name: &str, label: &str) -> Option<&'a str> {
     let input = line.trim_start().strip_prefix('/')?;
@@ -48,7 +47,14 @@ impl Conversation {
     ) {
         let draft = self.take_native_draft(line.into(), cx);
         self.composer.update(cx, |input, cx| input.set_text("", cx));
-        self.submit_compact_command(raw_input.into(), has_attachments, None, Some(draft), catalog, cx);
+        self.submit_compact_command(
+            raw_input.into(),
+            has_attachments,
+            None,
+            Some(draft),
+            catalog,
+            cx,
+        );
     }
 
     pub(super) fn submit_compact_command(
@@ -101,7 +107,9 @@ impl Conversation {
             );
             return;
         };
-        let policy = catalog.compact.as_ref()
+        let policy = catalog
+            .compact
+            .as_ref()
             .ok_or_else(|| std::io::Error::other("当前模式未启用 /compact。"))
             .and_then(CompactionConfig::from_desktop_rows);
         let config = match policy {
@@ -165,7 +173,9 @@ impl Conversation {
             let done = run_interactive_compaction(request, config, &signal)?;
             let events = if done["sourceEventSeq"].is_u64() {
                 InteractiveSessions::open(&data_dir)
-                    .and_then(|store| store.compaction_command_events(&workspace, &session_id, &done))
+                    .and_then(|store| {
+                        store.compaction_command_events(&workspace, &session_id, &done)
+                    })
                     .unwrap_or_default()
             } else {
                 Vec::new()
@@ -186,9 +196,10 @@ impl Conversation {
                 this.status = None;
                 match done {
                     Ok((value, events)) => {
-                        if let Some(message) =
-                            Message::command_event(&json!({"data":value, "compactionEvents":events}), "compact")
-                        {
+                        if let Some(message) = Message::command_event(
+                            &json!({"data":value, "compactionEvents":events}),
+                            "compact",
+                        ) {
                             this.append_message(message);
                         }
                         finish(this, ActionResult::compact_command(value), None, cx);

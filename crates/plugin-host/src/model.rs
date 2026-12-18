@@ -24,7 +24,7 @@ const SOURCE: &str = concat!(
 pub struct CompatModelWorker(Backend);
 
 enum Backend {
-    Cli(Executor),
+    Cli(Box<Executor>),
     Desktop(ModelLease),
 }
 
@@ -53,7 +53,7 @@ impl CompatModelWorker {
     ) -> io::Result<Self> {
         let cli =
             Executor::open_model_source(SOURCE, installation, home, credential, config).await?;
-        Ok(Self(Backend::Cli(cli)))
+        Ok(Self(Backend::Cli(Box::new(cli))))
     }
 
     pub async fn open_desktop(
@@ -167,7 +167,7 @@ mod tests {
         r#"
         import assert from 'node:assert/strict';
         await serveExecutor(async (operation, args, callHost) => {
-          if (operation === 'hello') return { dsh: '0.2.2-rc.5', cordis: '4.1.0' };
+          if (operation === 'hello') return { dsh: '0.3.0-rc.1', cordis: '4.2.0' };
           assert.equal(operation, 'model/stream');
           const abort = new AbortController();
           let receipts = 0;
@@ -223,11 +223,11 @@ mod tests {
             .build()
             .unwrap();
         runtime.block_on(async {
-            let worker = CompatModelWorker(Backend::Cli(
+            let worker = CompatModelWorker(Backend::Cli(Box::new(
                 Executor::open_model_source(STREAM_TEST, Path::new("."), None, None, Value::Null)
                     .await
                     .unwrap(),
-            ));
+            )));
             for fail in [false, true] {
                 let mut indexes = Vec::new();
                 let mut kinds = Vec::new();

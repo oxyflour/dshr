@@ -1,5 +1,5 @@
 {
-  "version": "0.2.2-rc.5",
+  "version": "0.3.0-rc.1",
   "schema": {
     "name": "skill",
     "description": "Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.",

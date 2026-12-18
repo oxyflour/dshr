@@ -477,9 +477,18 @@ fn interactive_input_queues_new_turns_and_steers_next_steps() -> io::Result<()> 
             } = event
             {
                 busy_compaction = Some(input.reject_busy_compaction(String::new(), false)?);
-                goal_command = Some(input.execute_goal_command(GoalCommand {
-                    raw_input: " edit".into(), attachments: Vec::new(), attachment_error: None,
-                }, GoalSettings { max_rounds: 1, blocked_after: 1, auto_continue: false })?);
+                goal_command = Some(input.execute_goal_command(
+                    GoalCommand {
+                        raw_input: " edit".into(),
+                        attachments: Vec::new(),
+                        attachment_error: None,
+                    },
+                    GoalSettings {
+                        max_rounds: 1,
+                        blocked_after: 1,
+                        auto_continue: false,
+                    },
+                )?);
                 let saved = input.submit("original", InputPlacement::Queue)?;
                 confirmations.push(input.update_confirmed(
                     saved,
@@ -509,10 +518,13 @@ fn interactive_input_queues_new_turns_and_steers_next_steps() -> io::Result<()> 
         None,
     )?;
     assert_eq!(outcome, TurnOutcome::Completed);
-    let goal = goal_command.expect("the active turn receives /goal")
-        .blocking_recv().map_err(io::Error::other)??;
+    let goal = goal_command
+        .expect("the active turn receives /goal")
+        .blocking_recv()
+        .map_err(io::Error::other)??;
     assert!(matches!(goal.result, GoalCommandResult::Error(_)));
-    let goal_events: Vec<_> = command_events.iter()
+    let goal_events: Vec<_> = command_events
+        .iter()
         .filter(|event| event["data"]["commandId"] == goal.command_id)
         .collect();
     assert_eq!(goal_events, [&goal.run, &goal.done]);

@@ -18,7 +18,11 @@ pub(super) struct PlanReview {
 impl Conversation {
     pub(super) fn plan_available(&self) -> bool {
         let menu = &self.preset_menu;
-        match self.command_preset().or(menu.default_preset.as_deref().filter(|_| !self.agent_preset_locked)) {
+        match self.command_preset().or(menu
+            .default_preset
+            .as_deref()
+            .filter(|_| !self.agent_preset_locked))
+        {
             Some(id) => menu.plans.contains(id),
             None => menu.base_plan,
         }

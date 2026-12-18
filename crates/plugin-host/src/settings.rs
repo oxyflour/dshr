@@ -47,7 +47,10 @@ impl crate::PluginRuntime {
         // A private registry has no executor extensions or ambient profile tools.
         let plan = self.graph.resolve(home, &["tools"])?;
         operation["providers"] = serde_json::to_value(
-            plan.grants.iter().filter(|row| row.provides.is_some()).collect::<Vec<_>>(),
+            plan.grants
+                .iter()
+                .filter(|row| row.provides.is_some())
+                .collect::<Vec<_>>(),
         )?;
         profile_request(installation, Some(home), request).await
     }

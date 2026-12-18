@@ -4,22 +4,16 @@ import { isDeepStrictEqual as sameSchema } from 'node:util';
 // Only Rust-compiled adapter sources enter this factory. Each owner has
 // independent mutable handlers and paged results, without a session registry.
 const loadAdapter = source => import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
-function createScopedTools(loadPackage, release, createScope) {
-  const current = release === '0.3.0-rc.1';
-  const loadDsh = name => loadPackage(current && name === 'dsh-tool-executor-native'
-    ? 'dsh-tool-registry-native' : name);
-  loadDsh.registryRelease = current;
-  const { onSnapshot, installSessionRoute } = sessionRoutes(loadDsh, undefined, current);
+function createScopedTools(loadDsh, createScope) {
+  const { onSnapshot, installSessionRoute } = sessionRoutes(loadDsh, undefined);
   async function promptScope() {
     const scope = createScope();
-    if (current) {
-      try {
-        await scope.plugin((await loadDsh('dsh-session-data')).SessionDataService);
-        await scope.plugin((await loadDsh('dsh-session-projection')).default);
-      } catch (error) {
-        await scope.fiber.dispose();
-        throw error;
-      }
+    try {
+      await scope.plugin((await loadDsh('dsh-session-data')).SessionDataService);
+      await scope.plugin((await loadDsh('dsh-session-projection')).default);
+    } catch (error) {
+      await scope.fiber.dispose();
+      throw error;
     }
     return scope;
   }
@@ -154,11 +148,6 @@ function createScopedTools(loadPackage, release, createScope) {
           const { createFileToolHandlers } = await loadAdapter(args.adapter);
           fileTools = createFileToolHandlers(await promptScope(), loadDsh);
         }
-        if (release === '0.3.0-rc.1') {
-          for (const row of args.settings.mounts) {
-            if (row.id === 'tool-executor-native') row.id = 'tool-registry-native';
-          }
-        }
         return fileTools.handle(operation, args.settings, callHost);
       }
       case 'fs/execute':
@@ -206,17 +195,16 @@ function createScopedTools(loadPackage, release, createScope) {
         const scope = await promptScope();
         try {
           const upstream = await loadDsh('dsh-tool-workspace-dependencies');
-          if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== release) {
+          if ((await upstream.readPrimaryRuntime(args.config.source)).desktopVersion !== '0.3.0-rc.1') {
             throw Error('the primary runtime does not match the locked Desktop');
           }
-          for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-executor-native']) {
+          for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-registry-native']) {
             const pkg = await loadDsh(name);
             await scope.plugin(pkg.default ?? pkg);
           }
           await scope.plugin(upstream, args.config);
           const { projectToolSchema } = await loadDsh('dsh-tools');
-          const schemas = current ? scope.tools.getAll().map(tool => projectToolSchema(tool, false))
-            : scope.tools.selectExecutor().describe(scope.tools.definitions()).schemas;
+          const schemas = scope.tools.getAll().map(tool => projectToolSchema(tool, false));
           if (schemas.length !== 1 || !sameSchema(JSON.parse(JSON.stringify(schemas[0])), args.schema)) {
             throw Error('workspace dependency tool schema differs from the locked definition');
           }

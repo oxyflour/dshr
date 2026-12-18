@@ -16,9 +16,9 @@ const PATCH: &str = "cordis.patch.yml";
 mod packages;
 mod services;
 mod settings;
-pub use settings::{AccountRequest, DesktopAccount, DesktopSettings, ModelSettings, SettingsEdit};
 pub(crate) use services::DesktopRegistry;
 pub use services::{DesktopLease, DesktopServices};
+pub use settings::{AccountRequest, DesktopAccount, DesktopSettings, ModelSettings, SettingsEdit};
 
 #[derive(Clone, PartialEq)]
 struct Inputs {
@@ -133,12 +133,9 @@ impl DesktopProfileSnapshot {
         self.package_query(self.registrations.registries()).await
     }
 
-    pub async fn inspect_package(
-        &self,
-        spec: &str,
-        registry: Option<&str>,
-    ) -> io::Result<Value> {
-        self.inspect_with_cancel(spec, registry, std::future::pending()).await
+    pub async fn inspect_package(&self, spec: &str, registry: Option<&str>) -> io::Result<Value> {
+        self.inspect_with_cancel(spec, registry, std::future::pending())
+            .await
     }
 
     async fn inspect_with_cancel(
@@ -161,16 +158,19 @@ impl DesktopProfileSnapshot {
                 return Err(io::ErrorKind::PermissionDenied.into());
             }
         }
-        self.package_query(self.registrations.inspect_package(spec, registry, cancel)).await
+        self.package_query(self.registrations.inspect_package(spec, registry, cancel))
+            .await
     }
 
     pub async fn package_versions(&self, name: &str) -> io::Result<Value> {
-        if !self.inventory["bundles"].as_array().is_some_and(|rows| {
-            rows.iter().filter(|row| row["name"] == name).count() == 1
-        }) {
+        if !self.inventory["bundles"]
+            .as_array()
+            .is_some_and(|rows| rows.iter().filter(|row| row["name"] == name).count() == 1)
+        {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        self.package_query(self.registrations.package_versions(name)).await
+        self.package_query(self.registrations.package_versions(name))
+            .await
     }
 
     pub async fn bundle_detail(
@@ -208,8 +208,10 @@ impl DesktopProfileSnapshot {
 
     pub async fn set_bundle_enabled(&self, name: &str, enabled: bool) -> io::Result<Value> {
         self.inputs.check()?;
-        if self.inventory["bundles"].as_array().is_some_and(|rows| rows.iter()
-            .any(|row| row["name"] == name && row["availability"] == "profile")) {
+        if self.inventory["bundles"].as_array().is_some_and(|rows| {
+            rows.iter()
+                .any(|row| row["name"] == name && row["availability"] == "profile")
+        }) {
             return self.select_package(name, enabled).await;
         }
         let denied = || io::Error::from(io::ErrorKind::PermissionDenied);

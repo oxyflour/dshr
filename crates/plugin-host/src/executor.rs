@@ -71,7 +71,12 @@ impl ToolWorker {
 
     /// One isolated tool scope on the application's shared Cordis runtime.
     /// The home here is the official profile home, not the session store.
-    pub fn for_desktop_scope(owner: crate::PluginRuntime, executable: &Path, home: &Path, timeout: Duration) -> io::Result<Self> {
+    pub fn for_desktop_scope(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+        timeout: Duration,
+    ) -> io::Result<Self> {
         Ok(Self {
             shared_home: Some((owner, home.to_owned())),
             ..Self::for_desktop(executable, timeout)?
@@ -197,7 +202,7 @@ mod scope;
 
 enum Connection {
     Scope(scope::Scope),
-    Serial(Mutex<Option<Link>>),
+    Serial(Box<Mutex<Option<Link>>>),
     Multiplexed(mux::Transport),
 }
 
@@ -317,9 +322,7 @@ impl Executor {
             Self::spawn(command, operation_timeout)?
         };
         match executor.request("hello", args).await {
-            Ok(hello) if crate::profile::supported_pair(&hello) => {
-                Ok(executor)
-            }
+            Ok(hello) if crate::profile::supported_pair(&hello) => Ok(executor),
             Ok(_) => {
                 executor.stop().await;
                 Err(io::Error::other(
@@ -349,14 +352,14 @@ impl Executor {
         Ok(Self {
             pid,
             timeout: operation_timeout,
-            connection: Connection::Serial(Mutex::new(Some(Link {
+            connection: Connection::Serial(Box::new(Mutex::new(Some(Link {
                 child,
                 input,
                 output: BufReader::new(output),
                 last_id: 0,
                 counters: (env::var_os("DSHR_BENCH_IPC").as_deref() == Some("1".as_ref()))
                     .then(IpcCounters::default),
-            }))),
+            })))),
         })
     }
 
@@ -485,7 +488,9 @@ impl Executor {
     ) -> io::Result<Value> {
         let request = async {
             let serial = match &self.connection {
-                Connection::Scope(scope) => return scope.request(operation, args, callback, encoding).await,
+                Connection::Scope(scope) => {
+                    return scope.request(operation, args, callback, encoding).await;
+                }
                 Connection::Serial(serial) => serial,
                 Connection::Multiplexed(transport) => {
                     return transport.request(operation, args, callback, encoding).await;

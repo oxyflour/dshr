@@ -338,7 +338,8 @@ impl Conversation {
         update: TurnUpdate,
         cx: &mut Context<Self>,
     ) {
-        if !self.closing && let TurnUpdate::Activity(event) = &update
+        if !self.closing
+            && let TurnUpdate::Activity(event) = &update
             && (self.background_turns.contains_key(scope) || self.is_turn_scope(scope))
         {
             self.react_workspace.observe_live_turn(event);
@@ -372,7 +373,9 @@ impl Conversation {
                             }
                         }
                         if let Some(history) = history {
-                            view.queue.restore(history.queued_turns, history.queued_steps);
+                            let history = *history;
+                            view.queue
+                                .restore(history.queued_turns, history.queued_steps);
                             self.record_title(&scope.1, history.title);
                         }
                         let mut drafts: Vec<_> = view

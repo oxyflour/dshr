@@ -151,8 +151,12 @@ impl DesktopSettings {
                     .await?,
                 );
                 let updates = Mutex::new(remote.stream(SERVICE, "watch", vec![])?);
-                let version = if self.registrations.registry_release() { "0.3.0-rc.1" } else { "0.2.2-rc.5" };
-                Ok::<_, io::Error>(Arc::new(DesktopAccount { updates, remote, version }))
+                let version = "0.3.0-rc.1";
+                Ok::<_, io::Error>(Arc::new(DesktopAccount {
+                    updates,
+                    remote,
+                    version,
+                }))
             })
             .await?;
         self.inputs.check()?;
@@ -174,7 +178,10 @@ impl DesktopAccount {
             }
             GetProfile { client } => ("getProfile", vec![client.headers(self.version)?]),
             GetBalance { client } => ("getBalance", vec![client.headers(self.version)?]),
-            StartSignIn { client } => ("startSignIn", vec![client.headers(self.version)?, json!("desktop")]),
+            StartSignIn { client } => (
+                "startSignIn",
+                vec![client.headers(self.version)?, json!("desktop")],
+            ),
             CancelSignIn { id } => ("cancelSignIn", vec![json!(id)]),
             SignOut { client } => ("signOut", vec![client.headers(self.version)?]),
         };

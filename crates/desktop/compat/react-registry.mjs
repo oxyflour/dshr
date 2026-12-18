@@ -14,7 +14,7 @@ export function contributors(accept, rows = directory) {
 // The workspace owns its native services. An override can remove an
 // existing surface, never introduce a new command or a privileged route.
 export function workspaceClients(snapshot) {
-  if (!globalThis.dshrClients03 || !snapshot.disabledClients?.length) return snapshot;
+  if (!snapshot.disabledClients?.length) return snapshot;
   const disabled = new Set(snapshot.disabledClients);
   const off = key => disabled.has(registration(key)?.name);
   const next = { ...snapshot };

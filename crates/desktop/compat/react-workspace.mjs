@@ -68,9 +68,33 @@ export function createWorkspaceClient(host, archive) {
     return ['workspace/pinSession', 'workspace/unpinSession', 'workspace/archiveSession', 'workspace/unarchiveSession']
       .includes(action);
   };
+  const permitsWorkspace = (id, action) => {
+    const view = host.current?.state.getSnapshot();
+    if (!view?.canNavigate) return false;
+    if (!workspaces.getSnapshot().items.some(item => item.workspaceId === id)) return false;
+    return ['workspace/rename', 'workspace/delete', 'workspace/archiveAllSessions', 'session/create',
+      'workspace/insertBefore'].includes(action);
+  };
+  const workspaceMutation = async (operation, fields) => {
+    const result = await host.requestAction(host.current, operation, fields);
+    if (!result?.ok) throw new Error(result?.error || '工作区操作失败。');
+    return result;
+  };
   const workspacesService = {
     list: workspaces,
     create: async ({ path }) => workspaces.getSnapshot().items.find(item => item.path === path) ?? { workspaceId: path },
+    rename: async (id, title) => workspaceMutation('renameWorkspace', { id, title }),
+    delete: async id => workspaceMutation('deleteWorkspace', { id }),
+    archiveAllSessions: async id => {
+      const result = await host.requestAction(host.current, 'archiveAllWorkspaceSessions', { id });
+      if (result?.ok) return result.archived ?? [];
+      const error = new Error(result?.error || '归档失败，请稍后重试');
+      if (result?.code) {
+        error.name = 'WorkspaceArchiveError';
+        error.rpcError = { code: result.code, details: { sessions: result.sessions ?? [] } };
+      }
+      throw error;
+    },
     pinSession: async id => notify('pin', { id }),
     unpinSession: async id => notify('unpin', { id }),
     archiveSession: async id => notify('archive', { id }),
@@ -88,12 +112,15 @@ export function createWorkspaceClient(host, archive) {
     get(name) { return this[name]; },
     slots: { ...slots.scope(), provideRoot: noop },
     locale, remote: { directoryPicker: {}, $host: {} },
-    remoteAccess: { source: (_, id, action) => ({ getSnapshot: () => permits(id, action) }) },
+    remoteAccess: { source: (scope, id, action) => ({
+      getSnapshot: () => scope === 'workspace' ? permitsWorkspace(id, action) : permits(id, action),
+    }) },
     shortcuts: { catalog: shortcutReference.catalog, register: unsubscribe },
     contextMenus: { active: menu, register(definition) { definitions.push(definition); return noop; } },
     layout: {},
     waterfall: (_name, _id, fallback) => fallback(),
     on: unsubscribe,
+    emit: noop,
     effect: (run, label) => label === 'ui-workspace: Workspace navigation policy' ? noop : run() ?? noop,
   };
   const actionButton = { width: 20, height: 22, margin: [0], flexNone: true };
@@ -143,8 +170,9 @@ export function createWorkspaceClient(host, archive) {
     return jsx(tag, props, key);
   }
   const libraries = host.load({
-    workspace: '9695de66609c6fbe0857da1d1b4b7456a543b962bf1c19ab210ec5ef688cf9c7',
+    workspace: 'b8a77e44b833d2d5893201fdef8ffb3b210eb227032f72b946c3fd86eb466227',
   }, {
+    globals: { Error },
     services: {
       'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
       '@deepseek-ai/dsh-client-store': { createSnapshotStore, defineStore: definition => ({
@@ -152,7 +180,11 @@ export function createWorkspaceClient(host, archive) {
           const view = host.current;
           if (!view || !next.sessionOrderByAccount) return;
           if (view.noticeAction && next.archivedFilter === 'show' && view.state.getSnapshot().archivedFilter === 'default') {
+            view.lastArchivedFilter = next.archivedFilter;
             notify('showArchivedFromNotice', { id: view.noticeAction.sessionId, seq: view.noticeAction.seq });
+          } else if (!view.noticeAction && next.archivedFilter && next.archivedFilter !== view.lastArchivedFilter) {
+            view.lastArchivedFilter = next.archivedFilter;
+            notify('filter', { filter: next.archivedFilter });
           }
           const preferences = persistedView(next);
           const encoded = JSON.stringify(preferences);
@@ -213,6 +245,7 @@ export function createWorkspaceClient(host, archive) {
   const renameForm = slots.get(overlay, 'workspace.session-rename');
   const archiveForm = slots.get(overlay, 'workspace.session-archive');
   const rowToast = slots.get(overlay, 'workspace.row-toast');
+  const rowToastService = rowToast.descriptor.inject();
   const quota = registerQuotaNotice(host, locale);
   const { hooks: { renameRequest }, settleSessionRename } = renameForm.descriptor.inject();
 
@@ -232,12 +265,14 @@ export function createWorkspaceClient(host, archive) {
         stopAndArchiveSession: id => submit('confirmArchive', id) }) });
   }
 
-  function WorkspaceNotice({ view, notice }) {
+  function WorkspaceNotice({ view, notice, native = true }) {
     const dismissToast = () => {
-      if (!view.noticeAction) notify('dismissArchiveNotice', { id: notice.sessionId, seq: notice.seq });
+      if (!native) rowToastService.dismissToast();
+      else if (!view.noticeAction) notify('dismissArchiveNotice', { id: notice.sessionId, seq: notice.seq });
     };
     const renderFactorySlot = (name, props) => {
       if (name !== toastFactory) return null;
+      if (!native) return jsx(slots.factory(name).component, props);
       return jsx(slots.factory(name).component, { ...props, actions: props.actions?.map(action => ({ ...action, onClick: () => {
         if (host.current !== view || view.state.getSnapshot().archiveNotice?.seq !== notice.seq) return;
         view.noticeAction = notice;
@@ -257,18 +292,66 @@ export function createWorkspaceClient(host, archive) {
   const useWorkspaceAccess = (id, action) => host.current?.state.getSnapshot().canNavigate && (
     action === 'session/create' || action === 'workspace/insertBefore' && workspaces.getSnapshot().items.some(item => item.workspaceId === id));
   const stateValue = select => select({ activePanelId: null });
+  const sameMenuTarget = (left, right) => {
+    if (!left || !right || left.kind !== right.kind) return false;
+    return left.kind === 'session'
+      ? left.value?.sessionId === right.value?.sessionId
+      : left.value?.workspaceId === right.value?.workspaceId;
+  };
 
   function WorkspaceMenu({ target }) {
-    if (target?.kind !== 'session') return null;
+    const supported = target?.kind === 'session' || target?.kind === 'workspace';
+    const resolved = React.useMemo(() => {
+      if (!supported) return null;
+      const abort = new AbortController();
+      const matching = definitions.filter(item => item.target === target.kind).sort((a, b) => a.order - b.order);
+      const syncGroups = [];
+      const asyncJobs = [];
+      for (let index = 0; index < matching.length; index++) {
+        let output;
+        try {
+          output = matching[index].resolve(target.value, abort.signal);
+        } catch {
+          output = [];
+        }
+        if (output && typeof output.then === 'function') {
+          syncGroups.push([]);
+          asyncJobs.push([index, output]);
+        } else {
+          syncGroups.push(output ?? []);
+        }
+      }
+      return { abort, syncGroups, asyncJobs };
+    }, [supported, target]);
+    const [asyncState, setAsyncState] = React.useState(null);
+    React.useEffect(() => {
+      if (!resolved) return undefined;
+      const { abort, syncGroups, asyncJobs } = resolved;
+      if (!asyncJobs.length) return () => abort.abort();
+      let active = true;
+      const groups = syncGroups.map(group => [...group]);
+      for (const [index, promise] of asyncJobs) {
+        Promise.resolve(promise).then(items => {
+          if (!active || abort.signal.aborted) return;
+          groups[index] = items ?? [];
+          setAsyncState({ forResolved: resolved, groups: groups.map(group => [...group]) });
+        }, () => {});
+      }
+      return () => {
+        active = false;
+        abort.abort();
+      };
+    }, [resolved]);
+    if (!resolved) return null;
     const renderItem = item => ({ ...item,
       icon: item.icon && renderIcon('contextMenu.icon', { icon: openInApp.icon(item.icon) }, { entryKey: item.icon.key }),
       children: item.children?.map(renderItem),
     });
-    const items = definitions.filter(item => item.target === 'session').sort((a, b) => a.order - b.order)
-      .flatMap(item => item.resolve(target.value)).flatMap(item => [
-        ...item.separatorBefore ? [{ type: 'separator', id: item.id + '-separator' }] : [],
-        renderItem(item),
-      ]);
+    const groups = asyncState?.forResolved === resolved ? asyncState.groups : resolved.syncGroups;
+    const items = groups.flat().flatMap(item => [
+      ...item.separatorBefore ? [{ type: 'separator', id: item.id + '-separator' }] : [],
+      renderItem(item),
+    ]);
     return jsx(host.primitives.Menu, {
       open: true, positionAnchor: contextAnchor, items, onClose: () => menu.set(null),
       onSelect: id => {
@@ -281,14 +364,17 @@ export function createWorkspaceClient(host, archive) {
   function Browser({ view }) {
     const snapshot = selectStore(view.state, item => item);
     const dragRevision = selectStore(view.dragRevision, item => item);
-    const target = selectStore(menu, item => item);
+    const menuState = selectStore(menu, item => item);
+    const rowToastNotice = selectStore(rowToastService.hooks.toast, item => item);
+    const target = menuState?.target ?? null;
+    const opener = menuState?.opener ?? null;
     const statuses = React.useMemo(() => new Map(snapshot.statuses), [snapshot.statuses]);
-    const renderFactorySlot = (name, { target: row, label, className }) => {
-      if (name !== 'contextMenu.button' || row.kind !== 'session') return null;
-      const open = target?.value?.sessionId === row.value.sessionId;
+    const renderFactorySlot = (name, { target: row, label, className, opener: rowOpener }) => {
+      if (name !== 'contextMenu.button' || (row?.kind !== 'session' && row?.kind !== 'workspace')) return null;
+      const open = sameMenuTarget(target, row);
       return jsx('button', { 'aria-label': label, className,
         style: { ...actionButton, anchorName: open ? contextAnchor : undefined },
-        onClick: event => { event.stopPropagation(); menu.set(open ? null : row); },
+        onClick: event => { event.stopPropagation(); menu.set(open ? null : { target: row, opener: rowOpener }); },
         children: jsx(host.primitives.IconEllipsisOutlineRegular, { size: 14 }) });
     };
     const renderSlot = (name, owner) => {
@@ -324,7 +410,7 @@ export function createWorkspaceClient(host, archive) {
         useSessionStatus: select => select(statuses),
         useStore: viewStore.useStore, actions: view.actions,
         useSessionAccess, useWorkspaceAccess, useHostInfo: select => select({ home: snapshot.home }),
-        useWorkspaceActionRequest: select => select(null),
+        useWorkspaceActionRequest: select => selectStore(services.hooks.workspaceActionRequest, select),
         useWorkspaceShortcuts: select => selectStore(services.hooks.workspaceShortcuts, select),
         useShortcuts: select => selectStore(shortcutReference.catalog, select), useDirectoryFlow: select => select(snapshot.canNavigate),
         requestAddWorkspace: () => notify('chooseWorkspace'),
@@ -335,18 +421,20 @@ export function createWorkspaceClient(host, archive) {
         notifyArchivedNotOpenable: () => notify('archivedNotice'),
         searchSessions: search, renderSlot, renderFactorySlot,
         useContextMenuTarget: select => select(target),
-        useContextMenuOpener: select => select(target),
-        useContextMenu: () => ({ getTriggerProps: (row, props) => ({
+        useContextMenuOpener: select => select(opener),
+        useContextMenu: () => ({ getTriggerProps: (row, props, rowOpener) => ({
           ...props,
-          onContextMenu: row?.kind === 'session' ? event => {
+          onContextMenu: (row?.kind === 'session' || row?.kind === 'workspace') ? event => {
             event.preventDefault();
             event.stopPropagation();
-            menu.set(row);
+            menu.set({ target: row, opener: rowOpener });
           } : undefined,
         }) }),
       }, 'workspace:' + dragRevision), jsx(WorkspaceMenu, { target }, 'menu')] }, sidebarSeat);
     const dialog = snapshot.dialog;
     const notice = snapshot.archiveNotice;
+    const activeNotice = notice ?? rowToastNotice;
+    const noticeKey = notice ? `archive:${notice.seq}` : rowToastNotice ? `row-toast:${rowToastNotice.kind}:${rowToastNotice.count ?? ''}` : undefined;
     return jsx('div', { children: [renderNavigation(snapshot), sidebar, openInApp.render(snapshot), composerPicker.render(view, snapshot),
       composerPicker.renderSessionTitle(view, snapshot),
       !collapsed && renderCordisPanel(view, snapshot, locale),
@@ -357,7 +445,7 @@ export function createWorkspaceClient(host, archive) {
       jobs.render(view, snapshot.jobSession),
       snapshot.schedule?.main && schedules.main(snapshot.schedule),
       schedules.render(view, snapshot.schedule), snapshot.schedule && schedules.toast(),
-      notice && jsx(WorkspaceNotice, { view, notice }, `archive:${notice.seq}`), jsx(quota.QuotaNotice, {}, 'quota-notice'),
+      activeNotice && jsx(WorkspaceNotice, { view, notice: activeNotice, native: Boolean(notice) }, noticeKey), jsx(quota.QuotaNotice, {}, 'quota-notice'),
       !snapshot.hideShortcuts && shortcutReference.render(),
       dialog && jsx(WorkspaceDialog, { view, dialog }, `dialog:${dialog.ticket}`)] });
   }
@@ -373,6 +461,7 @@ export function createWorkspaceClient(host, archive) {
     host.selectRequestSession(view, snapshot.selected ?? null);
     if (snapshot.workspaceView && view.pendingView === undefined) restoreView(view, snapshot.workspaceView);
     if (viewStore.getSnapshot().archivedFilter !== snapshot.archivedFilter) {
+      view.lastArchivedFilter = snapshot.archivedFilter;
       viewStore.actions.setArchivedFilter(snapshot.archivedFilter);
     }
     for (const [id, expanded] of Object.entries(snapshot.expanded)) {
@@ -399,12 +488,14 @@ export function createWorkspaceClient(host, archive) {
     if (message.kind === 'show') {
       const view = host.open(message, { cssVariables: sidebarVariables, state: createSnapshotStore(message.snapshot), request: 0, dialogRequests: new Map(),
         dragRevision: createSnapshotStore(0), lastPreferences: JSON.stringify(persistedView(viewStore.getSnapshot())),
+        lastArchivedFilter: viewStore.getSnapshot().archivedFilter,
         actions: { ...viewStore.actions,
           setGroupExpanded(id, expanded) {
             viewStore.actions.setGroupExpanded(id, expanded);
             notify('expandGroup', { id, expanded });
           },
           setArchivedFilter(filter) {
+            view.lastArchivedFilter = filter;
             viewStore.actions.setArchivedFilter(filter);
             notify('filter', { filter });
           },
@@ -414,6 +505,8 @@ export function createWorkspaceClient(host, archive) {
       view.disposers.push(() => {
         shortcutReference.dispose();
         menu.set(null);
+        services.settleWorkspaceAction();
+        rowToastService.dismissToast();
         openInApp.cancel();
         schedules.dispose(view);
         for (const done of view.dialogRequests.values()) done.reject(t('cancel'));

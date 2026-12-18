@@ -1,4 +1,4 @@
-export const skillClientDigest = 'e461664e1f46a71e6188e482fdc13723a1efe078bea6f69be7914e8cde11fe8d';
+export const skillClientDigest = '5ec857f0536e36c07ce16c212e0ce41ce3afce0a13f8ba113893d1681ebb1965';
 
 const noop = () => {};
 const unavailable = { ok: false, error: { code: 'gateway/service-unavailable', message: '无法读取当前会话的技能目录。' } };

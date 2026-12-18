@@ -3,19 +3,7 @@ import { createClientContext, createClientInstaller, Service } from './react-cli
 import * as React from 'react';
 import { flushSync } from '@gpuix/react';
 import { createLocale, createSlots, createSnapshotStore } from './react-host.mjs';
-import { skillClientDigest } from './react-skill.mjs';
 import { clientKey, inputClients } from './react-registry.mjs';
-
-const packages = {
-  'input-trigger': '72a40f4943f62446a77573290080210ff5e35a04a96fc6620edb91513a6e6a43',
-  commands: '549a82084b7a36213b79be253f9f673d613a81040aa63fe4183ef38e6c5cd758',
-  skill: skillClientDigest,
-  reference: '99bf7db5babf6a7ca517de59f13338afa2e4fac91be84d6f396e9a1f1317fee2',
-  'model-selection': '48ccaabb92a3b40ac88ad42b2e1695057381ee53047da7d7b9bd04045040a96e',
-  'permission-presets': '715f1458576d4ec5de2fd8c83528588fa7eff84bb63e452441f904bf29f1c349',
-  'agent-preset': '67ca64d9107f665e73d3c9c3b81909abf9fc2262b496e716e4c5f699a3e5a8fd',
-  'agent-team': 'e66d9609b6dd3f98a8b0d7c06b379b5b69885e4d96c8ff4020d909e465af9edb',
-};
 const inputSeats = {
   'conversation.input.overlay': 'overlay',
   'conversation.input.model': 'model',
@@ -65,7 +53,7 @@ export function createInputClient(host, connect) {
   const load = pins => host.load(pins, {
     services: { '@deepseek-ai/cordis': { Service } },
   });
-  const clients = globalThis.dshrClients03 ? new Map() : load(packages);
+  const clients = new Map();
   function applyEdit(view, event, payload) {
     const span = payload.span ?? payload.guard?.span;
     if (!span || span.draftRev !== view.track?.revision || view.edited === span.draftRev) return false;
@@ -288,8 +276,7 @@ export function createInputClient(host, connect) {
       'model-selection': !!view.models, 'permission-presets': !!view.permissions,
       'agent-preset': !!view.agentPreset, 'agent-team': !!view.models && view.teamClient !== false,
     };
-    const rows = globalThis.dshrClients03 ? inputClients(remoteHost.enabled) :
-      Object.keys(packages).map(key => ({ name: '@deepseek-ai/dsh-client-ui-' + key }));
+    const rows = inputClients(remoteHost.enabled);
     const install = row => {
       const key = clientKey(row.name);
       if (Object.hasOwn(capabilities, key) && !capabilities[key]) return;
@@ -303,8 +290,7 @@ export function createInputClient(host, connect) {
         });
       }
     };
-    const trigger = row => row.services?.includes('inputTriggers') ||
-      (!row.services && ['commands', 'reference', 'skill'].includes(clientKey(row.name)));
+    const trigger = row => row.services?.includes('inputTriggers');
     const provider = row => clientKey(row.name) === 'input-trigger';
     rows.filter(provider).forEach(install);
     if (ctx.get('inputTriggers')) rows.filter(trigger).forEach(install);

@@ -16,10 +16,10 @@ use dshr_agent_core::{
 };
 
 use dshr_agent_core::{
-    ApprovalDecision, ApprovalRequest, Cancellation, DesktopJobWake,
-    InputPlacement, InteractiveInput, InteractivePermissionPreset, InteractiveSessions,
-    InteractiveTurn, Notification, SessionEntry, SessionHistory, SessionModel, SessionPermission,
-    SessionTitle, SkillInputBatch, SubmittedPrompt, TurnOutcome, new_id, run_armed_interactive_goal,
+    ApprovalDecision, ApprovalRequest, Cancellation, DesktopJobWake, InputPlacement,
+    InteractiveInput, InteractivePermissionPreset, InteractiveSessions, InteractiveTurn,
+    Notification, SessionEntry, SessionHistory, SessionModel, SessionPermission, SessionTitle,
+    SkillInputBatch, SubmittedPrompt, TurnOutcome, new_id, run_armed_interactive_goal,
     run_interactive_job_wake, run_interactive_schedule_wake, run_interactive_turn_with_preset,
 };
 use gpui::{
@@ -35,9 +35,9 @@ use serde_json::{Value, json};
 
 use crate::child_turns::{ChildTurns, allowed_tools};
 use crate::compatibility_journal::TurnJournal;
-use crate::compatibility_turns::{ActionReply, ActionResult};
 #[cfg(test)]
 use crate::compatibility_turns::TurnAction;
+use crate::compatibility_turns::{ActionReply, ActionResult};
 use crate::ui_preferences::UiPreferences;
 use crate::workspace_state::{
     ArchiveFilter, WorkspaceAction, WorkspaceFolders, WorkspaceState, same_workspace,
@@ -109,11 +109,11 @@ impl ComposerPrimary {
 
 #[path = "agent_presets.rs"]
 mod agent_presets;
+#[path = "background_turns.rs"]
+mod background_turns;
 #[cfg(any(test, feature = "render-probe"))]
 #[path = "bbox_probe.rs"]
 mod bbox_probe;
-#[path = "background_turns.rs"]
-mod background_turns;
 #[path = "code_highlights.rs"]
 mod code_highlights;
 #[path = "composer_attachments.rs"]
@@ -148,24 +148,26 @@ mod react_approval;
 mod react_canvas;
 #[path = "react_composer.rs"]
 mod react_composer;
-#[path = "react_file_menu.rs"]
-mod react_file_menu;
 #[path = "react_file_drag.rs"]
 mod react_file_drag;
+#[path = "react_file_menu.rs"]
+mod react_file_menu;
 #[cfg(test)]
 pub(crate) use react_file_menu::assert_file_menu_transfer;
 #[path = "react_host.rs"]
 mod react_host;
 #[path = "react_input.rs"]
 mod react_input;
-#[path = "react_questions.rs"]
-mod react_questions;
 #[path = "react_presented_files.rs"]
 mod react_presented_files;
+#[path = "react_questions.rs"]
+mod react_questions;
 #[cfg(test)]
 pub(crate) use react_presented_files::assert_presented_actions;
 #[cfg(test)]
 pub(super) use react_presented_files::assert_workspace_review_host;
+#[path = "profile_services.rs"]
+mod profile_services;
 #[path = "react_tool_cards.rs"]
 mod react_tool_cards;
 #[path = "react_trajectory.rs"]
@@ -175,40 +177,38 @@ mod react_workspace;
 #[cfg(feature = "render-probe")]
 #[path = "render_probe.rs"]
 mod render_probe;
+#[path = "session_command_support.rs"]
+mod session_command_support;
 #[path = "session_commands.rs"]
 mod session_commands;
+#[path = "session_cordis.rs"]
+mod session_cordis;
 #[path = "session_export.rs"]
 pub(super) mod session_export;
 #[path = "session_feedback.rs"]
 mod session_feedback;
-#[path = "session_command_support.rs"]
-mod session_command_support;
 #[cfg(test)]
 #[path = "session_file_diff.rs"]
 mod session_file_diff;
 #[path = "session_goals.rs"]
 mod session_goals;
-#[path = "profile_services.rs"]
-mod profile_services;
-#[path = "session_cordis.rs"]
-mod session_cordis;
 #[cfg(test)]
 pub(crate) use session_cordis::hosted_cordis_inventory;
-#[path = "session_plan.rs"]
-mod session_plan;
 #[path = "child_panel.rs"]
 mod child_panel;
-#[path = "workspace_panel.rs"]
-mod workspace_panel;
+#[path = "session_plan.rs"]
+mod session_plan;
 #[path = "session_plugins.rs"]
 mod session_plugins;
 #[path = "session_questions.rs"]
 mod session_questions;
 #[path = "session_schedule.rs"]
 mod session_schedule;
-pub(crate) use session_schedule::{has_saved_schedule_work, schedule_task_involves};
+#[path = "workspace_panel.rs"]
+mod workspace_panel;
 #[cfg(test)]
 pub(crate) use session_schedule::hosted_schedule_rpc;
+pub(crate) use session_schedule::{has_saved_schedule_work, schedule_task_involves};
 #[path = "session_search.rs"]
 mod session_search;
 #[path = "session_statistics.rs"]
@@ -232,13 +232,13 @@ mod titlebar;
 #[path = "turn_navigation.rs"]
 pub(super) mod turn_navigation;
 #[cfg(test)]
+pub(super) use react_input::assert_native_input_menu_geometry;
+#[cfg(test)]
 pub(super) use session_transcript::{
     assert_native_deliverables, assert_native_model_status, assert_native_reply_feedback,
     assert_native_subagent_cards, assert_native_team_board, assert_native_terminal_card,
     nested_tool_fixture,
 };
-#[cfg(test)]
-pub(super) use react_input::assert_native_input_menu_geometry;
 #[path = "workspace_navigation.rs"]
 mod workspace_navigation;
 #[path = "workspace_open.rs"]
@@ -295,7 +295,10 @@ enum TurnUpdate {
     Activity(Value),
     WorkingDirectory(PathBuf),
     SessionReferences(Vec<String>),
-    SkillReference { messages: Vec<u64>, name: String },
+    SkillReference {
+        messages: Vec<u64>,
+        name: String,
+    },
     Stats(dshr_agent_core::SessionStatsEvent),
     Outline(dshr_agent_core::TurnOutlineEvent),
     AgentPreset(String),
@@ -323,7 +326,7 @@ enum TurnUpdate {
     Submitted(Option<Message>),
     Inbox(Value),
     Approval(ApprovalPrompt),
-    Finished(io::Result<TurnOutcome>, Option<SessionHistory>, bool),
+    Finished(io::Result<TurnOutcome>, Option<Box<SessionHistory>>, bool),
 }
 
 type TurnScope = (PathBuf, String);
@@ -585,7 +588,12 @@ impl Message {
         Self {
             role: MessageRole::Command,
             text: result["text"].as_str().unwrap_or_default().to_owned(),
-            command: Some(Box::new(CommandCard { name, result, seq: None, compaction_events: Vec::new() })),
+            command: Some(Box::new(CommandCard {
+                name,
+                result,
+                seq: None,
+                compaction_events: Vec::new(),
+            })),
             attachments: Vec::new(),
             markdown: Default::default(),
             job_notice: None,
@@ -641,9 +649,8 @@ impl Message {
             .iter()
             .filter_map(MessageAttachment::from_wire)
             .collect();
-        let visible = !text.is_empty()
-            || !attachments.is_empty()
-            || message["source"]["kind"] == "tool-jobs";
+        let visible =
+            !text.is_empty() || !attachments.is_empty() || message["source"]["kind"] == "tool-jobs";
         visible.then_some(Self {
             role,
             text,
@@ -838,8 +845,8 @@ impl Conversation {
                 .with_placeholder(COMPOSER_PLACEHOLDER)
         });
         let composer_changed = cx.observe(&composer, |this, _, cx| this.composer_changed(cx));
-        let embedded_sidebar = cx.new(|_|crate::web_compat::SidebarWebView::default());
-        let transcript = ListState::new(0, ListAlignment::Top, px(600.));
+        let embedded_sidebar = cx.new(|_| crate::web_compat::SidebarWebView::default());
+        let transcript = ListState::new(0, ListAlignment::Top, px(240.));
         let weak = cx.weak_entity();
         transcript.set_scroll_handler(move |event, _, cx| {
             let _ = weak.update(cx, |this: &mut Self, _| {
@@ -992,7 +999,9 @@ impl Conversation {
         {
             cx.spawn(async move |view, cx| {
                 loop {
-                    cx.background_executor().timer(Duration::from_millis(40)).await;
+                    cx.background_executor()
+                        .timer(Duration::from_millis(40))
+                        .await;
                     if !cfg.trigger_path.exists() {
                         continue;
                     }
@@ -1165,7 +1174,8 @@ impl Conversation {
             return;
         }
         let prompt = draft.serialized();
-        if [("plan", "计划"), ("goal", "目标"), ("compact", "压缩")].iter()
+        if [("plan", "计划"), ("goal", "目标"), ("compact", "压缩")]
+            .iter()
             .any(|(name, label)| session_commands::command_input(&prompt, name, label).is_some())
         {
             self.with_commands(cx, move |this, result, cx| match result {
@@ -1181,7 +1191,13 @@ impl Conversation {
         self.send_draft(prompt, accelerated, None, cx);
     }
 
-    fn send_draft(&mut self, prompt: String, accelerated: bool, commands: Option<crate::input_catalog::Commands>, cx: &mut Context<Self>) {
+    fn send_draft(
+        &mut self,
+        prompt: String,
+        accelerated: bool,
+        commands: Option<crate::input_catalog::Commands>,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(raw_input) = session_commands::command_input(&prompt, "permission", "权限") {
             self.send_permission_command(&prompt, raw_input, cx);
             return;
@@ -1220,8 +1236,13 @@ impl Conversation {
             && let Some(catalog) = commands.as_ref().filter(|c| c.has("compact"))
         {
             self.send_compact_command(
-                &prompt, raw_input, submitted.as_ref().is_some_and(SubmittedPrompt::has_attachments),
-                catalog, cx,
+                &prompt,
+                raw_input,
+                submitted
+                    .as_ref()
+                    .is_some_and(SubmittedPrompt::has_attachments),
+                catalog,
+                cx,
             );
             return;
         }
@@ -1435,8 +1456,17 @@ impl Conversation {
                 has_attachments,
             } => {
                 self.with_commands(cx, move |this, result, cx| match result {
-                    Ok(catalog) => this.submit_compact_command(raw_input, has_attachments, Some(reply), None, &catalog, cx),
-                    Err(_) => { let _ = reply.send(ActionResult::Unavailable); }
+                    Ok(catalog) => this.submit_compact_command(
+                        raw_input,
+                        has_attachments,
+                        Some(reply),
+                        None,
+                        &catalog,
+                        cx,
+                    ),
+                    Err(_) => {
+                        let _ = reply.send(ActionResult::Unavailable);
+                    }
                 });
                 return;
             }
@@ -1445,7 +1475,11 @@ impl Conversation {
                 stop_activity,
             } => {
                 if action == WorkspaceAction::Archive {
-                    self.begin_archive(stop_activity, Some(workspace_navigation::ArchiveReply::Compatibility(reply)), cx);
+                    self.begin_archive(
+                        stop_activity,
+                        Some(workspace_navigation::ArchiveReply::Compatibility(reply)),
+                        cx,
+                    );
                     return;
                 }
                 self.workspace_action(action, stop_activity, cx)
@@ -1564,7 +1598,9 @@ impl Conversation {
         let preset_scope = (home.clone(), workspace.clone(), session_id.clone());
         let children = self.child_turns.clone();
         let desktop_image_runtime = crate::compatibility_host::desktop_installation().ok();
-        let tool_source = desktop_image_runtime.as_ref().map(|_| self.turn_tool_source(cx));
+        let tool_source = desktop_image_runtime
+            .as_ref()
+            .map(|_| self.turn_tool_source(cx));
         let goal_only = armed_goal.is_some();
         let input = armed_goal.unwrap_or_default();
         let native = admission_reply.is_none() && !goal_only && wake.is_none();
@@ -1572,7 +1608,9 @@ impl Conversation {
             .as_ref()
             .map(|prompt| prompt.request_id.clone());
         let pending_id = native.then(|| {
-            request_id.clone().unwrap_or_else(|| next_hosted_text_id().to_string())
+            request_id
+                .clone()
+                .unwrap_or_else(|| next_hosted_text_id().to_string())
         });
         let request = InteractiveTurn {
             data_dir: home.join("sessions"),
@@ -1646,16 +1684,22 @@ impl Conversation {
                         return Ok(children.bind_runtime(workspace, id, Default::default()));
                     };
                     let catalog = crate::delegation_preferences::TurnCatalog::read(
-                        home, recorded, &worker_cancel,
+                        home,
+                        recorded,
+                        &worker_cancel,
                     )?;
                     registrations = Some(catalog.lease);
                     let mut resolved = children.bind_runtime(workspace, id, catalog.runtime);
                     resolved.mcp = crate::mcp::turn(
-                        home, catalog.services,
+                        home,
+                        catalog.services,
                         #[cfg(test)]
                         None,
                         Some(source.clone()),
-                        recorded.or(resolved.default_preset.as_deref()), workspace, id, &worker_cancel,
+                        recorded.or(resolved.default_preset.as_deref()),
+                        workspace,
+                        id,
+                        &worker_cancel,
                     )?;
                     Ok(resolved)
                 };
@@ -1790,10 +1834,18 @@ impl Conversation {
                                         if notice_through.is_none_or(|through| through < seq) {
                                             let (data_dir, workspace, id) = &refresh_session;
                                             if let Ok(log) = InteractiveSessions::open(data_dir)
-                                                .and_then(|sessions| sessions.committed_log(workspace, id))
-                                                && let Ok(notices) = dshr_agent_core::JobNoticeEvidence::collect(log.events())
+                                                .and_then(|sessions| {
+                                                    sessions.committed_log(workspace, id)
+                                                })
+                                                && let Ok(notices) =
+                                                    dshr_agent_core::JobNoticeEvidence::collect(
+                                                        log.events(),
+                                                    )
                                             {
-                                                notice_through = log.events().last().and_then(|event| event["seq"].as_u64());
+                                                notice_through = log
+                                                    .events()
+                                                    .last()
+                                                    .and_then(|event| event["seq"].as_u64());
                                                 job_notices = notices;
                                             }
                                         }
@@ -1894,7 +1946,11 @@ impl Conversation {
                     });
                 }
                 let unsubmitted = native && !admitted && (request_id.is_some() || result.is_err());
-                let _ = sender.send_blocking(TurnUpdate::Finished(result, recorded, unsubmitted));
+                let _ = sender.send_blocking(TurnUpdate::Finished(
+                    result,
+                    recorded.map(Box::new),
+                    unsubmitted,
+                ));
                 drop(completed);
             })?;
 
@@ -1916,7 +1972,10 @@ impl Conversation {
             }
         }
         if let Some(id) = pending_id {
-            self.initial_draft = Some(InitialSubmission::new(self.take_native_draft(prompt, cx), id));
+            self.initial_draft = Some(InitialSubmission::new(
+                self.take_native_draft(prompt, cx),
+                id,
+            ));
             self.composer.update(cx, |input, cx| input.set_text("", cx));
         }
         cx.spawn(async move |view, cx| {
@@ -2139,6 +2198,7 @@ impl Conversation {
                     .as_ref()
                     .and_then(|history| history.retryable_failure);
                 if let Some(history) = recorded {
+                    let history = *history;
                     self.working_directory = history.working_directory.clone();
                     if let Some(seq) = history.through_seq {
                         self.reflect_plan(history.plan, seq);
@@ -2154,11 +2214,15 @@ impl Conversation {
                     if let Some(model) = history.model {
                         self.model = Some(model);
                     }
-                    self.queue.restore(history.queued_turns, history.queued_steps);
+                    self.queue
+                        .restore(history.queued_turns, history.queued_steps);
                 }
                 let initial = self.initial_draft.take();
-                let mut drafts: Vec<_> = initial.into_iter().filter(|_| unsubmitted)
-                    .map(|submission| submission.draft).collect();
+                let mut drafts: Vec<_> = initial
+                    .into_iter()
+                    .filter(|_| unsubmitted)
+                    .map(|submission| submission.draft)
+                    .collect();
                 drafts.extend(self.queue.take_unsubmitted());
                 self.restore_native_drafts(drafts, cx);
                 self.status = Self::turn_status(result).filter(|message| {
@@ -2302,7 +2366,11 @@ impl Conversation {
 
     fn restore_agent_preset(&mut self, id: Option<String>) {
         self.agent_preset = id.map(|id| {
-            let name = self.preset_menu.options.iter().find(|(key, _)| key == &id)
+            let name = self
+                .preset_menu
+                .options
+                .iter()
+                .find(|(key, _)| key == &id)
                 .map(|(_, label)| label.clone())
                 .unwrap_or_else(|| crate::delegation_preferences::preset_label(&id));
             (id, name)
@@ -2357,7 +2425,7 @@ impl Conversation {
         let expanded = self.workspace_expanded(&path);
         let toggle_path = path.clone();
         let create_path = path.clone();
-        let label = folder_label(&path);
+        let label = self.workspace_title(&path);
         let identity = path.display().to_string();
         let header =
             div()
@@ -2599,13 +2667,22 @@ impl Conversation {
             .w(px(self.left_sidebar_width()))
             .flex_shrink_0()
             .when(react_chrome, |sidebar| sidebar.py(px(6.)).px(px(8.)))
-            .when(!react_chrome, |sidebar| sidebar.p(px(SIDEBAR_PADDING)).gap_2())
+            .when(!react_chrome, |sidebar| {
+                sidebar.p(px(SIDEBAR_PADDING)).gap_2()
+            })
             .bg(colors.muted)
             .flex()
             .flex_col()
             .track_focus(&self.react_workspace.left_sidebar_scope)
             .when(navigation.is_none(), |sidebar| {
-                sidebar.child(div().px_2().pb_2().text_sm().font_weight(FontWeight::SEMIBOLD).child("DSHR"))
+                sidebar.child(
+                    div()
+                        .px_2()
+                        .pb_2()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("DSHR"),
+                )
             })
             .children(navigation)
             .when(!use_react, |sidebar| {
@@ -2724,7 +2801,11 @@ impl Render for Conversation {
         if let Some((case_id, output_dir)) = self.pending_bbox_capture.take() {
             bbox_probe::begin_capture();
             window.on_next_frame(move |window, _app| {
-                let snapshot = bbox_probe::finish_capture(&case_id, window.viewport_size(), window.scale_factor());
+                let snapshot = bbox_probe::finish_capture(
+                    &case_id,
+                    window.viewport_size(),
+                    window.scale_factor(),
+                );
                 if let Err(error) = bbox_probe::write_snapshot_atomic(&output_dir, &snapshot) {
                     eprintln!("desktop bbox probe: {error}");
                 }
@@ -2735,8 +2816,11 @@ impl Render for Conversation {
         self.sync_react_workspace(window, cx);
         self.sync_tool_cards(cx);
         self.sync_tool_card_inputs(window, cx);
-        let occluded = self.title_editor.is_some() || self.archive_confirm.is_some()
-            || self.floating_file_visible() || self.hosted_feedback_visible() || self.input_control_dialog_visible()
+        let occluded = self.title_editor.is_some()
+            || self.archive_confirm.is_some()
+            || self.floating_file_visible()
+            || self.hosted_feedback_visible()
+            || self.input_control_dialog_visible()
             || self.titlebar.is_occluding();
         self.embedded_sidebar
             .update(cx, |view, _| view.set_occluded(occluded));
@@ -2788,7 +2872,10 @@ impl Render for Conversation {
                     .rounded_full()
                     .disabled(!can_send && primary != ComposerPrimary::Continue)
                     // DSH-ADAPT[composer-submit] 原生提交按钮模拟禁用透明度，继续操作不依赖输入内容。
-                    .when(!can_send && primary != ComposerPrimary::Continue, |button| button.opacity(0.4))
+                    .when(
+                        !can_send && primary != ComposerPrimary::Continue,
+                        |button| button.opacity(0.4),
+                    )
                     .loading(primary == ComposerPrimary::Sending)
                     .when(primary == ComposerPrimary::Sending, |button| {
                         button.opacity(1.)
@@ -2804,7 +2891,14 @@ impl Render for Conversation {
             };
             #[cfg(any(test, feature = "render-probe"))]
             {
-                bbox_probe::wrap(button, "control:composer.send", "button", primary.tooltip(), true, "base")
+                bbox_probe::wrap(
+                    button,
+                    "control:composer.send",
+                    "button",
+                    primary.tooltip(),
+                    true,
+                    "base",
+                )
             }
             #[cfg(not(any(test, feature = "render-probe")))]
             {
@@ -2817,7 +2911,12 @@ impl Render for Conversation {
         let mask_credentials = self.ui_preferences.mask_credentials;
         let viewport = self.transcript.viewport_bounds().size.width;
         let sidebar_collapsed = self.left_sidebar_collapsed();
-        let initial_viewport = window.viewport_size().width - px(if sidebar_collapsed { 0. } else { self.left_sidebar_width() });
+        let initial_viewport = window.viewport_size().width
+            - px(if sidebar_collapsed {
+                0.
+            } else {
+                self.left_sidebar_width()
+            });
         let viewport = if viewport > px(0.) {
             viewport
         } else {
@@ -3044,17 +3143,19 @@ impl Render for Conversation {
                     .flex()
                     .flex_col()
                     .child(transcript)
-                    .when(stopping, |column| column.child(
-                        div()
-                            .w_full()
-                            .max_w(px(transcript_max_width))
-                            .mx_auto()
-                            .px(px(TRANSCRIPT_ROW_PADDING))
-                            .py_2()
-                            .text_sm()
-                            .text_color(colors.muted_foreground)
-                            .child("正在停止…")
-                    )),
+                    .when(stopping, |column| {
+                        column.child(
+                            div()
+                                .w_full()
+                                .max_w(px(transcript_max_width))
+                                .mx_auto()
+                                .px(px(TRANSCRIPT_ROW_PADDING))
+                                .py_2()
+                                .text_sm()
+                                .text_color(colors.muted_foreground)
+                                .child("正在停止…"),
+                        )
+                    }),
             )
             .children(rail)
             .children(latest);
@@ -3348,14 +3449,20 @@ impl Render for Conversation {
             .bg(bg_muted)
             .text_color(fg)
             .font_family(font_family)
-            .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
-                if event.button == gpui::MouseButton::Left { this.hosted_pointer = None; }
-                react_host::set_hosted_keyboard_focus(false, window, cx);
-            }))
+            .capture_any_mouse_down(cx.listener(
+                |this, event: &gpui::MouseDownEvent, window, cx| {
+                    if event.button == gpui::MouseButton::Left {
+                        this.hosted_pointer = None;
+                    }
+                    react_host::set_hosted_keyboard_focus(false, window, cx);
+                },
+            ))
             .children({
                 #[cfg(any(test, feature = "render-probe"))]
                 {
-                    titlebar.map(|bar| bbox_probe::wrap(bar, "region:titlebar", "region", "", false, "base"))
+                    titlebar.map(|bar| {
+                        bbox_probe::wrap(bar, "region:titlebar", "region", "", false, "base")
+                    })
                 }
                 #[cfg(not(any(test, feature = "render-probe")))]
                 {
@@ -3364,52 +3471,67 @@ impl Render for Conversation {
             })
             .children(self.titlebar_overlay(cx))
             .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .min_w_0()
-                    .child(
-                        AppRoot::new()
-                            .children(image_preview)
-                            .children(self.about_dialog(cx))
-                            .child(
-                                div()
-                                    .key_context(if self.shortcuts_managed() { "DshrConversation HostedShortcuts" } else { "DshrConversation" })
-                                    .on_action(
-                                        cx.listener(|this, _: &RenameSession, _, cx| this.begin_title_edit(cx)),
-                                    )
-                                    .on_action(
-                                        cx.listener(|this, _: &SearchSessions, _, cx| this.open_session_search(cx)),
-                                    )
-                                    .on_action(
-                                        cx.listener(|this, _: &ForkSession, _, cx| this.fork_current_session(cx)),
-                                    )
-                                    .on_action(cx.listener(|this, _: &ArchiveSession, _, cx| {
-                                        this.request_archive(false, cx)
-                                    }))
-                                    .on_action(cx.listener(
-                                        |this, _: &workspace_open::OpenWorkspaceInApp, _, cx| {
-                                            this.open_workspace_in_app(cx);
-                                        },
-                                    ))
-                                    .size_full()
-                                    .relative()
-                                    .on_drag_move::<ExternalPaths>(
-                                        cx.listener(|this, _, _, cx| this.hosted_file_drag(cx)),
-                                    )
-                                    .on_drag_move::<react_host::HostedRowDrag>(cx.listener(|this, event: &gpui::DragMoveEvent<react_host::HostedRowDrag>, _, _| {
-                                        if let Some(drag) = event.dragged_item().downcast_ref::<react_host::HostedRowDrag>() {
+                div().flex_1().min_h_0().min_w_0().child(
+                    AppRoot::new()
+                        .children(image_preview)
+                        .children(self.about_dialog(cx))
+                        .child(
+                            div()
+                                .key_context(if self.shortcuts_managed() {
+                                    "DshrConversation HostedShortcuts"
+                                } else {
+                                    "DshrConversation"
+                                })
+                                .on_action(cx.listener(|this, _: &RenameSession, _, cx| {
+                                    this.begin_title_edit(cx)
+                                }))
+                                .on_action(cx.listener(|this, _: &SearchSessions, _, cx| {
+                                    this.open_session_search(cx)
+                                }))
+                                .on_action(cx.listener(|this, _: &ForkSession, _, cx| {
+                                    this.fork_current_session(cx)
+                                }))
+                                .on_action(cx.listener(|this, _: &ArchiveSession, _, cx| {
+                                    this.request_archive(false, cx)
+                                }))
+                                .on_action(cx.listener(
+                                    |this, _: &workspace_open::OpenWorkspaceInApp, _, cx| {
+                                        this.open_workspace_in_app(cx);
+                                    },
+                                ))
+                                .size_full()
+                                .relative()
+                                .on_drag_move::<ExternalPaths>(
+                                    cx.listener(|this, _, _, cx| this.hosted_file_drag(cx)),
+                                )
+                                .on_drag_move::<react_host::HostedRowDrag>(cx.listener(
+                                    |this,
+                                     event: &gpui::DragMoveEvent<react_host::HostedRowDrag>,
+                                     _,
+                                     _| {
+                                        if let Some(drag) = event
+                                            .dragged_item()
+                                            .downcast_ref::<react_host::HostedRowDrag>(
+                                        ) {
                                             this.move_sidebar_drag(drag, event.event.position);
                                         }
-                                    }))
-                                    .on_drop(cx.listener(|this, drag: &react_host::HostedRowDrag, window, _| {
+                                    },
+                                ))
+                                .on_drop(cx.listener(
+                                    |this, drag: &react_host::HostedRowDrag, window, _| {
                                         this.drop_sidebar_drag(drag, window.mouse_position());
-                                    }))
-                                    .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
-                                        this.hosted_file_drop(files.paths(), cx);
-                                    }))
-                                    .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
-                                        if event.keystroke.key == "escape" && this.cancel_sidebar_drag(window, cx) { return; }
+                                    },
+                                ))
+                                .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
+                                    this.hosted_file_drop(files.paths(), cx);
+                                }))
+                                .capture_key_down(cx.listener(
+                                    |this, event: &gpui::KeyDownEvent, window, cx| {
+                                        if event.keystroke.key == "escape"
+                                            && this.cancel_sidebar_drag(window, cx)
+                                        {
+                                            return;
+                                        }
                                         if !this.titlebar_key_down(event, cx)
                                             && !this.shortcut_key_down(event, window, cx)
                                             && !this.input_control_dialog_key(event, window, cx)
@@ -3422,55 +3544,78 @@ impl Render for Conversation {
                                                 this.trajectory_panel_key(event, window, cx);
                                             }
                                         }
-                                    }))
-                                    .capture_key_up(cx.listener(Self::shortcut_key_up))
-                                    .flex()
-                                    .flex_col()
-                                    .bg(bg_muted)
-                                    .text_color(fg)
-                                    .child(self.track_hosted_image_drag(cx))
-                                    .children(self.react_workspace_portals(window.viewport_size(), cx))
-                                    .children(self.react_composer_portals(cx))
-                                    .children(self.react_tool_portals(window.viewport_size(), cx))
-                                    .children(self.input_control_dismiss(cx))
-                                    .children(self.input_control_dialog(cx))
-                                    .child(
-                                        div().flex().flex_1().min_h_0().min_w_0()
-                    .when(!sidebar_collapsed, |layout| layout.child({
-                        #[cfg(any(test, feature = "render-probe"))]
-                        {
-                            bbox_probe::wrap(self.sidebar(window, cx), "region:sidebar", "region", "Sidebar", false, "base")
-                        }
-                        #[cfg(not(any(test, feature = "render-probe")))]
-                        {
-                            self.sidebar(window, cx)
-                        }
-                    }))
-                    .when(
-                        self.embedded_plugin_page == Some(PluginsPage::Settings)
-                            || self.current_schedule_task().is_some()
-                            || (!self.child_panel.as_ref().map(|panel| panel.full).or_else(|| self.document_fullscreen()).unwrap_or(self.embedded_sidebar_fullscreen)
-                                && self.embedded_plugin_page.is_none()),
-                        |frame| {
-                            let header = if blank {
-                                div()
-                                    .pt(px(10.))
-                                    .pr(px(12.))
-                                    .pl(px(20.))
-                                    .flex()
-                                    .flex_col()
-                                    .child(
-                                        div()
-                                            .min_h(px(30.))
-                                            .flex()
-                                            .items_center()
-                                            .justify_end()
-                                            .children(self.react_sidebar_corner(cx)),
-                                    )
-                            } else {
-                                let tabs = self.session_header_tabs(archived, cx);
-                                let show_tabs = tabs.is_some();
-                                div()
+                                    },
+                                ))
+                                .capture_key_up(cx.listener(Self::shortcut_key_up))
+                                .flex()
+                                .flex_col()
+                                .bg(bg_muted)
+                                .text_color(fg)
+                                .child(self.track_hosted_image_drag(cx))
+                                .children(self.react_workspace_portals(window.viewport_size(), cx))
+                                .children(self.react_composer_portals(cx))
+                                .children(self.react_tool_portals(window.viewport_size(), cx))
+                                .children(self.input_control_dismiss(cx))
+                                .children(self.input_control_dialog(cx))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_1()
+                                        .min_h_0()
+                                        .min_w_0()
+                                        .when(!sidebar_collapsed, |layout| {
+                                            layout.child({
+                                                #[cfg(any(test, feature = "render-probe"))]
+                                                {
+                                                    bbox_probe::wrap(
+                                                        self.sidebar(window, cx),
+                                                        "region:sidebar",
+                                                        "region",
+                                                        "Sidebar",
+                                                        false,
+                                                        "base",
+                                                    )
+                                                }
+                                                #[cfg(not(any(test, feature = "render-probe")))]
+                                                {
+                                                    self.sidebar(window, cx)
+                                                }
+                                            })
+                                        })
+                                        .when(
+                                            self.embedded_plugin_page
+                                                == Some(PluginsPage::Settings)
+                                                || self.current_schedule_task().is_some()
+                                                || (!self
+                                                    .child_panel
+                                                    .as_ref()
+                                                    .map(|panel| panel.full)
+                                                    .or_else(|| self.document_fullscreen())
+                                                    .unwrap_or(self.embedded_sidebar_fullscreen)
+                                                    && self.embedded_plugin_page.is_none()),
+                                            |frame| {
+                                                let header = if blank {
+                                                    div()
+                                                        .pt(px(10.))
+                                                        .pr(px(12.))
+                                                        .pl(px(20.))
+                                                        .flex()
+                                                        .flex_col()
+                                                        .child(
+                                                            div()
+                                                                .min_h(px(30.))
+                                                                .flex()
+                                                                .items_center()
+                                                                .justify_end()
+                                                                .children(
+                                                                    self.react_sidebar_corner(cx),
+                                                                ),
+                                                        )
+                                                } else {
+                                                    let tabs =
+                                                        self.session_header_tabs(archived, cx);
+                                                    let show_tabs = tabs.is_some();
+                                                    div()
                                     .pt(px(10.))
                                     .pr(px(12.))
                                     .pl(px(20.))
@@ -3506,36 +3651,39 @@ impl Render for Conversation {
                                             ),
                                     )
                                     .children(tabs)
-                            };
-                            let header_el: gpui::AnyElement = {
-                                #[cfg(any(test, feature = "render-probe"))]
-                                {
-                                    bbox_probe::wrap(
-                                        header,
-                                        "region:session.header",
-                                        "region",
-                                        "",
-                                        false,
-                                        "base",
-                                    )
-                                }
-                                #[cfg(not(any(test, feature = "render-probe")))]
-                                {
-                                    header.into_any_element()
-                                }
-                            };
-                            let main_body: gpui::AnyElement = if archived {
-                                div()
-                                    .flex_1()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .text_sm()
-                                    .text_color(muted_fg)
-                                    .child("会话已归档")
-                                    .into_any_element()
-                            } else if blank {
-                                div()
+                                                };
+                                                let header_el: gpui::AnyElement = {
+                                                    #[cfg(any(test, feature = "render-probe"))]
+                                                    {
+                                                        bbox_probe::wrap(
+                                                            header,
+                                                            "region:session.header",
+                                                            "region",
+                                                            "",
+                                                            false,
+                                                            "base",
+                                                        )
+                                                    }
+                                                    #[cfg(not(any(
+                                                        test,
+                                                        feature = "render-probe"
+                                                    )))]
+                                                    {
+                                                        header.into_any_element()
+                                                    }
+                                                };
+                                                let main_body: gpui::AnyElement = if archived {
+                                                    div()
+                                                        .flex_1()
+                                                        .flex()
+                                                        .items_center()
+                                                        .justify_center()
+                                                        .text_sm()
+                                                        .text_color(muted_fg)
+                                                        .child("会话已归档")
+                                                        .into_any_element()
+                                                } else if blank {
+                                                    div()
                                     .id("new-conversation")
                                     .flex_1()
                                     .min_h_0()
@@ -3556,57 +3704,73 @@ impl Render for Conversation {
                                             .child(composer),
                                     )
                                     .into_any_element()
-                            } else {
-                                #[cfg(any(test, feature = "render-probe"))]
-                                let transcript_el = bbox_probe::wrap(
-                                    transcript,
-                                    "region:transcript",
-                                    "region",
-                                    "",
-                                    false,
-                                    "base",
-                                );
-                                #[cfg(not(any(test, feature = "render-probe")))]
-                                let transcript_el = transcript.into_any_element();
-                                div()
-                                    .flex_1()
-                                    .min_h_0()
-                                    .min_w_0()
-                                    .flex()
-                                    .flex_col()
-                                    .child(trajectory.unwrap_or(transcript_el))
-                                    .child(composer)
-                                    .into_any_element()
-                            };
-                            let main_el: gpui::AnyElement = {
-                                #[cfg(any(test, feature = "render-probe"))]
-                                {
-                                    bbox_probe::wrap(main_body, "region:main", "region", "", false, "base")
-                                }
-                                #[cfg(not(any(test, feature = "render-probe")))]
-                                {
-                                    main_body
-                                }
-                            };
-                            let main_column = div()
-                                .min_w_0()
-                                .flex_1()
-                                .relative()
-                                .bg(bg_base)
-                                .when(!fullscreen, |col| col.rounded_tl(px(16.)))
-                                .overflow_hidden()
-                                .flex()
-                                .flex_col()
-                                .child(header_el)
-                                .child(main_el);
-                            frame.child(main_column)
-                        },
-                    )
-                    .children(self.render_embedded_sidebar(cx)),
-                    )
-                    .children(self.settings_overlay(cx)),
-            ),
-            ),
+                                                } else {
+                                                    #[cfg(any(test, feature = "render-probe"))]
+                                                    let transcript_el = bbox_probe::wrap(
+                                                        transcript,
+                                                        "region:transcript",
+                                                        "region",
+                                                        "",
+                                                        false,
+                                                        "base",
+                                                    );
+                                                    #[cfg(not(any(
+                                                        test,
+                                                        feature = "render-probe"
+                                                    )))]
+                                                    let transcript_el =
+                                                        transcript.into_any_element();
+                                                    div()
+                                                        .flex_1()
+                                                        .min_h_0()
+                                                        .min_w_0()
+                                                        .flex()
+                                                        .flex_col()
+                                                        .child(trajectory.unwrap_or(transcript_el))
+                                                        .child(composer)
+                                                        .into_any_element()
+                                                };
+                                                let main_el: gpui::AnyElement = {
+                                                    #[cfg(any(test, feature = "render-probe"))]
+                                                    {
+                                                        bbox_probe::wrap(
+                                                            main_body,
+                                                            "region:main",
+                                                            "region",
+                                                            "",
+                                                            false,
+                                                            "base",
+                                                        )
+                                                    }
+                                                    #[cfg(not(any(
+                                                        test,
+                                                        feature = "render-probe"
+                                                    )))]
+                                                    {
+                                                        main_body
+                                                    }
+                                                };
+                                                let main_column = div()
+                                                    .min_w_0()
+                                                    .flex_1()
+                                                    .relative()
+                                                    .bg(bg_base)
+                                                    .when(!fullscreen, |col| {
+                                                        col.rounded_tl(px(16.))
+                                                    })
+                                                    .overflow_hidden()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .child(header_el)
+                                                    .child(main_el);
+                                                frame.child(main_column)
+                                            },
+                                        )
+                                        .children(self.render_embedded_sidebar(cx)),
+                                )
+                                .children(self.settings_overlay(cx)),
+                        ),
+                ),
             );
         #[cfg(any(test, feature = "render-probe"))]
         {
@@ -3645,12 +3809,18 @@ impl Conversation {
             .text_size(px(13.))
             .line_height(px(16.))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(if !open { active_blue } else { colors.muted_foreground })
+            .text_color(if !open {
+                active_blue
+            } else {
+                colors.muted_foreground
+            })
             .cursor_pointer()
             .when(open, |tab| {
                 let view = view.clone();
                 tab.on_click(move |_, window, cx| {
-                    view.update(cx, |this, cx| this.toggle_trajectory(chat_scope.clone(), window, cx));
+                    view.update(cx, |this, cx| {
+                        this.toggle_trajectory(chat_scope.clone(), window, cx)
+                    });
                 })
             })
             .child("对话")
@@ -3674,14 +3844,20 @@ impl Conversation {
             .text_size(px(13.))
             .line_height(px(16.))
             .font_weight(FontWeight::MEDIUM)
-            .text_color(if open { active_blue } else { colors.muted_foreground })
+            .text_color(if open {
+                active_blue
+            } else {
+                colors.muted_foreground
+            })
             .when(!trajectory_disabled, |tab| tab.cursor_pointer())
             .when(trajectory_disabled, |tab| tab.opacity(0.4))
             .when(!trajectory_disabled && !open, |tab| {
                 let view = view.clone();
                 let scope = scope.clone();
                 tab.on_click(move |_, window, cx| {
-                    view.update(cx, |this, cx| this.toggle_trajectory(scope.clone(), window, cx));
+                    view.update(cx, |this, cx| {
+                        this.toggle_trajectory(scope.clone(), window, cx)
+                    });
                 })
             })
             .child("轨迹")
@@ -3698,8 +3874,9 @@ impl Conversation {
                 )
             });
         #[cfg(all(test, windows))]
-        let trajectory_tab = trajectory_tab
-            .child(react_host::track_popup_anchor(self.react_trajectory.button_bounds.clone()));
+        let trajectory_tab = trajectory_tab.child(react_host::track_popup_anchor(
+            self.react_trajectory.button_bounds.clone(),
+        ));
 
         Some(
             div()

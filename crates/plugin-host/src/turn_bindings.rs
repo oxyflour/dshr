@@ -51,10 +51,10 @@ impl TurnBindings {
                 break;
             }
             for row in ready {
-                if let Some(service) = contracts[&row.id]["provides"].as_str() {
-                    if !services.insert(service) {
-                        return Err(io::ErrorKind::InvalidData.into());
-                    }
+                if let Some(service) = contracts[&row.id]["provides"].as_str()
+                    && !services.insert(service)
+                {
+                    return Err(io::ErrorKind::InvalidData.into());
                 }
                 active.insert(row.id.clone(), row);
             }
@@ -68,15 +68,23 @@ impl TurnBindings {
                 continue;
             };
             for (name, rule) in tools {
-                if rule["flag"].as_str().is_some_and(|key| row.config[key] != true)
-                    || rule["requires"].as_str().is_some_and(|key| !services.contains(key))
+                if rule["flag"]
+                    .as_str()
+                    .is_some_and(|key| row.config[key] != true)
+                    || rule["requires"]
+                        .as_str()
+                        .is_some_and(|key| !services.contains(key))
                 {
                     continue;
                 }
                 native_tools.insert(name.clone());
             }
         }
-        Ok(Self { selected, active, native_tools })
+        Ok(Self {
+            selected,
+            active,
+            native_tools,
+        })
     }
 
     pub fn has(&self, id: &str) -> bool {
@@ -97,10 +105,6 @@ impl TurnBindings {
 }
 
 impl DesktopRegistrations {
-    pub fn registry_release(&self) -> bool {
-        self.0.uses_registry()
-    }
-
     pub async fn turn(&self, preset: Option<&str>) -> io::Result<TurnBindings> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -108,25 +112,7 @@ impl DesktopRegistrations {
             selected: Option<String>,
             rows: Vec<Entry>,
         }
-        let mut contracts: Value = serde_json::from_str(include_str!("turn-bindings.json"))?;
-        if self.0.uses_registry() {
-            contracts["session"]["name"] = json!("@deepseek-ai/dsh-session-store");
-            let rows = contracts.as_object_mut().ok_or(io::ErrorKind::InvalidData)?;
-            for kind in ["native", "ptc"] {
-                let mut row = rows.remove(&format!("tool-executor-{kind}"))
-                    .ok_or(io::ErrorKind::InvalidData)?;
-                row["name"] = json!(format!("@deepseek-ai/dsh-tool-registry-{kind}"));
-                rows.insert(format!("tool-registry-{kind}"), row);
-            }
-            rows.remove("tool-working-directory");
-            rows.remove("tool-office");
-            rows.insert("tool-document".into(), json!({
-                "name":"@deepseek-ai/dsh-tool-document", "fields":["raw"]
-            }));
-            rows.insert("deepseek-auth".into(), json!({
-                "name":"@deepseek-ai/dsh-deepseek-auth", "provides":"deepseekAuth"
-            }));
-        }
+        let contracts: Value = serde_json::from_str(include_str!("turn-bindings.json"))?;
         let result = self
             .0
             .request(

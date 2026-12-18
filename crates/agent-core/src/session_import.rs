@@ -321,7 +321,8 @@ impl crate::SubmittedContent {
         for (path, (_, info)) in objects {
             cancel.check()?;
             let parent = Parent::open(&home, path.parent().unwrap(), false)?;
-            let mut file = parent.existing(path.file_name().unwrap(), true)?
+            let mut file = parent
+                .existing(path.file_name().unwrap(), true)?
                 .ok_or_else(|| invalid("草稿附件缺失。"))?;
             check_object(&mut file, &mut io::sink(), &info, cancel)?;
         }
@@ -469,7 +470,7 @@ mod tests {
             &logs,
             Encoding::Jsonl,
             &root_header,
-            &[event.clone()],
+            std::slice::from_ref(&event),
         )?);
         drop(V4SessionWriter::create(
             &logs,

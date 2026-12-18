@@ -13,27 +13,27 @@ mod compatibility_turns;
 #[cfg(windows)]
 mod conversation;
 #[cfg(windows)]
+mod delegation_preferences;
+#[cfg(windows)]
 mod desktop_instance;
 #[cfg(windows)]
-mod delegation_preferences;
+mod file_preview;
 mod input_catalog;
 #[cfg(windows)]
-mod file_preview;
-#[cfg(windows)]
 mod mcp;
-#[cfg(windows)]
-mod react_archive;
-#[cfg(windows)]
-mod stock_turn;
-mod schedule_worker;
 #[cfg(windows)]
 mod model_preferences;
 #[cfg(windows)]
 mod permission_probe;
 #[cfg(windows)]
+mod react_archive;
+mod schedule_worker;
+#[cfg(windows)]
 mod sidebar_browser;
 #[cfg(all(windows, test))]
 mod sidebar_host;
+#[cfg(windows)]
+mod stock_turn;
 #[cfg(windows)]
 mod ui_preferences;
 #[cfg(windows)]

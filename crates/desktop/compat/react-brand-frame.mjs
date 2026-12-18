@@ -133,7 +133,7 @@ export function registerBrandFrame(host, archivePath) {
     disconnect() {}
   }
 
-  const libraries = host.load({ 'brand-official': '8236553ea57a086510cb4234c41a8e1b807b0f712c9cbb46bcc5428bb2f0a4c7' }, {
+  const libraries = host.load({ 'brand-official': '97ab82a3643c7ca84a34e595cee9cca09dcd38c3d693ba2e7c85c0927d494454' }, {
     services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render } },
     globals: {
       document, Image: AssetImage, ResizeObserver, IntersectionObserver: NativeViewportObserver,

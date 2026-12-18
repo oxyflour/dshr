@@ -146,7 +146,6 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                     assert_eq!(saved.permission.current_value, expected);
                     assert_eq!(saved.model.unwrap().model, "deepseek-v4-pro");
                     if std::env::var_os("DSHR_DESKTOP_SCRIPT").is_some() {
-                        assert!(crate::stock_turn::eligible(&home, Some("standard")));
                         window.update(cx, |this, _, cx| {
                             this.start_turn("Standard turn".into(), None, None, cx)
                         }).unwrap()?;
@@ -176,7 +175,6 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                         let profile = home.join("official-desktop/profiles/desktop");
                         fs::create_dir_all(&profile)?;
                         fs::write(profile.join("cordis.patch.yml"), "- id: user-questions\n  disabled: true\n")?;
-                        assert!(!crate::stock_turn::eligible(&home, Some("standard")));
                         window.update(cx, |this, _, cx| {
                             this.start_turn("Patched profile".into(), None, None, cx)
                         }).unwrap()?;
@@ -269,7 +267,7 @@ async fn check_feedback(
         assert_eq!(frame["ok"], true, "{frame}");
         frame["value"].clone()
     };
-    let log = store.committed_log(&workspace, "history")?;
+    let log = store.committed_log(workspace, "history")?;
     let message = log
         .events()
         .iter()
@@ -325,7 +323,7 @@ async fn check_feedback(
             .is_some_and(|s| s.starts_with("Feedback recorded for session history"))
     })
     .await?;
-    let saved = store.committed_log(&workspace, "history")?;
+    let saved = store.committed_log(workspace, "history")?;
     let appended: Vec<_> = saved.events()[log.events().len()..]
         .iter()
         .filter(|e| {

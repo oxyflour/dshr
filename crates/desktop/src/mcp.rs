@@ -6,9 +6,9 @@ use dshr_agent_core::{Cancellation, DesktopMcp, ToolDefinition};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::compatibility_host::desktop_installation;
 #[cfg(test)]
 use crate::compatibility_host::McpChannel;
+use crate::compatibility_host::desktop_installation;
 use crate::delegation_preferences::{Revision, ScheduleSchema, TurnServices};
 
 struct Request {
@@ -205,14 +205,13 @@ pub(super) fn desktop_mcp(
 ) -> io::Result<Option<DesktopMcp>> {
     let channel = match host.filter(|channel| !channel.is_closed()) {
         Some(host) => Backend::Comparison(host),
-        None if crate::delegation_preferences::mcp_available(home)? => {
-            Backend::open(home, id)?
-        }
+        None if crate::delegation_preferences::mcp_available(home)? => Backend::open(home, id)?,
         None => return Ok(None),
     };
     bind(channel, None, preset, workspace, id, cancellation)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn turn(
     home: &Path,
     services: TurnServices,

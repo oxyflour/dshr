@@ -7,9 +7,7 @@ use rok_ui::prelude::{ActiveTheme, Button, DropdownMenu, IconName, Menu, MenuIte
 use crate::compatibility_host::McpChannel;
 #[cfg(test)]
 use crate::compatibility_turns::ActionReply;
-use crate::compatibility_turns::{
-    ActionResult, ScheduleArchiveItem, WorkspaceActivity,
-};
+use crate::compatibility_turns::{ActionResult, ScheduleArchiveItem, WorkspaceActivity};
 use crate::workspace_state::{ArchiveFilter, WorkspaceAction, WorkspaceState};
 
 use super::{Conversation, TurnScope};
@@ -56,7 +54,11 @@ const ARCHIVE_OPTIONS: [(ArchiveFilter, &str); 3] = [
 
 pub(super) fn bind_keys(app: &mut App) {
     app.bind_keys([
-        KeyBinding::new("secondary-alt-f", ForkSession, Some("DshrConversation && !HostedShortcuts")),
+        KeyBinding::new(
+            "secondary-alt-f",
+            ForkSession,
+            Some("DshrConversation && !HostedShortcuts"),
+        ),
         KeyBinding::new(
             "secondary-shift-a",
             ArchiveSession,
@@ -321,8 +323,12 @@ impl Conversation {
                 self.status = None;
                 if archive_changed {
                     if flags.archived {
-                        self.archive_notice = Some(ArchiveNotice { scope: scope.clone(),
-                            seq: self.next_workspace_ticket(), stopped: stop_activity, warning: None });
+                        self.archive_notice = Some(ArchiveNotice {
+                            scope: scope.clone(),
+                            seq: self.next_workspace_ticket(),
+                            stopped: stop_activity,
+                            warning: None,
+                        });
                         if stop_activity {
                             self.stop_archive_jobs(scope, completion, cx);
                         }
@@ -348,7 +354,7 @@ impl Conversation {
         }
     }
 
-    fn archive_activity(&self, scope: &TurnScope) -> Vec<WorkspaceActivity> {
+    pub(super) fn archive_activity(&self, scope: &TurnScope) -> Vec<WorkspaceActivity> {
         let mut activity = Vec::new();
         if (self.is_turn_scope(scope) && self.cancellation.is_some())
             || self.background_turns.contains_key(scope)
@@ -484,7 +490,10 @@ impl Conversation {
                     this.report_archive_outcome(result, reply, cx);
                     if let Err(error) = stopped {
                         eprintln!("dshr: stop archived session schedules: {error}");
-                        this.record_archive_warning(&scope, format!("会话已归档，停止自动化任务时出错：{error}"));
+                        this.record_archive_warning(
+                            &scope,
+                            format!("会话已归档，停止自动化任务时出错：{error}"),
+                        );
                         cx.notify();
                     }
                 });
@@ -510,7 +519,11 @@ impl Conversation {
             && let Some(scope) = self.selected_scope()
         {
             if self.can_host_workspace_dialog() {
-                self.archive_confirm = Some(ArchiveConfirmation { scope, ticket: self.next_workspace_ticket(), activity });
+                self.archive_confirm = Some(ArchiveConfirmation {
+                    scope,
+                    ticket: self.next_workspace_ticket(),
+                    activity,
+                });
             } else {
                 self.status = Some("会话仍有活动，无法打开原包归档确认。".into());
             }
@@ -543,7 +556,10 @@ impl Conversation {
                 this.archive_pending.remove(&scope);
                 if let Err(error) = result {
                     eprintln!("dshr: stop archived session jobs: {error}");
-                    this.record_archive_warning(&scope, format!("会话已归档，停止后台作业时出错：{error}"));
+                    this.record_archive_warning(
+                        &scope,
+                        format!("会话已归档，停止后台作业时出错：{error}"),
+                    );
                 }
                 cx.notify();
             });
@@ -552,9 +568,15 @@ impl Conversation {
     }
 
     fn record_archive_warning(&mut self, scope: &TurnScope, message: String) {
-        if let Some(notice) = self.archive_notice.as_mut().filter(|notice| &notice.scope == scope) {
+        if let Some(notice) = self
+            .archive_notice
+            .as_mut()
+            .filter(|notice| &notice.scope == scope)
+        {
             let warning = notice.warning.get_or_insert_with(String::new);
-            if !warning.is_empty() { warning.push('\n'); }
+            if !warning.is_empty() {
+                warning.push('\n');
+            }
             warning.push_str(&message);
         } else {
             self.status = Some(message);
@@ -562,7 +584,8 @@ impl Conversation {
     }
 
     pub(super) fn request_archive(&mut self, stop_activity: bool, cx: &mut Context<Self>) {
-        if self.is_archived() || (!stop_activity && self.archive_confirm.is_some())
+        if self.is_archived()
+            || (!stop_activity && self.archive_confirm.is_some())
             || !(self.turn_started
                 || self.sessions.iter().any(|entry| {
                     self.workspace
@@ -575,7 +598,6 @@ impl Conversation {
         }
         self.begin_archive(stop_activity, None, cx);
     }
-
 }
 
 fn schedule_archive_request(

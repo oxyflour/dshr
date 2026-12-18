@@ -158,8 +158,6 @@ pub(super) struct PresetMenu {
     pub default_preset: Option<String>,
     pub options: Vec<(String, String)>,
     pub coding_tools: bool,
-    #[cfg(test)]
-    pub ready: bool,
     pub session_export: Option<bool>,
     pub session_feedback: Option<bool>,
     pub feedback_command: Option<bool>,
@@ -205,42 +203,79 @@ pub(super) struct PresetRuntime {
 // turn admission. Apply the same local patch layer as the rest of the UI.
 fn builtin_menu(home: &Path) -> io::Result<PresetMenu> {
     use dshr_plugin_host::profile::{active_builtin_override, local_builtin_overrides};
-    const REGISTRY: (&str, &str) = ("agent-preset-registry", "@deepseek-ai/dsh-agent-preset-registry");
+    const REGISTRY: (&str, &str) = (
+        "agent-preset-registry",
+        "@deepseek-ai/dsh-agent-preset-registry",
+    );
     const TEAM: (&str, &str) = ("agent-team", "@deepseek-ai/dsh-agent-team");
     const OPEN: (&str, &str) = ("open-in-app", "@deepseek-ai/dsh-host-open-in-app");
     const PRESET: &str = "@deepseek-ai/dsh-agent-preset";
     let path = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
-    let entries = local_builtin_overrides(&path, &[REGISTRY, TEAM, OPEN,
-        ("preset-standard", PRESET), ("preset-ptc", PRESET),
-        ("preset-minimal", PRESET), ("preset-cordis", PRESET)])?;
+    let entries = local_builtin_overrides(
+        &path,
+        &[
+            REGISTRY,
+            TEAM,
+            OPEN,
+            ("preset-standard", PRESET),
+            ("preset-ptc", PRESET),
+            ("preset-minimal", PRESET),
+            ("preset-cordis", PRESET),
+        ],
+    )?;
     let active = |key| active_builtin_override(&entries, key);
     let team = active(TEAM).map(|row| row["config"]["defaultEnabled"].as_bool().unwrap_or(false));
     let mut menu = PresetMenu {
-        coding_tools: true, base_team: team, workspace_open: Some(active(OPEN).is_some()),
+        coding_tools: true,
+        base_team: team,
+        workspace_open: Some(active(OPEN).is_some()),
         ..Default::default()
     };
     if let Some(registry) = active(REGISTRY) {
         let preferred = preferred_preset(&registry["config"])?;
         let mut rows = Vec::new();
-        for (index, id) in ["standard", "ptc", "minimal", "cordis"].into_iter().enumerate() {
-            let Some(row) = active_builtin_override(&entries, (&format!("preset-{id}"), PRESET)) else {continue;};
+        for (index, id) in ["standard", "ptc", "minimal", "cordis"]
+            .into_iter()
+            .enumerate()
+        {
+            let Some(row) = active_builtin_override(&entries, (&format!("preset-{id}"), PRESET))
+            else {
+                continue;
+            };
             let config = &row["config"];
-            if config["id"].as_str().is_some_and(|current| current != id) {continue;}
-            let label = config["name"].as_str().map(str::to_owned).unwrap_or_else(|| preset_label(id));
-            rows.push((config["order"].as_i64().unwrap_or(index as i64 + 1), (id.to_owned(), label)));
-            if let Some(team) = team { menu.preset_teams.insert(id.into(),team); }
+            if config["id"].as_str().is_some_and(|current| current != id) {
+                continue;
+            }
+            let label = config["name"]
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| preset_label(id));
+            rows.push((
+                config["order"].as_i64().unwrap_or(index as i64 + 1),
+                (id.to_owned(), label),
+            ));
+            if let Some(team) = team {
+                menu.preset_teams.insert(id.into(), team);
+            }
         }
-        rows.sort_by_key(|(order,_)| *order);
-        menu.options = rows.into_iter().map(|(_,option)|option).collect();
-        menu.default_preset = menu.options.iter().find(|(id,_)|id==preferred)
-            .or_else(||menu.options.first()).map(|(id,_)|id.clone());
+        rows.sort_by_key(|(order, _)| *order);
+        menu.options = rows.into_iter().map(|(_, option)| option).collect();
+        menu.default_preset = menu
+            .options
+            .iter()
+            .find(|(id, _)| id == preferred)
+            .or_else(|| menu.options.first())
+            .map(|(id, _)| id.clone());
     }
     Ok(menu)
 }
 
 fn preferred_preset(config: &Value) -> io::Result<&str> {
     let default = config.get("default").unwrap_or(&Value::Null);
-    let selected = config.get("selectedDefault").filter(|id| !id.is_null()).unwrap_or(default);
+    let selected = config
+        .get("selectedDefault")
+        .filter(|id| !id.is_null())
+        .unwrap_or(default);
     match selected {
         Value::Null => Ok("standard"),
         Value::String(id) if !id.is_empty() => Ok(id),
@@ -249,17 +284,11 @@ fn preferred_preset(config: &Value) -> io::Result<&str> {
 }
 
 mod menu;
-pub(super) use menu::{declarations, menu, settings_roster};
+pub(super) use menu::{menu, settings_roster};
 
 #[cfg(test)]
 pub(super) fn comparison_menu(home: &Path) -> io::Result<PresetMenu> {
     let snapshot = load_snapshot(home)?.ok_or(io::ErrorKind::NotFound)?;
-    #[cfg(test)]
-    let ready = snapshot.preset_order.is_some()
-        && snapshot.goal_command.is_some()
-        && snapshot.compact_catalog
-        && snapshot.plan_catalog
-        && snapshot.program_catalog;
     let options = snapshot
         .preset_order
         .into_iter()
@@ -278,20 +307,30 @@ pub(super) fn comparison_menu(home: &Path) -> io::Result<PresetMenu> {
         .collect();
     Ok(PresetMenu {
         default_preset: snapshot.default_preset,
-        base_team: snapshot.team.as_ref().and_then(|team| team["defaultEnabled"].as_bool()),
-        preset_teams: snapshot.presets.iter().filter_map(|(id, row)| {
-            Some((id.clone(), row.team.as_ref()?["defaultEnabled"].as_bool()?))
-        }).collect(),
+        base_team: snapshot
+            .team
+            .as_ref()
+            .and_then(|team| team["defaultEnabled"].as_bool()),
+        preset_teams: snapshot
+            .presets
+            .iter()
+            .filter_map(|(id, row)| {
+                Some((id.clone(), row.team.as_ref()?["defaultEnabled"].as_bool()?))
+            })
+            .collect(),
         options,
         coding_tools: snapshot.coding_tools,
-        #[cfg(test)]
-        ready,
         session_export: snapshot.session_export,
         session_feedback: snapshot.session_feedback,
         feedback_command: snapshot.feedback_command,
         workspace_open: snapshot.workspace_open,
         base_plan: snapshot.plan_section.is_some(),
-        plans: snapshot.presets.iter().filter(|(_, row)| row.plan_section.is_some()).map(|(id, _)| id.clone()).collect(),
+        plans: snapshot
+            .presets
+            .iter()
+            .filter(|(_, row)| row.plan_section.is_some())
+            .map(|(id, _)| id.clone())
+            .collect(),
     })
 }
 
@@ -301,7 +340,10 @@ pub(super) fn wait_for_catalog(
     host: &crate::compatibility_host::McpChannel,
     cancellation: &dshr_agent_core::Cancellation,
 ) -> io::Result<()> {
-    use std::{thread,time::{Duration,Instant}};
+    use std::{
+        thread,
+        time::{Duration, Instant},
+    };
     let deadline = Instant::now() + Duration::from_secs(12);
     while !catalog_ready(home) && !host.is_closed() && Instant::now() < deadline {
         cancellation.check()?;
@@ -309,7 +351,9 @@ pub(super) fn wait_for_catalog(
     }
     cancellation.check()?;
     if !catalog_ready(home) {
-        return Err(io::Error::other("工具目录读取失败，无法确认当前可用的工具。"));
+        return Err(io::Error::other(
+            "工具目录读取失败，无法确认当前可用的工具。",
+        ));
     }
     Ok(())
 }
@@ -344,14 +388,8 @@ pub(super) fn mcp_available(home: &Path) -> io::Result<bool> {
 }
 
 #[cfg(test)]
-fn command_snapshot(home: &Path, recorded: Option<&str>) -> io::Result<Option<Snapshot>> {
-    if let Some(snapshot) = load_snapshot(home)? {
-        return Ok(Some(snapshot));
-    }
-    if crate::stock_turn::eligible(home, recorded) {
-        return Ok(Some(serde_json::from_str(crate::stock_turn::CATALOG)?));
-    }
-    Ok(None)
+fn command_snapshot(home: &Path, _recorded: Option<&str>) -> io::Result<Option<Snapshot>> {
+    load_snapshot(home)
 }
 
 #[cfg(test)]
@@ -416,12 +454,10 @@ impl Snapshot {
         }
     }
     fn selected<'a>(&'a self, recorded: Option<&'a str>, locked: bool) -> Option<&'a str> {
-        recorded.or_else(|| {
-            if locked {
-                None
-            } else {
-                self.default_preset.as_deref()
-            }
+        recorded.or(if locked {
+            None
+        } else {
+            self.default_preset.as_deref()
         })
     }
 }
@@ -442,7 +478,12 @@ mod live;
 pub(super) use live::{Revision, ScheduleSchema, TurnCatalog, TurnServices};
 
 #[cfg(test)]
-fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot:Snapshot) -> io::Result<PresetRuntime> {
+fn resolve_snapshot(
+    home: &Path,
+    recorded: Option<&str>,
+    locked: bool,
+    mut snapshot: Snapshot,
+) -> io::Result<PresetRuntime> {
     let plan_section = snapshot
         .scoped_plan_section(recorded, locked)
         .map(str::to_owned);
@@ -467,12 +508,23 @@ fn resolve_snapshot(home:&Path, recorded:Option<&str>, locked:bool, mut snapshot
         },
         Some(id) => snapshot.presets.remove(id).unwrap_or_default(),
     };
-    bind_scope(home, scope, default_preset, plan_section, snapshot.workspace_changes, snapshot.allowed_models)
+    bind_scope(
+        home,
+        scope,
+        default_preset,
+        plan_section,
+        snapshot.workspace_changes,
+        snapshot.allowed_models,
+    )
 }
 
 fn bind_scope(
-    home: &Path, scope: PresetTools, default_preset: Option<String>,
-    plan_section: Option<String>, workspace_changes: Option<Value>, policy: Option<Vec<ChildModelRoute>>,
+    home: &Path,
+    scope: PresetTools,
+    default_preset: Option<String>,
+    plan_section: Option<String>,
+    workspace_changes: Option<Value>,
+    policy: Option<Vec<ChildModelRoute>>,
 ) -> io::Result<PresetRuntime> {
     let ptc = scope
         .ptc

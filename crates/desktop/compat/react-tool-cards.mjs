@@ -79,10 +79,10 @@ export function createToolCardClient(host, archive) {
   });
   const packages = host.load({
     chat: chatClientDigest,
-    'agent-team': 'e66d9609b6dd3f98a8b0d7c06b379b5b69885e4d96c8ff4020d909e465af9edb',
-    tool: '2db7d45e602844cca2b497bb58e1158961a58188e6db3cfb0a01611085b39bf4',
+    'agent-team': '39a42b1f7fe2b9174b66b1f53875001787ccfdb8f79e7a30cf05a976ceefeb3f',
+    tool: '0b60f80f6b3f479fea4b20c777b68438c2fb6403346f4d7d4d071f6afdc264ea',
     skill: skillClientDigest,
-    attachment: 'e7b05941d172c5096a34be7a90a119b52c53dcb6669d4e0a18f6b1177293e254',
+    attachment: '1fb4c5468ce5859112516969abeb679c575aa8ae899df8891e775f11fa92036e',
     goal: goalClientDigest,
   }, { services: { ...groups.services, 'react/jsx-runtime': runningStatus.wrap(groups.services['react/jsx-runtime']) },
     components: { ...fences.components, DiffBlock, diffTotals, TextShimmer: runningStatus.TextShimmer } });
@@ -136,7 +136,7 @@ export function createToolCardClient(host, archive) {
   const presentedFiles = createPresentedFiles(host, ctx, fileMenu.globals);
   const fileContext = { ...ctx, inject: (_, run) => { run(fileContext); return noop; } };
   fileMenu.install(fileContext);
-  host.load({ deliverables: '73936b6ee9c51bf8c525a3fc75c7f352988522d1b4c8a312d12cbf0325212318' },
+  host.load({ deliverables: '02a980960e67a82417206a318a8e80d9c81add8922ec0b12ba8b6d3e98dfcfea' },
     { globals: { fetch: presentedFiles.fetch }, services: groups.services, components: { DiffBlock, diffTotals, ...reviewControls(host) } })
     .get('deliverables').apply(ctx);
   const Review = createReview(host, slots, locale, presentedFiles.render);
@@ -238,7 +238,6 @@ export function createToolCardClient(host, archive) {
   // 0.3 moved the presentation policy from individual nodes to the flow.
   function presentationHooks() {
     const flow = slots.get('conversation.chat.flow');
-    if (!globalThis.dshrClients03) return assistant.descriptor.inject().hooks;
     const binding = { ctx, eventSource: createSnapshotStore(null) };
     const inactive = createSnapshotStore({ retainedFacets: {} });
     ctx.sessions.binding = () => binding;
@@ -468,6 +467,20 @@ export function createToolCardClient(host, archive) {
       jsx(view.feedback.Portal, {}, 'feedback')) });
   }
 
+  function flushCards(view) {
+    if (!view || !view.pendingOps.size) return;
+    const ops = view.pendingOps;
+    view.pendingOps = new Map();
+    view.flushScheduled = false;
+    if (host.current !== view) return;
+    const next = new Map(view.store.getSnapshot());
+    for (const [key, card] of ops) {
+      if (card === null) next.delete(key);
+      else next.set(key, card);
+    }
+    view.store.set(next);
+  }
+
   return { receive(message) {
     if (message.kind === 'hide') return host.close();
     if (message.kind === 'show') {
@@ -476,19 +489,20 @@ export function createToolCardClient(host, archive) {
       const frames = new Map();
       const view = host.open(message, { store, review: createSnapshotStore(null), previews: createSnapshotStore(new Map(previews)),
         fileDrag: fileDrag.actions, performanceUsage: message.performanceUsage ?? 'compact',
-        navigationViewport: navigation.viewport(), chatLocale: assistantText, emit(tree) {
-        const active = new Set();
-        for (const child of tree?.children ?? []) {
-          if (!child.seat) continue;
-          if ([fileMenuSeat, quoteSeat, fileDragSeat, feedbackSeat].includes(child.seat) && !child.children.length && !frames.has(child.seat)) continue;
-          active.add(child.seat);
-          const encoded = JSON.stringify(child);
-          if (frames.get(child.seat) === encoded) continue;
-          frames.set(child.seat, encoded);
-          host.emit(view, 'card', { key: child.seat, tree: child });
-        }
-        for (const key of frames.keys()) if (!active.has(key)) frames.delete(key);
-      } });
+        navigationViewport: navigation.viewport(), chatLocale: assistantText,
+        pendingOps: new Map(), flushScheduled: false,
+        emitSeats(children, activeSeats) {
+          for (const child of children) {
+            if (!child?.seat) continue;
+            if ([fileMenuSeat, quoteSeat, fileDragSeat, feedbackSeat].includes(child.seat) && !child.children.length && !frames.has(child.seat)) continue;
+            const encoded = JSON.stringify(child);
+            if (frames.get(child.seat) === encoded) continue;
+            frames.set(child.seat, encoded);
+            host.emit(view, 'card', { key: child.seat, tree: child });
+          }
+          for (const key of frames.keys()) if (!activeSeats.has(key)) frames.delete(key);
+        } });
+      view.disposers.push(() => { view.pendingOps.clear(); });
       view.disposers.push(presentedFiles.clear);
       view.disposers.push(fileMenu.clear);
       view.disposers.push(quote.clear);
@@ -501,10 +515,26 @@ export function createToolCardClient(host, archive) {
     }
     const view = host.current;
     if (message.serial !== view?.serial) return;
+    if (message.kind === 'upsert' || message.kind === 'evict') {
+      if (message.kind === 'upsert') {
+        cordis.track(view, message.card.key, message.card.block);
+        view.pendingOps.set(message.card.key, message.card);
+      } else {
+        cordis.track(view, message.key);
+        view.pendingOps.set(message.key, null);
+      }
+      if (!view.flushScheduled) {
+        view.flushScheduled = true;
+        queueMicrotask(() => flushCards(view));
+      }
+      return;
+    }
+    flushCards(view);
     if (message.kind === 'appearance') {
       if (typeof message.dark !== 'boolean') return;
       view.dark = message.dark;
       view.theme = message.theme;
+      view.dirtyAll = true;
       cordis.appearance(view);
       // Refresh the host styles while keeping the React keys and request scope.
       view.store.set(new Map([...view.store.getSnapshot()].map(([key, card]) => [key, { ...card }])));
@@ -549,18 +579,6 @@ export function createToolCardClient(host, archive) {
         const offset = Math.min(limit, view.navigationViewport.getSnapshot());
         view.navigationViewport.set(Math.max(0, Math.min(limit, offset + message.delta)));
       }
-      return;
-    }
-    if (message.kind === 'upsert' || message.kind === 'evict') {
-      const next = new Map(view.store.getSnapshot());
-      if (message.kind === 'upsert') {
-        cordis.track(view, message.card.key, message.card.block);
-        next.set(message.card.key, message.card);
-      } else {
-        cordis.track(view, message.key);
-        next.delete(message.key);
-      }
-      view.store.set(next);
       return;
     }
     host.dispatch(view, message);

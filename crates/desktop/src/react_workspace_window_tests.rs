@@ -1,12 +1,14 @@
 use std::{fs, io, path::Path};
 
-use dshr_agent_core::{Cancellation, InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn};
+use dshr_agent_core::{
+    Cancellation, InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn,
+};
 use gpui::{
-    AnyWindowHandle, AppContext, AsyncApp, Bounds, KeyUpEvent, Keystroke, Pixels, Point, ScrollHandle, WindowHandle,
-    WindowOptions, point, px, size,
+    AnyWindowHandle, AppContext, AsyncApp, Bounds, KeyUpEvent, Keystroke, Pixels, Point,
+    ScrollHandle, WindowHandle, WindowOptions, point, px, size,
 };
 
-use super::{Conversation, Node, SHORTCUT_REFERENCE_SEAT, ReactClient};
+use super::{Conversation, Node, ReactClient, SHORTCUT_REFERENCE_SEAT};
 use crate::conversation::{
     TurnUpdate, code_highlights::CodeHighlights, react_host::hidden_window_size,
     react_tool_cards::wait_for_main_window,
@@ -26,7 +28,10 @@ const LONG_TASK: &str = "每日构建验证报告 Daily desktop compatibility an
 const NEIGHBOR_TASK: &str = "Neighbor task";
 
 fn seat<'a>(this: &'a Conversation, name: &str) -> Option<&'a Node> {
-    this.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some(name))
+    this.react_workspace
+        .tree
+        .as_ref()?
+        .find(|node| node.seat.as_deref() == Some(name))
 }
 
 fn popup<'a>(this: &'a Conversation, name: &str) -> Option<&'a Node> {
@@ -38,7 +43,9 @@ fn popup_scroll(this: &Conversation, name: &str) -> Option<ScrollHandle> {
     let mut scroll = None;
     popup(this, name)?.visit(&mut |node| {
         if scroll.is_none()
-            && let Some(handle) = renderer.handle(node.id).filter(|handle| handle.max_offset().height > px(0.))
+            && let Some(handle) = renderer
+                .handle(node.id)
+                .filter(|handle| handle.max_offset().height > px(0.))
         {
             scroll = Some(handle.clone());
         }
@@ -47,15 +54,25 @@ fn popup_scroll(this: &Conversation, name: &str) -> Option<ScrollHandle> {
 }
 
 fn key(handle: AnyWindowHandle, cx: &mut AsyncApp, name: &str) {
-    handle.update(cx, |_, window, app| {
-        window.dispatch_keystroke(Keystroke::parse(name).unwrap(), app);
-    }).expect("dispatch key to hidden window");
+    handle
+        .update(cx, |_, window, app| {
+            window.dispatch_keystroke(Keystroke::parse(name).unwrap(), app);
+        })
+        .expect("dispatch key to hidden window");
 }
 
 fn release(handle: WindowHandle<Conversation>, cx: &mut AsyncApp, name: &str) {
-    handle.update(cx, |this, window, cx| {
-        this.shortcut_key_up(&KeyUpEvent { keystroke: Keystroke::parse(name).unwrap() }, window, cx);
-    }).expect("release key in hidden window");
+    handle
+        .update(cx, |this, window, cx| {
+            this.shortcut_key_up(
+                &KeyUpEvent {
+                    keystroke: Keystroke::parse(name).unwrap(),
+                },
+                window,
+                cx,
+            );
+        })
+        .expect("release key in hidden window");
 }
 
 fn click(handle: AnyWindowHandle, cx: &mut AsyncApp, position: Point<Pixels>) -> io::Result<()> {
@@ -72,12 +89,17 @@ enum PointerInput {
 }
 
 fn send_pointer(
-    handle: AnyWindowHandle, cx: &mut AsyncApp, position: Point<Pixels>, input: PointerInput,
+    handle: AnyWindowHandle,
+    cx: &mut AsyncApp,
+    position: Point<Pixels>,
+    input: PointerInput,
 ) -> io::Result<()> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::{
         Foundation::{HWND, POINT},
-        UI::WindowsAndMessaging::{PostMessageW, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL},
+        UI::WindowsAndMessaging::{
+            PostMessageW, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+        },
     };
 
     #[link(name = "user32")]
@@ -85,53 +107,65 @@ fn send_pointer(
         fn ClientToScreen(window: HWND, position: *mut POINT) -> i32;
     }
 
-    handle.update(cx, |_, window, _| {
-        let raw = HasWindowHandle::window_handle(window)
-            .map_err(|error| io::Error::other(format!("{error:?}")))?.as_raw();
-        let RawWindowHandle::Win32(window_handle) = raw else {
-            return Err(io::Error::other("pointer test needs a Win32 window"));
-        };
-        let hwnd = window_handle.hwnd.get() as HWND;
-        let scale = window.scale_factor();
-        let mut screen = POINT {
-            x: (f32::from(position.x) * scale).round() as i32,
-            y: (f32::from(position.y) * scale).round() as i32,
-        };
-        let (message, parameter) = match input {
-            PointerInput::Move => (WM_MOUSEMOVE, 0),
-            PointerInput::Drag => (WM_MOUSEMOVE, 1),
-            PointerInput::LeftDown => (WM_LBUTTONDOWN, 1),
-            PointerInput::LeftUp => (WM_LBUTTONUP, 0),
-            PointerInput::Wheel => {
-                if unsafe { ClientToScreen(hwnd, &mut screen) } == 0 {
-                    return Err(io::Error::last_os_error());
+    handle
+        .update(cx, |_, window, _| {
+            let raw = HasWindowHandle::window_handle(window)
+                .map_err(|error| io::Error::other(format!("{error:?}")))?
+                .as_raw();
+            let RawWindowHandle::Win32(window_handle) = raw else {
+                return Err(io::Error::other("pointer test needs a Win32 window"));
+            };
+            let hwnd = window_handle.hwnd.get() as HWND;
+            let scale = window.scale_factor();
+            let mut screen = POINT {
+                x: (f32::from(position.x) * scale).round() as i32,
+                y: (f32::from(position.y) * scale).round() as i32,
+            };
+            let (message, parameter) = match input {
+                PointerInput::Move => (WM_MOUSEMOVE, 0),
+                PointerInput::Drag => (WM_MOUSEMOVE, 1),
+                PointerInput::LeftDown => (WM_LBUTTONDOWN, 1),
+                PointerInput::LeftUp => (WM_LBUTTONUP, 0),
+                PointerInput::Wheel => {
+                    if unsafe { ClientToScreen(hwnd, &mut screen) } == 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    (WM_MOUSEWHEEL, (u32::from((-360i16) as u16) << 16) as usize)
                 }
-                (WM_MOUSEWHEEL, (u32::from((-360i16) as u16) << 16) as usize)
+            };
+            let location = u32::from(screen.x as u16) | (u32::from(screen.y as u16) << 16);
+            // Send only to the test window. The system pointer and foreground window stay in place.
+            if unsafe { PostMessageW(hwnd, message, parameter, location as isize) } == 0 {
+                return Err(io::Error::last_os_error());
             }
-        };
-        let location = u32::from(screen.x as u16) | (u32::from(screen.y as u16) << 16);
-        // Send only to the test window. The system pointer and foreground window stay in place.
-        if unsafe { PostMessageW(hwnd, message, parameter, location as isize) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
-    }).map_err(io::Error::other)?
+            Ok(())
+        })
+        .map_err(io::Error::other)?
 }
 
 fn reply(this: &Conversation, action: &Value) {
-    if action["session"].as_str().is_some_and(|session| this.session.as_deref().ok() != Some(session)) {
+    if action["session"]
+        .as_str()
+        .is_some_and(|session| this.session.as_deref().ok() != Some(session))
+    {
         return;
     }
-    let task = |id: String, title: String, owner: &str| json!({
-        "id":id, "title":title, "status":"active", "kind":"after",
-        "afterSeconds":60, "scheduledAt":"2099-01-01T00:00:00.000Z",
-        "target":{"kind":"session","sessionId":owner}, "involvedSessionIds":[owner],
-    });
+    let task = |id: String, title: String, owner: &str| {
+        json!({
+            "id":id, "title":title, "status":"active", "kind":"after",
+            "afterSeconds":60, "scheduledAt":"2099-01-01T00:00:00.000Z",
+            "target":{"kind":"session","sessionId":owner}, "involvedSessionIds":[owner],
+        })
+    };
     let answer = match action["operation"].as_str() {
         Some("readScheduleCatalog") => {
-            let mut tasks = vec![task("long-task".into(), LONG_TASK.into(), FIRST),
-                task("neighbor-task".into(), NEIGHBOR_TASK.into(), SECOND)];
-            tasks.extend((2..=COUNT).map(|i| task(format!("task-{i:02}"), format!("Task {i:02}"), FIRST)));
+            let mut tasks = vec![
+                task("long-task".into(), LONG_TASK.into(), FIRST),
+                task("neighbor-task".into(), NEIGHBOR_TASK.into(), SECOND),
+            ];
+            tasks.extend(
+                (2..=COUNT).map(|i| task(format!("task-{i:02}"), format!("Task {i:02}"), FIRST)),
+            );
             json!({"ok":true,"value":tasks})
         }
         Some("readSubagentCatalog") => json!(true),
@@ -149,7 +183,10 @@ fn reply(this: &Conversation, action: &Value) {
 
 fn record_trajectory(home: &Path, workspace: &Path) -> io::Result<()> {
     let script = home.join("trajectory-fixture.json");
-    fs::write(&script, serde_json::to_vec(&json!([{ "text": [TRAJECTORY_REPLY] }]))?)?;
+    fs::write(
+        &script,
+        serde_json::to_vec(&json!([{ "text": [TRAJECTORY_REPLY] }]))?,
+    )?;
     let outcome = run_interactive_turn(
         InteractiveTurn {
             data_dir: home.join("sessions"),
@@ -270,254 +307,489 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
     outcome.recv().map_err(io::Error::other)?
 }
 
-async fn exercise_composer_inset(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
-    wait_for_main_window(window, cx, "populated conversation input card and statistics", |this, _| {
-        !this.is_blank_conversation() && this.react_composer.card_bounds.bounds().size.height > px(0.)
-            && this.react_composer.statistics_bounds.bounds().top() > px(0.)
-    }).await?;
-    window.update(cx, |this, window, _| {
-        let card = this.react_composer.card_bounds.bounds();
-        let stats = this.react_composer.statistics_bounds.bounds();
-        let bottom = window.viewport_size().height;
-        let tolerance = 1. / window.scale_factor();
-        eprintln!("composer inset {:?}, statistics {:?}, bottom {:?}", bottom - card.bottom(), stats, bottom);
-        if (f32::from(bottom - stats.bottom()) - 4.).abs() > tolerance
-            || (f32::from(stats.top() - card.bottom()) - 4.).abs() > tolerance
-            || f32::from(stats.size.height) < 22. - tolerance
-        {
-            return Err(io::Error::other("input card does not match DSH dock spacing"));
-        }
-        Ok(())
-    }).map_err(io::Error::other)?
+async fn exercise_composer_inset(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
+    wait_for_main_window(
+        window,
+        cx,
+        "populated conversation input card and statistics",
+        |this, _| {
+            !this.is_blank_conversation()
+                && this.react_composer.card_bounds.bounds().size.height > px(0.)
+                && this.react_composer.statistics_bounds.bounds().top() > px(0.)
+        },
+    )
+    .await?;
+    window
+        .update(cx, |this, window, _| {
+            let card = this.react_composer.card_bounds.bounds();
+            let stats = this.react_composer.statistics_bounds.bounds();
+            let bottom = window.viewport_size().height;
+            let tolerance = 1. / window.scale_factor();
+            eprintln!(
+                "composer inset {:?}, statistics {:?}, bottom {:?}",
+                bottom - card.bottom(),
+                stats,
+                bottom
+            );
+            if (f32::from(bottom - stats.bottom()) - 4.).abs() > tolerance
+                || (f32::from(stats.top() - card.bottom()) - 4.).abs() > tolerance
+                || f32::from(stats.size.height) < 22. - tolerance
+            {
+                return Err(io::Error::other(
+                    "input card does not match DSH dock spacing",
+                ));
+            }
+            Ok(())
+        })
+        .map_err(io::Error::other)?
 }
 
-async fn exercise_sidebar_resize_scroll(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+async fn exercise_sidebar_resize_scroll(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
     let handle = window.into();
-    window.update(cx, |this, _, cx| {
-        this.reveal_left_sidebar(cx);
-        assert_eq!(this.left_sidebar_width(), 280.);
-    }).unwrap();
+    window
+        .update(cx, |this, _, cx| {
+            this.reveal_left_sidebar(cx);
+            assert_eq!(this.left_sidebar_width(), 280.);
+        })
+        .unwrap();
     wait_for_main_window(window, cx, "workspace list viewport", |this, _| {
         this.react_workspace.scroller.bounds().size.width > px(0.)
-    }).await?;
-    let scroll = window.update(cx, |this, _, _| this.react_workspace.scroller.clone()).unwrap();
+    })
+    .await?;
+    let scroll = window
+        .update(cx, |this, _, _| this.react_workspace.scroller.clone())
+        .unwrap();
     let before = scroll.bounds().size.width;
     let at = |x| point(px(x), px(220.));
     send_pointer(handle, cx, at(277.), PointerInput::Move)?;
     send_pointer(handle, cx, at(277.), PointerInput::LeftDown)?;
     wait_for_main_window(window, cx, "sidebar grip", |this, _| {
         this.react_workspace.left_sidebar.drag_offset.is_some()
-    }).await?;
+    })
+    .await?;
     for (x, width) in [(480., 420.), (170., 264.), (337., 340.)] {
         send_pointer(handle, cx, at(x), PointerInput::Drag)?;
         wait_for_main_window(window, cx, "dragged sidebar and list width", |this, _| {
             (this.left_sidebar_width() - width).abs() < 1.
                 && (f32::from(scroll.bounds().size.width - before) - (width - 280.)).abs() < 2.
-        }).await?;
+        })
+        .await?;
     }
     send_pointer(handle, cx, at(337.), PointerInput::LeftUp)?;
     wait_for_main_window(window, cx, "release sidebar", |this, _| {
         this.react_workspace.left_sidebar.drag_offset.is_none()
-    }).await?;
-    window.update(cx, |this, _, cx| {
-        for i in 0..32 {
-            this.workspace_folders.remember(&this.workspace.as_ref().unwrap().join(format!("overflow-{i:02}")));
-        }
-        cx.notify();
-    }).unwrap();
+    })
+    .await?;
+    window
+        .update(cx, |this, _, cx| {
+            for i in 0..32 {
+                this.workspace_folders.remember(
+                    &this
+                        .workspace
+                        .as_ref()
+                        .unwrap()
+                        .join(format!("overflow-{i:02}")),
+                );
+            }
+            cx.notify();
+        })
+        .unwrap();
     wait_for_main_window(window, cx, "overflow workspace rows", |this, _| {
-        seat(this, "sidebar.workspaces").and_then(|node| node.find(|item| {
-            item.text.as_deref().is_some_and(|text| text.contains("overflow-31"))
-        })).is_some()
-    }).await?;
-    let (last, fixed) = window.update(cx, |this, _, cx| {
-        let row = seat(this, "sidebar.workspaces").unwrap().find(|node| {
-            node.row_drag.is_some() && node.find(|item| item.text.as_deref() == Some("overflow-31")).is_some()
-        }).unwrap();
-        let last = this.react_workspace.rows[&row.id].clone();
-        let fixed = ["sidebar.navigation", "sidebar.settings"].map(|name| {
-            let id = seat(this, name).unwrap().find(Node::focusable).unwrap().id;
-            this.react_workspace.layout_probes.entry(id).or_default().clone()
-        });
-        cx.notify();
-        (last, fixed)
-    }).unwrap();
+        seat(this, "sidebar.workspaces")
+            .and_then(|node| {
+                node.find(|item| {
+                    item.text
+                        .as_deref()
+                        .is_some_and(|text| text.contains("overflow-31"))
+                })
+            })
+            .is_some()
+    })
+    .await?;
+    let (last, fixed) = window
+        .update(cx, |this, _, cx| {
+            let row = seat(this, "sidebar.workspaces")
+                .unwrap()
+                .find(|node| {
+                    node.row_drag.is_some()
+                        && node
+                            .find(|item| item.text.as_deref() == Some("overflow-31"))
+                            .is_some()
+                })
+                .unwrap();
+            let last = this.react_workspace.rows[&row.id].clone();
+            let fixed = ["sidebar.navigation", "sidebar.settings"].map(|name| {
+                let id = seat(this, name).unwrap().find(Node::focusable).unwrap().id;
+                this.react_workspace
+                    .layout_probes
+                    .entry(id)
+                    .or_default()
+                    .clone()
+            });
+            cx.notify();
+            (last, fixed)
+        })
+        .unwrap();
     wait_for_main_window(window, cx, "fixed navigation and footer", |_, _| {
         fixed.iter().all(|probe| probe.get().is_some())
-    }).await?;
+    })
+    .await?;
     let fixed_before = fixed.each_ref().map(|probe| probe.get());
-    eprintln!("workspace scroll {:?} max {:?} last {:?}", scroll.bounds(), scroll.max_offset(), last.get());
+    eprintln!(
+        "workspace scroll {:?} max {:?} last {:?}",
+        scroll.bounds(),
+        scroll.max_offset(),
+        last.get()
+    );
     if scroll.max_offset().height <= px(100.) {
-        return Err(io::Error::other("workspace list has no usable scroll range"));
+        return Err(io::Error::other(
+            "workspace list has no usable scroll range",
+        ));
     }
     let bounds = scroll.bounds();
     send_pointer(handle, cx, bounds.center(), PointerInput::Move)?;
     send_pointer(handle, cx, bounds.center(), PointerInput::Wheel)?;
-    wait_for_main_window(window, cx, "scrolling workspaces", |_, _| scroll.offset().y < px(0.)).await?;
+    wait_for_main_window(window, cx, "scrolling workspaces", |_, _| {
+        scroll.offset().y < px(0.)
+    })
+    .await?;
     for _ in 0..24 {
         send_pointer(handle, cx, bounds.center(), PointerInput::Wheel)?;
     }
-    let sessions = |this: &Conversation| [FIRST, SECOND].map(|id| {
-        session_row(this, this.display_title(id)).and_then(|node| this.react_workspace.rows.get(&node.id))?.get()
-    });
-    wait_for_main_window(window, cx, "last workspace and sessions visible", |this, _| {
-        let visible = |row: Bounds<Pixels>| row.top() >= bounds.top() && row.bottom() <= bounds.bottom() + px(1.);
-        last.get().is_some_and(visible)
-            && sessions(this).into_iter().all(|row| row.is_some_and(visible))
-    }).await.map_err(|error| {
+    let sessions = |this: &Conversation| {
+        [FIRST, SECOND].map(|id| {
+            session_row(this, this.display_title(id))
+                .and_then(|node| this.react_workspace.rows.get(&node.id))?
+                .get()
+        })
+    };
+    wait_for_main_window(
+        window,
+        cx,
+        "last workspace and sessions visible",
+        |this, _| {
+            let visible = |row: Bounds<Pixels>| {
+                row.top() >= bounds.top() && row.bottom() <= bounds.bottom() + px(1.)
+            };
+            last.get().is_some_and(visible)
+                && sessions(this)
+                    .into_iter()
+                    .all(|row| row.is_some_and(visible))
+        },
+    )
+    .await
+    .map_err(|error| {
         let rows = window.update(cx, |this, _, _| sessions(this)).unwrap();
-        io::Error::other(format!("{error}. Session rows {rows:?}, last {:?}, offset {:?}", last.get(), scroll.offset()))
+        io::Error::other(format!(
+            "{error}. Session rows {rows:?}, last {:?}, offset {:?}",
+            last.get(),
+            scroll.offset()
+        ))
     })?;
-    eprintln!("workspace offset {:?} last {:?}", scroll.offset(), last.get());
+    eprintln!(
+        "workspace offset {:?} last {:?}",
+        scroll.offset(),
+        last.get()
+    );
     assert_eq!(scroll.bounds(), bounds);
     assert_eq!(fixed.each_ref().map(|probe| probe.get()), fixed_before);
     Ok(())
 }
 
-async fn open_loaded_trajectory(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
-    let button = window.update(cx, |this, _, _| this.react_trajectory.button_bounds.clone()).unwrap();
-    wait_for_main_window(window, cx, "the trajectory button in the session header", |_, _| button.get().is_some()).await?;
+async fn open_loaded_trajectory(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
+    let button = window
+        .update(cx, |this, _, _| this.react_trajectory.button_bounds.clone())
+        .unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "the trajectory button in the session header",
+        |_, _| button.get().is_some(),
+    )
+    .await?;
     click(window.into(), cx, button.get().unwrap().center())?;
-    wait_for_main_window(window, cx, "the original trajectory showing committed records and its search field", |this, _| {
-        this.rendered_trajectory_search().is_some() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
-    }).await
+    wait_for_main_window(
+        window,
+        cx,
+        "the original trajectory showing committed records and its search field",
+        |this, _| {
+            this.rendered_trajectory_search().is_some()
+                && this.rendered_trajectory_record(TRAJECTORY_REPLY)
+        },
+    )
+    .await
 }
 
-async fn exercise_trajectory_exit(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+async fn exercise_trajectory_exit(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
     let handle: AnyWindowHandle = window.into();
     open_loaded_trajectory(window, cx).await?;
-    let schedule = window.update(cx, |this, _, _| {
-        let trigger = seat(this, SCHEDULE).unwrap().find(Node::focusable).unwrap();
-        let name = trigger.style.anchor_name.as_ref().unwrap();
-        this.react_workspace.anchors[name].clone()
-    }).unwrap();
-    wait_for_main_window(window, cx, "the schedule button beside the loaded trajectory", |_, _| schedule.get().is_some()).await?;
+    let schedule = window
+        .update(cx, |this, _, _| {
+            let trigger = seat(this, SCHEDULE).unwrap().find(Node::focusable).unwrap();
+            let name = trigger.style.anchor_name.as_ref().unwrap();
+            this.react_workspace.anchors[name].clone()
+        })
+        .unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "the schedule button beside the loaded trajectory",
+        |_, _| schedule.get().is_some(),
+    )
+    .await?;
     click(handle, cx, schedule.get().unwrap().center())?;
-    wait_for_main_window(window, cx, "mouse opening the schedule menu while the trajectory remains loaded", |this, _| {
-        popup(this, SCHEDULE).is_some() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
-    }).await?;
+    wait_for_main_window(
+        window,
+        cx,
+        "mouse opening the schedule menu while the trajectory remains loaded",
+        |this, _| {
+            popup(this, SCHEDULE).is_some() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
+        },
+    )
+    .await?;
     key(handle, cx, "escape");
     release(window, cx, "escape");
-    wait_for_main_window(window, cx, "Escape closing the schedule menu before the trajectory", |this, _| {
-        popup(this, SCHEDULE).is_none() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
-    }).await?;
-    let composer = window.update(cx, |this, window, cx| {
-        let search = this.rendered_trajectory_search().unwrap().read(cx).focus_handle_ref();
-        window.focus(search);
-        this.composer.read(cx).focus_handle_ref().clone()
-    }).unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "Escape closing the schedule menu before the trajectory",
+        |this, _| {
+            popup(this, SCHEDULE).is_none() && this.rendered_trajectory_record(TRAJECTORY_REPLY)
+        },
+    )
+    .await?;
+    let composer = window
+        .update(cx, |this, window, cx| {
+            let search = this
+                .rendered_trajectory_search()
+                .unwrap()
+                .read(cx)
+                .focus_handle_ref();
+            window.focus(search);
+            this.composer.read(cx).focus_handle_ref().clone()
+        })
+        .unwrap();
     key(handle, cx, "escape");
     release(window, cx, "escape");
-    wait_for_main_window(window, cx, "Escape returning to the composer from trajectory search", |this, window| {
-        this.selected_scope().is_some_and(|scope| !this.trajectory_is_open(&scope))
-            && composer.is_focused(window)
-    }).await?;
+    wait_for_main_window(
+        window,
+        cx,
+        "Escape returning to the composer from trajectory search",
+        |this, window| {
+            this.selected_scope()
+                .is_some_and(|scope| !this.trajectory_is_open(&scope))
+                && composer.is_focused(window)
+        },
+    )
+    .await?;
 
     open_loaded_trajectory(window, cx).await?;
-    let button = window.update(cx, |this, _, _| this.react_trajectory.button_bounds.clone()).unwrap();
+    let button = window
+        .update(cx, |this, _, _| this.react_trajectory.button_bounds.clone())
+        .unwrap();
     // A conversation can become temporarily unavailable while the trajectory remains open.
-    window.update(cx, |this, _, cx| {
-        this.loading = true;
-        assert!(!this.can_open_session_plugins());
-        cx.notify();
-    }).unwrap();
-    wait_for_main_window(window, cx, "the return button during conversation loading", |_, _| button.get().is_some()).await?;
+    window
+        .update(cx, |this, _, cx| {
+            this.loading = true;
+            assert!(!this.can_open_session_plugins());
+            cx.notify();
+        })
+        .unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "the return button during conversation loading",
+        |_, _| button.get().is_some(),
+    )
+    .await?;
     click(handle, cx, button.get().unwrap().center())?;
-    wait_for_main_window(window, cx, "mouse closing the reopened trajectory while loading", |this, _| {
-        this.selected_scope().is_some_and(|scope| !this.trajectory_is_open(&scope))
-    }).await?;
-    window.update(cx, |this, _, cx| {
-        this.loading = false;
-        cx.notify();
-    }).unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "mouse closing the reopened trajectory while loading",
+        |this, _| {
+            this.selected_scope()
+                .is_some_and(|scope| !this.trajectory_is_open(&scope))
+        },
+    )
+    .await?;
+    window
+        .update(cx, |this, _, cx| {
+            this.loading = false;
+            cx.notify();
+        })
+        .unwrap();
     Ok(())
 }
 
 fn session_row<'a>(this: &'a Conversation, title: &str) -> Option<&'a Node> {
     seat(this, "sidebar.workspaces")?.find(|node| {
         node.dom_role.as_deref() == Some("treeitem")
-            && node.find(|text| text.text.as_deref() == Some(title)).is_some()
+            && node
+                .find(|text| text.text.as_deref() == Some(title))
+                .is_some()
     })
 }
 
-async fn exercise_selection_focus(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+async fn exercise_selection_focus(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
     let handle: AnyWindowHandle = window.into();
-    wait_for_main_window(window, cx, "the sidebar accepting session selection", |this, _| {
-        this.react_workspace.snapshot["canNavigate"] == true
-            && hover_anchor(this, SECOND_TITLE).is_some()
-    }).await?;
+    wait_for_main_window(
+        window,
+        cx,
+        "the sidebar accepting session selection",
+        |this, _| {
+            this.react_workspace.snapshot["canNavigate"] == true
+                && hover_anchor(this, SECOND_TITLE).is_some()
+        },
+    )
+    .await?;
     key(handle, cx, "tab");
     release(window, cx, "tab");
-    let (bounds, hovered) = window.update(cx, |this, window, cx| {
-        let selected = session_row(this, FIRST_TITLE).unwrap();
-        assert!(selected.selected && !selected.shows_keyboard_ring(cx));
-        let neighbor = session_row(this, SECOND_TITLE).unwrap();
-        assert!(!neighbor.selected && neighbor.shows_keyboard_ring(cx));
-        let id = neighbor.id;
-        window.focus(&this.react_workspace.focus[&id]);
-        let hovered = this.react_workspace.hover_probes.entry(id).or_default().clone();
-        cx.notify();
-        (this.react_workspace.rows[&id].clone(), hovered)
-    }).unwrap();
-    send_pointer(handle, cx, bounds.get().unwrap().center(), PointerInput::Move)?;
-    wait_for_main_window(window, cx, "mouse hovering the adjacent session row", |_, _| hovered.get())
-        .await.map_err(|error| io::Error::other(format!("{error}. Row: {:?}", bounds.get())))?;
+    let (bounds, hovered) = window
+        .update(cx, |this, window, cx| {
+            let selected = session_row(this, FIRST_TITLE).unwrap();
+            assert!(selected.selected && !selected.shows_keyboard_ring(cx));
+            let neighbor = session_row(this, SECOND_TITLE).unwrap();
+            assert!(!neighbor.selected && neighbor.shows_keyboard_ring(cx));
+            let id = neighbor.id;
+            window.focus(&this.react_workspace.focus[&id]);
+            let hovered = this
+                .react_workspace
+                .hover_probes
+                .entry(id)
+                .or_default()
+                .clone();
+            cx.notify();
+            (this.react_workspace.rows[&id].clone(), hovered)
+        })
+        .unwrap();
+    send_pointer(
+        handle,
+        cx,
+        bounds.get().unwrap().center(),
+        PointerInput::Move,
+    )?;
+    wait_for_main_window(
+        window,
+        cx,
+        "mouse hovering the adjacent session row",
+        |_, _| hovered.get(),
+    )
+    .await
+    .map_err(|error| io::Error::other(format!("{error}. Row: {:?}", bounds.get())))?;
     click(handle, cx, bounds.get().unwrap().center())?;
-    wait_for_main_window(window, cx, "selecting the adjacent session by mouse", |this, _| {
-        this.session.as_deref().ok() == Some(SECOND)
-            && session_row(this, this.display_title(SECOND)).is_some_and(|node| node.selected)
-    }).await.map_err(|error| {
-        let detail = window.update(cx, |this, _, _| {
-            let mut rows = Vec::new();
-            if let Some(sidebar) = seat(this, "sidebar.workspaces") {
-                sidebar.visit(&mut |node| {
-                    if node.dom_role.as_deref() == Some("treeitem") {
-                        rows.push((node.label.clone(), node.selected));
-                    }
-                });
-            }
-            format!("session={:?}, loading={}, status={:?}, selected={}, rows={rows:?}",
-                this.session, this.loading, this.status, this.react_workspace.snapshot["selected"])
-        }).unwrap_or_default();
+    wait_for_main_window(
+        window,
+        cx,
+        "selecting the adjacent session by mouse",
+        |this, _| {
+            this.session.as_deref().ok() == Some(SECOND)
+                && session_row(this, this.display_title(SECOND)).is_some_and(|node| node.selected)
+        },
+    )
+    .await
+    .map_err(|error| {
+        let detail = window
+            .update(cx, |this, _, _| {
+                let mut rows = Vec::new();
+                if let Some(sidebar) = seat(this, "sidebar.workspaces") {
+                    sidebar.visit(&mut |node| {
+                        if node.dom_role.as_deref() == Some("treeitem") {
+                            rows.push((node.label.clone(), node.selected));
+                        }
+                    });
+                }
+                format!(
+                    "session={:?}, loading={}, status={:?}, selected={}, rows={rows:?}",
+                    this.session,
+                    this.loading,
+                    this.status,
+                    this.react_workspace.snapshot["selected"]
+                )
+            })
+            .unwrap_or_default();
         io::Error::other(format!("{error}. {detail}"))
     })?;
-    window.update(cx, |this, _, cx| {
-        let selected = session_row(this, this.display_title(SECOND)).unwrap();
-        assert!(!selected.shows_keyboard_ring(cx));
-        assert!(!session_row(this, FIRST_TITLE).unwrap().shows_keyboard_ring(cx));
-    }).unwrap();
+    window
+        .update(cx, |this, _, cx| {
+            let selected = session_row(this, this.display_title(SECOND)).unwrap();
+            assert!(!selected.shows_keyboard_ring(cx));
+            assert!(
+                !session_row(this, FIRST_TITLE)
+                    .unwrap()
+                    .shows_keyboard_ring(cx)
+            );
+        })
+        .unwrap();
     Ok(())
 }
 
-async fn exercise_sidebar_button_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+async fn exercise_sidebar_button_hover(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
     let handle: AnyWindowHandle = window.into();
-    let targets = window.update(cx, |this, _, cx| {
-        let mut buttons = Vec::new();
-        for name in ["sidebar.navigation", "sidebar.workspaces"] {
-            seat(this, name).unwrap().visit(&mut |node| {
-                if node.focusable() && matches!(node.label.as_deref(), Some(
-                    "收起侧边栏" | "新建会话" | "插件" | "自动化任务" | "更多"
-                    | "搜索会话" | "视图选项" | "添加工作区"
-                )) {
-                    buttons.push((node.id, node.label.clone().unwrap()));
-                }
-            });
-        }
-        assert_eq!(buttons.len(), 9);
-        let client = &mut this.react_workspace;
-        client.layout_probes.clear();
-        client.hover_probes.clear();
-        let targets = buttons.into_iter().map(|(id, label)| (
-            label,
-            client.layout_probes.entry(id).or_default().clone(),
-            client.hover_probes.entry(id).or_default().clone(),
-        )).collect::<Vec<_>>();
-        cx.notify();
-        targets
-    }).unwrap();
+    let targets = window
+        .update(cx, |this, _, cx| {
+            let mut buttons = Vec::new();
+            for name in ["sidebar.navigation", "sidebar.workspaces"] {
+                seat(this, name).unwrap().visit(&mut |node| {
+                    if node.focusable()
+                        && matches!(
+                            node.label.as_deref(),
+                            Some(
+                                "收起侧边栏"
+                                    | "新建会话"
+                                    | "插件"
+                                    | "自动化任务"
+                                    | "更多"
+                                    | "搜索会话"
+                                    | "视图选项"
+                                    | "添加工作区"
+                            )
+                        )
+                    {
+                        buttons.push((node.id, node.label.clone().unwrap()));
+                    }
+                });
+            }
+            assert_eq!(buttons.len(), 9);
+            let client = &mut this.react_workspace;
+            client.layout_probes.clear();
+            client.hover_probes.clear();
+            let targets = buttons
+                .into_iter()
+                .map(|(id, label)| {
+                    (
+                        label,
+                        client.layout_probes.entry(id).or_default().clone(),
+                        client.hover_probes.entry(id).or_default().clone(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            cx.notify();
+            targets
+        })
+        .unwrap();
     wait_for_main_window(window, cx, "the sidebar toolbar button layout", |_, _| {
         targets.iter().all(|(_, bounds, _)| bounds.get().is_some())
-    }).await?;
+    })
+    .await?;
     for (label, bounds, _) in &targets {
         let rect = bounds.get().unwrap();
         if matches!(label.as_str(), "插件" | "自动化任务" | "更多")
@@ -530,61 +802,140 @@ async fn exercise_sidebar_button_hover(window: WindowHandle<Conversation>, cx: &
             );
         }
     }
-    let viewport = window.update(cx, |_, window, _| window.viewport_size()).unwrap();
+    let viewport = window
+        .update(cx, |_, window, _| window.viewport_size())
+        .unwrap();
     for (label, bounds, hovered) in &targets {
-        send_pointer(handle, cx, bounds.get().unwrap().center(), PointerInput::Move)?;
-        wait_for_main_window(window, cx, &format!("{label} gaining native hover"), |_, _| hovered.get()).await?;
-        send_pointer(handle, cx, point(viewport.width - px(20.), viewport.height - px(20.)), PointerInput::Move)?;
-        wait_for_main_window(window, cx, &format!("{label} releasing native hover"), |_, _| !hovered.get()).await?;
+        send_pointer(
+            handle,
+            cx,
+            bounds.get().unwrap().center(),
+            PointerInput::Move,
+        )?;
+        wait_for_main_window(
+            window,
+            cx,
+            &format!("{label} gaining native hover"),
+            |_, _| hovered.get(),
+        )
+        .await?;
+        send_pointer(
+            handle,
+            cx,
+            point(viewport.width - px(20.), viewport.height - px(20.)),
+            PointerInput::Move,
+        )?;
+        wait_for_main_window(
+            window,
+            cx,
+            &format!("{label} releasing native hover"),
+            |_, _| !hovered.get(),
+        )
+        .await?;
     }
-    window.update(cx, |this, _, _| this.react_workspace.hover_probes.clear()).unwrap();
+    window
+        .update(cx, |this, _, _| this.react_workspace.hover_probes.clear())
+        .unwrap();
     Ok(())
 }
 
-async fn exercise_existing_shortcuts(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+async fn exercise_existing_shortcuts(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
     let handle: AnyWindowHandle = window.into();
-    window.update(cx, |this, _, cx| this.reveal_left_sidebar(cx)).unwrap();
-    wait_for_main_window(window, cx, "the settings button in the sidebar footer", |this, _| {
-        seat(this, "sidebar.settings").and_then(|row| row.find(Node::focusable)).is_some()
-    }).await?;
-    let (row, avatar, glyph) = window.update(cx, |this, _, cx| {
-        assert!(seat(this, "sidebar.shortcuts").is_none());
-        let button = seat(this, "sidebar.settings").unwrap().find(Node::focusable).unwrap();
-        let avatar = button.children.first().unwrap();
-        let glyph = avatar.find(Node::has_svg).expect("the default user glyph inside its avatar");
-        let (button, avatar, glyph) = (button.id, avatar.id, glyph.id);
-        let probes = &mut this.react_workspace.layout_probes;
-        probes.clear();
-        let bounds = (probes.entry(button).or_default().clone(),
-            probes.entry(avatar).or_default().clone(), probes.entry(glyph).or_default().clone());
-        cx.notify();
-        bounds
-    }).unwrap();
-    wait_for_main_window(window, cx, "the native settings row, avatar and glyph bounds", |_, _| {
-        row.get().is_some() && avatar.get().is_some() && glyph.get().is_some()
-    }).await?;
-    let (row, avatar, glyph) = (row.get().unwrap(), avatar.get().unwrap(), glyph.get().unwrap());
+    window
+        .update(cx, |this, _, cx| this.reveal_left_sidebar(cx))
+        .unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "the settings button in the sidebar footer",
+        |this, _| {
+            seat(this, "sidebar.settings")
+                .and_then(|row| row.find(Node::focusable))
+                .is_some()
+        },
+    )
+    .await?;
+    let (row, avatar, glyph) = window
+        .update(cx, |this, _, cx| {
+            assert!(seat(this, "sidebar.shortcuts").is_none());
+            let button = seat(this, "sidebar.settings")
+                .unwrap()
+                .find(Node::focusable)
+                .unwrap();
+            let avatar = button.children.first().unwrap();
+            let glyph = avatar
+                .find(Node::has_svg)
+                .expect("the default user glyph inside its avatar");
+            let (button, avatar, glyph) = (button.id, avatar.id, glyph.id);
+            let probes = &mut this.react_workspace.layout_probes;
+            probes.clear();
+            let bounds = (
+                probes.entry(button).or_default().clone(),
+                probes.entry(avatar).or_default().clone(),
+                probes.entry(glyph).or_default().clone(),
+            );
+            cx.notify();
+            bounds
+        })
+        .unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "the native settings row, avatar and glyph bounds",
+        |_, _| row.get().is_some() && avatar.get().is_some() && glyph.get().is_some(),
+    )
+    .await?;
+    let (row, avatar, glyph) = (
+        row.get().unwrap(),
+        avatar.get().unwrap(),
+        glyph.get().unwrap(),
+    );
     assert_eq!(row.size.height, px(44.));
     assert!(row.size.width >= px(240.), "{row:?}");
     assert_eq!(avatar.size, size(px(24.), px(24.)));
     assert_eq!(glyph.size, size(px(16.), px(16.)));
-    let (scale, viewport) = window.update(cx, |_, window, _| (window.scale_factor(), window.viewport_size())).unwrap();
+    let (scale, viewport) = window
+        .update(cx, |_, window, _| {
+            (window.scale_factor(), window.viewport_size())
+        })
+        .unwrap();
     let near = |value, expected| f32::from(value - expected).abs() <= 1. / scale;
-    assert!(near(row.left(), px(10.)) && near(row.bottom(), viewport.height - px(10.)), "{row:?}");
-    assert!(near(avatar.left(), px(16.)) && near(avatar.center().y, row.center().y), "{avatar:?} in {row:?}");
-    assert!(near(glyph.center().x, avatar.center().x) && near(glyph.center().y, avatar.center().y),
-        "{glyph:?} in {avatar:?}");
-    window.update(cx, |this, _, _| this.react_workspace.shortcut_keys.clear()).unwrap();
+    assert!(
+        near(row.left(), px(10.)) && near(row.bottom(), viewport.height - px(10.)),
+        "{row:?}"
+    );
+    assert!(
+        near(avatar.left(), px(16.)) && near(avatar.center().y, row.center().y),
+        "{avatar:?} in {row:?}"
+    );
+    assert!(
+        near(glyph.center().x, avatar.center().x) && near(glyph.center().y, avatar.center().y),
+        "{glyph:?} in {avatar:?}"
+    );
+    window
+        .update(cx, |this, _, _| this.react_workspace.shortcut_keys.clear())
+        .unwrap();
     key(handle, cx, "ctrl-b");
     release(window, cx, "ctrl-b");
-    window.update(cx, |this, _, _| assert!(!this.react_workspace.left_sidebar.collapsed())).unwrap();
+    window
+        .update(cx, |this, _, _| {
+            assert!(!this.react_workspace.left_sidebar.collapsed())
+        })
+        .unwrap();
     key(handle, cx, "ctrl-j");
     key(handle, cx, "ctrl-l");
     release(window, cx, "ctrl-l");
     release(window, cx, "ctrl-j");
-    wait_for_main_window(window, cx, "the replacement chord toggling the sidebar", |this, _| {
-        this.react_workspace.left_sidebar.collapsed()
-    }).await?;
+    wait_for_main_window(
+        window,
+        cx,
+        "the replacement chord toggling the sidebar",
+        |this, _| this.react_workspace.left_sidebar.collapsed(),
+    )
+    .await?;
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_KEYDOWN, WM_KEYUP};
     let hwnd = window.update(cx, |this, window, cx| -> io::Result<_> {
@@ -604,20 +955,35 @@ async fn exercise_existing_shortcuts(window: WindowHandle<Conversation>, cx: &mu
     {
         return Err(io::Error::last_os_error());
     }
-    wait_for_main_window(window, cx, "the physical scan code reaching the hidden main window", |this, _| {
-        !this.react_workspace.left_sidebar.collapsed()
-    }).await?;
+    wait_for_main_window(
+        window,
+        cx,
+        "the physical scan code reaching the hidden main window",
+        |this, _| !this.react_workspace.left_sidebar.collapsed(),
+    )
+    .await?;
     Ok(())
 }
 
-async fn exercise_shortcut_reference(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
+async fn exercise_shortcut_reference(
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+) -> io::Result<()> {
     let handle: AnyWindowHandle = window.into();
-    let (composer, search) = window.update(cx, |this, window, cx| {
-        let composer = this.composer.read(cx).focus_handle_ref().clone();
-        let search = this.react_workspace.shortcut_input.state.read(cx).focus_handle_ref().clone();
-        window.focus(&composer);
-        (composer, search)
-    }).unwrap();
+    let (composer, search) = window
+        .update(cx, |this, window, cx| {
+            let composer = this.composer.read(cx).focus_handle_ref().clone();
+            let search = this
+                .react_workspace
+                .shortcut_input
+                .state
+                .read(cx)
+                .focus_handle_ref()
+                .clone();
+            window.focus(&composer);
+            (composer, search)
+        })
+        .unwrap();
     key(handle, cx, "ctrl-/");
     wait_for_main_window(window, cx, "Ctrl+/ opening the shortcut reference and focusing its search", |this, window| {
         search.is_focused(window) && this.react_workspace.portal_dialog(SHORTCUT_REFERENCE_SEAT)
@@ -633,19 +999,46 @@ async fn exercise_shortcut_reference(window: WindowHandle<Conversation>, cx: &mu
         io::Error::other(format!("{error}. {detail}"))
     })?;
 
-    window.update(cx, |this, _, cx| {
-        this.react_workspace.shortcut_input.state.update(cx, |input, cx| input.set_text("rename", cx));
-    }).unwrap();
-    wait_for_main_window(window, cx, "the original shortcut search filtering the reference", |this, _| {
-        this.react_workspace.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some_and(|dialog| {
-            dialog.find(|node| node.text.as_deref() == Some("重命名会话")).is_some()
-                && dialog.find(|node| node.text.as_deref() == Some("搜索会话")).is_none()
+    window
+        .update(cx, |this, _, cx| {
+            this.react_workspace
+                .shortcut_input
+                .state
+                .update(cx, |input, cx| input.set_text("rename", cx));
         })
-    }).await?;
+        .unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "the original shortcut search filtering the reference",
+        |this, _| {
+            this.react_workspace
+                .portal_dialog(SHORTCUT_REFERENCE_SEAT)
+                .is_some_and(|dialog| {
+                    dialog
+                        .find(|node| node.text.as_deref() == Some("重命名会话"))
+                        .is_some()
+                        && dialog
+                            .find(|node| node.text.as_deref() == Some("搜索会话"))
+                            .is_none()
+                })
+        },
+    )
+    .await?;
     key(handle, cx, "escape");
-    wait_for_main_window(window, cx, "Escape closing the shortcut reference and restoring composer focus", |this, window| {
-        composer.is_focused(window) && this.react_workspace.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none()
-    }).await?;
+    wait_for_main_window(
+        window,
+        cx,
+        "Escape closing the shortcut reference and restoring composer focus",
+        |this, window| {
+            composer.is_focused(window)
+                && this
+                    .react_workspace
+                    .portal_dialog(SHORTCUT_REFERENCE_SEAT)
+                    .is_none()
+        },
+    )
+    .await?;
     Ok(())
 }
 
@@ -653,67 +1046,132 @@ async fn exercise_menus(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
     let handle: AnyWindowHandle = window.into();
     wait_for_main_window(window, cx, "all three original menu triggers", |this, _| {
         [SCHEDULE, JOBS, SUBAGENTS].into_iter().all(|name| {
-            seat(this, name).and_then(|root| root.find(Node::focusable)).is_some()
+            seat(this, name)
+                .and_then(|root| root.find(Node::focusable))
+                .is_some()
         })
-    }).await?;
+    })
+    .await?;
 
-    for (name, open, max_height) in [(SCHEDULE, "enter", 420.), (JOBS, "down", 480.), (SUBAGENTS, "down", 560.)] {
-        let trigger = window.update(cx, |this, window, _| {
-            let node = seat(this, name).unwrap().find(Node::focusable).unwrap();
-            let focus = this.react_workspace.focus[&node.id].clone();
-            window.focus(&focus);
-            focus
-        }).unwrap();
+    for (name, open, max_height) in [
+        (SCHEDULE, "enter", 420.),
+        (JOBS, "down", 480.),
+        (SUBAGENTS, "down", 560.),
+    ] {
+        let trigger = window
+            .update(cx, |this, window, _| {
+                let node = seat(this, name).unwrap().find(Node::focusable).unwrap();
+                let focus = this.react_workspace.focus[&node.id].clone();
+                window.focus(&focus);
+                focus
+            })
+            .unwrap();
         key(handle, cx, open);
-        wait_for_main_window(window, cx, name, |this, _| popup_scroll(this, name).is_some()).await?;
+        wait_for_main_window(window, cx, name, |this, _| {
+            popup_scroll(this, name).is_some()
+        })
+        .await?;
 
-        let scroll = window.update(cx, |this, window, _| {
-            let scroll = popup_scroll(this, name).unwrap();
-            let portal = popup(this, name).unwrap();
-            let anchor = this.react_workspace.anchors[portal.style.position_anchor.as_ref().unwrap()]
-                .get().unwrap();
-            let bounds = this.react_workspace.menu_scrolls.handle(portal.id).unwrap().bounds();
-            let viewport = window.viewport_size();
-            assert!(bounds.left() >= px(0.) && bounds.right() <= viewport.width);
-            assert!(bounds.top() >= anchor.bottom() && bounds.bottom() <= viewport.height,
-                "{name}: {bounds:?}, trigger {anchor:?}, viewport {viewport:?}");
-            assert!(bounds.size.height <= px(max_height + 1.).min(viewport.height - px(139.)),
-                "{name} menu {bounds:?} exceeds {max_height} in {viewport:?}");
-            scroll
-        }).unwrap();
+        let scroll = window
+            .update(cx, |this, window, _| {
+                let scroll = popup_scroll(this, name).unwrap();
+                let portal = popup(this, name).unwrap();
+                let anchor = this.react_workspace.anchors
+                    [portal.style.position_anchor.as_ref().unwrap()]
+                .get()
+                .unwrap();
+                let bounds = this
+                    .react_workspace
+                    .menu_scrolls
+                    .handle(portal.id)
+                    .unwrap()
+                    .bounds();
+                let viewport = window.viewport_size();
+                assert!(bounds.left() >= px(0.) && bounds.right() <= viewport.width);
+                assert!(
+                    bounds.top() >= anchor.bottom() && bounds.bottom() <= viewport.height,
+                    "{name}: {bounds:?}, trigger {anchor:?}, viewport {viewport:?}"
+                );
+                assert!(
+                    bounds.size.height <= px(max_height + 1.).min(viewport.height - px(139.)),
+                    "{name} menu {bounds:?} exceeds {max_height} in {viewport:?}"
+                );
+                scroll
+            })
+            .unwrap();
 
         if name == SUBAGENTS {
             key(handle, cx, "home");
-            wait_for_main_window(window, cx, "Home reaching the first subagent", |this, window| {
-                popup(this, name).is_some_and(|menu| menu.find(|node| node.id != menu.id
-                    && this.react_workspace.focus.get(&node.id).is_some_and(|focus| focus.is_focused(window)))
-                    .is_some())
-            }).await?;
+            wait_for_main_window(
+                window,
+                cx,
+                "Home reaching the first subagent",
+                |this, window| {
+                    popup(this, name).is_some_and(|menu| {
+                        menu.find(|node| {
+                            node.id != menu.id
+                                && this
+                                    .react_workspace
+                                    .focus
+                                    .get(&node.id)
+                                    .is_some_and(|focus| focus.is_focused(window))
+                        })
+                        .is_some()
+                    })
+                },
+            )
+            .await?;
             key(handle, cx, "end");
-            wait_for_main_window(window, cx, "End moving focus to a visible subagent", |this, window| {
-                popup(this, name).and_then(|menu| menu.find(|node| {
-                    this.react_workspace.focus.get(&node.id).is_some_and(|focus| focus.is_focused(window))
-                })).and_then(|node| this.react_workspace.menu_scrolls.target(node.id))
-                    .is_some_and(|(scroller, row)| scroller.offset().y < px(0.)
-                        && row.get().is_some_and(|bounds| bounds.top() >= scroller.bounds().top() - px(1.)
-                            && bounds.bottom() <= scroller.bounds().bottom() + px(1.)))
-            }).await?;
+            wait_for_main_window(
+                window,
+                cx,
+                "End moving focus to a visible subagent",
+                |this, window| {
+                    popup(this, name)
+                        .and_then(|menu| {
+                            menu.find(|node| {
+                                this.react_workspace
+                                    .focus
+                                    .get(&node.id)
+                                    .is_some_and(|focus| focus.is_focused(window))
+                            })
+                        })
+                        .and_then(|node| this.react_workspace.menu_scrolls.target(node.id))
+                        .is_some_and(|(scroller, row)| {
+                            scroller.offset().y < px(0.)
+                                && row.get().is_some_and(|bounds| {
+                                    bounds.top() >= scroller.bounds().top() - px(1.)
+                                        && bounds.bottom() <= scroller.bounds().bottom() + px(1.)
+                                })
+                        })
+                },
+            )
+            .await?;
             let at_end = scroll.offset().y;
             key(handle, cx, "home");
-            wait_for_main_window(window, cx, "Home returning the subagent list to the top", |_, _| {
-                scroll.offset().y > at_end
-            }).await?;
+            wait_for_main_window(
+                window,
+                cx,
+                "Home returning the subagent list to the top",
+                |_, _| scroll.offset().y > at_end,
+            )
+            .await?;
         }
 
         let previous = scroll.offset().y;
         send_pointer(handle, cx, scroll.bounds().center(), PointerInput::Wheel)?;
         wait_for_main_window(window, cx, "wheel scrolling the original menu", |_, _| {
             scroll.offset().y < previous
-        }).await?;
+        })
+        .await?;
         key(handle, cx, "escape");
-        wait_for_main_window(window, cx, "Escape closing the menu and restoring its trigger", |this, window| {
-            popup(this, name).is_none() && trigger.is_focused(window)
-        }).await?;
+        wait_for_main_window(
+            window,
+            cx,
+            "Escape closing the menu and restoring its trigger",
+            |this, window| popup(this, name).is_none() && trigger.is_focused(window),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -721,90 +1179,177 @@ async fn exercise_menus(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -
 fn hover_anchor(this: &Conversation, title: &str) -> Option<Bounds<Pixels>> {
     let workspace = &this.react_workspace;
     let node = workspace.tree.as_ref()?.find(|node| {
-        node.style.anchor_name.as_deref().is_some_and(|name| name.starts_with("hover-card:"))
-            && node.find(|node| node.text.as_deref() == Some(title)).is_some()
+        node.style
+            .anchor_name
+            .as_deref()
+            .is_some_and(|name| name.starts_with("hover-card:"))
+            && node
+                .find(|node| node.text.as_deref() == Some(title))
+                .is_some()
     })?;
-    workspace.anchors.get(node.style.anchor_name.as_ref()?)?.get()
+    workspace
+        .anchors
+        .get(node.style.anchor_name.as_ref()?)?
+        .get()
 }
 
 fn hover_popup<'a>(this: &'a Conversation, title: &str) -> Option<&'a Node> {
     this.react_workspace.tree.as_ref()?.find(|node| {
-        node.portal && node.style.position_right
-            && node.find(|node| node.text.as_deref() == Some(title)).is_some()
+        node.portal
+            && node.style.position_right
+            && node
+                .find(|node| node.text.as_deref() == Some(title))
+                .is_some()
     })
 }
 
 async fn measure_hover(
-    window: WindowHandle<Conversation>, cx: &mut AsyncApp, title: &str,
+    window: WindowHandle<Conversation>,
+    cx: &mut AsyncApp,
+    title: &str,
 ) -> io::Result<(Bounds<Pixels>, Bounds<Pixels>)> {
-    let (popup, text) = window.update(cx, |this, _, cx| {
-        let panel = hover_popup(this, title).expect("task hover visible");
-        let text = panel.find(|node| node.projects_text(title)).expect("rendered task title").id;
-        let popup = panel.id;
-        let probes = &mut this.react_workspace.layout_probes;
-        probes.clear();
-        let popup = probes.entry(popup).or_default().clone();
-        let text = probes.entry(text).or_default().clone();
-        cx.notify();
-        (popup, text)
-    }).unwrap();
+    let (popup, text) = window
+        .update(cx, |this, _, cx| {
+            let panel = hover_popup(this, title).expect("task hover visible");
+            let text = panel
+                .find(|node| node.projects_text(title))
+                .expect("rendered task title")
+                .id;
+            let popup = panel.id;
+            let probes = &mut this.react_workspace.layout_probes;
+            probes.clear();
+            let popup = probes.entry(popup).or_default().clone();
+            let text = probes.entry(text).or_default().clone();
+            cx.notify();
+            (popup, text)
+        })
+        .unwrap();
     wait_for_main_window(window, cx, "layout of task hover panel and text", |_, _| {
         popup.get().is_some_and(|bounds| bounds.size.width > px(0.))
             && text.get().is_some_and(|bounds| bounds.size.height > px(0.))
-    }).await.map_err(|error| io::Error::other(format!("{error}. Panel {:?}, title {:?}", popup.get(), text.get())))?;
+    })
+    .await
+    .map_err(|error| {
+        io::Error::other(format!(
+            "{error}. Panel {:?}, title {:?}",
+            popup.get(),
+            text.get()
+        ))
+    })?;
     Ok((popup.get().unwrap(), text.get().unwrap()))
 }
 
 async fn exercise_hover(window: WindowHandle<Conversation>, cx: &mut AsyncApp) -> io::Result<()> {
     let handle: AnyWindowHandle = window.into();
-    window.update(cx, |this, _, cx| this.reveal_left_sidebar(cx)).unwrap();
-    wait_for_main_window(window, cx, "the two session-row hover anchors", |this, _| {
-        hover_anchor(this, FIRST_TITLE).is_some() && hover_anchor(this, SECOND_TITLE).is_some()
-    }).await?;
-    let (first_row, second_row, viewport) = window.update(cx, |this, window, _| (
-        hover_anchor(this, FIRST_TITLE).unwrap(),
-        hover_anchor(this, SECOND_TITLE).unwrap(),
-        window.viewport_size(),
-    )).unwrap();
+    window
+        .update(cx, |this, _, cx| this.reveal_left_sidebar(cx))
+        .unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "the two session-row hover anchors",
+        |this, _| {
+            hover_anchor(this, FIRST_TITLE).is_some() && hover_anchor(this, SECOND_TITLE).is_some()
+        },
+    )
+    .await?;
+    let (first_row, second_row, viewport) = window
+        .update(cx, |this, window, _| {
+            (
+                hover_anchor(this, FIRST_TITLE).unwrap(),
+                hover_anchor(this, SECOND_TITLE).unwrap(),
+                window.viewport_size(),
+            )
+        })
+        .unwrap();
     send_pointer(handle, cx, first_row.center(), PointerInput::Move)?;
-    wait_for_main_window(window, cx, "only the first session's task hover", |this, _| {
-        hover_popup(this, LONG_TASK).is_some() && hover_popup(this, NEIGHBOR_TASK).is_none()
-    }).await?;
-    let actions = window.update(cx, |this, _, cx| {
-        let row = session_row(this, FIRST_TITLE).unwrap();
-        let buttons = [format!("会话“{FIRST_TITLE}”的操作"), "归档会话".into(), "置顶会话".into()];
-        let ids = buttons.map(|label| row.find(|node| node.label.as_ref() == Some(&label)).expect(&label).id);
-        let probes = ids.map(|id| this.react_workspace.layout_probes.entry(id).or_default().clone());
-        cx.notify();
-        probes
-    }).unwrap();
+    wait_for_main_window(
+        window,
+        cx,
+        "only the first session's task hover",
+        |this, _| {
+            hover_popup(this, LONG_TASK).is_some() && hover_popup(this, NEIGHBOR_TASK).is_none()
+        },
+    )
+    .await?;
+    let actions = window
+        .update(cx, |this, _, cx| {
+            let row = session_row(this, FIRST_TITLE).unwrap();
+            let buttons = [
+                format!("会话“{FIRST_TITLE}”的操作"),
+                "归档会话".into(),
+                "置顶会话".into(),
+            ];
+            let ids = buttons.map(|label| {
+                row.find(|node| node.label.as_ref() == Some(&label))
+                    .expect(&label)
+                    .id
+            });
+            let probes = ids.map(|id| {
+                this.react_workspace
+                    .layout_probes
+                    .entry(id)
+                    .or_default()
+                    .clone()
+            });
+            cx.notify();
+            probes
+        })
+        .unwrap();
     wait_for_main_window(window, cx, "session hover actions", |_, _| {
         actions.iter().all(|probe| probe.get().is_some())
-    }).await?;
+    })
+    .await?;
     let boxes = actions.map(|probe| probe.get().unwrap());
-    assert!(boxes.iter().all(|rect| rect.left() >= first_row.left() && rect.right() <= first_row.right()
-        && (rect.center().y - first_row.center().y).abs() <= px(1.))
-        && boxes.windows(2).all(|pair| pair[0].right() <= pair[1].left()),
-        "hover actions {boxes:?} must fit side by side in {first_row:?}");
+    assert!(
+        boxes.iter().all(|rect| rect.left() >= first_row.left()
+            && rect.right() <= first_row.right()
+            && (rect.center().y - first_row.center().y).abs() <= px(1.))
+            && boxes
+                .windows(2)
+                .all(|pair| pair[0].right() <= pair[1].left()),
+        "hover actions {boxes:?} must fit side by side in {first_row:?}"
+    );
     let (first_panel, long) = measure_hover(window, cx, LONG_TASK).await?;
     assert!(first_panel.left() >= first_row.right() && first_panel.right() <= viewport.width);
     assert!(first_panel.top() >= px(0.) && first_panel.bottom() <= viewport.height);
 
     send_pointer(handle, cx, second_row.center(), PointerInput::Move)?;
-    wait_for_main_window(window, cx, "only the neighbor session's task hover", |this, _| {
-        hover_popup(this, NEIGHBOR_TASK).is_some() && hover_popup(this, LONG_TASK).is_none()
-    }).await?;
+    wait_for_main_window(
+        window,
+        cx,
+        "only the neighbor session's task hover",
+        |this, _| {
+            hover_popup(this, NEIGHBOR_TASK).is_some() && hover_popup(this, LONG_TASK).is_none()
+        },
+    )
+    .await?;
     let (second_panel, short) = measure_hover(window, cx, NEIGHBOR_TASK).await?;
     assert!(second_panel.left() >= second_row.right() && second_panel.right() <= viewport.width);
-    assert!(long.size.width >= first_panel.size.width * 0.75 && long.right() <= first_panel.right(),
-        "wrapped title must occupy the task body column: {long:?}, {first_panel:?}");
-    assert!(long.size.height >= short.size.height * 1.65,
-        "long title must wrap inside the panel: long {long:?}, short {short:?}");
+    assert!(
+        long.size.width >= first_panel.size.width * 0.75 && long.right() <= first_panel.right(),
+        "wrapped title must occupy the task body column: {long:?}, {first_panel:?}"
+    );
+    assert!(
+        long.size.height >= short.size.height * 1.65,
+        "long title must wrap inside the panel: long {long:?}, short {short:?}"
+    );
 
-    send_pointer(handle, cx, point(viewport.width - px(15.), viewport.height - px(35.)), PointerInput::Move)?;
-    wait_for_main_window(window, cx, "hover panels dismissed on pointer leave", |this, _| {
-        hover_popup(this, NEIGHBOR_TASK).is_none() && hover_popup(this, LONG_TASK).is_none()
-    }).await?;
+    send_pointer(
+        handle,
+        cx,
+        point(viewport.width - px(15.), viewport.height - px(35.)),
+        PointerInput::Move,
+    )?;
+    wait_for_main_window(
+        window,
+        cx,
+        "hover panels dismissed on pointer leave",
+        |this, _| {
+            hover_popup(this, NEIGHBOR_TASK).is_none() && hover_popup(this, LONG_TASK).is_none()
+        },
+    )
+    .await?;
     Ok(())
 }
 
@@ -844,8 +1389,13 @@ fn installed_session_close_releases_host_before_next_turn() -> io::Result<()> {
     verify_sidebar_release(true)
 }
 
-fn exercise_preset_turn(home: std::path::PathBuf, workspace: std::path::PathBuf,
-    children: crate::child_turns::ChildTurns, id: &str, with_mcp: bool) -> io::Result<()> {
+fn exercise_preset_turn(
+    home: std::path::PathBuf,
+    workspace: std::path::PathBuf,
+    children: crate::child_turns::ChildTurns,
+    id: &str,
+    with_mcp: bool,
+) -> io::Result<()> {
     let cancel = Cancellation::with_timeout(std::time::Duration::from_secs(25))?;
     let data = home.join("sessions");
     let store = InteractiveSessions::open(&data)?;
@@ -860,32 +1410,70 @@ fn exercise_preset_turn(home: std::path::PathBuf, workspace: std::path::PathBuf,
     let mut lease = None;
     let outcome = dshr_agent_core::run_interactive_turn_with_preset(
         InteractiveTurn {
-            data_dir: data, dsh_home: home.clone(), workspace: workspace.clone(),
-            session_id: id.into(), prompt: if with_mcp { "Use the configured addition tool." } else { "Hello" }.into(),
-            model: None, default_model: None, default_permission: None,
-            input: Some(dshr_agent_core::InteractiveInput::default()), submitted_prompt: None,
-            managed_provider_home: None, desktop_image_runtime: None,
-            scripted_model: Some(script), allowed_tools: Default::default(),
+            data_dir: data,
+            dsh_home: home.clone(),
+            workspace: workspace.clone(),
+            session_id: id.into(),
+            prompt: if with_mcp {
+                "Use the configured addition tool."
+            } else {
+                "Hello"
+            }
+            .into(),
+            model: None,
+            default_model: None,
+            default_permission: None,
+            input: Some(dshr_agent_core::InteractiveInput::default()),
+            submitted_prompt: None,
+            managed_provider_home: None,
+            desktop_image_runtime: None,
+            scripted_model: Some(script),
+            allowed_tools: Default::default(),
         },
         |recorded, _| {
-            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
+            let catalog =
+                crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
             lease = Some(catalog.lease);
             let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
-            preset.mcp = crate::mcp::turn(&home, catalog.services, None, None, recorded,
-                &workspace, id, &cancel)?;
-            if with_mcp { assert!(preset.mcp.is_some()); }
+            preset.mcp = crate::mcp::turn(
+                &home,
+                catalog.services,
+                None,
+                None,
+                recorded,
+                &workspace,
+                id,
+                &cancel,
+            )?;
+            if with_mcp {
+                assert!(preset.mcp.is_some());
+            }
             Ok(preset)
         },
-        &cancel, &mut |_| Ok(()), None,
+        &cancel,
+        &mut |_| Ok(()),
+        None,
     )?;
     assert_eq!(outcome, TurnOutcome::Completed);
     let log = store.committed_log(&workspace, id)?;
     if with_mcp {
-        assert!(log.events().iter().any(|event| event["type"] == "tool/result"
-            && event["data"]["message"]["content"].to_string().contains("Fixture sum: 42")));
+        assert!(log.events().iter().any(|event| {
+            event["type"] == "tool/result"
+                && event["data"]["message"]["content"]
+                    .to_string()
+                    .contains("Fixture sum: 42")
+        }));
     } else {
-        assert!(!log.events().iter().any(|event| event["type"] == "tool/result"));
-        assert!(log.events().iter().any(|event| event.to_string().contains("Done.")));
+        assert!(
+            !log.events()
+                .iter()
+                .any(|event| event["type"] == "tool/result")
+        );
+        assert!(
+            log.events()
+                .iter()
+                .any(|event| event.to_string().contains("Done."))
+        );
     }
     Ok(())
 }
@@ -896,8 +1484,13 @@ fn installed_standard_turn_without_tools_or_host() -> io::Result<()> {
     let root = tempfile::tempdir()?;
     let workspace = root.path().join("workspace");
     fs::create_dir(&workspace)?;
-    exercise_preset_turn(root.path().join("desktop"), workspace,
-        crate::child_turns::ChildTurns::default(), "plain-turn", false)
+    exercise_preset_turn(
+        root.path().join("desktop"),
+        workspace,
+        crate::child_turns::ChildTurns::default(),
+        "plain-turn",
+        false,
+    )
 }
 
 fn verify_sidebar_release(session: bool) -> io::Result<()> {
@@ -910,11 +1503,14 @@ fn verify_sidebar_release(session: bool) -> io::Result<()> {
     fs::create_dir_all(&workspace)?;
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("compat/test-mcp-server.mjs");
     let launches = home.join("mcp-launches");
-    fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
-        {"id":"mcp-manager","config":{"servers":{"fixture":{
-            "transport":"stdio","command":"node","args":[script,"",launches],"enabled":true
-        }}}}
-    ]))?)?;
+    fs::write(
+        profile.join("cordis.patch.yml"),
+        serde_json::to_vec(&json!([
+            {"id":"mcp-manager","config":{"servers":{"fixture":{
+                "transport":"stdio","command":"node","args":[script,"",launches],"enabled":true
+            }}}}
+        ]))?,
+    )?;
     let (done, outcome) = std::sync::mpsc::channel();
     gpui::Application::headless().run(move |app| {
         rok_ui::init(app);
@@ -1044,7 +1640,15 @@ fn installed_workspace_panel_without_host() -> io::Result<()> {
     exercise_main_panel(TestPanel::Workspace)
 }
 
-enum TestPanel { Settings, Schedules, Switch, Manager, Install, Child, Workspace }
+enum TestPanel {
+    Settings,
+    Schedules,
+    Switch,
+    Manager,
+    Install,
+    Child,
+    Workspace,
+}
 
 fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
     let manager = matches!(panel, TestPanel::Manager | TestPanel::Install);
@@ -1073,25 +1677,39 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
         store.rename(&workspace, FIRST, FIRST_TITLE, 180)?;
     } else {
         use dshr_session_log::{Encoding, V4SessionWriter};
-        fs::write(&script, r#"[{"text":["Started child."," Finished child."],"delay_ms":800},{"text":["Queued response."," Cancelled tail."],"delay_ms":1100}]"#)?;
+        fs::write(
+            &script,
+            r#"[{"text":["Started child."," Finished child."],"delay_ms":800},{"text":["Queued response."," Cancelled tail."],"delay_ms":1100}]"#,
+        )?;
         let parent = json!({"type":"session","version":4,"id":FIRST,"cwd":workspace,
             "createdAt":1,"isSeeded":false,"delegationDepth":0});
-        drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &parent, &[
-            json!({"seq":0,"time":1,"type":"subagent/catalog","data":{"version":3,"childId":"worker",
+        drop(V4SessionWriter::create(
+            &home.join("sessions"),
+            Encoding::Zstandard,
+            &parent,
+            &[
+                json!({"seq":0,"time":1,"type":"subagent/catalog","data":{"version":3,"childId":"worker",
                 "childCreatedAt":1,"mode":"continuable","name":"worker","label":"Worker"}}),
-        ])?);
+            ],
+        )?);
         let worker = json!({"type":"session","version":4,"id":"worker","cwd":workspace,"createdAt":1,
             "isSeeded":false,"origin":"subagent","parentSession":FIRST,"delegationDepth":1});
-        drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &worker, &[
-            json!({"seq":0,"time":1,"type":"subagent/descriptor","data":{"version":3,"mode":"continuable",
+        drop(V4SessionWriter::create(
+            &home.join("sessions"),
+            Encoding::Zstandard,
+            &worker,
+            &[
+                json!({"seq":0,"time":1,"type":"subagent/descriptor","data":{"version":3,"mode":"continuable",
                 "provider":"spawn","label":"Worker","agentProvider":"deepseek-official","agentModel":"deepseek-flash",
                 "agentReasoningEffort":"high","toolFilter":{"allow":["read"]}}}),
-            json!({"seq":1,"time":1,"type":"sandbox/mode","data":{"mode":"read-only","source":"delegation"}}),
-            json!({"seq":2,"time":1,"type":"approval/policy","data":{"policy":"never","source":"delegation"}}),
-        ])?);
+                json!({"seq":1,"time":1,"type":"sandbox/mode","data":{"mode":"read-only","source":"delegation"}}),
+                json!({"seq":2,"time":1,"type":"approval/policy","data":{"policy":"never","source":"delegation"}}),
+            ],
+        )?);
         store.save_draft(&workspace, SECOND)?;
         for (id, parent, depth, mode) in [
-            ("named", FIRST, 1, "continuable"), ("nested", "named", 2, "one-shot"),
+            ("named", FIRST, 1, "continuable"),
+            ("nested", "named", 2, "one-shot"),
             ("foreign", SECOND, 1, "continuable"),
         ] {
             let header = json!({"type":"session","version":4,"id":id,"cwd":workspace,"createdAt":1,
@@ -1106,16 +1724,25 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                 json!({"seq":4,"time":5,"type":"step/end","data":{"turn":1,"step":1}}),
                 json!({"seq":5,"time":6,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
             ];
-            drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &header, &records)?);
+            drop(V4SessionWriter::create(
+                &home.join("sessions"),
+                Encoding::Zstandard,
+                &header,
+                &records,
+            )?);
         }
         for (parent, id) in [(SECOND, "foreign"), (FIRST, "nested"), (FIRST, FIRST)] {
-            assert!(matches!(store.subagent_history(&workspace, FIRST, parent, id),
-                Err(e) if e.kind() == io::ErrorKind::PermissionDenied));
+            assert!(
+                matches!(store.subagent_history(&workspace, FIRST, parent, id),
+                Err(e) if e.kind() == io::ErrorKind::PermissionDenied)
+            );
         }
         store.subagent_history(&workspace, FIRST, FIRST, "named")?;
     }
     let manifest = home.join("official-desktop/profiles/desktop/package.json");
-    let registry = install.then(|| crate::compatibility_host::BundleRegistry::start(&home)).transpose()?;
+    let registry = install
+        .then(|| crate::compatibility_host::BundleRegistry::start(&home))
+        .transpose()?;
     let path = storage.join("schedule.json");
     let task = json!({
         "record":{"id":"schedule-owner","kind":"after","title":"Read the report","prompt":"Read the fixture report","afterSeconds":60,
@@ -1124,8 +1751,13 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
         "createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z",
     });
     if !manager && !settings {
-        fs::write(&path, serde_json::to_vec(&json!({"unit":{"name":"schedule","version":2},"global":null,
-            "tables":{"tasks":{"schedule-owner":task}}}))?)?;
+        fs::write(
+            &path,
+            serde_json::to_vec(
+                &json!({"unit":{"name":"schedule","version":2},"global":null,
+            "tables":{"tasks":{"schedule-owner":task}}}),
+            )?,
+        )?;
     }
     let sessions = store.list()?;
     let (done, outcome) = std::sync::mpsc::channel();
@@ -1212,7 +1844,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                     let exe = crate::compatibility_host::desktop_installation()?;
                     let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
                     let manifest_json: Value = serde_json::from_slice(&archive.read("package.json", "")?)?;
-                    let current = manifest_json["version"] == "0.3.0-rc.1";
+                    assert_eq!(manifest_json["version"], "0.3.0-rc.1");
                     let control = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
                         node.handles("click") && !node.disabled && node.label.as_deref() == Some(label))
                         .map(|node| (node.id, node.selected));
@@ -1230,47 +1862,45 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         let find_group = |this: &Conversation, label: &str| seat(this, SEAT)?.find(|node|
                             node.handles("click") && !node.disabled && node.find(|text|
                                 text.text.as_deref() == Some(label)).is_some()).map(|node| node.id);
-                        if current {
+                        window.update(cx, |this, _, _| {
+                            let tab = find_group(this, "Agent 预设").expect("preset settings");
+                            this.react_workspace.event(tab, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "preset roster", |this, _| {
+                            control(this, "设为新任务默认: 聊天模式").is_some()
+                        }).await?;
+                        if expected {
                             window.update(cx, |this, _, _| {
-                                let tab = find_group(this, "Agent 预设").expect("preset settings");
-                                this.react_workspace.event(tab, "click", json!({}));
+                                let id = control(this, "设为新任务默认: PTC 模式").unwrap().0;
+                                this.react_workspace.event(id, "click", json!({}));
                             }).unwrap();
-                            wait_for_main_window(window, cx, "preset roster", |this, _| {
-                                control(this, "设为新任务默认: 聊天模式").is_some()
-                            }).await?;
-                            if expected {
-                                window.update(cx, |this, _, _| {
-                                    let id = control(this, "设为新任务默认: PTC 模式").unwrap().0;
-                                    this.react_workspace.event(id, "click", json!({}));
+                            wait_for_main_window(window, cx, "PTC default saved", |this, _| {
+                                control(this, "设为新任务默认: 标准模式").is_some()
+                                    && this.preset_menu.default_preset.as_deref() == Some("ptc")
+                            }).await.map_err(|err| {
+                                let (menu, labels) = window.update(cx, |this, _, _| {
+                                    let mut labels = Vec::new();
+                                    if let Some(panel) = seat(this, SEAT) {
+                                        panel.visit(&mut |node| labels.extend(node.label.iter().chain(&node.text).cloned()));
+                                    }
+                                    (this.preset_menu.default_preset.clone(), labels)
                                 }).unwrap();
-                                wait_for_main_window(window, cx, "PTC default saved", |this, _| {
-                                    control(this, "设为新任务默认: 标准模式").is_some()
-                                        && this.preset_menu.default_preset.as_deref() == Some("ptc")
-                                }).await.map_err(|err| {
-                                    let (menu, labels) = window.update(cx, |this, _, _| {
-                                        let mut labels = Vec::new();
-                                        if let Some(panel) = seat(this, SEAT) {
-                                            panel.visit(&mut |node| labels.extend(node.label.iter().chain(&node.text).cloned()));
-                                        }
-                                        (this.preset_menu.default_preset.clone(), labels)
-                                    }).unwrap();
-                                    let saved = fs::read_to_string(&patch).is_ok_and(|text| text.contains("selectedDefault: ptc"));
-                                    io::Error::other(format!("{err}, saved {saved}, menu {menu:?}, labels {labels:?}"))
-                                })?;
-                            } else {
-                                window.update(cx, |this, _, _| {
-                                    let panel = seat(this, SEAT).unwrap();
-                                    assert!(panel.find(|n| n.text.as_deref() == Some("PTC 模式")).is_none());
-                                }).unwrap();
-                            }
+                                let saved = fs::read_to_string(&patch).is_ok_and(|text| text.contains("selectedDefault: ptc"));
+                                io::Error::other(format!("{err}, saved {saved}, menu {menu:?}, labels {labels:?}"))
+                            })?;
+                        } else {
                             window.update(cx, |this, _, _| {
-                                let tab = find_group(this, "通用设置").expect("general settings");
-                                this.react_workspace.event(tab, "click", json!({}));
+                                let panel = seat(this, SEAT).unwrap();
+                                assert!(panel.find(|n| n.text.as_deref() == Some("PTC 模式")).is_none());
                             }).unwrap();
-                            wait_for_main_window(window, cx, "back to general", |this, _| {
-                                control(this, "显示代码工作视图").is_some()
-                            }).await?;
                         }
+                        window.update(cx, |this, _, _| {
+                            let tab = find_group(this, "通用设置").expect("general settings");
+                            this.react_workspace.event(tab, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "back to general", |this, _| {
+                            control(this, "显示代码工作视图").is_some()
+                        }).await?;
                         if expected {
                             window.update(cx, |this, _, cx| {
                                 assert!(!this.embedded_sidebar.read(cx).started());
@@ -1283,14 +1913,12 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             }).await?;
                         }
                         window.update(cx, |this, _, _| {
-                            if current {
-                                let panel = seat(this, SEAT).unwrap();
-                                for expected in ["0.3.0-rc.1", "版本与更新", "数据管理", "会话偏好"] {
-                                    assert!(panel.find(|node| node.text.as_deref().is_some_and(|text| text.contains(expected))).is_some(), "{expected}");
-                                }
-                                assert!(find_group(this, "内置插件").is_none());
-                                assert!(find_group(this, "Agent 预设").is_some());
+                            let panel = seat(this, SEAT).unwrap();
+                            for expected in ["0.3.0-rc.1", "版本与更新", "数据管理", "会话偏好"] {
+                                assert!(panel.find(|node| node.text.as_deref().is_some_and(|text| text.contains(expected))).is_some(), "{expected}");
                             }
+                            assert!(find_group(this, "内置插件").is_none());
+                            assert!(find_group(this, "Agent 预设").is_some());
                             assert!(control(this, "在使用官方模型 API 时上传 Session Log").is_some());
                             let id = find_group(this, "模型").expect("models section");
                             this.react_workspace.event(id, "click", json!({}));
@@ -1316,44 +1944,119 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                         wait_for_main_window(window, cx, "masked model credential input", |this, _| {
                             this.react_workspace.panel_inputs.values().any(|field| field.masked)
                         }).await?;
-                        if !current {
-                            window.update(cx, |this, _, _| {
-                                let id = find_group(this, "内置插件").expect("built-in plugin section");
-                                this.react_workspace.event(id, "click", json!({}));
+                        window.update(cx, |this, _, _| {
+                            let panel = seat(this, SEAT).unwrap();
+                            assert!(panel.find(|node| node.text.as_deref().is_some_and(|text| text.contains("预览版说明"))).is_none());
+                            let add = find_group(this, "添加模型提供商").expect("add model provider button");
+                            this.react_workspace.event(add, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "add custom model mode", |this, _| {
+                            !this.react_workspace.error
+                                && (find_group(this, "自定义模型 API").is_some() || find_group(this, "创建提供商").is_some())
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            if let Some(custom) = find_group(this, "自定义模型 API") {
+                                this.react_workspace.event(custom, "click", json!({}));
+                            }
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "custom model form", |this, _| {
+                            !this.react_workspace.error
+                                && find_group(this, "创建提供商").is_some()
+                                && find_group(this, "添加模型").is_some()
+                        }).await?;
+                        window.update(cx, |this, _, _| {
+                            let add_model = find_group(this, "添加模型").expect("add custom model row button");
+                            this.react_workspace.event(add_model, "click", json!({}));
+                        }).unwrap();
+                        wait_for_main_window(window, cx, "custom model checkboxes", |this, _| {
+                            !this.react_workspace.error
+                                && seat(this, SEAT).is_some_and(|panel| panel.find(|node| {
+                                    node.dom_role.as_deref() == Some("checkbox")
+                                }).is_some())
+                        }).await?;
+                        if expected {
+                            use std::io::{Read as _, Write as _};
+                            let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+                            let addr = listener.local_addr()?;
+                            let server = std::thread::spawn(move || {
+                                for _ in 0..2 {
+                                    let (mut stream, _) = listener.accept().unwrap();
+                                    let mut buf = [0u8; 4096];
+                                    let read = stream.read(&mut buf).unwrap();
+                                    let req = String::from_utf8_lossy(&buf[..read]);
+                                    assert!(req.starts_with("GET /v1/models "), "{req}");
+                                    let body = r#"{"object":"list","data":[{"id":"gpt-4o"},{"id":"o3-mini"}]}"#;
+                                    let response = format!(
+                                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                                        body.len(),
+                                        body
+                                    );
+                                    stream.write_all(response.as_bytes()).unwrap();
+                                }
+                            });
+                            let base_url = format!("http://{addr}/v1");
+                            window.update(cx, |this, _, cx| {
+                                let input_id = seat(this, SEAT)
+                                    .unwrap()
+                                    .find(|node| node.input.is_some() && node.label.as_deref() == Some("API 地址"))
+                                    .expect("custom provider base URL input")
+                                    .id;
+                                this.react_workspace
+                                    .panel_inputs
+                                    .get(&input_id)
+                                    .expect("base URL TextField")
+                                    .state
+                                    .update(cx, |state, cx| state.set_text(&base_url, cx));
                             }).unwrap();
-                            wait_for_main_window(window, cx, "settings plugin inventory", |this, _| {
-                                find_group(this, "全局插件").is_some() && find_group(this, "会话插件").is_some()
+                            wait_for_main_window(window, cx, "fetch models enabled", |this, _| {
+                                find_group(this, "获取可用模型").is_some()
                             }).await?;
                             window.update(cx, |this, _, _| {
-                                let id = find_group(this, "会话插件").unwrap();
-                                this.react_workspace.event(id, "click", json!({}));
+                                let fetch = find_group(this, "获取可用模型").expect("fetch models button");
+                                this.react_workspace.event(fetch, "click", json!({}));
                             }).unwrap();
-                            wait_for_main_window(window, cx, "collapsed session inventory", |this, _| {
-                                find_group(this, "全局插件").is_some() && control(this, "下一页").is_none()
+                            wait_for_main_window(window, cx, "model picker dialog open", |this, _| {
+                                !this.react_workspace.error
+                                    && this.react_workspace.dialog().is_some_and(|dialog| {
+                                        dialog.portal
+                                            && dialog.dom_role.as_deref() == Some("dialog")
+                                            && dialog.label.as_deref() == Some("选择模型")
+                                    })
+                            }).await?;
+                            key(window.into(), cx, "escape");
+                            wait_for_main_window(window, cx, "Escape closes model picker and keeps settings open", |this, window| {
+                                this.react_workspace.dialog().is_none()
+                                    && this.settings_generation().is_some()
+                                    && this.settings_focus.is_focused(window)
                             }).await?;
                             window.update(cx, |this, _, _| {
-                                let id = find_group(this, "全局插件").unwrap();
-                                this.react_workspace.event(id, "click", json!({}));
+                                let fetch = find_group(this, "获取可用模型").expect("fetch models button");
+                                this.react_workspace.event(fetch, "click", json!({}));
                             }).unwrap();
-                            wait_for_main_window(window, cx, "paged global inventory", |this, _| {
-                                control(this, "下一页").is_some()
+                            wait_for_main_window(window, cx, "model picker reopened", |this, _| {
+                                this.react_workspace.dialog().is_some_and(|dialog| {
+                                    dialog.label.as_deref() == Some("选择模型")
+                                })
                             }).await?;
                             window.update(cx, |this, _, _| {
-                                let next = control(this, "下一页").unwrap().0;
-                                this.react_workspace.event(next, "click", json!({}));
+                                let dialog = this.react_workspace.dialog().unwrap();
+                                let adopt = dialog
+                                    .find(|node| {
+                                        node.handles("click")
+                                            && !node.disabled
+                                            && node.find(|text| text.text.as_deref() == Some("更新列表")).is_some()
+                                    })
+                                    .expect("adopt models button")
+                                    .id;
+                                this.react_workspace.event(adopt, "click", json!({}));
                             }).unwrap();
-                            wait_for_main_window(window, cx, "next page", |this, _| {
-                                control(this, "上一页").is_some()
+                            wait_for_main_window(window, cx, "adopted discovered models", |this, _| {
+                                this.react_workspace.dialog().is_none()
+                                    && seat(this, SEAT).is_some_and(|panel| {
+                                        panel.find(|node| node.text.as_deref() == Some("gpt-4o")).is_some()
+                                    })
                             }).await?;
-                            window.update(cx, |this, _, _| {
-                                let field = seat(this, SEAT).unwrap().find(|node| node.input.is_some()).unwrap().id;
-                                assert!(this.react_workspace.panel_inputs.contains_key(&field));
-                                this.react_workspace.event(field, "change", json!({"value":"ui-settings-general"}));
-                            }).unwrap();
-                            wait_for_main_window(window, cx, "original inventory entries", |this, _| {
-                                seat(this, SEAT).is_some_and(|panel| panel.find(|node| node.label.as_deref()
-                                    .is_some_and(|label| label.contains("ui-settings-general"))).is_some())
-                            }).await?;
+                            server.join().unwrap();
                         }
                         window.update(cx, |this, _, cx| {
                             assert!(!this.embedded_sidebar.read(cx).started());

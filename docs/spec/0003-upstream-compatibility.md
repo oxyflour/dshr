@@ -1,10 +1,10 @@
 # S-0003 上游兼容性验证
 
-v1.2 · accepted · [P-0010](../proposal/0010-upstream-compatibility-framework.md) · [计划](../plan/upstream-compatibility.md)
+v1.3 · accepted · [P-0010](../proposal/0010-upstream-compatibility-framework.md) · [计划](../plan/upstream-compatibility.md)
 
 - UC-R7 内置客户端从校验后的版本目录发现。设置、插件卡与输入区按 Profile 身份、目标插槽与可用服务装配。禁用或替换不得继承授权，贡献卸载须释放注册。仅允许经 Core 授权的上游配置字段，沿用脱敏、修订冲突和单写者校验。以新增贡献、禁用、换包、服务缺失和配置回读验证。
 
-- UC-R6 0.3.0-rc.1 的 Windows stable 适配以构建 644b8bfaad077cfdef8e12e9a99185faddc444bc、Cordis 4.2.0、Host 协议 5 为一组。0.2.2-rc.5 仍按原组合验证。按实际分发包选择一组实现，拒绝混装，不在失败时更换宿主。工具根注册表受同一 Core 授权和生命周期约束。对照两份分发包的实际挂载与卸载。
+- UC-R6 `0.3.0-rc.1`（Windows stable 构建 `644b8bfaad077cfdef8e12e9a99185faddc444bc`、Cordis `4.2.0`、Host 协议 `5`）为唯一现行兼容基线，`0.2.2-rc.5` 已退役并移入 `previous`。产品运行时路径仅接受 `0.3.0-rc.1`，拒绝旧版或混装包，不在失败时更换或回退宿主。工具根注册表受同一 Core 授权和生命周期约束。
 
 - UC-R1 锁定 active、candidate 和可选 previous 的 tag、完整提交和包摘要。校验 Git 对象及实际包版本。用错版和缺失制品验证拒绝路径。
 - UC-R2 只读提取包、配置层、类型声明、注册点、协议和升级指南。保留条件表达式，不执行上游代码。验证同 ID 换包、重排、删除和仅实现变更。静态行数不得作为已激活数。

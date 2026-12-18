@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use crate::ToolWorker;
 
+#[allow(clippy::too_many_arguments)]
 pub async fn execute_workspace_dependency_tool(
     owner: crate::PluginRuntime,
     desktop: &Path,

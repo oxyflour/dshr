@@ -117,7 +117,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
       ] });
     },
   };
-  host.load({ 'sidebar-documentpreview': '4fc58640eae949e90f18429d9134091681fb9dfac3dfd74cdad336030b3fe762' },
+  host.load({ 'sidebar-documentpreview': 'dcf3d10477c8a5128b7a4538c01a3e0dd75a540da0bb5b4e2bb1c38a57a067c9' },
     { components, globals: { File: PreviewFile, URL: PreviewURL } }).get('sidebar-documentpreview').apply(ctx, {
       office: { get: () => undefined }, excel: { get: () => undefined },
       newFilePreview: { get: () => false, subscribe: () => () => {} },

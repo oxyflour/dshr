@@ -22,7 +22,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
     if (result?.error) throw new Error(result.error);
     return result?.path ?? null;
   };
-  const native = host.load({ 'directory-picker-native': 'e33c056e80f9cbd508b0fd15366b6ac11770acc974a99361ed0a060781bba42e' });
+  const native = host.load({ 'directory-picker-native': 'e956d08857b7d8c5aa3ad9d9d6c6a1d50416ce6e70c27a81403347197dcbfa75' });
   native.get('directory-picker-native').apply({
     ...ctx,
     remoteAccess: { whenAccess: (_, run) => run() },

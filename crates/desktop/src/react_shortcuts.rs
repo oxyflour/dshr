@@ -180,5 +180,4 @@ impl KeyboardKey {
         #[cfg(not(windows))]
         normalized
     }
-
 }

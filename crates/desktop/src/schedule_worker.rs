@@ -88,7 +88,8 @@ async fn run(
     let mut queue = VecDeque::new();
     let mut recovered = false;
     loop {
-        let worker = DesktopSchedule::open(dshr_agent_core::plugin_runtime(), &executable, home).await?;
+        let worker =
+            DesktopSchedule::open(dshr_agent_core::plugin_runtime(), &executable, home).await?;
         let changed = tokio::sync::Notify::new();
         let mut callback = |op: &str, mut args: Value| {
             stop.check()?;
@@ -241,11 +242,14 @@ mod tests {
         let (old, mut receiver) = async_channel::unbounded();
         let write = || {
             let (reply, response) = mpsc::channel();
-            (McpCommand::Request {
-                id: "edit".into(),
-                request: json!({"operation":"panel","method":"edit"}),
-                reply,
-            }, response)
+            (
+                McpCommand::Request {
+                    id: "edit".into(),
+                    request: json!({"operation":"panel","method":"edit"}),
+                    reply,
+                },
+                response,
+            )
         };
         let (queued, first) = write();
         let mut queue = VecDeque::from([queued]);
@@ -255,12 +259,18 @@ mod tests {
         let current = replace_commands(&mut receiver, &mut queue);
         assert!(queue.is_empty());
         for response in [first, second] {
-            assert!(matches!(response.try_recv(), Err(mpsc::TryRecvError::Disconnected)));
+            assert!(matches!(
+                response.try_recv(),
+                Err(mpsc::TryRecvError::Disconnected)
+            ));
         }
         assert!(late.try_send(write().0).unwrap_err().is_closed());
         assert!(receiver.is_empty());
         assert!(current.try_send(write().0).is_ok());
-        assert!(matches!(receiver.try_recv(), Ok(McpCommand::Request { .. })));
+        assert!(matches!(
+            receiver.try_recv(),
+            Ok(McpCommand::Request { .. })
+        ));
     }
 
     #[test]
@@ -303,17 +313,25 @@ mod tests {
             let value: Value =
                 serde_json::from_str(result["content"][0]["text"].as_str().unwrap())?;
             assert_eq!(value["code"], "subagent_session");
-            let panel = |method: &str, input: Value| request(json!({
-                "operation":"panel", "method":method, "input":input
-            }));
+            let panel = |method: &str, input: Value| {
+                request(json!({
+                    "operation":"panel", "method":method, "input":input
+                }))
+            };
             assert!(panel("resolveTarget", json!({})).is_err());
             assert_eq!(panel("deliveryLimits", json!({}))?["ok"], true);
             let history = panel("history", json!({"id":"schedule-owned","limit":10}))?;
             assert_eq!(history["ok"], true, "{history}");
-            let paused = panel("edit", json!({"id":"schedule-owned","action":"update",
-                "patch":{"active":false},"expectedUpdatedAt":"2026-01-01T00:00:00.000Z"}))?;
+            let paused = panel(
+                "edit",
+                json!({"id":"schedule-owned","action":"update",
+                "patch":{"active":false},"expectedUpdatedAt":"2026-01-01T00:00:00.000Z"}),
+            )?;
             assert_eq!(paused["ok"], true, "{paused}");
-            assert_eq!(request(json!({"operation":"view","id":"schedule-owned"}))?["value"]["status"], "paused");
+            assert_eq!(
+                request(json!({"operation":"view","id":"schedule-owned"}))?["value"]["status"],
+                "paused"
+            );
             assert_eq!(tasks(channel, None)?["value"].as_array().unwrap().len(), 2);
             assert_eq!(
                 tasks(channel, Some(("own".into(), "schedule-foreign".into())))?["ok"],
@@ -379,17 +397,18 @@ mod tests {
         }}}});
         let file = storage.join("schedule.json");
         fs::write(&file, serde_json::to_vec(&table)?)?;
-        assert!(crate::stock_turn::eligible(root.path(), Some("standard")));
         if preset == "custom" {
             let profile = root.path().join("official-desktop/profiles/desktop");
             fs::create_dir_all(&profile)?;
-            fs::write(profile.join("cordis.patch.yml"), r#"
+            fs::write(
+                profile.join("cordis.patch.yml"),
+                r#"
 - insert:
     - id: preset-custom
       name: '@deepseek-ai/dsh-agent-preset'
       config: { id: custom, plugins: [] }
-"#)?;
-            assert!(!crate::stock_turn::eligible(root.path(), None));
+"#,
+            )?;
         }
         let (service, updates) = Scheduler::start(root.path())?;
         let start = std::time::Instant::now();

@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 use super::{
     Conversation, TurnScope,
     react_host::{
-        Event, Focus, FocusStyle, Key, Keyboard, Node, Presentation, Scroll, Surface, composing,
-        ReactClient,
+        Event, Focus, FocusStyle, Key, Keyboard, Node, Presentation, ReactClient, Scroll, Surface,
+        composing,
     },
 };
 
@@ -51,10 +51,20 @@ pub(super) struct ReactApproval {
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[allow(clippy::enum_variant_names)]
 enum Frame {
-    Frame { serial: u64, tree: Option<Node> },
-    Decision { serial: u64, decision: Decision },
-    Error { serial: Option<u64>, text: String },
+    Frame {
+        serial: u64,
+        tree: Option<Box<Node>>,
+    },
+    Decision {
+        serial: u64,
+        decision: Decision,
+    },
+    Error {
+        serial: Option<u64>,
+        text: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -199,6 +209,7 @@ impl Conversation {
         let client = &mut self.react_approval;
         match frame {
             Frame::Frame { serial, tree } if client.serial == serial => {
+                let tree = tree.map(|node| *node);
                 client.focus_order.clear();
                 if let Some(node) = &tree {
                     client.add_focus(node, cx);

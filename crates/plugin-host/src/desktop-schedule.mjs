@@ -33,7 +33,7 @@ function provideDeliveryServices(ctx, call, signal, resolve) {
 
 async function scheduleRequest(owner, args, signal) {
   const dispatch = owner.dispatch ??= createMcpDispatch(owner.ctx, undefined, {
-    registry: currentDesktop ? moduleUrl('dsh-tools') : undefined,
+    registry: moduleUrl('dsh-tools'),
     scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'), unscoped: true,
   });
   switch (args.operation) {

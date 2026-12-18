@@ -27,13 +27,11 @@ export function registerSubagentCatalog(host, locale, notify) {
     isTrigger: props => props['aria-haspopup'] === 'dialog' && props['aria-expanded'] !== undefined, useTriggerDisabled: () => !React.useContext(canOpen) });
 
   const packages = host.load({
-    subagent: 'c8632636f4ed3bcbd22360c7d61221a28088780991c6225f8614685f61da1cbe',
-    'agent-team': 'e66d9609b6dd3f98a8b0d7c06b379b5b69885e4d96c8ff4020d909e465af9edb',
+    subagent: 'da851bb2079f5a107c4c60f16d0c35e5fbde890cdef6290c8325f8e3b9c26417',
+    'agent-team': '39a42b1f7fe2b9174b66b1f53875001787ccfdb8f79e7a30cf05a976ceefeb3f',
   }, { services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: menu.render, jsxs: menu.render } },
     components: { MenuSurface: menu.MenuSurface } });
   for (const original of packages.values()) context.plugin(original);
-  const action = slots.get(actions, 'subagent-catalog');
-  const board = slots.get(footer, 'agent-team');
 
   function ActivityMenu({ session, data, status, open, prepareCatalog, team, enabled }) {
     const [visible, show] = React.useState(false);
@@ -161,16 +159,9 @@ export function registerSubagentCatalog(host, locale, notify) {
       if (root && previous.current !== revision) void prepareCatalog();
       previous.current = revision;
     }, [revision]);
-    const actionProps = { sessionId: session, useSessions, useProjection, useSessionStatus, useSession };
-    if (globalThis.dshrClients03) return jsx(canOpen.Provider, { value: enabled,
+    return jsx(canOpen.Provider, { value: enabled,
       children: jsx(ActivityMenu, { session, data: useSessions(value => value), status: useSessionStatus(value => value),
         open, prepareCatalog, enabled, team: useProjection('agentTeam') }) });
-    return jsx(canOpen.Provider, { value: enabled, children: jsx(action.component, {
-      ...actionProps, t: locale.bind(action.descriptor.locale), useFooterAvailable: select => select(Boolean(board)),
-      openChild: address => open(address, false), openChildAside: address => open(address, true),
-      prepareCatalog, refreshProjection: prepareCatalog,
-      renderSlot: name => name === footer && board ? jsx(board.component, { ...actionProps, t: locale.bind(board.descriptor.locale) }) : null,
-    }) });
   }
 
   return {

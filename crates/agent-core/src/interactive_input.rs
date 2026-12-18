@@ -144,6 +144,7 @@ struct Mailbox {
     closed: bool,
 }
 
+#[allow(clippy::enum_variant_names)]
 enum Command {
     Submit(Value, InputPlacement),
     Schedule(

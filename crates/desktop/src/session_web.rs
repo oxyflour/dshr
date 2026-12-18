@@ -1,9 +1,7 @@
-use gpui::{AnyElement, App, Div, IntoElement, div, prelude::*};
-use rok_ui::prelude::{ActiveTheme, Button, IconName};
 use serde_json::Value;
 use url::Url;
 
-use super::markdown_view::{Markdown, external_link};
+use super::markdown_view::external_link;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum WebTool {
@@ -17,20 +15,6 @@ impl WebTool {
             "web_fetch" => Some(Self::Fetch),
             "web_search" => Some(Self::Search),
             _ => None,
-        }
-    }
-
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Fetch => "读取网页",
-            Self::Search => "网页搜索",
-        }
-    }
-
-    pub(super) fn icon(self) -> IconName {
-        match self {
-            Self::Fetch => IconName::FileText,
-            Self::Search => IconName::Globe,
         }
     }
 
@@ -68,7 +52,6 @@ impl WebTool {
                     .map(WebSource::parse)
                     .collect::<Option<_>>()?,
                 answer: optional_string(meta.get("answer"))?.map(str::to_owned),
-                markdown: Markdown::default(),
                 truncated,
             }),
         }
@@ -86,47 +69,15 @@ fn optional_string(value: Option<&Value>) -> Option<Option<&str>> {
     }
 }
 
-pub(super) struct WebSource {
-    url: String,
-    title: Option<String>,
-    snippet: Option<String>,
-    published_at: Option<String>,
-}
+pub(super) struct WebSource;
 
 impl WebSource {
     fn parse(value: &Value) -> Option<Self> {
-        Some(Self {
-            url: value["url"].as_str()?.into(),
-            title: optional_string(value.get("title"))?.map(str::to_owned),
-            snippet: optional_string(value.get("snippet"))?.map(str::to_owned),
-            published_at: optional_string(value.get("publishedAt"))?.map(str::to_owned),
-        })
-    }
-
-    fn render(&self, index: usize, cx: &App) -> impl IntoElement {
-        let label = self
-            .title
-            .as_deref()
-            .filter(|title| !title.trim().is_empty())
-            .unwrap_or(&self.url)
-            .to_owned();
-        div()
-            .id(("web-source", index))
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .gap_1()
-            .p_2()
-            .border_1()
-            .border_color(cx.theme().colors.border)
-            .rounded_md()
-            .child(link(label, external_link(&self.url)))
-            .when_some(self.published_at.clone(), |item, date| {
-                item.child(div().text_xs().child(date))
-            })
-            .when_some(self.snippet.clone(), |item, snippet| {
-                item.child(div().child(snippet))
-            })
+        value["url"].as_str()?;
+        optional_string(value.get("title"))?;
+        optional_string(value.get("snippet"))?;
+        optional_string(value.get("publishedAt"))?;
+        Some(Self)
     }
 }
 
@@ -139,64 +90,8 @@ pub(super) enum WebResult {
     Search {
         sources: Vec<WebSource>,
         answer: Option<String>,
-        markdown: Markdown,
         truncated: bool,
     },
-}
-
-impl WebResult {
-    pub(super) fn render(&self, cx: &App) -> Div {
-        let card = div().flex().flex_col().gap_2().min_w_0().p_2();
-        match self {
-            Self::Fetch {
-                url,
-                status,
-                truncated,
-            } => card.child(link(url.clone(), external_link(url))).child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .text_xs()
-                    .child(format!("HTTP {status}"))
-                    .when(*truncated, |row| row.child("网页内容已截断")),
-            ),
-            Self::Search {
-                sources,
-                answer,
-                markdown,
-                truncated,
-            } => card
-                .when_some(
-                    answer.as_deref().filter(|text| !text.trim().is_empty()),
-                    |card, answer| card.child(markdown.render(answer, 0, 13., cx)),
-                )
-                .when(sources.is_empty(), |card| card.child("没有搜索结果"))
-                .children(
-                    sources
-                        .iter()
-                        .enumerate()
-                        .map(|(index, source)| source.render(index, cx)),
-                )
-                .when(*truncated, |card| {
-                    card.child(div().text_xs().child("部分来源未显示"))
-                }),
-        }
-    }
-}
-
-pub(super) fn link(label: String, url: Option<Url>) -> AnyElement {
-    let text = div().min_w_0().truncate().child(label);
-    match url {
-        Some(url) => Button::new("web-link")
-            .small()
-            .ghost()
-            .min_w_0()
-            .max_w_full()
-            .child(text.underline())
-            .on_click(move |_, _, cx| cx.open_url(url.as_str()))
-            .into_any_element(),
-        None => text.into_any_element(),
-    }
 }
 
 #[cfg(test)]

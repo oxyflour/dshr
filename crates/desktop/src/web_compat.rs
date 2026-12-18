@@ -3,17 +3,14 @@ use std::io::{self, BufRead, Read};
 
 #[cfg(test)]
 use gpui::{App, AppContext, Application, Bounds, WindowBounds, WindowOptions, px, size};
+#[cfg(test)]
 use url::Url;
 
 #[path = "sidebar_webview.rs"]
 pub(super) mod sidebar;
 pub(super) use sidebar::SidebarWebView;
 
-pub(super) fn external(url:&Url)->bool {
-    matches!(url.scheme(),"http"|"https") && url.host_str().is_some()
-        && url.username().is_empty() && url.password().is_none()
-}
-
+pub(super) use crate::sidebar_browser::external;
 
 #[cfg(test)]
 pub(super) fn host_url(raw: &str) -> Option<Url> {
@@ -81,8 +78,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn external_content_has_no_file_script_or_credential_navigation(){
-        for raw in ["file:///C:/workspace","javascript:alert(1)","data:text/html,test","https://a:b@example.org"]{
+    fn external_content_has_no_file_script_or_credential_navigation() {
+        for raw in [
+            "file:///C:/workspace",
+            "javascript:alert(1)",
+            "data:text/html,test",
+            "https://a:b@example.org",
+        ] {
             assert!(!external(&Url::parse(raw).unwrap()));
         }
         assert!(external(&Url::parse("https://example.org").unwrap()));

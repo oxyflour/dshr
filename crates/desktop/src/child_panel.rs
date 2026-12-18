@@ -38,7 +38,9 @@ impl Conversation {
     #[cfg(test)]
     pub(super) fn test_child_message(&mut self, message: &str, cx: &mut Context<Self>) {
         let panel = self.child_panel.as_ref().unwrap();
-        panel.input.update(cx, |input, cx| input.set_text(message.to_owned(), cx));
+        panel
+            .input
+            .update(cx, |input, cx| input.set_text(message.to_owned(), cx));
         self.submit_child(panel.ticket, InputPlacement::Queue, cx);
     }
 

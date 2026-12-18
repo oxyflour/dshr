@@ -11,12 +11,7 @@ async function fileSearch(operation, { id, directory, config, query }, signal) {
   signal.throwIfAborted();
   let search = searches.get(id);
   if (!search) {
-    search = currentDesktop ? referenceScope(files, directory, config) : new files.WorkspaceFileSearch(directory, {
-      maxResults: files.DEFAULT_FILE_SEARCH_MAX_RESULTS,
-      maxEntries: files.DEFAULT_FILE_SEARCH_MAX_ENTRIES,
-      excludedDirectories: files.DEFAULT_FILE_SEARCH_EXCLUDED_DIRECTORIES,
-      ...config,
-    });
+    search = referenceScope(files, directory, config);
     searches.set(id, search);
   }
   return search.list(query, signal);

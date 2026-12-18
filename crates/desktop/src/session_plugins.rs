@@ -1,10 +1,10 @@
 use gpui::{AnyWindowHandle, App, Context, Div, Entity, WeakEntity, div, prelude::*, px};
 use rok_ui::prelude::{ActiveTheme, Button};
 
+use super::{Conversation, TurnScope};
 use crate::compatibility_host::PluginsPage;
 use crate::file_preview::FilePreview;
 use crate::schedule_worker::ScheduleEvent;
-use super::{Conversation, TurnScope};
 
 #[derive(Clone)]
 pub(super) struct SessionResourceTarget {
@@ -26,7 +26,12 @@ impl SessionResourceTarget {
         });
     }
 
-    pub(super) fn file_menu(&self, file: FilePreview, position: gpui::Point<gpui::Pixels>, cx: &mut App) {
+    pub(super) fn file_menu(
+        &self,
+        file: FilePreview,
+        position: gpui::Point<gpui::Pixels>,
+        cx: &mut App,
+    ) {
         let _ = self.view.update(cx, |this, cx| {
             this.show_transcript_file_menu(&self.scope, file, Some(position), cx)
         });
@@ -49,7 +54,6 @@ impl SessionResourceTarget {
             }
         });
     }
-
 }
 
 impl Conversation {
@@ -73,7 +77,12 @@ impl Conversation {
         self.request_sidebar_settings_focus()
     }
 
-    pub(super) fn open_schedule_task(&mut self, scope: TurnScope, task: String, cx: &mut Context<Self>) {
+    pub(super) fn open_schedule_task(
+        &mut self,
+        scope: TurnScope,
+        task: String,
+        cx: &mut Context<Self>,
+    ) {
         if self.is_turn_scope(&scope) && self.can_open_session_plugins() {
             self.open_main_panel(PluginsPage::Schedules, Some((scope, task)), cx);
         }
@@ -116,18 +125,26 @@ impl Conversation {
         self.open_main_panel(page, None, cx);
     }
 
-    pub(super) fn open_main_panel(&mut self, page: PluginsPage, task: Option<(TurnScope, String)>, cx: &mut Context<Self>) {
+    pub(super) fn open_main_panel(
+        &mut self,
+        page: PluginsPage,
+        task: Option<(TurnScope, String)>,
+        cx: &mut Context<Self>,
+    ) {
         self.embedded_sidebar.update(cx, |view, _| view.hide(false));
         self.panel_generation += 1;
-        self.react_workspace.settings = (page == PluginsPage::Settings)
-            .then(|| (self.panel_generation, Default::default()));
+        self.react_workspace.settings =
+            (page == PluginsPage::Settings).then(|| (self.panel_generation, Default::default()));
         self.schedule_task = task;
         self.embedded_plugin_page = Some(page);
         cx.notify();
     }
 
     pub(super) fn settings_generation(&self) -> Option<u64> {
-        self.react_workspace.settings.as_ref().map(|(generation, _)| *generation)
+        self.react_workspace
+            .settings
+            .as_ref()
+            .map(|(generation, _)| *generation)
             .filter(|_| self.embedded_plugin_page == Some(PluginsPage::Settings))
     }
 
@@ -140,17 +157,31 @@ impl Conversation {
     }
 
     pub(super) fn current_schedule_task(&self) -> Option<&str> {
-        self.schedule_task.as_ref().filter(|(scope, _)| self.schedule_panel_open() && self.is_turn_scope(scope))
+        self.schedule_task
+            .as_ref()
+            .filter(|(scope, _)| self.schedule_panel_open() && self.is_turn_scope(scope))
             .map(|(_, id)| id.as_str())
     }
 
     pub(super) fn open_embedded_sidebar(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(scope) = self.selected_scope() else { return false };
-        if !self.can_open_session_plugins() || self.workspace_state.flags(&scope.1).archived ||
-            (!self.turn_started && !self.sessions.iter().any(|s|s.id==scope.1 && s.workspace==scope.0)) {
+        let Some(scope) = self.selected_scope() else {
+            return false;
+        };
+        if !self.can_open_session_plugins()
+            || self.workspace_state.flags(&scope.1).archived
+            || (!self.turn_started
+                && !self
+                    .sessions
+                    .iter()
+                    .any(|s| s.id == scope.1 && s.workspace == scope.0))
+        {
             return false;
         }
-        if !self.workspace_panel.as_ref().is_some_and(|p|p.scope==scope) {
+        if !self
+            .workspace_panel
+            .as_ref()
+            .is_some_and(|p| p.scope == scope)
+        {
             self.show_folder(scope, Default::default(), cx);
         }
         cx.notify();
@@ -179,10 +210,14 @@ impl Conversation {
     }
 
     pub(super) fn render_embedded_sidebar(&self, cx: &Context<Self>) -> Option<Div> {
-        if self.embedded_plugin_page.is_none() && let Some(panel) = self.child_sidebar(cx) {
+        if self.embedded_plugin_page.is_none()
+            && let Some(panel) = self.child_sidebar(cx)
+        {
             return Some(panel);
         }
-        if self.embedded_plugin_page.is_none() && let Some(review) = self.document_panel(cx) {
+        if self.embedded_plugin_page.is_none()
+            && let Some(review) = self.document_panel(cx)
+        {
             return Some(review);
         }
         if self.embedded_plugin_page.is_none() {
@@ -192,8 +227,8 @@ impl Conversation {
             return None;
         }
 
-        let full_width = self.current_schedule_task().is_none() &&
-            (self.embedded_plugin_page.is_some() || self.embedded_sidebar_fullscreen);
+        let full_width = self.current_schedule_task().is_none()
+            && (self.embedded_plugin_page.is_some() || self.embedded_sidebar_fullscreen);
         let colors = &cx.theme().colors;
         Some(
             div()
@@ -232,7 +267,8 @@ impl Conversation {
                         .min_w_0()
                         .min_h_0()
                         .overflow_hidden()
-                        .flex().flex_col()
+                        .flex()
+                        .flex_col()
                         .children(self.react_main_panel(cx)),
                 ),
         )
@@ -243,13 +279,26 @@ impl Conversation {
             return None;
         }
         let overlay = div().id("desktop-settings-overlay");
-        let content = div().size_full().flex().items_center().justify_center()
-                .bg(gpui::rgba(0x00000055)).p_4()
-                .child(div().id("core-settings-panel").occlude().size_full()
-                    .max_w(px(880.)).max_h(px(640.)).rounded_xl().overflow_hidden()
+        let content = div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::rgba(0x00000055))
+            .p_4()
+            .child(
+                div()
+                    .id("core-settings-panel")
+                    .occlude()
+                    .size_full()
+                    .max_w(px(880.))
+                    .max_h(px(640.))
+                    .rounded_xl()
+                    .overflow_hidden()
                     .bg(cx.theme().colors.background)
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .children(self.react_settings_panel(cx)));
+                    .children(self.react_settings_panel(cx)),
+            );
         Some(
             rok_ui::components::interaction::trap_focus(overlay, &self.settings_focus)
                 .track_focus(&self.settings_focus)
@@ -281,9 +330,14 @@ impl Conversation {
         let source = crate::stock_turn::ToolSource(send);
         cx.spawn(async move |view, cx| {
             while let Ok(request) = requests.recv().await {
-                request.resolve(|| view.update(cx, |this, cx| this.schedule_service(cx)).ok().flatten());
+                request.resolve(|| {
+                    view.update(cx, |this, cx| this.schedule_service(cx))
+                        .ok()
+                        .flatten()
+                });
             }
-        }).detach();
+        })
+        .detach();
         source
     }
 
@@ -302,15 +356,18 @@ impl Conversation {
         None
     }
 
-    pub(super) fn schedule_service(&mut self, cx: &mut Context<Self>) -> Option<crate::compatibility_host::McpChannel> {
+    pub(super) fn schedule_service(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<crate::compatibility_host::McpChannel> {
         if self.closing {
             return None;
         }
         let home = self.data_home.as_ref().ok()?;
-        if let Some(service) = &self.scheduler {
-            if !service.finished.is_closed() {
-                return Some(service.channel.clone());
-            }
+        if let Some(service) = &self.scheduler
+            && !service.finished.is_closed()
+        {
+            return Some(service.channel.clone());
         }
         let (service, updates) = match crate::schedule_worker::Scheduler::start(home) {
             Ok(value) => value,
@@ -325,34 +382,48 @@ impl Conversation {
         self.scheduler = Some(service);
         cx.spawn(async move |view, cx| {
             while let Ok(event) = updates.recv().await {
-                if view.update(cx, |this, cx| {
-                    let Some(current) = this.scheduler.as_mut().filter(|s| owner.same_channel(&s.finished)) else {
-                        return;
-                    };
-                    match event {
-                        ScheduleEvent::Reconnected(commands) => {
-                            current.channel.commands = commands;
-                            this.schedule_revision += 1;
-                            cx.notify();
+                if view
+                    .update(cx, |this, cx| {
+                        let Some(current) = this
+                            .scheduler
+                            .as_mut()
+                            .filter(|s| owner.same_channel(&s.finished))
+                        else {
+                            return;
+                        };
+                        match event {
+                            ScheduleEvent::Reconnected(commands) => {
+                                current.channel.commands = commands;
+                                this.schedule_revision += 1;
+                                cx.notify();
+                            }
+                            ScheduleEvent::Request {
+                                session_id,
+                                request,
+                                reply,
+                            } => {
+                                this.accept_schedule_request(session_id, request, reply, cx);
+                            }
+                            ScheduleEvent::Changed => {
+                                this.schedule_revision += 1;
+                                cx.notify();
+                            }
+                            ScheduleEvent::Closed(Err(error)) => {
+                                this.status = Some(format!(
+                                    "自动化任务服务已停止，请重新打开任务列表。错误详情为 {error}"
+                                ));
+                                cx.notify();
+                            }
+                            _ => {}
                         }
-                        ScheduleEvent::Request { session_id, request, reply } => {
-                            this.accept_schedule_request(session_id, request, reply, cx);
-                        }
-                        ScheduleEvent::Changed => {
-                            this.schedule_revision += 1;
-                            cx.notify();
-                        }
-                        ScheduleEvent::Closed(Err(error)) => {
-                            this.status = Some(format!("自动化任务服务已停止，请重新打开任务列表。错误详情为 {error}"));
-                            cx.notify();
-                        }
-                        _ => {}
-                    }
-                }).is_err() {
+                    })
+                    .is_err()
+                {
                     break;
                 }
             }
-        }).detach();
+        })
+        .detach();
         Some(channel)
     }
 
@@ -361,7 +432,7 @@ impl Conversation {
     }
 
     pub(super) fn close_session_plugins(&mut self, cx: &mut Context<Self>) {
-        self.embedded_sidebar.update(cx,|v,_|v.hide(false));
+        self.embedded_sidebar.update(cx, |v, _| v.hide(false));
         self.hide_workspace_panel();
         self.child_panel = None;
         self.close_documents(cx);
@@ -380,7 +451,7 @@ impl Conversation {
             return false;
         }
         self.save_pending_question_drafts(cx);
-        self.embedded_sidebar.update(cx,|v,_|v.hide(false));
+        self.embedded_sidebar.update(cx, |v, _| v.hide(false));
         self.hide_workspace_panel();
         if let Some(service) = self.terminal_service.take() {
             self.closing_hosts.push(service.finished);
@@ -407,10 +478,7 @@ impl Conversation {
             }
             signal.cancel();
         }
-        if self.closing_hosts.is_empty()
-            && turn.is_none()
-            && background.is_empty()
-        {
+        if self.closing_hosts.is_empty() && turn.is_none() && background.is_empty() {
             return true;
         }
         self.closing = true;

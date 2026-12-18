@@ -19,7 +19,7 @@ export function registerJobList(host, locale) {
   const { jsx } = host;
   const { render, MenuSurface, mount } = jobMenu(host);
   const libraries = host.load({
-    jobs: '7aaa256aa34ce182db29ea4966478cc16f1dba98aa21fe322cc448987a9a7bfb',
+    jobs: 'f2b6b1af957b757fd1ff61b0f50dddf5202322d42ae5f865c5eab1aec2dc5a30',
     controller: { name: '@deepseek-ai/dsh-api-job-controller', digest: '56512b1b735c845ac39273d3dc4f8109548d06ae6b4c02ada013b9820426f981' },
   }, { services: {
     'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },

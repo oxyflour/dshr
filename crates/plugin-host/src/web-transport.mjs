@@ -5,28 +5,11 @@ async function mountWebAuth(context, load, { environment, officialRoute }) {
     const { createLaunchEnvironmentSnapshot } = await load('dsh-launch-environment');
     context.provide('launchEnvironment', createLaunchEnvironmentSnapshot([{ source: 'process', values: environment }]));
   }
-  if (load.registryRelease) {
-    await context.plugin((await load('dsh-deepseek-auth')).default);
-    if (officialRoute != null) {
-      await context.plugin((await load('dsh-llm')).default);
-      await context.plugin(await load('dsh-llm-deepseek-api-key'), officialRoute.config ?? {});
-    }
-    return;
+  await context.plugin((await load('dsh-deepseek-auth')).default);
+  if (officialRoute != null) {
+    await context.plugin((await load('dsh-llm')).default);
+    await context.plugin(await load('dsh-llm-deepseek-api-key'), officialRoute.config ?? {});
   }
-  if (officialRoute == null) return;
-  const { Config } = await load('dsh-llm-deepseek-api-key');
-  const provider = 'deepseek-official';
-  // The Web provider resolves the active model route's endpoint and reference through its original registry lookup.
-  await context.plugin({ Config, apply(ctx) {
-    const fiber = ctx.fiber;
-    ctx.provide('llm', {
-      listProviders: () => [{ id: provider }],
-      listConfigurableProviders: () => [{ provider, settingsPath: [], settingsNs: 'llm-deepseek' }],
-    });
-    ctx.provide('loader', { entries: () => [{
-      fiber, options: { id: 'llm-deepseek', name: '@deepseek-ai/dsh-llm-deepseek-api-key' },
-    }] });
-  } }, officialRoute.config ?? undefined);
 }
 
 function needsWebAudit(call, init, policy) {

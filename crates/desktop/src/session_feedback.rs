@@ -106,7 +106,9 @@ impl Conversation {
         attachments: bool,
         cx: &mut Context<Self>,
     ) -> Option<gpui::Task<std::io::Result<Value>>> {
-        let (workspace, id) = self.feedback_scope().filter(|_| self.can_run_feedback_command())?;
+        let (workspace, id) = self
+            .feedback_scope()
+            .filter(|_| self.can_run_feedback_command())?;
         let home = self.data_home.as_ref().ok()?.clone();
         let active = self.active_input.clone();
         Some(cx.background_executor().spawn(async move {
@@ -143,7 +145,8 @@ impl Conversation {
         let draft = self.take_native_draft(line.into(), cx);
         self.composer.update(cx, |input, cx| input.set_text("", cx));
         let worker = cx.background_executor().spawn(async move {
-            feedback_core::command(&home, &workspace, &id, active, input, attachments).await
+            feedback_core::command(&home, &workspace, &id, active, input, attachments)
+                .await
                 .map(|mut execution| execution["result"].take())
         });
         cx.spawn(async move |view, cx| {

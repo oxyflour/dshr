@@ -19,9 +19,9 @@ export function registerSessionHeaderMenu(host, locale, triggerLabel, workspaceI
     children: icon,
   }, { iconOnly: true });
   const libraries = host.load({
-    'context-menu': 'b8219e60e9408982e8dcba2fd4739953fe182bc729c0f3515242baff97940f60',
+    'context-menu': '0e2fbd7c43cd78f0af520c5f06f576b57ee1b2a8f9fd2f082035f38ee6ebbd1b',
     export: { name: '@deepseek-ai/dsh-session-log-export',
-      digest: '90b490779c382d93b085ec7633963afbd3665dd9836b007860fd5d726940234c' },
+      digest: 'ad038923eaf42394344c4db02c24c63a9fd51ef22bdfd1c248993449d11a2698' },
   }, {
     services: { '@deepseek-ai/dsh-client-store': {
       createSnapshotStore,

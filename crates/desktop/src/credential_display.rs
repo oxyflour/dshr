@@ -148,6 +148,7 @@ impl CredentialDisplay {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_user_text(
     message: &Message,
     row: usize,
@@ -580,7 +581,7 @@ fn token_end(text: &[u8], prefix: &str, start: usize) -> Option<usize> {
                 return None;
             }
             let end = run_end(text, signature + 1, key_char);
-            (end - signature - 1 >= min).then_some(end)
+            (end - signature > min).then_some(end)
         }
         _ if max.is_some() && text.get(end).is_some_and(|&byte| word(byte)) => None,
         _ => Some(end),

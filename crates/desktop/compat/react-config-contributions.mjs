@@ -104,8 +104,7 @@ function formContribution(host, client, page) {
   } };
 }
 
-export function surfaceGroup(host, owner, page, legacy, load) {
-  if (!globalThis.dshrClients03) return createClientGroup(owner, legacy, load);
+export function surfaceGroup(host, owner, page, load) {
   const pins = contributors(slot => page ? slot === 'plugins.item' : slot.startsWith('settings.'));
   return createClientGroup(owner, pins, (packages, ctx) => {
     const [key, client] = Object.entries(packages)[0];

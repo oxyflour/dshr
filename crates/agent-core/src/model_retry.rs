@@ -413,22 +413,33 @@ fn context_overflow(detail: &str) -> bool {
             return false;
         };
         qualifier.len() <= 40
-            && ["request", "input", "prompt", "message"].iter().any(|word| {
-                subject.rsplit_once(word).is_some_and(|(_, gap)| gap.len() <= 40)
-            })
+            && ["request", "input", "prompt", "message"]
+                .iter()
+                .any(|word| {
+                    subject
+                        .rsplit_once(word)
+                        .is_some_and(|(_, gap)| gap.len() <= 40)
+                })
     })
 }
 
 #[test]
 fn provider_context_size_overflow_is_distinct_from_invalid_arguments() {
     let classify = |status, message: &str| {
-        let body = serde_json::json!({"error": {"type": "invalid_request_error", "message": message}});
+        let body =
+            serde_json::json!({"error": {"type": "invalid_request_error", "message": message}});
         let failure = RequestFailure::provider(Some(status), &body, None);
         RequestFailure::get(&failure).unwrap().code.clone()
     };
     let overflow = "request (127113 tokens) exceeds the available context size (32768 tokens)";
     assert_eq!(classify(400, overflow), "CONTEXT_WINDOW_EXCEEDED");
     assert_eq!(classify(401, overflow), "AUTH");
-    assert_eq!(classify(400, "request requires context size"), "INVALID_REQUEST");
-    assert_eq!(classify(400, "upload size exceeds limit"), "INVALID_REQUEST");
+    assert_eq!(
+        classify(400, "request requires context size"),
+        "INVALID_REQUEST"
+    );
+    assert_eq!(
+        classify(400, "upload size exceeds limit"),
+        "INVALID_REQUEST"
+    );
 }

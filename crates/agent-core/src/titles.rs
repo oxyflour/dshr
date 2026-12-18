@@ -317,6 +317,7 @@ impl SessionTitles {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn concurrent_desktop<T>(
         &self,
         session: &mut Session,
@@ -363,7 +364,12 @@ impl SessionTitles {
             .spawn(move || {
                 let _task = task;
                 let work = || -> io::Result<()> {
-                    let host = PluginHost::for_desktop_title_provider(crate::runtime::root(), &executable, &provider, key)?;
+                    let host = PluginHost::for_desktop_title_provider(
+                        crate::runtime::root(),
+                        &executable,
+                        &provider,
+                        key,
+                    )?;
                     let mut written = Vec::new();
                     drive_title(
                         host,

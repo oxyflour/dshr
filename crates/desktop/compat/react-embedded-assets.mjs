@@ -27,8 +27,8 @@ export function runInNewContext(source, bindings = {}) {
   const names = Object.keys(bindings);
   // Stock modules use both lexical imports and globalThis.dshDesktop.
   const globals = Object.create(globalThis, Object.getOwnPropertyDescriptors(bindings));
-  return Function(...names, 'globalThis', 'return eval(' + JSON.stringify(source) + ')')
-    .call(globals, ...Object.values(bindings), globals);
+  return Function(...names, 'globalThis', '__dshrSource', 'return eval(__dshrSource)')
+    .call(globals, ...Object.values(bindings), globals, source);
 }
 
 const dependencies = new Map();

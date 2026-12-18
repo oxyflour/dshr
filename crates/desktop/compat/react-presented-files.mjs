@@ -60,7 +60,7 @@ export function createPresentedFiles(host, ctx, globals) {
         signal?.removeEventListener('abort', abort);
         resolve({ ok: result.status >= 200 && result.status < 300,
           status: result.status, json: async () => fields.operation === 'changesSummary'
-            && globalThis.dshrClients03 && result.body && result.body.cwd === undefined
+            && result.body && result.body.cwd === undefined
             ? { ...result.body, cwd: view.workspace } : result.body });
       });
       host.emit(view, 'presentedFile', { request: id, ...fields });

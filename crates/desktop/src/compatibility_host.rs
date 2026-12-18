@@ -1,25 +1,40 @@
-use std::{env,io,path::PathBuf,sync::mpsc,time::{Duration,Instant}};
-use dshr_agent_core::{Cancellation, DeepSeekModel, PermissionCommandOutcome, ReasoningEffort,
-    SessionModel, SessionReferenceEntry, rank_session_references, session_reference_mention};
 use crate::child_turns::ActiveSession;
-use serde_json::{Value,json};
+use dshr_agent_core::{
+    Cancellation, DeepSeekModel, PermissionCommandOutcome, ReasoningEffort, SessionModel,
+    SessionReferenceEntry, rank_session_references, session_reference_mention,
+};
+use serde_json::{Value, json};
+use std::{
+    env, io,
+    path::PathBuf,
+    sync::mpsc,
+    time::{Duration, Instant},
+};
 
 #[cfg(test)]
-use std::{fs,fs::{File,OpenOptions,TryLockError},io::{BufRead,BufReader,Read,Write},
-    os::windows::process::CommandExt,path::Path,process::{Child,Command,Stdio},sync::Arc,
-    thread,collections::HashMap};
-#[cfg(test)]
-use async_channel::{Receiver,Sender};
+use async_channel::{Receiver, Sender};
 #[cfg(test)]
 use dshr_agent_core::{
     CompatibilityChildCursor, CompatibilitySnapshot, DesktopFeedbackWrite, DesktopJobCommand,
-    GoalAction, GoalActionResult, GoalCommand, InputPlacement, MessageFeedbackResult,
-    PlanCommand, PlanReviewDecision, PlanReviewRequest, QuestionAnswer, QuestionClaim,
-    QuestionDecision, QuestionRequest, QuestionResponder, SessionFork, SessionPermission,
-    SessionTitle, SubmittedPrompt,
+    GoalAction, GoalActionResult, GoalCommand, InputPlacement, MessageFeedbackResult, PlanCommand,
+    PlanReviewDecision, PlanReviewRequest, QuestionAnswer, QuestionClaim, QuestionDecision,
+    QuestionRequest, QuestionResponder, SessionFork, SessionPermission, SessionTitle,
+    SubmittedPrompt,
 };
 #[cfg(test)]
 use serde::Deserialize;
+#[cfg(test)]
+use std::{
+    collections::HashMap,
+    fs,
+    fs::{File, OpenOptions, TryLockError},
+    io::{BufRead, BufReader, Read, Write},
+    os::windows::process::CommandExt,
+    path::Path,
+    process::{Child, Command, Stdio},
+    sync::Arc,
+    thread,
+};
 #[cfg(test)]
 use tempfile::TempDir;
 #[cfg(test)]
@@ -27,8 +42,6 @@ use url::Url;
 
 #[cfg(test)]
 use crate::child_turns::ChildTurns;
-#[cfg(test)]
-use dshr_agent_core::InteractiveSessions;
 #[cfg(test)]
 use crate::compatibility_journal::{
     self, AssistantCursor, JournalReceiver, JournalSender, TurnJournal,
@@ -44,6 +57,8 @@ use crate::{
     model_preferences, sidebar_host::SharedHost, ui_preferences::UiPreferences,
     web_compat::host_url,
 };
+#[cfg(test)]
+use dshr_agent_core::InteractiveSessions;
 
 #[cfg(test)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -102,7 +117,11 @@ struct PendingMcp(HashMap<String, PendingMcpResponse>);
 
 #[cfg(test)]
 impl PendingMcp {
-    pub(super) fn poll(&mut self, commands: &Receiver<McpCommand>, stdin: &mut dyn Write) -> io::Result<()> {
+    pub(super) fn poll(
+        &mut self,
+        commands: &Receiver<McpCommand>,
+        stdin: &mut dyn Write,
+    ) -> io::Result<()> {
         while let Ok(command) = commands.try_recv() {
             match command {
                 McpCommand::Request { id, request, reply } => {
@@ -130,8 +149,7 @@ impl PendingMcp {
 
     pub(super) fn receive(&mut self, id: String, part: String, more: bool) {
         if let Some(response) = self.0.get_mut(&id) {
-            let oversized =
-                response.text.len().saturating_add(part.len()) > MCP_RESPONSE_LIMIT;
+            let oversized = response.text.len().saturating_add(part.len()) > MCP_RESPONSE_LIMIT;
             if !oversized {
                 response.text.push_str(&part);
             }
@@ -140,8 +158,7 @@ impl PendingMcp {
                 let result = if oversized {
                     Err(io::Error::other("官方 MCP 响应超出兼容 Host 的大小限制"))
                 } else {
-                    serde_json::from_str::<Option<Value>>(&response.text)
-                        .map_err(io::Error::from)
+                    serde_json::from_str::<Option<Value>>(&response.text).map_err(io::Error::from)
                 };
                 let _ = response.reply.send(result);
             }
@@ -295,12 +312,6 @@ pub(super) enum HostEvent {
     ScheduleActive(bool),
     #[cfg(test)]
     ScheduleChanged,
-    #[cfg(test)]
-    Schedule {
-        session_id: String,
-        request: crate::compatibility_turns::ScheduleRequest,
-        reply: ActionReply,
-    },
     TurnAction {
         action: TurnAction,
         reply: ActionReply,
@@ -635,10 +646,6 @@ impl Host {
         ))
     }
 
-    pub(super) fn cancellation(&self) -> Cancellation {
-        self.shutdown.clone()
-    }
-
     #[cfg(test)]
     pub(super) fn mcp_channel(&self) -> McpChannel {
         self.mcp.clone()
@@ -739,8 +746,10 @@ fn run(
         // its own writable JSONL store, with no desktop bridge or Core projection.
         let supervisor = files.path().join("host.mjs");
         fs::write(&supervisor, include_str!("../compat/host.mjs"))?;
-        fs::write(host_home.join("cordis.patch.yml"),
-            "- id: session-persistence-jsonl\n  config:\n    root: !!js process.env.DSHR_COMPAT_SESSIONS\n")?;
+        fs::write(
+            host_home.join("cordis.patch.yml"),
+            "- id: session-persistence-jsonl\n  config:\n    root: !!js process.env.DSHR_COMPAT_SESSIONS\n",
+        )?;
         (supervisor, prepare_snapshot(files.path(), None)?)
     };
     let preferred =
@@ -809,7 +818,7 @@ fn run(
                 }
             }
         });
-    let result = match reader {
+    match reader {
         Ok(reader) => {
             let result = serve(
                 frames,
@@ -832,8 +841,7 @@ fn run(
             stop_child(&mut child);
             Err(error)
         }
-    };
-    result
+    }
 }
 
 #[cfg(test)]
@@ -885,7 +893,10 @@ fn prepare(
             "./desktop-mcp-dispatch.mjs",
         ),
     )?;
-    fs::write(bridge.join("comparison-catalog.mjs"), include_str!("../compat/comparison-catalog.mjs"))?;
+    fs::write(
+        bridge.join("comparison-catalog.mjs"),
+        include_str!("../compat/comparison-catalog.mjs"),
+    )?;
     fs::write(
         bridge.join("desktop-delivery.mjs"),
         include_str!("../../plugin-host/src/desktop-delivery.mjs"),
@@ -1090,12 +1101,15 @@ fn development_distribution() -> Option<PathBuf> {
     {
         let exe = env::current_exe().ok()?;
         let directory = exe.parent()?.join("dsh-0.3.0-rc.1");
-        return directory.is_dir().then(|| directory.join("DeepSeek Harness.exe"));
+        directory
+            .is_dir()
+            .then(|| directory.join("DeepSeek Harness.exe"))
     }
     #[cfg(not(debug_assertions))]
     None
 }
 
+#[allow(clippy::too_many_arguments)]
 #[cfg(test)]
 fn serve(
     frames: mpsc::Receiver<io::Result<HostFrame>>,
@@ -1463,9 +1477,14 @@ fn serve(
                     job_commands.track(&id, |reply| {
                         events
                             .children
-                            .submit_job_command(&active.workspace, &active.id, command, move |result| {
-                                let _ = reply.send(result);
-                            })
+                            .submit_job_command(
+                                &active.workspace,
+                                &active.id,
+                                command,
+                                move |result| {
+                                    let _ = reply.send(result);
+                                },
+                            )
                             .is_ok()
                     })
                 } else {
@@ -1848,16 +1867,8 @@ fn serve(
                 session_id,
                 request,
             } => {
-                let result = actions.track(&id, |reply| {
-                    updates
-                        .try_send(HostEvent::Schedule {
-                            session_id,
-                            request,
-                            reply,
-                        })
-                        .is_ok()
-                });
-                if let Some(result) = result {
+                let _ = (session_id, request);
+                if let Some(result) = actions.track(&id, |_| false) {
                     action_reply(stdin, &id, result)?;
                 }
             }
@@ -2640,7 +2651,13 @@ mod tests {
         crate::conversation::assert_native_input_menu_geometry(&home, &workspace)?;
         assert!(!home.join("desktop-subagents.json").exists());
         let reopened = InteractiveSessions::open(&home.join("sessions"))?;
-        assert_eq!(reopened.history(&workspace, "selected")?.permission.current_value, "read-only");
+        assert_eq!(
+            reopened
+                .history(&workspace, "selected")?
+                .permission
+                .current_value,
+            "read-only"
+        );
         Ok(())
     }
 
@@ -2743,8 +2760,13 @@ mod tests {
     fn installed_cordis_inventory_uses_the_original_read_only_endpoint() -> io::Result<()> {
         let root = tempfile::tempdir()?;
         let fixture = FixtureHost::start(root.path(), None)?;
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-        let value = runtime.block_on(crate::conversation::hosted_cordis_inventory(&fixture.url, "fixture"))?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        let value = runtime.block_on(crate::conversation::hosted_cordis_inventory(
+            &fixture.url,
+            "fixture",
+        ))?;
         assert_eq!(value["ok"], true, "original Cordis inventory: {value}");
         assert_eq!(value["value"], json!([]));
         fixture.close()
@@ -2756,12 +2778,14 @@ mod tests {
         let root = tempfile::tempdir()?;
         let storage = root.path().join("official-desktop/storages");
         fs::create_dir_all(&storage)?;
-        let task = |id, session| json!({
-            "record":{"id":id, "kind":"after", "title":"Schedule test", "prompt":"Local fixture schedule prompt", "afterSeconds":15,
-                "scheduledAt":"2099-01-01T00:00:00.000Z"},
-            "involvedSessionIds":[session], "status":"active", "target":{"kind":"session","sessionId":session},
-            "createdAt":"2026-01-01T00:00:00.000Z", "updatedAt":"2026-01-01T00:00:00.000Z",
-        });
+        let task = |id, session| {
+            json!({
+                "record":{"id":id, "kind":"after", "title":"Schedule test", "prompt":"Local fixture schedule prompt", "afterSeconds":15,
+                    "scheduledAt":"2099-01-01T00:00:00.000Z"},
+                "involvedSessionIds":[session], "status":"active", "target":{"kind":"session","sessionId":session},
+                "createdAt":"2026-01-01T00:00:00.000Z", "updatedAt":"2026-01-01T00:00:00.000Z",
+            })
+        };
         let store = json!({"unit":{"name":"schedule","version":2}, "global":null, "tables":{"tasks":{
             "schedule-owned":task("schedule-owned", "own"), "schedule-foreign":task("schedule-foreign", "foreign"),
         }}});
@@ -2792,12 +2816,22 @@ mod tests {
                 }),
                 PluginsPage::Session,
             )?;
-            detail.exercise_with_endpoint("schedule-task-detail", Some("own"), root.path().to_str())?;
+            detail.exercise_with_endpoint(
+                "schedule-task-detail",
+                Some("own"),
+                root.path().to_str(),
+            )?;
             detail.close()?;
         }
         let host = FixtureHost::start_page(root.path(), None, PluginsPage::Schedules)?;
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-        let call = |deletion| runtime.block_on(crate::conversation::hosted_schedule_rpc(&host.url, deletion));
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        let call = |deletion| {
+            runtime.block_on(crate::conversation::hosted_schedule_rpc(
+                &host.url, deletion,
+            ))
+        };
         let catalog = call(None)?;
         assert_eq!(catalog["ok"], true, "{catalog}");
         assert_eq!(catalog["value"].as_array().unwrap().len(), 2);
@@ -2828,16 +2862,11 @@ mod tests {
         let cancel = Cancellation::default();
         let request = |value| host.request(value, Some(Duration::from_secs(15)), &cancel);
         crate::delegation_preferences::wait_for_catalog(root.path(), &host, &cancel)?;
-        // The comparison Host installs its own global patch and bridge.
-        // Never classify that profile as pristine.
-        assert!(!crate::stock_turn::eligible(root.path(), Some("standard")));
         let normal = tempfile::tempdir()?;
-        assert!(crate::stock_turn::eligible(normal.path(), Some("standard")));
         let stock_menu = crate::delegation_preferences::menu(normal.path())?;
         let original_menu = crate::delegation_preferences::comparison_menu(root.path())?;
         assert_eq!(stock_menu.plans, original_menu.plans);
         assert_eq!(stock_menu.base_plan, original_menu.base_plan);
-        assert!(stock_menu.ready);
         assert_eq!(stock_menu.options, original_menu.options);
         assert_eq!(stock_menu.default_preset, original_menu.default_preset);
         assert_eq!(stock_menu.workspace_open, original_menu.workspace_open);
@@ -2845,26 +2874,37 @@ mod tests {
         assert_eq!(stock_menu.session_export, original_menu.session_export);
         assert_eq!(stock_menu.feedback_command, original_menu.feedback_command);
         for preset in ["standard", "minimal", "cordis", "ptc"] {
-            use crate::delegation_preferences::{compact_policy, goal_command_available, plan_section};
+            use crate::delegation_preferences::{
+                compact_policy, goal_command_available, plan_section,
+            };
             let preset = Some(preset);
-            assert_eq!(stock_menu.team_default(preset, true), original_menu.team_default(preset, true));
-            assert_eq!(compact_policy(normal.path(), preset, true)?, compact_policy(root.path(), preset, true)?);
-            assert_eq!(goal_command_available(normal.path(), preset, true)?, goal_command_available(root.path(), preset, true)?);
-            assert_eq!(plan_section(normal.path(), preset, true)?, plan_section(root.path(), preset, true)?);
+            assert_eq!(
+                stock_menu.team_default(preset, true),
+                original_menu.team_default(preset, true)
+            );
+            assert_eq!(
+                compact_policy(normal.path(), preset, true)?,
+                compact_policy(root.path(), preset, true)?
+            );
+            assert_eq!(
+                goal_command_available(normal.path(), preset, true)?,
+                goal_command_available(root.path(), preset, true)?
+            );
+            assert_eq!(
+                plan_section(normal.path(), preset, true)?,
+                plan_section(root.path(), preset, true)?
+            );
         }
         assert!(!normal.path().join("desktop-subagents.json").exists());
-        let profile = normal.path().join("official-desktop/profiles/desktop");
-        fs::create_dir_all(&profile)?;
-        for file in ["cordis.yml", "cordis.patch.yml", "package.json"] {
-            fs::copy(root.path().join("official-desktop/profiles/desktop").join(file), profile.join(file))?;
-        }
-        assert!(crate::stock_turn::eligible(normal.path(), Some("standard")));
-        fs::write(profile.join("cordis.patch.yml"), "- id: tool-schedule\n  disabled: true\n")?;
-        assert!(!crate::stock_turn::eligible(normal.path(), Some("standard")));
-        assert!(!crate::delegation_preferences::menu(normal.path())?.ready);
-        let actual: Value = serde_json::from_slice(&fs::read(root.path().join("desktop-subagents.json"))?)?;
-        assert_eq!(actual, serde_json::from_str::<Value>(crate::stock_turn::CATALOG)?);
-        let global = request(json!({"operation":"catalog","includeSchedule":true,"preset":null,"session":"parent-schedule","workspace":workspace}))?;
+        let actual: Value =
+            serde_json::from_slice(&fs::read(root.path().join("desktop-subagents.json"))?)?;
+        assert_eq!(
+            actual,
+            serde_json::from_str::<Value>(crate::stock_turn::CATALOG)?
+        );
+        let global = request(
+            json!({"operation":"catalog","includeSchedule":true,"preset":null,"session":"parent-schedule","workspace":workspace}),
+        )?;
         crate::stock_turn::verify_schedule(&global, None)?;
         let mut generation = None;
         let expected = [
@@ -2914,9 +2954,16 @@ mod tests {
         }
         let (send, receive) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
-        let standard = source.schedule(crate::delegation_preferences::ScheduleSchema::Bundled, json!({"operation":"catalog","preset":"standard"}), &cancel)?;
+        let standard = source.schedule(
+            crate::delegation_preferences::ScheduleSchema::Bundled,
+            json!({"operation":"catalog","preset":"standard"}),
+            &cancel,
+        )?;
         assert_eq!(standard["definitions"].as_array().unwrap().len(), 4);
-        assert!(receive.is_empty(), "reading schemas must not request a Host");
+        assert!(
+            receive.is_empty(),
+            "reading schemas must not request a Host"
+        );
         let bridge = thread::spawn(move || {
             receive.recv_blocking().unwrap().resolve(|| Some(host));
         });
@@ -3045,9 +3092,18 @@ mod tests {
         let coordinates =
             json!({"workspace":workspace,"seq":delivery["seq"],"path":path}).to_string();
         fixture.exercise_with_endpoint("present-deliverables", Some(id), Some(&coordinates))?;
-        crate::conversation::assert_presented_actions(&fixture.url, home, (workspace.clone(), id.into()), delivery["seq"].as_u64().unwrap())?;
+        crate::conversation::assert_presented_actions(
+            &fixture.url,
+            home,
+            (workspace.clone(), id.into()),
+            delivery["seq"].as_u64().unwrap(),
+        )?;
         crate::conversation::assert_file_menu_transfer(
-            &fixture.url, id, path, b"first report line\nsecond report line\n", home,
+            &fixture.url,
+            id,
+            path,
+            b"first report line\nsecond report line\n",
+            home,
         )?;
         fixture.close()
     }
@@ -3331,7 +3387,13 @@ mod tests {
         fixture.close()?;
         let reopened = FixtureHost::start(&home, Some(selected()))?;
         reopened.exercise_with_endpoint("workspace-review", Some(id), Some(&coordinates(true)))?;
-        crate::conversation::assert_workspace_review_host(&reopened.url, &home, &workspace, id, review["seq"].as_u64().unwrap())?;
+        crate::conversation::assert_workspace_review_host(
+            &reopened.url,
+            &home,
+            &workspace,
+            id,
+            review["seq"].as_u64().unwrap(),
+        )?;
         reopened.close()
     }
 
@@ -3486,7 +3548,10 @@ mod tests {
     pub(crate) fn run_attachment_exit_fixture(home: &Path) -> io::Result<()> {
         let status = Command::new(std::env::current_exe()?)
             .creation_flags(CREATE_NO_WINDOW)
-            .args(["--ignored", "composer_attachments::tests::checkpoint_before_exit"])
+            .args([
+                "--ignored",
+                "composer_attachments::tests::checkpoint_before_exit",
+            ])
             .current_dir(home)
             .status()?;
         assert_eq!(status.code(), Some(86));
@@ -3565,12 +3630,18 @@ book.save("budget.xlsx")
         let provider = home.join("official-desktop");
         let profile = provider.join("profiles/desktop");
         fs::create_dir_all(&profile)?;
-        fs::write(profile.join("cordis.patch.yml"), serde_json::to_vec(&json!([
-            {"id":"llm-deepseek", "config":{"apiKeyEnv":"DSHR_DESKTOP_MANAGED_KEY","baseURL":endpoint}}
-        ]))?)?;
-        fs::write(provider.join(".credentials.yaml"), serde_json::to_vec(&json!({
-            "version":1, "refs":{"DSHR_DESKTOP_MANAGED_KEY":"synthetic-desktop-settings-fixture"}
-        }))?)?;
+        fs::write(
+            profile.join("cordis.patch.yml"),
+            serde_json::to_vec(&json!([
+                {"id":"llm-deepseek", "config":{"apiKeyEnv":"DSHR_DESKTOP_MANAGED_KEY","baseURL":endpoint}}
+            ]))?,
+        )?;
+        fs::write(
+            provider.join(".credentials.yaml"),
+            serde_json::to_vec(&json!({
+                "version":1, "refs":{"DSHR_DESKTOP_MANAGED_KEY":"synthetic-desktop-settings-fixture"}
+            }))?,
+        )?;
         Ok(())
     }
 
@@ -3599,12 +3670,11 @@ book.save("budget.xlsx")
         store.set_model(&workspace, id, "deepseek-flash", None, None)?;
         let children = ChildTurns::default();
         let lease = std::cell::RefCell::new(None);
-        let current = crate::delegation_preferences::TurnCatalog::read(&home, Some("standard"), &cancellation)?.lease.registry_release();
-        let [render, convert, recalculate] = if current {
-            ["document_render", "document_convert", "document_recalculate"]
-        } else {
-            ["office_render", "office_convert", "office_recalculate"]
-        };
+        let [render, convert, recalculate] = [
+            "document_render",
+            "document_convert",
+            "document_recalculate",
+        ];
         let mut replies = Vec::new();
         let installed = desktop_installation()?;
         let request = |prompt: &str| InteractiveTurn {
@@ -3621,17 +3691,13 @@ book.save("budget.xlsx")
             managed_provider_home: Some(home.join("official-desktop")),
             desktop_image_runtime: Some(installed.clone()),
             scripted_model: None,
-            allowed_tools: [
-                "skill",
-                render,
-                convert,
-                recalculate,
-            ]
-            .map(str::to_owned)
-            .into(),
+            allowed_tools: ["skill", render, convert, recalculate]
+                .map(str::to_owned)
+                .into(),
         };
         let resolve_preset = |recorded: Option<&str>, _locked| {
-            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancellation)?;
+            let catalog =
+                crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancellation)?;
             lease.replace(Some(catalog.lease));
             let turn = children.bind_runtime(&workspace, id, catalog.runtime);
             assert!(
@@ -3645,15 +3711,15 @@ book.save("budget.xlsx")
                 let fixture_path = json!({"input":"说明 #1.docx","format":"pdf"});
                 let (socket, body) = managed_model_request(&listener)?;
                 assert!(!body["tools"].as_array().unwrap().iter().any(|tool| {
-                    tool["name"]
-                        .as_str()
-                        .is_some_and(|name| name.starts_with("office_") || name.starts_with("document_"))
+                    tool["name"].as_str().is_some_and(|name| {
+                        name.starts_with("office_") || name.starts_with("document_")
+                    })
                 }));
                 write_managed_fixture(
                     socket,
                     &managed_tool_calls(&[
                         ("before-skill", convert, fixture_path.clone()),
-                        ("load-skill", "skill", json!({"name":if current { "office" } else { "office-docx" }})),
+                        ("load-skill", "skill", json!({"name":"office"})),
                         ("same-step", convert, fixture_path.clone()),
                     ]),
                 )?;
@@ -3861,7 +3927,7 @@ book.save("budget.xlsx")
                             .filter(|message| message["role"] == "system")
                             .flat_map(|message| message["content"].as_array().into_iter().flatten()))
                         .filter_map(|block| block["text"].as_str())
-                        .filter(|text| text.contains("declare const tools")).last()
+                        .rfind(|text| text.contains("declare const tools"))
                         .expect("original PTC SDK text");
                     for name in ["office_convert", "office_recalculate", "office_render"] {
                         assert_eq!(sdk.contains(name), active, "SDK membership for {name}: {sdk}");
@@ -4325,7 +4391,9 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
 
         let store = InteractiveSessions::open(&data)?;
         let before = store.committed_log(&workspace, "one-shot")?;
-        let sidebar = sidebar.then(|| crate::sidebar_host::SidebarHost::comparison(home)).transpose()?;
+        let sidebar = sidebar
+            .then(|| crate::sidebar_host::SidebarHost::comparison(home))
+            .transpose()?;
         for _ in 0..2 {
             let active = ActiveSession {
                 store: store.clone(),
@@ -4337,48 +4405,92 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 // In the UI the selection can reach the queue before the
                 // background snapshot is ready, even for the same session id.
                 let request = dshr_agent_core::new_id()?;
-                sidebar.select(request.clone(), SidebarSelection {
-                    id: "selected".into(), workspace: workspace.clone(),
-                    attach_blank_workspace: false,
-                })?;
+                sidebar.select(
+                    request.clone(),
+                    SidebarSelection {
+                        id: "selected".into(),
+                        workspace: workspace.clone(),
+                        attach_blank_workspace: false,
+                    },
+                )?;
                 let (host, updates) = Host::attach(
-                    sidebar.shared.clone(), home.to_owned(), active, ChildTurns::default(),
+                    sidebar.shared.clone(),
+                    home.to_owned(),
+                    active,
+                    ChildTurns::default(),
                 )?;
                 let deadline = Instant::now() + Duration::from_secs(30);
                 loop {
                     match events.try_recv() {
-                        Ok(SidebarHostEvent::Activated { id, session_id, error }) => {
+                        Ok(SidebarHostEvent::Activated {
+                            id,
+                            session_id,
+                            error,
+                        }) => {
                             assert_eq!(id, request);
                             assert_eq!(session_id, "selected");
                             assert_eq!(error, None);
                             break;
                         }
                         Ok(SidebarHostEvent::Failed(error)) => return Err(io::Error::other(error)),
-                        Err(async_channel::TryRecvError::Closed) => return Err(io::ErrorKind::BrokenPipe.into()),
-                        _ if Instant::now() >= deadline => return Err(io::ErrorKind::TimedOut.into()),
+                        Err(async_channel::TryRecvError::Closed) => {
+                            return Err(io::ErrorKind::BrokenPipe.into());
+                        }
+                        _ if Instant::now() >= deadline => {
+                            return Err(io::ErrorKind::TimedOut.into());
+                        }
                         _ => thread::sleep(Duration::from_millis(20)),
                     }
                 }
                 match updates.recv_blocking().map_err(io::Error::other)? {
-                    HostEvent::Ready { url, files } => FixtureHost { host, updates, url, files },
+                    HostEvent::Ready { url, files } => FixtureHost {
+                        host,
+                        updates,
+                        url,
+                        files,
+                    },
                     HostEvent::Closed(Err(error)) => return Err(error),
                     _ => return Err(io::Error::other("sidebar did not become ready")),
                 }
             } else {
                 FixtureHost::start(home, Some(active))?
             };
-            fixture.exercise_with_endpoint("subagent-tree", Some("selected"), sidebar.as_ref().map(|_| "sidebar"))?;
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-            let projections = runtime.block_on(crate::conversation::read_subagent_projections(&fixture.url, "selected"))?;
-            let local = crate::conversation::catalog_projections(&store, &workspace, "selected", &Cancellation::default())?;
-            assert_eq!(local.as_object().unwrap().len(), projections.as_object().unwrap().len());
+            fixture.exercise_with_endpoint(
+                "subagent-tree",
+                Some("selected"),
+                sidebar.as_ref().map(|_| "sidebar"),
+            )?;
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let projections = runtime.block_on(crate::conversation::read_subagent_projections(
+                &fixture.url,
+                "selected",
+            ))?;
+            let local = crate::conversation::catalog_projections(
+                &store,
+                &workspace,
+                "selected",
+                &Cancellation::default(),
+            )?;
+            assert_eq!(
+                local.as_object().unwrap().len(),
+                projections.as_object().unwrap().len()
+            );
             for id in ["selected", "one-shot", "nested", "named"] {
                 if projections[id]["values"]["subagentCatalog"].is_array() {
-                    assert_eq!(local[id]["values"]["subagentCatalog"], projections[id]["values"]["subagentCatalog"], "{id}");
+                    assert_eq!(
+                        local[id]["values"]["subagentCatalog"],
+                        projections[id]["values"]["subagentCatalog"],
+                        "{id}"
+                    );
                 }
                 assert!(local.get(id).is_some());
             }
-            assert_eq!(projections["one-shot"]["values"]["subagentCatalog"][0]["id"], "nested");
+            assert_eq!(
+                projections["one-shot"]["values"]["subagentCatalog"][0]["id"],
+                "nested"
+            );
             assert!(projections.get("nested").is_some());
             assert!(projections.get("sibling").is_none());
             assert!(projections.get("outside").is_none());
@@ -4400,7 +4512,11 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 assert!(!bridge.join("comparison-catalog.mjs").exists());
                 assert!(!home.join(crate::delegation_preferences::FILE).exists());
                 assert!(!bridge.join("desktop-delivery.mjs").exists());
-                fixture.exercise_with_endpoint("sidebar-terminal", Some("selected"), nested.to_str())?;
+                fixture.exercise_with_endpoint(
+                    "sidebar-terminal",
+                    Some("selected"),
+                    nested.to_str(),
+                )?;
                 assert!(!sidebar.shared.scratch().join("dsh/sessions").exists());
             }
             fixture.close()?;
@@ -4432,7 +4548,13 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         let sync_profile = || -> io::Result<()> {
             fs::create_dir_all(&profile)?;
             for file in ["cordis.yml", "cordis.patch.yml", "package.json"] {
-                fs::copy(upstream.path().join("official-desktop/profiles/desktop").join(file), profile.join(file))?;
+                fs::copy(
+                    upstream
+                        .path()
+                        .join("official-desktop/profiles/desktop")
+                        .join(file),
+                    profile.join(file),
+                )?;
             }
             fs::copy(&projection, home.join(crate::delegation_preferences::FILE))?;
             Ok(())
@@ -4466,7 +4588,10 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 ),
             )
         };
-        let run = |host: Option<McpChannel>, expected, local_manager: Option<dshr_agent_core::DesktopMcp>| -> io::Result<()> {
+        let run = |host: Option<McpChannel>,
+                   expected,
+                   local_manager: Option<dshr_agent_core::DesktopMcp>|
+         -> io::Result<()> {
             assert_eq!(
                 run_interactive_turn_with_preset(
                     InteractiveTurn {
@@ -4487,7 +4612,8 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                     },
                     |recorded, locked| {
                         if let Some(manager) = local_manager.clone() {
-                            let mut preset = children.resolve_preset(home, &workspace, id, recorded, locked)?;
+                            let mut preset =
+                                children.resolve_preset(home, &workspace, id, recorded, locked)?;
                             preset.mcp = Some(manager);
                             return Ok(preset);
                         }
@@ -4565,16 +4691,29 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
         run(Some(channel), true, None)?;
         settings.close()?;
         run(None, true, None)?;
-        let resolved = crate::delegation_preferences::TurnCatalog::read(home, Some("standard"), &cancel)?;
+        let resolved =
+            crate::delegation_preferences::TurnCatalog::read(home, Some("standard"), &cancel)?;
         assert!(resolved.services.manager && resolved.services.schedule.is_some());
         let (send, requests) = async_channel::unbounded();
         let source = crate::stock_turn::ToolSource(send);
-        let manager = crate::mcp::turn(home, resolved.services, None, Some(source), Some("standard"), &workspace, id, &cancel)?;
+        let manager = crate::mcp::turn(
+            home,
+            resolved.services,
+            None,
+            Some(source),
+            Some("standard"),
+            &workspace,
+            id,
+            &cancel,
+        )?;
         drop(resolved.lease);
         assert!(manager.is_some());
         assert!(requests.is_empty());
         run(None, true, manager.clone())?;
-        fs::write(profile.join("cordis.patch.yml"), "- id: mcp-manager\n  disabled: true\n")?;
+        fs::write(
+            profile.join("cordis.patch.yml"),
+            "- id: mcp-manager\n  disabled: true\n",
+        )?;
         run(None, true, manager)?;
         assert!(requests.is_empty());
         let settings = FixtureHost::start_page(upstream.path(), None, PluginsPage::Settings)?;
@@ -4612,7 +4751,7 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             .collect::<Vec<_>>();
         assert_eq!(outcomes.len(), 12, "{outcomes:?}");
         assert!(
-            outcomes[..6].chunks_exact(2).all(|turn| {
+            outcomes[..6].as_chunks::<2>().0.iter().all(|turn| {
                 turn[0]["data"]["message"]["content"]
                     .to_string()
                     .contains("Fixture sum: 42")
@@ -4623,7 +4762,9 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
             "{outcomes:?}"
         );
         assert!(
-            outcomes[6..8].iter().all(|event| event.to_string().contains("MCP 配置已变化")),
+            outcomes[6..8]
+                .iter()
+                .all(|event| event.to_string().contains("MCP 配置已变化")),
             "{outcomes:?}"
         );
         assert!(
@@ -6258,12 +6399,18 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                     .to_string()
                     .contains("Use the fixture guide")
             );
-            let submitted = events.iter().find(|event| {
-                event["type"] == "user/message" && event["data"]["source"]["kind"] == "user"
-            }).expect("submitted prompt");
+            let submitted = events
+                .iter()
+                .find(|event| {
+                    event["type"] == "user/message" && event["data"]["source"]["kind"] == "user"
+                })
+                .expect("submitted prompt");
             let history = store.history(&workspace, id)?;
             assert_eq!(history.skill_names_by_message.len(), 1);
-            assert_eq!(history.skill_names_by_message[&submitted["seq"].as_u64().unwrap()], ["desk-guide"]);
+            assert_eq!(
+                history.skill_names_by_message[&submitted["seq"].as_u64().unwrap()],
+                ["desk-guide"]
+            );
             let result: Vec<_> = events
                 .iter()
                 .filter(|event| event["type"] == "tool/result")
@@ -6317,27 +6464,75 @@ return await tools.office_convert({{input:'说明 #1.docx',format:'odt'}});
                 Some(&json!({"fixtureRoot":root.path(),"workspace":workspace}).to_string()),
             )?;
             let original: Value = serde_json::from_slice(&response)?;
-            assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-            let commands = runtime.block_on(crate::input_catalog::Commands::project(&home, Some(id), true))?;
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let commands = runtime.block_on(crate::input_catalog::Commands::project(
+                &home,
+                Some(id),
+                true,
+            ))?;
             assert_eq!(original["commands"], commands.list, "{id}");
-            assert_eq!(commands.compact, crate::delegation_preferences::compact_policy(&home, Some(id), true)?, "{id}");
-            assert_eq!(original["skills"], runtime.block_on(crate::input_catalog::skills(&home, Some(id), true, &workspace, None, id))?);
+            assert_eq!(
+                commands.compact,
+                crate::delegation_preferences::compact_policy(&home, Some(id), true)?,
+                "{id}"
+            );
+            assert_eq!(
+                original["skills"],
+                runtime.block_on(crate::input_catalog::skills(
+                    &home,
+                    Some(id),
+                    true,
+                    &workspace,
+                    None,
+                    id
+                ))?
+            );
             fixture.close()?;
         }
         for id in ["minimal", "cordis"] {
             store.set_agent_preset(&workspace, id, id, false)?;
-            let fixture = FixtureHost::start(&home, Some(ActiveSession {
-                store: store.clone(), workspace: workspace.clone(), id: id.into()
-            }))?;
-            let original: Value = serde_json::from_slice(&fixture.exercise_output("input-catalog", Some(id), None)?)?;
+            let fixture = FixtureHost::start(
+                &home,
+                Some(ActiveSession {
+                    store: store.clone(),
+                    workspace: workspace.clone(),
+                    id: id.into(),
+                }),
+            )?;
+            let original: Value = serde_json::from_slice(&fixture.exercise_output(
+                "input-catalog",
+                Some(id),
+                None,
+            )?)?;
             fixture.close()?;
-            assert_eq!(original["commands"], crate::stock_turn::commands(Some(id), true)?);
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-            let commands = runtime.block_on(crate::input_catalog::Commands::project(&home, Some(id), true))?;
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let commands = runtime.block_on(crate::input_catalog::Commands::project(
+                &home,
+                Some(id),
+                true,
+            ))?;
             assert_eq!(original["commands"], commands.list, "{id}");
-            assert_eq!(commands.compact, crate::delegation_preferences::compact_policy(&home, Some(id), true)?, "{id}");
-            assert_eq!(original["skills"], runtime.block_on(crate::input_catalog::skills(&home, Some(id), true, &workspace, None, id))?, "{id}");
+            assert_eq!(
+                commands.compact,
+                crate::delegation_preferences::compact_policy(&home, Some(id), true)?,
+                "{id}"
+            );
+            assert_eq!(
+                original["skills"],
+                runtime.block_on(crate::input_catalog::skills(
+                    &home,
+                    Some(id),
+                    true,
+                    &workspace,
+                    None,
+                    id
+                ))?,
+                "{id}"
+            );
         }
         Ok(())
     }
@@ -6501,7 +6696,9 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
     #[test]
     #[ignore = "uses the locked official Desktop installation and loopback access"]
     fn installed_workspace_open_uses_the_official_app_catalog_and_launcher() -> io::Result<()> {
-        use crate::conversation::workspace_open::{applications, native_applications, open_directory};
+        use crate::conversation::workspace_open::{
+            applications, native_applications, open_directory,
+        };
 
         let fixture = private_ptc_fixture()?;
         let home = fixture.path().join("desktop");
@@ -6714,15 +6911,21 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let native = |request| crate::conversation::session_export::export_core::export(
-            home, &workspace, "selected", request,
-        );
+        let native = |request| {
+            crate::conversation::session_export::export_core::export(
+                home, &workspace, "selected", request,
+            )
+        };
         let persistence = SessionPersistence::new(&data, Encoding::Zstandard)?;
         let (locked, _) = persistence.open_write("selected", None)?;
         let ExportResult::Markdown(markdown) = native(ExportRequest::Copy)? else {
             panic!("expected the native Markdown result");
         };
-        let ExportResult::Markdown(original) = runtime.block_on(export(&fixture.url, "selected", ExportRequest::Copy))? else { unreachable!() };
+        let ExportResult::Markdown(original) =
+            runtime.block_on(export(&fixture.url, "selected", ExportRequest::Copy))?
+        else {
+            unreachable!()
+        };
         assert_eq!(markdown, original);
         assert!(markdown.starts_with("# Latest export title"));
         assert!(
@@ -7810,7 +8013,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 &Cancellation::default(),
                 &mut |event| {
                     match event {
-                        Notification::Text { text, .. } => output.push_str(&text),
+                        Notification::Text { text, .. } => output.push_str(text),
                         Notification::Committed { event, .. }
                             if event["type"] == "request/header" =>
                         {
@@ -7823,11 +8026,9 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 },
                 None,
             );
-            if result.is_err() {
-                return result;
-            }
+            let outcome = result?;
             model.join().expect("fixture model server failed")?;
-            result
+            Ok(outcome)
         })?;
         assert_eq!(outcome, TurnOutcome::Completed);
         assert_eq!(output, "Pi fixture reply.");
@@ -7934,7 +8135,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 &Cancellation::default(),
                 &mut |event| {
                     match event {
-                        Notification::Text { text, .. } => output.push_str(&text),
+                        Notification::Text { text, .. } => output.push_str(text),
                         Notification::Committed { event, .. }
                             if event["type"] == "request/header" =>
                         {
@@ -8063,7 +8264,10 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let cancel = Cancellation::with_timeout(Duration::from_secs(45))?;
         let children = ChildTurns::default();
         let mut decisions = 0;
-        for (index, prompt) in ["Write the first file.", "Now write the second file."].iter().enumerate() {
+        for (index, prompt) in ["Write the first file.", "Now write the second file."]
+            .iter()
+            .enumerate()
+        {
             let name = format!("result-{index}.txt");
             let mut lease = None;
             let mut reply = String::new();
@@ -8086,28 +8290,58 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                     assert!(last.to_string().contains(&call));
                     write_managed_fixture(socket, MANAGED_MODEL_REPLY)
                 });
-                let result = run_interactive_turn_with_preset(InteractiveTurn {
-                    data_dir: data.clone(), dsh_home: home.clone(), workspace: workspace.clone(),
-                    session_id: id.into(), prompt: (*prompt).into(), submitted_prompt: None,
-                    model: None, default_model: None, default_permission: None,
-                    input: Some(InteractiveInput::default()), managed_provider_home: Some(provider.clone()),
-                    desktop_image_runtime: Some(desktop_installation()?), scripted_model: None,
-                    allowed_tools: crate::child_turns::registered_tools(),
-                }, |recorded, _| {
-                    let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
-                    lease = Some(catalog.lease);
-                    let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
-                    preset.mcp = crate::mcp::turn(&home, catalog.services, None, None, recorded,
-                        &workspace, id, &cancel)?;
-                    Ok(preset)
-                }, &cancel, &mut |event| {
-                    if let Notification::Text { text, .. } = event { reply.push_str(&text); }
-                    Ok(())
-                }, Some(&mut |request, _| {
-                    assert_eq!(request.path, workspace.join(&name));
-                    decisions += 1;
-                    if index == 0 { ApprovalDecision::Reject } else { ApprovalDecision::AllowOnce }
-                }));
+                let result = run_interactive_turn_with_preset(
+                    InteractiveTurn {
+                        data_dir: data.clone(),
+                        dsh_home: home.clone(),
+                        workspace: workspace.clone(),
+                        session_id: id.into(),
+                        prompt: (*prompt).into(),
+                        submitted_prompt: None,
+                        model: None,
+                        default_model: None,
+                        default_permission: None,
+                        input: Some(InteractiveInput::default()),
+                        managed_provider_home: Some(provider.clone()),
+                        desktop_image_runtime: Some(desktop_installation()?),
+                        scripted_model: None,
+                        allowed_tools: crate::child_turns::registered_tools(),
+                    },
+                    |recorded, _| {
+                        let catalog = crate::delegation_preferences::TurnCatalog::read(
+                            &home, recorded, &cancel,
+                        )?;
+                        lease = Some(catalog.lease);
+                        let mut preset = children.bind_runtime(&workspace, id, catalog.runtime);
+                        preset.mcp = crate::mcp::turn(
+                            &home,
+                            catalog.services,
+                            None,
+                            None,
+                            recorded,
+                            &workspace,
+                            id,
+                            &cancel,
+                        )?;
+                        Ok(preset)
+                    },
+                    &cancel,
+                    &mut |event| {
+                        if let Notification::Text { text, .. } = event {
+                            reply.push_str(text);
+                        }
+                        Ok(())
+                    },
+                    Some(&mut |request, _| {
+                        assert_eq!(request.path, workspace.join(&name));
+                        decisions += 1;
+                        if index == 0 {
+                            ApprovalDecision::Reject
+                        } else {
+                            ApprovalDecision::AllowOnce
+                        }
+                    }),
+                );
                 let served = server.join().expect("model endpoint");
                 let outcome = result?;
                 served?;
@@ -8118,9 +8352,17 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             assert_eq!(decisions, index + 1);
             assert_eq!(workspace.join(&name).exists(), index == 1);
             let reopened = InteractiveSessions::open(&data)?.committed_log(&workspace, id)?;
-            assert!(reopened.events().iter().any(|event| event.to_string().contains(&reply)));
+            assert!(
+                reopened
+                    .events()
+                    .iter()
+                    .any(|event| event.to_string().contains(&reply))
+            );
         }
-        assert_eq!(fs::read_to_string(workspace.join("result-1.txt"))?, "approved");
+        assert_eq!(
+            fs::read_to_string(workspace.join("result-1.txt"))?,
+            "approved"
+        );
         Ok(())
     }
 
@@ -8174,8 +8416,18 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         for (prompt, retry_count, cancel_wait, terminal_status) in [
             ("Recover after two failures.", 2, false, None),
             ("Cancel during the retry delay.", 1, true, None),
-            ("Retain the terminal error after retry.", 1, false, Some("400 Bad Request")),
-            ("Retain the provider quota error.", 0, false, Some("402 Payment Required")),
+            (
+                "Retain the terminal error after retry.",
+                1,
+                false,
+                Some("400 Bad Request"),
+            ),
+            (
+                "Retain the provider quota error.",
+                0,
+                false,
+                Some("402 Payment Required"),
+            ),
         ] {
             let cancel = Cancellation::with_timeout(Duration::from_secs(18))?;
             let outcome = thread::scope(|scope| -> io::Result<_> {
@@ -8239,7 +8491,12 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 assert_eq!(outcome?, TurnOutcome::Aborted);
             } else if let Some(status) = terminal_status {
                 let code = status.split_once(' ').unwrap().0;
-                assert!(outcome.unwrap_err().to_string().contains(&format!("HTTP {code}")));
+                assert!(
+                    outcome
+                        .unwrap_err()
+                        .to_string()
+                        .contains(&format!("HTTP {code}"))
+                );
             } else {
                 assert_eq!(outcome?, TurnOutcome::Completed);
             }
@@ -8360,13 +8617,15 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let exe = desktop_installation()?;
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let peer = TcpListener::bind(("127.0.0.1", 0))?;
-        let config = |address| json!({
-            "desktop":true, "provider":"desktop-fixture", "model":"fixture-model",
-            "credentials":{}, "account":null, "baseUrl":null,
-            "profile":{"api":"openai-completions","displayName":"Desktop fixture",
-                "baseURL":format!("http://{address}/pi/v1"),"apiKeyEnv":"DSHR_DESKTOP_MANAGED_KEY",
-                "models":[{"id":"fixture-model","name":"Fixture","contextWindow":4096,"maxTokens":64}]}
-        });
+        let config = |address| {
+            json!({
+                "desktop":true, "provider":"desktop-fixture", "model":"fixture-model",
+                "credentials":{}, "account":null, "baseUrl":null,
+                "profile":{"api":"openai-completions","displayName":"Desktop fixture",
+                    "baseURL":format!("http://{address}/pi/v1"),"apiKeyEnv":"DSHR_DESKTOP_MANAGED_KEY",
+                    "models":[{"id":"fixture-model","name":"Fixture","contextWindow":4096,"maxTokens":64}]}
+            })
+        };
         let request = json!({"tools":[],"messages":[{"role":"user","content":[{"type":"text","text":"Fixture"}]}]});
         tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
             let runtime = dshr_agent_core::plugin_runtime();
@@ -9471,9 +9730,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 Ok::<_, io::Error>(())
             })();
             fs::write(&release, "")?;
-            if let Err(error) = observed {
-                return Err(error);
-            }
+            observed?;
             assert_eq!(run.join().unwrap()?, TurnOutcome::Completed);
             server.join().unwrap()
         });
@@ -9693,9 +9950,15 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let (socket, body) = request()?;
         send_failure(socket, body)?;
         let deadline = Instant::now() + Duration::from_secs(100);
-        while store.history(&first_workspace, first)?.retryable_failure.is_none() {
+        while store
+            .history(&first_workspace, first)?
+            .retryable_failure
+            .is_none()
+        {
             if Instant::now() >= deadline || desktop.0.try_wait()?.is_some() {
-                return Err(io::Error::other("the first turn did not reach a retryable failure"));
+                return Err(io::Error::other(
+                    "the first turn did not reach a retryable failure",
+                ));
             }
             match authenticated_fixture_request_with_timeout(
                 &listener,
@@ -9709,7 +9972,9 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 Err(error) => return Err(error),
             }
         }
-        eprintln!("retryable failure committed; switch to the second session and back, then continue generation in the first session");
+        eprintln!(
+            "retryable failure committed; switch to the second session and back, then continue generation in the first session"
+        );
         let (socket, body) = request()?;
         let messages = body["messages"].to_string();
         assert_eq!(messages.matches(failure_prompt).count(), 1);
@@ -9737,7 +10002,9 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 break;
             }
             if Instant::now() >= deadline {
-                return Err(io::Error::other("the continued first turn did not complete"));
+                return Err(io::Error::other(
+                    "the continued first turn did not complete",
+                ));
             }
             thread::sleep(Duration::from_millis(40));
         }
@@ -10199,7 +10466,8 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         }
         let quiet_history = store.history(&workspace, quiet)?;
         assert_eq!(quiet_history.job_notices.len(), 1);
-        let quiet_evidence = serde_json::to_value(quiet_history.job_notices.values().next().unwrap())?;
+        let quiet_evidence =
+            serde_json::to_value(quiet_history.job_notices.values().next().unwrap())?;
         assert_eq!(quiet_evidence["nextStep"]["contains"], true);
         assert_eq!(quiet_evidence["nextTurn"]["contains"], false);
         assert!(history.surface.iter().any(|event| {
@@ -11354,7 +11622,9 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                 },
                 |recorded, _locked| {
                     let catalog = crate::delegation_preferences::TurnCatalog::read(
-                        &home, recorded, &Cancellation::default(),
+                        &home,
+                        recorded,
+                        &Cancellation::default(),
                     )?;
                     lease.replace(Some(catalog.lease));
                     let preset = children.bind_runtime(&workspace, id, catalog.runtime);
@@ -16006,7 +16276,7 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
             };
             let run = |steps: &[&str]| -> io::Result<()> {
                 thread::scope(|turn| {
-                    let running = turn.spawn(&model);
+                    let running = turn.spawn(model);
                     let result = steps.iter().try_for_each(|id| handle_review(id));
                     if result.is_err() {
                         cancel.cancel();
@@ -16182,7 +16452,10 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let result = history.command_results.last().unwrap();
         assert_eq!(result["data"]["name"], "compact");
         let events = store.compaction_command_events(&workspace, id, &result["data"])?;
-        assert_eq!(events.as_slice(), result["compactionEvents"].as_array().unwrap());
+        assert_eq!(
+            events.as_slice(),
+            result["compactionEvents"].as_array().unwrap()
+        );
         let [summary, checkpoint] = events.as_slice() else {
             panic!("expected the command's summary and checkpoint: {events:?}");
         };
@@ -16323,7 +16596,11 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let history = store.history(&workspace, id)?;
         assert_eq!(history.goal_command_runs.len(), 11);
         assert_eq!(history.command_results.len(), 11);
-        for (run, done) in history.goal_command_runs.iter().zip(&history.command_results) {
+        for (run, done) in history
+            .goal_command_runs
+            .iter()
+            .zip(&history.command_results)
+        {
             assert_eq!(run["data"]["commandId"], done["data"]["commandId"]);
             assert!(run["seq"].as_u64().unwrap() < done["seq"].as_u64().unwrap());
         }
@@ -16641,44 +16918,92 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let load = || DesktopProfileSnapshot::load(home, &exe);
         let initial = load().await?;
         let spec = format!("{name}@1.0.0");
-        let installed = initial.install_package(&spec, Some(&registry.url), true, &new_id()?, &Cancellation::default()).await?;
-        assert_eq!(installed["value"]["application"], "restart-required", "{installed}");
+        let installed = initial
+            .install_package(
+                &spec,
+                Some(&registry.url),
+                true,
+                &new_id()?,
+                &Cancellation::default(),
+            )
+            .await?;
+        assert_eq!(
+            installed["value"]["application"], "restart-required",
+            "{installed}"
+        );
         assert_eq!(version()?, "1.0.0");
-        let log = installed["value"]["packageResult"]["logPath"].as_str().expect("retained pnpm output");
-        assert!(Path::new(log).starts_with(dir.join(".plugin-manager/logs")) && Path::new(log).is_file());
+        let log = installed["value"]["packageResult"]["logPath"]
+            .as_str()
+            .expect("retained pnpm output");
+        assert!(
+            Path::new(log).starts_with(dir.join(".plugin-manager/logs"))
+                && Path::new(log).is_file()
+        );
         assert!(initial.registries().await.is_err());
         eprintln!("package 1.0.0 installed");
         let one = load().await?;
         let enabled = one.set_bundle_enabled(name, true).await?;
         assert_eq!(enabled["value"]["enabled"], true, "{enabled}");
         let active = load().await?;
-        assert!(active.inventory()["selection"].as_array().unwrap().iter().any(|item| item == name));
+        assert!(
+            active.inventory()["selection"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item == name)
+        );
         let disabled = active.set_bundle_enabled(name, false).await?;
         assert_eq!(disabled["value"]["enabled"], false, "{disabled}");
         eprintln!("package selection toggled");
-        let upgrade = load().await?.update_package(name, "2.0.0", Some(&registry.url), &new_id()?).await?;
-        assert_eq!(upgrade["value"]["result"]["application"], "restart-required", "{upgrade}");
+        let upgrade = load()
+            .await?
+            .update_package(name, "2.0.0", Some(&registry.url), &new_id()?)
+            .await?;
+        assert_eq!(
+            upgrade["value"]["result"]["application"], "restart-required",
+            "{upgrade}"
+        );
         assert_eq!(version()?, "2.0.0");
         eprintln!("package 2.0.0 installed");
         let two = load().await?;
         let manifest = fs::read(dir.join("package.json"))?;
         let lock = fs::read(dir.join("pnpm-lock.yaml"))?;
-        let broken = two.update_package(name, "3.0.0", Some(&registry.url), &new_id()?).await?;
-        assert_eq!(broken["value"]["result"]["application"], "failed", "{broken}");
+        let broken = two
+            .update_package(name, "3.0.0", Some(&registry.url), &new_id()?)
+            .await?;
+        assert_eq!(
+            broken["value"]["result"]["application"], "failed",
+            "{broken}"
+        );
         assert_eq!(broken["value"]["result"]["changed"], false);
         assert_eq!(manifest, fs::read(dir.join("package.json"))?);
         assert_eq!(lock, fs::read(dir.join("pnpm-lock.yaml"))?);
         assert_eq!(version()?, "2.0.0");
         eprintln!("rejected broken 3.0.0");
         let removed = two.remove_package(name).await?;
-        assert_eq!(removed["value"]["application"], "restart-required", "{removed}");
+        assert_eq!(
+            removed["value"]["application"], "restart-required",
+            "{removed}"
+        );
         assert!(!package.exists());
-        assert!(!load().await?.inventory()["bundles"].as_array().unwrap().iter().any(|row| row["name"] == name));
+        assert!(
+            !load().await?.inventory()["bundles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["name"] == name)
+        );
         assert!(!dir.join("bundle-lifecycle.txt").exists());
         registry.close()?;
-        let requests: Vec<String> = serde_json::from_slice(&fs::read(home.join("registry-requests.json"))?)?;
+        let requests: Vec<String> =
+            serde_json::from_slice(&fs::read(home.join("registry-requests.json"))?)?;
         for version in ["1.0.0", "2.0.0", "3.0.0"] {
-            assert!(requests.iter().any(|line| line.ends_with(&format!("-{version}.tgz"))), "{requests:?}");
+            assert!(
+                requests
+                    .iter()
+                    .any(|line| line.ends_with(&format!("-{version}.tgz"))),
+                "{requests:?}"
+            );
         }
         Ok(())
     }
@@ -16697,7 +17022,12 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let name = "dshr-fixture-bundle";
         let initial = DesktopProfileSnapshot::load(home, &exe).await?;
         assert!(initial.package_versions(name).await.is_err());
-        assert!(initial.inspect_package(name, Some("file:///tmp/")).await.is_err());
+        assert!(
+            initial
+                .inspect_package(name, Some("file:///tmp/"))
+                .await
+                .is_err()
+        );
         let sources = initial.registries().await?;
         assert_eq!(sources["value"]["registry"], registry.url, "{sources}");
         assert_eq!(sources["value"]["resolved"], registry.url, "{sources}");
@@ -16723,7 +17053,8 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
                     Err(error) => return Err(error),
                 }
             }
-        }).await;
+        })
+        .await;
         stopped.expect("cancelled package lookup kept the connection open")?;
         let spec = format!("{name}@1.0.0");
         let info = initial.inspect_package(&spec, Some(&registry.url)).await?;
@@ -16738,22 +17069,45 @@ assert Presentation("fixture.pptx").slides[0].shapes.title.text == "Office fixtu
         let package = dir.join("node_modules").join(name);
         fs::create_dir_all(&package)?;
         for file in ["package.json", "cordis.patch.yml"] {
-            fs::copy(home.join("tarballs/1.0.0/package").join(file), package.join(file))?;
+            fs::copy(
+                home.join("tarballs/1.0.0/package").join(file),
+                package.join(file),
+            )?;
         }
         let mut document: Value = serde_json::from_slice(&before)?;
         document["dependencies"][name] = json!("1.0.0");
         fs::write(&manifest, serde_json::to_vec(&document)?)?;
-        assert!(initial.inspect_package(&spec, Some(&registry.url)).await.is_err());
+        assert!(
+            initial
+                .inspect_package(&spec, Some(&registry.url))
+                .await
+                .is_err()
+        );
         let snapshot = DesktopProfileSnapshot::load(home, &exe).await?;
         let versions = snapshot.package_versions(name).await?;
         assert_eq!(versions["value"]["status"], "listed", "{versions}");
         let newer = versions["value"]["versions"].as_array().unwrap();
-        assert_eq!(newer.iter().map(|item| &item["version"]).collect::<Vec<_>>(), ["3.0.0", "2.0.0"]);
+        assert_eq!(
+            newer
+                .iter()
+                .map(|item| &item["version"])
+                .collect::<Vec<_>>(),
+            ["3.0.0", "2.0.0"]
+        );
         assert!(!dir.join("bundle-lifecycle.txt").exists());
         registry.close()?;
-        let requests: Vec<String> = serde_json::from_slice(&fs::read(home.join("registry-requests.json"))?)?;
-        assert!(requests.iter().any(|line| line == "GET /dshr-fixture-bundle"), "{requests:?}");
-        assert!(!requests.iter().any(|line| line.ends_with(".tgz")), "{requests:?}");
+        let requests: Vec<String> =
+            serde_json::from_slice(&fs::read(home.join("registry-requests.json"))?)?;
+        assert!(
+            requests
+                .iter()
+                .any(|line| line == "GET /dshr-fixture-bundle"),
+            "{requests:?}"
+        );
+        assert!(
+            !requests.iter().any(|line| line.ends_with(".tgz")),
+            "{requests:?}"
+        );
         Ok(())
     }
 

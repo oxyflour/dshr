@@ -2,10 +2,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const packages = new Map([
   ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
-  ['tool-executor-native', 'dsh-tool-executor-native'], ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
+  ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
 ]);
 
-export function createMcpHandlers(context, load, measureStartup, registryRelease) {
+export function createMcpHandlers(context, load, measureStartup) {
   let project;
   let schemas;
   let owner;
@@ -15,23 +15,19 @@ export function createMcpHandlers(context, load, measureStartup, registryRelease
   let connectionStatusOf;
 
   function describe() {
-    if (registryRelease) return context.tools.getAll().map(tool => project(tool, false));
-    return context.tools.selectExecutor().describe(context.tools.definitions()).schemas;
+    return context.tools.getAll().map(tool => project(tool, false));
   }
 
   async function open(settings) {
-    if (registryRelease) {
-      project = (await load('dsh-tools')).projectToolSchema;
-      await context.plugin((await load('dsh-session-data')).SessionDataService);
-      await context.plugin((await load('dsh-session-projection')).default);
-    }
+    project = (await load('dsh-tools')).projectToolSchema;
+    await context.plugin((await load('dsh-session-data')).SessionDataService);
+    await context.plugin((await load('dsh-session-projection')).default);
     const started = measureStartup ? performance.now() : undefined;
     const times = [];
     const mark = () => { if (measureStartup) times.push(performance.now()); };
     const shared = await Promise.all(settings.shared.map(async ({ id, config }) => {
       if (!packages.has(id)) throw Error('unexpected MCP dependency ' + id);
-      const plugin = await load(registryRelease && id === 'tool-executor-native'
-        ? 'dsh-tool-registry-native' : packages.get(id));
+      const plugin = await load(packages.get(id));
       if (id === 'system-prompt' && config) {
         // This context supplies the MCP sections. Rust orders the merged tool set.
         const { toolOrder: _, ...rest } = config;

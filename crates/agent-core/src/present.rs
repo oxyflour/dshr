@@ -114,6 +114,7 @@ fn execute_with(
     ))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn authorize_program_delivery(
     session: &Session,
     root: &ToolCall,

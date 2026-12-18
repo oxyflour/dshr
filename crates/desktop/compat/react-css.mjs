@@ -879,7 +879,11 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     }
   }
 
+  const seenSheets = new Set();
+
   function addSheet(sheet) {
+    if (!sheet || seenSheets.has(sheet)) return;
+    seenSheets.add(sheet);
     sheetGeneration++;
     evalCacheNoOverrides.clear();
     evalCacheByOverrides = new WeakMap();
@@ -1809,10 +1813,11 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
             block.children?.length && block.children.every(part => part.text != null))) {
         child.style = { flexDirection: 'column', flexGrow: true, minWidth: 0, ...child.style };
       }
-      // DSH-CSS[wrap-span] 既有推断。可换行容器下未增长的单文本 span 默认整块换行。
+      // DSH-CSS[wrap-span] 既有推断。可换行容器下未增长的单文本 span/button 默认整块换行。
       // 长标签可能超宽。显式样式优先，不适用于 div 或裸文本。
-      if (parentStyle?.flexWrap === 'wrap' && child.tag === 'span' &&
-          !child.style?.flexGrow && child.children?.length === 1 && child.children[0].text != null) {
+      if (parentStyle?.flexWrap === 'wrap' && ['span', 'button'].includes(child.tag) &&
+          !child.style?.flexGrow && child.style?.width == null &&
+          child.children?.length === 1 && child.children[0].text != null) {
         child.style = { noWrap: true, flexNone: true, ...child.style };
       }
       // DSH-CSS[column-span] 既有推断。拉伸列中的简单文本 span 补满宽度并合并文本测量。

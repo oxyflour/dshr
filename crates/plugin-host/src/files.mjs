@@ -224,7 +224,7 @@ export function createFileToolHandlers(context, loadDsh) {
     const timings = [];
     const packages = new Map([
       ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
-      ['tool-executor-native', 'dsh-tool-executor-native'], ['tool-registry-native', 'dsh-tool-registry-native'],
+      ['tool-registry-native', 'dsh-tool-registry-native'],
       ['timeout-policy', 'dsh-tool-call-timeout-policy'],
     ]);
     const plugins = settings.mounts.map(({ id, config }) => {
@@ -259,12 +259,8 @@ export function createFileToolHandlers(context, loadDsh) {
         throw Error('filesystem dependency @deepseek-ai/' + name + ': ' + error.message, { cause: error });
       }
     }
-    if (settings.mounts.some(row => row.id === 'tool-registry-native')) {
-      const { projectToolSchema } = await loadDsh('dsh-tools');
-      schemas = context.tools.getAll().map(tool => projectToolSchema(tool, false));
-    } else {
-      schemas = context.tools.selectExecutor().describe(context.tools.definitions()).schemas;
-    }
+    const { projectToolSchema } = await loadDsh('dsh-tools');
+    schemas = context.tools.getAll().map(tool => projectToolSchema(tool, false));
     if (started !== undefined) {
       process.stderr.write('DSHR_FS_JS_STARTUP ' + JSON.stringify({
         prerequisiteLoadMs: servicesReady - started, totalMs: performance.now() - started, packages: timings,
@@ -275,10 +271,9 @@ export function createFileToolHandlers(context, loadDsh) {
 
   async function programDefinitions(config, begin) {
     const { search, glob, grep, ...file } = config;
-    const root = loadDsh.registryRelease ? 'tool-registry-native' : 'tool-executor-native';
-    await activate({ program: true, file, search, mounts: ['system-prompt', 'tools', root].map(id => ({ id })) });
+    await activate({ program: true, file, search, mounts: ['system-prompt', 'tools', 'tool-registry-native'].map(id => ({ id })) });
     const allowed = tool => tool.name === 'glob' ? glob : tool.name === 'grep' ? grep : true;
-    const definitions = loadDsh.registryRelease ? context.tools.getAll() : context.tools.definitions();
+    const definitions = context.tools.getAll();
     return definitions.filter(allowed).map(tool => ({
       ...tool,
       async execute(args, execution) {

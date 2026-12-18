@@ -42,7 +42,9 @@ impl Render for Scene {
                 },
                 on_event: Rc::new(|_, _, _, _, _| {}),
             };
-            content = sample.tree.sized_container(content, sample.width)
+            content = sample
+                .tree
+                .sized_container(content, sample.width)
                 .child(surface.render_on(&sample.tree, &self.owner, cx));
         }
         content
@@ -60,10 +62,17 @@ fn installed_desktop_parity_pilot() -> io::Result<()> {
     pilot["wholeWindow"] = json!("UNVERIFIED");
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.tmp/desktop-parity");
     fs::create_dir_all(&dir)?;
-    let mut report = tempfile::Builder::new().prefix("pilot-").suffix(".json").tempfile_in(dir)?;
+    let mut report = tempfile::Builder::new()
+        .prefix("pilot-")
+        .suffix(".json")
+        .tempfile_in(dir)?;
     report.write_all(&serde_json::to_vec_pretty(&pilot)?)?;
     let (_, path) = report.keep()?;
-    eprintln!("Desktop parity {:?} ms, report {}", start.elapsed().as_millis(), path.display());
+    eprintln!(
+        "Desktop parity {:?} ms, report {}",
+        start.elapsed().as_millis(),
+        path.display()
+    );
     assert!(errors.is_empty(), "{errors:?}");
     Ok(())
 }
@@ -88,15 +97,24 @@ fn pilot_reference(scale: f32, bytes: &[u8]) -> io::Result<(Value, Vec<Sample>)>
 fn collect_reference(script: &str, scale: Option<f32>) -> io::Result<Vec<u8>> {
     use std::os::windows::process::CommandExt;
     let mut child = std::process::Command::new("node")
-        .arg(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("compat").join(script))
+        .arg(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("compat")
+                .join(script),
+        )
         .creation_flags(0x08000000)
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
     if let Some(scale) = scale {
         write!(child.stdin.take().unwrap(), "{scale}")?;
     }
     let output = child.wait_with_output()?;
     if !output.status.success() {
-        return Err(io::Error::other(String::from_utf8_lossy(&output.stderr).into_owned()));
+        return Err(io::Error::other(
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ));
     }
     Ok(output.stdout)
 }
@@ -104,19 +122,35 @@ fn collect_reference(script: &str, scale: Option<f32>) -> io::Result<Vec<u8>> {
 #[test]
 #[ignore = "uses the locked DSH installation, headless Chrome and a hidden GPUI window"]
 fn installed_react_host_matches_original_layout() -> io::Result<()> {
-    let samples: Vec<Sample> = serde_json::from_slice(&collect_reference("react-host-parity.mjs", None)?)?;
+    let samples: Vec<Sample> =
+        serde_json::from_slice(&collect_reference("react-host-parity.mjs", None)?)?;
     let surfaces = [
-        "goal", "attachments", "slash", "reference", "sidebar", "permission",
-        "skill", "jobs", "settings", "plugins", "sessions",
-        "model", "approval", "questions", "todos", "queue",
+        "goal",
+        "attachments",
+        "slash",
+        "reference",
+        "sidebar",
+        "permission",
+        "skill",
+        "jobs",
+        "settings",
+        "plugins",
+        "sessions",
+        "model",
+        "approval",
+        "questions",
+        "todos",
+        "queue",
     ];
     let sizes = [[960, 640], [720, 560]];
     assert_eq!(samples.len(), surfaces.len() * 2 * sizes.len());
     for viewport in sizes {
         for surface in surfaces {
             for dark in [false, true] {
-                assert!(samples.iter().any(|sample| sample.surface == surface && sample.dark == dark
-                    && sample.viewport == viewport && !sample.probes.is_empty()));
+                assert!(samples.iter().any(|sample| sample.surface == surface
+                    && sample.dark == dark
+                    && sample.viewport == viewport
+                    && !sample.probes.is_empty()));
             }
         }
     }
@@ -126,7 +160,8 @@ fn installed_react_host_matches_original_layout() -> io::Result<()> {
 }
 
 fn outside_tolerance(actual: f32, expected: f32, scale: f32) -> bool {
-    !((actual - expected).abs() * scale <= 1.)
+    let delta = (actual - expected).abs() * scale;
+    delta.is_nan() || delta > 1.
 }
 
 #[test]

@@ -156,35 +156,30 @@ impl SidebarWebView {
                         )
                         .map_err(|error| error.to_string())
                     });
-                if view
-                    .update(&mut app, |this, cx| {
-                        this.mounting = false;
-                        match browser {
-                            Ok(mut browser) => {
-                                debug_assert_eq!(browser.browser_count(), 1);
-                                if let Some(bounds) = this.bounds {
-                                    browser.set_bounds(bounds);
-                                }
-                                if this.closing {
-                                    browser.close();
-                                }
-                                if let Some(next) = &this.url
-                                    && *next != url
-                                {
-                                    browser.browser().navigate(next.as_str());
-                                }
-                                this.loaded = true;
-                                this.browser = Some(browser);
-                                this.update_browser_visibility();
+                let _ = view.update(&mut app, |this, cx| {
+                    this.mounting = false;
+                    match browser {
+                        Ok(mut browser) => {
+                            debug_assert_eq!(browser.browser_count(), 1);
+                            if let Some(bounds) = this.bounds {
+                                browser.set_bounds(bounds);
                             }
-                            Err(error) => this.error = Some(error),
+                            if this.closing {
+                                browser.close();
+                            }
+                            if let Some(next) = &this.url
+                                && *next != url
+                            {
+                                browser.browser().navigate(next.as_str());
+                            }
+                            this.loaded = true;
+                            this.browser = Some(browser);
+                            this.update_browser_visibility();
                         }
-                        cx.notify();
-                    })
-                    .is_err()
-                {
-                    return;
-                }
+                        Err(error) => this.error = Some(error),
+                    }
+                    cx.notify();
+                });
             })
             .detach();
     }

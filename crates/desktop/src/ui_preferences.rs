@@ -51,13 +51,18 @@ const CLIENTS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/client-iden
 pub(super) struct DisabledClients([bool; CLIENTS.len()]);
 
 impl Default for DisabledClients {
-    fn default() -> Self { Self([false; CLIENTS.len()]) }
+    fn default() -> Self {
+        Self([false; CLIENTS.len()])
+    }
 }
 
 impl DisabledClients {
     pub(super) fn names(self) -> Vec<&'static str> {
-        CLIENTS.iter().zip(self.0).filter_map(|(&(_, name), disabled)|
-            disabled.then_some(name)).collect()
+        CLIENTS
+            .iter()
+            .zip(self.0)
+            .filter_map(|(&(_, name), disabled)| disabled.then_some(name))
+            .collect()
     }
 }
 
@@ -159,26 +164,26 @@ impl UiPreferences {
         let profile = home.join("official-desktop/profiles/desktop/cordis.patch.yml");
         let mut identities = CLIENTS.to_vec();
         for binding in [
-                THEME,
-                PERMISSION,
-                CONVERSATION,
-                CHAT,
-                SECRET_MASK,
-                MESSAGE_QUOTES,
-                INPUT_TRIGGER,
-                COMMANDS,
-                SKILL,
-                MODEL_UI,
-                TEAM_UI,
-                PERMISSION_UI,
-                AGENT_PRESET_UI,
-                REFERENCE,
-                FILE_REFERENCE,
-                SESSION_REFERENCE_PLUGIN,
-                APPROVAL,
-                QUESTIONS,
-                PLAN,
-            ] {
+            THEME,
+            PERMISSION,
+            CONVERSATION,
+            CHAT,
+            SECRET_MASK,
+            MESSAGE_QUOTES,
+            INPUT_TRIGGER,
+            COMMANDS,
+            SKILL,
+            MODEL_UI,
+            TEAM_UI,
+            PERMISSION_UI,
+            AGENT_PRESET_UI,
+            REFERENCE,
+            FILE_REFERENCE,
+            SESSION_REFERENCE_PLUGIN,
+            APPROVAL,
+            QUESTIONS,
+            PLAN,
+        ] {
             if !identities.iter().any(|row| row.0 == binding.0) {
                 identities.push(binding);
             }
@@ -310,12 +315,20 @@ mod tests {
         let profile = home.path().join("official-desktop/profiles/desktop");
         fs::create_dir_all(&profile)?;
         let patch = profile.join("cordis.patch.yml");
-        fs::write(&patch, "- id: ui-jobs\n  disabled: true\n- insert:\n    - id: ui-schedule\n      name: other\n")?;
+        fs::write(
+            &patch,
+            "- id: ui-jobs\n  disabled: true\n- insert:\n    - id: ui-schedule\n      name: other\n",
+        )?;
         let disabled = UiPreferences::load(home.path())?.disabled_clients.names();
         assert!(disabled.contains(&"@deepseek-ai/dsh-client-ui-jobs"));
         assert!(disabled.contains(&"@deepseek-ai/dsh-client-ui-schedule"));
         fs::write(patch, "[]")?;
-        assert!(UiPreferences::load(home.path())?.disabled_clients.names().is_empty());
+        assert!(
+            UiPreferences::load(home.path())?
+                .disabled_clients
+                .names()
+                .is_empty()
+        );
         Ok(())
     }
 

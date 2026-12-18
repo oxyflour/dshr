@@ -17,27 +17,52 @@ use crate::compatibility_turns::{
     ActionReply, ActionResult, ScheduleCatalog, ScheduleRequest, ScheduleSessionCreation,
 };
 
-use super::{Conversation, SessionWake, TurnScope};
 #[cfg(test)]
 use super::session_export::authenticated_host;
+use super::{Conversation, SessionWake, TurnScope};
 
 #[cfg(test)]
-pub(crate) async fn hosted_schedule_rpc(url: &Url, deletion: Option<(&str, &str)>) -> io::Result<Value> {
+pub(crate) async fn hosted_schedule_rpc(
+    url: &Url,
+    deletion: Option<(&str, &str)>,
+) -> io::Result<Value> {
     let (client, cookie) = authenticated_host(url).await?;
     if let Some((session, task)) = deletion {
-        let current = call_schedule(&client, url, &cookie, "view", json!({"request":{"id":task}})).await?;
+        let current = call_schedule(
+            &client,
+            url,
+            &cookie,
+            "view",
+            json!({"request":{"id":task}}),
+        )
+        .await?;
         if current["ok"] != true || !schedule_task_involves(&current["value"], session) {
             return Ok(json!({"ok":false}));
         }
-        return call_schedule(&client, url, &cookie, "edit", json!({"request":{"id":task, "action":"delete"}})).await;
+        return call_schedule(
+            &client,
+            url,
+            &cookie,
+            "edit",
+            json!({"request":{"id":task, "action":"delete"}}),
+        )
+        .await;
     }
     call_schedule(&client, url, &cookie, "catalog", json!({})).await
 }
 
 #[cfg(test)]
-async fn call_schedule(client: &Client, url: &Url, cookie: &header::HeaderValue, action: &str, args: Value) -> io::Result<Value> {
+async fn call_schedule(
+    client: &Client,
+    url: &Url,
+    cookie: &header::HeaderValue,
+    action: &str,
+    args: Value,
+) -> io::Result<Value> {
     let method = format!("schedule/{action}");
-    let address = url.join(&format!("/api/{method}")).map_err(io::Error::other)?;
+    let address = url
+        .join(&format!("/api/{method}"))
+        .map_err(io::Error::other)?;
     let mut response: Value = client.post(address)
         .header(header::ORIGIN, url.origin().ascii_serialization())
         .header(header::COOKIE, cookie)
@@ -50,9 +75,15 @@ async fn call_schedule(client: &Client, url: &Url, cookie: &header::HeaderValue,
 }
 
 pub(crate) fn schedule_task_involves(task: &Value, session: &str) -> bool {
-    let target = if task["target"]["kind"] == "new" { &task["lastDelivery"]["targetSessionId"] }
-    else { &task["target"]["sessionId"] };
-    target == session || task["involvedSessionIds"].as_array().is_some_and(|ids| ids.iter().any(|id| id == session))
+    let target = if task["target"]["kind"] == "new" {
+        &task["lastDelivery"]["targetSessionId"]
+    } else {
+        &task["target"]["sessionId"]
+    };
+    target == session
+        || task["involvedSessionIds"]
+            .as_array()
+            .is_some_and(|ids| ids.iter().any(|id| id == session))
 }
 
 pub(super) enum CatalogScope {
@@ -63,7 +94,9 @@ pub(super) enum CatalogScope {
 impl CatalogScope {
     fn known_empty(&self, home: &Path) -> bool {
         saved_schedule(home).is_ok_and(|tasks| match self {
-            Self::Active => tasks.values().all(|task| matches!(task["status"].as_str(), Some("paused" | "ended"))),
+            Self::Active => tasks
+                .values()
+                .all(|task| matches!(task["status"].as_str(), Some("paused" | "ended"))),
             Self::All => tasks.is_empty(),
         })
     }
@@ -76,16 +109,18 @@ impl Conversation {
         deletion: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) -> Option<Task<Option<Value>>> {
-        if deletion.is_none() && self.scheduler.is_none()
+        if deletion.is_none()
+            && self.scheduler.is_none()
             && let Ok(home) = &self.data_home
             && scope.known_empty(home)
         {
             return Some(Task::ready(Some(json!({"ok":true,"value":[]}))));
         }
         let channel = self.schedule_service(cx)?;
-        Some(cx.background_executor().spawn(async move {
-            crate::schedule_worker::tasks(&channel, deletion).ok()
-        }))
+        Some(
+            cx.background_executor()
+                .spawn(async move { crate::schedule_worker::tasks(&channel, deletion).ok() }),
+        )
     }
 
     pub(super) fn start_schedule_conversation(

@@ -210,8 +210,16 @@ impl Conversation {
     pub(super) fn latest_turn_control(&self, _has_rail: bool, cx: &Context<Self>) -> Option<Div> {
         let button = self.react_latest_control(cx)?;
         Some(
-            div().absolute().bottom(px(16.)).left_0().right_0()
-                .child(div().w_full().max_w(px(780.)).mx_auto().pr_4().flex().justify_end().child(button)),
+            div().absolute().bottom(px(16.)).left_0().right_0().child(
+                div()
+                    .w_full()
+                    .max_w(px(780.))
+                    .mx_auto()
+                    .pr_4()
+                    .flex()
+                    .justify_end()
+                    .child(button),
+            ),
         )
     }
 

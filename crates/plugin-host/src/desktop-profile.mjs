@@ -217,7 +217,7 @@ async function declarations(selected, extensions, plugins) {
     const extension = extensions.find(row => row.id === entry.id && row.name === entry.name);
     // The executor can outlive a registration. Key ESM instances by the
     // authorized bytes so a re-enabled entry cannot reuse the prior version.
-    const stateOnly = currentDesktop && entry.id === 'session-data-persisted' && !extension;
+    const stateOnly = entry.id === 'session-data-persisted' && !extension;
     const module = await import(extension ? entry.name + '?sha256=' + extension.digest
       : locked(stateOnly ? 'dsh-session-data' : entry.name.slice('@deepseek-ai/'.length)));
     // The selected export comes from the Core grant, never the profile.

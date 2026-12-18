@@ -414,13 +414,8 @@ async fn installed_manager_cards_without_host() -> io::Result<()> {
     let first = read().await?;
     let forms = &first["forms"];
     let sections = forms["value"]["namespaces"].as_array().expect("card schemas");
-    let current = dshr_plugin_host::DesktopRegistrations::open(
-        dshr_agent_core::plugin_runtime(), &crate::compatibility_host::desktop_installation()?, home,
-    ).await?.registry_release();
-    if current {
-        for ns in ["subagent", "web", "web-search-deepseek"] {
-            assert!(sections.iter().any(|row| row["ns"] == ns), "{ns}");
-        }
+    for ns in ["subagent", "web", "web-search-deepseek"] {
+        assert!(sections.iter().any(|row| row["ns"] == ns), "{ns}");
     }
     assert!(!sections.iter().any(|row| row["ns"] == "ui-theme"));
     assert!(sections.iter().any(|row| row["ns"] == "pwsh-sandbox" || row["ns"] == "bash-sandbox"));
@@ -506,19 +501,12 @@ async fn installed_settings_contributions_without_host() -> io::Result<()> {
     let lease = dshr_plugin_host::DesktopRegistrations::open(
         dshr_agent_core::plugin_runtime(), &crate::compatibility_host::desktop_installation()?, home,
     ).await?;
-    let current = lease.registry_release();
     let initial = first["enabled"].as_array().unwrap();
-    if current {
-        for name in ["ui-theme", "locale", "ui-chat", "ui-conversation", "ui-settings-session-log"] {
-            assert!(initial.contains(&json!(format!("@deepseek-ai/dsh-client-{name}"))), "{name}");
-        }
-    } else { assert_eq!(initial.len(), 6); }
-    let data = if current {
-        assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
-        json!({"value":lease.plugin_inventory().await?})
-    } else {
-        request("pluginInventory").await?
-    };
+    for name in ["ui-theme", "locale", "ui-chat", "ui-conversation", "ui-settings-session-log"] {
+        assert!(initial.contains(&json!(format!("@deepseek-ai/dsh-client-{name}"))), "{name}");
+    }
+    assert_eq!(request("pluginInventory").await.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+    let data = json!({"value":lease.plugin_inventory().await?});
     let presets = data["value"]["agentPresets"].as_array().unwrap();
     assert_eq!(presets.iter().filter(|preset| preset["isDefault"] == true).count(), 1);
     let standard = presets.iter().find(|preset| preset["id"] == "standard").unwrap();
@@ -731,5 +719,95 @@ async fn installed_settings_mutations_without_host() -> io::Result<()> {
     assert_eq!(removed["ok"], true);
     assert!(removed["value"]["value"]["servers"].get("fixture").is_none());
     assert!(fs::read_to_string(&patch)?.contains("# external write"));
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "uses the locked Desktop model discovery against a local HTTP stub"]
+async fn installed_model_discovery_without_host() -> io::Result<()> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let addr = listener.local_addr()?;
+    let server = tokio::spawn(async move {
+        for status_ok in [true, false] {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0u8; 4096];
+            let read = socket.read(&mut buf).await.unwrap();
+            let req = String::from_utf8_lossy(&buf[..read]);
+            assert!(req.starts_with("GET /v1/models "), "{req}");
+            if status_ok {
+                assert!(req.to_ascii_lowercase().contains("authorization: bearer test-discover-key"), "{req}");
+                let body = r#"{"object":"list","data":[{"id":"gpt-4o"},{"id":"o3-mini"}]}"#;
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            } else {
+                let body = r#"{"error":"unauthorized"}"#;
+                let response = format!(
+                    "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
+        }
+    });
+
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let panel = Settings::default();
+    panel.request(home, "describe".into(), json!({})).await?;
+
+    let base_url = format!("http://{addr}/v1");
+    let found = panel
+        .request(
+            home,
+            "models".into(),
+            json!({
+                "operation": "discoverModels",
+                "ns": "llm-pi-ai",
+                "request": {
+                    "baseURL": base_url,
+                    "api": "openai-completions",
+                    "apiKey": "test-discover-key"
+                }
+            }),
+        )
+        .await?;
+    assert_eq!(found["ok"], true, "{found}");
+    assert_eq!(
+        found["value"],
+        json!([{"id": "gpt-4o", "name": "gpt-4o"}, {"id": "o3-mini", "name": "o3-mini"}]),
+        "{found}"
+    );
+
+    let rejected = panel
+        .request(
+            home,
+            "models".into(),
+            json!({
+                "operation": "discoverModels",
+                "ns": "llm-pi-ai",
+                "request": {
+                    "baseURL": base_url,
+                    "api": "openai-completions",
+                    "apiKey": "bad-key"
+                }
+            }),
+        )
+        .await?;
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    assert!(
+        rejected["error"]["message"]
+            .as_str()
+            .is_some_and(|msg| !msg.is_empty()),
+        "{rejected}"
+    );
+
+    server.await.unwrap();
     Ok(())
 }

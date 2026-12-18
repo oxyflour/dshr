@@ -7,8 +7,14 @@ use crate::{Executor, ToolWorker};
 pub struct OriginalOffice(Arc<Executor>);
 
 impl OriginalOffice {
-    pub async fn open(owner: crate::PluginRuntime, executable: &Path, home: &Path, settings: Value) -> io::Result<Self> {
-        let worker = ToolWorker::for_desktop_scope(owner, executable, home, Duration::from_secs(180))?;
+    pub async fn open(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+        settings: Value,
+    ) -> io::Result<Self> {
+        let worker =
+            ToolWorker::for_desktop_scope(owner, executable, home, Duration::from_secs(180))?;
         let executor = worker.connect().await?;
         let opened = executor
             .request(

@@ -7,12 +7,9 @@ export function embeddedInput(host) {
   const pending = new Map();
   const client = createInputClient(host, async ({ signal }) => {
     const view = current;
-    const enabled = globalThis.dshrClients03
-      ? new Set(inputClients().filter(row => !view.disabledClients?.includes(row.name)).map(row => row.name))
-      : new Set(['input-trigger', 'commands', 'skill', 'reference',
-      'model-selection', 'permission-presets', 'agent-preset', 'agent-team']
-      .filter(key => key !== 'agent-team' || view.teamClient !== false)
-      .map(key => '@deepseek-ai/dsh-client-ui-' + key));
+    const enabled = new Set(inputClients()
+      .filter(row => !view.disabledClients?.includes(row.name))
+      .map(row => row.name));
     return { enabled, async call(method, args, cancellation) {
       const scope = cancellation ? AbortSignal.any([signal, cancellation]) : signal;
       scope.throwIfAborted();

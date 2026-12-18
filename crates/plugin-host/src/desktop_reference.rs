@@ -29,9 +29,7 @@ impl DesktopFileSearch {
             return Err(io::Error::other("文件引用配置含有不支持的表达式。"));
         }
         Ok(Self {
-            host: tokio::sync::RwLock::new(Some(
-                owner.acquire(executable, profile).await?,
-            )),
+            host: tokio::sync::RwLock::new(Some(owner.acquire(executable, profile).await?)),
             id: NEXT.fetch_add(1, Ordering::Relaxed).to_string(),
             directory: directory.to_owned(),
             config,

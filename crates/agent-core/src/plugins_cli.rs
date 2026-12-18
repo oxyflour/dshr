@@ -352,7 +352,9 @@ pub fn title(
         .build()?;
     let result = runtime.block_on(async {
         let mut host = match provider {
-            Some(provider) => PluginHost::for_title_provider(crate::runtime::root(), installation, provider),
+            Some(provider) => {
+                PluginHost::for_title_provider(crate::runtime::root(), installation, provider)
+            }
             None => PluginHost::new(crate::runtime::root(), installation, TIMEOUT),
         };
         let result = async {

@@ -215,9 +215,7 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
     } };
   }
 
-  const officeTools = loadDsh.registryRelease
-    ? ['document_render', 'document_convert', 'document_recalculate']
-    : ['office_render', 'office_convert', 'office_recalculate'];
+  const officeTools = ['document_render', 'document_convert', 'document_recalculate'];
   async function relayedProgramTools(packageName, names, operation, office = false) {
     const { name, Config, apply } = await loadDsh(packageName);
     return { name, Config, inject: ['tools'], apply(context, config) {
@@ -240,7 +238,7 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
         } }, office ? { ...registration, when: ({ agent }) => activeProgram?.args.officeActive === true
             && activeProgram.agent === agent } : registration);
       } };
-      apply({ on() {}, effect(fn) { if (loadDsh.registryRelease) fn(); },
+      apply({ on() {}, effect(fn) { fn(); },
         agents: { list: () => [] }, tools: { ...relay, include(source) {
           for (const tool of source.getAll()) relay.register(tool);
         } } }, config);
@@ -392,8 +390,8 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
     desktopTeamRelay = settings.desktopTeamRelay;
     desktopTeamBoard = settings.desktopTeamBoard === true;
     const mounts = [
-      ...(loadDsh.registryRelease ? [[(await loadDsh('dsh-session-data')).SessionDataService],
-        ['dsh-session-projection'], ['dsh-session-store']] : [['dsh-session'], ['dsh-session-projection']]),
+      [(await loadDsh('dsh-session-data')).SessionDataService],
+      ['dsh-session-projection'], ['dsh-session-store'],
       ['dsh-agent'], ['dsh-system-prompt'],
       ['dsh-fs-local', { cwd: settings.workspace }],
       ['dsh-working-directory', { defaultDirectory: settings.workspace }],
@@ -405,8 +403,8 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
       ['dsh-subagent', settings.subagent],
     );
     mounts.push(['dsh-tools']);
-    if (!loadDsh.registryRelease || !settings.program) {
-      mounts.push(['dsh-tool-executor-native', settings['tool-executor-native']]);
+    if (!settings.program) {
+      mounts.push(['dsh-tool-registry-native', settings['tool-executor-native']]);
     }
     if (typeof settings.desktopTodoParallel === 'boolean' && isolatedProgram) {
       mounts.push(['dsh-tool-todo', { allowParallelInProgress: settings.desktopTodoParallel }]);
@@ -426,8 +424,7 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
     }
     if (settings.desktopOffice) {
       if (!isolatedProgram) throw Error('Office tools require an isolated program');
-      const pkg = loadDsh.registryRelease ? 'dsh-tool-document' : 'dsh-tool-office';
-      mounts.push([await relayedProgramTools(pkg, officeTools, 'program/office', true), settings.desktopOffice]);
+      mounts.push([await relayedProgramTools('dsh-tool-document', officeTools, 'program/office', true), settings.desktopOffice]);
     }
     if (settings.desktopMcp) {
       if (!isolatedProgram) throw Error('Desktop MCP tools require an isolated program');
@@ -542,7 +539,7 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
       }
       mounts.push(['dsh-subprocess-local', settings.desktopShell ? settings.desktopShell.subprocess : settings.subprocess],
         ['dsh-sandbox-local', settings.desktopShell ? settings.desktopShell.sandbox : settings.sandbox],
-        ['dsh-ptc-runtime-node', loadDsh.registryRelease ? { ...runtime, executionMode: 'per-call' } : runtime]);
+        ['dsh-ptc-runtime-node', { ...runtime, executionMode: 'per-call' }]);
     }
     if (settings.desktopShell) {
       if (!isolatedProgram) throw Error('Desktop PowerShell requires an isolated program');
@@ -589,7 +586,7 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
       });
       for (const tool of definitions) ctx.tools.register(tool);
     }
-    if (settings.program && loadDsh.registryRelease) {
+    if (settings.program) {
       const { PtcToolRegistry, renderToolsSdk } = await loadDsh('dsh-tool-registry-ptc');
       const { projectToolSchema } = await loadDsh('dsh-tools');
       // The registry resolves bindings itself in 0.3. Filter both lookup paths
@@ -615,9 +612,6 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
         })), ctx.ptcRuntime.programFormat) }],
         execute: input => ctx.tools.execute(input),
       };
-    } else if (settings.program) {
-      const { PtcExecutor } = await loadDsh('dsh-tool-executor-ptc');
-      ptcExecutor = new PtcExecutor(ctx, settings['tool-executor-ptc'] ?? undefined);
     }
     if (settings.workflow || settings.program) {
       const originalEnsure = ctx.workingDirectory.ensure.bind(ctx.workingDirectory);
@@ -731,11 +725,11 @@ export function createTeamHandlers(ctx, loadDsh, onSnapshot, installSessionRoute
         }
         if (args.startup) await ctx.agents.announce(agent, 'startup', signal);
         async function run(caller) {
-          const toolSet = loadDsh.registryRelease ? {
+          const toolSet = {
             view: scope => new Map((ptcRegistry?.bindings(scope ?? caller) ?? ctx.tools.getAll(scope ?? caller))
               .map(tool => [tool.name, tool])),
             dispose() {},
-          } : await ctx.tools.resolve({ agent: caller, signal, modelSelection: args.modelSelection });
+          };
           try {
             const granted = {
               view(scope) {

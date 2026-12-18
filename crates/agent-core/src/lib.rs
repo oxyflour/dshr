@@ -13,7 +13,10 @@ pub mod compat_model;
 mod deepseek;
 mod desktop_profile;
 pub mod manual_terminal;
-pub use desktop_profile::{AccountRequest, DesktopAccount, DesktopLease, DesktopProfileSnapshot, DesktopProfileWatch, DesktopServices, DesktopSettings, ModelSettings, SettingsEdit};
+pub use desktop_profile::{
+    AccountRequest, DesktopAccount, DesktopLease, DesktopProfileSnapshot, DesktopProfileWatch,
+    DesktopServices, DesktopSettings, ModelSettings, SettingsEdit,
+};
 #[cfg(feature = "agent-phase-timings")]
 #[doc(hidden)]
 pub mod diagnostics;
@@ -131,6 +134,7 @@ pub use goals::interactive::{
     GoalCommandResult, GoalRef,
 };
 pub use goals::{GoalSettings, GoalTool};
+pub use inbox::JobNoticeEvidence;
 pub use interactive_delegation::{
     ChildModelRoute, InteractiveChildControl, InteractiveChildNotifications, InteractiveDelegation,
     InteractiveSubagentTools, ObserveInteractiveChild,
@@ -146,7 +150,6 @@ pub use interactive_questions::{
     QuestionAnswer, QuestionClaim, QuestionDecision, QuestionOption, QuestionRequest,
     QuestionResponder, UserQuestion, question_result_is_pending,
 };
-pub use inbox::JobNoticeEvidence;
 pub use interactive_sessions::{
     CompatibilityChildCursor, CompatibilitySnapshot, InteractivePermissionPreset,
     InteractiveSessions, ModelSelectionOutcome, PermissionCommandOutcome, SessionEntry,
@@ -161,8 +164,8 @@ pub use model::{
 };
 pub use model_retry::ModelRetryPolicy;
 pub use permission::{
-    ApprovalDecision, ApprovalPolicy, ApprovalRequest, ApprovalResponder, PermissionConfig,
-    ApprovedProfileCall, PermissionPreset, SandboxMode, add_file_approval_fields,
+    ApprovalDecision, ApprovalPolicy, ApprovalRequest, ApprovalResponder, ApprovedProfileCall,
+    PermissionConfig, PermissionPreset, SandboxMode, add_file_approval_fields,
 };
 pub use persistence::{
     PersistenceBackend, PersistenceConfig, PersistencePlugin, PersistenceSelection,

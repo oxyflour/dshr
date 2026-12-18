@@ -28,7 +28,12 @@ struct MemberCall {
 }
 
 impl TeamBoard {
-    pub(crate) fn new(team: &InteractiveTeam, home: &Path, root: &Path, session: &Session) -> io::Result<Self> {
+    pub(crate) fn new(
+        team: &InteractiveTeam,
+        home: &Path,
+        root: &Path,
+        session: &Session,
+    ) -> io::Result<Self> {
         let settings = TeamSettings::board_worker(root, session.workspace(), &team.config)?;
         let (requests, pending) = mpsc::channel();
         Ok(Self {

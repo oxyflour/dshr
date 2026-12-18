@@ -422,6 +422,7 @@ impl Guard {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply<T>(
     directory: &paths::SearchDirectory,
     target: &Target<'_>,

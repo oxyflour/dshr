@@ -14,7 +14,8 @@ impl DesktopMcp {
         home: &Path,
         root: &str,
     ) -> io::Result<Self> {
-        let profile = DesktopProfile::acquire(owner, executable, home, &["mcpManager", "tools"]).await?;
+        let profile =
+            DesktopProfile::acquire(owner, executable, home, &["mcpManager", "tools"]).await?;
         Ok(Self {
             profile,
             root: root.to_owned(),

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 
-export const chatClientDigest = '8f2ed1c092f54fa720424c65fbf18b838d12edc6e73f4fa1e212a1b688934105';
+export const chatClientDigest = '53c73560432b4f0ba854239e4ce0056199e5d73d7484e1cc9a6d5c4358951273';
 const overlay = 'shell.overlay';
 const seat = 'chat.quota-notice';
 const noop = () => {};

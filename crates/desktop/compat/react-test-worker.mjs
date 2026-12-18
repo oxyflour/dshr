@@ -20,8 +20,8 @@ export function registryRelease() {
   );
   release ??= inspectDesktopArchive(join(dirname(executable), 'resources', 'app.asar'),
     archive => archive.readJson('package.json').version);
-  assert(['0.2.2-rc.5', '0.3.0-rc.1'].includes(release));
-  return release === '0.3.0-rc.1';
+  assert.equal(release, '0.3.0-rc.1');
+  return true;
 }
 export function useEmbeddedFixture(path) {
   embeddedFixture = path;

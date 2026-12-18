@@ -17,7 +17,10 @@ use serde_json::json;
 #[cfg(test)]
 use url::Url;
 
-use super::{Conversation, Message, PluginsPage, TurnScope, WorkspaceAction, composer_attachments::NativeDraft};
+use super::{
+    Conversation, Message, PluginsPage, TurnScope, WorkspaceAction,
+    composer_attachments::NativeDraft,
+};
 
 pub(crate) enum ExportRequest {
     Copy,
@@ -81,7 +84,11 @@ impl Conversation {
         if self.is_blank_conversation() {
             return None;
         }
-        let saved = self.turn_started || self.sessions.iter().any(|entry| entry.id == scope.1 && entry.workspace == scope.0);
+        let saved = self.turn_started
+            || self
+                .sessions
+                .iter()
+                .any(|entry| entry.id == scope.1 && entry.workspace == scope.0);
         let flags = self.workspace_state.flags(&scope.1);
         let editable = saved && !flags.archived;
         let ready = !self.loading && !self.closing;
@@ -106,10 +113,15 @@ impl Conversation {
         cx: &mut Context<Self>,
     ) {
         use SessionHeaderAction::*;
-        let Some(menu) = self.session_header_menu_snapshot().filter(|menu| menu.session == session) else {
+        let Some(menu) = self
+            .session_header_menu_snapshot()
+            .filter(|menu| menu.session == session)
+        else {
             return;
         };
-        let Some(scope) = self.selected_scope() else { return };
+        let Some(scope) = self.selected_scope() else {
+            return;
+        };
         match action {
             Rename if menu.rename => self.begin_title_edit(cx),
             Fork if menu.fork == Some(true) => self.fork_current_session(cx),
@@ -119,12 +131,16 @@ impl Conversation {
             Unpin if menu.pin == Some(true) && menu.pinned => {
                 self.workspace_action(WorkspaceAction::Unpin, false, cx);
             }
-            Archive if menu.archive == Some(true) && !menu.archived => self.request_archive(false, cx),
+            Archive if menu.archive == Some(true) && !menu.archived => {
+                self.request_archive(false, cx)
+            }
             Unarchive if menu.archive == Some(true) && menu.archived => {
                 self.workspace_action(WorkspaceAction::Unarchive, false, cx);
             }
             Plugins if menu.plugins => self.open_plugins(PluginsPage::Session, cx),
-            CopyMarkdown if menu.export == Some(true) => self.start_session_export(scope, ExportRequest::Copy, None, cx),
+            CopyMarkdown if menu.export == Some(true) => {
+                self.start_session_export(scope, ExportRequest::Copy, None, cx)
+            }
             DownloadLog if menu.export == Some(true) => self.choose_session_export_path(scope, cx),
             Feedback if menu.feedback => {
                 if !self.open_hosted_feedback(None, cx) {
@@ -228,9 +244,9 @@ impl Conversation {
         self.status = Some("正在导出会话…".into());
         cx.notify();
         let target = scope.clone();
-        let worker = cx.background_executor().spawn(async move {
-            export_core::export(&home, &target.0, &target.1, request)
-        });
+        let worker = cx
+            .background_executor()
+            .spawn(async move { export_core::export(&home, &target.0, &target.1, request) });
         cx.spawn(async move |view, cx| {
             let result = worker.await;
             let _ = view.update(cx, |this, cx| {

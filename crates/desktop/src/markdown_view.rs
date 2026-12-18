@@ -10,8 +10,8 @@ use std::{
 use dshr_plugin_host::{CodeDiffKind, CodeDiffRow, code_diff_lines};
 use gpui::{
     AnyElement, App, ClickEvent, ClipboardItem, Div, Entity, FontStyle, FontWeight, HighlightStyle,
-    IntoElement, MouseButton, StrikethroughStyle, StyledImage, StyledText, TextAlign, UnderlineStyle, div,
-    prelude::*, px,
+    IntoElement, MouseButton, StrikethroughStyle, StyledImage, StyledText, TextAlign,
+    UnderlineStyle, div, prelude::*, px,
 };
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag};
 use rok_ui::prelude::{ActiveTheme, Button, ThemeColors};
@@ -53,8 +53,13 @@ pub(super) type FenceBody<'a> = dyn Fn(FenceBodyKind) -> AnyElement + 'a;
 pub(super) type FenceRenderer<'a> = dyn Fn(usize, &FenceBody<'_>) -> Option<AnyElement> + 'a;
 
 impl Markdown {
-    pub(super) fn with_images(images: std::collections::HashMap<String, Arc<gpui::RenderImage>>) -> Self {
-        Self { images, ..Self::default() }
+    pub(super) fn with_images(
+        images: std::collections::HashMap<String, Arc<gpui::RenderImage>>,
+    ) -> Self {
+        Self {
+            images,
+            ..Self::default()
+        }
     }
 
     #[cfg(test)]
@@ -76,6 +81,7 @@ impl Markdown {
         self.render_with_files(source, index, font_size, None, false, None, cx)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_with_files(
         &self,
         source: &str,
@@ -89,6 +95,7 @@ impl Markdown {
         self.render_with_fences(source, index, font_size, files, streaming, select, None, cx)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn render_with_fences(
         &self,
         source: &str,
@@ -102,8 +109,12 @@ impl Markdown {
     ) -> AnyElement {
         static NEXT_IMAGE_EPOCH: AtomicU64 = AtomicU64::new(1);
         let nodes = self.nodes(source);
-        let image_epoch = *self.image_epoch.get_or_init(|| NEXT_IMAGE_EPOCH.fetch_add(1, Ordering::Relaxed));
-        let selection = select.filter(|_| !streaming).and_then(|owner| SelectionSurface::new(owner, image_epoch, cx));
+        let image_epoch = *self
+            .image_epoch
+            .get_or_init(|| NEXT_IMAGE_EPOCH.fetch_add(1, Ordering::Relaxed));
+        let selection = select
+            .filter(|_| !streaming)
+            .and_then(|owner| SelectionSurface::new(owner, image_epoch, cx));
         let mut renderer = Renderer {
             colors: &cx.theme().colors,
             code_highlights: cx.try_global::<CodeHighlights>(),
@@ -161,7 +172,11 @@ pub(super) fn fenced_code(source: &str) -> Vec<Fence> {
                     if code.ends_with('\n') {
                         code.pop();
                     }
-                    fences.push(Fence { lang: lang.to_lowercase(), code, meta: meta.map(str::to_owned) });
+                    fences.push(Fence {
+                        lang: lang.to_lowercase(),
+                        code,
+                        meta: meta.map(str::to_owned),
+                    });
                 }
                 Node::Group(Tag::BlockQuote(_) | Tag::List(_) | Tag::Item, children) => {
                     collect(children, fences);
@@ -302,7 +317,8 @@ impl Renderer<'_> {
                 if let Some(fence) = self.render_fence(info, children) {
                     return Some(fence);
                 }
-                if !self.streaming && fence_info(info).0 == "math"
+                if !self.streaming
+                    && fence_info(info).0 == "math"
                     && let Some(formula) = self.display_formula(&code_text(children))
                 {
                     return Some(formula);
@@ -354,7 +370,8 @@ impl Renderer<'_> {
                 if diff { "diff" } else { lang },
                 wrapped,
             ),
-            FenceBodyKind::Math => self.formula(&source, ("hosted-fence-math", index))
+            FenceBodyKind::Math => self
+                .formula(&source, ("hosted-fence-math", index))
                 .unwrap_or_else(|| self.code_body(&source, "", true)),
         };
         fences(index, &body)
@@ -479,7 +496,9 @@ impl Renderer<'_> {
     }
 
     fn code_body(&self, source: &str, language: &str, wrapped: bool) -> AnyElement {
-        let content = self.code_highlights.and_then(|cache| cache.request(source, language));
+        let content = self
+            .code_highlights
+            .and_then(|cache| cache.request(source, language));
         if let Some(CodeContent::Diff(rows)) = content.as_deref() {
             return self.diff_code(source, rows, wrapped).into_any_element();
         }
@@ -487,7 +506,8 @@ impl Renderer<'_> {
             Some(CodeContent::Syntax(spans)) => code_highlights::styles(spans, self.dark),
             _ => Vec::new(),
         };
-        div().px_3()
+        div()
+            .px_3()
             .when(!wrapped, |code| code.whitespace_nowrap())
             .child(self.styled(source.to_owned(), highlights))
             .into_any_element()
@@ -550,11 +570,10 @@ impl Renderer<'_> {
                             .flex_1()
                             .min_w_0()
                             .when(!wrapped, |body| body.whitespace_nowrap())
-                            .child(
-                                self.styled(row.body(line).to_owned(),
-                                    code_highlights::styles(&row.spans, self.dark),
-                                ),
-                            ),
+                            .child(self.styled(
+                                row.body(line).to_owned(),
+                                code_highlights::styles(&row.spans, self.dark),
+                            )),
                     )
             }))
     }
@@ -651,11 +670,20 @@ impl Renderer<'_> {
         }
         if self.files.is_none() {
             for image in &content.images {
-                let Some(asset) = self.images.get(&image.destination) else { continue };
+                let Some(asset) = self.images.get(&image.destination) else {
+                    continue;
+                };
                 let size = asset.size(0);
-                let thumbnail = div().flex_none().max_w_full()
-                    .w(px(size.width.0 as f32)).h(px(size.height.0 as f32))
-                    .child(gpui::img(asset.clone()).size_full().object_fit(gpui::ObjectFit::Contain));
+                let thumbnail = div()
+                    .flex_none()
+                    .max_w_full()
+                    .w(px(size.width.0 as f32))
+                    .h(px(size.height.0 as f32))
+                    .child(
+                        gpui::img(asset.clone())
+                            .size_full()
+                            .object_fit(gpui::ObjectFit::Contain),
+                    );
                 embedded.push((image.range.clone(), thumbnail, None));
             }
         }
@@ -776,30 +804,44 @@ impl Renderer<'_> {
         if links.is_empty() {
             return text.into_any_element();
         }
-        let file_links = links.iter().filter_map(|(range, destination)| match destination {
-            LinkDestination::File(file) => Some((range.clone(), file.clone())),
-            LinkDestination::External(_) => None,
-        }).collect::<Vec<_>>();
+        let file_links = links
+            .iter()
+            .filter_map(|(range, destination)| match destination {
+                LinkDestination::File(file) => Some((range.clone(), file.clone())),
+                LinkDestination::External(_) => None,
+            })
+            .collect::<Vec<_>>();
         let files = self.files.clone();
         let selection = self.selection.clone();
         let click_layout = layout.clone();
-        let interactive = div().id(self.id("markdown-links")).min_w_0().cursor_pointer()
+        let interactive = div()
+            .id(self.id("markdown-links"))
+            .min_w_0()
+            .cursor_pointer()
             .on_click(move |event, _, cx| {
                 if event.standard_click()
                     && let ClickEvent::Mouse(event) = event
-                    && !selection.as_ref().is_some_and(|selection| selection.suppress_link(cx))
-                    && let (Ok(down), Ok(up)) = (click_layout.index_for_position(event.down.position),
-                        click_layout.index_for_position(event.up.position))
-                    && let Some((_, destination)) = links.iter().find(|(range, _)| range.contains(&down) && range.contains(&up))
+                    && !selection
+                        .as_ref()
+                        .is_some_and(|selection| selection.suppress_link(cx))
+                    && let (Ok(down), Ok(up)) = (
+                        click_layout.index_for_position(event.down.position),
+                        click_layout.index_for_position(event.up.position),
+                    )
+                    && let Some((_, destination)) = links
+                        .iter()
+                        .find(|(range, _)| range.contains(&down) && range.contains(&up))
                 {
                     destination.open(files.as_ref(), cx);
                 }
-            }).child(text);
+            })
+            .child(text);
         match self.files.clone() {
             Some(files) if !file_links.is_empty() => interactive
                 .on_mouse_down(MouseButton::Right, move |event, _, cx| {
                     if let Ok(index) = layout.index_for_position(event.position)
-                        && let Some((_, file)) = file_links.iter().find(|(range, _)| range.contains(&index))
+                        && let Some((_, file)) =
+                            file_links.iter().find(|(range, _)| range.contains(&index))
                     {
                         files.file_menu(file.clone(), event.position, cx);
                         cx.stop_propagation();

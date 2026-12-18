@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const packages = new Map([
   ['system-prompt', 'dsh-system-prompt'], ['tools', 'dsh-tools'],
-  ['tool-executor-native', 'dsh-tool-executor-native'], ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
+  ['tool-registry-native', 'dsh-tool-registry-native'], ['timeout-policy', 'dsh-tool-call-timeout-policy'],
   ['web', 'dsh-web'], ['web-fetch-http', 'dsh-web-fetch-http'],
   ['web-search-deepseek', 'dsh-web-search-deepseek'], ['web-deepseek-api', 'dsh-web-deepseek-api'],
 ]);
@@ -62,11 +62,10 @@ export function createWebHandlers(context, load, measure, withFetchAudit) {
       const available = name === 'web_search' ? await context.web.searchReady(route) : await context.web.fetchReady(route);
       if (available) ready.add(name);
     }
-    const visible = (load.registryRelease ? context.tools.getAll() : context.tools.definitions())
+    const visible = context.tools.getAll()
       .filter(definition => ready.has(definition.name));
     const { projectToolSchema } = await load('dsh-tools');
-    schemas = load.registryRelease ? visible.map(tool => projectToolSchema(tool, false))
-      : context.tools.selectExecutor().describe(visible).schemas;
+    schemas = visible.map(tool => projectToolSchema(tool, false));
     const names = new Set(schemas.map(schema => 'tool:' + schema.name));
     const definitions = new Map(visible.map(definition => [definition.name, definition]));
     const { sections } = await context.systemPrompt.assemble({ toolSet: { view: () => definitions } });
@@ -123,25 +122,17 @@ export function createWebHandlers(context, load, measure, withFetchAudit) {
       const benchmark = measure ? {} : undefined;
       const result = await activeCall.run({ id, callId, name, agent, audits, requestHost }, () => withFetchAudit(auditedFetch, async () => {
         const started = measure ? performance.now() : undefined;
-        if (load.registryRelease) {
-          await context.parallel('agent/created', { agent });
-          if (!context.tools.get(name, agent)) throw Error('Web tool is unavailable on this route');
-        }
-        const toolSet = load.registryRelease ? undefined
-          : await context.tools.resolve({ agent, modelSelection: { provider: route }, signal: cancel.signal });
+        await context.parallel('agent/created', { agent });
+        if (!context.tools.get(name, agent)) throw Error('Web tool is unavailable on this route');
         const resolved = measure ? performance.now() : undefined;
-        try {
-          const execution = await context.tools.execute({ agent, toolSet, signal: cancel.signal,
-            calls: [{ type: 'tool-call', id: callId, name, arguments: args.arguments }],
-          });
-          if (benchmark) {
-            benchmark.resolveMs = resolved - started;
-            benchmark.executeMs = performance.now() - resolved;
-          }
-          return execution;
-        } finally {
-          toolSet?.dispose();
+        const execution = await context.tools.execute({ agent, signal: cancel.signal,
+          calls: [{ type: 'tool-call', id: callId, name, arguments: args.arguments }],
+        });
+        if (benchmark) {
+          benchmark.resolveMs = resolved - started;
+          benchmark.executeMs = performance.now() - resolved;
         }
+        return execution;
       }));
       const [settled] = result.results;
       if (result.results.length !== 1 || settled.callId !== callId || result.additionalContexts.length || result.concluded) {

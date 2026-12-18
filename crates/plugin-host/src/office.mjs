@@ -78,13 +78,12 @@ export function createOfficeHandlers(ctx, load) {
     if (toolFiber && isDeepStrictEqual(toolConfig, config)) return;
     await toolFiber?.dispose();
     toolFiber = undefined;
-    const pkg = await load(load.registryRelease ? 'dsh-tool-document' : 'dsh-tool-office');
+    const pkg = await load('dsh-tool-document');
     const fiber = ctx.plugin(pkg.default ?? pkg, config);
     try {
       await fiber;
       const { projectToolSchema } = await load('dsh-tools');
-      const actual = load.registryRelease ? ctx.tools.getAll(agent).map(tool => projectToolSchema(tool, false))
-        : ctx.tools.schemas();
+      const actual = ctx.tools.getAll(agent).map(tool => projectToolSchema(tool, false));
       if (!isDeepStrictEqual(JSON.parse(JSON.stringify(actual)), schemas)) {
         throw Error('Office tool schemas differ from the locked Desktop definitions');
       }
@@ -110,7 +109,7 @@ export function createOfficeHandlers(ctx, load) {
         maxImagePixels: attachments.DEFAULT_MAX_IMAGE_PIXELS,
         maxImageDimension: attachments.DEFAULT_MAX_IMAGE_DIMENSION,
       };
-      for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-executor-native', 'dsh-office-kit']) {
+      for (const name of ['dsh-system-prompt', 'dsh-tools', 'dsh-tool-registry-native', 'dsh-office-kit']) {
         const pkg = await load(name);
         await ctx.plugin(pkg.default ?? pkg, name === 'dsh-office-kit' ? settings.kit : undefined);
       }
@@ -162,15 +161,12 @@ export function createOfficeHandlers(ctx, load) {
         }
         // The Rust step has already admitted these schemas. The original when
         // handler also sees them in the request header of this execution view.
-        const toolSet = load.registryRelease ? undefined : await ctx.tools.resolve({ agent, signal, selection: args.route });
-        try {
-          const batch = await ctx.tools.execute({ agent, signal, toolSet,
-            calls: [{ type: 'tool-call', id: args.callId, name: args.name, arguments: args.arguments }] });
-          if (batch.results.length !== 1 || batch.concluded || batch.additionalContexts.length) {
-            throw Error('unexpected Office tool result');
-          }
-          return batch.results[0];
-        } finally { toolSet?.dispose(); }
+        const batch = await ctx.tools.execute({ agent, signal,
+          calls: [{ type: 'tool-call', id: args.callId, name: args.name, arguments: args.arguments }] });
+        if (batch.results.length !== 1 || batch.concluded || batch.additionalContexts.length) {
+          throw Error('unexpected Office tool result');
+        }
+        return batch.results[0];
       } finally {
         done.abort();
         await cancellation;

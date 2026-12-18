@@ -7,7 +7,7 @@ async function registrySession(loadDsh, context, id, header, events, cut, mode) 
   return context.sessions.prepare(new ArraySessionData(log, context.sessionData), { mode });
 }
 
-function sessionRoutes(loadDsh, context, registryRelease = false) {
+function sessionRoutes(loadDsh, context) {
   async function onSnapshot({ header, events }, operation, host = context) {
     const { type, ...meta } = header;
     if (type !== 'session' || meta.version !== 4) throw Error('expected a v4 session snapshot');
@@ -15,9 +15,7 @@ function sessionRoutes(loadDsh, context, registryRelease = false) {
     if (cut < 0) throw Error('seeded snapshot has no inherited boundary');
     const length = events.length;
     const { SessionLogOffset } = await loadDsh('dsh-session');
-    const session = registryRelease
-      ? await registrySession(loadDsh, host, meta.id, meta, events, SessionLogOffset(cut), 'restore')
-      : host.sessions.prepare(meta.id, { meta, seed: events, inheritedEventCount: SessionLogOffset(cut), eventState: 'detached' });
+    const session = await registrySession(loadDsh, host, meta.id, meta, events, SessionLogOffset(cut), 'restore');
     const detach = host.sessions.enter(session);
     try {
       host.sessions.announce(session);

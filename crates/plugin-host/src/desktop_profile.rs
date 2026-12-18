@@ -48,10 +48,22 @@ impl Registration {
 
 /// The package manager may mutate only the Core-created working copy.
 pub enum DesktopPackageChange<'a> {
-    Install { spec: &'a str, options: Value },
-    Update { name: &'a str, version: &'a str, options: Value },
-    Remove { name: &'a str },
-    Enable { name: &'a str, enabled: bool },
+    Install {
+        spec: &'a str,
+        options: Value,
+    },
+    Update {
+        name: &'a str,
+        version: &'a str,
+        options: Value,
+    },
+    Remove {
+        name: &'a str,
+    },
+    Enable {
+        name: &'a str,
+        enabled: bool,
+    },
 }
 
 /// A read-only lease on the same runtime used by active plugin scopes.
@@ -91,23 +103,45 @@ impl DesktopRegistrations {
         schemas: &[(&'static str, &'static str)],
         edit: Option<(&str, &str, &Value, &[String])>,
     ) -> io::Result<Value> {
-        if schemas.iter().any(|(_, name)| !name.strip_prefix("@deepseek-ai/dsh-").is_some_and(|suffix|
-            !suffix.is_empty() && suffix.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        )) {
+        if schemas.iter().any(|(_, name)| {
+            !name
+                .strip_prefix("@deepseek-ai/dsh-")
+                .is_some_and(|suffix| {
+                    !suffix.is_empty()
+                        && suffix
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                })
+        }) {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        let grants: Vec<_> = schemas.iter()
+        let grants: Vec<_> = schemas
+            .iter()
             .map(|&(id, name)| Registration::pinned(id, name, false))
             .collect();
-        let edit = edit.map(|(id, source, changes, unset)| {
-            let (_, name) = schemas.iter().find(|(ns, _)| *ns == id).ok_or(io::ErrorKind::PermissionDenied)?;
-            Ok::<_, io::Error>(json!({"id":id,"name":name,"source":source,"changes":changes,"unset":unset}))
-        }).transpose()?;
-        self.0.chunks("profile/settings", json!({"grants": grants, "edit": edit, "conditions": self.conditions()}), Duration::from_secs(30)).await
+        let edit = edit
+            .map(|(id, source, changes, unset)| {
+                let (_, name) = schemas
+                    .iter()
+                    .find(|(ns, _)| *ns == id)
+                    .ok_or(io::ErrorKind::PermissionDenied)?;
+                Ok::<_, io::Error>(
+                    json!({"id":id,"name":name,"source":source,"changes":changes,"unset":unset}),
+                )
+            })
+            .transpose()?;
+        self.0
+            .chunks(
+                "profile/settings",
+                json!({"grants": grants, "edit": edit, "conditions": self.conditions()}),
+                Duration::from_secs(30),
+            )
+            .await
     }
 
     pub async fn registries(&self) -> io::Result<Value> {
-        self.transaction(Value::Null, Some(("registries", json!([])))).await
+        self.transaction(Value::Null, Some(("registries", json!([]))))
+            .await
     }
 
     pub async fn inspect_package(
@@ -117,12 +151,17 @@ impl DesktopRegistrations {
         cancel: impl Future<Output = ()>,
     ) -> io::Result<Value> {
         self.run_transaction(
-            Value::Null, Some(("inspect", json!([spec, {"registry":registry}]))), None, cancel,
-        ).await
+            Value::Null,
+            Some(("inspect", json!([spec, {"registry":registry}]))),
+            None,
+            cancel,
+        )
+        .await
     }
 
     pub async fn package_versions(&self, name: &str) -> io::Result<Value> {
-        self.transaction(Value::Null, Some(("listVersions", json!([name, {}])))).await
+        self.transaction(Value::Null, Some(("listVersions", json!([name, {}]))))
+            .await
     }
 
     async fn transaction(
@@ -130,7 +169,8 @@ impl DesktopRegistrations {
         operation: Value,
         query: Option<(&'static str, Value)>,
     ) -> io::Result<Value> {
-        self.run_transaction(operation, query, None, std::future::pending()).await
+        self.run_transaction(operation, query, None, std::future::pending())
+            .await
     }
 
     pub async fn prepare_package(
@@ -140,12 +180,21 @@ impl DesktopRegistrations {
         cancel: impl Future<Output = ()>,
     ) -> io::Result<Value> {
         let (method, params) = match change {
-            DesktopPackageChange::Install { spec, options } => ("installBundle", json!([spec, options])),
-            DesktopPackageChange::Update { name, version, options } => ("updateBundle", json!([name, version, options])),
+            DesktopPackageChange::Install { spec, options } => {
+                ("installBundle", json!([spec, options]))
+            }
+            DesktopPackageChange::Update {
+                name,
+                version,
+                options,
+            } => ("updateBundle", json!([name, version, options])),
             DesktopPackageChange::Remove { name } => ("removeBundle", json!([name])),
-            DesktopPackageChange::Enable { name, enabled } => ("setBundleEnabled", json!([name, enabled])),
+            DesktopPackageChange::Enable { name, enabled } => {
+                ("setBundleEnabled", json!([name, enabled]))
+            }
         };
-        self.run_transaction(Value::Null, Some((method, params)), Some(stage), cancel).await
+        self.run_transaction(Value::Null, Some((method, params)), Some(stage), cancel)
+            .await
     }
 
     async fn run_transaction(
@@ -157,7 +206,11 @@ impl DesktopRegistrations {
     ) -> io::Result<Value> {
         // Keep each disposable profile private until its effects have drained.
         let _exclusive = self.0.projection.lock().await;
-        let home = self.0.profile_dir().parent().ok_or(io::ErrorKind::InvalidInput)?;
+        let home = self
+            .0
+            .profile_dir()
+            .parent()
+            .ok_or(io::ErrorKind::InvalidInput)?;
         let read_only = operation.get("readInventory") == Some(&Value::Bool(true));
         let (service, selection) = if read_only {
             ("pluginInventory", self.0.graph.read_inventory(home)?)
@@ -176,17 +229,32 @@ impl DesktopRegistrations {
                 "conditions": self.conditions()
             }
         });
-        let profile = DesktopProfile { host: self.0.clone(), token, plan, roster: None };
+        let profile = DesktopProfile {
+            host: self.0.clone(),
+            token,
+            plan,
+            roster: None,
+        };
         profile.host.mount(&profile.plan).await?;
         let result = if read_only {
-            profile.request("profile/metadata", json!({
-                "service":service, "queries":{"inventory":"list"}
-            }), Duration::from_secs(30)).await
+            profile
+                .request(
+                    "profile/metadata",
+                    json!({
+                        "service":service, "queries":{"inventory":"list"}
+                    }),
+                    Duration::from_secs(30),
+                )
+                .await
         } else if let Some((method, params)) = query {
-            let request = profile.request("profile/call", json!({
-                "service":"pluginManager", "method":method, "params":params,
-                "withSignal":matches!(method, "inspect" | "listVersions"),
-            }), Duration::from_secs(if stage.is_some() { 3600 } else { 90 }));
+            let request = profile.request(
+                "profile/call",
+                json!({
+                    "service":"pluginManager", "method":method, "params":params,
+                    "withSignal":matches!(method, "inspect" | "listVersions"),
+                }),
+                Duration::from_secs(if stage.is_some() { 3600 } else { 90 }),
+            );
             tokio::pin!(request);
             tokio::select! {
                 biased;
@@ -205,13 +273,19 @@ impl DesktopRegistrations {
                 }
             }
         } else {
-            profile.request("profile/metadata", json!({
-                "activation": operation.get("activation"),
-                "bundle": operation.get("bundle"),
-                "detail": operation.get("detail"),
-                "service": "pluginManager",
-                "queries": {"plugins":"listPlugins", "bundles":"listBundles"}
-            }), Duration::from_secs(30)).await
+            profile
+                .request(
+                    "profile/metadata",
+                    json!({
+                        "activation": operation.get("activation"),
+                        "bundle": operation.get("bundle"),
+                        "detail": operation.get("detail"),
+                        "service": "pluginManager",
+                        "queries": {"plugins":"listPlugins", "bundles":"listBundles"}
+                    }),
+                    Duration::from_secs(30),
+                )
+                .await
         };
         profile.close().await?;
         result
@@ -225,25 +299,40 @@ impl DesktopRegistrations {
         enabled: bool,
         source: &str,
     ) -> io::Result<Value> {
-        self.metadata(json!({"activation":{"id":id, "name":name, "enabled":enabled, "source":source}})).await
+        self.metadata(
+            json!({"activation":{"id":id, "name":name, "enabled":enabled, "source":source}}),
+        )
+        .await
     }
 
     pub async fn prepare_bundle(&self, name: &str, enabled: bool) -> io::Result<Value> {
-        self.metadata(json!({"bundle":{"name":name, "enabled":enabled}})).await
+        self.metadata(json!({"bundle":{"name":name, "enabled":enabled}}))
+            .await
     }
 
-    pub async fn bundle_detail(&self, name: &str, language: &str, image: Option<&str>) -> io::Result<Value> {
-        self.metadata(json!({"detail":{"name":name,"language":language,"image":image}})).await
+    pub async fn bundle_detail(
+        &self,
+        name: &str,
+        language: &str,
+        image: Option<&str>,
+    ) -> io::Result<Value> {
+        self.metadata(json!({"detail":{"name":name,"language":language,"image":image}}))
+            .await
     }
 
     /// Neither the client nor a profile patch can select another RPC method.
     pub async fn inventory(&self) -> io::Result<Value> {
         let result = self.metadata(Value::Null).await?;
-        if !result["plugins"].as_array().is_some_and(|rows| rows.iter().all(|row| {
-            row["entryId"].is_string() && row["moduleName"].is_string() && row["enabled"].is_boolean()
-        })) || !result["bundles"].as_array().is_some_and(|rows| rows.iter().all(|row| {
-            row["name"].is_string() && row["rows"].is_array()
-        })) {
+        if !result["plugins"].as_array().is_some_and(|rows| {
+            rows.iter().all(|row| {
+                row["entryId"].is_string()
+                    && row["moduleName"].is_string()
+                    && row["enabled"].is_boolean()
+            })
+        }) || !result["bundles"].as_array().is_some_and(|rows| {
+            rows.iter()
+                .all(|row| row["name"].is_string() && row["rows"].is_array())
+        }) {
             return Err(io::ErrorKind::InvalidData.into());
         }
         Ok(result)
@@ -289,11 +378,18 @@ impl DesktopRegistrations {
         let mut result = self.metadata(json!({"readInventory":true})).await?;
         let inventory = result["inventory"].take();
         let metadata = |row: &Value| row["moduleName"].is_string() && row.get("config").is_none();
-        if !inventory["entries"].as_array().is_some_and(|rows|
-            rows.iter().all(|row| metadata(row) && row["entryId"].is_string() && row["enabled"].is_boolean()))
-            || !inventory["agentPresets"].as_array().is_some_and(|presets| presets.iter().all(|preset|
-                preset["id"].is_string() && preset["rows"].as_array().is_some_and(|rows| rows.iter().all(metadata))))
-        {
+        if !inventory["entries"].as_array().is_some_and(|rows| {
+            rows.iter().all(|row| {
+                metadata(row) && row["entryId"].is_string() && row["enabled"].is_boolean()
+            })
+        }) || !inventory["agentPresets"].as_array().is_some_and(|presets| {
+            presets.iter().all(|preset| {
+                preset["id"].is_string()
+                    && preset["rows"]
+                        .as_array()
+                        .is_some_and(|rows| rows.iter().all(metadata))
+            })
+        }) {
             return Err(io::ErrorKind::InvalidData.into());
         }
         Ok(inventory)
@@ -301,14 +397,28 @@ impl DesktopRegistrations {
 
     /// Return names only. Neither a disabled entry nor a replacement inherits a grant.
     pub async fn enabled(
-        &self, entries: &[(&'static str, &'static str)],
+        &self,
+        entries: &[(&'static str, &'static str)],
     ) -> io::Result<Vec<&'static str>> {
-        let grants: Vec<_> = entries.iter().map(|&(id, name)| Registration::pinned(id, name, false)).collect();
-        let rows = self.0.request("profile/inspect", json!({"grants":grants})).await?;
-        rows.as_array().ok_or(io::ErrorKind::InvalidData)?.iter().map(|row| {
-            entries.iter().find(|&&(id, name)| row["id"] == id && row["name"] == name)
-                .map(|&(_,name)| name).ok_or_else(||io::ErrorKind::PermissionDenied.into())
-        }).collect()
+        let grants: Vec<_> = entries
+            .iter()
+            .map(|&(id, name)| Registration::pinned(id, name, false))
+            .collect();
+        let rows = self
+            .0
+            .request("profile/inspect", json!({"grants":grants}))
+            .await?;
+        rows.as_array()
+            .ok_or(io::ErrorKind::InvalidData)?
+            .iter()
+            .map(|row| {
+                entries
+                    .iter()
+                    .find(|&&(id, name)| row["id"] == id && row["name"] == name)
+                    .map(|&(_, name)| name)
+                    .ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+            })
+            .collect()
     }
 
     pub async fn require(
@@ -454,10 +564,7 @@ impl DesktopProfile {
         {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
-        profile
-            .host
-            .mount(&profile.plan)
-            .await?;
+        profile.host.mount(&profile.plan).await?;
         Ok(profile)
     }
     pub(crate) async fn request(
@@ -472,7 +579,12 @@ impl DesktopProfile {
 }
 
 impl DesktopShared {
-    async fn chunks(&self, operation: &'static str, args: Value, timeout: Duration) -> io::Result<Value> {
+    async fn chunks(
+        &self,
+        operation: &'static str,
+        args: Value,
+        timeout: Duration,
+    ) -> io::Result<Value> {
         let mut text = String::new();
         let complete = self
             .request_with_callback(operation, args, timeout, &mut |op, part| {
@@ -493,7 +605,10 @@ impl DesktopShared {
 
 impl DesktopProfile {
     pub(crate) async fn close(mut self) -> io::Result<()> {
-        self.host.clone().unmount(std::mem::take(&mut self.token))?.await??;
+        self.host
+            .clone()
+            .unmount(std::mem::take(&mut self.token))?
+            .await??;
         Ok(())
     }
 }
@@ -544,22 +659,43 @@ impl DesktopRemote {
         method: &'static str,
         params: Vec<Value>,
     ) -> io::Result<Value> {
-        self.0.request("profile/call", json!({ "service":service, "method":method,
-            "params":params }), Duration::from_secs(15)).await
+        self.0
+            .request(
+                "profile/call",
+                json!({ "service":service, "method":method,
+            "params":params }),
+                Duration::from_secs(15),
+            )
+            .await
     }
 
     pub fn stream(
-        self: &Arc<Self>, service: &'static str, method: &'static str, params: Vec<Value>,
+        self: &Arc<Self>,
+        service: &'static str,
+        method: &'static str,
+        params: Vec<Value>,
     ) -> io::Result<crate::DesktopStream> {
-        self.0.host.stream(self.clone(), json!({"token":self.0.token, "service":service,
-            "method":method, "params":params}))
+        self.0.host.stream(
+            self.clone(),
+            json!({"token":self.0.token, "service":service,
+            "method":method, "params":params}),
+        )
     }
 
     pub async fn call_with_signal(
-        &self, service: &'static str, method: &'static str, params: Vec<Value>,
+        &self,
+        service: &'static str,
+        method: &'static str,
+        params: Vec<Value>,
     ) -> io::Result<Value> {
-        self.0.request("profile/call", json!({ "service":service, "method":method,
-            "params":params, "withSignal":true }), Duration::from_secs(60)).await
+        self.0
+            .request(
+                "profile/call",
+                json!({ "service":service, "method":method,
+            "params":params, "withSignal":true }),
+                Duration::from_secs(60),
+            )
+            .await
     }
 
     pub async fn prepare_config(
@@ -572,7 +708,13 @@ impl DesktopRemote {
         if !name.starts_with("@deepseek-ai/dsh-") || !changes.is_object() {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        self.0.request("profile/config", json!({ "id":id, "name":name,
-            "source":source, "changes":changes }), Duration::from_secs(15)).await
+        self.0
+            .request(
+                "profile/config",
+                json!({ "id":id, "name":name,
+            "source":source, "changes":changes }),
+                Duration::from_secs(15),
+            )
+            .await
     }
 }

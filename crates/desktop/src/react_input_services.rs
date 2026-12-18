@@ -1,5 +1,6 @@
 use crate::child_turns::ActiveSession;
 use crate::compatibility_host::{desktop_installation, reference_candidates};
+use crate::input_catalog::Commands;
 use dshr_agent_core::InteractiveSessions;
 use dshr_plugin_host::{DesktopFileSearch, profile::ProfilePlan};
 use serde_json::{Value, json};
@@ -9,7 +10,6 @@ use tokio::{
     sync::OnceCell,
     task::{AbortHandle, JoinSet},
 };
-use crate::input_catalog::Commands;
 
 #[derive(serde::Deserialize, Clone)]
 struct ReferenceScope {
@@ -63,10 +63,9 @@ impl ReferenceScope {
     async fn catalog(self, method: &str, session: &str) -> io::Result<Value> {
         let preset = self.preset.as_deref();
         let value = if method == "commands/list" {
-            match Commands::local(&self.home, preset, self.locked)? {
-                Some(catalog) => catalog.list,
-                None => Commands::project(&self.home, preset, self.locked).await?.list,
-            }
+            Commands::project(&self.home, preset, self.locked)
+                .await?
+                .list
         } else {
             json!({"skills":crate::input_catalog::skills(&self.home, preset, self.locked,
                 &self.workspace,self.current.as_deref(),session).await?})
@@ -174,13 +173,12 @@ impl Services {
                 self.serial = message["serial"].as_u64().unwrap_or_default();
                 self.session = message["session"].as_str().unwrap_or_default().to_owned();
             }
-            Some("track") if message["serial"] == self.serial => {
-                if message["frozen"] == true
-                    || !message["draft"].as_str().is_some_and(|s| s.contains('@'))
-                {
-                    self.release_files();
-                }
-                return;
+            Some("track")
+                if message["serial"] == self.serial
+                    && (message["frozen"] == true
+                        || !message["draft"].as_str().is_some_and(|s| s.contains('@'))) =>
+            {
+                self.release_files();
             }
             _ => {}
         }
@@ -229,12 +227,16 @@ impl Services {
         let serial = self.serial;
         let handle = self.jobs.spawn_local(async move {
             let result = match references.filter(|_| permitted) {
-                Some(scope) if matches!(method.as_str(), "skills/list" | "commands/list") =>
-                    scope.catalog(&method, &session).await,
-                Some(scope) => scope.candidates(&method,session,args,files).await,
+                Some(scope) if matches!(method.as_str(), "skills/list" | "commands/list") => {
+                    scope.catalog(&method, &session).await
+                }
+                Some(scope) => scope.candidates(&method, session, args, files).await,
                 None => Err(io::ErrorKind::PermissionDenied.into()),
-            }.unwrap_or_else(|error| json!({"ok":false,"error":{"code":"gateway/service-unavailable",
-                "message":error.to_string()}}));
+            }
+            .unwrap_or_else(|error| {
+                json!({"ok":false,"error":{"code":"gateway/service-unavailable",
+                "message":error.to_string()}})
+            });
             json!({"kind":"reply","id":id,"serial":serial,"result":result})
         });
         self.active.insert(id, handle);
@@ -311,7 +313,17 @@ mod tests {
                 if id == 1 {
                     assert_eq!(reply["result"]["ok"], false);
                 } else {
-                    assert_eq!(reply["kind"], "reply"); assert_eq!(reply["result"]["value"], crate::stock_turn::commands(Some("standard"), false)?);
+                    assert_eq!(reply["kind"], "reply");
+                    assert_eq!(
+                        reply["result"]["value"],
+                        crate::input_catalog::Commands::project(
+                            root.path(),
+                            Some("standard"),
+                            false
+                        )
+                        .await?
+                        .list
+                    );
                 }
             }
             Ok(())
@@ -322,8 +334,12 @@ mod tests {
     fn expired_catalog_request_cannot_reach_a_new_session() -> io::Result<()> {
         let mut services = Services::default();
         services.prepare(&mut json!({"kind":"show", "serial":2, "session":"new"}));
-        assert!(services.dispatch(json!({"kind":"service", "serial":1, "id":7,
-            "method":"commands/list", "args":{"agentId":"old"}}))?.is_none());
+        assert!(
+            services
+                .dispatch(json!({"kind":"service", "serial":1, "id":7,
+            "method":"commands/list", "args":{"agentId":"old"}}))?
+                .is_none()
+        );
         assert!(services.active.is_empty());
         assert!(services.jobs.is_empty());
         Ok(())

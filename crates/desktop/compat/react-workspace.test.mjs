@@ -40,7 +40,7 @@ test('stock shortcut reference opens, searches live bindings and restores its em
 });
 
 test('registry forms mount by identity, save through Core and disappear on disable', { timeout: 15000 }, async t => {
-  if (!registryRelease()) return t.skip('0.3 registry only');
+  registryRelease();
   const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
   const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
   const panel = frame => find(frame, node => node.seat === 'workspace.settings');
@@ -595,7 +595,7 @@ test('locked sidebar registers the original session, plugin and schedule navigat
   const caption = frame => find(frame, node => node.seat === 'sidebar.caption');
   const toggle = frame => find(frame, node => node.nativeSlot === 'left-sidebar-toggle');
   const buttons = node => nodes(node).filter(node => node.tag === 'button');
-  const rows = frame => buttons(nav(frame)).filter(node => node.style.height !== 28);
+  const rows = frame => buttons(nav(frame)).filter(node => node.style.height !== 28 && node.style.height !== 24);
   refresh(null, true, 'show');
   let frame = await next(frame => rows(frame).length === 4);
   let [start, plugins, schedules] = rows(frame);
@@ -604,8 +604,10 @@ test('locked sidebar registers the original session, plugin and schedule navigat
   assert.match(schedules.label, /任务/);
   assert.equal(start.style.height, 38);
   assert.notEqual(start.style.hoverColor, start.style.backgroundColor);
+  const parentOf = (root, target) => nodes(root).find(node => node.children?.includes(target));
   for (const button of buttons(nav(frame))) {
-    assert.equal(typeof button.style.hoverColor, 'number', button.label);
+    const hover = button.style.hoverColor ?? parentOf(nav(frame), button)?.style.hoverColor;
+    assert.equal(typeof hover, 'number', button.label);
   }
   const workspaces = find(frame, node => node.seat === 'sidebar.workspaces');
   for (const label of ['搜索会话', '视图选项', '添加工作区']) {
@@ -778,15 +780,13 @@ test('locked sidebar settings launcher delegates opening to the native window', 
   show(true, false, 'show');
   const button = launcher(await next(frame => launcher(frame)));
   assert.equal(button.title, '设置');
-  assert.equal(button.style.height, 44);
-  const avatar = button.children.find(node => node.style?.radius === 12);
-  assert.equal(avatar?.style.width, 24);
-  assert.equal(avatar?.style.height, 24);
+  assert.equal(button.style.height, 32);
+  assert.equal(button.style.radius, 12);
+  assert.equal(button.style.flexDirection, 'row');
   const icon = nodes(button).find(node => node.svg);
-  assert.equal(icon.style.width, 16);
-  assert.equal(icon.style.height, 16);
-  assert.match(icon.svg, /stroke-width="1\.3"/);
-  assert.equal(avatar.style.flexDirection, 'row');
+  assert.equal(icon.style.width, 14);
+  assert.equal(icon.style.height, 14);
+  assert(nodes(button).some(node => node.text === '更多'));
   event(button, 'key', { key: 'Enter', composing: true });
   event(button, 'key', { key: 'Enter' });
   await expectOpen();
@@ -1466,7 +1466,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   const name = '@deepseek-ai/dsh-experimental-auto-review';
   const result = enabled => ({ ok: true, value: { capabilities: { managementAvailable: true }, plugins: [],
     bundles: [{ name, enabled, official: true, availability: 'installation', optional: true,
-      version: registryRelease() ? '0.3.0-rc.1' : '0.2.2-rc.5', rows: [], meta: { title: { zh: '测试包' } } }] } });
+      version: '0.3.0-rc.1', rows: [], meta: { title: { zh: '测试包' } } }] } });
   send({ kind: 'show', snapshot: snapshot(41) });
   const first = await next(inventory);
   assert.equal(first.generation, 41);
@@ -1475,7 +1475,6 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   const button = (frame, label) => nodes(panel(frame)).find(node => node.label === label);
   const details = frame => frame.operation === 'panelRequest' && frame.method === 'readBundleDetail';
   const openExperimental = async () => {
-    if (!registryRelease()) return;
     const more = frame => nodes(panel(frame)).find(node => node.tag === 'button'
       && nodes(node).some(child => child.text === '更多'));
     const home = await next(frame => more(frame) || inventory(frame));
@@ -1493,7 +1492,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
   event(button(retry, '重试'), 'click');
   reply(await next(details), { ok: true, value: { status: 'found', path: 'docs/DETAIL.zh.md', markdown: '# 文档' } });
   const loaded = await next(frame => nodes(panel(frame)).some(node => node.markdown === '# 文档'));
-  event(button(loaded, registryRelease() ? '返回 实验性插件' : '返回插件'), 'click');
+  event(button(loaded, '返回 实验性插件'), 'click');
   event(toggle(await next(frame => button(frame, '查看 测试包'))), 'click');
   const edit = await next(frame => frame.operation === 'panelRequest');
   assert.equal(edit.generation, 41);
@@ -1649,7 +1648,7 @@ test('locked account Client follows the settings lifetime', { timeout: 15000 }, 
 });
 
 test('Agent presets settings opens the original section and saves the PTC default', { timeout: 15000 }, async t => {
-  if (!registryRelease()) return t.skip('0.3 registry only');
+  registryRelease();
   const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
   const panel = frame => find(frame, node => node.seat === 'workspace.settings');
   const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
@@ -1712,27 +1711,40 @@ test('locked settings contributions follow the profile and release the inventory
     (row.label === label || nodes(row).some(n => n.text === label)));
   const enabled = ['host-plugin-inventory', 'client-ui-settings-session-log', 'client-ui-settings-plugins',
     'client-ui-settings-models', 'client-ui-settings-plugin-inventory'].map(key => '@deepseek-ai/dsh-' + key);
-  const section = ns => ({ ns, revision: 4, value: { enabled: false }, user: {}, base: {}, secrets: [],
-    schema: { uid: 2, refs: { 1: { type: 'boolean', meta: {} }, 2: { type: 'object', meta: {}, dict: { enabled: 1 } } } } });
-  const value = { writable: true, namespaces: [section('ui-settings'), section('session-log-deepseek'), section('llm-deepseek')] };
+  const section = (ns, schema) => ({ ns, revision: 4, value: { enabled: false }, user: {}, base: {}, secrets: [],
+    schema: schema ?? { uid: 2, refs: { 1: { type: 'boolean', meta: {} }, 2: { type: 'object', meta: {}, dict: { enabled: 1 } } } } });
+  const piAiSchema = {
+    uid: 10,
+    refs: {
+      1: { type: 'const', value: 'openai-completions', meta: {} },
+      2: { type: 'const', value: 'openai-responses', meta: {} },
+      3: { type: 'const', value: 'anthropic-messages', meta: {} },
+      4: { type: 'const', value: 'google-generative-ai', meta: {} },
+      5: { type: 'union', list: [1, 2, 3, 4], meta: {} },
+      6: { type: 'string', meta: {} },
+      7: { type: 'object', dict: { api: 5, baseURL: 6, displayName: 6 }, meta: {} },
+      8: { type: 'dict', inner: 7, meta: {} },
+      10: { type: 'object', dict: { providers: 8 }, meta: {} },
+    },
+  };
+  const value = { writable: true, namespaces: [section('ui-settings'), section('session-log-deepseek'), section('llm-deepseek'),
+    section('llm-pi-ai', piAiSchema)] };
   const label = '在使用官方模型 API 时上传 Session Log';
   send({ kind: 'show', snapshot: show(31) });
   reply(await action('describe'), { ok: true, value, enabled });
   const rendered = await next(frame => button(frame, label));
-  assert.equal(Boolean(button(rendered, '内置插件')), !registryRelease());
-  if (registryRelease()) {
-    for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.3.0-rc.1']) {
-      assert(nodes(panel(rendered)).some(node => node.text === text), text);
-    }
-    assert(!nodes(panel(rendered)).some(node => node.text === 'enabled'),
-      'ui-settings-general must not render a duplicate raw enabled row');
-    const optionsScroll = nodes(panel(rendered)).find(node => node.style?.scroll && node.style.fullWidth);
-    assert.equal(optionsScroll?.style.flexDirection, 'column');
-    const closeBtn = button(rendered, '关闭');
-    assert.equal(closeBtn?.style?.flexNone, true);
-    assert.equal(closeBtn?.style?.width, 28);
-    assert.equal(closeBtn?.style?.height, 28);
+  assert(!button(rendered, '内置插件'));
+  for (const text of ['会话偏好', '数据管理', '版本与更新', '当前版本：0.3.0-rc.1']) {
+    assert(nodes(panel(rendered)).some(node => node.text === text), text);
   }
+  assert(!nodes(panel(rendered)).some(node => node.text === 'enabled'),
+    'ui-settings-general must not render a duplicate raw enabled row');
+  const optionsScroll = nodes(panel(rendered)).find(node => node.style?.scroll && node.style.fullWidth);
+  assert.equal(optionsScroll?.style.flexDirection, 'column');
+  const closeBtn = button(rendered, '关闭');
+  assert.equal(closeBtn?.style?.flexNone, true);
+  assert.equal(closeBtn?.style?.width, 28);
+  assert.equal(closeBtn?.style?.height, 28);
   const description = nodes(panel(rendered)).find(n => n.tag === 'div'
     && n.children.length === 2 && n.children[0].children.some(text => text.text === label));
   assert.equal(description.style.flexDirection, 'column');
@@ -1743,47 +1755,39 @@ test('locked settings contributions follow the profile and release the inventory
     const request = await action('models');
     assert.equal(request.input.operation, operation);
     const value = operation === 'listProviders' ? [{ id: 'deepseek-official', name: 'DeepSeek' }]
-      : operation === 'listConfigurableProviders' ? [{ provider: 'deepseek-official', displayName: 'DeepSeek',
-        settingsNs: 'llm-deepseek', settingsPath: [] }] : {};
+      : operation === 'listConfigurableProviders' ? [
+        { provider: 'deepseek-official', displayName: 'DeepSeek', settingsNs: 'llm-deepseek', settingsPath: [] },
+        { provider: 'openai', displayName: 'OpenAI', settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'openai'] },
+      ] : {};
     reply(request, { ok: true, value });
   }
   const models = await next(frame => button(frame, '编辑 DeepSeek (deepseek-official)'));
+  assert(!nodes(panel(models)).some(node => (node.text ?? '').includes('预览版说明')),
+    '0.3 settings-models must not display web-only 0.2 preview notice');
   const editBtn = button(models, '编辑 DeepSeek (deepseek-official)');
-  if (registryRelease()) {
-    assert.equal(editBtn.style.flexNone, true);
-    assert.equal(editBtn.style.noWrap, true);
-  }
+  assert.equal(editBtn.style.flexNone, true);
+  assert.equal(editBtn.style.noWrap, true);
   event(editBtn, 'click');
   const editor = await next(frame => nodes(panel(frame)).some(n => n.input?.masked));
-  if (registryRelease()) {
-    const maskedCard = nodes(panel(editor)).find(n => n.tag === 'li' && n.style?.padding
-      && nodes(n).some(child => child.input?.masked));
-    assert(maskedCard?.style.fullWidth, 'expanded model editor card keeps fullWidth');
-  }
-  if (registryRelease()) {
-    event(button(editor, '通用设置'), 'click');
+  const maskedCard = nodes(panel(editor)).find(n => n.tag === 'li' && n.style?.padding
+    && nodes(n).some(child => child.input?.masked));
+  assert(maskedCard?.style.fullWidth, 'expanded model editor card keeps fullWidth');
+  event(button(editor, '添加模型提供商'), 'click');
+    const addMode = await next(frame => button(frame, '自定义模型 API'));
+    assert(button(addMode, '第三方模型提供商'));
+    event(button(addMode, '自定义模型 API'), 'click');
+    const customForm = await next(frame => button(frame, '创建提供商') && button(frame, '添加模型'));
+    event(button(customForm, '添加模型'), 'click');
+    const checkbox = (frame, text) => nodes(panel(frame)).find(node => node.domRole === 'checkbox'
+      && (node.label === text || nodes(node).some(child => child.text === text)));
+    const withModel = await next(frame => checkbox(frame, '文本') && checkbox(frame, '图片'));
+    assert.equal(checkbox(withModel, '图片').selected, false);
+    event(checkbox(withModel, '图片'), 'click');
+    await next(frame => checkbox(frame, '图片')?.selected === true);
+    event(button(withModel, '通用设置'), 'click');
     const general = await next(frame => button(frame, label) || frame.method === 'pluginInventory');
     assert(button(general, label) && !button(general, '内置插件'));
     assert(!nodes(panel(general)).some(node => node.input?.masked));
-  } else {
-    event(button(editor, '内置插件'), 'click');
-    const inventory = await action('pluginInventory');
-    assert.equal(inventory.generation, 31);
-    reply(inventory, { ok: true, value: { entries: Array.from({ length: 60 }, (_, i) => ({
-      entryId: 'include:test' + i, moduleName: '@test/listed' + i, enabled: true, fiberPhase: null,
-    })) } });
-    const loaded = await next(frame => button(frame, '全局插件'));
-    event(button(loaded, '全局插件'), 'click');
-    const contains = (frame, i) => nodes(panel(frame)).some(n => n.label?.startsWith('listed' + i + ','));
-    const page = await next(frame => contains(frame, 0));
-    assert(!contains(page, 59));
-    event(button(page, '下一页'), 'click');
-    const second = await next(frame => contains(frame, 24));
-    assert(!contains(second, 0));
-    event(nodes(panel(second)).find(n => n.input), 'change', { value: 'listed59' });
-    const result = await next(frame => contains(frame, 59));
-    assert(!button(result, '下一页'));
-  }
   send({ kind: 'update', snapshot: show(null) });
   await next(frame => frame.tree && !panel(frame));
   send({ kind: 'update', snapshot: show(32) });
@@ -1796,7 +1800,7 @@ test('locked settings contributions follow the profile and release the inventory
 });
 
 test('registry card projects granted subagent limits without a model service', { timeout: 12000 }, async t => {
-  if (!registryRelease()) return t.skip('0.3 registry only');
+  registryRelease();
   const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
   const panel = frame => find(frame, node => node.seat === 'workspace.main');
   const section = { ns: 'subagent', revision: 3, value: { maxDepth: 2 }, user: {}, base: {}, secrets: [],
@@ -1861,5 +1865,229 @@ test('plugin configuration cards edit through the current inventory', { timeout:
     ops: [{ op: 'unset', path: ['maxParallelToolCalls'] }] });
   reply(clear, { ok: false, error: { message: 'conflict' } });
   await next(frame => nodes(panel(frame)).some(n => n.text?.startsWith('本部署没有接受')));
+  await close();
+});
+
+test('custom model provider fetch opens candidate picker, toggles via label and checkbox, and adopts selected models', { timeout: 15000 }, async t => {
+  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const panel = frame => find(frame, node => node.seat === 'workspace.settings');
+  const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
+    (row.label === label || nodes(row).some(n => n.text === label)));
+  const action = method => next(frame => frame.kind === 'action' && frame.method === method);
+  const piAiSchema = {
+    uid: 10,
+    refs: {
+      1: { type: 'const', value: 'openai-completions', meta: {} },
+      2: { type: 'const', value: 'openai-responses', meta: {} },
+      3: { type: 'const', value: 'anthropic-messages', meta: {} },
+      4: { type: 'const', value: 'google-generative-ai', meta: {} },
+      5: { type: 'union', list: [1, 2, 3, 4], meta: {} },
+      6: { type: 'string', meta: {} },
+      7: { type: 'object', dict: { api: 5, baseURL: 6, displayName: 6 }, meta: {} },
+      8: { type: 'dict', inner: 7, meta: {} },
+      10: { type: 'object', dict: { providers: 8 }, meta: {} },
+    },
+  };
+  send({ kind: 'show', snapshot: workspaceSnapshot({ sidebarSettings: { enabled: true, open: true }, settingsGeneration: 41 }) });
+  reply(await action('describe'), {
+    ok: true,
+    enabled: ['@deepseek-ai/dsh-client-ui-settings-models'],
+    value: {
+      writable: true,
+      namespaces: [
+        { ns: 'llm-deepseek', revision: 1, value: {}, user: {}, base: {}, secrets: [], schema: { uid: 1, refs: { 1: { type: 'object', meta: {}, dict: {} } } } },
+        { ns: 'llm-pi-ai', revision: 1, value: { providers: {} }, user: {}, base: {}, secrets: [], schema: piAiSchema },
+      ],
+    },
+  });
+  event(button(await next(frame => button(frame, '模型')), '模型'), 'click');
+  for (const op of ['listProviders', 'listConfigurableProviders', 'describe']) {
+    const req = await action('models');
+    assert.equal(req.input.operation, op);
+    reply(req, {
+      ok: true,
+      value: op === 'listConfigurableProviders'
+        ? [{ provider: 'openai', displayName: 'OpenAI', settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'openai'] }]
+        : op === 'listProviders' ? [] : {},
+    });
+  }
+  event(button(await next(frame => button(frame, '添加模型提供商')), '添加模型提供商'), 'click');
+  event(button(await next(frame => button(frame, '自定义模型 API')), '自定义模型 API'), 'click');
+  const form = await next(frame => button(frame, '获取可用模型'));
+  const fetchBefore = button(form, '获取可用模型');
+  assert.equal(fetchBefore.disabled, true);
+  assert.equal(fetchBefore.title, '请先填写 API 地址，再获取。');
+  const baseUrlInput = nodes(panel(form)).find(n => n.input && n.label === 'API 地址');
+  event(baseUrlInput, 'change', { value: 'https://api.example.test/v1' });
+  const ready = await next(frame => button(frame, '获取可用模型') && !button(frame, '获取可用模型').disabled);
+  event(button(ready, '获取可用模型'), 'click');
+  const discover = await action('models');
+  assert.deepEqual(discover.input, {
+    operation: 'discoverModels',
+    ns: 'llm-pi-ai',
+    request: { baseURL: 'https://api.example.test/v1', api: 'openai-completions' },
+  });
+  reply(discover, {
+    ok: true,
+    value: [{ id: 'gpt-4o', name: 'GPT-4o' }, { id: 'o3-mini', name: 'o3-mini' }],
+  });
+  const dialogOf = frame => nodes(panel(frame)).find(node => node.portal && node.domRole === 'dialog' && node.label === '选择模型');
+  const picker = await next(frame => dialogOf(frame));
+  const labels = nodes(dialogOf(picker)).filter(node => node.tag === 'label');
+  assert.deepEqual(labels[0].events, ['click']);
+  // Clicking the label toggles its checkbox once; clicking the checkbox also toggles once.
+  event(labels[0], 'click');
+  const afterLabel = await next(frame => nodes(dialogOf(frame)).filter(n => n.domRole === 'checkbox')[0]?.selected === false);
+  const checkboxes = nodes(dialogOf(afterLabel)).filter(n => n.domRole === 'checkbox');
+  assert.equal(checkboxes[1].selected, true);
+  event(checkboxes[1], 'click');
+  const afterCheckbox = await next(frame => nodes(dialogOf(frame)).filter(n => n.domRole === 'checkbox')[1]?.selected === false);
+  event(nodes(dialogOf(afterCheckbox)).filter(n => n.tag === 'label')[0], 'click');
+  const readyAdopt = await next(frame => nodes(dialogOf(frame)).filter(n => n.domRole === 'checkbox')[0]?.selected === true);
+  event(button(readyAdopt, '更新列表'), 'click');
+  const adopted = await next(frame => !dialogOf(frame) && nodes(panel(frame)).some(n => n.text === 'gpt-4o'));
+  assert(!nodes(panel(adopted)).some(n => n.text === 'o3-mini'));
+  const foldActions = nodes(panel(adopted)).find(n => n.tag === 'span' && n.children?.some(c => c.id === button(adopted, '获取可用模型')?.id));
+  assert.equal(foldActions?.style?.flexNone, true);
+  await close();
+});
+
+test('overridden model list fold header keeps 恢复默认 horizontal without wrapping', { timeout: 15000 }, async t => {
+  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const panel = frame => find(frame, node => node.seat === 'workspace.settings');
+  const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
+    (row.label === label || nodes(row).some(n => n.text === label)));
+  const action = method => next(frame => frame.kind === 'action' && frame.method === method);
+  const dsConfig = { api: 'openai-completions', baseURL: 'https://api.example.test/v1', models: [{ id: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash' }] };
+  const piAiSchema = {
+    uid: 10,
+    refs: {
+      1: { type: 'const', value: 'openai-completions', meta: {} },
+      2: { type: 'union', list: [1], meta: {} },
+      3: { type: 'string', meta: {} },
+      4: { type: 'object', dict: { api: 2, baseURL: 3, displayName: 3 }, meta: {} },
+      5: { type: 'dict', inner: 4, meta: {} },
+      10: { type: 'object', dict: { providers: 5 }, meta: {} },
+    },
+  };
+  send({ kind: 'show', snapshot: workspaceSnapshot({ sidebarSettings: { enabled: true, open: true }, settingsGeneration: 42 }) });
+  reply(await action('describe'), {
+    ok: true,
+    enabled: ['@deepseek-ai/dsh-client-ui-settings-models'],
+    value: {
+      writable: true,
+      namespaces: [
+        { ns: 'llm-deepseek', revision: 1, value: {}, user: {}, base: {}, secrets: [], schema: { uid: 1, refs: { 1: { type: 'object', meta: {}, dict: {} } } } },
+        { ns: 'llm-pi-ai', revision: 1, value: { providers: { ds: dsConfig } }, user: { providers: { ds: dsConfig } }, base: {}, secrets: [], schema: piAiSchema },
+      ],
+    },
+  });
+  event(button(await next(frame => button(frame, '模型')), '模型'), 'click');
+  for (const op of ['listProviders', 'listConfigurableProviders', 'describe']) {
+    const req = await action('models');
+    reply(req, {
+      ok: true,
+      value: op === 'listProviders' ? [{ id: 'ds', name: 'ds' }]
+        : op === 'listConfigurableProviders' ? [{ provider: 'ds', displayName: 'ds', settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'ds'] }]
+          : {},
+    });
+  }
+  event(button(await next(frame => button(frame, '编辑 ds')), '编辑 ds'), 'click');
+  const editor = await next(frame => button(frame, '恢复默认'));
+  const resetBtn = button(editor, '恢复默认');
+  assert.equal(resetBtn.style.flexNone, true);
+  assert.equal(resetBtn.style.noWrap, true);
+  const foldActions = nodes(panel(editor)).find(n => n.tag === 'span' && n.children?.some(c => c.id === button(editor, '获取可用模型')?.id));
+  assert.equal(foldActions?.style?.flexNone, true);
+  await close();
+});
+
+test('locked Workspace row menu opens rename, reveal, archiveAllSessions and delete dialogs', { timeout: 15000 }, async t => {
+  const { close, send, find, next, event, locate, reply } = startHostedWorker(t, 'workspace');
+  const byId = Object.fromEntries(['a', 'b'].map((id, index) => [id, {
+    id, title: 'Session ' + id.toUpperCase(), retainedBy: { mainView: id === 'a' ? 1 : 0 },
+    cwd: 'C:/workspace', updatedAt: Date.now() - index * 120_000, blank: false,
+  }]));
+  let snapshot = {
+    canNavigate: true, selected: 'a', expanded: { 'C:/workspace': true }, archivedFilter: 'default',
+    appOpen: { enabled: true, apps: ['explorer'], icons: ['explorer'], preferred: 'explorer' },
+    statuses: [],
+    sessions: { phase: 'ready', byId, ids: ['a', 'b'], projectionsBySession: {} },
+    workspaces: { phase: 'ready', state: 'ready', items: [{
+      workspaceId: 'C:/workspace', title: 'Workspace Alpha', path: 'C:/workspace',
+      sessionIds: ['a', 'b'], createdAt: '2026-12-01T00:00:00.000Z',
+    }], pinnedSessionIds: [], archivedSessionIds: [] },
+  };
+  send({ kind: 'show', snapshot });
+
+  const workspaceMenuButton = frame => find(frame, node => node.label === '工作区“Workspace Alpha”的操作');
+  const workspaceMenu = frame => find(frame, node => node.portal && node.style?.positionAnchor === 'workspace-session-menu');
+  const menuItem = (frame, label) => {
+    const popup = workspaceMenu(frame);
+    return popup && nodes(popup).find(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === label));
+  };
+
+  const ready = await next(frame => frame.kind === 'frame' && Boolean(workspaceMenuButton(frame)));
+  event(workspaceMenuButton(ready), 'click');
+  const opened = await next(frame =>
+    frame.kind === 'frame'
+    && menuItem(frame, '重命名')
+    && menuItem(frame, '在文件夹显示')
+    && menuItem(frame, '归档所有会话')
+    && menuItem(frame, '删除工作区'));
+
+  event(menuItem(opened, '在文件夹显示'), 'click');
+  const launch = await next(frame => frame.kind === 'action' && frame.operation === 'launchApp');
+  assert.deepEqual(launch, { kind: 'action', serial: 1, operation: 'launchApp', request: launch.request, app: 'explorer', path: 'C:/workspace' });
+  send({ kind: 'appResult', serial: 1, request: launch.request, ok: true });
+
+  const afterReveal = await next(frame => frame.kind === 'frame' && !workspaceMenu(frame));
+  event(workspaceMenuButton(afterReveal), 'click');
+  event(await locate(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === '重命名')), 'click');
+  const renameDialog = frame => find(frame, node => node.portal && node.domRole === 'dialog' && node.label === '重命名工作区');
+  const renaming = await next(frame => frame.kind === 'frame' && renameDialog(frame));
+  const renameInput = find(renaming, node => node.nativeSlot === 'session-rename');
+  assert.equal(renameInput.input.autoFocus, true);
+  assert.equal(renameInput.input.value, 'Workspace Alpha');
+  event(renameInput, 'change', { value: '  Renamed Alpha  ' });
+  await next(frame => frame.kind === 'frame' && find(frame, node => node.nativeSlot === 'session-rename')?.input.value === '  Renamed Alpha  ');
+  event(find(renaming, node => node.nativeSlot === 'session-rename'), 'key', { key: 'Enter' });
+  const renameReq = await next(frame => frame.kind === 'action' && frame.operation === 'renameWorkspace');
+  assert.deepEqual(renameReq, { kind: 'action', serial: 1, operation: 'renameWorkspace', id: 'C:/workspace', title: 'Renamed Alpha', request: renameReq.request });
+  reply(renameReq, { ok: true });
+  const afterRename = await next(frame => frame.kind === 'frame' && !renameDialog(frame));
+
+  event(workspaceMenuButton(afterRename), 'click');
+  event(await locate(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === '归档所有会话')), 'click');
+  const activeArchive = await next(frame => frame.kind === 'action' && frame.operation === 'archiveAllWorkspaceSessions');
+  assert.equal(activeArchive.id, 'C:/workspace');
+  reply(activeArchive, { ok: false, code: 'workspace/sessions-active', sessions: ['a'] });
+  const afterActiveNotice = await next(frame => frame.kind === 'frame' && find(frame, node => node.seat === 'workspace-notice' && nodes(node).some(child => child.text?.includes('正在执行任务'))));
+
+  event(workspaceMenuButton(afterActiveNotice), 'click');
+  event(await locate(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === '归档所有会话')), 'click');
+  const doneArchive = await next(frame => frame.kind === 'action' && frame.operation === 'archiveAllWorkspaceSessions');
+  reply(doneArchive, { ok: true, archived: ['a', 'b'] });
+  const archivedToast = await next(frame => frame.kind === 'frame' && find(frame, node => node.seat === 'workspace-notice' && nodes(node).some(child => child.text === '已归档 2 个会话')));
+  const filterBtn = find(archivedToast, node => node.tag === 'button' && nodes(node).some(child => child.text === '筛选已归档会话'));
+  assert(filterBtn);
+  event(filterBtn, 'click');
+  assert.deepEqual(await next(frame => frame.kind === 'action' && frame.operation === 'filter'), {
+    kind: 'action', serial: 1, operation: 'filter', filter: 'show',
+  });
+
+  event(workspaceMenuButton(archivedToast), 'click');
+  event(await locate(node => node.domRole === 'menuitemradio' && nodes(node).some(child => child.text === '删除工作区')), 'click');
+  const deleteDialog = frame => find(frame, node => node.portal && node.domRole === 'dialog' && node.label === '删除工作区');
+  const deleting = await next(frame => frame.kind === 'frame' && deleteDialog(frame));
+  const deleteBtn = nodes(deleteDialog(deleting)).find(node => node.tag === 'button' && nodes(node).some(child => child.text === '删除工作区'));
+  assert(deleteBtn);
+  event(deleteBtn, 'click');
+  const deleteReq = await next(frame => frame.kind === 'action' && frame.operation === 'deleteWorkspace');
+  assert.equal(deleteReq.id, 'C:/workspace');
+  reply(deleteReq, { ok: true });
+  snapshot = { ...snapshot, workspaces: { ...snapshot.workspaces, items: [] } };
+  send({ kind: 'update', snapshot });
+  await next(frame => frame.kind === 'frame' && !deleteDialog(frame));
   await close();
 });

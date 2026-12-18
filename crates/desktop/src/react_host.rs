@@ -6,20 +6,29 @@ use std::{
 };
 
 use async_channel::Sender;
-#[cfg(test)]
-use std::{fs, io::{self, Write}, process::Stdio};
 use gpui::{
     AlignSelf, Animation, AnimationExt, AnyElement, App, Bounds, Context, Corner, CursorStyle,
-    DispatchPhase, Div, Entity, EntityInputHandler, FocusHandle, FontWeight, ImageSource, KeyBinding,
-    KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit,
-    Pixels, Point, ScrollHandle, Size, TextRun, Transformation, Window, anchored, canvas, deferred,
-    div, img, point, prelude::*, px, radians, relative, rgba, size, svg,
+    DispatchPhase, Div, Entity, EntityInputHandler, FocusHandle, FontWeight, ImageSource,
+    KeyBinding, KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ObjectFit, Pixels, Point, ScrollHandle, Size, TextRun, Transformation, Window, anchored,
+    canvas, deferred, div, img, point, prelude::*, px, radians, relative, rgba, size, svg,
 };
 use rok_ui::prelude::{ActiveTheme, Input, InputState, Textarea, Tooltip};
 use serde::Deserialize;
 use serde_json::{Value, json};
+#[cfg(test)]
+use std::{
+    fs,
+    io::{self, Write},
+    process::Stdio,
+};
 
-use super::{Conversation, markdown_view::{FenceBody, FenceBodyKind, Markdown}, message_quotes::SelectionSurface, session_plugins::SessionResourceTarget};
+use super::{
+    Conversation,
+    markdown_view::{FenceBody, FenceBodyKind, Markdown},
+    message_quotes::SelectionSurface,
+    session_plugins::SessionResourceTarget,
+};
 
 #[cfg(test)]
 #[path = "react_host_parity.rs"]
@@ -41,7 +50,8 @@ pub(super) fn install_hosted_keyboard_focus(cx: &mut App) {
     if cx.try_global::<HostedKeyboardFocus>().is_none() {
         cx.set_global(HostedKeyboardFocus::default());
         // GPUI can consume Tab as a focus action before capture_key_down sees it.
-        cx.intercept_keystrokes(|_, window, cx| set_hosted_keyboard_focus(true, window, cx)).detach();
+        cx.intercept_keystrokes(|_, window, cx| set_hosted_keyboard_focus(true, window, cx))
+            .detach();
     }
 }
 
@@ -156,7 +166,11 @@ pub(super) struct RowDragNode {
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum RowDragKind { Workspace, Session, Group }
+pub(super) enum RowDragKind {
+    Workspace,
+    Session,
+    Group,
+}
 
 pub(super) struct HostedRowDrag {
     pub(super) serial: u64,
@@ -169,9 +183,19 @@ impl gpui::Render for RowDragPreview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = &cx.theme().colors;
         // DSH-ADAPT[drag-preview] 既有拖动预览限制为单行 232 像素，不改变原行布局。
-        div().max_w(px(232.)).overflow_hidden().whitespace_nowrap().rounded_md().border_1()
-            .border_color(colors.border).bg(colors.background).text_color(colors.foreground)
-            .px_2().py_1().text_sm().child(self.0.clone())
+        div()
+            .max_w(px(232.))
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .rounded_md()
+            .border_1()
+            .border_color(colors.border)
+            .bg(colors.background)
+            .text_color(colors.foreground)
+            .px_2()
+            .py_1()
+            .text_sm()
+            .child(self.0.clone())
     }
 }
 
@@ -375,10 +399,10 @@ pub(super) fn prune_hover_sources(
     tree: Option<&Node>,
 ) {
     let entity = cx.entity_id();
-    if !cx
-        .try_global::<HostedHoverSources>()
-        .is_some_and(|s| s.0.iter().any(|(e, ns, _)| *e == entity && *ns == namespace))
-    {
+    if !cx.try_global::<HostedHoverSources>().is_some_and(|s| {
+        s.0.iter()
+            .any(|(e, ns, _)| *e == entity && *ns == namespace)
+    }) {
         return;
     }
     let Some(root) = tree else {
@@ -421,14 +445,21 @@ impl RenderOnce for HostedIcon {
         if let Some(motion) = self.source.motion {
             let sway = self.sway;
             let height = self.height;
-            return icon.with_animation(("host-svg-path", self.id), Animation::new(motion.duration).repeat(),
-                move |icon, progress| {
-                    let icon = icon.path(motion.frame(progress));
-                    match &sway {
-                        Some(sway) => icon.with_transformation(sway.transform(progress, height)),
-                        None => icon,
-                    }
-                }).into_any_element();
+            return icon
+                .with_animation(
+                    ("host-svg-path", self.id),
+                    Animation::new(motion.duration).repeat(),
+                    move |icon, progress| {
+                        let icon = icon.path(motion.frame(progress));
+                        match &sway {
+                            Some(sway) => {
+                                icon.with_transformation(sway.transform(progress, height))
+                            }
+                            None => icon,
+                        }
+                    },
+                )
+                .into_any_element();
         }
         let icon = if self.rotate {
             icon.with_transformation(Transformation::rotate(radians(std::f32::consts::PI)))
@@ -454,7 +485,10 @@ impl Node {
 
     #[cfg(test)]
     pub(super) fn svg_path_changes(&self) -> bool {
-        self.svg.as_ref().and_then(|svg| svg.motion.as_ref()).is_some_and(|motion| motion.raster_changes())
+        self.svg
+            .as_ref()
+            .and_then(|svg| svg.motion.as_ref())
+            .is_some_and(|motion| motion.raster_changes())
     }
 
     #[cfg(test)]
@@ -498,7 +532,9 @@ impl Node {
         }
         let is_composer_card = namespace == "react-composer"
             && self.style.background_color.is_some()
-            && self.find(|child| child.native_slot.as_deref() == Some("draft")).is_some();
+            && self
+                .find(|child| child.native_slot.as_deref() == Some("draft"))
+                .is_some();
         if self.seat.is_none()
             && self.native_slot.is_none()
             && !is_composer_card
@@ -510,7 +546,9 @@ impl Node {
             && self.row_key.is_none()
             && self.handles("click")
             && self.children.iter().any(|child| {
-                child.find(|n| matches!(n.role, Some(Role::Button)) || n.input.is_some()).is_some()
+                child
+                    .find(|n| matches!(n.role, Some(Role::Button)) || n.input.is_some())
+                    .is_some()
             })
         {
             return None;
@@ -528,10 +566,19 @@ impl Node {
         if !interesting {
             return None;
         }
-        let label_raw = self.label.as_deref().filter(|s| !s.trim().is_empty())
+        let label_raw = self
+            .label
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
             .map(ToOwned::to_owned)
             .unwrap_or_else(|| self.collect_text());
-        let label: String = label_raw.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+        let label: String = label_raw
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(80)
+            .collect();
         let role: &'static str = if is_composer_card {
             "region"
         } else if self.input.is_some() {
@@ -556,7 +603,13 @@ impl Node {
         };
         let own_z_layer = if self.dom_role.as_deref() == Some("dialog") {
             "dialog"
-        } else if self.portal || self.anchored_menu || matches!(role, "menu" | "listbox" | "menuitem" | "menuitemradio" | "option") {
+        } else if self.portal
+            || self.anchored_menu
+            || matches!(
+                role,
+                "menu" | "listbox" | "menuitem" | "menuitemradio" | "option"
+            )
+        {
             "popup"
         } else {
             "base"
@@ -583,8 +636,12 @@ impl Node {
             format!("{namespace}:input")
         } else if role == "button" && z_layer == "base" && label.starts_with("访问模式") {
             "control:permission.trigger".into()
-        } else if role == "button" && z_layer == "base"
-            && matches!(label.as_str(), "发送消息" | "发送 · Enter" | "停止" | "继续生成")
+        } else if role == "button"
+            && z_layer == "base"
+            && matches!(
+                label.as_str(),
+                "发送消息" | "发送 · Enter" | "停止" | "继续生成"
+            )
         {
             "control:composer.send".into()
         } else if !label.is_empty() {
@@ -593,12 +650,25 @@ impl Node {
         } else {
             format!("{namespace}#{}", self.id)
         };
-        let interactive = (matches!(self.role, Some(Role::Button)) || self.input.is_some() || self.handles("click")
-            || matches!(role, "menuitem" | "menuitemradio" | "option" | "treeitem" | "checkbox"))
+        let interactive = (matches!(self.role, Some(Role::Button))
+            || self.input.is_some()
+            || self.handles("click")
+            || matches!(
+                role,
+                "menuitem" | "menuitemradio" | "option" | "treeitem" | "checkbox"
+            ))
             && !self.disabled;
         let scrollable_child = role == "treeitem"
-            || (z_layer == "popup" && matches!(role, "button" | "menuitem" | "menuitemradio" | "option"));
-        Some(super::bbox_probe::HostedBboxMeta { key, role, label, interactive, z_layer, scrollable_child })
+            || (z_layer == "popup"
+                && matches!(role, "button" | "menuitem" | "menuitemradio" | "option"));
+        Some(super::bbox_probe::HostedBboxMeta {
+            key,
+            role,
+            label,
+            interactive,
+            z_layer,
+            scrollable_child,
+        })
     }
 
     pub(super) fn handles(&self, event: &str) -> bool {
@@ -610,7 +680,11 @@ impl Node {
     }
 
     pub(super) fn shows_keyboard_ring(&self, cx: &App) -> bool {
-        !self.disabled && !self.selected && cx.try_global::<HostedKeyboardFocus>().is_some_and(|focus| focus.0)
+        !self.disabled
+            && !self.selected
+            && cx
+                .try_global::<HostedKeyboardFocus>()
+                .is_some_and(|focus| focus.0)
     }
 
     pub(super) fn visit<'a>(&'a self, visitor: &mut impl FnMut(&'a Node)) {
@@ -657,7 +731,7 @@ impl Node {
         Some(inside.unwrap_or(popup).id)
     }
 
-    fn element(&self, namespace: &'static str) -> gpui::Stateful<Div> {
+    fn element_box(&self, namespace: &'static str, include_chrome: bool) -> gpui::Stateful<Div> {
         let style = &self.style;
         let mut element = div().id((namespace, self.id));
         if !style.flex_none || style.min_width == Some(0.) {
@@ -741,38 +815,6 @@ impl Node {
         } else if let Some(left) = style.left_fraction {
             element = element.left(relative(left));
         }
-        if style.monospace {
-            element = element.font_family("Consolas");
-        }
-        if let Some(padding) = &style.padding {
-            match padding.as_slice() {
-                [all] => element = element.p(px(*all)),
-                [vertical, horizontal] => element = element.py(px(*vertical)).px(px(*horizontal)),
-                [top, horizontal, bottom] => {
-                    element = element.pt(px(*top)).px(px(*horizontal)).pb(px(*bottom))
-                }
-                [top, right, bottom, left] => {
-                    element = element
-                        .pt(px(*top))
-                        .pr(px(*right))
-                        .pb(px(*bottom))
-                        .pl(px(*left))
-                }
-                _ => {}
-            }
-        }
-        if let Some(top) = style.padding_top {
-            element = element.pt(px(top));
-        }
-        if let Some(right) = style.padding_right {
-            element = element.pr(px(right));
-        }
-        if let Some(bottom) = style.padding_bottom {
-            element = element.pb(px(bottom));
-        }
-        if let Some(left) = style.padding_left {
-            element = element.pl(px(left));
-        }
         // Taffy 0.9.0 divides negative intrinsic flex_fraction by max(1, flex_shrink * basis)
         // and multiplies by max(1, flex_shrink) * basis (`flexbox.rs:1091 vs 1127`), collapsing
         // auto-sized `flex_none` items that carry a negative horizontal margin.
@@ -787,7 +829,9 @@ impl Node {
             match margin.as_slice() {
                 [all] => element = element.my(px(*all)).mx(px(clamp_h_margin(*all))),
                 [vertical, horizontal] => {
-                    element = element.my(px(*vertical)).mx(px(clamp_h_margin(*horizontal)))
+                    element = element
+                        .my(px(*vertical))
+                        .mx(px(clamp_h_margin(*horizontal)))
                 }
                 [top, horizontal, bottom] => {
                     element = element
@@ -825,29 +869,6 @@ impl Node {
         }
         if let Some(gap) = style.column_gap {
             element = element.gap_x(px(gap));
-        }
-        if let Some(radius) = style.radius {
-            element = element.rounded(px(radius));
-        }
-        if let Some([tl, tr, br, bl]) = style.corners {
-            element = element
-                .when_some(tl, |el, r| el.rounded_tl(px(r)))
-                .when_some(tr, |el, r| el.rounded_tr(px(r)))
-                .when_some(br, |el, r| el.rounded_br(px(r)))
-                .when_some(bl, |el, r| el.rounded_bl(px(r)));
-        }
-        if let Some(height) = style.height {
-            element = element.h(px(height));
-        } else if let Some(height) = style.height_fraction {
-            element = element.h(relative(height));
-        }
-        if let Some(height) = style.min_height {
-            element = element.min_h(px(height));
-        } else if let Some(height) = style.min_height_fraction {
-            element = element.min_h(relative(height));
-        }
-        if let Some(height) = style.max_height {
-            element = element.max_h(px(height));
         }
         if style.flex_grow {
             element = element.flex_1();
@@ -888,88 +909,8 @@ impl Node {
         if let Some(lines) = style.line_clamp {
             element = element.line_clamp(lines);
         }
-        if let Some(size) = style.font_size {
-            element = element.text_size(px(size));
-        }
-        if let Some(line_height) = style.line_height {
-            element = element.line_height(px(line_height));
-        } else if let Some(scale) = style.line_height_scale {
-            element = element.line_height(relative(scale));
-        }
-        if let Some(weight) = style.font_weight {
-            element = element.font_weight(font_weight_scale(weight));
-        }
-        if style.italic {
-            element = element.italic();
-        }
-        if style.underline {
-            element = element.underline();
-        }
-        if style.line_through {
-            element = element.line_through();
-        }
-        if let Some(color) = style.color {
-            element = element.text_color(rgba(color));
-        }
-        if let Some(background) = style.background_color {
-            element = element.bg(rgba(background));
-        }
-        let mut stroke_border: Option<(f32, u32)> = None;
-        let mut remaining_shadows = Vec::new();
-        if let Some(shadows) = &style.box_shadow {
-            for shadow in shadows {
-                if style.border_color.is_none()
-                    && shadow.x == 0.
-                    && shadow.y == 0.
-                    && shadow.blur == 0.
-                    && shadow.spread > 0.
-                {
-                    stroke_border = Some((shadow.spread, shadow.color));
-                } else {
-                    remaining_shadows.push(gpui::BoxShadow {
-                        color: rgba(shadow.color).into(),
-                        offset: point(px(shadow.x), px(shadow.y)),
-                        blur_radius: px(shadow.blur),
-                        spread_radius: px(shadow.spread),
-                    });
-                }
-            }
-        }
-        if let Some(border) = style.border_color {
-            let width = Some(px(style.border_width.unwrap_or(1.)).into());
-            let edges = &mut element.style().border_widths;
-            edges.top = width;
-            edges.right = width;
-            edges.bottom = width;
-            edges.left = width;
-            element = element.border_color(rgba(border));
-        } else if let Some((spread, border)) = stroke_border {
-            let width = Some(px(spread).into());
-            let edges = &mut element.style().border_widths;
-            edges.top = width;
-            edges.right = width;
-            edges.bottom = width;
-            edges.left = width;
-            element = element.border_color(rgba(border));
-        }
-        if let Some((width, color)) = style.top_border_width.zip(style.top_border_color) {
-            element.style().border_widths.top = Some(px(width).into());
-            element = element.border_color(rgba(color));
-        }
-        if let Some((width, color)) = style.bottom_border_width.zip(style.bottom_border_color) {
-            element.style().border_widths.bottom = Some(px(width).into());
-            element = element.border_color(rgba(color));
-        }
-        if let Some((width, color)) = style.left_border_width.zip(style.left_border_color) {
-            element.style().border_widths.left = Some(px(width).into());
-            element = element.border_color(rgba(color));
-        }
-        if let Some((width, color)) = style.right_border_width.zip(style.right_border_color) {
-            element.style().border_widths.right = Some(px(width).into());
-            element = element.border_color(rgba(color));
-        }
-        if !remaining_shadows.is_empty() {
-            element = element.shadow(remaining_shadows);
+        if include_chrome {
+            element = apply_box_chrome(element, style);
         }
         if let Some(opacity) = style.opacity {
             element = element.opacity(opacity);
@@ -989,8 +930,12 @@ impl Node {
         } else if style.hover_color.is_some() || style.hover_text_color.is_some() {
             let (background, text) = (style.hover_color, style.hover_text_color);
             element = element.hover(move |mut style| {
-                if let Some(color) = background { style = style.bg(rgba(color)); }
-                if let Some(color) = text { style = style.text_color(rgba(color)); }
+                if let Some(color) = background {
+                    style = style.bg(rgba(color));
+                }
+                if let Some(color) = text {
+                    style = style.text_color(rgba(color));
+                }
                 style
             });
         }
@@ -1002,6 +947,166 @@ impl Node {
             rotate: style.rotate_icon,
         }))
     }
+}
+
+/// Apply box chrome (padding, radius, height, typography, background, borders, shadows)
+/// so native input controls can receive CSS box styling directly without a double outer box.
+fn apply_box_chrome<E: Styled>(mut element: E, style: &Style) -> E {
+    if style.monospace {
+        element = element.font_family("Consolas");
+    }
+    if let Some(padding) = &style.padding {
+        match padding.as_slice() {
+            [all] => element = element.p(px(*all)),
+            [vertical, horizontal] => element = element.py(px(*vertical)).px(px(*horizontal)),
+            [top, horizontal, bottom] => {
+                element = element.pt(px(*top)).px(px(*horizontal)).pb(px(*bottom))
+            }
+            [top, right, bottom, left] => {
+                element = element
+                    .pt(px(*top))
+                    .pr(px(*right))
+                    .pb(px(*bottom))
+                    .pl(px(*left))
+            }
+            _ => {}
+        }
+    }
+    if let Some(top) = style.padding_top {
+        element = element.pt(px(top));
+    }
+    if let Some(right) = style.padding_right {
+        element = element.pr(px(right));
+    }
+    if let Some(bottom) = style.padding_bottom {
+        element = element.pb(px(bottom));
+    }
+    if let Some(left) = style.padding_left {
+        element = element.pl(px(left));
+    }
+    if let Some(radius) = style.radius {
+        element = element.rounded(px(radius));
+    }
+    if let Some([tl, tr, br, bl]) = style.corners {
+        if let Some(r) = tl {
+            element = element.rounded_tl(px(r));
+        }
+        if let Some(r) = tr {
+            element = element.rounded_tr(px(r));
+        }
+        if let Some(r) = br {
+            element = element.rounded_br(px(r));
+        }
+        if let Some(r) = bl {
+            element = element.rounded_bl(px(r));
+        }
+    }
+    if let Some(height) = style.height {
+        element = element.h(px(height));
+    } else if let Some(height) = style.height_fraction {
+        element = element.h(relative(height));
+    }
+    if let Some(height) = style.min_height {
+        element = element.min_h(px(height));
+    } else if let Some(height) = style.min_height_fraction {
+        element = element.min_h(relative(height));
+    }
+    if let Some(height) = style.max_height {
+        element = element.max_h(px(height));
+    }
+    if let Some(size) = style.font_size {
+        element = element.text_size(px(size));
+    }
+    if let Some(line_height) = style.line_height {
+        element = element.line_height(px(line_height));
+    } else if let Some(scale) = style.line_height_scale {
+        element = element.line_height(relative(scale));
+    }
+    if let Some(weight) = style.font_weight {
+        element = element.font_weight(font_weight_scale(weight));
+    }
+    if style.italic {
+        element = element.italic();
+    }
+    if style.underline {
+        element = element.underline();
+    }
+    if style.line_through {
+        element = element.line_through();
+    }
+    if let Some(color) = style.color {
+        element = element.text_color(rgba(color));
+    }
+    if let Some(background) = style.background_color {
+        element = element.bg(rgba(background));
+    }
+    let mut stroke_border: Option<(f32, u32)> = None;
+    let mut remaining_shadows = Vec::new();
+    if let Some(shadows) = &style.box_shadow {
+        for shadow in shadows {
+            if style.border_color.is_none()
+                && shadow.x == 0.
+                && shadow.y == 0.
+                && shadow.blur == 0.
+                && shadow.spread > 0.
+            {
+                stroke_border = Some((shadow.spread, shadow.color));
+            } else {
+                remaining_shadows.push(gpui::BoxShadow {
+                    color: rgba(shadow.color).into(),
+                    offset: point(px(shadow.x), px(shadow.y)),
+                    blur_radius: px(shadow.blur),
+                    spread_radius: px(shadow.spread),
+                });
+            }
+        }
+    }
+    if style.border_width == Some(0.)
+        && style.border_color.is_none()
+        && stroke_border.is_none()
+        && style.top_border_width.is_none()
+        && style.bottom_border_width.is_none()
+        && style.left_border_width.is_none()
+        && style.right_border_width.is_none()
+    {
+        element = element.border_0();
+    } else if let Some(border) = style.border_color {
+        let width = Some(px(style.border_width.unwrap_or(1.)).into());
+        let edges = &mut element.style().border_widths;
+        edges.top = width;
+        edges.right = width;
+        edges.bottom = width;
+        edges.left = width;
+        element = element.border_color(rgba(border));
+    } else if let Some((spread, border)) = stroke_border {
+        let width = Some(px(spread).into());
+        let edges = &mut element.style().border_widths;
+        edges.top = width;
+        edges.right = width;
+        edges.bottom = width;
+        edges.left = width;
+        element = element.border_color(rgba(border));
+    }
+    if let Some((width, color)) = style.top_border_width.zip(style.top_border_color) {
+        element.style().border_widths.top = Some(px(width).into());
+        element = element.border_color(rgba(color));
+    }
+    if let Some((width, color)) = style.bottom_border_width.zip(style.bottom_border_color) {
+        element.style().border_widths.bottom = Some(px(width).into());
+        element = element.border_color(rgba(color));
+    }
+    if let Some((width, color)) = style.left_border_width.zip(style.left_border_color) {
+        element.style().border_widths.left = Some(px(width).into());
+        element = element.border_color(rgba(color));
+    }
+    if let Some((width, color)) = style.right_border_width.zip(style.right_border_color) {
+        element.style().border_widths.right = Some(px(width).into());
+        element = element.border_color(rgba(color));
+    }
+    if !remaining_shadows.is_empty() {
+        element = element.shadow(remaining_shadows);
+    }
+    element
 }
 
 const MULTILINE_INPUT: &str = "DshrReactMultilineInput";
@@ -1039,7 +1144,11 @@ impl TextField {
 
     pub(super) fn with_mask(multiline: bool, masked: bool, cx: &mut Context<Conversation>) -> Self {
         Self {
-            state: cx.new(|cx| InputState::new(cx).with_multiline(multiline).with_masked_text(masked)),
+            state: cx.new(|cx| {
+                InputState::new(cx)
+                    .with_multiline(multiline)
+                    .with_masked_text(masked)
+            }),
             masked,
             id: None,
             pending: None,
@@ -1061,7 +1170,8 @@ impl TextField {
             return None;
         };
         let remounted = self.id != Some(id);
-        let replace = remounted || self.pending.is_none() && self.state.read(cx).text().as_ref() != field.value;
+        let replace = remounted
+            || self.pending.is_none() && self.state.read(cx).text().as_ref() != field.value;
         if self.placeholder != field.placeholder || replace {
             self.id = None;
             self.placeholder.clone_from(&field.placeholder);
@@ -1079,13 +1189,24 @@ impl TextField {
         (remounted && field.auto_focus).then_some(id)
     }
 
-    pub(super) fn bind_versioned(&mut self, id: u32, field: &NodeInput, window: &mut Window, cx: &mut App) {
+    pub(super) fn bind_versioned(
+        &mut self,
+        id: u32,
+        field: &NodeInput,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let remounted = self.id != Some(id);
         if !remounted {
             let version = &self.versioned;
-            let unchanged = version.revision == field.edit_revision && !version.awaiting
-                && version.accepted == field.value && self.placeholder == field.placeholder;
-            if unchanged || field.edit_revision < version.revision || composing(&self.state, window, cx) {
+            let unchanged = version.revision == field.edit_revision
+                && !version.awaiting
+                && version.accepted == field.value
+                && self.placeholder == field.placeholder;
+            if unchanged
+                || field.edit_revision < version.revision
+                || composing(&self.state, window, cx)
+            {
                 return;
             }
         }
@@ -1239,7 +1360,10 @@ pub(super) struct HorizontalRequest {
 
 impl HorizontalRequest {
     pub(super) fn document_offset(&self, previous: gpui::Point<Pixels>) -> gpui::Point<Pixels> {
-        point(self.left.map_or(previous.x, |left| px(-left.max(0.))), self.top.map_or(previous.y, |top| px(-top.max(0.))))
+        point(
+            self.left.map_or(previous.x, |left| px(-left.max(0.))),
+            self.top.map_or(previous.y, |top| px(-top.max(0.))),
+        )
     }
 }
 
@@ -1356,8 +1480,16 @@ pub(super) struct Presentation<'a> {
 impl<'a> Presentation<'a> {
     pub(super) fn control(handle: Option<&'a FocusHandle>, style: FocusStyle) -> Self {
         Self {
-            focus: handle.map(|handle| Focus { handle, index: None, style }),
-            keyboard: if handle.is_some() { Keyboard::Bubble } else { Keyboard::None },
+            focus: handle.map(|handle| Focus {
+                handle,
+                index: None,
+                style,
+            }),
+            keyboard: if handle.is_some() {
+                Keyboard::Bubble
+            } else {
+                Keyboard::None
+            },
             ..Self::default()
         }
     }
@@ -1383,15 +1515,29 @@ impl MenuScrolls {
         }
     }
 
-    fn bind_menu(&mut self, node: &Node, scroll: Option<u32>, anchors: &HashMap<String, PopupAnchor>, previous: &mut Self) {
+    fn bind_menu(
+        &mut self,
+        node: &Node,
+        scroll: Option<u32>,
+        anchors: &HashMap<String, PopupAnchor>,
+        previous: &mut Self,
+    ) {
         let scroll = if node.style.scroll {
-            self.handles.insert(node.id, previous.handles.remove(&node.id).unwrap_or_default());
+            self.handles.insert(
+                node.id,
+                previous.handles.remove(&node.id).unwrap_or_default(),
+            );
             Some(node.id)
         } else {
             scroll
         };
         if let Some(scroll) = scroll.filter(|scroll| node.focusable() && *scroll != node.id) {
-            let bounds = node.style.anchor_name.as_ref().and_then(|name| anchors.get(name)).cloned()
+            let bounds = node
+                .style
+                .anchor_name
+                .as_ref()
+                .and_then(|name| anchors.get(name))
+                .cloned()
                 .or_else(|| previous.targets.remove(&node.id).map(|(_, bounds)| bounds))
                 .unwrap_or_default();
             self.targets.insert(node.id, (scroll, bounds));
@@ -1415,7 +1561,11 @@ impl MenuScrolls {
     }
 }
 
-pub(super) fn reveal_scroll_target(scroll: &ScrollHandle, bounds: Bounds<Pixels>, window: &mut Window) {
+pub(super) fn reveal_scroll_target(
+    scroll: &ScrollHandle,
+    bounds: Bounds<Pixels>,
+    window: &mut Window,
+) {
     let viewport = scroll.bounds();
     let delta = if bounds.top() < viewport.top() {
         viewport.top() - bounds.top()
@@ -1431,8 +1581,15 @@ pub(super) fn reveal_scroll_target(scroll: &ScrollHandle, bounds: Bounds<Pixels>
 }
 
 pub(super) fn modal_overlay(content: AnyElement) -> Div {
-    div().absolute().inset_0().occlude().flex().items_center().justify_center()
-        .bg(rgba(0x00000066)).child(content)
+    div()
+        .absolute()
+        .inset_0()
+        .occlude()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(rgba(0x00000066))
+        .child(content)
 }
 
 #[derive(Clone, Default)]
@@ -1450,16 +1607,19 @@ impl AfterPaintFocus {
     pub(super) fn after_paint(&self, is_current: impl Fn(&App) -> bool + 'static) -> Div {
         let pending = self.clone();
         let is_current = Rc::new(is_current);
-        div().absolute().size_0().child(canvas(|_, _, _| (), move |_, (), window, _| {
-            if let Some(focus) = pending.0.take() {
-                let is_current = is_current.clone();
-                window.on_next_frame(move |window, cx| {
-                    if is_current(cx) {
-                        FloatingPanel::focus(window, &focus);
-                    }
-                });
-            }
-        }))
+        div().absolute().size_0().child(canvas(
+            |_, _, _| (),
+            move |_, (), window, _| {
+                if let Some(focus) = pending.0.take() {
+                    let is_current = is_current.clone();
+                    window.on_next_frame(move |window, cx| {
+                        if is_current(cx) {
+                            FloatingPanel::focus(window, &focus);
+                        }
+                    });
+                }
+            },
+        ))
     }
 }
 
@@ -1498,7 +1658,10 @@ impl FloatingPanel {
     }
 
     fn fit(bounds: Bounds<Pixels>, viewport: Size<Pixels>) -> Bounds<Pixels> {
-        let size = size(bounds.size.width.min(viewport.width), bounds.size.height.min(viewport.height));
+        let size = size(
+            bounds.size.width.min(viewport.width),
+            bounds.size.height.min(viewport.height),
+        );
         Bounds {
             origin: point(
                 bounds.origin.x.clamp(px(0.), viewport.width - size.width),
@@ -1509,21 +1672,34 @@ impl FloatingPanel {
     }
 
     fn begin(&self, grip: PanelGrip, pointer: Point<Pixels>, viewport: Size<Pixels>) {
-        self.drag.set(Some(PanelDrag { grip, pointer, bounds: self.bounds(viewport) }));
+        self.drag.set(Some(PanelDrag {
+            grip,
+            pointer,
+            bounds: self.bounds(viewport),
+        }));
     }
 
     fn update(&self, drag: PanelDrag, pointer: Point<Pixels>, viewport: Size<Pixels>) -> bool {
         let delta = pointer - drag.pointer;
         let mut bounds = drag.bounds;
         match drag.grip {
-            PanelGrip::Title => bounds.origin = bounds.origin + delta,
+            PanelGrip::Title => bounds.origin += delta,
             PanelGrip::Corner => {
                 // Leave room for the original preview header, even if the viewport shrinks mid-gesture.
                 let min_width = px(Self::MIN_WIDTH).min(bounds.size.width);
                 let min_height = px(Self::MIN_HEIGHT).min(bounds.size.height);
-                bounds.origin.x = bounds.origin.x.min((viewport.width - min_width).max(px(0.)));
-                bounds.origin.y = bounds.origin.y.min((viewport.height - min_height).max(px(0.)));
-                let available = size(viewport.width - bounds.origin.x, viewport.height - bounds.origin.y);
+                bounds.origin.x = bounds
+                    .origin
+                    .x
+                    .min((viewport.width - min_width).max(px(0.)));
+                bounds.origin.y = bounds
+                    .origin
+                    .y
+                    .min((viewport.height - min_height).max(px(0.)));
+                let available = size(
+                    viewport.width - bounds.origin.x,
+                    viewport.height - bounds.origin.y,
+                );
                 bounds.size.width = (bounds.size.width + delta.x)
                     .clamp(min_width.min(available.width), available.width);
                 bounds.size.height = (bounds.size.height + delta.y)
@@ -1540,35 +1716,41 @@ impl FloatingPanel {
 
     pub(super) fn track_drag(&self) -> impl IntoElement + use<> {
         let panel = self.clone();
-        canvas(|_, _, _| (), move |_, (), window, _| {
-            let moving = panel.clone();
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-                if phase != DispatchPhase::Capture {
-                    return;
-                }
-                if let Some(drag) = moving.drag.get() {
-                    if !event.dragging() {
-                        moving.drag.set(None);
+        canvas(
+            |_, _, _| (),
+            move |_, (), window, _| {
+                let moving = panel.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture {
                         return;
                     }
-                    if moving.update(drag, event.position, window.viewport_size()) {
-                        window.refresh();
+                    if let Some(drag) = moving.drag.get() {
+                        if !event.dragging() {
+                            moving.drag.set(None);
+                            return;
+                        }
+                        if moving.update(drag, event.position, window.viewport_size()) {
+                            window.refresh();
+                        }
+                        cx.stop_propagation();
                     }
-                    cx.stop_propagation();
-                }
-            });
-            let release = panel.clone();
-            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
-                if phase == DispatchPhase::Capture && event.button == MouseButton::Left
-                    && let Some(drag) = release.drag.take()
-                {
-                    if release.update(drag, event.position, window.viewport_size()) {
-                        window.refresh();
+                });
+                let release = panel.clone();
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Capture
+                        && event.button == MouseButton::Left
+                        && let Some(drag) = release.drag.take()
+                    {
+                        if release.update(drag, event.position, window.viewport_size()) {
+                            window.refresh();
+                        }
+                        cx.stop_propagation();
                     }
-                    cx.stop_propagation();
-                }
-            });
-        }).absolute().size_0()
+                });
+            },
+        )
+        .absolute()
+        .size_0()
     }
 
     pub(super) fn focus(window: &mut Window, handle: &FocusHandle) {
@@ -1610,7 +1792,10 @@ mod floating_panel_tests {
         let move_drag = panel.drag.take().unwrap();
         assert!(panel.update(move_drag, point(px(-200.), px(1000.)), viewport));
         let moved = panel.bounds(viewport);
-        assert_eq!(moved.origin, point(px(0.), viewport.height - initial.size.height));
+        assert_eq!(
+            moved.origin,
+            point(px(0.), viewport.height - initial.size.height)
+        );
         assert_eq!(moved.size, initial.size);
 
         let corner = moved.bottom_right();
@@ -1639,12 +1824,29 @@ fn anchored_menu_keys_follow_the_focused_popup_or_anchor() {
             "style":{"positionAnchor":"first"}, "children":[{"id":5,"events":[],"children":[]}]},
         {"id":6,"events":[],"portal":true,"anchoredMenu":true,"domRole":"dialog",
             "style":{"positionAnchor":"second"}, "children":[{"id":7,"events":[],"children":[]}]},
-    ]})).unwrap();
-    let key = |key| Key { key, modifiers: Default::default(), repeat: false };
-    assert_eq!(tree.anchored_menu_key_target(&key("Escape"), |node| node.id == 5), Some(5));
-    assert_eq!(tree.anchored_menu_key_target(&key("Escape"), |node| node.id == 3), Some(6));
-    assert_eq!(tree.anchored_menu_key_target(&key("Tab"), |node| node.id == 2), Some(4));
-    assert_eq!(tree.anchored_menu_key_target(&key("Tab"), |node| node.id == 7), None);
+    ]}))
+    .unwrap();
+    let key = |key| Key {
+        key,
+        modifiers: Default::default(),
+        repeat: false,
+    };
+    assert_eq!(
+        tree.anchored_menu_key_target(&key("Escape"), |node| node.id == 5),
+        Some(5)
+    );
+    assert_eq!(
+        tree.anchored_menu_key_target(&key("Escape"), |node| node.id == 3),
+        Some(6)
+    );
+    assert_eq!(
+        tree.anchored_menu_key_target(&key("Tab"), |node| node.id == 2),
+        Some(4)
+    );
+    assert_eq!(
+        tree.anchored_menu_key_target(&key("Tab"), |node| node.id == 7),
+        None
+    );
 }
 
 #[cfg(test)]
@@ -1785,22 +1987,18 @@ fn session_row_timestamp_and_section_header_layout() {
                     ..Default::default()
                 };
                 let on_event: Rc<EventHandler> = Rc::new(|_, _, _, _, _| {});
-                div()
-                    .w(px(264.))
-                    .flex()
-                    .flex_col()
-                    .child(
-                        Surface {
-                            namespace: "react-workspace",
-                            show_portals: false,
-                            inline_text: false,
-                            omit_native_slot: None,
-                            markdown: None,
-                            present: &present,
-                            on_event,
-                        }
-                        .render_on(tree, &owner, host_cx),
-                    )
+                div().w(px(264.)).flex().flex_col().child(
+                    Surface {
+                        namespace: "react-workspace",
+                        show_portals: false,
+                        inline_text: false,
+                        omit_native_slot: None,
+                        markdown: None,
+                        present: &present,
+                        on_event,
+                    }
+                    .render_on(tree, &owner, host_cx),
+                )
             })
         }
     }
@@ -2038,8 +2236,16 @@ impl RenderOnce for InlineFlow {
                     let text = &content[start..end];
                     let element = self.selection.as_ref().map_or_else(
                         || text.to_owned().into_any_element(),
-                        |(_, selection)| selection.styled(text.to_owned(), Vec::new(),
-                            std::mem::take(&mut preceding_breaks), cx).into_any_element(),
+                        |(_, selection)| {
+                            selection
+                                .styled(
+                                    text.to_owned(),
+                                    Vec::new(),
+                                    std::mem::take(&mut preceding_breaks),
+                                    cx,
+                                )
+                                .into_any_element()
+                        },
                     );
                     pieces.push(
                         div()
@@ -2060,7 +2266,9 @@ impl RenderOnce for InlineFlow {
         rows.push(line(pieces));
         let flow = div().flex().flex_col().min_w_0().children(rows);
         if let Some((id, selection)) = self.selection {
-            selection.attach(flow.id(("transcript-select", id as usize))).into_any_element()
+            selection
+                .attach(flow.id(("transcript-select", id as usize)))
+                .into_any_element()
         } else {
             flow.into_any_element()
         }
@@ -2096,9 +2304,9 @@ impl Surface<'_> {
         cx: &App,
     ) -> AnyElement {
         if let Some(rule) = node.style.hover_display {
-            let hovered = cx
-                .try_global::<HostedHoverSources>()
-                .is_some_and(|s| s.0.contains(&(owner.entity_id(), self.namespace, rule.source)));
+            let hovered = cx.try_global::<HostedHoverSources>().is_some_and(|s| {
+                s.0.contains(&(owner.entity_id(), self.namespace, rule.source))
+            });
             if hovered != rule.show_when_hovered {
                 return gpui::Empty.into_any_element();
             }
@@ -2108,7 +2316,10 @@ impl Surface<'_> {
             let _layer = if super::bbox_probe::is_active() {
                 let own = if node.dom_role.as_deref() == Some("dialog") {
                     "dialog"
-                } else if node.portal || node.anchored_menu || matches!(node.dom_role.as_deref(), Some("menu" | "listbox")) {
+                } else if node.portal
+                    || node.anchored_menu
+                    || matches!(node.dom_role.as_deref(), Some("menu" | "listbox"))
+                {
                     "popup"
                 } else {
                     "base"
@@ -2126,12 +2337,7 @@ impl Surface<'_> {
         }
     }
 
-    fn render_on_inner(
-        &self,
-        node: &Node,
-        owner: &Entity<Conversation>,
-        cx: &App,
-    ) -> AnyElement {
+    fn render_on_inner(&self, node: &Node, owner: &Entity<Conversation>, cx: &App) -> AnyElement {
         if node.inline_flow {
             return self.render_flow(node, owner, cx, (self.present)(node).inline_width);
         }
@@ -2142,10 +2348,13 @@ impl Surface<'_> {
         }
         let presentation = (self.present)(node);
         let id = node.id;
-        let mut element = node.element(self.namespace);
+        let native_input = presentation.input.is_some() && node.input.is_some();
+        let mut element = node.element_box(self.namespace, !native_input);
         if let Some(viewport) = presentation.viewport {
             let limit = |available: Pixels, inset: f32, cap: Option<f32>| {
-                (available - px(inset)).max(px(0.)).min(px(cap.unwrap_or(f32::MAX)))
+                (available - px(inset))
+                    .max(px(0.))
+                    .min(px(cap.unwrap_or(f32::MAX)))
             };
             if let Some(inset) = node.style.viewport_inset_x {
                 element = element.max_w(limit(viewport.width, inset, node.style.max_width));
@@ -2155,7 +2364,9 @@ impl Surface<'_> {
             }
         }
         #[cfg(test)]
-        if let Some(probe) = presentation.bounds_probe { element = element.track_scroll(probe); }
+        if let Some(probe) = presentation.bounds_probe {
+            element = element.track_scroll(probe);
+        }
         if let Some(native) = presentation.native {
             return element.child(native).into_any_element();
         }
@@ -2163,7 +2374,11 @@ impl Surface<'_> {
             element = element.relative().child(track_popup_anchor(anchor));
         }
         if let Some((geometry, worker, serial)) = &presentation.geometry {
-            let scroll = presentation.scroll.as_ref().and_then(|scroll| scroll.handle).cloned();
+            let scroll = presentation
+                .scroll
+                .as_ref()
+                .and_then(|scroll| scroll.handle)
+                .cloned();
             element = element.child(geometry.track(scroll, worker.clone(), *serial, id));
         }
         if let Some(title) = &node.title {
@@ -2174,7 +2389,9 @@ impl Surface<'_> {
             let owner = owner.downgrade();
             let label: String = node.collect_text().trim().chars().take(72).collect();
             element = element.on_drag(HostedRowDrag { serial, id }, move |_, _, window, cx| {
-                let _ = owner.update(cx, |this, cx| send(this, id, Event::RowDragStart, window, cx));
+                let _ = owner.update(cx, |this, cx| {
+                    send(this, id, Event::RowDragStart, window, cx)
+                });
                 cx.new(|_| RowDragPreview(label.clone()))
             });
         }
@@ -2184,10 +2401,13 @@ impl Surface<'_> {
                 PanelGrip::Title => CursorStyle::OpenHand,
                 PanelGrip::Corner => CursorStyle::ResizeUpLeftDownRight,
             };
-            element = element.cursor(cursor).on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
-                panel.begin(grip, event.position, window.viewport_size());
-                cx.stop_propagation();
-            });
+            element = element.cursor(cursor).on_mouse_down(
+                MouseButton::Left,
+                move |event: &MouseDownEvent, window, cx| {
+                    panel.begin(grip, event.position, window.viewport_size());
+                    cx.stop_propagation();
+                },
+            );
         }
         if let Some(scroll) = presentation.scroll {
             element = element.overflow_y_scroll();
@@ -2224,7 +2444,11 @@ impl Surface<'_> {
         if node.dom_role.as_deref() == Some("dialog") && node.portal {
             element = element.occlude();
         }
-        let highlight = node.style.highlight_color.map(|color| rgba(color).into()).unwrap_or(cx.theme().colors.accent);
+        let highlight = node
+            .style
+            .highlight_color
+            .map(|color| rgba(color).into())
+            .unwrap_or(cx.theme().colors.accent);
         if presentation.highlighted {
             element = element.bg(highlight);
         }
@@ -2262,7 +2486,10 @@ impl Surface<'_> {
                 }),
             );
         }
-        let double_click = node.pointer_events.iter().any(|event| event == "doubleClick");
+        let double_click = node
+            .pointer_events
+            .iter()
+            .any(|event| event == "doubleClick");
         let click = node.handles("click");
         if !node.disabled && (click || double_click) {
             let send = self.on_event.clone();
@@ -2288,22 +2515,33 @@ impl Surface<'_> {
             let bubble = presentation.bubble_mouse_down;
             element = element.cursor_pointer().on_mouse_down(
                 MouseButton::Left,
-                hosted_listener(owner, move |this, event: &gpui::MouseDownEvent, window, cx| {
-                    send(this, id, Event::MouseDown(event.click_count), window, cx);
-                    if !bubble {
-                        cx.stop_propagation();
-                    }
-                }),
+                hosted_listener(
+                    owner,
+                    move |this, event: &gpui::MouseDownEvent, window, cx| {
+                        send(this, id, Event::MouseDown(event.click_count), window, cx);
+                        if !bubble {
+                            cx.stop_propagation();
+                        }
+                    },
+                ),
             );
         }
-        if !node.disabled && node.pointer_events.iter().any(|event| event == "contextMenu") {
+        if !node.disabled
+            && node
+                .pointer_events
+                .iter()
+                .any(|event| event == "contextMenu")
+        {
             let send = self.on_event.clone();
             element = element.on_mouse_down(
                 MouseButton::Right,
-                hosted_listener(owner, move |this, event: &gpui::MouseDownEvent, window, cx| {
-                    send(this, id, Event::ContextMenu(event.position), window, cx);
-                    cx.stop_propagation();
-                }),
+                hosted_listener(
+                    owner,
+                    move |this, event: &gpui::MouseDownEvent, window, cx| {
+                        send(this, id, Event::ContextMenu(event.position), window, cx);
+                        cx.stop_propagation();
+                    },
+                ),
             );
         }
         if node.handles("mouseMove") {
@@ -2328,7 +2566,9 @@ impl Surface<'_> {
         let local_hover = node.style.hover_display_source;
         let namespace = self.namespace;
         #[cfg(test)]
-        let hover_probe = presentation.hover_probe.filter(|_| !node.disabled && node.style.hover_color.is_some());
+        let hover_probe = presentation
+            .hover_probe
+            .filter(|_| !node.disabled && node.style.hover_color.is_some());
         #[cfg(test)]
         let observe_hover = hover_probe.is_some();
         #[cfg(not(test))]
@@ -2366,55 +2606,108 @@ impl Surface<'_> {
                 },
             ));
         }
-        let preview_image = node.image.as_ref().is_some_and(|image| image.source.starts_with("dshr-preview-image:"));
+        let preview_image = node
+            .image
+            .as_ref()
+            .is_some_and(|image| image.source.starts_with("dshr-preview-image:"));
         let drag_image = node.image.as_ref().is_some_and(|image| image.drag);
         let track_move = node.zoom_frame || node.pointer_target || node.measure && previews;
         if track_move || drag_image && !preview_image {
             let send = self.on_event.clone();
-            element = element.on_mouse_move(hosted_listener(owner, move |this, event: &MouseMoveEvent, window, cx| {
-                if track_move || event.dragging() {
-                    send(this, id, Event::PointerPosition("pointerMove", event.position, event.dragging()), window, cx);
-                }
-            }));
+            element = element.on_mouse_move(hosted_listener(
+                owner,
+                move |this, event: &MouseMoveEvent, window, cx| {
+                    if track_move || event.dragging() {
+                        send(
+                            this,
+                            id,
+                            Event::PointerPosition("pointerMove", event.position, event.dragging()),
+                            window,
+                            cx,
+                        );
+                    }
+                },
+            ));
         }
-        if preview_image || drag_image || node.pointer_target || node.measure && (node.handles("pointerDown") || node.handles("pointerUp")) {
-            let pointer = PointerOwner { namespace: self.namespace, serial: presentation.pointer_serial, id };
+        if preview_image
+            || drag_image
+            || node.pointer_target
+            || node.measure && (node.handles("pointerDown") || node.handles("pointerUp"))
+        {
+            let pointer = PointerOwner {
+                namespace: self.namespace,
+                serial: presentation.pointer_serial,
+                id,
+            };
             let send = self.on_event.clone();
             let up = send.clone();
             // GPUI runs outside releases in capture, before the real target's mouse-up.
             // Only finish the original press, once, even when React rerendered the tree.
-            let release = move |this: &mut Conversation, event: &MouseUpEvent, window: &mut Window, cx: &mut Context<Conversation>| {
+            let release = move |this: &mut Conversation,
+                                event: &MouseUpEvent,
+                                window: &mut Window,
+                                cx: &mut Context<Conversation>| {
                 if this.hosted_pointer == Some(pointer) {
                     this.hosted_pointer = None;
-                    up(this, id, Event::PointerPosition("pointerUp", event.position, false), window, cx);
+                    up(
+                        this,
+                        id,
+                        Event::PointerPosition("pointerUp", event.position, false),
+                        window,
+                        cx,
+                    );
                 }
             };
-            element = element.on_mouse_down(MouseButton::Left, hosted_listener(owner, move |this, event: &MouseDownEvent, window, cx| {
-                if this.hosted_pointer.is_none() {
-                    this.hosted_pointer = Some(pointer);
-                    send(this, id, Event::PointerPosition("pointerDown", event.position, true), window, cx);
-                }
-            })).on_mouse_up(MouseButton::Left, hosted_listener(owner, release.clone()))
+            element = element
+                .on_mouse_down(
+                    MouseButton::Left,
+                    hosted_listener(owner, move |this, event: &MouseDownEvent, window, cx| {
+                        if this.hosted_pointer.is_none() {
+                            this.hosted_pointer = Some(pointer);
+                            send(
+                                this,
+                                id,
+                                Event::PointerPosition("pointerDown", event.position, true),
+                                window,
+                                cx,
+                            );
+                        }
+                    }),
+                )
+                .on_mouse_up(MouseButton::Left, hosted_listener(owner, release.clone()))
                 .on_mouse_up_out(MouseButton::Left, hosted_listener(owner, release));
         }
         if node.zoom_scroll {
             let send = self.on_event.clone();
-            element = element.on_scroll_wheel(hosted_listener(owner, move |this, event: &gpui::ScrollWheelEvent, window, cx| {
-                if event.modifiers.control {
-                    let delta = event.delta.pixel_delta(px(16.));
-                    send(this, id, Event::ZoomWheel(event.position, point(delta.x, delta.y)), window, cx);
-                    cx.stop_propagation();
-                }
-            }));
+            element = element.on_scroll_wheel(hosted_listener(
+                owner,
+                move |this, event: &gpui::ScrollWheelEvent, window, cx| {
+                    if event.modifiers.control {
+                        let delta = event.delta.pixel_delta(px(16.));
+                        send(
+                            this,
+                            id,
+                            Event::ZoomWheel(event.position, point(delta.x, delta.y)),
+                            window,
+                            cx,
+                        );
+                        cx.stop_propagation();
+                    }
+                },
+            ));
         }
         if let Some(input) = presentation.input.zip(node.input.as_ref()) {
-            if node.style.width.is_none() && node.style.width_fraction.is_none() && !node.style.flex_grow {
+            if node.style.width.is_none()
+                && node.style.width_fraction.is_none()
+                && !node.style.flex_grow
+            {
                 element = element.w_full();
             }
             return self.text_field(
                 element,
                 id,
                 input.0,
+                &node.style,
                 input.1.multiline,
                 node.disabled,
                 owner,
@@ -2452,20 +2745,27 @@ impl Surface<'_> {
                         }
                         presentation
                     };
-                    let surface = Surface { present: &present, on_event: self.on_event.clone(), ..*self };
+                    let surface = Surface {
+                        present: &present,
+                        on_event: self.on_event.clone(),
+                        ..*self
+                    };
                     Some(surface.render_on(child, owner, cx))
                 };
                 return element
-                    .child(markdown.renderer.render_with_fences(
-                        text,
-                        id as usize,
-                        size,
-                        markdown.resources,
-                        node.markdown_streaming,
-                        markdown.quote_transcript.then_some(owner),
-                        (!node.children.is_empty()).then_some(&fence as &super::markdown_view::FenceRenderer<'_>),
-                        cx,
-                    ))
+                    .child(
+                        markdown.renderer.render_with_fences(
+                            text,
+                            id as usize,
+                            size,
+                            markdown.resources,
+                            node.markdown_streaming,
+                            markdown.quote_transcript.then_some(owner),
+                            (!node.children.is_empty())
+                                .then_some(&fence as &super::markdown_view::FenceRenderer<'_>),
+                            cx,
+                        ),
+                    )
                     .into_any_element();
             }
             if let Some(renderer) = self.markdown {
@@ -2494,15 +2794,12 @@ impl Surface<'_> {
         {
             return element.child(node.collect_text()).into_any_element();
         }
-        let children = node
-            .children
-            .iter()
-            .filter(|child| {
-                (self.show_portals || !child.portal)
-                    && self
-                        .omit_native_slot
-                        .is_none_or(|slot| child.native_slot.as_deref() != Some(slot))
-            });
+        let children = node.children.iter().filter(|child| {
+            (self.show_portals || !child.portal)
+                && self
+                    .omit_native_slot
+                    .is_none_or(|slot| child.native_slot.as_deref() != Some(slot))
+        });
         let mut children: Vec<_> = children.collect();
         if children.iter().any(|child| child.style.z_index.is_some()) {
             children.sort_by_key(|child| child.style.z_index.unwrap_or_default());
@@ -2575,12 +2872,19 @@ impl Surface<'_> {
         {
             return if let Some((id, selection)) = selection {
                 let text = selection.styled(text, Vec::new(), 0, cx);
-                selection.attach(div().id(("transcript-select", id as usize)).child(text)).into_any_element()
+                selection
+                    .attach(div().id(("transcript-select", id as usize)).child(text))
+                    .into_any_element()
             } else {
                 text.into_any_element()
             };
         }
-        InlineFlow { items, max_width, selection }.into_any_element()
+        InlineFlow {
+            items,
+            max_width,
+            selection,
+        }
+        .into_any_element()
     }
 
     fn text_field(
@@ -2588,15 +2892,25 @@ impl Surface<'_> {
         element: gpui::Stateful<Div>,
         id: u32,
         input: &Entity<InputState>,
+        style: &Style,
         multiline: bool,
         disabled: bool,
         owner: &Entity<Conversation>,
     ) -> AnyElement {
+        let borderless = style.border_width == Some(0.) && style.border_color.is_none();
         if !multiline {
-            return element
-                .child(Input::new(input).disabled(disabled))
-                .into_any_element();
+            let mut field = Input::new(input).disabled(disabled);
+            if borderless {
+                field = field.without_focus_ring();
+            }
+            let field = apply_box_chrome(field, style);
+            return element.child(field).into_any_element();
         }
+        let mut field = Textarea::new(input).disabled(disabled);
+        if borderless {
+            field = field.without_focus_ring();
+        }
+        let field = apply_box_chrome(field, style);
         let send = self.on_event.clone();
         let cancel = self.on_event.clone();
         let submit = input.clone();
@@ -2633,7 +2947,7 @@ impl Surface<'_> {
                     cx.stop_propagation();
                 },
             ))
-            .child(Textarea::new(input).disabled(disabled))
+            .child(field)
             .into_any_element()
     }
 }
@@ -2685,11 +2999,18 @@ pub(super) fn anchored_layer(
 ) -> impl IntoElement {
     let (corner, position) = match placement {
         PortalPlacement::Above => (Corner::BottomLeft, point(bounds.left(), bounds.top() - gap)),
-        PortalPlacement::AboveRight => (Corner::BottomRight, point(bounds.right(), bounds.top() - gap)),
+        PortalPlacement::AboveRight => (
+            Corner::BottomRight,
+            point(bounds.right(), bounds.top() - gap),
+        ),
         PortalPlacement::Below => (Corner::TopLeft, point(bounds.left(), bounds.bottom() + gap)),
         PortalPlacement::Right => (Corner::TopLeft, point(bounds.right() + gap, bounds.top())),
     };
-    anchored().anchor(corner).position(position).snap_to_window_with_margin(px(12.)).child(content)
+    anchored()
+        .anchor(corner)
+        .position(position)
+        .snap_to_window_with_margin(px(12.))
+        .child(content)
 }
 
 pub(super) fn anchored_portal_at(
@@ -2723,19 +3044,23 @@ pub(super) fn anchored_portal_at(
         .child(content);
     Some(
         deferred(anchored_layer(bounds, popup, placement, gap))
-        .with_priority(4)
-        .into_any_element(),
+            .with_priority(4)
+            .into_any_element(),
     )
 }
 
 #[cfg(test)]
-pub(super) fn hidden_window_size(window: &Window, size: Size<Pixels>) -> impl FnOnce() -> io::Result<()> + use<> {
+pub(super) fn hidden_window_size(
+    window: &Window,
+    size: Size<Pixels>,
+) -> impl FnOnce() -> io::Result<()> + use<> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
     };
 
-    let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(window).unwrap().as_raw() else {
+    let RawWindowHandle::Win32(handle) = HasWindowHandle::window_handle(window).unwrap().as_raw()
+    else {
         unreachable!("Windows GPUI window has a Win32 handle");
     };
     let hwnd = handle.hwnd.get();
@@ -2746,10 +3071,21 @@ pub(super) fn hidden_window_size(window: &Window, size: Size<Pixels>) -> impl Fn
     // so the native size callback can enter GPUI without activating or showing the window.
     move || {
         let ok = unsafe {
-            SetWindowPos(hwnd as _, std::ptr::null_mut(), 0, 0, width, height,
-                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER)
+            SetWindowPos(
+                hwnd as _,
+                std::ptr::null_mut(),
+                0,
+                0,
+                width,
+                height,
+                SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOZORDER,
+            )
         };
-        if ok == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
+        if ok == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -2782,7 +3118,9 @@ fn bbox_meta_filters_hidden_and_clickable_wrappers_and_emits_row_keys() {
     }))
     .unwrap();
     assert!(search_wrapper.bbox_meta("react-workspace").is_none());
-    let child_meta = search_wrapper.children[0].bbox_meta("react-workspace").unwrap();
+    let child_meta = search_wrapper.children[0]
+        .bbox_meta("react-workspace")
+        .unwrap();
     assert_eq!(child_meta.key, "button:搜索会话");
 
     let session_row: Node = serde_json::from_value(serde_json::json!({
@@ -2798,4 +3136,49 @@ fn bbox_meta_filters_hidden_and_clickable_wrappers_and_emits_row_keys() {
     let row_meta = session_row.bbox_meta("react-workspace").unwrap();
     assert_eq!(row_meta.key, "row:session:desktop-history-benchmark");
     assert_eq!(row_meta.role, "treeitem");
+}
+
+#[cfg(test)]
+#[test]
+fn element_box_separates_native_input_chrome_from_outer_wrapper() {
+    let mut node: Node = serde_json::from_value(serde_json::json!({
+        "id": 201,
+        "tag": "input",
+        "style": {
+            "fullWidth": true,
+            "margin": [4, 8],
+            "padding": [0, 10],
+            "paddingRight": 40,
+            "radius": 12,
+            "height": 32,
+            "borderWidth": 0.5,
+            "borderColor": 41,
+            "backgroundColor": 0xffff_ffffu32
+        },
+        "children": [],
+        "events": ["change"]
+    }))
+    .unwrap();
+    let outer_style = node.element_box("react-workspace", false).style().clone();
+    assert!(outer_style.size.width.is_some());
+    assert!(outer_style.size.height.is_none());
+    assert!(outer_style.padding.top.is_none());
+    assert!(outer_style.padding.right.is_none());
+    assert!(outer_style.corner_radii.top_left.is_none());
+    assert!(outer_style.border_widths.top.is_none());
+    assert!(outer_style.background.is_none());
+    assert!(outer_style.margin.top.is_some());
+
+    let inner_style = apply_box_chrome(div(), &node.style).style().clone();
+    assert_eq!(inner_style.size.height, Some(gpui::Length::Definite(px(32.).into())));
+    assert_eq!(inner_style.padding.right, Some(gpui::DefiniteLength::Absolute(gpui::AbsoluteLength::Pixels(px(40.)))));
+    assert_eq!(inner_style.corner_radii.top_left, Some(gpui::AbsoluteLength::Pixels(px(12.))));
+    assert_eq!(inner_style.border_widths.top, Some(gpui::AbsoluteLength::Pixels(px(0.5))));
+    assert!(inner_style.background.is_some());
+
+    // Borderless inline inputs clear rok_ui's default border.
+    node.style.border_width = Some(0.);
+    node.style.border_color = None;
+    let borderless_style = apply_box_chrome(div(), &node.style).style().clone();
+    assert_eq!(borderless_style.border_widths.top, Some(gpui::AbsoluteLength::Pixels(px(0.))));
 }

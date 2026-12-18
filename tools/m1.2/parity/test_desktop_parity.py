@@ -155,6 +155,64 @@ class Parity(unittest.TestCase):
         bad_reopen['reopen'] = bad_reopen['08'].copy()
         self.assertFalse(native_checks(bad_reopen, bounds)['08'])
 
+    def test_native_checks_high_resolution(self):
+        native_checks = guest['native_checks']
+        base = Image.new('RGB', (2256, 1368), (255, 255, 255))
+        frames = {n: base.copy() for n in ('04', '01', '02', '07', 'down', 'clear', '08', 'changed', 'reopen')}
+        ImageDraw.Draw(frames['04']).rectangle((500, 400, 900, 620), fill=(20, 20, 20))
+        ImageDraw.Draw(frames['04']).rectangle((300, 520, 340, 590), fill=(30, 30, 30))
+
+        ImageDraw.Draw(frames['01']).rectangle((820, 420, 1020, 510), fill=(25, 25, 25))
+        ImageDraw.Draw(frames['01']).ellipse((1820, 980, 1876, 1036), fill=(180, 200, 245))
+
+        frames['02'] = frames['01'].copy()
+        ImageDraw.Draw(frames['02']).rectangle((400, 820, 560, 880), fill=(25, 25, 25))
+        ImageDraw.Draw(frames['02']).ellipse((1820, 980, 1876, 1036), fill=(65, 118, 230))
+        ImageDraw.Draw(frames['02']).rectangle((1846, 992, 1850, 1024), fill=(255, 255, 255))
+
+        frames['07'] = frames['01'].copy()
+        ImageDraw.Draw(frames['07']).rectangle((340, 120, 1920, 600), fill=(250, 250, 250))
+        ImageDraw.Draw(frames['07']).rectangle((360, 160, 1900, 218), fill=(235, 238, 242))
+
+        frames['down'] = frames['01'].copy()
+        ImageDraw.Draw(frames['down']).rectangle((340, 120, 1920, 600), fill=(250, 250, 250))
+        ImageDraw.Draw(frames['down']).rectangle((360, 220, 1900, 278), fill=(235, 238, 242))
+
+        frames['clear'] = frames['01'].copy()
+
+        frames['08'] = frames['clear'].copy()
+        ImageDraw.Draw(frames['08']).rectangle((480, 790, 780, 930), fill=(230, 230, 230))
+        ImageDraw.Draw(frames['08']).rectangle((740, 875, 760, 895), fill=(40, 40, 40))
+
+        frames['changed'] = frames['clear'].copy()
+        ImageDraw.Draw(frames['changed']).rectangle((500, 990, 650, 1020), fill=(50, 50, 50))
+
+        frames['reopen'] = frames['changed'].copy()
+        ImageDraw.Draw(frames['reopen']).rectangle((480, 790, 780, 930), fill=(230, 230, 230))
+        ImageDraw.Draw(frames['reopen']).rectangle((740, 815, 760, 835), fill=(40, 40, 40))
+
+        bounds = {
+            '01': {'viewport': {'scale': 1.75}, 'boxes': [
+                {'key': 'region:main', 'rect': {'x': 160.0, 'y': 30.0, 'width': 1120.0, 'height': 740.0}},
+                {'key': 'control:permission.trigger', 'rect': {'x': 275.0, 'y': 565.0, 'width': 132.0, 'height': 28.0}},
+                {'key': 'control:composer.editor', 'rect': {'x': 220.0, 'y': 460.0, 'width': 120.0, 'height': 50.0}},
+            ]},
+            '02': {'viewport': {'scale': 1.75}, 'boxes': [
+                {'key': 'control:composer.send', 'rect': {'x': 1040.0, 'y': 560.0, 'width': 32.0, 'height': 32.0}},
+                {'key': 'control:composer.editor', 'rect': {'x': 220.0, 'y': 460.0, 'width': 120.0, 'height': 50.0}},
+            ]},
+            '04': {'viewport': {'scale': 1.75}, 'boxes': [
+                {'key': 'region:main', 'rect': {'x': 160.0, 'y': 30.0, 'width': 1120.0, 'height': 740.0}},
+            ]},
+            '07': {'viewport': {'scale': 1.75}, 'boxes': [
+                {'key': 'popup:slash.menu', 'rect': {'x': 194.0, 'y': 68.0, 'width': 900.0, 'height': 274.0}},
+            ]},
+            '08': {'viewport': {'scale': 1.75}, 'boxes': [
+                {'key': 'popup:permission.menu', 'rect': {'x': 275.0, 'y': 450.0, 'width': 170.0, 'height': 80.0}},
+            ]},
+        }
+        self.assertEqual(native_checks(frames, bounds), {'04': True, '01': True, '02': True, '07': True, '08': True})
+
 
 if __name__ == '__main__':
     unittest.main()

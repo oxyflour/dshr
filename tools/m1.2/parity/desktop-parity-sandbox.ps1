@@ -101,17 +101,53 @@ public static class Win32SandboxWindow {
     public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
     [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsZoomed(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hwnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint lpdwProcessId);
+
+    public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hwnd, out RECT lpRect);
 
     [DllImport("user32.dll")]
     public static extern bool SetWindowPos(IntPtr hwnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
-    public static bool EnsureWide(IntPtr hwnd) {
-        if (hwnd == IntPtr.Zero) return false;
+    public static IntPtr FindClientWindow(uint pid, IntPtr fallback) {
+        IntPtr best = IntPtr.Zero;
+        long bestArea = -1;
+        EnumWindows((hwnd, lParam) => {
+            uint wpid = 0;
+            GetWindowThreadProcessId(hwnd, out wpid);
+            if (wpid != pid || !IsWindowVisible(hwnd)) return true;
+            RECT r;
+            if (!GetWindowRect(hwnd, out r)) return true;
+            long w = Math.Max(0, r.Right - r.Left);
+            long h = Math.Max(0, r.Bottom - r.Top);
+            long area = w * h;
+            if (area > bestArea) {
+                bestArea = area;
+                best = hwnd;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return best != IntPtr.Zero ? best : fallback;
+    }
+
+    public static string MaximizeClient(int pid, IntPtr fallback) {
         try { SetProcessDpiAwarenessContext((IntPtr)(-4)); } catch {}
-        uint dpi = GetDpiForWindow(hwnd);
-        if (dpi == 0) dpi = GetDpiForSystem();
-        if (dpi == 0) dpi = 96;
+        IntPtr hwnd = FindClientWindow((uint)pid, fallback);
+        if (hwnd == IntPtr.Zero) return null;
 
         IntPtr mon = MonitorFromWindow(hwnd, 2);
         MONITORINFO mi = new MONITORINFO();
@@ -123,16 +159,33 @@ public static class Win32SandboxWindow {
             workW = mi.rcWork.Right - mi.rcWork.Left;
             workH = mi.rcWork.Bottom - mi.rcWork.Top;
         }
-        int targetW = Math.Min(workW, Math.Max(2040, (int)Math.Round(1180.0 * dpi / 96.0)));
-        int targetH = Math.Min(workH, Math.Max(1240, (int)Math.Round(720.0 * dpi / 96.0)));
-        RECT wr;
-        if (GetWindowRect(hwnd, out wr) && (wr.Right - wr.Left) >= targetW - 40 && (wr.Bottom - wr.Top) >= targetH - 40) {
-            return true;
-        }
-        int x = workLeft + Math.Max(0, (workW - targetW) / 2);
-        int y = workTop + Math.Max(0, (workH - targetH) / 2);
-        SetWindowPos(hwnd, IntPtr.Zero, x, y, targetW, targetH, 0x0014);
-        return GetWindowRect(hwnd, out wr) && (wr.Right - wr.Left) >= targetW - 40;
+        RECT before;
+        GetWindowRect(hwnd, out before);
+        int targetW = Math.Max(workW, (int)Math.Round(1200.0 * Math.Max(96u, GetDpiForWindow(hwnd)) / 96.0));
+        int targetH = Math.Max(workH, (int)Math.Round(720.0 * Math.Max(96u, GetDpiForWindow(hwnd)) / 96.0));
+        targetW = Math.Min(workW, targetW);
+        targetH = Math.Min(workH, targetH);
+        SetWindowPos(hwnd, IntPtr.Zero, workLeft, workTop, targetW, targetH, 0x0014);
+        ShowWindow(hwnd, 3);
+        RECT after;
+        GetWindowRect(hwnd, out after);
+        bool zoomed = IsZoomed(hwnd);
+        int afterW = after.Right - after.Left;
+        int afterH = after.Bottom - after.Top;
+        bool wideEnough = zoomed || (afterW >= workW - 20 && afterH >= workH - 20);
+        uint dpi = GetDpiForWindow(hwnd);
+        if (dpi == 0) dpi = GetDpiForSystem();
+        if (dpi == 0) dpi = 96;
+        return string.Format(
+            "{{\"ok\":{0},\"hwnd\":{1},\"dpi\":{2},\"zoomed\":{3},\"workArea\":[{4},{5},{6},{7}],\"before\":[{8},{9},{10},{11}],\"after\":[{12},{13},{14},{15}]}}",
+            wideEnough ? "true" : "false",
+            hwnd.ToInt64(),
+            dpi,
+            zoomed ? "true" : "false",
+            workLeft, workTop, workLeft + workW, workTop + workH,
+            before.Left, before.Top, before.Right, before.Bottom,
+            after.Left, after.Top, after.Right, after.Bottom
+        );
     }
 }
 '@ | Out-Null
@@ -144,14 +197,26 @@ $resizeAttempts = 0
 $resized = $false
 while (!(Test-Path "$out\exit.txt") -and (Get-Date) -lt $end) {
     if (!$client) { $client = Get-Process WindowsSandboxClient -ErrorAction SilentlyContinue | Select-Object -First 1 }
-    if ($client -and !$resized -and $resizeAttempts -lt 5) {
+    if ($client -and (Test-Path "$out\display-ready.txt") -and !$resized -and $resizeAttempts -lt 8) {
         $client.Refresh()
-        if ($client.MainWindowHandle -ne [IntPtr]::Zero) {
-            $resized = [Win32SandboxWindow]::EnsureWide($client.MainWindowHandle)
+        $diag = [Win32SandboxWindow]::MaximizeClient($client.Id, $client.MainWindowHandle)
+        if ($diag) {
+            $diag | Set-Content "$out\host-display.json" -Encoding utf8
+            $parsed = $diag | ConvertFrom-Json
+            if ($parsed.ok) {
+                $diag | Set-Content "$out\host-resized.txt" -Encoding utf8
+                $resized = $true
+            }
             $resizeAttempts++
         }
+    } elseif ($client -and (Test-Path "$out\setup.log") -and !$resized -and !(Test-Path "$out\display-ready.txt")) {
+        $client.Refresh()
+        [void][Win32SandboxWindow]::MaximizeClient($client.Id, $client.MainWindowHandle)
     }
-    Start-Sleep 2
+    Start-Sleep -Milliseconds 700
+}
+if ($client -and !(Test-Path "$out\host-resized.txt") -and (Test-Path "$out\host-display.json")) {
+    Copy-Item "$out\host-display.json" "$out\host-resized.txt" -Force
 }
 if (!(Test-Path "$out\exit.txt")) { throw "Sandbox timeout, see $out" }
 if ($client -and !$client.WaitForExit(5000)) {

@@ -10,6 +10,7 @@ const textFactory = 'conversation.user.text';
 const textNode = textFactory + '.node';
 const noop = () => {};
 const unsubscribe = () => noop;
+const defaultConversationClients = new WeakMap();
 
 class Service {
   static tracker = Symbol('tracked context');
@@ -20,17 +21,22 @@ class Service {
 }
 
 export function registerConversationClient(host, slots, archive, activate = noop, components = {}, services = {}) {
-  const client = host.load({
-    conversation: '2c3c39fddb37df9ee1168c279259aebb7cf484651a7e978ce9baaaf24d142a60',
-  }, { components, globals: {
-    // Rust owns draft recovery. The decoration shell has no browser unload records.
-    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
-  }, services: {
-    zod: requireDesktopDependency(archive, 'zod'),
-    '@deepseek-ai/cordis': { Service },
-    '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel },
-    ...services,
-  } }).get('conversation');
+  const cacheable = Object.keys(components).length === 0 && Object.keys(services).length === 0;
+  let client = cacheable ? defaultConversationClients.get(host) : undefined;
+  if (!client) {
+    client = host.load({
+      conversation: 'd1d427a7d8012fca7f5f6757a1ecaa0d3547576217cbbf8903b2f7010591481b',
+    }, { components, globals: {
+      // Rust owns draft recovery. The decoration shell has no browser unload records.
+      localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    }, services: {
+      zod: requireDesktopDependency(archive, 'zod'),
+      '@deepseek-ai/cordis': { Service },
+      '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel },
+      ...services,
+    } }).get('conversation');
+    if (cacheable) defaultConversationClients.set(host, client);
+  }
   const locale = { ...createLocale(), subscribe: unsubscribe };
   const ctx = {
     slots: slots.scope(),

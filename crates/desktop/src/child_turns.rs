@@ -31,8 +31,10 @@ pub(super) struct ChildTurns {
     office_workers: Arc<dshr_agent_core::DesktopOfficeWorkers>,
     titles: Option<Arc<dshr_agent_core::DesktopTitleTasks>>,
     activity_updates: Option<async_channel::Sender<()>>,
-    observers: Arc<Mutex<Vec<(String, async_channel::Sender<()>)>>>,
+    observers: Observers,
 }
+
+type Observers = Arc<Mutex<Vec<(String, async_channel::Sender<()>)>>>;
 
 #[derive(Default)]
 struct ChildTurnsState {
@@ -123,10 +125,15 @@ impl ChildTurns {
     }
 
     fn wake_child(&self, id: &str) {
-        self.observers.lock().unwrap_or_else(|err| err.into_inner()).retain(|(child, sender)| {
-            if child == id { let _ = sender.try_send(()); }
-            !sender.is_closed()
-        });
+        self.observers
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .retain(|(child, sender)| {
+                if child == id {
+                    let _ = sender.try_send(());
+                }
+                !sender.is_closed()
+            });
     }
 
     fn notify_activity(&self) {
@@ -193,6 +200,7 @@ impl ChildTurns {
     }
 
     #[cfg(test)]
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn resolve_root_preset(
         &self,
         home: &Path,
@@ -435,17 +443,23 @@ impl ChildTurns {
                     &worker_root,
                     |recorded, _| {
                         let catalog = crate::delegation_preferences::TurnCatalog::read(
-                            &worker_home, recorded, &worker_cancel,
+                            &worker_home,
+                            recorded,
+                            &worker_cancel,
                         )?;
                         registrations = Some(catalog.lease);
-                        let mut resolved = runner.bind_runtime(&worker_workspace, &worker_root, catalog.runtime);
+                        let mut resolved =
+                            runner.bind_runtime(&worker_workspace, &worker_root, catalog.runtime);
                         resolved.mcp = crate::mcp::turn(
-                            &worker_home, catalog.services,
+                            &worker_home,
+                            catalog.services,
                             #[cfg(test)]
                             runner.comparison_mcp.lock().unwrap().clone(),
                             None,
                             recorded.or(resolved.default_preset.as_deref()),
-                            &worker_workspace, &worker_root, &worker_cancel,
+                            &worker_workspace,
+                            &worker_root,
+                            &worker_cancel,
                         )?;
                         Ok(resolved)
                     },

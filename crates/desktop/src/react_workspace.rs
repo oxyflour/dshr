@@ -10,8 +10,11 @@ use rok_ui::prelude::{ActiveTheme, InputEvent};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::workspace_state::{ArchiveFilter, SidebarPreferences, WorkspaceAction, WorkspaceFolders, WorkspaceView};
 use crate::compatibility_turns::ActionResult;
+use crate::workspace_state::{
+    ArchiveFilter, SidebarPreferences, WorkspaceAction, WorkspaceFolders, WorkspaceState,
+    WorkspaceView,
+};
 
 use super::{
     Conversation, PluginsPage, TurnScope,
@@ -19,15 +22,15 @@ use super::{
     folder_label,
     react_canvas::{CanvasFrame, CanvasSurface, decode_canvas_asset},
     react_host::{
-        Event, FloatingPanel, FocusStyle, HostedRowDrag, Key, MenuScrolls, Node, PopupAnchor, PortalPlacement, Presentation,
-        RequestReceipt, RowDragKind, Scroll, Surface, TextField, anchored_portal_at, composing,
-        modal_overlay, reveal_scroll_target, ReactClient,
+        Event, FloatingPanel, FocusStyle, HostedRowDrag, Key, MenuScrolls, Node, PopupAnchor,
+        PortalPlacement, Presentation, ReactClient, RequestReceipt, RowDragKind, Scroll, Surface,
+        TextField, anchored_portal_at, composing, modal_overlay, reveal_scroll_target,
     },
     same_workspace,
     session_cordis::{CordisPanelCommand, cordis_unavailable},
     session_export::SessionHeaderAction,
-    session_subagents::catalog_projections,
     session_schedule::schedule_task_involves,
+    session_subagents::catalog_projections,
     workspace_navigation::ArchiveReply,
 };
 
@@ -119,19 +122,29 @@ impl LeftSidebar {
 }
 
 pub(super) fn reduced_motion() -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+    };
     let mut animations = 1i32;
     // The SPI operation writes a BOOL to the supplied buffer.
-    let queried = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut animations as *mut i32).cast(), 0) };
+    let queried = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            (&mut animations as *mut i32).cast(),
+            0,
+        )
+    };
     queried != 0 && animations == 0
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[allow(clippy::enum_variant_names)]
 enum Frame {
     Frame {
         serial: u64,
-        tree: Option<Node>,
+        tree: Option<Box<Node>>,
     },
     ShortcutBindings {
         serial: u64,
@@ -150,7 +163,10 @@ enum Frame {
         #[serde(flatten)]
         action: SidebarAction,
     },
-    External { serial: u64, url: String },
+    External {
+        serial: u64,
+        url: String,
+    },
     Copy {
         serial: u64,
         text: String,
@@ -207,57 +223,184 @@ impl ScheduledSession {
 
 impl ScheduleDraft {
     fn valid(&self) -> bool {
-        self.prompt.len() <= 2048 && !self.prompt.trim().is_empty()
-            && !self.prompt.chars().any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+        self.prompt.len() <= 2048
+            && !self.prompt.trim().is_empty()
+            && !self
+                .prompt
+                .chars()
+                .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
     }
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "operation", rename_all = "camelCase")]
 enum SidebarAction {
-    OpenSession { id: String },
-    NewSession { id: String },
+    OpenSession {
+        id: String,
+    },
+    NewSession {
+        id: String,
+    },
     StartSidebarSession,
-    StartSidebarDraft { session: Option<String>, preset: String, prompt: String, append: bool },
+    StartSidebarDraft {
+        session: Option<String>,
+        preset: String,
+        prompt: String,
+        append: bool,
+    },
     ToggleLeftSidebar,
-    SelectSidebarPanel { id: String },
+    SelectSidebarPanel {
+        id: String,
+    },
     OpenDesktopSettings,
-    CordisPanel { request: u64, selection: Option<String>, command: CordisPanelCommand },
-    ExpandSidebar { session: String },
-    SessionHeaderAction { session: String, action: SessionHeaderAction },
-    ReadSubagentCatalog { session: String, request: u64 },
-    OpenCatalogChild { session: String, parent: String, child: String, mode: String, aside: bool },
-    JobCommand { session: String, request: u64, command: DesktopJobCommand },
-    ReadScheduleCatalog { request: u64 },
-    PanelRequest { request: u64, generation: u64, service: String, method: String, input: Value },
+    CordisPanel {
+        request: u64,
+        selection: Option<String>,
+        command: CordisPanelCommand,
+    },
+    ExpandSidebar {
+        session: String,
+    },
+    SessionHeaderAction {
+        session: String,
+        action: SessionHeaderAction,
+    },
+    ReadSubagentCatalog {
+        session: String,
+        request: u64,
+    },
+    OpenCatalogChild {
+        session: String,
+        parent: String,
+        child: String,
+        mode: String,
+        aside: bool,
+    },
+    JobCommand {
+        session: String,
+        request: u64,
+        command: DesktopJobCommand,
+    },
+    ReadScheduleCatalog {
+        request: u64,
+    },
+    PanelRequest {
+        request: u64,
+        generation: u64,
+        service: String,
+        method: String,
+        input: Value,
+    },
     OpenScheduledSession(ScheduledSession),
     StartScheduleConversation(ScheduleDraft),
-    ClosePanel { generation: u64, id: String },
-    DeleteScheduleTask { request: u64, session: String, task: String },
-    OpenScheduleTask { session: String, task: String },
-    ExpandGroup { id: String, expanded: bool },
-    InsertWorkspace { id: String, before: Option<String> },
-    SaveView { request: u64, view: WorkspaceView },
+    ClosePanel {
+        generation: u64,
+        id: String,
+    },
+    DeleteScheduleTask {
+        request: u64,
+        session: String,
+        task: String,
+    },
+    OpenScheduleTask {
+        session: String,
+        task: String,
+    },
+    ExpandGroup {
+        id: String,
+        expanded: bool,
+    },
+    InsertWorkspace {
+        id: String,
+        before: Option<String>,
+    },
+    SaveView {
+        request: u64,
+        view: WorkspaceView,
+    },
     ChooseWorkspace,
-    PickComposerDirectory { session: Option<String>, request: u64 },
-    SelectComposerWorkspace { session: Option<String>, id: String, request: u64 },
-    Filter { filter: String },
+    PickComposerDirectory {
+        session: Option<String>,
+        request: u64,
+    },
+    SelectComposerWorkspace {
+        session: Option<String>,
+        id: String,
+        request: u64,
+    },
+    Filter {
+        filter: String,
+    },
     ArchivedNotice,
-    Pin { id: String },
-    Unpin { id: String },
-    Archive { id: String },
-    Unarchive { id: String },
-    Rename { id: String },
-    SubmitRename { id: String, ticket: u64, request: u64, title: String },
-    ConfirmArchive { id: String, ticket: u64, request: u64 },
-    DismissDialog { id: String, ticket: u64 },
-    UndoArchiveNotice { id: String, seq: u64 },
-    ShowArchivedFromNotice { id: String, seq: u64 },
-    DismissArchiveNotice { id: String, seq: u64 },
-    Fork { id: String },
-    Copy { id: String },
-    LaunchApp { request: u64, path: PathBuf, app: String },
-    RememberApp { app: String },
+    Pin {
+        id: String,
+    },
+    Unpin {
+        id: String,
+    },
+    Archive {
+        id: String,
+    },
+    Unarchive {
+        id: String,
+    },
+    Rename {
+        id: String,
+    },
+    SubmitRename {
+        id: String,
+        ticket: u64,
+        request: u64,
+        title: String,
+    },
+    ConfirmArchive {
+        id: String,
+        ticket: u64,
+        request: u64,
+    },
+    DismissDialog {
+        id: String,
+        ticket: u64,
+    },
+    UndoArchiveNotice {
+        id: String,
+        seq: u64,
+    },
+    ShowArchivedFromNotice {
+        id: String,
+        seq: u64,
+    },
+    DismissArchiveNotice {
+        id: String,
+        seq: u64,
+    },
+    Fork {
+        id: String,
+    },
+    Copy {
+        id: String,
+    },
+    LaunchApp {
+        request: u64,
+        path: PathBuf,
+        app: String,
+    },
+    RememberApp {
+        app: String,
+    },
+    RenameWorkspace {
+        id: String,
+        title: String,
+        request: u64,
+    },
+    DeleteWorkspace {
+        id: String,
+        request: u64,
+    },
+    ArchiveAllWorkspaceSessions {
+        id: String,
+        request: u64,
+    },
 }
 
 pub(super) struct ReactWorkspace {
@@ -299,6 +442,7 @@ pub(super) struct ReactWorkspace {
     schedule_read: Option<RequestReceipt>,
     schedule_records: Vec<Value>,
     restore_dialog_focus: bool,
+    restore_settings_focus: bool,
     focus: HashMap<u32, FocusHandle>,
     left_sidebar: LeftSidebar,
     left_sidebar_toggle: FocusHandle,
@@ -352,7 +496,8 @@ impl ReactWorkspace {
                     }
                 }
             }
-        }).detach();
+        })
+        .detach();
         let shortcut_input = TextField::new(false, cx);
         cx.subscribe(&shortcut_input.state, |this, _, event, _| {
             let client = &mut this.react_workspace;
@@ -361,7 +506,8 @@ impl ReactWorkspace {
             {
                 client.event(id, "change", json!({"value":value.as_ref()}));
             }
-        }).detach();
+        })
+        .detach();
         Self {
             worker: None,
             starting: false,
@@ -401,6 +547,7 @@ impl ReactWorkspace {
             schedule_read: None,
             schedule_records: Vec::new(),
             restore_dialog_focus: false,
+            restore_settings_focus: false,
             focus: HashMap::new(),
             left_sidebar: LeftSidebar::default(),
             left_sidebar_toggle: cx.focus_handle(),
@@ -438,7 +585,10 @@ impl ReactWorkspace {
     }
 
     fn portal_dialog(&self, seat: &str) -> Option<&Node> {
-        let root = self.tree.as_ref()?.find(|node| node.seat.as_deref() == Some(seat))?;
+        let root = self
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some(seat))?;
         let mut dialog = None;
         root.visit(&mut |node| {
             if node.portal && node.dom_role.as_deref() == Some("dialog") {
@@ -449,12 +599,23 @@ impl ReactWorkspace {
     }
 
     fn dialog(&self) -> Option<&Node> {
-        ["workspace-dialog", COMPOSER_WORKSPACE_SEAT, SHORTCUT_REFERENCE_SEAT, "workspace.main"]
-            .into_iter().find_map(|seat| self.portal_dialog(seat))
+        [
+            "workspace-dialog",
+            "sidebar.workspaces",
+            COMPOSER_WORKSPACE_SEAT,
+            SHORTCUT_REFERENCE_SEAT,
+            "workspace.main",
+            "workspace.settings",
+        ]
+        .into_iter()
+        .find_map(|seat| self.portal_dialog(seat))
     }
 
     fn canvas_id(&self) -> Option<u32> {
-        self.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("conversation.hero.canvas")).map(|node| node.id)
+        self.tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("conversation.hero.canvas"))
+            .map(|node| node.id)
     }
 
     fn owns_canvas(&self, id: u32) -> bool {
@@ -475,11 +636,20 @@ impl ReactWorkspace {
         self.send(json!({"kind":"sidebarDrag", "id":id, "phase":phase, "clientY":f32::from(y), "bounds":bounds}));
     }
 
-    fn row_drag_targets(&self, cursor: Point<Pixels>, kind: RowDragKind) -> Vec<(u32, Bounds<Pixels>)> {
+    fn row_drag_targets(
+        &self,
+        cursor: Point<Pixels>,
+        kind: RowDragKind,
+    ) -> Vec<(u32, Bounds<Pixels>)> {
         let mut targets = Vec::new();
-        if self.scroller.bounds().contains(&cursor) && let Some(tree) = &self.tree {
+        if self.scroller.bounds().contains(&cursor)
+            && let Some(tree) = &self.tree
+        {
             tree.visit(&mut |node| {
-                if node.row_drag.as_ref().is_some_and(|drag| drag.kind == kind && drag.target)
+                if node
+                    .row_drag
+                    .as_ref()
+                    .is_some_and(|drag| drag.kind == kind && drag.target)
                     && let Some(rect) = self.rows.get(&node.id).and_then(|anchor| anchor.get())
                     && rect.contains(&cursor)
                 {
@@ -500,8 +670,12 @@ impl ReactWorkspace {
 
     pub(super) fn observe_live_turn(&mut self, event: &Value) {
         let reason = &event["data"]["reason"];
-        if event["type"] == "turn/end" && reason["kind"] == "error"
-            && matches!(reason["error"]["code"].as_str(), Some("QUOTA" | "ACCOUNT_QUOTA"))
+        if event["type"] == "turn/end"
+            && reason["kind"] == "error"
+            && matches!(
+                reason["error"]["code"].as_str(),
+                Some("QUOTA" | "ACCOUNT_QUOTA")
+            )
         {
             self.pending_quota_notice = Some(json!({"type":"turn/end", "data":{"reason":{
                 "kind":"error", "error":{"code":reason["error"]["code"]}
@@ -511,7 +685,8 @@ impl ReactWorkspace {
     }
 
     fn flush_quota_notice(&mut self) {
-        if self.tree.is_some() && let Some(event) = &self.pending_quota_notice
+        if self.tree.is_some()
+            && let Some(event) = &self.pending_quota_notice
             && self.send(json!({"kind":"chatAppend", "event":event}))
         {
             self.pending_quota_notice = None;
@@ -534,8 +709,10 @@ mod tests {
 
     #[test]
     fn schedule_navigation_admits_a_session_identity_without_location_arguments() {
-        let valid = |value| matches!(serde_json::from_value::<SidebarAction>(value),
-            Ok(SidebarAction::OpenScheduledSession(target)) if target.valid());
+        let valid = |value| {
+            matches!(serde_json::from_value::<SidebarAction>(value),
+            Ok(SidebarAction::OpenScheduledSession(target)) if target.valid())
+        };
         let open = json!({"operation":"openScheduledSession","generation":1,"id":"session-known"});
         assert!(valid(open.clone()));
         let mut extra = open.clone();
@@ -550,9 +727,12 @@ mod tests {
 
     #[test]
     fn schedule_creation_can_only_request_draft_text() {
-        let valid = |value| matches!(serde_json::from_value::<SidebarAction>(value),
-            Ok(SidebarAction::StartScheduleConversation(draft)) if draft.valid());
-        let start = json!({"operation":"startScheduleConversation","generation":2,"prompt":"创建一个任务"});
+        let valid = |value| {
+            matches!(serde_json::from_value::<SidebarAction>(value),
+            Ok(SidebarAction::StartScheduleConversation(draft)) if draft.valid())
+        };
+        let start =
+            json!({"operation":"startScheduleConversation","generation":2,"prompt":"创建一个任务"});
         assert!(valid(start.clone()));
         let mut extra = start.clone();
         extra["submit"] = json!(true);
@@ -581,12 +761,14 @@ mod tests {
                         "kind":"action", "serial":this.react_workspace.serial,
                         "operation":"startSidebarDraft", "session":owner,
                         "preset":"cordis", "prompt":TEMPLATE, "append":true,
-                    })).unwrap();
+                    }))
+                    .unwrap();
                     this.apply_workspace_frame(frame, cx);
                 };
                 let first = this.session.as_ref().unwrap().clone();
                 this.restore_agent_preset(Some("standard".into()));
-                this.composer.update(cx, |input, cx| input.set_text("已有草稿", cx));
+                this.composer
+                    .update(cx, |input, cx| input.set_text("已有草稿", cx));
                 deliver(this, "stale-session", cx);
                 assert_eq!(this.session.as_deref().unwrap(), first);
                 assert_eq!(this.composer_draft(cx).text(), "已有草稿");
@@ -597,10 +779,14 @@ mod tests {
                 assert_eq!(this.agent_preset.as_ref().unwrap().0, "cordis");
                 assert_eq!(this.composer_draft(cx).text(), TEMPLATE);
 
-                this.composer.update(cx, |input, cx| input.set_text("补充细节", cx));
+                this.composer
+                    .update(cx, |input, cx| input.set_text("补充细节", cx));
                 deliver(this, creator.as_str(), cx);
                 assert_eq!(this.session.as_deref().unwrap(), creator);
-                assert_eq!(this.composer_draft(cx).text(), format!("补充细节\n{TEMPLATE}"));
+                assert_eq!(
+                    this.composer_draft(cx).text(),
+                    format!("补充细节\n{TEMPLATE}")
+                );
                 assert!(!this.turn_started);
                 assert!(this.messages.len() == 0);
                 assert!(this.cancellation.is_none());
@@ -617,9 +803,9 @@ mod tests {
     #[test]
     #[ignore = "runs the Windows GPUI application loop without opening a window"]
     fn live_quota_from_background_turn_reaches_workspace_when_ready() -> std::io::Result<()> {
-        use dshr_agent_core::InteractiveInput;
         use super::super::{TurnUpdate, TurnWorker, background_turns::BackgroundTurn};
         use crate::compatibility_journal::TurnJournal;
+        use dshr_agent_core::InteractiveInput;
 
         let root = tempfile::tempdir()?;
         let home = root.path().join("desktop");
@@ -640,20 +826,34 @@ mod tests {
                 assert!(this.react_workspace.pending_quota_notice.is_none());
 
                 let (_finish, completion) = async_channel::bounded(1);
-                this.background_turns.insert(scope.clone(), BackgroundTurn::waiting_for_history(TurnWorker {
-                    cancellation: Cancellation::default(), input: InteractiveInput::default(),
-                    journal: TurnJournal::new(), completion,
-                }));
+                this.background_turns.insert(
+                    scope.clone(),
+                    BackgroundTurn::waiting_for_history(TurnWorker {
+                        cancellation: Cancellation::default(),
+                        input: InteractiveInput::default(),
+                        journal: TurnJournal::new(),
+                        completion,
+                    }),
+                );
                 this.receive_turn_update(&scope, TurnUpdate::Activity(event), cx);
                 assert!(receive.is_empty());
                 assert!(this.react_workspace.pending_quota_notice.is_some());
-                this.apply_workspace_frame(Frame::Frame {
-                    serial: this.react_workspace.serial,
-                    tree: Some(serde_json::from_value(json!({"id":1, "children":[], "events":[]})).unwrap()),
-                }, cx);
+                this.apply_workspace_frame(
+                    Frame::Frame {
+                        serial: this.react_workspace.serial,
+                        tree: Some(Box::new(
+                            serde_json::from_value(json!({"id":1, "children":[], "events":[]}))
+                                .unwrap(),
+                        )),
+                    },
+                    cx,
+                );
                 let message = receive.try_recv().expect("pending quota append");
                 assert_eq!(message["kind"], "chatAppend");
-                assert_eq!(message["event"]["data"]["reason"]["error"], json!({"code":"QUOTA"}));
+                assert_eq!(
+                    message["event"]["data"]["reason"]["error"],
+                    json!({"code":"QUOTA"})
+                );
                 assert!(this.react_workspace.pending_quota_notice.is_none());
                 assert!(receive.is_empty());
                 assert_eq!(this.session.as_deref().unwrap(), "selected-neighbor");
@@ -687,7 +887,8 @@ mod tests {
 
     #[test]
     #[ignore = "requires the locked Windows DSH installation"]
-    fn locked_sidebar_navigation_decodes_to_native_frames() -> Result<(), Box<dyn std::error::Error>> {
+    fn locked_sidebar_navigation_decodes_to_native_frames() -> Result<(), Box<dyn std::error::Error>>
+    {
         let (commands, frames) = ReactClient::Workspace.open::<Frame>()?;
         commands.send_blocking(json!({"kind":"show", "serial":1, "snapshot":{
             "canNavigate":true, "selected":"root", "expanded":{}, "archivedFilter":"default", "statuses":[],
@@ -702,14 +903,16 @@ mod tests {
             "subagentCatalog":{"session":"root", "enabled":true, "running":[], "projections":null,
                 "entries":[{"id":"worker", "mode":"one-shot", "label":"Worker fixture", "createdAt":1}]},
         }}))?;
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build()?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()?;
         runtime.block_on(async {
             // The original shortcut catalog can publish its bindings before the first tree.
             let tree = tokio::time::timeout(Duration::from_secs(10), async {
                 loop {
                     match frames.recv().await.map_err(std::io::Error::other)?? {
                         Frame::ShortcutBindings { serial: 1, .. } => continue,
-                        Frame::Frame { serial: 1, tree: Some(tree) } => return Ok(tree),
+                        Frame::Frame { serial: 1, tree: Some(tree) } => return Ok(*tree),
                         Frame::Error { text, .. } => return Err(std::io::Error::other(text)),
                         _ => return Err(std::io::Error::other("unexpected sidebar startup message")),
                     }
@@ -815,7 +1018,8 @@ mod tests {
 
     #[test]
     #[ignore = "requires the locked Windows DSH installation"]
-    fn locked_welcome_canvas_draws_dots_and_masked_lettering() -> Result<(), Box<dyn std::error::Error>> {
+    fn locked_welcome_canvas_draws_dots_and_masked_lettering()
+    -> Result<(), Box<dyn std::error::Error>> {
         let (commands, frames) = ReactClient::Workspace.open::<Frame>()?;
         let mut snapshot = json!({
             "canNavigate":true, "selected":null, "expanded":{}, "archivedFilter":"default", "statuses":[],
@@ -824,7 +1028,9 @@ mod tests {
             "composerWorkspace":{"session":null, "enabled":true}, "emptyHero":true,
         });
         commands.send_blocking(json!({"kind":"show", "serial":1, "snapshot":snapshot}))?;
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build()?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()?;
         runtime.block_on(async {
             let next = || async {
                 match tokio::time::timeout(Duration::from_secs(8), frames.recv()).await??? {
@@ -949,11 +1155,19 @@ impl Conversation {
     }
 
     fn workspace_dialog_snapshot(&self, selected: Option<&TurnScope>) -> Value {
-        if let Some(archive) = self.archive_confirm.as_ref().filter(|dialog| Some(&dialog.scope) == selected) {
+        if let Some(archive) = self
+            .archive_confirm
+            .as_ref()
+            .filter(|dialog| Some(&dialog.scope) == selected)
+        {
             return json!({"kind":"archive", "sessionId":archive.scope.1, "ticket":archive.ticket,
                 "displayTitle":self.display_title(&archive.scope.1), "activity":archive.activity});
         }
-        if let Some(rename) = self.title_editor.as_ref().filter(|dialog| Some(&dialog.scope) == selected) {
+        if let Some(rename) = self
+            .title_editor
+            .as_ref()
+            .filter(|dialog| Some(&dialog.scope) == selected)
+        {
             return json!({"kind":"rename", "sessionId":rename.scope.1, "ticket":rename.ticket, "currentTitle":rename.title});
         }
         Value::Null
@@ -961,14 +1175,17 @@ impl Conversation {
 
     fn archive_notice_snapshot(&self) -> Option<Value> {
         let notice = self.archive_notice.as_ref()?;
-        if self.archive_pending.contains(&notice.scope) || self.schedule_stop_pending
+        if self.archive_pending.contains(&notice.scope)
+            || self.schedule_stop_pending
             || !self.workspace_state.flags(&notice.scope.1).archived
         {
             return None;
         }
-        Some(json!({ "sessionId":notice.scope.1, "seq":notice.seq, "message":notice.warning,
+        Some(
+            json!({ "sessionId":notice.scope.1, "seq":notice.seq, "message":notice.warning,
             "tone":notice.warning.as_ref().map(|_| "warning"),
-            "kind":if notice.stopped { "stoppedAndArchived" } else { "archived" } }))
+            "kind":if notice.stopped { "stoppedAndArchived" } else { "archived" } }),
+        )
     }
 
     fn workspace_sidebar_snapshot(&self) -> Value {
@@ -1041,7 +1258,7 @@ impl Conversation {
         }
         pinned.sort_by_key(|(position, _)| *position);
         let items: Vec<_> = paths.iter().map(|path| json!({"workspaceId":path, "path":path,
-            "title":folder_label(path), "sessionIds":memberships.get(path).cloned().unwrap_or_default()})).collect();
+            "title":self.workspace_title(path), "sessionIds":memberships.get(path).cloned().unwrap_or_default()})).collect();
         let expanded: serde_json::Map<_, _> = paths
             .iter()
             .map(|path| {
@@ -1106,7 +1323,7 @@ impl Conversation {
             "archiveNotice":self.archive_notice_snapshot(),
             "workspaceView":self.react_workspace.view_preferences,
             "expanded":expanded, "archivedFilter":filter, "statuses":statuses,
-            "appOpen":self.workspace_open.snapshot(self.workspace_open_scope().is_some()),
+            "appOpen":self.workspace_open.snapshot(self.workspace_open_scope().is_some() || !paths.is_empty()),
             "sessions":{"ids":ids, "byId":by_id, "phase":"ready", "projectionsBySession":{}},
             "workspaces":{"items":items, "phase":"ready", "state":"ready", "archivedSessionIds":archived,
                 "pinnedSessionIds":pinned.into_iter().map(|(_, id)| id).collect::<Vec<_>>()}})
@@ -1119,14 +1336,18 @@ impl Conversation {
         if !workspace.shortcut_keyboard_attached {
             workspace.shortcut_keyboard_attached = shortcuts::windows_keyboard::attach(window);
         }
-        workspace.shortcut_activation.get_or_insert_with(|| cx.observe_window_activation(window, |this, window, _| {
-            let client = &mut this.react_workspace;
-            if !window.is_window_active() {
-                client.left_sidebar.drag_offset = None;
-                client.shortcut_keys.clear();
-            }
-        }));
-        workspace.left_sidebar.resize(window.viewport_size().width.into());
+        workspace.shortcut_activation.get_or_insert_with(|| {
+            cx.observe_window_activation(window, |this, window, _| {
+                let client = &mut this.react_workspace;
+                if !window.is_window_active() {
+                    client.left_sidebar.drag_offset = None;
+                    client.shortcut_keys.clear();
+                }
+            })
+        });
+        workspace
+            .left_sidebar
+            .resize(window.viewport_size().width.into());
         if workspace.left_sidebar.collapsed()
             && workspace.snapshot["sidebarNavigation"]["collapsed"] != true
         {
@@ -1146,11 +1367,22 @@ impl Conversation {
         let dark = cx.theme().mode.is_dark();
         let reloading = self.react_workspace.dark != Some(dark);
         let keep = selected.as_ref().filter(|_| !reloading);
-        self.retire_workspace_selection(keep, keep.filter(|_| self.turn_started || self.messages.len() > 0));
-        if self.title_editor.as_ref().is_some_and(|dialog| Some(&dialog.scope) != selected.as_ref()) {
+        self.retire_workspace_selection(
+            keep,
+            keep.filter(|_| self.turn_started || self.messages.len() > 0),
+        );
+        if self
+            .title_editor
+            .as_ref()
+            .is_some_and(|dialog| Some(&dialog.scope) != selected.as_ref())
+        {
             self.title_editor = None;
         }
-        if self.archive_confirm.as_ref().is_some_and(|dialog| Some(&dialog.scope) != selected.as_ref()) {
+        if self
+            .archive_confirm
+            .as_ref()
+            .is_some_and(|dialog| Some(&dialog.scope) != selected.as_ref())
+        {
             self.archive_confirm = None;
         }
         if self.react_workspace.tree.is_some() {
@@ -1159,8 +1391,10 @@ impl Conversation {
         let mut snapshot = self.workspace_sidebar_snapshot();
         snapshot["dark"] = json!(dark);
         let client = &mut self.react_workspace;
-        if reloading || snapshot["manager"] != client.snapshot["manager"]
-            || snapshot["settingsGeneration"] != client.snapshot["settingsGeneration"] {
+        if reloading
+            || snapshot["manager"] != client.snapshot["manager"]
+            || snapshot["settingsGeneration"] != client.snapshot["settingsGeneration"]
+        {
             client.panel_reads.clear();
             client.login_generation = None;
             client.profile_watch = None;
@@ -1185,7 +1419,8 @@ impl Conversation {
             client.cancel_search();
             client.show();
         } else if client.snapshot != snapshot {
-            if snapshot["emptyHero"] != true || snapshot["selected"] != client.snapshot["selected"] {
+            if snapshot["emptyHero"] != true || snapshot["selected"] != client.snapshot["selected"]
+            {
                 client.canvas.clear();
             }
             client.snapshot = snapshot;
@@ -1195,12 +1430,29 @@ impl Conversation {
         if let Some(id) = client.requested_focus.take() {
             let rename = client.rename_input.id == Some(id);
             let focus = if rename {
-                Some(client.rename_input.state.read(cx).focus_handle_ref().clone())
+                Some(
+                    client
+                        .rename_input
+                        .state
+                        .read(cx)
+                        .focus_handle_ref()
+                        .clone(),
+                )
             } else if let Some(field) = client.panel_inputs.get(&id) {
                 Some(field.state.read(cx).focus_handle_ref().clone())
             } else if client.shortcut_input.id == Some(id) {
-                Some(client.shortcut_input.state.read(cx).focus_handle_ref().clone())
-            } else if client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some_and(|dialog| dialog.id == id) {
+                Some(
+                    client
+                        .shortcut_input
+                        .state
+                        .read(cx)
+                        .focus_handle_ref()
+                        .clone(),
+                )
+            } else if client
+                .portal_dialog(SHORTCUT_REFERENCE_SEAT)
+                .is_some_and(|dialog| dialog.id == id)
+            {
                 Some(client.shortcut_scope.clone())
             } else if client.input.id == Some(id) {
                 Some(client.input.state.read(cx).focus_handle_ref().clone())
@@ -1213,13 +1465,22 @@ impl Conversation {
                     let dialog_id = dialog.id;
                     let serial = client.serial;
                     window.defer(cx, move |window, cx| {
-                        if owner.read_with(cx, |this, _| this.react_workspace.serial == serial
-                            && this.react_workspace.dialog().is_some_and(|dialog| dialog.id == dialog_id))
+                        if owner
+                            .read_with(cx, |this, _| {
+                                this.react_workspace.serial == serial
+                                    && this
+                                        .react_workspace
+                                        .dialog()
+                                        .is_some_and(|dialog| dialog.id == dialog_id)
+                            })
                             .unwrap_or(false)
                         {
                             FloatingPanel::focus(window, &focus);
                             if rename {
-                                window.dispatch_action(Box::new(rok_ui::components::input::SelectAll), cx);
+                                window.dispatch_action(
+                                    Box::new(rok_ui::components::input::SelectAll),
+                                    cx,
+                                );
                             }
                         }
                     });
@@ -1236,8 +1497,15 @@ impl Conversation {
                 }
             }
         } else if std::mem::take(&mut client.restore_dialog_focus) {
-            let focus = client.shortcut_origin.take()
+            let focus = client
+                .shortcut_origin
+                .take()
                 .unwrap_or_else(|| self.composer.read(cx).focus_handle_ref().clone());
+            window.defer(cx, move |window, _| window.focus(&focus));
+        } else if std::mem::take(&mut client.restore_settings_focus)
+            && self.embedded_plugin_page == Some(PluginsPage::Settings)
+        {
+            let focus = self.settings_focus.clone();
             window.defer(cx, move |window, _| window.focus(&focus));
         }
         if let Some(id) = client.reveal
@@ -1334,19 +1602,24 @@ impl Conversation {
         let client = &mut self.react_workspace;
         match frame {
             Frame::Frame { tree, .. } => {
+                let tree = tree.map(|node| *node);
                 let previous_canvas = client.canvas_id();
                 let previous_dialog = client.dialog().map(|dialog| dialog.id);
                 let previous_shortcuts = client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some();
+                let previous_settings_dialog = client.portal_dialog("workspace.settings").is_some();
                 let mut previous = std::mem::take(&mut client.focus);
                 let mut anchors = std::mem::take(&mut client.anchors);
                 let mut rows = std::mem::take(&mut client.rows);
                 if let Some(root) = &tree {
                     root.visit(&mut |node| {
                         if node.focusable() {
-                            let focus = if node.native_slot.as_deref() == Some(LEFT_SIDEBAR_TOGGLE) {
+                            let focus = if node.native_slot.as_deref() == Some(LEFT_SIDEBAR_TOGGLE)
+                            {
                                 client.left_sidebar_toggle.clone()
                             } else {
-                                previous.remove(&node.id).unwrap_or_else(|| cx.focus_handle())
+                                previous
+                                    .remove(&node.id)
+                                    .unwrap_or_else(|| cx.focus_handle())
                             };
                             client.focus.insert(node.id, focus);
                         }
@@ -1370,38 +1643,62 @@ impl Conversation {
                 let mut scrolls = std::mem::take(&mut client.panel_scrolls);
                 let mut documents = std::mem::take(&mut client.panel_documents);
                 let mut icons = std::mem::take(&mut client.panel_icons);
-                if let Some(panel) = client.tree.as_ref().and_then(|root| root.find(|node|
-                    matches!(node.seat.as_deref(), Some("workspace.main" | "workspace.settings")))) {
+                if let Some(panel) = client.tree.as_ref().and_then(|root| {
+                    root.find(|node| {
+                        matches!(
+                            node.seat.as_deref(),
+                            Some("workspace.main" | "workspace.settings")
+                        )
+                    })
+                }) {
                     panel.visit(&mut |node| {
                         let id = node.id;
                         if node.style.scroll {
-                            client.panel_scrolls.insert(id, scrolls.remove(&id).unwrap_or_default());
+                            client
+                                .panel_scrolls
+                                .insert(id, scrolls.remove(&id).unwrap_or_default());
                         }
-                        if let Some(source) = &node.markdown && let Some(manager) = &client.manager {
-                            let entry = documents.remove(&id).filter(|(text, _)| text == source)
+                        if let Some(source) = &node.markdown
+                            && let Some(manager) = &client.manager
+                        {
+                            let entry = documents
+                                .remove(&id)
+                                .filter(|(text, _)| text == source)
                                 .unwrap_or_else(|| (source.clone(), manager.renderer()));
                             client.panel_documents.insert(id, entry);
                         }
                         if let Some(image) = &node.image {
-                            let existing = icons.remove(&id).filter(|(source, _)| *source == image.source);
-                            if let Some(icon) = existing.or_else(|| super::react_presented_files::application_icon(&image.source)
-                                .map(|icon| (image.source.clone(), gpui::ImageSource::Image(icon)))) {
+                            let existing = icons
+                                .remove(&id)
+                                .filter(|(source, _)| *source == image.source);
+                            if let Some(icon) = existing.or_else(|| {
+                                super::react_presented_files::application_icon(&image.source).map(
+                                    |icon| (image.source.clone(), gpui::ImageSource::Image(icon)),
+                                )
+                            }) {
                                 client.panel_icons.insert(id, icon);
                             }
                         }
                         let Some(input) = &node.input else { return };
-                        let mut field = fields.remove(&id).filter(|field| field.masked == input.masked).unwrap_or_else(|| {
-                            let field = TextField::with_mask(input.multiline, input.masked, cx);
-                            cx.subscribe(&field.state, move |this, _, event, _| {
-                                let client = &mut this.react_workspace;
-                                if let InputEvent::Changed(value) = event
-                                    && let Some(id) = client.panel_inputs.get_mut(&id).and_then(|field| field.edited(value))
-                                {
-                                    client.event(id, "change", json!({"value":value.as_ref()}));
-                                }
-                            }).detach();
-                            field
-                        });
+                        let mut field = fields
+                            .remove(&id)
+                            .filter(|field| field.masked == input.masked)
+                            .unwrap_or_else(|| {
+                                let field = TextField::with_mask(input.multiline, input.masked, cx);
+                                cx.subscribe(&field.state, move |this, _, event, _| {
+                                    let client = &mut this.react_workspace;
+                                    if let InputEvent::Changed(value) = event
+                                        && let Some(id) = client
+                                            .panel_inputs
+                                            .get_mut(&id)
+                                            .and_then(|field| field.edited(value))
+                                    {
+                                        client.event(id, "change", json!({"value":value.as_ref()}));
+                                    }
+                                })
+                                .detach();
+                                field
+                            });
                         if field.bind(Some((id, input)), cx).is_some() {
                             client.requested_focus = Some(id);
                         }
@@ -1414,29 +1711,57 @@ impl Conversation {
                 let field = client
                     .tree
                     .as_ref()
-                    .and_then(|root| root.find(|node| node.input.is_some()
-                        && !client.panel_inputs.contains_key(&node.id)
-                        && !matches!(node.native_slot.as_deref(), Some("session-rename" | SHORTCUT_SEARCH))))
+                    .and_then(|root| {
+                        root.find(|node| {
+                            node.input.is_some()
+                                && !client.panel_inputs.contains_key(&node.id)
+                                && !matches!(
+                                    node.native_slot.as_deref(),
+                                    Some("session-rename" | SHORTCUT_SEARCH)
+                                )
+                        })
+                    })
                     .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
                 if let Some(id) = client.input.bind(field, cx) {
                     client.requested_focus = Some(id);
                 }
-                let rename = client.tree.as_ref().and_then(|root| root.find(|node| node.native_slot.as_deref() == Some("session-rename")))
+                let rename = client
+                    .tree
+                    .as_ref()
+                    .and_then(|root| {
+                        root.find(|node| node.native_slot.as_deref() == Some("session-rename"))
+                    })
                     .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
                 if let Some(id) = client.rename_input.bind(rename, cx) {
                     client.requested_focus = Some(id);
                 } else if let Some(dialog) = client.dialog()
                     && previous_dialog != Some(dialog.id)
                 {
-                    client.requested_focus = dialog.find(|node| node.native_slot.as_deref() == Some("modal-autofocus")
-                        || node.input.as_ref().is_some_and(|input| input.auto_focus))
-                        .or_else(|| dialog.find(Node::focusable)).map(|node| node.id);
+                    client.requested_focus = dialog
+                        .find(|node| {
+                            node.native_slot.as_deref() == Some("modal-autofocus")
+                                || node.input.as_ref().is_some_and(|input| input.auto_focus)
+                        })
+                        .or_else(|| dialog.find(Node::focusable))
+                        .map(|node| node.id);
                 }
                 if previous_shortcuts && client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none() {
                     client.requested_focus = None;
                     client.restore_dialog_focus = true;
                 }
-                let field = client.tree.as_ref().and_then(|root| root.find(|node| node.native_slot.as_deref() == Some(SHORTCUT_SEARCH)))
+                if previous_settings_dialog
+                    && client.portal_dialog("workspace.settings").is_none()
+                    && self.embedded_plugin_page == Some(PluginsPage::Settings)
+                {
+                    client.requested_focus = None;
+                    client.restore_settings_focus = true;
+                }
+                let field = client
+                    .tree
+                    .as_ref()
+                    .and_then(|root| {
+                        root.find(|node| node.native_slot.as_deref() == Some(SHORTCUT_SEARCH))
+                    })
                     .and_then(|node| node.input.as_ref().map(|field| (node.id, field)));
                 if let Some(id) = client.shortcut_input.bind(field, cx) {
                     client.requested_focus = Some(id);
@@ -1444,7 +1769,10 @@ impl Conversation {
                 cx.notify();
             }
             Frame::Focus { id, .. } => {
-                if client.dialog().is_none_or(|dialog| dialog.find(|node| node.id == id).is_some()) {
+                if client
+                    .dialog()
+                    .is_none_or(|dialog| dialog.find(|node| node.id == id).is_some())
+                {
                     client.requested_focus = Some(id);
                     cx.notify();
                 }
@@ -1474,10 +1802,13 @@ impl Conversation {
                                 return None;
                             }
                             client.search = None;
-                            Some(result.map_or_else(|_| json!({"ok":false}), |mut reply| {
-                                reply["ok"] = true.into();
-                                reply
-                            }))
+                            Some(result.map_or_else(
+                                |_| json!({"ok":false}),
+                                |mut reply| {
+                                    reply["ok"] = true.into();
+                                    reply
+                                },
+                            ))
                         });
                     });
                 })
@@ -1491,21 +1822,28 @@ impl Conversation {
                     client.cancel_search();
                 }
             }
-            Frame::CanvasAsset { id, request, bytes, .. } => {
+            Frame::CanvasAsset {
+                id, request, bytes, ..
+            } => {
                 if !client.owns_canvas(id) {
                     client.reply(request, Value::Null);
                     return;
                 }
                 let receipt = client.receipt(request);
-                let decode = cx.background_executor().spawn(async move { decode_canvas_asset(bytes) });
+                let decode = cx
+                    .background_executor()
+                    .spawn(async move { decode_canvas_asset(bytes) });
                 cx.spawn(async move |owner, cx| {
                     let result = decode.await;
                     let _ = owner.update(cx, |this, _| {
                         this.finish_workspace_request(receipt, |workspace| {
-                            workspace.owns_canvas(id).then(|| result.unwrap_or(Value::Null))
+                            workspace
+                                .owns_canvas(id)
+                                .then(|| result.unwrap_or(Value::Null))
                         });
                     });
-                }).detach();
+                })
+                .detach();
             }
             Frame::CanvasFrame { id, frame, .. } => {
                 if client.owns_canvas(id) {
@@ -1530,7 +1868,9 @@ impl Conversation {
     }
 
     fn rasterize_workspace_canvas(&mut self, cx: &mut Context<Self>) {
-        let Some((generation, frame, mut rasterizer)) = self.react_workspace.canvas.begin() else { return };
+        let Some((generation, frame, mut rasterizer)) = self.react_workspace.canvas.begin() else {
+            return;
+        };
         let raster = cx.background_executor().spawn(async move {
             let image = rasterizer.rasterize(frame);
             (image, rasterizer)
@@ -1538,12 +1878,17 @@ impl Conversation {
         cx.spawn(async move |owner, cx| {
             let (image, rasterizer) = raster.await;
             let _ = owner.update(cx, |this, cx| {
-                if this.react_workspace.canvas.finish(generation, image, rasterizer) {
+                if this
+                    .react_workspace
+                    .canvas
+                    .finish(generation, image, rasterizer)
+                {
                     cx.notify();
                 }
                 this.rasterize_workspace_canvas(cx);
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn workspace_sidebar_scope(&self, id: &str) -> Option<TurnScope> {
@@ -1591,22 +1936,42 @@ impl Conversation {
                     let ok = result.recv().await.unwrap_or(false);
                     let _ = owner.update(cx, |this, _| {
                         if this.react_workspace.serial == serial {
-                            this.react_workspace.send(json!({"kind":"appResult", "request":request, "ok":ok}));
+                            this.react_workspace
+                                .send(json!({"kind":"appResult", "request":request, "ok":ok}));
                         }
                     });
                 })
                 .detach();
             }
             SidebarAction::RememberApp { app } => self.remember_workspace_application(app, cx),
-            SidebarAction::SaveView { request, view } => self.save_workspace_view(request, view, cx),
+            SidebarAction::RenameWorkspace { id, title, request } => {
+                self.rename_workspace_folder(&id, title, request, cx);
+            }
+            SidebarAction::DeleteWorkspace { id, request } => {
+                self.delete_workspace_folder(&id, request, cx);
+            }
+            SidebarAction::ArchiveAllWorkspaceSessions { id, request } => {
+                self.archive_all_workspace_sessions(&id, request, cx);
+            }
+            SidebarAction::SaveView { request, view } => {
+                self.save_workspace_view(request, view, cx)
+            }
             SidebarAction::DismissArchiveNotice { id, seq } => {
-                if self.archive_notice.as_ref().is_some_and(|notice| notice.scope.1 == id && notice.seq == seq) {
+                if self
+                    .archive_notice
+                    .as_ref()
+                    .is_some_and(|notice| notice.scope.1 == id && notice.seq == seq)
+                {
                     self.archive_notice = None;
                     cx.notify();
                 }
             }
             SidebarAction::ShowArchivedFromNotice { id, seq } => {
-                if self.archive_notice.as_ref().is_some_and(|notice| notice.scope.1 == id && notice.seq == seq) {
+                if self
+                    .archive_notice
+                    .as_ref()
+                    .is_some_and(|notice| notice.scope.1 == id && notice.seq == seq)
+                {
                     self.archive_notice = None;
                     self.set_archive_filter(ArchiveFilter::Include, cx);
                     cx.notify();
@@ -1615,65 +1980,110 @@ impl Conversation {
             SidebarAction::PickComposerDirectory { session, request } => {
                 self.pick_composer_directory(session, request, cx);
             }
-            SidebarAction::SelectComposerWorkspace { session, id, request } => {
+            SidebarAction::SelectComposerWorkspace {
+                session,
+                id,
+                request,
+            } => {
                 let error = self.select_composer_workspace(session, &id, cx).err();
                 self.react_workspace.reply(request, json!({"error":error}));
             }
-            SidebarAction::ReadSubagentCatalog { session, request } => self.refresh_subagent_catalog(&session, request, cx),
-            SidebarAction::OpenCatalogChild { session, parent, child, mode, aside } => {
+            SidebarAction::ReadSubagentCatalog { session, request } => {
+                self.refresh_subagent_catalog(&session, request, cx)
+            }
+            SidebarAction::OpenCatalogChild {
+                session,
+                parent,
+                child,
+                mode,
+                aside,
+            } => {
                 self.open_catalog_child(&session, parent, child, &mode, aside, cx);
             }
-            SidebarAction::JobCommand { session, request, command } => self.run_hosted_job_command(&session, request, command, cx),
-            SidebarAction::PanelRequest { request, generation, service, method, input }
-                if service == "settings" => {
-                let Some((home, (_, settings))) = self.data_home.as_ref().ok().cloned()
+            SidebarAction::JobCommand {
+                session,
+                request,
+                command,
+            } => self.run_hosted_job_command(&session, request, command, cx),
+            SidebarAction::PanelRequest {
+                request,
+                generation,
+                service,
+                method,
+                input,
+            } if service == "settings" => {
+                let Some((home, (_, settings))) = self
+                    .data_home
+                    .as_ref()
+                    .ok()
+                    .cloned()
                     .zip(self.react_workspace.settings.clone())
                     .filter(|_| self.settings_generation() == Some(generation))
                 else {
-                    self.react_workspace.reply(request, json!({"ok":false,"error":{"message":"设置页面已关闭。"}}));
+                    self.react_workspace.reply(
+                        request,
+                        json!({"ok":false,"error":{"message":"设置页面已关闭。"}}),
+                    );
                     return;
                 };
                 if method == "accountTasks" {
                     // Unknown background and delegated providers warrant a sign-out warning.
-                    let active = (self.turn_completion.is_some() && self.current_model().provider == "deepseek-account")
-                        || !self.background_turns.is_empty() || self.child_turns.has_running_children();
-                    self.react_workspace.reply(request, json!({"ok":true, "value":active}));
+                    let active = (self.turn_completion.is_some()
+                        && self.current_model().provider == "deepseek-account")
+                        || !self.background_turns.is_empty()
+                        || self.child_turns.has_running_children();
+                    self.react_workspace
+                        .reply(request, json!({"ok":true, "value":active}));
                     return;
                 }
                 let watch = method == "account" && input["operation"] == "watch";
+                let cancellable =
+                    watch || (method == "models" && input["operation"] == "discoverModels");
                 if method == "account" && input["operation"] == "startSignIn" {
                     self.react_workspace.login_generation = Some(generation);
                 }
                 let initialize = method == "initializeDefaultModel";
                 let preset_change = method == "mutate"
-                    && matches!(input["ns"].as_str(), Some("agent-preset-registry" | "ui-settings"));
+                    && matches!(
+                        input["ns"].as_str(),
+                        Some("agent-preset-registry" | "ui-settings")
+                    );
                 let preset_only = method == "mutate" && input["ns"] == "agent-preset-registry";
                 let receipt = self.react_workspace.receipt(request);
-                let stop = watch.then(|| {
+                let stop = cancellable.then(|| {
                     let (cancel, stop) = tokio::sync::oneshot::channel();
                     self.react_workspace.panel_reads.insert(request, cancel);
                     stop
                 });
                 let work = cx.background_executor().spawn(async move {
                     let write = method == "mutate";
-                    let result = tokio::runtime::Builder::new_current_thread().enable_all().build()
-                        .and_then(|runtime| runtime.block_on(async {
-                            let task = settings.request(&home, method, input);
-                            let Some(stop) = stop else { return task.await; };
-                            tokio::select! {
-                                biased;
-                                _ = stop => Err(std::io::ErrorKind::Interrupted.into()),
-                                result = task => result,
-                            }
-                        }))
+                    let result = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .and_then(|runtime| {
+                            runtime.block_on(async {
+                                let task = settings.request(&home, method, input);
+                                let Some(stop) = stop else {
+                                    return task.await;
+                                };
+                                tokio::select! {
+                                    biased;
+                                    _ = stop => Err(std::io::ErrorKind::Interrupted.into()),
+                                    result = task => result,
+                                }
+                            })
+                        })
                         .unwrap_or_else(|error| {
                             let message = if error.kind() == std::io::ErrorKind::WouldBlock {
                                 "设置已变化，请重新检查后再保存。"
-                            } else { "无法读取或保存设置。" };
+                            } else {
+                                "无法读取或保存设置。"
+                            };
                             json!({"ok":false,"error":{"message":message}})
                         });
                     let preferences = (write && !preset_only && result["ok"] == true)
-                        .then(|| crate::ui_preferences::UiPreferences::load(&home).ok()).flatten();
+                        .then(|| crate::ui_preferences::UiPreferences::load(&home).ok())
+                        .flatten();
                     (result, preferences)
                 });
                 cx.spawn(async move |owner, cx| {
@@ -1718,8 +2128,13 @@ impl Conversation {
                     });
                 }).detach();
             }
-            SidebarAction::PanelRequest { request, generation, service, method, input }
-                if service == "pluginManager" => {
+            SidebarAction::PanelRequest {
+                request,
+                generation,
+                service,
+                method,
+                input,
+            } if service == "pluginManager" => {
                 let Ok(home) = self.data_home.as_ref().cloned() else {
                     self.react_workspace.reply(request, json!({"ok":false}));
                     return;
@@ -1736,20 +2151,29 @@ impl Conversation {
                     let serial = client.serial;
                     client.profile_watch = Some(cx.spawn(async move |owner, cx| {
                         loop {
-                            cx.background_executor().timer(std::time::Duration::from_millis(750)).await;
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(750))
+                                .await;
                             let source = observer.clone();
-                            let changed = cx.background_executor().spawn(async move {
-                                source.profile_changed()
-                            }).await;
-                            if changed && !owner.update(cx, |this, cx| {
-                                if !this.manager_panel_open() || this.panel_generation != generation
-                                    || this.react_workspace.serial != serial {
-                                    return false;
-                                }
-                                this.react_workspace.profile_revision += 1;
-                                cx.notify();
-                                true
-                            }).unwrap_or(false) {
+                            let changed = cx
+                                .background_executor()
+                                .spawn(async move { source.profile_changed() })
+                                .await;
+                            if changed
+                                && !owner
+                                    .update(cx, |this, cx| {
+                                        if !this.manager_panel_open()
+                                            || this.panel_generation != generation
+                                            || this.react_workspace.serial != serial
+                                        {
+                                            return false;
+                                        }
+                                        this.react_workspace.profile_revision += 1;
+                                        cx.notify();
+                                        true
+                                    })
+                                    .unwrap_or(false)
+                            {
                                 break;
                             }
                         }
@@ -1759,11 +2183,12 @@ impl Conversation {
                 // Core must finish even if the panel disappears.
                 #[cfg(test)]
                 let registry = method == "registries";
-                let stop = matches!(method.as_str(), "registries" | "inspect" | "listVersions").then(|| {
-                    let (cancel, stop) = tokio::sync::oneshot::channel();
-                    client.panel_reads.insert(request, cancel);
-                    stop
-                });
+                let stop = matches!(method.as_str(), "registries" | "inspect" | "listVersions")
+                    .then(|| {
+                        let (cancel, stop) = tokio::sync::oneshot::channel();
+                        client.panel_reads.insert(request, cancel);
+                        stop
+                    });
                 let work = cx.background_executor().spawn(async move {
                     tokio::runtime::Builder::new_current_thread().enable_all().build()
                         .and_then(|runtime| runtime.block_on(async {
@@ -1780,7 +2205,8 @@ impl Conversation {
                 cx.spawn(async move |owner, cx| {
                     let result = work.await;
                     let _ = owner.update(cx, |this, _| {
-                        let current = this.manager_panel_open() && generation == this.panel_generation;
+                        let current =
+                            this.manager_panel_open() && generation == this.panel_generation;
                         this.finish_workspace_request(receipt, |client| {
                             client.panel_reads.remove(&request);
                             #[cfg(test)]
@@ -1790,50 +2216,92 @@ impl Conversation {
                             Some(if current { result } else { json!({"ok":false}) })
                         });
                     });
-                }).detach();
+                })
+                .detach();
             }
-            SidebarAction::PanelRequest { request, generation, service, method, input } => {
-                let allowed = self.schedule_panel_open() && generation == self.panel_generation && service == "schedule"
-                    && (self.schedule_task.is_none() || self.current_schedule_task().is_some_and(|task| {
-                        method == "deliveryLimits" || matches!(method.as_str(), "edit" | "run" | "history") && input["id"] == task
-                    }));
+            SidebarAction::PanelRequest {
+                request,
+                generation,
+                service,
+                method,
+                input,
+            } => {
+                let allowed = self.schedule_panel_open()
+                    && generation == self.panel_generation
+                    && service == "schedule"
+                    && (self.schedule_task.is_none()
+                        || self.current_schedule_task().is_some_and(|task| {
+                            method == "deliveryLimits"
+                                || matches!(method.as_str(), "edit" | "run" | "history")
+                                    && input["id"] == task
+                        }));
                 let Some(channel) = allowed.then(|| self.schedule_service(cx)).flatten() else {
                     self.react_workspace.reply(request, json!({"ok":false}));
                     return;
                 };
                 let receipt = self.react_workspace.receipt(request);
                 let work = cx.background_executor().spawn(async move {
-                    channel.request(json!({"operation":"panel","method":method,"input":input}),
-                        Some(std::time::Duration::from_secs(30)), &Cancellation::default())
+                    channel.request(
+                        json!({"operation":"panel","method":method,"input":input}),
+                        Some(std::time::Duration::from_secs(30)),
+                        &Cancellation::default(),
+                    )
                 });
                 cx.spawn(async move |owner, cx| {
                     let result = work.await.unwrap_or_else(|_| json!({"ok":false}));
                     let _ = owner.update(cx, |this, _| {
-                        let current = this.schedule_panel_open() && generation == this.panel_generation;
-                        this.finish_workspace_request(receipt, |_| Some(if current { result } else { json!({"ok":false}) }));
+                        let current =
+                            this.schedule_panel_open() && generation == this.panel_generation;
+                        this.finish_workspace_request(receipt, |_| {
+                            Some(if current { result } else { json!({"ok":false}) })
+                        });
                     });
-                }).detach();
+                })
+                .detach();
             }
             SidebarAction::OpenScheduledSession(target)
-                if self.schedule_panel_open() && target.generation == self.panel_generation && target.valid() =>
-                self.open_scheduled_session("desktop", target.id, cx),
+                if self.schedule_panel_open()
+                    && target.generation == self.panel_generation
+                    && target.valid() =>
+            {
+                self.open_scheduled_session("desktop", target.id, cx)
+            }
             SidebarAction::StartScheduleConversation(draft)
-                if self.schedule_panel_open() && draft.generation == self.panel_generation && draft.valid() => {
+                if self.schedule_panel_open()
+                    && draft.generation == self.panel_generation
+                    && draft.valid() =>
+            {
                 self.start_schedule_conversation("desktop", draft.prompt, cx);
-                if self.schedule_panel_open() { self.dismiss_plugin_panel(cx); }
+                if self.schedule_panel_open() {
+                    self.dismiss_plugin_panel(cx);
+                }
             }
             SidebarAction::ClosePanel { id, generation }
-                if id == "settings" && self.settings_generation() == Some(generation) => {
+                if id == "settings" && self.settings_generation() == Some(generation) =>
+            {
                 self.close_hosted_desktop_settings(cx);
             }
             SidebarAction::ClosePanel { id, generation }
-                if generation == self.panel_generation && self.current_schedule_task() == Some(id.as_str()) =>
-                self.dismiss_plugin_panel(cx),
-            SidebarAction::ReadScheduleCatalog { request } => self.run_hosted_schedule_request(request, None, cx),
-            SidebarAction::CordisPanel { request, selection, command } => {
+                if generation == self.panel_generation
+                    && self.current_schedule_task() == Some(id.as_str()) =>
+            {
+                self.dismiss_plugin_panel(cx)
+            }
+            SidebarAction::ReadScheduleCatalog { request } => {
+                self.run_hosted_schedule_request(request, None, cx)
+            }
+            SidebarAction::CordisPanel {
+                request,
+                selection,
+                command,
+            } => {
                 self.run_cordis_panel_request(request, selection, command, cx);
             }
-            SidebarAction::DeleteScheduleTask { request, session, task } => {
+            SidebarAction::DeleteScheduleTask {
+                request,
+                session,
+                task,
+            } => {
                 self.run_hosted_schedule_request(request, Some((session, task)), cx);
             }
             SidebarAction::OpenScheduleTask { session, task } => {
@@ -1842,20 +2310,29 @@ impl Conversation {
                 }
             }
             SidebarAction::ExpandSidebar { session } => {
-                if !self.embedded_sidebar_open && self.child_panel.is_none() && self.document_fullscreen().is_none()
-                    && self.sidebar_corner_scope().is_some_and(|(_, id)| id == session)
+                if !self.embedded_sidebar_open
+                    && self.child_panel.is_none()
+                    && self.document_fullscreen().is_none()
+                    && self
+                        .sidebar_corner_scope()
+                        .is_some_and(|(_, id)| id == session)
                 {
                     self.open_embedded_sidebar(cx);
                 }
             }
-            SidebarAction::SessionHeaderAction { session, action } => self.run_session_header_action(&session, action, cx),
+            SidebarAction::SessionHeaderAction { session, action } => {
+                self.run_session_header_action(&session, action, cx)
+            }
             SidebarAction::ToggleLeftSidebar => self.toggle_left_sidebar(cx),
             _ if !self.can_change_selection() => {}
             SidebarAction::OpenDesktopSettings => self.open_hosted_desktop_settings(cx),
             SidebarAction::StartSidebarSession => self.new_session(cx),
-            SidebarAction::StartSidebarDraft { session, preset, prompt, append }
-                if self.selected_scope().as_ref().map(|(_, id)| id) == session.as_ref() =>
-            {
+            SidebarAction::StartSidebarDraft {
+                session,
+                preset,
+                prompt,
+                append,
+            } if self.selected_scope().as_ref().map(|(_, id)| id) == session.as_ref() => {
                 self.start_sidebar_draft(preset, prompt, append, cx);
             }
             SidebarAction::SelectSidebarPanel { id } => match id.as_str() {
@@ -1863,7 +2340,9 @@ impl Conversation {
                 "schedules" => self.open_plugins(PluginsPage::Schedules, cx),
                 _ => {}
             },
-            SidebarAction::InsertWorkspace { id, before } => self.insert_workspace_before(&id, before.as_deref(), cx),
+            SidebarAction::InsertWorkspace { id, before } => {
+                self.insert_workspace_before(&id, before.as_deref(), cx)
+            }
             SidebarAction::ChooseWorkspace => self.choose_workspace(cx),
             SidebarAction::NewSession { id } => {
                 if let Some(path) = self
@@ -1893,9 +2372,19 @@ impl Conversation {
                 self.workspace_sidebar_mutation(&id, WorkspaceAction::Unarchive, cx)
             }
             SidebarAction::UndoArchiveNotice { id, seq } => {
-                if let Some(notice) = self.archive_notice.as_ref().filter(|notice| notice.scope.1 == id && notice.seq == seq) {
+                if let Some(notice) = self
+                    .archive_notice
+                    .as_ref()
+                    .filter(|notice| notice.scope.1 == id && notice.seq == seq)
+                {
                     let (path, id) = notice.scope.clone();
-                    self.update_workspace_session(&path, &id, WorkspaceAction::Unarchive, false, cx);
+                    self.update_workspace_session(
+                        &path,
+                        &id,
+                        WorkspaceAction::Unarchive,
+                        false,
+                        cx,
+                    );
                 }
             }
             SidebarAction::Archive { id } => {
@@ -1910,9 +2399,16 @@ impl Conversation {
             {
                 self.begin_title_edit(cx)
             }
-            SidebarAction::SubmitRename { id, ticket, request, title } => {
+            SidebarAction::SubmitRename {
+                id,
+                ticket,
+                request,
+                title,
+            } => {
                 let reply = self.workspace_dialog_reply(request);
-                if let Some(scope) = self.title_editor.as_ref()
+                if let Some(scope) = self
+                    .title_editor
+                    .as_ref()
                     .filter(|dialog| dialog.scope.1 == id && dialog.ticket == ticket)
                     .map(|dialog| dialog.scope.clone())
                 {
@@ -1921,28 +2417,48 @@ impl Conversation {
                     reply(Some("当前会话无法重命名。".into()));
                 }
             }
-            SidebarAction::ConfirmArchive { id, ticket, request } => {
+            SidebarAction::ConfirmArchive {
+                id,
+                ticket,
+                request,
+            } => {
                 let reply = self.workspace_dialog_reply(request);
-                if self.archive_confirm.as_ref().is_some_and(|dialog| dialog.scope.1 == id
-                    && dialog.ticket == ticket && self.is_turn_scope(&dialog.scope))
-                {
-                    self.begin_archive(true, Some(ArchiveReply::Workspace(Box::new(move |result| {
-                        let error = match result {
-                            ActionResult::WorkspaceChanged(flags) if flags.archived => None,
-                            ActionResult::Busy => Some("会话操作仍在进行。".into()),
-                            _ => Some("无法归档当前会话。".into()),
-                        };
-                        reply(error);
-                    }))), cx);
+                if self.archive_confirm.as_ref().is_some_and(|dialog| {
+                    dialog.scope.1 == id
+                        && dialog.ticket == ticket
+                        && self.is_turn_scope(&dialog.scope)
+                }) {
+                    self.begin_archive(
+                        true,
+                        Some(ArchiveReply::Workspace(Box::new(move |result| {
+                            let error = match result {
+                                ActionResult::WorkspaceChanged(flags) if flags.archived => None,
+                                ActionResult::Busy => Some("会话操作仍在进行。".into()),
+                                _ => Some("无法归档当前会话。".into()),
+                            };
+                            reply(error);
+                        }))),
+                        cx,
+                    );
                 } else {
                     reply(Some("无法归档当前会话。".into()));
                 }
             }
             SidebarAction::DismissDialog { id, ticket } => {
                 let matches = |scope: &TurnScope, current| scope.1 == id && current == ticket;
-                if !self.loading && self.title_editor.as_ref().is_some_and(|dialog| matches(&dialog.scope, dialog.ticket)) {
+                if !self.loading
+                    && self
+                        .title_editor
+                        .as_ref()
+                        .is_some_and(|dialog| matches(&dialog.scope, dialog.ticket))
+                {
                     self.title_editor = None;
-                } else if !self.schedule_stop_pending && self.archive_confirm.as_ref().is_some_and(|dialog| matches(&dialog.scope, dialog.ticket)) {
+                } else if !self.schedule_stop_pending
+                    && self
+                        .archive_confirm
+                        .as_ref()
+                        .is_some_and(|dialog| matches(&dialog.scope, dialog.ticket))
+                {
                     self.archive_confirm = None;
                 } else {
                     return;
@@ -1962,6 +2478,162 @@ impl Conversation {
         }
     }
 
+    fn find_workspace_path(&self, id: &str) -> Option<PathBuf> {
+        self.workspace_paths()
+            .into_iter()
+            .find(|path| path.to_string_lossy() == id)
+    }
+
+    fn rename_workspace_folder(
+        &mut self,
+        id: &str,
+        title: String,
+        request: u64,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_change_selection() {
+            self.react_workspace
+                .reply(request, json!({"ok":false, "error":"当前无法修改工作区。"}));
+            return;
+        }
+        let Some(path) = self.find_workspace_path(id) else {
+            self.react_workspace
+                .reply(request, json!({"ok":false, "error":"未找到工作区。"}));
+            return;
+        };
+        let result = self
+            .data_home
+            .as_ref()
+            .map_err(super::copy_io_error)
+            .and_then(|home| WorkspaceFolders::rename(home, &path, title));
+        match result {
+            Ok(folders) => {
+                self.workspace_folders = folders;
+                self.react_workspace.reply(request, json!({"ok":true}));
+                cx.notify();
+            }
+            Err(error) => {
+                self.react_workspace
+                    .reply(request, json!({"ok":false, "error":error.to_string()}));
+            }
+        }
+    }
+
+    fn delete_workspace_folder(&mut self, id: &str, request: u64, cx: &mut Context<Self>) {
+        if !self.can_change_selection() {
+            self.react_workspace
+                .reply(request, json!({"ok":false, "error":"当前无法修改工作区。"}));
+            return;
+        }
+        let Some(path) = self.find_workspace_path(id) else {
+            self.react_workspace
+                .reply(request, json!({"ok":false, "error":"未找到工作区。"}));
+            return;
+        };
+        let result = self
+            .data_home
+            .as_ref()
+            .map_err(super::copy_io_error)
+            .and_then(|home| WorkspaceFolders::remove(home, &path));
+        match result {
+            Ok(folders) => {
+                self.workspace_folders = folders;
+                self.react_workspace.reply(request, json!({"ok":true}));
+                cx.notify();
+            }
+            Err(error) => {
+                self.react_workspace
+                    .reply(request, json!({"ok":false, "error":error.to_string()}));
+            }
+        }
+    }
+
+    fn archive_all_workspace_sessions(
+        &mut self,
+        id: &str,
+        request: u64,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_change_selection() {
+            self.react_workspace
+                .reply(request, json!({"ok":false, "error":"当前无法修改工作区。"}));
+            return;
+        }
+        let Some(path) = self.find_workspace_path(id) else {
+            self.react_workspace
+                .reply(request, json!({"ok":false, "error":"未找到工作区。"}));
+            return;
+        };
+        let mut seen = std::collections::HashSet::new();
+        let mut ids = Vec::new();
+        for sid in self
+            .sessions
+            .iter()
+            .filter(|entry| same_workspace(&entry.workspace, &path))
+            .map(|entry| entry.id.as_str())
+            .chain(
+                self.background_turns
+                    .keys()
+                    .filter(|(workspace, _)| same_workspace(workspace, &path))
+                    .map(|(_, sid)| sid.as_str()),
+            )
+            .chain(
+                self.selected_scope()
+                    .filter(|(workspace, _)| {
+                        same_workspace(workspace, &path) && !self.is_blank_conversation()
+                    })
+                    .map(|(_, sid)| sid)
+                    .as_deref(),
+            )
+        {
+            if !self.workspace_state.flags(sid).archived && seen.insert(sid.to_owned()) {
+                ids.push(sid.to_owned());
+            }
+        }
+        let active: Vec<String> = ids
+            .iter()
+            .filter(|sid| {
+                let scope = (path.clone(), (*sid).clone());
+                !self.archive_activity(&scope).is_empty() || self.archive_pending.contains(&scope)
+            })
+            .cloned()
+            .collect();
+        if !active.is_empty() {
+            self.react_workspace.reply(
+                request,
+                json!({"ok":false, "code":"workspace/sessions-active", "sessions":active}),
+            );
+            return;
+        }
+        let result = self
+            .data_home
+            .as_ref()
+            .map_err(super::copy_io_error)
+            .and_then(|home| WorkspaceState::archive_many(home, &ids));
+        match result {
+            Ok((state, archived)) => {
+                if !archived.is_empty() {
+                    if state.revision() >= self.workspace_state.revision() {
+                        self.workspace_state = state;
+                    }
+                    self.start_session_search(cx);
+                    if self.selected_scope().is_some_and(|(workspace, sid)| {
+                        same_workspace(&workspace, &path) && archived.iter().any(|entry| entry == &sid)
+                    }) {
+                        self.new_session_in(Some(path), cx);
+                    }
+                }
+                self.react_workspace
+                    .reply(request, json!({"ok":true, "archived":archived}));
+                cx.notify();
+            }
+            Err(error) => {
+                self.react_workspace
+                    .reply(request, json!({"ok":false, "error":error.to_string()}));
+            }
+        }
+    }
+
     fn sidebar_corner_scope(&self) -> Option<TurnScope> {
         let scope = self.selected_scope()?;
         (!self.workspace_state.flags(&scope.1).archived).then_some(scope)
@@ -1972,10 +2644,15 @@ impl Conversation {
     }
 
     fn hosted_schedule_task_scope(&self, session: &str, task: &str) -> Option<TurnScope> {
-        self.selected_scope().filter(|scope| scope.1 == session && !self.is_archived()
-            && self.react_workspace.schedule_records.iter().any(|record| {
-                record["id"] == task && record["status"] == "active" && schedule_task_involves(record, session)
-            }))
+        self.selected_scope().filter(|scope| {
+            scope.1 == session
+                && !self.is_archived()
+                && self.react_workspace.schedule_records.iter().any(|record| {
+                    record["id"] == task
+                        && record["status"] == "active"
+                        && schedule_task_involves(record, session)
+                })
+        })
     }
 
     fn finish_workspace_request(
@@ -1987,12 +2664,22 @@ impl Conversation {
         if self.closing || client.error || !receipt.matches(client.serial) {
             return false;
         }
-        let Some(result) = finish(client) else { return false; };
+        let Some(result) = finish(client) else {
+            return false;
+        };
         client.send(receipt.message(result))
     }
 
-    fn run_hosted_schedule_request(&mut self, request: u64, deletion: Option<(String, String)>, cx: &mut Context<Self>) {
-        if deletion.as_ref().is_some_and(|(session, task)| self.hosted_schedule_task_scope(session, task).is_none()) {
+    fn run_hosted_schedule_request(
+        &mut self,
+        request: u64,
+        deletion: Option<(String, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        if deletion
+            .as_ref()
+            .is_some_and(|(session, task)| self.hosted_schedule_task_scope(session, task).is_none())
+        {
             self.react_workspace.reply(request, json!({"ok":false}));
             return;
         }
@@ -2000,85 +2687,136 @@ impl Conversation {
         // Header and sidebar rows subscribe to active reminders only. The
         // manager and transcript must still see paused and ended records.
         use super::session_schedule::CatalogScope;
-        let scope = if self.schedule_panel_open() { CatalogScope::All } else { CatalogScope::Active };
+        let scope = if self.schedule_panel_open() {
+            CatalogScope::All
+        } else {
+            CatalogScope::Active
+        };
         let Some(task) = self.request_hosted_schedule(scope, deletion, cx) else {
             self.react_workspace.reply(request, json!({"ok":false}));
             return;
         };
         let receipt = self.react_workspace.receipt(request);
-        if read { self.react_workspace.schedule_read = Some(receipt); }
+        if read {
+            self.react_workspace.schedule_read = Some(receipt);
+        }
         cx.spawn(async move |owner, cx| {
             let result = task.await.unwrap_or_else(|| json!({"ok":false}));
             let _ = owner.update(cx, |this, _| {
                 this.finish_workspace_request(receipt, |client| {
                     if read && client.schedule_read == Some(receipt) {
                         client.schedule_read = None;
-                        if result["ok"] == true && let Some(records) = result["value"].as_array() {
+                        if result["ok"] == true
+                            && let Some(records) = result["value"].as_array()
+                        {
                             client.schedule_records.clone_from(records);
                         }
                     }
                     Some(result)
                 });
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn run_cordis_panel_request(
-        &mut self, request: u64, selection: Option<String>, command: CordisPanelCommand, cx: &mut Context<Self>,
+        &mut self,
+        request: u64,
+        selection: Option<String>,
+        command: CordisPanelCommand,
+        cx: &mut Context<Self>,
     ) {
         if self.react_workspace.left_sidebar.collapsed()
             || (!matches!(command, CordisPanelCommand::Inventory)
                 && self.selected_scope().map(|(_, id)| id) != selection)
         {
-            self.react_workspace.reply(request, cordis_unavailable("Cordis 面板的会话已切换。"));
+            self.react_workspace
+                .reply(request, cordis_unavailable("Cordis 面板的会话已切换。"));
             return;
         }
         let Some(task) = self.request_cordis_panel(command, cx) else {
-            self.react_workspace.reply(request, cordis_unavailable("Cordis Host 暂不可用。"));
+            self.react_workspace
+                .reply(request, cordis_unavailable("Cordis Host 暂不可用。"));
             return;
         };
         let receipt = self.react_workspace.receipt(request);
         cx.spawn(async move |owner, cx| {
-            let result = task.await.unwrap_or_else(|| cordis_unavailable("Cordis Host 请求未完成。"));
+            let result = task
+                .await
+                .unwrap_or_else(|| cordis_unavailable("Cordis Host 请求未完成。"));
             let _ = owner.update(cx, |this, _| {
                 this.finish_workspace_request(receipt, |_| Some(result));
             });
-        }).detach();
+        })
+        .detach();
     }
 
-    fn retire_workspace_selection(&mut self, keep: Option<&TurnScope>, job_session: Option<&TurnScope>) {
+    fn retire_workspace_selection(
+        &mut self,
+        keep: Option<&TurnScope>,
+        job_session: Option<&TurnScope>,
+    ) {
         let client = &mut self.react_workspace;
-        if let Some((_, _, cancel)) = client.subagent_request.take_if(|(scope, _, _)| Some(&*scope) != keep) {
+        if let Some((_, _, cancel)) = client
+            .subagent_request
+            .take_if(|(scope, _, _)| Some(&*scope) != keep)
+        {
             cancel.cancel();
         }
-        client.subagent_projections.take_if(|(scope, _)| Some(&*scope) != keep);
+        client
+            .subagent_projections
+            .take_if(|(scope, _)| Some(&*scope) != keep);
         client.job_streams.retain(|stream, scope| {
             if Some(&*scope) == job_session {
                 return true;
             }
-            let _ = self.child_turns.submit_job_command(&scope.0, &scope.1,
-                DesktopJobCommand::Close { stream: stream.clone() }, |_| {});
+            let _ = self.child_turns.submit_job_command(
+                &scope.0,
+                &scope.1,
+                DesktopJobCommand::Close {
+                    stream: stream.clone(),
+                },
+                |_| {},
+            );
             false
         });
     }
 
-    fn run_hosted_job_command(&mut self, session: &str, request: u64, command: DesktopJobCommand, cx: &mut Context<Self>) {
+    fn run_hosted_job_command(
+        &mut self,
+        session: &str,
+        request: u64,
+        command: DesktopJobCommand,
+        cx: &mut Context<Self>,
+    ) {
         let selected = self.selected_scope().filter(|scope| scope.1 == session);
         let may_kill = !self.is_archived();
         let client = &mut self.react_workspace;
         let mut opened = None;
         let scope = match &command {
-            DesktopJobCommand::List { stream } | DesktopJobCommand::Follow { stream, .. } => selected.filter(|scope| {
-                if client.job_streams.get(stream).is_some_and(|owner| owner != scope) {
-                    return false;
-                }
-                client.job_streams.insert(stream.clone(), scope.clone());
-                opened = Some(stream.clone());
-                true
-            }),
-            DesktopJobCommand::Next { stream } => selected.filter(|scope| client.job_streams.get(stream) == Some(scope)),
+            DesktopJobCommand::List { stream } | DesktopJobCommand::Follow { stream, .. } => {
+                selected.filter(|scope| {
+                    if client
+                        .job_streams
+                        .get(stream)
+                        .is_some_and(|owner| owner != scope)
+                    {
+                        return false;
+                    }
+                    client.job_streams.insert(stream.clone(), scope.clone());
+                    opened = Some(stream.clone());
+                    true
+                })
+            }
+            DesktopJobCommand::Next { stream } => {
+                selected.filter(|scope| client.job_streams.get(stream) == Some(scope))
+            }
             DesktopJobCommand::Close { stream } => {
-                if client.job_streams.get(stream).is_some_and(|scope| scope.1 == session) {
+                if client
+                    .job_streams
+                    .get(stream)
+                    .is_some_and(|scope| scope.1 == session)
+                {
                     client.job_streams.remove(stream)
                 } else {
                     None
@@ -2096,7 +2834,12 @@ impl Conversation {
         let (reply, receiver) = tokio::sync::oneshot::channel();
         let children = self.child_turns.clone();
         let receipt = client.receipt(request);
-        if children.submit_job_command(&scope.0, &scope.1, command, move |result| { let _ = reply.send(result); }).is_err() {
+        if children
+            .submit_job_command(&scope.0, &scope.1, command, move |result| {
+                let _ = reply.send(result);
+            })
+            .is_err()
+        {
             if let Some(stream) = opened {
                 client.job_streams.remove(&stream);
             }
@@ -2108,42 +2851,76 @@ impl Conversation {
                 Ok(ActionResult::Job(job)) => job,
                 _ => None,
             };
-            let retained = owner.update(cx, |this, _| {
-                if !this.is_turn_scope(&scope) { return false; }
-                this.finish_workspace_request(receipt, |client| {
-                    opened.as_ref().is_none_or(|stream| client.job_streams.get(stream) == Some(&scope))
-                        .then(|| json!({"job":job}))
+            let retained = owner
+                .update(cx, |this, _| {
+                    if !this.is_turn_scope(&scope) {
+                        return false;
+                    }
+                    this.finish_workspace_request(receipt, |client| {
+                        opened
+                            .as_ref()
+                            .is_none_or(|stream| client.job_streams.get(stream) == Some(&scope))
+                            .then(|| json!({"job":job}))
+                    })
                 })
-            }).unwrap_or(false);
+                .unwrap_or(false);
             if !retained && let Some(stream) = opened {
-                let _ = children.submit_job_command(&scope.0, &scope.1, DesktopJobCommand::Close { stream }, |_| {});
+                let _ = children.submit_job_command(
+                    &scope.0,
+                    &scope.1,
+                    DesktopJobCommand::Close { stream },
+                    |_| {},
+                );
             }
-        }).detach();
+        })
+        .detach();
     }
 
     fn workspace_subagent_snapshot(&self, scope: &TurnScope) -> Option<Value> {
-        let children: Vec<_> = self.messages.subagents().iter().map(|entry| entry.catalog_row()).collect();
-        let projection = self.react_workspace.subagent_projections.as_ref()
-            .filter(|(owner, _)| owner == scope).map(|(_, value)| value);
+        let children: Vec<_> = self
+            .messages
+            .subagents()
+            .iter()
+            .map(|entry| entry.catalog_row())
+            .collect();
+        let projection = self
+            .react_workspace
+            .subagent_projections
+            .as_ref()
+            .filter(|(owner, _)| owner == scope)
+            .map(|(_, value)| value);
         if children.is_empty() && !self.messages.has_team_board() && projection.is_none() {
             return None;
         }
-        let nested = projection.and_then(Value::as_object).into_iter()
+        let nested = projection
+            .and_then(Value::as_object)
+            .into_iter()
             .flat_map(|values| values.values())
-            .filter_map(|snapshot| snapshot["values"]["subagentCatalog"].as_array()).flatten();
-        let mut running: Vec<_> = nested.chain(children.iter())
+            .filter_map(|snapshot| snapshot["values"]["subagentCatalog"].as_array())
+            .flatten();
+        let mut running: Vec<_> = nested
+            .chain(children.iter())
             .filter_map(|entry| entry["id"].as_str().map(str::to_owned))
-            .filter(|id| self.child_turns.running_count(&scope.0, &scope.1, std::iter::once(id.as_str())) != 0)
+            .filter(|id| {
+                self.child_turns
+                    .running_count(&scope.0, &scope.1, std::iter::once(id.as_str()))
+                    != 0
+            })
             .collect();
         running.sort_unstable();
         running.dedup();
         let team = self.messages.hosted_team_board();
-        Some(json!({"session":scope.1, "enabled":self.can_open_session_plugins(),
-            "entries":children, "running":running, "projections":projection, "team":team}))
+        Some(
+            json!({"session":scope.1, "enabled":self.can_open_session_plugins(),
+            "entries":children, "running":running, "projections":projection, "team":team}),
+        )
     }
 
     fn refresh_subagent_catalog(&mut self, session: &str, request: u64, cx: &mut Context<Self>) {
-        let Some(scope) = self.selected_scope().filter(|scope| scope.1 == session && self.can_open_session_plugins()) else {
+        let Some(scope) = self
+            .selected_scope()
+            .filter(|scope| scope.1 == session && self.can_open_session_plugins())
+        else {
             self.react_workspace.reply(request, Value::Bool(false));
             return;
         };
@@ -2153,20 +2930,30 @@ impl Conversation {
         };
         let receipt = self.react_workspace.receipt(request);
         let cancel = Cancellation::default();
-        if let Some((_, replaced, previous)) = self.react_workspace.subagent_request.replace((scope.clone(), receipt, cancel.clone())) {
+        if let Some((_, replaced, previous)) =
+            self.react_workspace
+                .subagent_request
+                .replace((scope.clone(), receipt, cancel.clone()))
+        {
             previous.cancel();
             self.finish_workspace_request(replaced, |_| Some(Value::Bool(false)));
         }
         let target = scope.clone();
-        let work = cx.background_executor().spawn(async move {
-            catalog_projections(&store, &target.0, &target.1, &cancel).ok()
-        });
+        let work = cx
+            .background_executor()
+            .spawn(async move { catalog_projections(&store, &target.0, &target.1, &cancel).ok() });
         cx.spawn(async move |owner, cx| {
             let projections = work.await;
             let _ = owner.update(cx, |this, cx| {
-                if !this.is_turn_scope(&scope) { return; }
+                if !this.is_turn_scope(&scope) {
+                    return;
+                }
                 if this.finish_workspace_request(receipt, |client| {
-                    if !client.subagent_request.as_ref().is_some_and(|(_, pending, _)| *pending == receipt) {
+                    if !client
+                        .subagent_request
+                        .as_ref()
+                        .is_some_and(|(_, pending, _)| *pending == receipt)
+                    {
                         return None;
                     }
                     client.subagent_request = None;
@@ -2179,17 +2966,43 @@ impl Conversation {
                     cx.notify();
                 }
             });
-        }).detach();
+        })
+        .detach();
     }
 
-    fn open_catalog_child(&mut self, session: &str, parent: String, child: String, mode: &str, aside: bool, cx: &mut Context<Self>) {
-        let Some(scope) = self.selected_scope().filter(|scope| scope.1 == session) else { return; };
-        let recorded = self.react_workspace.subagent_projections.as_ref().filter(|(owner, _)| owner == &scope)
-            .and_then(|(_, projections)| projections[&parent]["values"]["subagentCatalog"].as_array())
+    fn open_catalog_child(
+        &mut self,
+        session: &str,
+        parent: String,
+        child: String,
+        mode: &str,
+        aside: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(scope) = self.selected_scope().filter(|scope| scope.1 == session) else {
+            return;
+        };
+        let recorded = self
+            .react_workspace
+            .subagent_projections
+            .as_ref()
+            .filter(|(owner, _)| owner == &scope)
+            .and_then(|(_, projections)| {
+                projections[&parent]["values"]["subagentCatalog"].as_array()
+            })
             .and_then(|entries| entries.iter().find(|entry| entry["id"] == child))
             .and_then(|entry| entry["mode"].as_str())
-            .or_else(|| (parent == session).then(|| self.messages.subagents().iter().find(|entry| entry.id == child)
-                .and_then(|entry| entry.sidebar_mode)).flatten());
+            .or_else(|| {
+                (parent == session)
+                    .then(|| {
+                        self.messages
+                            .subagents()
+                            .iter()
+                            .find(|entry| entry.id == child)
+                            .and_then(|entry| entry.sidebar_mode)
+                    })
+                    .flatten()
+            });
         let mode = match recorded.filter(|recorded| *recorded == mode) {
             Some("continuable") => "continuable",
             Some("one-shot") => "one-shot",
@@ -2209,13 +3022,23 @@ impl Conversation {
         if !self.composer_workspace_owner(&session) || !self.can_change_selection() {
             return Err(unavailable.into());
         }
-        let picked = self.react_workspace.picked_workspace.take_if(|(owner, path)| {
-            *owner == session && path.to_string_lossy() == id
-        });
-        let path = picked.map(|(_, path)| path).or_else(|| {
-            self.workspace_paths().into_iter().find(|path| path.to_string_lossy() == id)
-        }).ok_or(unavailable)?;
-        if self.workspace.as_ref().is_ok_and(|current| same_workspace(current, &path)) {
+        let picked = self
+            .react_workspace
+            .picked_workspace
+            .take_if(|(owner, path)| *owner == session && path.to_string_lossy() == id);
+        let path = picked
+            .map(|(_, path)| path)
+            .or_else(|| {
+                self.workspace_paths()
+                    .into_iter()
+                    .find(|path| path.to_string_lossy() == id)
+            })
+            .ok_or(unavailable)?;
+        if self
+            .workspace
+            .as_ref()
+            .is_ok_and(|current| same_workspace(current, &path))
+        {
             return Ok(());
         }
         self.create_workspace_session(path, cx);
@@ -2225,10 +3048,16 @@ impl Conversation {
         Ok(())
     }
 
-    fn pick_composer_directory(&mut self, session: Option<String>, request: u64, cx: &mut Context<Self>) {
+    fn pick_composer_directory(
+        &mut self,
+        session: Option<String>,
+        request: u64,
+        cx: &mut Context<Self>,
+    ) {
         let serial = self.react_workspace.serial;
         if !self.composer_workspace_owner(&session) || !self.can_change_selection() {
-            self.react_workspace.reply(request, json!({"error":"当前无法选择工作区。"}));
+            self.react_workspace
+                .reply(request, json!({"error":"当前无法选择工作区。"}));
             return;
         }
         self.react_workspace.picked_workspace = None;
@@ -2236,7 +3065,11 @@ impl Conversation {
             if this.react_workspace.serial != serial {
                 return;
             }
-            let selection = if this.composer_workspace_owner(&session) { selection } else { Ok(None) };
+            let selection = if this.composer_workspace_owner(&session) {
+                selection
+            } else {
+                Ok(None)
+            };
             let client = &mut this.react_workspace;
             let (path, error) = match selection {
                 Ok(Some(path)) if path.is_dir() => {
@@ -2264,13 +3097,26 @@ impl Conversation {
 
     fn insert_workspace_before(&mut self, id: &str, before: Option<&str>, cx: &mut Context<Self>) {
         let paths = self.workspace_paths();
-        let lookup = |id: &str| paths.iter().find(|path| path.to_string_lossy() == id).map(PathBuf::as_path);
-        let Some(source) = lookup(id) else { return; };
+        let lookup = |id: &str| {
+            paths
+                .iter()
+                .find(|path| path.to_string_lossy() == id)
+                .map(PathBuf::as_path)
+        };
+        let Some(source) = lookup(id) else {
+            return;
+        };
         let anchor = match before {
-            Some(id) => match lookup(id) { Some(path) => Some(path), None => return },
+            Some(id) => match lookup(id) {
+                Some(path) => Some(path),
+                None => return,
+            },
             None => None,
         };
-        match self.data_home.as_ref().map_err(super::copy_io_error)
+        match self
+            .data_home
+            .as_ref()
+            .map_err(super::copy_io_error)
             .and_then(|home| WorkspaceFolders::insert_before(home, &paths, source, anchor))
         {
             Ok(folders) => self.workspace_folders = folders,
@@ -2279,31 +3125,54 @@ impl Conversation {
         cx.notify();
     }
 
-    fn save_workspace_view(&mut self, request: u64, mut view: WorkspaceView, cx: &mut Context<Self>) {
+    fn save_workspace_view(
+        &mut self,
+        request: u64,
+        mut view: WorkspaceView,
+        cx: &mut Context<Self>,
+    ) {
         const FLAT: &str = "__flat_session_order__";
         let client = &mut self.react_workspace;
-        let items = client.snapshot["workspaces"]["items"].as_array().map(Vec::as_slice).unwrap_or_default();
+        let items = client.snapshot["workspaces"]["items"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         let sessions = &client.snapshot["sessions"]["byId"];
         view.session_order_by_account.retain(|account, order| {
-            let members = items.iter().find(|item| item["workspaceId"].as_str() == Some(account))
+            let members = items
+                .iter()
+                .find(|item| item["workspaceId"].as_str() == Some(account))
                 .and_then(|item| item["sessionIds"].as_array());
             let mut seen = std::collections::HashSet::new();
-            order.retain(|id| sessions.get(id).is_some() && seen.insert(id.clone()) && match account.as_str() {
-                FLAT => true,
-                "" => !items.iter().filter_map(|item| item["sessionIds"].as_array()).any(|ids| ids.iter().any(|entry| entry == id)),
-                _ => members.is_some_and(|ids| ids.iter().any(|entry| entry == id)),
+            order.retain(|id| {
+                sessions.get(id).is_some()
+                    && seen.insert(id.clone())
+                    && match account.as_str() {
+                        FLAT => true,
+                        "" => !items
+                            .iter()
+                            .filter_map(|item| item["sessionIds"].as_array())
+                            .any(|ids| ids.iter().any(|entry| entry == id)),
+                        _ => members.is_some_and(|ids| ids.iter().any(|entry| entry == id)),
+                    }
             });
             account.is_empty() || account == FLAT || members.is_some()
         });
-        let saved = if client.view_preferences == view { Ok(()) } else {
-            self.data_home.as_ref().map_err(super::copy_io_error)
+        let saved = if client.view_preferences == view {
+            Ok(())
+        } else {
+            self.data_home
+                .as_ref()
+                .map_err(super::copy_io_error)
                 .and_then(|home| SidebarPreferences::save_view(home, view.clone()))
         };
         match saved {
             Ok(()) => client.view_preferences = view,
             Err(error) => self.status = Some(format!("无法保存会话视图：{error}")),
         }
-        client.send(json!({"kind":"workspaceViewResult", "request":request,"view":client.view_preferences}));
+        client.send(
+            json!({"kind":"workspaceViewResult", "request":request,"view":client.view_preferences}),
+        );
         cx.notify();
     }
 
@@ -2325,37 +3194,81 @@ impl Conversation {
     }
 
     fn start_sidebar_drag(&mut self, id: u32) {
-        if !self.can_change_selection() { return; }
+        if !self.can_change_selection() {
+            return;
+        }
         let client = &mut self.react_workspace;
-        let Some(row) = client.tree.as_ref().and_then(|tree| tree.find(|node| node.id == id))
-            .and_then(|node| node.row_drag.as_ref()).filter(|row| row.source) else { return; };
-        let target_kind = if row.kind == RowDragKind::Workspace { RowDragKind::Group } else { RowDragKind::Session };
-        client.drag = Some(SidebarDrag { source: id, target_kind, hover: Vec::new() });
+        let Some(row) = client
+            .tree
+            .as_ref()
+            .and_then(|tree| tree.find(|node| node.id == id))
+            .and_then(|node| node.row_drag.as_ref())
+            .filter(|row| row.source)
+        else {
+            return;
+        };
+        let target_kind = if row.kind == RowDragKind::Workspace {
+            RowDragKind::Group
+        } else {
+            RowDragKind::Session
+        };
+        client.drag = Some(SidebarDrag {
+            source: id,
+            target_kind,
+            hover: Vec::new(),
+        });
         client.row_drag_event(id, "dragStart", px(0.), &[]);
     }
 
     pub(super) fn move_sidebar_drag(&mut self, drag: &HostedRowDrag, cursor: Point<Pixels>) {
         let client = &mut self.react_workspace;
-        let Some(active) = client.drag.as_ref().filter(|active| drag.serial == client.serial && active.source == drag.id) else { return; };
+        let Some(active) = client
+            .drag
+            .as_ref()
+            .filter(|active| drag.serial == client.serial && active.source == drag.id)
+        else {
+            return;
+        };
         let targets = client.row_drag_targets(cursor, active.target_kind);
-        let marker: Vec<_> = targets.iter().map(|(id, bounds)| (*id, cursor.y >= bounds.center().y)).collect();
+        let marker: Vec<_> = targets
+            .iter()
+            .map(|(id, bounds)| (*id, cursor.y >= bounds.center().y))
+            .collect();
         if active.hover != marker {
-            if let Some(active) = client.drag.as_mut() { active.hover = marker; }
-            if let Some((id, _)) = targets.last() { client.row_drag_event(*id, "dragOver", cursor.y, &targets); }
+            if let Some(active) = client.drag.as_mut() {
+                active.hover = marker;
+            }
+            if let Some((id, _)) = targets.last() {
+                client.row_drag_event(*id, "dragOver", cursor.y, &targets);
+            }
         }
     }
 
     pub(super) fn drop_sidebar_drag(&mut self, drag: &HostedRowDrag, cursor: Point<Pixels>) {
         let client = &mut self.react_workspace;
-        let Some(active) = client.drag.take_if(|active| drag.serial == client.serial && active.source == drag.id) else { return; };
+        let Some(active) = client
+            .drag
+            .take_if(|active| drag.serial == client.serial && active.source == drag.id)
+        else {
+            return;
+        };
         let targets = client.row_drag_targets(cursor, active.target_kind);
-        if let Some((id, _)) = targets.last() { client.row_drag_event(*id, "drop", cursor.y, &targets); }
+        if let Some((id, _)) = targets.last() {
+            client.row_drag_event(*id, "drop", cursor.y, &targets);
+        }
         client.row_drag_event(active.source, "dragEnd", cursor.y, &[]);
     }
 
-    pub(super) fn cancel_sidebar_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.react_workspace.drag.take().is_none() { return false; }
-        self.react_workspace.send(json!({"kind":"cancelSidebarDrag"}));
+    pub(super) fn cancel_sidebar_drag(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.react_workspace.drag.take().is_none() {
+            return false;
+        }
+        self.react_workspace
+            .send(json!({"kind":"cancelSidebarDrag"}));
         cx.stop_active_drag(window);
         cx.stop_propagation();
         true
@@ -2369,50 +3282,81 @@ impl Conversation {
         use gpui::{DispatchPhase, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent};
         let owner = cx.weak_entity();
         let dragging = move |cx: &gpui::App| {
-            owner.upgrade().filter(|view| view.read(cx).react_workspace.left_sidebar.drag_offset.is_some())
+            owner.upgrade().filter(|view| {
+                view.read(cx)
+                    .react_workspace
+                    .left_sidebar
+                    .drag_offset
+                    .is_some()
+            })
         };
-        div().absolute().right_0().top_0().bottom_0().w(px(6.)).occlude()
+        div()
+            .absolute()
+            .right_0()
+            .top_0()
+            .bottom_0()
+            .w(px(6.))
+            .occlude()
             .cursor(gpui::CursorStyle::ResizeLeftRight)
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                this.react_workspace.left_sidebar.drag_offset = Some(event.position.x - px(this.left_sidebar_width()));
-                cx.stop_propagation();
-                cx.notify();
-            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    this.react_workspace.left_sidebar.drag_offset =
+                        Some(event.position.x - px(this.left_sidebar_width()));
+                    cx.stop_propagation();
+                    cx.notify();
+                }),
+            )
             // 预先注册窗口捕获，确保按下与释放在同一帧或指针离开分隔线时也能结束拖动。
-            .child(gpui::canvas(|_, _, _| (), move |_, (), window, _| {
-                let moving = dragging.clone();
-                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                    if phase != DispatchPhase::Capture { return; }
-                    let Some(view) = moving(cx) else { return };
-                    view.update(cx, |this, cx| {
-                        let sidebar = &mut this.react_workspace.left_sidebar;
-                        if event.pressed_button == Some(MouseButton::Left) {
-                            sidebar.drag_to(event.position.x);
-                        } else {
-                            sidebar.drag_offset = None;
-                        }
-                        cx.stop_propagation();
-                        cx.notify();
-                    });
-                });
-                let release = dragging.clone();
-                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                    if phase != DispatchPhase::Capture || event.button != MouseButton::Left { return; }
-                    let Some(view) = release(cx) else { return };
-                    view.update(cx, |this, cx| {
-                        let sidebar = &mut this.react_workspace.left_sidebar;
-                        sidebar.drag_to(event.position.x);
-                        sidebar.drag_offset = None;
-                        cx.stop_propagation();
-                        cx.notify();
-                    });
-                });
-            }).absolute().size_0())
+            .child(
+                gpui::canvas(
+                    |_, _, _| (),
+                    move |_, (), window, _| {
+                        let moving = dragging.clone();
+                        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                            if phase != DispatchPhase::Capture {
+                                return;
+                            }
+                            let Some(view) = moving(cx) else { return };
+                            view.update(cx, |this, cx| {
+                                let sidebar = &mut this.react_workspace.left_sidebar;
+                                if event.pressed_button == Some(MouseButton::Left) {
+                                    sidebar.drag_to(event.position.x);
+                                } else {
+                                    sidebar.drag_offset = None;
+                                }
+                                cx.stop_propagation();
+                                cx.notify();
+                            });
+                        });
+                        let release = dragging.clone();
+                        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                            if phase != DispatchPhase::Capture || event.button != MouseButton::Left
+                            {
+                                return;
+                            }
+                            let Some(view) = release(cx) else { return };
+                            view.update(cx, |this, cx| {
+                                let sidebar = &mut this.react_workspace.left_sidebar;
+                                sidebar.drag_to(event.position.x);
+                                sidebar.drag_offset = None;
+                                cx.stop_propagation();
+                                cx.notify();
+                            });
+                        });
+                    },
+                )
+                .absolute()
+                .size_0(),
+            )
     }
 
     pub(super) fn react_workspace_sidebar(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let client = &self.react_workspace;
-        let tree = client.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("sidebar.workspaces"))?;
+        let tree = client
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("sidebar.workspaces"))?;
         Some(
             div()
                 .flex()
@@ -2443,11 +3387,20 @@ impl Conversation {
 
     pub(super) fn react_sidebar_navigation(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let node = self.left_sidebar_seat(LEFT_SIDEBAR_NAVIGATION)?;
-        Some(div().flex().flex_col().child(self.render_workspace_surface(node, false, None, true, cx)).into_any_element())
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .child(self.render_workspace_surface(node, false, None, true, cx))
+                .into_any_element(),
+        )
     }
 
     fn left_sidebar_seat(&self, seat: &str) -> Option<&Node> {
-        self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some(seat))
+        self.react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some(seat))
     }
 
     pub(super) fn react_sidebar_titlebar_controls(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -2465,9 +3418,13 @@ impl Conversation {
     }
 
     fn can_toggle_left_sidebar(&self) -> bool {
-        !self.closing && self.title_editor.is_none() && self.archive_confirm.is_none()
-            && self.markdown_image_preview.is_none() && !self.hosted_feedback_visible()
-            && !self.input_control_dialog_visible() && self.react_workspace.dialog().is_none()
+        !self.closing
+            && self.title_editor.is_none()
+            && self.archive_confirm.is_none()
+            && self.markdown_image_preview.is_none()
+            && !self.hosted_feedback_visible()
+            && !self.input_control_dialog_visible()
+            && self.react_workspace.dialog().is_none()
             && self.embedded_plugin_page != Some(PluginsPage::Settings)
             && (self.left_sidebar_seat(LEFT_SIDEBAR_NAVIGATION).is_some()
                 || self.left_sidebar_seat(LEFT_SIDEBAR_CAPTION).is_some())
@@ -2493,11 +3450,23 @@ impl Conversation {
         self.react_workspace.shortcut_keys.bindings.is_some()
     }
 
-    pub(super) fn shortcut_key_down(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn shortcut_key_down(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let key = KeyboardKey::new(&event.keystroke);
-        if key.alt_graph || key.composing || self.closing || self.title_editor.is_some() || self.archive_confirm.is_some()
-            || self.markdown_image_preview.is_some() || self.floating_file_visible() || self.hosted_feedback_visible()
-            || self.input_control_dialog_visible() || self.embedded_plugin_page.is_some()
+        if key.alt_graph
+            || key.composing
+            || self.closing
+            || self.title_editor.is_some()
+            || self.archive_confirm.is_some()
+            || self.markdown_image_preview.is_some()
+            || self.floating_file_visible()
+            || self.hosted_feedback_visible()
+            || self.input_control_dialog_visible()
+            || self.embedded_plugin_page.is_some()
         {
             self.react_workspace.shortcut_keys.clear();
             return false;
@@ -2506,16 +3475,20 @@ impl Conversation {
             return false;
         };
         let client = &self.react_workspace;
-        if composing(&self.composer, window, cx) || composing(&client.input.state, window, cx)
+        if composing(&self.composer, window, cx)
+            || composing(&client.input.state, window, cx)
             || composing(&client.shortcut_input.state, window, cx)
             || self.tool_card_text_composing(window, cx)
         {
             self.react_workspace.shortcut_keys.clear();
             return false;
         }
-        if client.dialog().is_some_and(|active| !matches!(command, ShortcutCommand::Reference)
-            || client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none_or(|dialog| dialog.id != active.id))
-        {
+        if client.dialog().is_some_and(|active| {
+            !matches!(command, ShortcutCommand::Reference)
+                || client
+                    .portal_dialog(SHORTCUT_REFERENCE_SEAT)
+                    .is_none_or(|dialog| dialog.id != active.id)
+        }) {
             return false;
         }
         if !blocked && !event.is_held {
@@ -2524,7 +3497,9 @@ impl Conversation {
                     if client.tree.is_none() || !client.send(json!({"kind":"shortcutReference"})) {
                         return false;
                     }
-                    if client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none() && client.shortcut_origin.is_none() {
+                    if client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_none()
+                        && client.shortcut_origin.is_none()
+                    {
                         self.react_workspace.shortcut_origin = window.focused(cx);
                     }
                 }
@@ -2549,12 +3524,22 @@ impl Conversation {
         true
     }
 
-    pub(super) fn shortcut_key_up(&mut self, event: &gpui::KeyUpEvent, _: &mut Window, _: &mut Context<Self>) {
-        self.react_workspace.shortcut_keys.key_up(&KeyboardKey::new(&event.keystroke));
+    pub(super) fn shortcut_key_up(
+        &mut self,
+        event: &gpui::KeyUpEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        self.react_workspace
+            .shortcut_keys
+            .key_up(&KeyboardKey::new(&event.keystroke));
     }
 
     fn sidebar_settings_node(&self) -> Option<&Node> {
-        self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("sidebar.settings"))
+        self.react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("sidebar.settings"))
     }
 
     pub(super) fn react_sidebar_settings(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -2563,13 +3548,20 @@ impl Conversation {
     }
 
     pub(super) fn react_cordis_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?.find(|node|
-            node.seat.as_deref() == Some("sidebar.cordis"))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("sidebar.cordis"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn request_sidebar_settings_focus(&mut self) -> bool {
-        let Some(id) = self.sidebar_settings_node().and_then(|node| node.find(Node::focusable)).map(|node| node.id) else {
+        let Some(id) = self
+            .sidebar_settings_node()
+            .and_then(|node| node.find(Node::focusable))
+            .map(|node| node.id)
+        else {
             return false;
         };
         self.react_workspace.requested_focus = Some(id);
@@ -2578,96 +3570,156 @@ impl Conversation {
 
     pub(super) fn react_sidebar_corner(&self, cx: &Context<Self>) -> Option<AnyElement> {
         self.sidebar_corner_scope()?;
-        let node = self.react_workspace.tree.as_ref()?.find(|node|
-            node.seat.as_deref() == Some("conversation.session.header.corner"))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("conversation.session.header.corner"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_session_header_menu(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?.find(|node|
-            node.seat.as_deref() == Some("conversation.session.header.more"))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("conversation.session.header.more"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_session_title(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let session = self.session.as_ref().ok()?;
         let seat = format!("{SESSION_TITLE_SEAT}:{session}");
-        let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some(&seat))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some(&seat))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_subagent_catalog(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
             .find(|node| node.seat.as_deref() == Some("subagent.catalog"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_job_list(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("jobs.list"))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("jobs.list"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_settings_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("workspace.settings"))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("workspace.settings"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_main_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("workspace.main"))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("workspace.main"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_schedule_catalog(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("schedule.header"))?;
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("schedule.header"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     #[allow(dead_code)]
     pub(super) fn react_workspace_open_control(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
             .find(|node| node.seat.as_deref() == Some("workspace.open-in-app"))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_composer_workspace_picker(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
             .find(|node| node.seat.as_deref() == Some(COMPOSER_WORKSPACE_SEAT))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 
     pub(super) fn react_conversation_welcome(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let node = self.react_workspace.tree.as_ref()?
+        let node = self
+            .react_workspace
+            .tree
+            .as_ref()?
             .find(|node| node.seat.as_deref() == Some("conversation.hero.welcome"))?;
-        Some(div()
-            // Retain the welcome area's height beneath the preset popover.
-            .when(self.agent_preset_popup_open(), |headline| headline.opacity(0.))
-            .child(self.render_workspace_node(node, false, cx))
-            .into_any_element())
+        Some(
+            div()
+                // Retain the welcome area's height beneath the preset popover.
+                .when(self.agent_preset_popup_open(), |headline| {
+                    headline.opacity(0.)
+                })
+                .child(self.render_workspace_node(node, false, cx))
+                .into_any_element(),
+        )
     }
 
     pub(super) fn react_conversation_background(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let client = &self.react_workspace;
         let id = client.canvas_id()?;
-        let frame = client.tree.as_ref()?.find(|node| node.seat.as_deref() == Some("conversation.hero.frame"))?.id;
+        let frame = client
+            .tree
+            .as_ref()?
+            .find(|node| node.seat.as_deref() == Some("conversation.hero.frame"))?
+            .id;
         let worker = client.worker.clone()?;
-        Some(div()
-            .id("conversation-hero-background")
-            .absolute()
-            .inset_0()
-            .child(client.canvas.layer(worker, client.serial, id, reduced_motion()))
-            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, _| {
-                if !event.standard_click() || event.mouse_position().is_none()
-                    || !this.is_blank_conversation() || !this.react_workspace.owns_canvas(id)
-                    || this.agent_preset_popup_open() || this.react_workspace.dialog().is_some()
-                {
-                    return;
-                }
-                this.react_workspace.event(frame, "click", json!({"detail":{"button":0}}));
-            }))
-            .into_any_element())
+        Some(
+            div()
+                .id("conversation-hero-background")
+                .absolute()
+                .inset_0()
+                .child(
+                    client
+                        .canvas
+                        .layer(worker, client.serial, id, reduced_motion()),
+                )
+                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, _| {
+                    if !event.standard_click()
+                        || event.mouse_position().is_none()
+                        || !this.is_blank_conversation()
+                        || !this.react_workspace.owns_canvas(id)
+                        || this.agent_preset_popup_open()
+                        || this.react_workspace.dialog().is_some()
+                    {
+                        return;
+                    }
+                    this.react_workspace
+                        .event(frame, "click", json!({"detail":{"button":0}}));
+                }))
+                .into_any_element(),
+        )
     }
 
-    pub(super) fn react_workspace_portals(&self, viewport: gpui::Size<Pixels>, cx: &Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn react_workspace_portals(
+        &self,
+        viewport: gpui::Size<Pixels>,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
         let client = &self.react_workspace;
         let mut items = Vec::new();
         if let Some(root) = &client.tree {
@@ -2703,43 +3755,106 @@ impl Conversation {
         }
         if let Some(dialog) = client.dialog() {
             let overlay = modal_overlay(self.render_workspace_node(dialog, true, cx));
-            if client.portal_dialog(SHORTCUT_REFERENCE_SEAT).is_some_and(|shortcuts| shortcuts.id == dialog.id) {
+            if client
+                .portal_dialog(SHORTCUT_REFERENCE_SEAT)
+                .is_some_and(|shortcuts| shortcuts.id == dialog.id)
+            {
                 let focus = &client.shortcut_scope;
-                items.push(deferred(rok_ui::components::interaction::trap_focus(overlay.id("shortcut-reference"), focus)
-                    .track_focus(focus).tab_group()).with_priority(6).into_any_element());
+                items.push(
+                    deferred(
+                        rok_ui::components::interaction::trap_focus(
+                            overlay.id("shortcut-reference"),
+                            focus,
+                        )
+                        .track_focus(focus)
+                        .tab_group(),
+                    )
+                    .with_priority(6)
+                    .into_any_element(),
+                );
             } else {
                 items.push(deferred(overlay).with_priority(6).into_any_element());
             }
         }
-        let toasts = ["workspace-notice", "schedule.notice", "chat.quota-notice"].into_iter().filter_map(|seat| {
-            client.tree.as_ref()?.find(|node| node.seat.as_deref() == Some(seat))?
-                .find(|node| node.portal && node.dom_role.as_deref() == Some("alert"))
-        }).map(|node| self.render_workspace_node(node, true, cx)).collect::<Vec<_>>();
+        let toasts = ["workspace-notice", "schedule.notice", "chat.quota-notice"]
+            .into_iter()
+            .filter_map(|seat| {
+                client
+                    .tree
+                    .as_ref()?
+                    .find(|node| node.seat.as_deref() == Some(seat))?
+                    .find(|node| node.portal && node.dom_role.as_deref() == Some("alert"))
+            })
+            .map(|node| self.render_workspace_node(node, true, cx))
+            .collect::<Vec<_>>();
         if !toasts.is_empty() {
-            items.push(deferred(div().absolute().top(px(40.)).w_full().flex().justify_center()
-                .child(div().max_w(relative(0.94)).flex().flex_col().gap_2().children(toasts)))
-                .with_priority(7).into_any_element());
+            items.push(
+                deferred(
+                    div()
+                        .absolute()
+                        .top(px(40.))
+                        .w_full()
+                        .flex()
+                        .justify_center()
+                        .child(
+                            div()
+                                .max_w(relative(0.94))
+                                .flex()
+                                .flex_col()
+                                .gap_2()
+                                .children(toasts),
+                        ),
+                )
+                .with_priority(7)
+                .into_any_element(),
+            );
         }
         items
     }
 
-    pub(super) fn react_workspace_dialog_key(&self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn react_workspace_dialog_key(
+        &self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let client = &self.react_workspace;
-        let Some(key) = Key::from_event(event) else { return false; };
-        if !matches!(key.key, "Escape" | "Tab") { return false; }
+        let Some(key) = Key::from_event(event) else {
+            return false;
+        };
+        if !matches!(key.key, "Escape" | "Tab") {
+            return false;
+        }
         let target = if let Some(dialog) = client.dialog() {
-            if key.key != "Escape" || (client.rename_input.id.is_some() && composing(&client.rename_input.state, window, cx))
-                || (client.shortcut_input.id.is_some() && composing(&client.shortcut_input.state, window, cx))
+            if key.key != "Escape"
+                || (client.rename_input.id.is_some()
+                    && composing(&client.rename_input.state, window, cx))
+                || (client.shortcut_input.id.is_some()
+                    && composing(&client.shortcut_input.state, window, cx))
+                || client
+                    .panel_inputs
+                    .values()
+                    .any(|field| composing(&field.state, window, cx))
             {
                 return false;
             }
             Some(dialog.id)
         } else {
-            if composing(&self.composer, window, cx) { return false; }
-            client.tree.as_ref().and_then(|root| root.anchored_menu_key_target(&key,
-                |node| client.focus.get(&node.id).is_some_and(|handle| handle.is_focused(window))))
+            if composing(&self.composer, window, cx) {
+                return false;
+            }
+            client.tree.as_ref().and_then(|root| {
+                root.anchored_menu_key_target(&key, |node| {
+                    client
+                        .focus
+                        .get(&node.id)
+                        .is_some_and(|handle| handle.is_focused(window))
+                })
+            })
         };
-        let Some(target) = target else { return false; };
+        let Some(target) = target else {
+            return false;
+        };
         client.event(target, "key", key.fields());
         cx.stop_propagation();
         true
@@ -2750,7 +3865,12 @@ impl Conversation {
     }
 
     fn render_workspace_surface(
-        &self, node: &Node, portal: bool, viewport: Option<gpui::Size<Pixels>>, omit_toggle: bool, cx: &Context<Self>,
+        &self,
+        node: &Node,
+        portal: bool,
+        viewport: Option<gpui::Size<Pixels>>,
+        omit_toggle: bool,
+        cx: &Context<Self>,
     ) -> AnyElement {
         let client = &self.react_workspace;
         let serial = client.serial;
@@ -2761,7 +3881,10 @@ impl Conversation {
             omit_native_slot: omit_toggle.then_some(LEFT_SIDEBAR_TOGGLE),
             markdown: None,
             present: &|node| {
-                let anchor = node.style.anchor_name.as_ref()
+                let anchor = node
+                    .style
+                    .anchor_name
+                    .as_ref()
                     .and_then(|name| client.anchors.get(name))
                     .cloned()
                     .or_else(|| client.menu_scrolls.bounds(node.id))
@@ -2771,19 +3894,47 @@ impl Conversation {
                 Presentation {
                     viewport,
                     bubble_mouse_down: true,
-                    row_drag: (!portal && node.row_drag.as_ref().is_some_and(|row| row.source)).then_some(serial),
-                    input: client.panel_inputs.get(&node.id).into_iter().chain([&client.input, &client.rename_input, &client.shortcut_input])
-                        .find(|input| input.id == Some(node.id)).map(|input| &input.state),
-                    markdown: client.panel_documents.get(&node.id).map(|(_, renderer)| super::react_host::MarkdownPresentation {
-                        renderer, resources: None, font_size: 14., quote_transcript: false,
+                    row_drag: (!portal && node.row_drag.as_ref().is_some_and(|row| row.source))
+                        .then_some(serial),
+                    input: client
+                        .panel_inputs
+                        .get(&node.id)
+                        .into_iter()
+                        .chain([&client.input, &client.rename_input, &client.shortcut_input])
+                        .find(|input| input.id == Some(node.id))
+                        .map(|input| &input.state),
+                    markdown: client.panel_documents.get(&node.id).map(|(_, renderer)| {
+                        super::react_host::MarkdownPresentation {
+                            renderer,
+                            resources: None,
+                            font_size: 14.,
+                            quote_transcript: false,
+                        }
                     }),
-                    image: client.panel_icons.get(&node.id).map(|(_, icon)| icon.clone())
-                        .or_else(|| node.image.as_ref().and_then(|image| self.workspace_open.app_icon(&image.source))),
+                    image: client
+                        .panel_icons
+                        .get(&node.id)
+                        .map(|(_, icon)| icon.clone())
+                        .or_else(|| {
+                            node.image
+                                .as_ref()
+                                .and_then(|image| self.workspace_open.app_icon(&image.source))
+                        }),
                     anchor,
                     #[cfg(test)]
                     hover_probe: client.hover_probes.get(&node.id).cloned(),
                     scroll: node.style.scroll.then_some(Scroll {
-                        handle: if portal { client.menu_scrolls.handle(node.id) } else { client.panel_scrolls.get(&node.id).or(Some(&client.scroller)) },
+                        handle: if portal {
+                            client
+                                .menu_scrolls
+                                .handle(node.id)
+                                .or_else(|| client.panel_scrolls.get(&node.id))
+                        } else {
+                            client
+                                .panel_scrolls
+                                .get(&node.id)
+                                .or(Some(&client.scroller))
+                        },
                         max_height: None,
                         shrink: true,
                     }),
@@ -2814,7 +3965,17 @@ impl Conversation {
                     Event::Pointer(event) => client.event(id, event, Value::Null),
                     Event::RowDragStart => this.start_sidebar_drag(id),
                     event => {
-                        let keys = ["Enter", " ", "Escape", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"];
+                        let keys = [
+                            "Enter",
+                            " ",
+                            "Escape",
+                            "ArrowDown",
+                            "ArrowUp",
+                            "ArrowLeft",
+                            "ArrowRight",
+                            "Home",
+                            "End",
+                        ];
                         if let Some((name, fields)) = event.control_message(&keys) {
                             client.event(id, name, fields);
                             if matches!(event, Event::Click | Event::Key(_)) {

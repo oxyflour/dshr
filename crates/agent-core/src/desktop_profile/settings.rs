@@ -14,23 +14,6 @@ mod models;
 pub use models::ModelSettings;
 
 const INVENTORY: &str = "@deepseek-ai/dsh-host-plugin-inventory";
-const BASELINE_CONTRIBUTIONS: &[(&str, &str)] = &[
-    ("plugin-inventory", INVENTORY),
-    ("ui-settings-models", models::CLIENT),
-    ("ui-settings-account", account::CLIENT),
-    (
-        "ui-settings-plugins",
-        "@deepseek-ai/dsh-client-ui-settings-plugins",
-    ),
-    (
-        "ui-settings-plugin-inventory",
-        "@deepseek-ai/dsh-client-ui-settings-plugin-inventory",
-    ),
-    (
-        "ui-settings-session-log",
-        "@deepseek-ai/dsh-client-ui-settings-session-log",
-    ),
-];
 
 const SCHEMAS: &[(&str, &str)] = &[
     (
@@ -82,19 +65,6 @@ const SCHEMAS: &[(&str, &str)] = &[
 
 // Each built-in configuration card can reach only its own selected namespaces.
 type Grant = (&'static str, &'static str);
-const BASELINE_CARDS: &[(Grant, &[Grant])] = &[
-    (
-        ("ui-settings-agent-loop", "@deepseek-ai/dsh-client-ui-settings-agent-loop"),
-        &[("agent-loop", "@deepseek-ai/dsh-agent-loop")],
-    ),
-    (
-        ("ui-settings-shell", "@deepseek-ai/dsh-client-ui-settings-shell"),
-        &[
-            ("bash-sandbox", "@deepseek-ai/dsh-bash-sandbox"),
-            ("pwsh-sandbox", "@deepseek-ai/dsh-pwsh-sandbox"),
-        ],
-    ),
-];
 
 #[derive(serde::Deserialize)]
 struct Client<'a> {
@@ -108,44 +78,47 @@ struct Client<'a> {
 
 // Only release-generated identities may request a form. A profile can disable
 // them, but cannot supply a module name, a namespace or an RPC capability.
-async fn selection(registrations: &DesktopRegistrations, cards: bool)
-    -> io::Result<(Vec<&'static str>, Vec<Grant>)>
-{
+async fn selection(
+    registrations: &DesktopRegistrations,
+    cards: bool,
+) -> io::Result<(Vec<&'static str>, Vec<Grant>)> {
     let mut candidates = Vec::new();
     let mut forms = Vec::new();
-    if registrations.registry_release() {
-        static DIRECTORY: std::sync::OnceLock<Vec<Client<'static>>> = std::sync::OnceLock::new();
-        let directory = DIRECTORY.get_or_init(|| serde_json::from_str(include_str!(
+    static DIRECTORY: std::sync::OnceLock<Vec<Client<'static>>> = std::sync::OnceLock::new();
+    let directory = DIRECTORY.get_or_init(|| {
+        serde_json::from_str(include_str!(
             "../../../desktop/compat/client-registry-0.3.json"
-        )).expect("locked client directory"));
-        for row in directory {
-            let contributes = row.slots.iter().any(|slot| if cards {
+        ))
+        .expect("locked client directory")
+    });
+    for row in directory {
+        let contributes = row.slots.iter().any(|slot| {
+            if cards {
                 *slot == "plugins.item"
             } else {
                 slot.starts_with("settings.") && !row.slots.contains(&"sidebar.settings")
-            });
-            if contributes {
-                candidates.push((row.id, row.name));
-                forms.push((row.name, row.grants.as_slice()));
             }
+        });
+        if contributes {
+            candidates.push((row.id, row.name));
+            forms.push((row.name, row.grants.as_slice()));
         }
-        if !cards { candidates.push(("plugin-inventory", INVENTORY)); }
-    } else if cards {
-        for &(client, rows) in BASELINE_CARDS {
-            candidates.push(client);
-            forms.push((client.1, rows));
-        }
-    } else {
-        candidates.extend_from_slice(BASELINE_CONTRIBUTIONS);
+    }
+    if !cards {
+        candidates.push(("plugin-inventory", INVENTORY));
     }
     let enabled = registrations.enabled(&candidates).await?;
     // Core's independent account, model and settings contracts still need
     // their own validated schemas even if a visual contribution is absent.
     let mut grants = if cards { Vec::new() } else { SCHEMAS.to_vec() };
     for (owner, rows) in forms {
-        if !enabled.contains(&owner) { continue; }
+        if !enabled.contains(&owner) {
+            continue;
+        }
         for &grant in rows {
-            if !grants.contains(&grant) { grants.push(grant); }
+            if !grants.contains(&grant) {
+                grants.push(grant);
+            }
         }
     }
     Ok((enabled, grants))
@@ -155,7 +128,8 @@ impl super::DesktopProfileSnapshot {
     pub async fn cards(&self) -> io::Result<DesktopSettings> {
         self.inputs.check()?;
         let (enabled, grants) = selection(&self.registrations, true).await?;
-        let namespaces = DesktopSettings::describe(&self.inputs, &self.registrations, &grants).await?;
+        let namespaces =
+            DesktopSettings::describe(&self.inputs, &self.registrations, &grants).await?;
         Ok(DesktopSettings {
             card_scope: true,
             inputs: self.inputs.clone(),
@@ -174,8 +148,10 @@ impl super::DesktopProfileSnapshot {
         revision: u64,
         ops: Vec<SettingsEdit>,
     ) -> io::Result<Value> {
-        if cards.inputs != self.inputs || !cards.card_scope
-            || !cards.grants.iter().any(|(id, _)| *id == ns) {
+        if cards.inputs != self.inputs
+            || !cards.card_scope
+            || !cards.grants.iter().any(|(id, _)| *id == ns)
+        {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
         let result = cards.mutate(ns, revision, ops).await?;
@@ -293,7 +269,8 @@ impl DesktopSettings {
         let mut previous = std::mem::take(&mut self.namespaces);
         // The patch verifier admits exactly one namespace. Rebuilding every
         // form would also allocate fresh schema ids for untouched sections.
-        let grant = self.grants
+        let grant = self
+            .grants
             .iter()
             .find(|(id, _)| *id == ns)
             .ok_or(io::ErrorKind::PermissionDenied)?;
@@ -334,7 +311,8 @@ impl DesktopSettings {
         if section["revision"].as_u64() != Some(revision) {
             return Err(io::ErrorKind::WouldBlock.into());
         }
-        let (_, name) = self.grants
+        let (_, name) = self
+            .grants
             .iter()
             .find(|(id, _)| *id == ns)
             .ok_or(io::ErrorKind::PermissionDenied)?;

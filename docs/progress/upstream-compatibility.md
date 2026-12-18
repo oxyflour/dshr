@@ -131,3 +131,23 @@
 |---|---|
 |预设装配|前次目录识别 ui-agent-preset 后缺少 sessions 和 remote.agentPresets，未实际挂载。现使用原包 settings.section，按输入栏同一份 Profile 生成目录。内置项保留原版名称、说明和配置查看，自定义项只返回公开元数据。默认值写入仅允许有效模式，沿用修订校验，禁用后拒绝请求。|
 |交互与保存|嵌入交互 80/80，增加配置预览关闭后再选择 PTC 的定向验证。真实 GPUI 测试发现切换预设时重置设置页，修正为只刷新预设菜单和输入栏。7 项定向回归通过，另复跑窗口测试通过。验证五种内置模式、保存后停留在预设页、重开读回、关闭代码工作视图后隐藏 PTC。未修改用户的默认预设。|
+
+
+## 2026-12-17 · 0.2.2-rc.5 退役与 Rust 质量门禁收严 · done
+
+对应 [S-0003 v1.3](../spec/0003-upstream-compatibility.md)、[UC 锁定清单](../../tools/uc/registry.json) 与 [质量门禁](../../tools/quality-gate.ps1)。排查“更多 -> 模型 -> 添加自定义模型”崩溃并收严工作区 Rust 代码质量门禁，随后完成 `0.2.2-rc.5` 兼容基线退役。上游基线升级为 `dsh-v0.3.0-rc.1`（提交 `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`，Windows 构建 `644b8bfaad077cfdef8e12e9a99185faddc444bc`，Cordis `4.2.0`，Host 协议 `5`），`dsh-v0.2.2-rc.5` 移入 `previous`。
+
+- **Rust 质量门禁与清理**：工作区 [Cargo.toml](../../Cargo.toml) 启用 `[workspace.lints]`（`unsafe_op_in_unsafe_fn = "deny"`、`clippy::correctness = "deny"`、`clippy::suspicious = "deny"`）并在四个 crate 继承；消除全量 `clippy` 与 `rustc` 告警；将 [tools/quality-gate.ps1](../../tools/quality-gate.ps1) 收严为无条件执行 `cargo fmt --check`、`cargo clippy --offline --locked --workspace --all-targets -- -D warnings`、`cargo test --offline --locked --workspace --lib` 及 Node 边界/目录门禁。
+- **0.2.2-rc.5 退役与自定义模型修复**：
+  - 修复自定义模型面板在表单弹窗切换及模型能力复选框渲染中的崩溃，并补齐折叠侧边栏“新建会话”标题按钮的纯图标透明样式（清除折叠态下卡片类名）。
+  - 统一桌面嵌入资源索引为 [desktop-index-0.3.json](../../crates/desktop/compat/desktop-index-0.3.json)（删除 `react-embedded-index.json`、`globalThis.dshrClients03` 与旧 `0.2.2` 模块分发分支），移除产品路径 `stock_turn` 静态回退与 `plugin-host`/`agent-core`/`desktop` 中的 `0.2.2-rc.5` / `4.1.0` 双版本分支。
+  - 未新增用户可配置入口，继续满足 [S-0001 D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) 单一 `dshr.exe` 运行时边界。
+
+|验证命令|结果|
+|---|---|
+|`powershell -NoProfile -ExecutionPolicy Bypass -File tools/quality-gate.ps1`|通过（`fmt --check`、`clippy --all-targets -- -D warnings`；`--lib`: `agent-core` 32/32+1 忽略、`plugin-host` 11/11+12 忽略、`session-log` 5/5+1 忽略；`node --test` 36/36）|
+|`cargo test --offline --locked -p dshr-desktop --bin dshr`|通过（93 passed，0 failed，181 ignored）|
+|`node tools/uc/builtin-schemas.mjs`|通过（todo/skill/filesystem/document 与 PTC 调度校验）|
+|`DSHR_DESKTOP_DSH=target\debug\dsh-0.3.0-rc.1\DeepSeek Harness.exe` 下运行 3 项 `--ignored` 桌面集成测试|通过（`installed_settings_window_without_host`、`installed_preset_declarations_ignore_legacy_grants`、`installed_renderer_verifies_every_entry_from_one_archive`，3/3）|
+|`DSHR_DESKTOP_DSH=target\debug\dsh-0.3.0-rc.1\DeepSeek Harness.exe` + `node --test crates/desktop/compat/react-workspace.test.mjs`|通过（33/33）|
+|`cargo build --offline --locked -p dshr-desktop --bin dshr`|已重新生成 `target/debug/dshr.exe` 并保留同目录 CEF 运行文件及 `dsh-0.3.0-rc.1`|

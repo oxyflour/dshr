@@ -1310,8 +1310,11 @@ fn run_interactive(
             RunTarget::Child(&mut child, cancellation, None)
         } else if let Some(resolve) = preset {
             cancellation.check()?;
-            let mut session =
-                Session::open_desktop(options.location(store)?, !origin.queued(), Some(cancellation))?;
+            let mut session = Session::open_desktop(
+                options.location(store)?,
+                !origin.queued(),
+                Some(cancellation),
+            )?;
             let pending = match subject {
                 InteractiveSubject::JobWake(id) => session.inbox.has_job_wake(Some(id)),
                 InteractiveSubject::ScheduleWake(id) => {
@@ -1545,7 +1548,9 @@ fn run_for_client(
         .as_ref()
         .and_then(|client| client.submitted_prompt.as_ref())
         .is_some_and(|prompt| prompt.content.is_empty() || prompt.has_attachments());
-    let goal_only = client.as_ref().is_some_and(|client| client.origin == TurnOrigin::ArmedGoal);
+    let goal_only = client
+        .as_ref()
+        .is_some_and(|client| client.origin == TurnOrigin::ArmedGoal);
     let queued_wake = client.as_ref().is_some_and(|client| client.origin.queued());
     if prompt.trim().is_empty() && !queued_child && !structured_prompt && !goal_only && !queued_wake
     {
@@ -1891,7 +1896,13 @@ fn run_for_client(
         .desktop_skills
         .as_ref()
         .map(|desktop| {
-            ToolWorker::for_desktop_scope(crate::plugin_runtime(), &desktop.executable, &desktop.home, Duration::from_secs(8)).map(Arc::new)
+            ToolWorker::for_desktop_scope(
+                crate::plugin_runtime(),
+                &desktop.executable,
+                &desktop.home,
+                Duration::from_secs(8),
+            )
+            .map(Arc::new)
         })
         .transpose()?;
     let skills = skills
@@ -1965,7 +1976,9 @@ fn run_for_client(
             if let Some(shell) = &options.interactive_shell {
                 let worker = Arc::new(ToolWorker::for_desktop_scope(
                     crate::plugin_runtime(),
-                    &shell.executable, &shell.home, Duration::from_secs(8),
+                    &shell.executable,
+                    &shell.home,
+                    Duration::from_secs(8),
                 )?);
                 return ShellBridge::open(
                     runtime(),
@@ -2095,7 +2108,13 @@ fn run_for_client(
             shell: shell.as_ref(),
             mcp: mcp.as_ref(),
             web: web.as_ref(),
-            team: team_settings.map(|settings| (runtime(), team_worker.as_deref().or(worker.as_deref()), settings)),
+            team: team_settings.map(|settings| {
+                (
+                    runtime(),
+                    team_worker.as_deref().or(worker.as_deref()),
+                    settings,
+                )
+            }),
             spill_store: spill.as_ref(),
             spill: spill.as_ref().zip(spill_budget),
             writable_roots: &writable_roots,
@@ -2513,7 +2532,10 @@ fn open_model(
                 ch == '\u{feff}' || (ch.is_whitespace() && ch != '\u{85}')
             });
             if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
-                return Err(input_error(format!("{} is empty or invalid", selection.api_key_env)));
+                return Err(input_error(format!(
+                    "{} is empty or invalid",
+                    selection.api_key_env
+                )));
             }
             Credential::Available(key.to_owned())
         }
@@ -3242,7 +3264,9 @@ fn run_with_tools(
     let plan = (plan_active || review)
         .then(|| crate::plan_cli::PlanSettings::from_profile(options.dsh_plan.as_ref()))
         .transpose()?;
-    let origin = client.as_ref().map_or(TurnOrigin::Cli, |client| client.origin);
+    let origin = client
+        .as_ref()
+        .map_or(TurnOrigin::Cli, |client| client.origin);
     let mut model = open_model(options, session, origin)?;
     let desktop_plan = options
         .interactive_plan_section
@@ -3987,7 +4011,8 @@ fn run_with_tools(
                 }),
         );
     }
-    let mut manage_profile = |grant: crate::ApprovedProfileCall<'_>, cancellation: &Cancellation| {
+    let mut manage_profile = |grant: crate::ApprovedProfileCall<'_>,
+                              cancellation: &Cancellation| {
         profile_management
             .as_ref()
             .expect("registered profile tool")
@@ -4567,11 +4592,7 @@ fn session_list(_: Options, store: PersistenceBackend) -> io::Result<ExitCode> {
 fn session_query(mut options: Options) -> io::Result<ExitCode> {
     let persistence = options.persistence_config()?;
     let config = if let Some(plan) = options.dsh_plan.as_ref() {
-        let store = if plan.upstream_version == "0.3.0-rc.1" {
-            "@deepseek-ai/dsh-session-store"
-        } else {
-            "@deepseek-ai/dsh-session"
-        };
+        let store = "@deepseek-ai/dsh-session-store";
         plan.enabled_config("session", store)?;
         let config = plan.enabled_config(
             "session-query-sqlite",

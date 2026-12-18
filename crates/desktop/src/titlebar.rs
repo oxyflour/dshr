@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, Context, Div, KeyDownEvent, PathBuilder, Stateful, Window,
-    WindowControlArea, bounds, canvas, div, fill, point, prelude::*, px, rgb, size,
+    AnyElement, Context, Div, KeyDownEvent, PathBuilder, Stateful, Window, WindowControlArea,
+    bounds, canvas, div, fill, point, prelude::*, px, rgb, size,
 };
 use rok_ui::prelude::{ActiveTheme, Button, Dialog, IconName, input as input_actions};
 
@@ -76,7 +76,10 @@ fn caption_icon(kind: CaptionIcon) -> Div {
                         paint_rect(point(left + px(2.), top), size(front, stroke));
                         paint_rect(point(left + px(2.), top), size(stroke, px(2.)));
                         paint_rect(point(right - stroke, top), size(stroke, front));
-                        paint_rect(point(left + front, top + front - stroke), size(px(2.), stroke));
+                        paint_rect(
+                            point(left + front, top + front - stroke),
+                            size(px(2.), stroke),
+                        );
                     }
                     CaptionIcon::Close => {
                         let mut a = PathBuilder::stroke(px(1.1));
@@ -116,7 +119,11 @@ fn bar_menu_button(
         .items_center()
         .justify_center()
         .text_size(px(14.))
-        .text_color(if open { colors.foreground } else { colors.secondary_foreground })
+        .text_color(if open {
+            colors.foreground
+        } else {
+            colors.secondary_foreground
+        })
         .cursor_pointer()
         .when(open, |button| button.bg(colors.accent))
         .hover(|style| style.bg(colors.accent).text_color(colors.foreground))
@@ -141,12 +148,23 @@ fn menu_item_row(
         .justify_between()
         .gap_6()
         .text_size(px(13.))
-        .text_color(if disabled { colors.muted_foreground } else { colors.popover_foreground })
+        .text_color(if disabled {
+            colors.muted_foreground
+        } else {
+            colors.popover_foreground
+        })
         .when(disabled, |row| row.opacity(0.5))
-        .when(!disabled, |row| row.cursor_pointer().hover(|style| style.bg(colors.accent)))
+        .when(!disabled, |row| {
+            row.cursor_pointer().hover(|style| style.bg(colors.accent))
+        })
         .child(label)
         .when_some(shortcut, |row, keys| {
-            row.child(div().text_size(px(12.)).text_color(colors.muted_foreground).child(keys))
+            row.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(colors.muted_foreground)
+                    .child(keys),
+            )
         })
 }
 
@@ -316,12 +334,18 @@ impl Conversation {
                     .flex()
                     .flex_col()
                     .child(
-                        menu_item_row("titlebar-app-about", "关于 DeepSeek Harness", None, false, colors)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.titlebar.open_menu = None;
-                                this.titlebar.about_open = true;
-                                cx.notify();
-                            })),
+                        menu_item_row(
+                            "titlebar-app-about",
+                            "关于 DeepSeek Harness",
+                            None,
+                            false,
+                            colors,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.titlebar.open_menu = None;
+                            this.titlebar.about_open = true;
+                            cx.notify();
+                        })),
                     )
                     .child(menu_separator(colors))
                     .child(
@@ -361,8 +385,20 @@ impl Conversation {
                     .shadow_md()
                     .flex()
                     .flex_col()
-                    .child(menu_item_row("titlebar-edit-undo", "撤销", Some("Ctrl+Z"), true, colors))
-                    .child(menu_item_row("titlebar-edit-redo", "重做", Some("Ctrl+Y"), true, colors))
+                    .child(menu_item_row(
+                        "titlebar-edit-undo",
+                        "撤销",
+                        Some("Ctrl+Z"),
+                        true,
+                        colors,
+                    ))
+                    .child(menu_item_row(
+                        "titlebar-edit-redo",
+                        "重做",
+                        Some("Ctrl+Y"),
+                        true,
+                        colors,
+                    ))
                     .child(menu_separator(colors))
                     .child(
                         menu_item_row("titlebar-edit-cut", "剪切", Some("Ctrl+X"), false, colors)
@@ -402,19 +438,31 @@ impl Conversation {
                     )
                     .child(menu_separator(colors))
                     .child(
-                        menu_item_row("titlebar-edit-select-all", "全选", Some("Ctrl+A"), false, colors)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.titlebar.open_menu = None;
-                                window.dispatch_action(Box::new(input_actions::SelectAll), cx);
-                                cx.notify();
-                            })),
+                        menu_item_row(
+                            "titlebar-edit-select-all",
+                            "全选",
+                            Some("Ctrl+A"),
+                            false,
+                            colors,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.titlebar.open_menu = None;
+                            window.dispatch_action(Box::new(input_actions::SelectAll), cx);
+                            cx.notify();
+                        })),
                     )
                     .into_any_element(),
             ),
         };
-        anchored_portal_at(&cx.entity(), anchor, content, PortalPlacement::Below, |this| {
-            this.titlebar.open_menu = None;
-        })
+        anchored_portal_at(
+            &cx.entity(),
+            anchor,
+            content,
+            PortalPlacement::Below,
+            |this| {
+                this.titlebar.open_menu = None;
+            },
+        )
     }
 
     pub(super) fn titlebar_key_down(
@@ -488,8 +536,8 @@ mod tests {
             Graphics::Gdi::ClientToScreen,
             UI::WindowsAndMessaging::{
                 HTCAPTION, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, PostMessageW, SendMessageW,
-                WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCLBUTTONDOWN, WM_NCLBUTTONUP,
-                WM_NCHITTEST,
+                WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_NCHITTEST, WM_NCLBUTTONDOWN,
+                WM_NCLBUTTONUP,
             },
         };
 
@@ -714,6 +762,8 @@ mod tests {
                 })
                 .detach();
             });
-        outcome.recv().unwrap_or_else(|err| Err(std::io::Error::other(err)))
+        outcome
+            .recv()
+            .unwrap_or_else(|err| Err(std::io::Error::other(err)))
     }
 }

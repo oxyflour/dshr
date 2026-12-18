@@ -18,6 +18,8 @@ pub(super) struct WorkspaceFolders {
     pub(super) selected: Option<PathBuf>,
     pub(super) paths: Vec<PathBuf>,
     expansion: Vec<(PathBuf, bool)>,
+    titles: Vec<(PathBuf, String)>,
+    removed: Vec<PathBuf>,
     manual_order: bool,
 }
 
@@ -30,10 +32,67 @@ impl WorkspaceFolders {
         }
     }
 
+    pub(super) fn title(&self, path: &Path) -> Option<&str> {
+        self.titles
+            .iter()
+            .find_map(|(entry, title)| same_workspace(entry, path).then_some(title.as_str()))
+    }
+
+    pub(super) fn is_removed(&self, path: &Path) -> bool {
+        self.removed
+            .iter()
+            .any(|entry| same_workspace(entry, path))
+    }
+
     pub(super) fn remember(&mut self, path: &Path) {
-        if !self.paths.iter().any(|entry| same_workspace(entry, path)) {
+        if !self.is_removed(path) && !self.paths.iter().any(|entry| same_workspace(entry, path)) {
             self.paths.push(path.to_owned());
         }
+    }
+
+    pub(super) fn restore_workspace(home: &Path, path: &Path) -> io::Result<Self> {
+        Self::update(home, |folders| {
+            folders.removed.retain(|entry| !same_workspace(entry, path));
+            folders.remember(path);
+            folders.selected = Some(path.to_owned());
+        })
+    }
+
+    pub(super) fn rename(home: &Path, path: &Path, title: String) -> io::Result<Self> {
+        let trimmed = title.trim();
+        if trimmed.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "工作区名称不能为空。",
+            ));
+        }
+        let next = trimmed.to_owned();
+        Self::update(home, |folders| {
+            folders.removed.retain(|entry| !same_workspace(entry, path));
+            folders.remember(path);
+            folders.titles.retain(|(entry, _)| !same_workspace(entry, path));
+            folders.titles.push((path.to_owned(), next));
+        })
+    }
+
+    pub(super) fn remove(home: &Path, path: &Path) -> io::Result<Self> {
+        Self::update(home, |folders| {
+            folders.paths.retain(|entry| !same_workspace(entry, path));
+            folders.titles.retain(|(entry, _)| !same_workspace(entry, path));
+            folders
+                .expansion
+                .retain(|(entry, _)| !same_workspace(entry, path));
+            if folders
+                .selected
+                .as_ref()
+                .is_some_and(|selected| same_workspace(selected, path))
+            {
+                folders.selected = None;
+            }
+            if !folders.is_removed(path) {
+                folders.removed.push(path.to_owned());
+            }
+        })
     }
 
     pub(super) fn save_selection(
@@ -76,15 +135,36 @@ impl WorkspaceFolders {
     }
 
     pub(super) fn insert_before(
-        home: &Path, visible: &[PathBuf], source: &Path, before: Option<&Path>,
+        home: &Path,
+        visible: &[PathBuf],
+        source: &Path,
+        before: Option<&Path>,
     ) -> io::Result<Self> {
         Self::update(home, |folders| {
-            for path in visible { folders.remember(path); }
-            if !folders.manual_order { folders.paths.sort_by(alphabetical_paths); }
-            let Some(from) = folders.paths.iter().position(|path| same_workspace(path, source)) else { return; };
-            if before.is_some_and(|path| same_workspace(path, source)) { return; }
+            for path in visible {
+                folders.remember(path);
+            }
+            if !folders.manual_order {
+                folders.paths.sort_by(alphabetical_paths);
+            }
+            let Some(from) = folders
+                .paths
+                .iter()
+                .position(|path| same_workspace(path, source))
+            else {
+                return;
+            };
+            if before.is_some_and(|path| same_workspace(path, source)) {
+                return;
+            }
             let source = folders.paths.remove(from);
-            let to = before.and_then(|anchor| folders.paths.iter().position(|path| same_workspace(path, anchor)))
+            let to = before
+                .and_then(|anchor| {
+                    folders
+                        .paths
+                        .iter()
+                        .position(|path| same_workspace(path, anchor))
+                })
                 .unwrap_or(folders.paths.len());
             folders.paths.insert(to, source);
             folders.manual_order = true;
@@ -119,7 +199,9 @@ impl WorkspaceFolders {
 }
 
 fn alphabetical_paths(left: &PathBuf, right: &PathBuf) -> std::cmp::Ordering {
-    left.file_name().cmp(&right.file_name()).then_with(|| left.cmp(right))
+    left.file_name()
+        .cmp(&right.file_name())
+        .then_with(|| left.cmp(right))
 }
 
 pub(super) fn same_workspace(left: &Path, right: &Path) -> bool {
@@ -213,10 +295,16 @@ impl SidebarPreferences {
 
     fn update(home: &Path, change: impl FnOnce(&mut Self)) -> io::Result<()> {
         fs::create_dir_all(home)?;
-        let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false)
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
             .open(home.join("sidebar-preferences.lock"))?;
         lock.try_lock().map_err(|error| match error {
-            TryLockError::WouldBlock => io::Error::new(io::ErrorKind::WouldBlock, "侧栏视图正在更新。"),
+            TryLockError::WouldBlock => {
+                io::Error::new(io::ErrorKind::WouldBlock, "侧栏视图正在更新。")
+            }
             TryLockError::Error(error) => error,
         })?;
         let mut prefs = Self::load(home)?;
@@ -337,6 +425,46 @@ impl WorkspaceState {
             .map_err(|error| error.error)?;
         Ok(state)
     }
+
+    pub(super) fn archive_many(home: &Path, ids: &[String]) -> io::Result<(Self, Vec<String>)> {
+        fs::create_dir_all(home)?;
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(home.join("workspace-session-state.lock"))?;
+        lock.try_lock().map_err(|error| match error {
+            TryLockError::WouldBlock => {
+                io::Error::new(io::ErrorKind::WouldBlock, "会话列表正在更新。")
+            }
+            TryLockError::Error(error) => error,
+        })?;
+        let mut state = Self::load(home)?;
+        let mut archived = Vec::new();
+        for id in ids {
+            if !state.flags(id).archived {
+                state.archived_session_ids.push(id.clone());
+                state.pinned_session_ids.retain(|entry| entry != id);
+                archived.push(id.clone());
+            }
+        }
+        if archived.is_empty() {
+            return Ok((state, archived));
+        }
+        state.revision = state
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("会话列表版本超出限制。"))?;
+        let mut staged = NamedTempFile::new_in(home)?;
+        serde_json::to_writer(&mut staged, &state)?;
+        writeln!(staged)?;
+        staged.as_file().sync_all()?;
+        staged
+            .persist(home.join(STATE_FILE))
+            .map_err(|error| error.error)?;
+        Ok((state, archived))
+    }
 }
 
 #[cfg(test)]
@@ -364,10 +492,22 @@ mod tests {
     #[test]
     fn sidebar_filter_and_manual_view_preserve_each_others_preferences() -> io::Result<()> {
         let home = tempfile::tempdir()?;
-        fs::write(home.path().join(SIDEBAR_FILE), br#"{"archiveFilter":"only"}"#)?;
-        assert_eq!(SidebarPreferences::load(home.path())?.view, WorkspaceView::default());
-        let view = WorkspaceView { group_by: WorkspaceGrouping::WorkspaceTree, order_by: WorkspaceOrder::Manual,
-            session_order_by_account: BTreeMap::from([("C:/work".into(), vec!["second".into(), "first".into()])]) };
+        fs::write(
+            home.path().join(SIDEBAR_FILE),
+            br#"{"archiveFilter":"only"}"#,
+        )?;
+        assert_eq!(
+            SidebarPreferences::load(home.path())?.view,
+            WorkspaceView::default()
+        );
+        let view = WorkspaceView {
+            group_by: WorkspaceGrouping::WorkspaceTree,
+            order_by: WorkspaceOrder::Manual,
+            session_order_by_account: BTreeMap::from([(
+                "C:/work".into(),
+                vec!["second".into(), "first".into()],
+            )]),
+        };
         SidebarPreferences::save_view(home.path(), view.clone())?;
         assert_eq!(ArchiveFilter::load(home.path())?, ArchiveFilter::Only);
         ArchiveFilter::Include.save(home.path())?;
@@ -454,6 +594,46 @@ mod tests {
         assert!(!reopened.flags("second").archived);
         assert!(!reopened.flags("second").pinned);
         assert!(reopened.flags("first").pinned);
+        Ok(())
+    }
+
+    #[test]
+    fn workspace_rename_remove_restore_and_archive_many() -> io::Result<()> {
+        let home = tempfile::tempdir()?;
+        let path = home.path();
+        let alpha = path.join("Alpha");
+        let beta = path.join("Beta");
+
+        WorkspaceFolders::save_selection(path, None, &alpha)?;
+        let renamed = WorkspaceFolders::rename(path, &alpha, "  Custom Alpha  ".into())?;
+        assert_eq!(renamed.title(&alpha), Some("Custom Alpha"));
+        assert!(WorkspaceFolders::rename(path, &alpha, "   ".into()).is_err());
+
+        let removed = WorkspaceFolders::remove(path, &alpha)?;
+        assert!(removed.is_removed(&alpha));
+        assert_eq!(removed.title(&alpha), None);
+        assert_eq!(removed.selected, None);
+
+        let mut loaded = WorkspaceFolders::load(path)?;
+        loaded.remember(&alpha);
+        loaded.remember(&beta);
+        assert!(!loaded.paths.iter().any(|entry| same_workspace(entry, &alpha)));
+        assert!(loaded.paths.iter().any(|entry| same_workspace(entry, &beta)));
+
+        let restored = WorkspaceFolders::restore_workspace(path, &alpha)?;
+        assert!(!restored.is_removed(&alpha));
+        assert!(restored.paths.iter().any(|entry| same_workspace(entry, &alpha)));
+        assert_eq!(restored.selected.as_deref(), Some(alpha.as_path()));
+
+        WorkspaceState::change(path, "s1", WorkspaceAction::Pin)?;
+        let (state, archived) =
+            WorkspaceState::archive_many(path, &["s1".into(), "s2".into(), "s1".into()])?;
+        assert_eq!(archived, vec!["s1", "s2"]);
+        assert!(state.flags("s1").archived);
+        assert!(!state.flags("s1").pinned);
+        assert!(state.flags("s2").archived);
+        let (_, empty) = WorkspaceState::archive_many(path, &["s1".into(), "s2".into()])?;
+        assert!(empty.is_empty());
         Ok(())
     }
 }

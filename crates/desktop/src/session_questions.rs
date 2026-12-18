@@ -330,18 +330,17 @@ impl Conversation {
             let result = task.await;
             let _ = view.update(cx, |this, cx| {
                 this.loading = false;
-                if matches!(result, Ok(true)) {
-                    if !this.closing
-                        && let Err(error) = this.start_session_work(
-                            String::new(),
-                            None,
-                            None,
-                            Some(InteractiveInput::default()),
-                            cx,
-                        )
-                    {
-                        this.status = Some(error.to_string());
-                    }
+                if matches!(result, Ok(true))
+                    && !this.closing
+                    && let Err(error) = this.start_session_work(
+                        String::new(),
+                        None,
+                        None,
+                        Some(InteractiveInput::default()),
+                        cx,
+                    )
+                {
+                    this.status = Some(error.to_string());
                 }
                 finish(this, result, cx);
             });

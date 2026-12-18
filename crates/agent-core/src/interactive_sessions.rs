@@ -149,11 +149,14 @@ fn skill_names_follow_only_human_inputs_in_their_batch() {
         json!({"seq":11, "type":"turn/end"}),
         skill(12, "next-turn"),
     ];
-    assert_eq!(skill_names_by_message(&events), HashMap::from([
-        (1, vec!["guide".to_owned()]),
-        (2, vec!["guide".to_owned()]),
-        (9, vec!["other".to_owned()]),
-    ]));
+    assert_eq!(
+        skill_names_by_message(&events),
+        HashMap::from([
+            (1, vec!["guide".to_owned()]),
+            (2, vec!["guide".to_owned()]),
+            (9, vec!["other".to_owned()]),
+        ])
+    );
 }
 
 pub struct SessionToolSubcall {
@@ -416,12 +419,20 @@ impl InteractiveSessions {
         parent: &str,
         child: &str,
     ) -> io::Result<(SessionHistory, Value)> {
-        let denied = || io::Error::new(io::ErrorKind::PermissionDenied, "not a child of the selected session");
-        let entry = self.compatibility_children(workspace, root)?
+        let denied = || {
+            io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "not a child of the selected session",
+            )
+        };
+        let entry = self
+            .compatibility_children(workspace, root)?
             .into_iter()
             .find(|entry| entry.header["id"] == child && entry.header["parentSession"] == parent)
             .ok_or_else(denied)?;
-        let log = self.compatibility_child_log(workspace, &entry.header)?.ok_or_else(denied)?;
+        let log = self
+            .compatibility_child_log(workspace, &entry.header)?
+            .ok_or_else(denied)?;
         let hint = child_catalog_hint(&log)?;
         Ok((Self::project_history(child, &log)?, hint))
     }
@@ -477,9 +488,15 @@ impl InteractiveSessions {
             goal_command_runs,
             command_results,
             model_activity: model_activity(events, id),
-            workflow_events: events.iter().filter(|event| {
-                event["type"].as_str().is_some_and(|kind| kind.starts_with("tool-workflow/"))
-            }).cloned().collect(),
+            workflow_events: events
+                .iter()
+                .filter(|event| {
+                    event["type"]
+                        .as_str()
+                        .is_some_and(|kind| kind.starts_with("tool-workflow/"))
+                })
+                .cloned()
+                .collect(),
             permission: permission_value(&permission, &config),
             inherits_default_permission: inherits_default_permission(
                 log.header(),
@@ -856,17 +873,25 @@ impl InteractiveSessions {
     ) -> io::Result<Value> {
         let log = self.committed_log(workspace, id)?;
         let events = log.events();
-        let seq = events.last().and_then(|event| event["seq"].as_i64()).unwrap_or(-1);
+        let seq = events
+            .last()
+            .and_then(|event| event["seq"].as_i64())
+            .unwrap_or(-1);
         if after == Some(seq) {
             return Ok(Value::Null);
         }
         let projections = SessionProjections::restore(events);
         let mut snapshot = projections.snapshot(log.header(), events)?;
-        let values = snapshot["values"].as_object_mut().expect("projection values");
+        let values = snapshot["values"]
+            .as_object_mut()
+            .expect("projection values");
         values.retain(|key, _| keys.contains(key));
         if keys.iter().any(|key| key == "plan") {
             let (active, entered) = projections.plan_mode_status();
-            values.insert("plan".into(), json!({ "active": active, "entered": entered }));
+            values.insert(
+                "plan".into(),
+                json!({ "active": active, "entered": entered }),
+            );
         }
         if keys.iter().any(|key| key == "goal") {
             let goal = crate::goals::interactive::view(events, activation)?;
@@ -1347,8 +1372,9 @@ fn command_history(events: &[Value]) -> (Vec<Value>, Vec<Value>) {
         };
         match event["type"].as_str() {
             Some("command/run")
-                if let Some(name @ ("goal" | "compact" | "plan" | "feedback" | "export" | "team")) =
-                    data["name"].as_str() =>
+                if let Some(
+                    name @ ("goal" | "compact" | "plan" | "feedback" | "export" | "team"),
+                ) = data["name"].as_str() =>
             {
                 running.insert(id, name);
                 if name == "goal" {
@@ -1373,7 +1399,9 @@ fn command_history(events: &[Value]) -> (Vec<Value>, Vec<Value>) {
 }
 
 fn compaction_command_events(events: &[Value], result: &Value) -> Vec<Value> {
-    let Some(command_id) = result["commandId"].as_str() else { return Vec::new(); };
+    let Some(command_id) = result["commandId"].as_str() else {
+        return Vec::new();
+    };
     let Some(checkpoint) = events.iter().rev().find(|event| {
         let source = &event["data"]["source"];
         event["type"] == "user/message"
@@ -1381,7 +1409,9 @@ fn compaction_command_events(events: &[Value], result: &Value) -> Vec<Value> {
             && source["kind"] == "compact-checkpoint"
             && source["sourceCommandId"] == command_id
             && source["compactionId"].is_string()
-    }) else { return Vec::new(); };
+    }) else {
+        return Vec::new();
+    };
     let compaction = &checkpoint["data"]["source"]["compactionId"];
     let checkpoint_seq = checkpoint["seq"].as_u64();
     let cited_seq = result["sourceEventSeq"].as_u64();
@@ -1394,38 +1424,6 @@ fn compaction_command_events(events: &[Value], result: &Value) -> Vec<Value> {
             && cited_seq.is_none_or(|cited| seq == Some(cited))
     });
     summary.into_iter().chain([checkpoint]).cloned().collect()
-}
-
-#[cfg(test)]
-mod command_rendering_tests {
-    use super::*;
-
-    #[test]
-    fn history_projects_own_compaction_and_team_results() {
-        let log = [
-            json!({"seq":0, "type":"command/run", "data":{"commandId":"compact-a", "name":"compact"}}),
-            json!({"seq":1, "type":"compaction/summary", "data":{"compactionId":"a", "sourceCommandId":"compact-other"}}),
-            json!({"seq":2, "type":"compaction/summary", "data":{"compactionId":"a", "sourceCommandId":"compact-a"}}),
-            json!({"seq":3, "type":"user/message", "surfaceOp":{"op":"replace"}, "data":{
-                "source":{"kind":"compact-checkpoint", "compactionId":"a", "sourceCommandId":"compact-a"}}}),
-            json!({"seq":4, "type":"command/done", "data":{
-                "commandId":"compact-a", "kind":"success", "sourceEventSeq":2}}),
-            json!({"seq":5, "type":"command/run", "data":{"commandId":"team-a", "name":"team"}}),
-            json!({"seq":6, "type":"command/done", "data":{"commandId":"team-a", "kind":"error", "text":"Team unavailable"}}),
-            json!({"seq":7, "time":123, "type":"command/run", "data":{"commandId":"goal-a", "name":"goal", "args":" first"}}),
-            json!({"seq":8, "time":124, "type":"command/run", "data":{"commandId":"goal-b", "name":"goal", "args":" second"}}),
-            json!({"seq":9, "time":125, "type":"command/done", "data":{"commandId":"goal-a", "kind":"success", "text":"Goal updated"}}),
-        ];
-        let (goal_runs, results) = command_history(&log);
-        assert_eq!(goal_runs, log[7..9]);
-        assert_eq!(results.len(), 3);
-        assert_eq!(results[0]["compactionEvents"], json!([log[2], log[3]]));
-        assert_eq!(results[1]["data"]["name"], "team");
-        assert_eq!(results[2]["data"]["commandId"], "goal-a");
-        assert_eq!(results[2]["data"]["name"], "goal");
-        let wrong_citation = json!({"commandId":"compact-a", "kind":"success", "sourceEventSeq":1});
-        assert_eq!(compaction_command_events(&log, &wrong_citation), vec![log[3].clone()]);
-    }
 }
 
 pub(crate) fn agent_preset_locked(header: &Value, events: &[Value]) -> bool {
@@ -1462,10 +1460,10 @@ pub fn child_catalog_hint(log: &SessionLog) -> io::Result<Value> {
         .rfind(|event| event["type"] == "subagent/descriptor")
         .map(|event| &event["data"]);
     let descriptor = descriptor.filter(|data| data["version"] == 3);
-    let mode = match descriptor.and_then(|data| data["mode"].as_str()) {
-        Some(mode @ ("one-shot" | "continuable")) => mode,
-        _ => "unknown",
-    };
+    let mode = descriptor
+        .and_then(|data| data["mode"].as_str())
+        .filter(|mode| matches!(*mode, "one-shot" | "continuable"))
+        .unwrap_or("unknown");
     let mut hint =
         json!({ "id": log.header()["id"], "createdAt": log.header()["createdAt"], "mode": mode });
     if let Some(label) = descriptor.and_then(|data| data["label"].as_str()) {
@@ -1503,5 +1501,40 @@ fn permission_value(state: &Permissions<'_>, config: &PermissionConfig) -> Sessi
             .to_owned(),
         sandbox: state.mode.unwrap_or(config.sandbox),
         approval: state.policy.unwrap_or(config.approval),
+    }
+}
+
+#[cfg(test)]
+mod command_rendering_tests {
+    use super::*;
+
+    #[test]
+    fn history_projects_own_compaction_and_team_results() {
+        let log = [
+            json!({"seq":0, "type":"command/run", "data":{"commandId":"compact-a", "name":"compact"}}),
+            json!({"seq":1, "type":"compaction/summary", "data":{"compactionId":"a", "sourceCommandId":"compact-other"}}),
+            json!({"seq":2, "type":"compaction/summary", "data":{"compactionId":"a", "sourceCommandId":"compact-a"}}),
+            json!({"seq":3, "type":"user/message", "surfaceOp":{"op":"replace"}, "data":{
+                "source":{"kind":"compact-checkpoint", "compactionId":"a", "sourceCommandId":"compact-a"}}}),
+            json!({"seq":4, "type":"command/done", "data":{
+                "commandId":"compact-a", "kind":"success", "sourceEventSeq":2}}),
+            json!({"seq":5, "type":"command/run", "data":{"commandId":"team-a", "name":"team"}}),
+            json!({"seq":6, "type":"command/done", "data":{"commandId":"team-a", "kind":"error", "text":"Team unavailable"}}),
+            json!({"seq":7, "time":123, "type":"command/run", "data":{"commandId":"goal-a", "name":"goal", "args":" first"}}),
+            json!({"seq":8, "time":124, "type":"command/run", "data":{"commandId":"goal-b", "name":"goal", "args":" second"}}),
+            json!({"seq":9, "time":125, "type":"command/done", "data":{"commandId":"goal-a", "kind":"success", "text":"Goal updated"}}),
+        ];
+        let (goal_runs, results) = command_history(&log);
+        assert_eq!(goal_runs, log[7..9]);
+        assert_eq!(results.len(), 3);
+        assert_eq!(results[0]["compactionEvents"], json!([log[2], log[3]]));
+        assert_eq!(results[1]["data"]["name"], "team");
+        assert_eq!(results[2]["data"]["commandId"], "goal-a");
+        assert_eq!(results[2]["data"]["name"], "goal");
+        let wrong_citation = json!({"commandId":"compact-a", "kind":"success", "sourceEventSeq":1});
+        assert_eq!(
+            compaction_command_events(&log, &wrong_citation),
+            vec![log[3].clone()]
+        );
     }
 }

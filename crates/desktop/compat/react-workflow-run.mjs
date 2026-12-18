@@ -7,7 +7,7 @@ export function registerWorkflowRun(host, locale) {
   const { jsx } = host;
   const slots = createSlots([slot]);
   let definition;
-  host.load({ 'workflow-run': 'b723abd1f54b8d9410ae87ab3cd8a59344e5a8342e1520d7f45002080f12f133' })
+  host.load({ 'workflow-run': 'f5b6f241143ff82954ba47c087fd9779bb34289c93e1542827147e73bd9e6f3c' })
     .get('workflow-run').apply({ slots, locale, effect: run => run(),
       uiConversation: { events: { register(eventDefinition) { definition = eventDefinition; } } },
     });

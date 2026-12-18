@@ -8,7 +8,11 @@ use super::{Conversation, TurnScope};
 gpui::actions!(dshr_session_title, [RenameSession]);
 
 pub(super) fn bind_keys(app: &mut App) {
-    app.bind_keys([KeyBinding::new("secondary-alt-g", RenameSession, Some("DshrConversation && !HostedShortcuts"))]);
+    app.bind_keys([KeyBinding::new(
+        "secondary-alt-g",
+        RenameSession,
+        Some("DshrConversation && !HostedShortcuts"),
+    )]);
 }
 
 pub(super) struct TitleEditor {
@@ -87,7 +91,8 @@ impl Conversation {
     }
 
     pub(super) fn begin_title_edit(&mut self, cx: &mut Context<Self>) {
-        if !self.can_rename_title() || self.title_editor.is_some() || self.archive_confirm.is_some() {
+        if !self.can_rename_title() || self.title_editor.is_some() || self.archive_confirm.is_some()
+        {
             return;
         }
         if !self.can_host_workspace_dialog() {
@@ -95,9 +100,15 @@ impl Conversation {
             cx.notify();
             return;
         }
-        let Some(scope) = self.selected_scope() else { return; };
+        let Some(scope) = self.selected_scope() else {
+            return;
+        };
         let title = self.title_for(&scope.1).unwrap_or_default().to_owned();
-        self.title_editor = Some(TitleEditor { scope, ticket: self.next_workspace_ticket(), title });
+        self.title_editor = Some(TitleEditor {
+            scope,
+            ticket: self.next_workspace_ticket(),
+            title,
+        });
         cx.notify();
     }
 
@@ -138,20 +149,28 @@ impl Conversation {
                         }
                         None
                     }
-                    Err(error) if error.kind() == io::ErrorKind::InvalidInput =>
-                        Some("会话名称必须包含可显示字符。".into()),
+                    Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
+                        Some("会话名称必须包含可显示字符。".into())
+                    }
                     Err(error) => Some(error.to_string()),
                 };
                 done(error);
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
     }
 
     pub(super) fn session_title_row(&self, title: String, cx: &Context<Self>) -> Div {
         let title = self.react_session_title(cx).unwrap_or_else(|| {
-            div().min_w_0().text_sm().font_weight(FontWeight::MEDIUM).whitespace_nowrap()
-                .overflow_hidden().child(title).into_any_element()
+            div()
+                .min_w_0()
+                .text_sm()
+                .font_weight(FontWeight::MEDIUM)
+                .whitespace_nowrap()
+                .overflow_hidden()
+                .child(title)
+                .into_any_element()
         });
         div()
             .flex()

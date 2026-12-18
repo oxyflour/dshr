@@ -1,5 +1,5 @@
 {
-  "version": "0.2.2-rc.5",
+  "version": "0.3.0-rc.1",
   "glob": {
     "name": "glob",
     "description": "Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns up to {limit} paths in modification-time order; a larger result keeps the first paths and reports where the complete list was saved.",

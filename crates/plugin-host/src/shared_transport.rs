@@ -309,7 +309,10 @@ impl SharedTransport {
         let mut child = self.child.lock().await;
         if self.is_alive() {
             let _ = self.writer.send(Outgoing::Close);
-            if matches!(timeout(Duration::from_secs(30), child.wait()).await, Ok(Ok(_))) {
+            if matches!(
+                timeout(Duration::from_secs(30), child.wait()).await,
+                Ok(Ok(_))
+            ) {
                 return;
             }
         }

@@ -41,7 +41,11 @@ pub struct DesktopModelOption {
 
 #[derive(Deserialize, serde::Serialize)]
 pub struct DesktopModelReasoning {
-    #[serde(default, rename="defaultEffort", skip_serializing_if="Option::is_none")]
+    #[serde(
+        default,
+        rename = "defaultEffort",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub default_effort: Option<String>,
     pub efforts: Vec<DesktopModelEffort>,
 }
@@ -61,8 +65,11 @@ fn signed_out(home: &Path) -> bool {
         Err(error) => return error.kind() == io::ErrorKind::NotFound,
     };
     dshr_plugin_host::profile::parse_yaml_document(&path, &source).is_ok_and(|doc| {
-        doc["version"] == 1 && (doc["records"].is_null()
-            || doc["records"].as_object().is_some_and(|records| records.is_empty()))
+        doc["version"] == 1
+            && (doc["records"].is_null()
+                || doc["records"]
+                    .as_object()
+                    .is_some_and(|records| records.is_empty()))
     })
 }
 
@@ -130,7 +137,9 @@ impl DesktopCompatModels {
         // no grant store there is no provider to query. Keep custom credential
         // paths and explicit PI providers on their original discovery path.
         let no_grants = account.as_ref().is_some_and(|route| {
-            route.credentials.is_some_and(|config| config["path"].is_null())
+            route
+                .credentials
+                .is_some_and(|config| config["path"].is_null())
                 && signed_out(home)
         });
         if (account.is_none() || no_grants) && profiles.is_empty() {
@@ -493,6 +502,7 @@ impl Model for CompatModel {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
+#[allow(clippy::enum_variant_names)]
 pub(crate) enum Delta {
     TextDelta {
         index: usize,

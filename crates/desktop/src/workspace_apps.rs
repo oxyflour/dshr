@@ -315,10 +315,10 @@ fn icon(path: &Path) -> Option<Vec<u8>> {
         DeleteDC(dc);
         DestroyIcon(icon);
     }
-    if pixels.chunks_exact(4).all(|p| p[3] == 0) {
+    if pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 0) {
         return None;
     }
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
         let alpha = pixel[3] as u16;
         if alpha > 0 && alpha < 255 {

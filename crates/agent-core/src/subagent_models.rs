@@ -65,6 +65,7 @@ impl ChildModelPolicy {
         }
     }
 
+    #[allow(clippy::result_large_err)]
     pub(crate) fn select(
         &self,
         [provider, model, effort]: [Option<&str>; 3],

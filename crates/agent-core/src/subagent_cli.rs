@@ -144,6 +144,7 @@ pub(crate) struct Arguments {
 }
 
 impl Arguments {
+    #[allow(clippy::result_large_err)]
     pub(crate) fn parse(call: &ToolCall) -> Result<Self, ToolReply> {
         let mut args: Self = serde_json::from_str(&call.arguments).map_err(|_| {
             bad_arguments("Error: subagent requires description and prompt strings")

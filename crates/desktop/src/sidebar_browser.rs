@@ -140,7 +140,7 @@ impl SidebarBrowser {
             .profile_dir(profile)
             .on_new_window(|_, _| NewWindowDecision::Deny)
             .on_navigation(move |request, _| {
-                if Url::parse(request.url()).is_ok_and(|url| crate::web_compat::external(&url)) {
+                if Url::parse(request.url()).is_ok_and(|url| external(&url)) {
                     NavigationDecision::Allow
                 } else {
                     NavigationDecision::Deny
@@ -253,4 +253,11 @@ impl SidebarBrowser {
     pub(crate) fn closed(&self) -> bool {
         self.closed.get()
     }
+}
+
+pub(crate) fn external(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
 }

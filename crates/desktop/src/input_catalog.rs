@@ -25,17 +25,6 @@ impl Commands {
             .is_some_and(|rows| rows.iter().any(|row| row["name"] == name))
     }
 
-    pub(crate) fn local(
-        home: &Path,
-        preset: Option<&str>,
-        locked: bool,
-    ) -> io::Result<Option<Self>> {
-        if !crate::stock_turn::eligible(home, preset) {
-            return Ok(None);
-        }
-        crate::stock_turn::command_catalog(preset, locked).map(Some)
-    }
-
     pub(crate) async fn project(
         home: &Path,
         preset: Option<&str>,

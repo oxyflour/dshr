@@ -129,21 +129,31 @@ impl ComposerText {
     }
 
     pub(super) fn has_references(&self) -> bool {
-        self.chips.iter().any(|chip| matches!(chip.decoration, Decoration::Reference(_)))
+        self.chips
+            .iter()
+            .any(|chip| matches!(chip.decoration, Decoration::Reference(_)))
     }
 
     pub(super) fn serialized(&self) -> String {
         let mut text = String::new();
         let mut cursor = 0;
         let mut quoted = false;
-        for chip in self.chips.iter().filter(|chip| matches!(chip.decoration, Decoration::Quote { .. })) {
+        for chip in self
+            .chips
+            .iter()
+            .filter(|chip| matches!(chip.decoration, Decoration::Quote { .. }))
+        {
             let between = self.serialize_range(cursor..chip.range.start);
             let between = between.trim();
             if !between.is_empty() {
-                if quoted { text.push_str("\n\n"); }
+                if quoted {
+                    text.push_str("\n\n");
+                }
                 text.push_str(between);
             }
-            if !text.is_empty() { text.push_str("\n\n"); }
+            if !text.is_empty() {
+                text.push_str("\n\n");
+            }
             text.push_str(chip.decoration.clipboard_text());
             cursor = chip.range.end;
             quoted = true;
@@ -168,7 +178,9 @@ impl ComposerText {
                     "id": chip.id, "label": reference.label,
                     "mention": reference.mention, "appearance": reference.kind.appearance(),
                 }),
-                Decoration::Quote { text, markdown } => json!({"id":chip.id, "quote":text, "markdown":markdown}),
+                Decoration::Quote { text, markdown } => {
+                    json!({"id":chip.id, "quote":text, "markdown":markdown})
+                }
             })
             .collect()
     }
@@ -370,41 +382,71 @@ impl Conversation {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.ui_preferences.message_quotes || !self.composer_enabled() || self.composer_submission_pending() {
+        if !self.ui_preferences.message_quotes
+            || !self.composer_enabled()
+            || self.composer_submission_pending()
+        {
             return;
         }
         let Some(selection) = self.composer.update(cx, |input, cx| {
             input.marked_text_range(window, cx).is_none().then(|| {
-                input.selected_text_range(false, window, cx).map(|selection| selection.range.end)
+                input
+                    .selected_text_range(false, window, cx)
+                    .map(|selection| selection.range.end)
             })
-        }) else { return; };
+        }) else {
+            return;
+        };
         self.composer_text = self.composer_draft(cx);
         let cursor = selection.unwrap_or_else(|| self.composer_text.text().encode_utf16().count());
-        let Some(range) = self.composer_text.byte_range(cursor..cursor) else { return; };
-        let end = self.composer_text.containing(range.start).map_or(range.start, |chip| chip.range.end);
+        let Some(range) = self.composer_text.byte_range(cursor..cursor) else {
+            return;
+        };
+        let end = self
+            .composer_text
+            .containing(range.start)
+            .map_or(range.start, |chip| chip.range.end);
         let range = self.composer_text.utf16_range(end..end);
         let label = text.split_whitespace().collect::<Vec<_>>().join(" ");
         let spaces = DraftReference::spaces(&label, window);
-        let display = self.composer_text.insert_decoration(end..end, Decoration::Quote { text, markdown }, false, spaces);
+        let display = self.composer_text.insert_decoration(
+            end..end,
+            Decoration::Quote { text, markdown },
+            false,
+            spaces,
+        );
         self.composer.update(cx, |input, cx| {
             input.replace_text_in_range(Some(range), &display, window, cx);
             window.focus(input.focus_handle_ref());
         });
     }
 
-    pub(super) fn remove_draft_quote(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn remove_draft_quote(
+        &mut self,
+        id: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.composer_enabled() || self.composer_submission_pending() {
             return;
         }
         let mut draft = self.composer_draft(cx);
-        let Some(chip) = draft.chips.iter().find(|chip| chip.id == id && matches!(chip.decoration, Decoration::Quote { .. })) else {
+        let Some(chip) = draft
+            .chips
+            .iter()
+            .find(|chip| chip.id == id && matches!(chip.decoration, Decoration::Quote { .. }))
+        else {
             return;
         };
         let mut span = chip.range.clone();
-        if draft.text[span.end..].starts_with(' ') { span.end += 1; }
+        if draft.text[span.end..].starts_with(' ') {
+            span.end += 1;
+        }
         let range = draft.utf16_range(span.clone());
         let removed = self.composer.update(cx, |input, cx| {
-            if input.marked_text_range(window, cx).is_some() { return false; }
+            if input.marked_text_range(window, cx).is_some() {
+                return false;
+            }
             input.replace_text_in_range(Some(range), "", window, cx);
             window.focus(input.focus_handle_ref());
             true
@@ -585,27 +627,26 @@ impl Conversation {
                     .chips
                     .iter()
                     .map(|chip| {
-                        self.react_draft_reference(chip.id, cx).unwrap_or_else(|| match &chip.decoration {
-                          Decoration::Reference(reference) => {
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(3.))
-                                .px(px(4.))
-                                .text_size(FONT_SIZE)
-                                .text_color(ink)
-                                .child(
-                                    Icon::new(reference.kind.icon())
-                                        .size(px(14.))
-                                        .color(ink),
-                                )
-                                .child(reference.label.clone())
-                                .into_any_element()
-                          }
-                          Decoration::Quote { text, .. } => {
-                            div().px(px(4.)).text_color(ink).child(text.split_whitespace().collect::<Vec<_>>().join(" "))
-                                .into_any_element()
-                          }
+                        self.react_draft_reference(chip.id, cx).unwrap_or_else(|| {
+                            match &chip.decoration {
+                                Decoration::Reference(reference) => div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(3.))
+                                    .px(px(4.))
+                                    .text_size(FONT_SIZE)
+                                    .text_color(ink)
+                                    .child(
+                                        Icon::new(reference.kind.icon()).size(px(14.)).color(ink),
+                                    )
+                                    .child(reference.label.clone())
+                                    .into_any_element(),
+                                Decoration::Quote { text, .. } => div()
+                                    .px(px(4.))
+                                    .text_color(ink)
+                                    .child(text.split_whitespace().collect::<Vec<_>>().join(" "))
+                                    .into_any_element(),
+                            }
                         })
                     })
                     .collect::<Vec<_>>();
@@ -740,7 +781,10 @@ impl Conversation {
                 else {
                     return;
                 };
-                if let Decoration::Reference(DraftReference { kind: ReferenceKind::File(path), .. }) = &chip.decoration
+                if let Decoration::Reference(DraftReference {
+                    kind: ReferenceKind::File(path),
+                    ..
+                }) = &chip.decoration
                     && let Some(file) = FilePreview::new(path.clone(), None)
                     && let Some(target) = SessionResourceTarget::new(&view, cx)
                 {
@@ -932,9 +976,15 @@ mod tests {
         let mut draft = ComposerText::default();
         draft.reconcile("前文 后文");
         let cursor = "前文 ".len();
-        draft.insert_decoration(cursor..cursor, Decoration::Quote {
-            text: "有空行\n\n🐈".into(), markdown: "> 有空行\n> \n> 🐈".into(),
-        }, false, 12);
+        draft.insert_decoration(
+            cursor..cursor,
+            Decoration::Quote {
+                text: "有空行\n\n🐈".into(),
+                markdown: "> 有空行\n> \n> 🐈".into(),
+            },
+            false,
+            12,
+        );
         assert!(!draft.has_references());
         assert_eq!(draft.serialized(), "前文\n\n> 有空行\n> \n> 🐈\n\n后文");
         let chip = draft.chips[0].range.clone();

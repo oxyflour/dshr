@@ -7,8 +7,14 @@ use crate::{Executor, ToolWorker};
 pub struct OriginalWorkspaceRecorder(Arc<Executor>);
 
 impl OriginalWorkspaceRecorder {
-    pub async fn start(owner: crate::PluginRuntime, executable: &Path, home: &Path, settings: Value) -> io::Result<Self> {
-        let worker = ToolWorker::for_desktop_scope(owner, executable, home, Duration::from_secs(120))?;
+    pub async fn start(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+        settings: Value,
+    ) -> io::Result<Self> {
+        let worker =
+            ToolWorker::for_desktop_scope(owner, executable, home, Duration::from_secs(120))?;
         let executor = worker.connect().await?;
         executor
             .request(

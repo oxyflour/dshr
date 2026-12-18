@@ -256,16 +256,15 @@ impl Conversation {
                         if should_drive
                             && !this.closing
                             && matches!(result, GoalActionResult::Applied(_))
-                        {
-                            if let Err(error) = this.start_session_work(
+                            && let Err(error) = this.start_session_work(
                                 String::new(),
                                 None,
                                 None,
                                 Some(goal_input),
                                 cx,
-                            ) {
-                                this.status = Some(error.to_string());
-                            }
+                            )
+                        {
+                            this.status = Some(error.to_string());
                         }
                         this.reflect_goal_activation();
                         if let GoalActionResult::Applied(value) = &mut result
@@ -341,7 +340,10 @@ impl Conversation {
 fn native_goal_command_input_follows_its_durable_run_and_result() -> io::Result<()> {
     use std::{sync::mpsc, time::Duration};
 
-    use super::{TurnWorker, session_transcript::{Row, TranscriptRows}};
+    use super::{
+        TurnWorker,
+        session_transcript::{Row, TranscriptRows},
+    };
     use crate::compatibility_journal::TurnJournal;
     use dshr_agent_core::{Cancellation, InteractiveSessions};
     use gpui::AppContext;
@@ -376,43 +378,75 @@ fn native_goal_command_input_follows_its_durable_run_and_result() -> io::Result<
     let (complete, outcome) = mpsc::channel();
     gpui::Application::headless().run(move |app| {
         rok_ui::init(app);
-        let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
+        let desktop =
+            app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         let (reply, response) = mpsc::channel();
         desktop.update(app, |this, cx| {
             this.session = Ok(owner.into());
-            this.submit_goal_command(GoalCommand {
-                raw_input: "".into(), attachments: Vec::new(), attachment_error: None,
-            }, Some(reply), None, cx);
+            this.submit_goal_command(
+                GoalCommand {
+                    raw_input: "".into(),
+                    attachments: Vec::new(),
+                    attachment_error: None,
+                },
+                Some(reply),
+                None,
+                cx,
+            );
         });
         let receipt = app.background_executor().spawn(async move {
-            response.recv_timeout(Duration::from_secs(12)).map_err(io::Error::other)
+            response
+                .recv_timeout(Duration::from_secs(12))
+                .map_err(io::Error::other)
         });
         app.spawn(async move |cx| {
             let receipt = receipt.await;
             let _ = cx.update(|app| {
                 let result = desktop.update(app, |this, cx| -> io::Result<()> {
-                    let ActionResult::GoalCommand(first) = receipt? else { panic!("expected goal receipt"); };
+                    let ActionResult::GoalCommand(first) = receipt? else {
+                        panic!("expected goal receipt");
+                    };
                     assert_eq!(this.messages.len(), 2);
                     assert_command(&this.messages, 0, &first.run, &first.done);
                     assert!(!this.is_blank_conversation());
 
                     let (_finish, completion) = async_channel::bounded(1);
                     let input = InteractiveInput::default();
-                    this.activate_worker(TurnWorker {
-                        cancellation: Cancellation::default(), input: input.clone(),
-                        journal: TurnJournal::new(), completion,
-                    }, true);
+                    this.activate_worker(
+                        TurnWorker {
+                            cancellation: Cancellation::default(),
+                            input: input.clone(),
+                            journal: TurnJournal::new(),
+                            completion,
+                        },
+                        true,
+                    );
                     let scope = this.selected_scope().unwrap();
                     this.suspend_selected_turn(cx);
-                    this.restore(workspace.clone(), neighbor.into(), store.history(&workspace, neighbor)?, cx);
-                    let second = store.execute_goal_command(&workspace, owner, GoalCommand {
-                        raw_input: " edit".into(), attachments: Vec::new(), attachment_error: None,
-                    }, &input.goal_activation(), settings)?;
+                    this.restore(
+                        workspace.clone(),
+                        neighbor.into(),
+                        store.history(&workspace, neighbor)?,
+                        cx,
+                    );
+                    let second = store.execute_goal_command(
+                        &workspace,
+                        owner,
+                        GoalCommand {
+                            raw_input: " edit".into(),
+                            attachments: Vec::new(),
+                            attachment_error: None,
+                        },
+                        &input.goal_activation(),
+                        settings,
+                    )?;
                     assert!(matches!(second.result, GoalCommandResult::Error(_)));
                     this.receive_turn_update(&scope, TurnUpdate::Activity(second.run.clone()), cx);
-                    this.receive_turn_update(&scope, TurnUpdate::Command(
-                        Message::command_event(&second.done, "goal").unwrap(),
-                    ), cx);
+                    this.receive_turn_update(
+                        &scope,
+                        TurnUpdate::Command(Message::command_event(&second.done, "goal").unwrap()),
+                        cx,
+                    );
                     assert_eq!(this.messages.len(), 0);
                     this.open_session(workspace.clone(), owner.into(), cx);
                     assert_eq!(this.messages.len(), 4);
@@ -426,7 +460,8 @@ fn native_goal_command_input_follows_its_durable_run_and_result() -> io::Result<
                 let _ = complete.send(result);
                 app.quit();
             });
-        }).detach();
+        })
+        .detach();
     });
     outcome.recv().map_err(io::Error::other)?
 }

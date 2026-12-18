@@ -9,8 +9,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::super::react_host::{
-    AfterPaintFocus, Event, Focus, FocusStyle, Key, Keyboard, Node, PopupAnchor, PortalPlacement, Presentation, Scroll, Surface, TextField,
-    anchored_layer, composing, modal_overlay, track_popup_anchor,
+    AfterPaintFocus, Event, Focus, FocusStyle, Key, Keyboard, Node, PopupAnchor, PortalPlacement,
+    Presentation, Scroll, Surface, TextField, anchored_layer, composing, modal_overlay,
+    track_popup_anchor,
 };
 use super::Conversation;
 
@@ -49,7 +50,11 @@ pub(super) struct Controls {
     trees: ControlTrees,
     pub(super) anchors: [PopupAnchor; 4],
     #[cfg(test)]
-    pub(super) geometry_probe: Option<(u32, super::super::react_host::Geometry, async_channel::Sender<Value>)>,
+    pub(super) geometry_probe: Option<(
+        u32,
+        super::super::react_host::Geometry,
+        async_channel::Sender<Value>,
+    )>,
     #[cfg(test)]
     pub(super) menu_bounds: HashMap<u32, PopupAnchor>,
     pub(super) command_popup: bool,
@@ -95,7 +100,9 @@ impl Controls {
 
     pub(super) fn clear(&mut self) {
         self.trees = ControlTrees::default();
-        for anchor in &self.anchors { anchor.set(None); }
+        for anchor in &self.anchors {
+            anchor.set(None);
+        }
         self.command_popup = false;
         self.focus.clear();
         self.scroll.clear();
@@ -118,7 +125,12 @@ impl Controls {
         self.trees = trees;
         let mut seen = Vec::new();
         let mut input = None;
-        for node in self.trees.roots().chain(self.trees.team_dialog.iter()).chain(overlay.filter(|_| command_popup)) {
+        for node in self
+            .trees
+            .roots()
+            .chain(self.trees.team_dialog.iter())
+            .chain(overlay.filter(|_| command_popup))
+        {
             node.visit(&mut |node| {
                 seen.push(node.id);
                 if let Some(field) = &node.input {
@@ -138,14 +150,20 @@ impl Controls {
         self.scroll.retain(|id, _| seen.contains(id));
         if let Some(dialog) = &self.trees.team_dialog {
             if !had_modal {
-                let first = dialog.find(|node| node.native_slot.as_deref() == Some("modal-autofocus"))
+                let first = dialog
+                    .find(|node| node.native_slot.as_deref() == Some("modal-autofocus"))
                     .and_then(|node| self.focus.get(&node.id));
-                self.dialog_focus.set(first.unwrap_or(&self.modal_focus).clone());
+                self.dialog_focus
+                    .set(first.unwrap_or(&self.modal_focus).clone());
             }
         } else if had_modal {
             self.dialog_focus.clear();
-            if let Some(id) = self.trees.model.as_ref()
-                .and_then(|seat| seat.find(|node| self.focus.contains_key(&node.id))).map(|node| node.id)
+            if let Some(id) = self
+                .trees
+                .model
+                .as_ref()
+                .and_then(|seat| seat.find(|node| self.focus.contains_key(&node.id)))
+                .map(|node| node.id)
             {
                 self.request_focus(id);
             }
@@ -154,7 +172,12 @@ impl Controls {
     }
 
     pub(super) fn request_focus(&mut self, id: u32) {
-        if self.trees.team_dialog.as_ref().is_some_and(|dialog| dialog.find(|node| node.id == id).is_none()) {
+        if self
+            .trees
+            .team_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.find(|node| node.id == id).is_none())
+        {
             return;
         }
         self.requested_focus = Some(id);
@@ -169,7 +192,12 @@ impl Controls {
         let id = self.requested_focus?;
         let focus = if self.search.id == Some(id) {
             self.search.state.read(cx).focus_handle_ref().clone()
-        } else if self.trees.team_dialog.as_ref().is_some_and(|dialog| dialog.find(|node| node.id == id).is_some()) {
+        } else if self
+            .trees
+            .team_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.find(|node| node.id == id).is_some())
+        {
             self.focus.get(&id)?.clone()
         } else {
             // Deferred rows disappear on each pane transition. Keep native
@@ -229,11 +257,18 @@ impl Conversation {
         if !client.is_current(self) {
             return;
         }
-        let model = event == "click" && client.controls.trees.model.as_ref()
-            .is_some_and(|tree| tree.find(|node| node.id == id).is_some());
+        let model = event == "click"
+            && client
+                .controls
+                .trees
+                .model
+                .as_ref()
+                .is_some_and(|tree| tree.find(|node| node.id == id).is_some());
         let mut message =
             json!({"kind": "seat", "serial": client.serial, "id": id, "event": event});
-        if model { message["modelTrigger"] = Value::Bool(true); }
+        if model {
+            message["modelTrigger"] = Value::Bool(true);
+        }
         if let Some(fields) = fields.as_object() {
             message
                 .as_object_mut()
@@ -269,7 +304,10 @@ impl Conversation {
         })
     }
 
-    pub(in crate::conversation) fn input_control_dialog(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(in crate::conversation) fn input_control_dialog(
+        &self,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
         let controls = &self.react_input.controls;
         let dialog = controls.trees.team_dialog.as_ref()?;
         let focus = &controls.modal_focus;
@@ -279,14 +317,23 @@ impl Conversation {
         let overlay = modal_overlay(self.render_input_control(dialog, true, cx))
             .id("input-control-dialog")
             .child(controls.dialog_focus.after_paint(move |app| {
-                owner.read_with(app, |this, _| {
-                    this.react_input.serial == serial
-                        && this.react_input.controls.dialog_id() == Some(dialog_id)
-                        && this.react_input.is_current(this)
-                }).unwrap_or(false)
+                owner
+                    .read_with(app, |this, _| {
+                        this.react_input.serial == serial
+                            && this.react_input.controls.dialog_id() == Some(dialog_id)
+                            && this.react_input.is_current(this)
+                    })
+                    .unwrap_or(false)
             }));
-        Some(deferred(rok_ui::components::interaction::trap_focus(overlay, focus).track_focus(focus).tab_group())
-            .with_priority(6).into_any_element())
+        Some(
+            deferred(
+                rok_ui::components::interaction::trap_focus(overlay, focus)
+                    .track_focus(focus)
+                    .tab_group(),
+            )
+            .with_priority(6)
+            .into_any_element(),
+        )
     }
 
     pub(in crate::conversation) fn input_control_dialog_visible(&self) -> bool {
@@ -308,27 +355,37 @@ impl Conversation {
         };
         if let Some(node) = node {
             let anchor = &controls.anchors[seat as usize];
-            let popup = anchor.get().zip(node.find(|node| node.portal)).map(|(bounds, popup)| {
-                // DSH-ADAPT[input-popup] 所有输入控件弹层先定宽再计算百分比行宽，防止权限选项被挤窄。
-                // 模型菜单由内层面板绘制背景，其他弹层缺少底色时才补主题色。
-                let layer = popup.sized_container(div(), width).w(px(width))
-                    .when(popup.style.background_color.is_none() && !matches!(seat, InputControlSeat::Model),
-                        |div| div.bg(cx.theme().colors.popover).shadow_md())
-                    .occlude()
-                    .child(self.render_input_control(popup, true, cx));
-                #[cfg(test)]
-                let layer = if let Some((id, geometry, sender)) = &controls.geometry_probe
-                    && *id == popup.id
-                {
-                    layer.child(geometry.track(None, sender.clone(), client.serial, *id))
-                } else { layer };
-                let placement = if matches!(seat, InputControlSeat::Model) {
-                    PortalPlacement::AboveRight
-                } else {
-                    PortalPlacement::Above
-                };
-                deferred(anchored_layer(bounds, layer, placement, px(4.))).with_priority(3)
-            });
+            let popup = anchor
+                .get()
+                .zip(node.find(|node| node.portal))
+                .map(|(bounds, popup)| {
+                    // DSH-ADAPT[input-popup] 所有输入控件弹层先定宽再计算百分比行宽，防止权限选项被挤窄。
+                    // 模型菜单由内层面板绘制背景，其他弹层缺少底色时才补主题色。
+                    let layer = popup
+                        .sized_container(div(), width)
+                        .w(px(width))
+                        .when(
+                            popup.style.background_color.is_none()
+                                && !matches!(seat, InputControlSeat::Model),
+                            |div| div.bg(cx.theme().colors.popover).shadow_md(),
+                        )
+                        .occlude()
+                        .child(self.render_input_control(popup, true, cx));
+                    #[cfg(test)]
+                    let layer = if let Some((id, geometry, sender)) = &controls.geometry_probe
+                        && *id == popup.id
+                    {
+                        layer.child(geometry.track(None, sender.clone(), client.serial, *id))
+                    } else {
+                        layer
+                    };
+                    let placement = if matches!(seat, InputControlSeat::Model) {
+                        PortalPlacement::AboveRight
+                    } else {
+                        PortalPlacement::Above
+                    };
+                    deferred(anchored_layer(bounds, layer, placement, px(4.))).with_priority(3)
+                });
             return Some(
                 div()
                     .relative()
@@ -363,7 +420,11 @@ impl Conversation {
     ) -> AnyElement {
         let controls = &self.react_input.controls;
         let popup_open = controls.popup_open();
-        let modal = controls.trees.team_dialog.as_ref().is_some_and(|dialog| dialog.id == node.id);
+        let modal = controls
+            .trees
+            .team_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.id == node.id);
         Surface {
             namespace: "react-input-control",
             show_portals,
@@ -378,7 +439,11 @@ impl Conversation {
                     .map(|handle| Focus {
                         handle,
                         index: None,
-                        style: if modal { FocusStyle::Ring } else { FocusStyle::Fill },
+                        style: if modal {
+                            FocusStyle::Ring
+                        } else {
+                            FocusStyle::Fill
+                        },
                     }),
                 scroll: controls.scroll.get(&node.id).map(|handle| Scroll {
                     handle: Some(handle),
@@ -410,8 +475,12 @@ impl Conversation {
                 }
                 Event::MouseMove => this.input_control_event(id, "mouseMove", Value::Null),
                 Event::Key(key) => this.input_control_key(id, key, popup_open, window, cx),
-                Event::SubmitText | Event::RowDragStart | Event::Pointer(_) | Event::PointerPosition(..)
-                | Event::ZoomWheel(..) | Event::ContextMenu(_) => {}
+                Event::SubmitText
+                | Event::RowDragStart
+                | Event::Pointer(_)
+                | Event::PointerPosition(..)
+                | Event::ZoomWheel(..)
+                | Event::ContextMenu(_) => {}
             }),
         }
         .render(node, cx)
@@ -451,10 +520,17 @@ impl Conversation {
     }
 
     pub(in crate::conversation) fn input_control_dialog_key(
-        &self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>,
+        &self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> bool {
-        let Some(dialog) = &self.react_input.controls.trees.team_dialog else { return false; };
-        let Some(key) = Key::from_event(event).filter(|key| key.key == "Escape") else { return false; };
+        let Some(dialog) = &self.react_input.controls.trees.team_dialog else {
+            return false;
+        };
+        let Some(key) = Key::from_event(event).filter(|key| key.key == "Escape") else {
+            return false;
+        };
         self.input_control_key(dialog.id, key, true, window, cx);
         true
     }

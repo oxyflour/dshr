@@ -398,8 +398,24 @@ mod tests {
                         (surface.clone(), left, right)
                     })
                     .unwrap();
-                assert_eq!(surface.locate(start, true), Some(TextPosition { block: 0, offset: 0 }), "start: {start:?}, bounds: {:?}", surface.blocks.borrow()[0].layout.bounds());
-                assert_eq!(surface.locate(end, false), Some(TextPosition { block: 1, offset: "第二段".len() }), "end: {end:?}, bounds: {:?}", surface.blocks.borrow()[1].layout.bounds());
+                assert_eq!(
+                    surface.locate(start, true),
+                    Some(TextPosition {
+                        block: 0,
+                        offset: 0
+                    }),
+                    "start: {start:?}, bounds: {:?}",
+                    surface.blocks.borrow()[0].layout.bounds()
+                );
+                assert_eq!(
+                    surface.locate(end, false),
+                    Some(TextPosition {
+                        block: 1,
+                        offset: "第二段".len()
+                    }),
+                    "end: {end:?}, bounds: {:?}",
+                    surface.blocks.borrow()[1].layout.bounds()
+                );
                 surface.begin(start, app);
                 surface.finish(end, app);
                 let message = rx.try_recv().unwrap();

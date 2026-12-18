@@ -80,7 +80,6 @@ struct Slot {
 }
 
 pub(crate) struct DesktopShared {
-    registry_graph: std::sync::OnceLock<crate::desktop_graph::Graph>,
     pub(crate) graph: Arc<crate::desktop_graph::Graph>,
     pub(crate) projection: Mutex<()>,
     leases: std::sync::Mutex<crate::desktop_leases::Leases>,
@@ -97,7 +96,10 @@ impl PluginRuntime {
         &self,
         task: impl Future<Output = T> + Send + 'static,
     ) -> io::Result<tokio::task::JoinHandle<T>> {
-        Ok(IO.as_ref().map_err(|e| io::Error::other(e.to_string()))?.spawn(task))
+        Ok(IO
+            .as_ref()
+            .map_err(|e| io::Error::other(e.to_string()))?
+            .spawn(task))
     }
 
     pub fn new(native: &[&'static str]) -> io::Result<Self> {
@@ -107,7 +109,11 @@ impl PluginRuntime {
         })
     }
 
-    pub(crate) async fn acquire(&self, executable: &Path, profile: &Path) -> io::Result<Arc<DesktopShared>> {
+    pub(crate) async fn acquire(
+        &self,
+        executable: &Path,
+        profile: &Path,
+    ) -> io::Result<Arc<DesktopShared>> {
         let mut slot = self.slot.lock().await;
         if let Some(previous) = slot.as_mut() {
             if let Some(host) = previous.current.upgrade()
@@ -135,7 +141,6 @@ impl PluginRuntime {
         let (release, released) = oneshot::channel();
         let (done, stopped) = oneshot::channel();
         let host = Arc::new(DesktopShared {
-            registry_graph: Default::default(),
             graph: self.graph.clone(),
             projection: Mutex::new(()),
             leases: Default::default(),
@@ -163,22 +168,13 @@ impl PluginRuntime {
         if !crate::profile::supported_pair(&hello) {
             return Err(io::Error::other("unexpected desktop Cordis release"));
         }
-        if hello["dsh"] == crate::profile::DSH_03 {
-            host.registry_graph.set(self.graph.registry_release()?)
-                .map_err(|_| io::Error::other("desktop registry already selected"))?;
-        }
         Ok(host)
     }
-
 }
 
 impl DesktopShared {
     pub(crate) fn services(&self) -> &crate::desktop_graph::Graph {
-        self.registry_graph.get().unwrap_or(&self.graph)
-    }
-
-    pub(crate) fn uses_registry(&self) -> bool {
-        self.registry_graph.get().is_some()
+        &self.graph
     }
     pub(crate) fn profile_dir(&self) -> &Path {
         &self.profile
@@ -187,7 +183,11 @@ impl DesktopShared {
     // Derive both paths from the locked executable. Neither the Client nor
     // profile settings can substitute another program or a shell command.
     pub(crate) fn package_runtime(&self) -> io::Result<Value> {
-        let root = self.executable.parent().ok_or(io::ErrorKind::InvalidInput)?.join("resources/runtime");
+        let root = self
+            .executable
+            .parent()
+            .ok_or(io::ErrorKind::InvalidInput)?
+            .join("resources/runtime");
         let pnpm = root.join("primary-runtime/dependencies/pnpm/bin/pnpm.mjs");
         if !pnpm.is_file() {
             return Err(io::ErrorKind::NotFound.into());
@@ -196,9 +196,9 @@ impl DesktopShared {
     }
 
     pub(crate) fn has_primary_runtime(&self) -> bool {
-        self.executable.parent().is_some_and(|root| {
-            root.join("resources/runtime/primary-runtime").is_dir()
-        })
+        self.executable
+            .parent()
+            .is_some_and(|root| root.join("resources/runtime/primary-runtime").is_dir())
     }
 
     fn registration(&self, plan: &Value, op: &str, args: Value) -> io::Result<Value> {
@@ -279,20 +279,28 @@ impl DesktopShared {
         let (send, items) = tokio::sync::mpsc::channel(32);
         let task = runtime.spawn(async move {
             let _lease = lease;
-            host.transport.dispatch(
-                "profile/stream", args, None,
-                Some(&mut |op: &str, data| {
-                    if op != "stream/item" {
-                        return Err(io::ErrorKind::PermissionDenied.into());
-                    }
-                    // Never block the shared IPC thread on a slow consumer.
-                    send.try_send(data).map_err(|_| io::Error::other("desktop stream overrun"))?;
-                    Ok(Value::Null)
-                }),
-            ).await?;
+            host.transport
+                .dispatch(
+                    "profile/stream",
+                    args,
+                    None,
+                    Some(&mut |op: &str, data| {
+                        if op != "stream/item" {
+                            return Err(io::ErrorKind::PermissionDenied.into());
+                        }
+                        // Never block the shared IPC thread on a slow consumer.
+                        send.try_send(data)
+                            .map_err(|_| io::Error::other("desktop stream overrun"))?;
+                        Ok(Value::Null)
+                    }),
+                )
+                .await?;
             Ok(())
         });
-        Ok(DesktopStream { items, task: Some(task) })
+        Ok(DesktopStream {
+            items,
+            task: Some(task),
+        })
     }
 
     pub(crate) async fn subscribe(
@@ -369,7 +377,12 @@ mod tests {
     #[ignore = "requires pinned Windows Desktop"]
     fn installed_shared_desktop_services() -> io::Result<()> {
         let core = PluginRuntime::new(&[
-            "agents", "sessions", "sessionController", "sessionPersistence", "sessionTitle", "agentPresets",
+            "agents",
+            "sessions",
+            "sessionController",
+            "sessionPersistence",
+            "sessionTitle",
+            "agentPresets",
         ])?;
         let exe = PathBuf::from(std::env::var_os("DSHR_LOCKED_DESKTOP_TEST").unwrap());
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -414,11 +427,7 @@ mod tests {
             })).await.is_err());
             owner.close().await?;
             let activated = a.request("profile/active", Value::Null).await?;
-            let expected = if a.registry_graph.get().is_some() {
-                json!(["session-data-persisted","session-projection","system-prompt","tools","tool-registry-native","timeout-policy"])
-            } else {
-                json!(["system-prompt","tools","tool-executor-native","timeout-policy"])
-            };
+            let expected = json!(["session-data-persisted","session-projection","system-prompt","tools","tool-registry-native","timeout-policy"]);
             assert_eq!(activated, expected);
             let models = crate::DesktopRemote::open(
                 core.clone(), &exe, &home, &["credentialsController", "llm"], vec![],

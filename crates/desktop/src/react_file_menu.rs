@@ -17,12 +17,9 @@ use sha2::{Digest, Sha256};
 #[cfg(test)]
 use url::Url;
 
-use super::{
-    composer_attachments::thumbnail_path, markdown_images,
-    react_host::PopupAnchor,
-};
 #[cfg(test)]
 use super::session_export::authenticated_host;
+use super::{composer_attachments::thumbnail_path, markdown_images, react_host::PopupAnchor};
 use crate::file_preview::FilePreview;
 #[path = "workspace_read.rs"]
 pub(super) mod workspace_read;
@@ -60,25 +57,39 @@ pub(super) struct StoredImage {
 
 impl StoredImage {
     pub(super) fn new(home: &Path, id: &str, name: &str) -> Option<Self> {
-        let name = name.rsplit(['/', '\\']).next().unwrap_or_default().trim_end_matches([' ', '.']);
-        let name = if name.is_empty() || name.contains(['<', '>', ':', '"', '|', '?', '*'])
+        let name = name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .trim_end_matches([' ', '.']);
+        let name = if name.is_empty()
+            || name.contains(['<', '>', ':', '"', '|', '?', '*'])
             || name.chars().any(char::is_control)
         {
             "image"
         } else {
             name
         };
-        Some(Self { name: name.to_owned(), object: thumbnail_path(home, id)? })
+        Some(Self {
+            name: name.to_owned(),
+            object: thumbnail_path(home, id)?,
+        })
     }
 
     pub(super) fn read(&self) -> io::Result<Vec<u8>> {
         const MAX_BYTES: u64 = 64 * 1024 * 1024;
         let mut bytes = Vec::new();
-        std::fs::File::open(&self.object)?.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
+        std::fs::File::open(&self.object)?
+            .take(MAX_BYTES + 1)
+            .read_to_end(&mut bytes)?;
         if bytes.len() as u64 > MAX_BYTES
-            || self.object.file_name().and_then(|name| name.to_str()) != Some(&format!("{:x}", Sha256::digest(&bytes)))
+            || self.object.file_name().and_then(|name| name.to_str())
+                != Some(&format!("{:x}", Sha256::digest(&bytes)))
         {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "图片附件内容无效"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "图片附件内容无效",
+            ));
         }
         Ok(bytes)
     }
@@ -156,7 +167,10 @@ pub(super) enum FileReply {
     Result(Value),
     Bytes(Vec<u8>),
     ClipboardImage(Vec<u8>),
-    PreviewImage { result: Value, image: Option<(RenderImage, Arc<[u8]>)> },
+    PreviewImage {
+        result: Value,
+        image: Option<(RenderImage, Arc<[u8]>)>,
+    },
 }
 
 impl FileRequest {
@@ -177,7 +191,10 @@ impl FileRequest {
         file: &FilePreview,
         absolute: Option<&Path>,
     ) -> io::Result<FileReply> {
-        let read = matches!(self, Self::Read | Self::ReadClipboardImage | Self::ReadPreviewImage);
+        let read = matches!(
+            self,
+            Self::Read | Self::ReadClipboardImage | Self::ReadPreviewImage
+        );
         let page = matches!(self, Self::ReadPage { .. });
         let checked_stat = matches!(self, Self::Stat) && absolute.is_some();
         if (read || page) && absolute.is_none() {
@@ -240,11 +257,15 @@ impl FileRequest {
         let bytes = response.bytes().await.map_err(io::Error::other)?;
         if read && let (Some(boundary), Some(path)) = (boundary, absolute) {
             let (result, bytes) = read_attachment(&bytes, &boundary, path)?;
-            return file_bytes(&self,result,bytes.to_vec());
+            return file_bytes(&self, result, bytes.to_vec());
         }
         let mut payload: Value = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
-        if (page || checked_stat) && payload["result"]["ok"] == true
-            && payload["result"]["value"]["absolutePath"].as_str().map(Path::new) != absolute
+        if (page || checked_stat)
+            && payload["result"]["ok"] == true
+            && payload["result"]["value"]["absolutePath"]
+                .as_str()
+                .map(Path::new)
+                != absolute
         {
             return Err(io::Error::other("文件位置已变更"));
         }
@@ -252,23 +273,28 @@ impl FileRequest {
     }
 }
 
-fn file_bytes(action:&FileRequest, mut result: Value, bytes:Vec<u8>) -> io::Result<FileReply> {
-    if matches!(action,FileRequest::ReadClipboardImage) {
+fn file_bytes(action: &FileRequest, mut result: Value, bytes: Vec<u8>) -> io::Result<FileReply> {
+    if matches!(action, FileRequest::ReadClipboardImage) {
         return clipboard_png(bytes).map(FileReply::ClipboardImage);
     }
-    if matches!(action,FileRequest::ReadPreviewImage) {
+    if matches!(action, FileRequest::ReadPreviewImage) {
         use base64::{Engine, engine::general_purpose::STANDARD};
         let image = markdown_images::decode_image(&bytes).ok();
         result["value"]["data"] = STANDARD.encode(&bytes).into();
         if let Some(image) = &image {
             let decoded = image.size(0);
-            let (width, height) = ImageReader::new(Cursor::new(&bytes)).with_guessed_format()
-                .ok().and_then(|reader| reader.into_dimensions().ok())
+            let (width, height) = ImageReader::new(Cursor::new(&bytes))
+                .with_guessed_format()
+                .ok()
+                .and_then(|reader| reader.into_dimensions().ok())
                 .unwrap_or((decoded.width.0 as u32, decoded.height.0 as u32));
             result["value"]["width"] = width.into();
             result["value"]["height"] = height.into();
         }
-        return Ok(FileReply::PreviewImage { result, image: image.map(|image| (image, Arc::from(bytes))) });
+        return Ok(FileReply::PreviewImage {
+            result,
+            image: image.map(|image| (image, Arc::from(bytes))),
+        });
     }
     Ok(FileReply::Bytes(bytes))
 }
@@ -277,13 +303,17 @@ pub(super) fn clipboard_png(bytes: Vec<u8>) -> io::Result<Vec<u8>> {
     let image = match image::guess_format(&bytes) {
         Ok(format) => {
             let reader = || ImageReader::with_format(Cursor::new(&bytes), format);
-            markdown_images::check_dimensions(reader().into_dimensions().map_err(io::Error::other)?)?;
+            markdown_images::check_dimensions(
+                reader().into_dimensions().map_err(io::Error::other)?,
+            )?;
             reader().decode().map_err(io::Error::other)?.into_rgba8()
         }
         Err(_) => markdown_images::svg_pixels(&bytes, None)?,
     };
     let mut png = Cursor::new(Vec::new());
-    DynamicImage::ImageRgba8(image).write_to(&mut png, ImageFormat::Png).map_err(io::Error::other)?;
+    DynamicImage::ImageRgba8(image)
+        .write_to(&mut png, ImageFormat::Png)
+        .map_err(io::Error::other)?;
     Ok(png.into_inner())
 }
 
@@ -302,7 +332,11 @@ fn multipart_boundary(content_type: &str) -> Option<&str> {
 }
 
 #[cfg(test)]
-fn read_attachment<'a>(body: &'a [u8], boundary: &str, path: &Path) -> io::Result<(Value, &'a [u8])> {
+fn read_attachment<'a>(
+    body: &'a [u8],
+    boundary: &str,
+    path: &Path,
+) -> io::Result<(Value, &'a [u8])> {
     fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
         haystack
             .windows(needle.len())
@@ -412,7 +446,9 @@ pub(super) fn save(path: PathBuf, bytes: &[u8], download: bool) -> io::Result<Pa
 #[test]
 fn attachment_copy_preserves_dimensions_and_save_keeps_original_bytes() -> io::Result<()> {
     let mut jpeg = Cursor::new(Vec::new());
-    DynamicImage::new_rgb8(3, 2).write_to(&mut jpeg, ImageFormat::Jpeg).map_err(io::Error::other)?;
+    DynamicImage::new_rgb8(3, 2)
+        .write_to(&mut jpeg, ImageFormat::Jpeg)
+        .map_err(io::Error::other)?;
     let original = jpeg.into_inner();
     let digest = format!("sha256:{:x}", Sha256::digest(&original));
     let root = tempfile::tempdir()?;
@@ -422,14 +458,17 @@ fn attachment_copy_preserves_dimensions_and_save_keeps_original_bytes() -> io::R
     std::fs::write(&image.object, &original)?;
 
     let png = clipboard_png(image.read()?)?;
-    let pixels = image::load_from_memory_with_format(&png, ImageFormat::Png).map_err(io::Error::other)?;
+    let pixels =
+        image::load_from_memory_with_format(&png, ImageFormat::Png).map_err(io::Error::other)?;
     assert_eq!((pixels.width(), pixels.height()), (3, 2));
     let installed = save(root.path().join(&image.name), &image.read()?, false)?;
     assert_eq!(std::fs::read(installed)?, original);
 
     let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"><rect width="3" height="2" fill="red"/></svg>"#;
     let png = clipboard_png(svg.to_vec())?;
-    let rgba = image::load_from_memory_with_format(&png, ImageFormat::Png).map_err(io::Error::other)?.into_rgba8();
+    let rgba = image::load_from_memory_with_format(&png, ImageFormat::Png)
+        .map_err(io::Error::other)?
+        .into_rgba8();
     assert_eq!(rgba.get_pixel(0, 0).0, [255, 0, 0, 255]);
     std::fs::write(&image.object, b"corrupt image")?;
     assert_eq!(image.read().unwrap_err().kind(), io::ErrorKind::InvalidData);
@@ -456,12 +495,24 @@ pub(crate) fn assert_file_menu_transfer(
     assert_eq!(stat["ok"], true, "{stat:?}");
     let absolute = Path::new(stat["value"]["absolutePath"].as_str().unwrap());
     assert_eq!(absolute.file_name(), Path::new(source).file_name());
-    let FileReply::Result(page) = runtime.block_on(
-        FileRequest::ReadPage { offset: 2 }.execute(host, session, &file, Some(absolute)),
-    )? else { panic!("the original text reader did not return a page"); };
+    let FileReply::Result(page) = runtime.block_on(FileRequest::ReadPage { offset: 2 }.execute(
+        host,
+        session,
+        &file,
+        Some(absolute),
+    ))?
+    else {
+        panic!("the original text reader did not return a page");
+    };
     assert_eq!(page["ok"], true, "{page:?}");
     assert_eq!(page["value"]["offset"], 2, "{page:?}");
-    assert!(page["value"]["text"].as_str().unwrap().starts_with("second report line"), "{page:?}");
+    assert!(
+        page["value"]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("second report line"),
+        "{page:?}"
+    );
     let FileReply::Bytes(bytes) =
         runtime.block_on(FileRequest::Read.execute(host, session, &file, Some(absolute)))?
     else {
@@ -469,15 +520,28 @@ pub(crate) fn assert_file_menu_transfer(
     };
     assert_eq!(bytes, expected);
     let root = destination.join("workspace");
-    let cancel=Cancellation::default();
-    for (action, checked, expected) in [(FileRequest::Stat,None,&stat),(FileRequest::ReadPage{offset:2},Some(absolute),&page)] {
-        let FileReply::Result(actual) = workspace_read::read(action,&root,source,checked,&cancel)? else { panic!("missing file result"); };
-        assert_eq!(&actual,expected);
+    let cancel = Cancellation::default();
+    for (action, checked, expected) in [
+        (FileRequest::Stat, None, &stat),
+        (FileRequest::ReadPage { offset: 2 }, Some(absolute), &page),
+    ] {
+        let FileReply::Result(actual) =
+            workspace_read::read(action, &root, source, checked, &cancel)?
+        else {
+            panic!("missing file result");
+        };
+        assert_eq!(&actual, expected);
     }
-    let FileReply::Bytes(local) = workspace_read::read(FileRequest::Read,&root,source,Some(absolute),&cancel)? else { panic!("missing file bytes"); };
-    assert_eq!(local,bytes);
-    assert!(workspace_read::read(FileRequest::Read,&root,source,Some(&root),&cancel).is_err());
-    assert!(workspace_read::read(FileRequest::Stat,&root,"../private.txt",None,&cancel).is_err());
+    let FileReply::Bytes(local) =
+        workspace_read::read(FileRequest::Read, &root, source, Some(absolute), &cancel)?
+    else {
+        panic!("missing file bytes");
+    };
+    assert_eq!(local, bytes);
+    assert!(workspace_read::read(FileRequest::Read, &root, source, Some(&root), &cancel).is_err());
+    assert!(
+        workspace_read::read(FileRequest::Stat, &root, "../private.txt", None, &cancel).is_err()
+    );
     // Individual previews use the same path semantics as the original Host.
     // The workspace reader above stays confined, including after this call.
     let external = destination.join("external report.txt");
@@ -486,22 +550,36 @@ pub(crate) fn assert_file_menu_transfer(
         let file = FilePreview::new(source.into(), None).unwrap();
         let FileReply::Result(stat) =
             runtime.block_on(FileRequest::Stat.execute(host, session, &file, None))?
-        else { panic!("missing external stat") };
+        else {
+            panic!("missing external stat")
+        };
         assert_eq!(stat["ok"], true, "{stat}");
         let checked = Path::new(stat["value"]["absolutePath"].as_str().unwrap());
         let FileReply::Result(page) = runtime.block_on(
             FileRequest::ReadPage { offset: 2 }.execute(host, session, &file, Some(checked)),
-        )? else { panic!("missing external page") };
-        let run = |action, path| workspace_read::execute(action,destination,&root,source,path,&cancel);
-        let FileReply::Result(local) = run(FileRequest::Stat,None)? else { panic!() };
+        )?
+        else {
+            panic!("missing external page")
+        };
+        let run = |action, path| {
+            workspace_read::execute(action, destination, &root, source, path, &cancel)
+        };
+        let FileReply::Result(local) = run(FileRequest::Stat, None)? else {
+            panic!()
+        };
         assert_eq!(local, stat);
-        let FileReply::Result(local) = run(FileRequest::ReadPage { offset: 2 },Some(checked))? else { panic!() };
-        assert_eq!(local,page);
-        let FileReply::Bytes(local) = run(FileRequest::Read,Some(checked))? else { panic!() };
-        assert_eq!(local,expected);
-        assert!(run(FileRequest::Read,Some(absolute)).is_err());
-        assert!(run(FileRequest::Read,None).is_err());
-        assert!(workspace_read::read(FileRequest::Stat,&root,source,None,&cancel).is_err());
+        let FileReply::Result(local) = run(FileRequest::ReadPage { offset: 2 }, Some(checked))?
+        else {
+            panic!()
+        };
+        assert_eq!(local, page);
+        let FileReply::Bytes(local) = run(FileRequest::Read, Some(checked))? else {
+            panic!()
+        };
+        assert_eq!(local, expected);
+        assert!(run(FileRequest::Read, Some(absolute)).is_err());
+        assert!(run(FileRequest::Read, None).is_err());
+        assert!(workspace_read::read(FileRequest::Stat, &root, source, None, &cancel).is_err());
     }
     let requested = destination.join("copy with spaces.txt");
     assert_eq!(save(requested.clone(), &bytes, false)?, requested);

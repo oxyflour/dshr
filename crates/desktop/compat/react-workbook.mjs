@@ -8,7 +8,7 @@ let decoder;
 function decode(host, bytes, format) {
   if (!decoder) {
     const chunk = host.asset('dsh/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.excel.js',
-      '745de72e0ce0881b9b10f81a4601b0a3abedc69d9cd69650939ae4c2eb9dc0b6');
+      'a890d7875e2b12483439344b1a9a870ea2d503ec1bda24c5697a681ed711ab6d');
     const start = chunk.indexOf('var _dsh_excel_worker_source_default=');
     const end = chunk.indexOf(';const EXCEL_UNSUPPORTED_FEATURES=', start);
     if (start < 0 || end < start) throw Error('Missing locked workbook decoder');

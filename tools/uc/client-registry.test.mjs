@@ -49,15 +49,12 @@ test('input candidates follow the selected identities and declared dependencies'
 });
 
 test('workspace removes disabled panels without mutating the input snapshot', () => {
-  globalThis.dshrClients03 = true;
-  try {
-    const snapshot = { manager: 7, schedule: { main: 8 }, jobSession: 'a', sidebarSettings: {},
-      sidebarNavigation: { plugins: true, schedules: true },
-      disabledClients: ['plugin-manager', 'schedule', 'jobs', 'settings-general'].map(k => '@deepseek-ai/dsh-client-ui-' + k) };
-    const result = workspaceClients(snapshot);
-    for (const key of ['manager', 'schedule', 'jobSession', 'sidebarSettings']) assert.equal(result[key], null);
-    assert.deepEqual(result.sidebarNavigation.hidden, ['plugins', 'schedules']);
-    assert.equal(snapshot.manager, 7);
-    assert.equal(workspaceClients({ ...snapshot, disabledClients: [] }).manager, 7);
-  } finally { delete globalThis.dshrClients03; }
+  const snapshot = { manager: 7, schedule: { main: 8 }, jobSession: 'a', sidebarSettings: {},
+    sidebarNavigation: { plugins: true, schedules: true },
+    disabledClients: ['plugin-manager', 'schedule', 'jobs', 'settings-general'].map(k => '@deepseek-ai/dsh-client-ui-' + k) };
+  const result = workspaceClients(snapshot);
+  for (const key of ['manager', 'schedule', 'jobSession', 'sidebarSettings']) assert.equal(result[key], null);
+  assert.deepEqual(result.sidebarNavigation.hidden, ['plugins', 'schedules']);
+  assert.equal(snapshot.manager, 7);
+  assert.equal(workspaceClients({ ...snapshot, disabledClients: [] }).manager, 7);
 });

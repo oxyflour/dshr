@@ -14,8 +14,12 @@ use crate::{
 };
 
 pub(crate) const NAMES: [&str; 6] = [
-    "office_render", "office_convert", "office_recalculate",
-    "document_render", "document_convert", "document_recalculate",
+    "office_render",
+    "office_convert",
+    "office_recalculate",
+    "document_render",
+    "document_convert",
+    "document_recalculate",
 ];
 
 pub(crate) fn in_latest_header(session: &Session) -> bool {
@@ -107,15 +111,29 @@ impl DesktopOffice {
             let invalid = || io::Error::other("invalid Office preview chunk");
             match operation {
                 "office/read" => {
-                    let offset = args["offset"].as_u64().and_then(|n| usize::try_from(n).ok()).ok_or_else(invalid)?;
-                    let length = args["length"].as_u64().filter(|&n| n > 0 && n <= CHUNK as u64).ok_or_else(invalid)? as usize;
-                    let bytes = source.get(offset..offset.checked_add(length).ok_or_else(invalid)?).ok_or_else(invalid)?;
+                    let offset = args["offset"]
+                        .as_u64()
+                        .and_then(|n| usize::try_from(n).ok())
+                        .ok_or_else(invalid)?;
+                    let length = args["length"]
+                        .as_u64()
+                        .filter(|&n| n > 0 && n <= CHUNK as u64)
+                        .ok_or_else(invalid)? as usize;
+                    let bytes = source
+                        .get(offset..offset.checked_add(length).ok_or_else(invalid)?)
+                        .ok_or_else(invalid)?;
                     Ok(Value::String(codec.encode(bytes)))
                 }
                 "office/page-data" => {
-                    let value = args.as_str().filter(|s| s.len() <= CHUNK.div_ceil(3) * 4).ok_or_else(invalid)?;
+                    let value = args
+                        .as_str()
+                        .filter(|s| s.len() <= CHUNK.div_ceil(3) * 4)
+                        .ok_or_else(invalid)?;
                     let data = codec.decode(value).map_err(|_| invalid())?;
-                    if data.is_empty() || data.len() > CHUNK || pdf.len() + data.len() > OUTPUT_LIMIT {
+                    if data.is_empty()
+                        || data.len() > CHUNK
+                        || pdf.len() + data.len() > OUTPUT_LIMIT
+                    {
                         return Err(invalid());
                     }
                     pdf.extend_from_slice(&data);
@@ -126,7 +144,9 @@ impl DesktopOffice {
         };
         let id = crate::new_id()?;
         let args = json!({"callId":id,"preview":{"extension":extension,"bytes":source.len()}});
-        let result = config.workers.execute(&config, &Value::Null, args, &mut callback, cancel)?;
+        let result = config
+            .workers
+            .execute(&config, &Value::Null, args, &mut callback, cancel)?;
         cancel.check()?;
         if result["bytes"] != pdf.len() || !pdf.starts_with(b"%PDF-") {
             return Err(io::Error::other("invalid Office preview output"));

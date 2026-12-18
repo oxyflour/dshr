@@ -29,7 +29,11 @@ gpui::actions!(dshr_session_search, [SearchSessions, CloseSessionSearch]);
 
 pub(super) fn bind_keys(app: &mut App) {
     app.bind_keys([
-        KeyBinding::new("secondary-k", SearchSessions, Some("DshrConversation && !HostedShortcuts")),
+        KeyBinding::new(
+            "secondary-k",
+            SearchSessions,
+            Some("DshrConversation && !HostedShortcuts"),
+        ),
         KeyBinding::new(
             "escape",
             CloseSessionSearch,

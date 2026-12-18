@@ -29,7 +29,7 @@ export function createFileDrag(host, locale) {
     },
   };
   let service;
-  const plugin = host.load({ 'file-drag': '3af3763f4785ad7912a5c90e1747b05bccff1081b9aa79258669dc099e186665' },
+  const plugin = host.load({ 'file-drag': '0788fe71c2ace81ef1f21920e2be7797c6271b6e8db4a70ece90edd742c4c315' },
     { globals: { dshDesktop: { protocolVersion: 1, fileDrag: desktop } } }).get('file-drag');
   plugin.apply({ slots, locale, provide(name, value) { if (name === 'fileDrag') service = value; }, effect: run => run() });
   const feedback = slots.get(slot, 'file-drag.feedback');

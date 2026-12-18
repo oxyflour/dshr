@@ -91,13 +91,11 @@ export function createFileMenu(host, slots) {
         current(action === 'reveal' ? 'reveal' : 'open', { path, application }),
     },
   };
-  if (globalThis.dshrClients03) {
-    remote.desktopFiles = {
-      canOpen: remote.session.canOpenWorkspacePath,
-      applications: remote.session.workspacePathApplications,
-      open: remote.session.openWorkspacePath,
-    };
-  }
+  remote.desktopFiles = {
+    canOpen: remote.session.canOpenWorkspacePath,
+    applications: remote.session.workspacePathApplications,
+    open: remote.session.openWorkspacePath,
+  };
   const sidebarRight = { openResourceIn(session, address, { destination, params }) {
     if (session !== host.current?.session || active?.kind !== 'file') return Promise.resolve(failed);
     return destination === 'float' ? current('float', { address, line: params?.line }) : current('sidebar');
@@ -167,7 +165,7 @@ export function createFileMenu(host, slots) {
   return {
     contextMenus, globals, remote, sidebarRight, Portal, show, clear, dismiss,
     install(ctx) {
-      host.load({ 'file-actions': '07282fee83c22e8d87112799680afe73f1203ed5910730e89b22d83c4ea2d9d3' },
+      host.load({ 'file-actions': 'eca54b3f63b556c8bfdeafa4c55ff5fffb4f3e440cc127759311be4fffda1e12' },
         { globals, windowGlobals }).get('file-actions').apply(ctx);
     },
     reply(message) {

@@ -20,8 +20,8 @@ const attachmentLabels = {
 export function createComposerClient(host, archive) {
   const clients = host.load({
     goal: goalClientDigest,
-    attachment: 'e7b05941d172c5096a34be7a90a119b52c53dcb6669d4e0a18f6b1177293e254',
-    plan: '0b283b605a9313d40a04fc051fcbcc24cdbbfa6f68b6e67ebf5d4376cde1f3b9',
+    attachment: '1fb4c5468ce5859112516969abeb679c575aa8ae899df8891e775f11fa92036e',
+    plan: 'a3b7d149f8f2cfe2fe7a8325295353315d5f1c63e42e64466980fcb5b06b1ef8',
   });
   const slots = createSlots([goalSeat, attachmentSeat, planSeat, 'conversation.user.text.node', 'main']);
   const locale = createLocale({ fallback: attachmentLabels });

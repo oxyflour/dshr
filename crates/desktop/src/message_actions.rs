@@ -67,10 +67,25 @@ impl Conversation {
 }
 
 // DSH-ADAPT[message-actions] 原生备用复制、分支和反馈按钮统一为 28 像素圆形，图标 16 像素，行内间距 8 像素。
-pub(super) fn action_button(id: (&'static str, usize), icon: IconName, active: bool, cx: &App) -> Button {
+pub(super) fn action_button(
+    id: (&'static str, usize),
+    icon: IconName,
+    active: bool,
+    cx: &App,
+) -> Button {
     let colors = &cx.theme().colors;
-    Button::new(id).ghost().small().w(px(28.)).h(px(28.)).p_0().rounded_full()
-        .child(Icon::new(icon).size(px(16.)).color(if active { colors.primary } else { colors.muted_foreground }))
+    Button::new(id)
+        .ghost()
+        .small()
+        .w(px(28.))
+        .h(px(28.))
+        .p_0()
+        .rounded_full()
+        .child(Icon::new(icon).size(px(16.)).color(if active {
+            colors.primary
+        } else {
+            colors.muted_foreground
+        }))
 }
 
 pub(super) fn row(
@@ -91,11 +106,20 @@ pub(super) fn row(
     let copy = message.copy_text().map(|_| {
         let view = view.downgrade();
         let scope = scope.clone();
-        action_button(("copy-message", index), if copied { IconName::Check } else { IconName::Copy }, copied, cx)
-            .tooltip(if copied { "已复制" } else { "复制" })
-            .on_click(move |_, _, cx| {
-                let _ = view.update(cx, |this, cx| this.copy_message(&scope, index, cx));
-            })
+        action_button(
+            ("copy-message", index),
+            if copied {
+                IconName::Check
+            } else {
+                IconName::Copy
+            },
+            copied,
+            cx,
+        )
+        .tooltip(if copied { "已复制" } else { "复制" })
+        .on_click(move |_, _, cx| {
+            let _ = view.update(cx, |this, cx| this.copy_message(&scope, index, cx));
+        })
     });
     let feedback = message
         .feedback_id

@@ -10,7 +10,7 @@ import { clientRegistry } from './client-registry.mjs';
 import { inspectDesktopArchive, readDesktopRelease } from '../dsh/desktop-asar.mjs';
 import { artifact, cache, registry, root, verifySource } from './source.mjs';
 
-const pin = registry.candidate;
+const pin = registry.candidate ?? registry.active;
 const version = '0.3.0-rc.1';
 assert.equal(pin.tag, 'dsh-v' + version);
 verifySource(pin);

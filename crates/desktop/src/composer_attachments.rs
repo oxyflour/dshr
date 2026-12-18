@@ -935,7 +935,12 @@ mod tests {
             unreachable!()
         };
         attachment["bytes"] = json!(1);
-        assert!(corrupt.content.verify_staged_attachment(home, &Cancellation::default()).is_err());
+        assert!(
+            corrupt
+                .content
+                .verify_staged_attachment(home, &Cancellation::default())
+                .is_err()
+        );
         let mut missing = image.clone();
         let SubmittedContent::Image { attachment } = &mut missing.content else {
             unreachable!()

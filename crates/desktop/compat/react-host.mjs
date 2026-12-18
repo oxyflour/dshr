@@ -18,6 +18,7 @@ export { bindStore, createLocale, createSlots } from './react-state.mjs';
 
 export function createReactHost(archivePath, output) {
   let current;
+  let dockkitClient;
   const document = {
     baseURI: 'dsh-app://app/', fonts: new EventTarget(),
     documentElement: { dataset: { platform }, hasAttribute: name => name === 'data-platform' },
@@ -32,23 +33,17 @@ export function createReactHost(archivePath, output) {
       },
     },
   };
-  const registry = globalThis.dshrClients03;
   const { design, base, elevation, frontend } = inspectDesktopArchive(archivePath, archive => {
     verifyRelease(archive);
     const theme = 'dsh/node_modules/@deepseek-ai/dsh-client-ui-theme/src/styles/';
     return { design: archive.readText(theme + 'design-platform.css'), base: archive.readText(theme + 'base.css'),
-      elevation: registry
-        ? archive.readText(theme + 'gradient-shadow-text.css')
-        : (archive.entry?.(theme + 'gradient-shadow-text.css') ? archive.readText(theme + 'gradient-shadow-text.css') : ''),
-      frontend: registry
-        ? verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
-          '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b')
-        : verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-web-frontend/dist/assets/index-Ciz7DZxv.js',
-        '65411dabad4de33466b12643cf30376d3d41ea1b7ce10ce329e97c89992d308b') };
+      elevation: archive.readText(theme + 'gradient-shadow-text.css'),
+      frontend: verified(archive, 'dsh/node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
+        '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b') };
   });
 
   const { addSheet, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle,
-    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue } = createStyleEngine(elevation ? [base, design, elevation] : [base, design], () => current);
+    inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue } = createStyleEngine([base, design, elevation], () => current);
 
   function buildElementMeta(view, id, siblingsMeta = [], index = 0, count = 1) {
     const node = view.nodes.get(id);
@@ -91,7 +86,29 @@ export function createReactHost(archivePath, output) {
     return false;
   }
 
-  function publish(view) {
+  function topChildId(view, id) {
+    let cur = id;
+    while (cur !== undefined && cur !== view.element) {
+      const parent = view.parents?.get(cur);
+      if (parent === view.element) return cur;
+      cur = parent;
+    }
+    return undefined;
+  }
+
+  function collectActiveSeats(view, cid, activeSeats) {
+    const node = view.nodes.get(cid);
+    if (!node) return;
+    if (node.seat) {
+      activeSeats.add(node.seat);
+      return;
+    }
+    if (!node.events?.length && !node.portal) {
+      for (const sub of node.children) collectActiveSeats(view, sub, activeSeats);
+    }
+  }
+
+  function publish(view, dirtyTopIds) {
     const activeHoverSources = new Set();
     const serialize = (id, zoom, noWrap = false, inherited, ancestors = [], restDisplays, hoverDisplays, ancMeta = [], elMeta) => {
       const node = view.nodes.get(id);
@@ -239,27 +256,114 @@ export function createReactHost(archivePath, output) {
       count: 1,
     };
     const rootAncestors = [rootMeta];
+    if (view.emitSeats) {
+      const rootNode = view.nodes.get(view.element);
+      if (!rootNode) {
+        view.emitSeats([], new Set());
+        return;
+      }
+      const validChildIds = rootNode.children.filter(cid => view.nodes.has(cid));
+      const activeSeats = new Set();
+      for (const cid of validChildIds) collectActiveSeats(view, cid, activeSeats);
+      const targetIds = dirtyTopIds instanceof Set
+        ? validChildIds.filter(cid => dirtyTopIds.has(cid))
+        : validChildIds;
+      if (!targetIds.length) {
+        view.emitSeats([], activeSeats);
+        return;
+      }
+      const rootElMeta = buildElementMeta(view, view.element);
+      const { style: matchedRaw, customVars } = matchRulesWithVars(
+        rootElMeta, rootAncestors, rootElMeta.siblings, rootElMeta.index, rootElMeta.count, undefined,
+      );
+      const matched = resolveColors(matchedRaw);
+      const effectiveExplicit = { ...rootNode.explicitStyle };
+      const merged = { ...matched, ...effectiveExplicit };
+      for (const [k, v] of Object.entries(merged)) {
+        if (v === null || v === undefined) delete merged[k];
+      }
+      const baseVars = Object.keys(customVars).length ? customVars : undefined;
+      const { style: computed, variables: nextVars } = inherit(rootNode.cssClasses, merged, baseVars);
+      const variables = computed.color !== undefined ? { ...nextVars, $currentColor: computed.color } : nextVars;
+      const restDisplays = resolveHoverDisplay(rootNode.cssClasses, undefined, undefined, computed);
+      if (restDisplays?.hidden) {
+        view.emitSeats([], activeSeats);
+        return;
+      }
+      const childRestDisplays = descendantDisplay(rootNode.cssClasses, Boolean(view.hovered?.has(view.element)), undefined);
+      const childHoverDisplays = descendantDisplay(rootNode.cssClasses, true, undefined, view.element);
+      const noWrap = rootNode.tag !== 'pre' && rootNode.tag !== 'textarea' && Boolean(computed?.noWrap);
+      const parents = parentClasses(rootNode.cssClasses);
+      const nextAncMeta = rootAncestors.concat([rootElMeta]);
+      const serialized = [];
+      for (const cid of targetIds) {
+        const child = serialize(cid, undefined, noWrap, variables, parents, childRestDisplays, childHoverDisplays, nextAncMeta);
+        if (!child) continue;
+        if (child.style?.contents && !child.events?.length && !child.seat && !child.portal) {
+          serialized.push(...child.children);
+        } else {
+          serialized.push(child);
+        }
+      }
+      view.emitSeats(serialized, activeSeats);
+      return;
+    }
     if (view.emit) view.emit(serialize(view.element, undefined, false, undefined, [], undefined, undefined, rootAncestors) ?? null);
     else emit(view, 'frame', { tree: serialize(view.element, undefined, false, undefined, [], undefined, undefined, rootAncestors) ?? null });
   }
 
-  function invalidate(view) {
+  function invalidate(view, nodeId) {
+    if (view.emitSeats) {
+      if (nodeId !== undefined && !view.dirtyAll) {
+        const top = topChildId(view, nodeId);
+        if (top !== undefined) (view.pendingDirtyTopIds ??= new Set()).add(top);
+        else view.dirtyAll = true;
+      } else {
+        view.dirtyAll = true;
+      }
+    }
     if (view.projectionPending) return;
     view.projectionPending = true;
     queueMicrotask(() => {
       view.projectionPending = false;
-      if (current === view) publish(view);
+      if (current === view) {
+        const dirty = view.emitSeats && !view.dirtyAll ? view.pendingDirtyTopIds : undefined;
+        view.dirtyAll = false;
+        view.pendingDirtyTopIds = undefined;
+        publish(view, dirty);
+      }
     });
   }
 
   function applyBatch(view, wire) {
     const removed = [];
     const nodes = view.nodes;
+    const incremental = Boolean(view.emitSeats);
+    const dirtyTopIds = incremental ? new Set() : undefined;
+    const touchedIds = incremental ? new Set() : undefined;
+    let dirtyAll = incremental && Boolean(view.dirtyAll);
+    if (incremental) {
+      view.dirtyAll = false;
+      if (dirtyAll) view.pendingDirtyTopIds = undefined;
+    }
     for (const [op, id, argument, detail] of JSON.parse(wire)) {
       const node = nodes.get(id);
       switch (op) {
-        case 'createElement': nodes.set(id, { id, children: [], events: [] }); break;
-        case 'destroyElement':
+        case 'createElement':
+          nodes.set(id, { id, children: [], events: [] });
+          if (incremental && !dirtyAll) touchedIds.add(id);
+          break;
+        case 'destroyElement': {
+          const parentId = view.parents?.get(id);
+          if (incremental && !dirtyAll) {
+            const top = topChildId(view, id);
+            if (top !== undefined && top !== id) dirtyTopIds.add(top);
+          }
+          if (parentId !== undefined) {
+            const parent = nodes.get(parentId);
+            if (parent) parent.children = parent.children.filter(child => child !== id);
+            view.parents.delete(id);
+          }
           dom.mutation(view, id, 'childList');
           view.hovered?.delete(id);
           nodes.delete(id);
@@ -268,29 +372,64 @@ export function createReactHost(archivePath, output) {
           view.handlers?.delete(id);
           removed.push(id);
           break;
+        }
         case 'appendChild':
         case 'insertBefore': {
           node.children = node.children.filter(child => child !== argument);
           const before = op === 'insertBefore' ? node.children.indexOf(detail) : -1;
           node.children.splice(before < 0 ? node.children.length : before, 0, argument);
+          if (incremental && !dirtyAll && view.parents?.has(argument)) {
+            const oldTop = topChildId(view, argument);
+            if (oldTop !== undefined && oldTop !== argument) dirtyTopIds.add(oldTop);
+          }
+          view.parents?.set(argument, id);
+          if (incremental && !dirtyAll) {
+            if (id === view.element) dirtyTopIds.add(argument);
+            else {
+              touchedIds.add(id);
+              touchedIds.add(argument);
+            }
+          }
           dom.mutation(view, id, 'childList');
           break;
         }
-        case 'setRoot': view.element = id; break;
-        case 'setText': node.text = argument; dom.mutation(view, id, 'characterData'); break;
+        case 'setRoot':
+          view.element = id;
+          if (incremental) dirtyAll = true;
+          break;
+        case 'setText':
+          node.text = argument;
+          dom.mutation(view, id, 'characterData');
+          if (incremental && !dirtyAll) {
+            if (id === view.element) dirtyAll = true;
+            else touchedIds.add(id);
+          }
+          break;
         case 'setStyle': {
           node.style = normalizeStyleObject(argument);
           if (node.style.scroll || node.role || node.previewLine !== undefined) {
             node.style.highlightColor = color(token('--dsw-alias-interactive-bg-hover'));
             node.style.focusColor = color(token('--dsw-alias-state-business-primary'));
           }
+          if (incremental && !dirtyAll) {
+            if (id === view.element) dirtyAll = true;
+            else touchedIds.add(id);
+          }
           break;
         }
         case 'setEventListener':
           node.events = node.events.filter(event => event !== argument);
           if (detail) node.events.push(argument);
+          if (incremental && !dirtyAll) {
+            if (id === view.element) dirtyAll = true;
+            else touchedIds.add(id);
+          }
           break;
         case 'setCustomProp':
+          if (incremental && !dirtyAll) {
+            if (id === view.element) dirtyAll = true;
+            else touchedIds.add(id);
+          }
           if (argument === 'hostCssClasses') node.cssClasses = detail?.split(/\s+/);
           if (argument === 'hostAttrs') node.attrs = detail;
           if (argument === 'hostInitialStyle') {
@@ -348,7 +487,19 @@ export function createReactHost(archivePath, output) {
           break;
       }
     }
-    publish(view);
+    if (incremental) {
+      if (dirtyAll) {
+        publish(view);
+      } else {
+        for (const tid of touchedIds) {
+          const top = topChildId(view, tid);
+          if (top !== undefined) dirtyTopIds.add(top);
+        }
+        publish(view, dirtyTopIds);
+      }
+    } else {
+      publish(view);
+    }
     return removed;
   }
 
@@ -448,6 +599,36 @@ export function createReactHost(archivePath, output) {
     ] });
   }
 
+  function CheckboxInput({ checked = false, indeterminate = false, disabled = false, onChange, className, style: inlineStyle,
+    'aria-label': ariaLabel, title, autoFocus, 'data-modal-autofocus': modalAutofocus }) {
+    const filled = Boolean(checked || indeterminate);
+    return jsx('span', {
+      style: {
+        width: 16, height: 16, radius: 4, flexNone: true, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: token(filled ? '--dsw-alias-button-primary-fill' : '--dsw-alias-border-l4'),
+        backgroundColor: token(filled ? '--dsw-alias-button-primary-fill' : '--dsw-alias-bg-layer-1'),
+        ...styleFor(className), ...inlineStyle,
+      },
+      children: indeterminate
+        ? jsx('span', { style: { width: 8, height: 2, radius: 1, backgroundColor: token('--dsw-alias-label-primary-foreground') } }, 'dash')
+        : checked
+          ? jsx(controls.IconCheckOutlineRegular, { size: 12, style: { color: token('--dsw-alias-label-primary-foreground') } }, 'mark')
+          : null,
+    });
+  }
+  function NativeCheckbox({ checked = false, indeterminate = false, disabled = false, onChange, className, style: inlineStyle,
+    'aria-label': ariaLabel, title, autoFocus, 'data-modal-autofocus': modalAutofocus }) {
+    return jsx('button', {
+      type: 'button', role: 'checkbox', 'aria-checked': indeterminate ? 'mixed' : Boolean(checked),
+      'aria-label': ariaLabel, title, disabled, className,
+      'data-modal-autofocus': modalAutofocus || undefined, autoFocus,
+      onClick: event => { event?.stopPropagation?.(); if (!disabled) onChange?.({ target: { checked: !checked } }); },
+      style: { flexNone: true, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', ...styleFor(className), ...inlineStyle },
+      children: jsx(CheckboxInput, { checked, indeterminate }, 'box'),
+    });
+  }
+
   function hosted(create, tag, props, key) {
     if (typeof tag !== 'string') return create(tag, props, key);
     if (props.role === 'treeitem') {
@@ -455,6 +636,21 @@ export function createReactHost(archivePath, output) {
     }
     if (tag === 'details') return create(Details, props, key);
     if (tag === 'select') return create(Select, props, key);
+    if (tag === 'input' && props.type === 'checkbox') return create(NativeCheckbox, props, key);
+    if (tag === 'label' && !props.onClick) {
+      const checkbox = React.Children.toArray(props.children)
+        .find(child => React.isValidElement(child) && child.type === NativeCheckbox);
+      if (checkbox) {
+        props = {
+          ...props,
+          onClick: () => {
+            if (!checkbox.props.disabled) {
+              checkbox.props.onChange?.({ target: { checked: !checkbox.props.checked } });
+            }
+          },
+        };
+      }
+    }
     const link = tag === 'a' && typeof props.href === 'string';
     const attrs = {};
     for (const [k, v] of Object.entries(props)) {
@@ -622,7 +818,7 @@ export function createReactHost(archivePath, output) {
         const id = event.currentTarget.id;
         if (inside) hovered.add(id);
         else hovered.delete(id);
-        invalidate(owner);
+        invalidate(owner, id);
         handler?.(event);
       };
       props = { ...props, onPointerEnter: transition(true, props.onPointerEnter),
@@ -699,7 +895,7 @@ export function createReactHost(archivePath, output) {
   }
   const jsx = (tag, props, key) => hosted(runtime.jsx, tag, props, key);
   const jsxs = (tag, props, key) => hosted(runtime.jsxs, tag, props, key);
-  const icons = readControlIcons(frontend, registry && frontend);
+  const icons = readControlIcons(frontend, frontend);
   const controls = controlPrimitives({ jsx, token, document, icons });
   const iconTypes = new Set(Object.keys(icons).map(name => controls[name]));
   // Only evaluate the selected release's verified component definitions.
@@ -710,7 +906,6 @@ export function createReactHost(archivePath, output) {
     return frontend.slice(start, end);
   };
   function component(code, bindings) {
-    if (!registry) return runInNewContext(code, bindings);
     return runInNewContext(code, { ...bindings, react: React, react_jsx_runtime: bindings.m,
       react_dom: bindings.Tn, clsx: bindings.pe, IconCheckCircleOutlineRegular: bindings.nb,
       Toast_module_css_default: bindings.Eo, ShortcutKeys_module_css_default: bindings.ga,
@@ -734,30 +929,25 @@ export function createReactHost(archivePath, output) {
     if (!style && props.className !== 'text') return create(tag, props, key);
     return create(tag, { ...props, className: undefined, style, 'data-dshr-inline-flow': props.className === 'text' }, key);
   };
-  const StockToast = component(registry ? source('const HOLD_MS=', 'function fileSizeText(') + ';Toast'
-    : source('const PZ=3e3', 'function UZ(') + ';RZ', {
+  const StockToast = component(source('const HOLD_MS=', 'function fileSizeText(') + ';Toast', {
     x: React, Eo: toastClasses, nb: controls.IconCheckCircleOutlineRegular, setTimeout, clearTimeout,
     m: { Fragment: React.Fragment, jsx: (tag, props, key) => toastNode(jsx, tag, props, key),
       jsxs: (tag, props, key) => toastNode(jsxs, tag, props, key) },
     Tn: { createPortal: content => React.cloneElement(content, { hostPortal: true }) }, document,
     window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
   });
-  const StockDraggableImage = component(registry ? source('function useImageDrag(', 'var DropZone_module') + ';DraggableImage'
-    : source('function FZ(', 'function Mp(') + ';xb', {
+  const StockDraggableImage = component(source('function useImageDrag(', 'var DropZone_module') + ';DraggableImage', {
     x: React, m: { jsx, jsxs }, URL: globalThis.URL, AbortController,
     location: { href: document.baseURI, origin: globalThis.URL ? new URL(document.baseURI).origin : 'null' },
     window: { addEventListener: document.addEventListener, removeEventListener: document.removeEventListener },
   });
-  const fileLabels = runInNewContext(registry
-    ? source('function basename$1(', 'function classifyFileType(') + source('function fileSizeText(', 'function useImageDrag(')
-      + ';({ fileExtension, fileSizeText })'
-    : source('function bb(', 'function Nd(')
-    + source('function UZ(', 'function FZ(') + ';({ fileExtension: Np, fileSizeText: UZ })');
-  const ranking = runInNewContext(registry ? source('function relativeTime(', 'function isDarwinDesktop(') + ';({relativeTime})'
-    : source('function uB(', 'function pB(')
-    + ';({ relativeTime: uB, rankByName: fB })');
-  const ShortcutKeys = component(registry ? source('function ShortcutKeys(', 'const opposite=') + ';ShortcutKeys'
-    : source('function Sp(', 'const vH=') + ';Sp', {
+  const fileLabels = runInNewContext(
+    source('function basename$1(', 'function classifyFileType(')
+      + source('function fileSizeText(', 'function useImageDrag(')
+      + ';({ fileExtension, fileSizeText })',
+  );
+  const ranking = runInNewContext(source('function relativeTime(', 'function isDarwinDesktop(') + ';({relativeTime})');
+  const ShortcutKeys = component(source('function ShortcutKeys(', 'const opposite=') + ';ShortcutKeys', {
     ga: { keys: 'keys', tooltip: 'tooltip', joined: 'joined', separator: 'separator', key: 'key' },
     pe: (...classes) => classes.filter(Boolean).join(' '),
     // DSH-ADAPT[keycap] 既有快捷键提示保持单个键名单行。
@@ -766,9 +956,8 @@ export function createReactHost(archivePath, output) {
       : jsx(tag, { ...props, style: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true } }, key) },
   });
   const modals = [];
-  const fish = runInNewContext(registry ? source('const FISH_LOGO_VIEWBOX=', 'function FishLogo(')
-    + ';({ FISH_LOGO_VIEWBOX, FISH_LOGO_PATH })' : source('const Ca={width:', ';function WH(')
-    + ';({ FISH_LOGO_VIEWBOX: Ca, FISH_LOGO_PATH: fb })');
+  const fish = runInNewContext(source('const FISH_LOGO_VIEWBOX=', 'function FishLogo(')
+    + ';({ FISH_LOGO_VIEWBOX, FISH_LOGO_PATH })');
   const primitives = {
     ...controls,
     MarkdownDelegateProvider: ({ children }) => children,
@@ -797,8 +986,8 @@ export function createReactHost(archivePath, output) {
       if (current) emit(current, kind, fields);
     } }),
     ...fileLabels,
-    ...runInNewContext(registry ? source('const LANGUAGES=', 'function useCodeHighlighter(')
-      + ';({CODE_HIGHLIGHT_EXTENSIONS, languageForPath})' : 'const ' + source('Fw=new Map(', 'const qT=') + ';({ CODE_HIGHLIGHT_EXTENSIONS: WT, languageForPath: Hu })'),
+    ...runInNewContext(source('const LANGUAGES=', 'function useCodeHighlighter(')
+      + ';({CODE_HIGHLIGHT_EXTENSIONS, languageForPath})'),
     FileTypeIcon: ({ size, className }) => jsx(controls.ReferenceIconRegular, { kind: 'file', size, className }),
     useCodeHighlighter: () => () => undefined,
     HoverCard({ anchor, content, openDelayMs = 0, width = 540, positionRight = false, disabled = false,
@@ -976,6 +1165,137 @@ export function createReactHost(archivePath, output) {
       return jsx('span', { style: { width: size, height: size, radius: size / 2, flexNone: true,
         backgroundColor: state !== 'ongoing' ? paint : undefined, borderColor: state === 'ongoing' ? paint : undefined } });
     },
+    SegmentedControl({ id, value, options = [], onChange, label, disabled = false, className }) {
+      const selected = options.findIndex(option => option.value === value);
+      const list = React.useRef(null);
+      React.useEffect(() => {
+        const root = list.current;
+        if (!root || !root.contains(document.activeElement)) return;
+        root.querySelector('[role="tab"][aria-selected="true"]')?.focus();
+      }, [value]);
+      const onKeyDown = event => {
+        const walkKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+        if (!walkKeys.has(event.key) || !options.length) return;
+        event.preventDefault();
+        const enabled = options.filter(option => option.disabled !== true);
+        let target;
+        if (event.key === 'Home') target = enabled[0];
+        else if (event.key === 'End') target = enabled.at(-1);
+        else {
+          const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+          const base = selected < 0 ? 0 : selected;
+          for (let offset = 1; offset < options.length; offset += 1) {
+            const candidate = options[((base + step * offset) % options.length + options.length) % options.length];
+            if (candidate && candidate.disabled !== true) {
+              target = candidate;
+              break;
+            }
+          }
+        }
+        if (target && target.value !== value) onChange?.(target.value);
+      };
+      return jsx('div', {
+        ref: list, role: 'tablist', 'aria-label': label, className,
+        style: {
+          flexDirection: 'row', alignItems: 'center', gap: 2, padding: [4], flexNone: true,
+          radius: Number.parseFloat(token('--dsw-radius-md')) || 8,
+          backgroundColor: token('--dsw-alias-interactive-bg-hover'),
+          ...styleFor(className),
+        },
+        children: options.map(option => {
+          const active = option.value === value;
+          return jsx('button', {
+            id: id ? `${id}-${option.value}` : undefined, type: 'button', role: 'tab',
+            'aria-selected': active, 'aria-controls': id ? `${id}-${option.value}-panel` : undefined,
+            tabIndex: active ? 0 : -1, disabled: disabled || option.disabled === true, title: option.title,
+            onClick: () => { if (!active) onChange?.(option.value); },
+            onKeyDown,
+            style: {
+              flexNone: true, noWrap: true, height: 28, padding: [0, 16], fontSize: 13, fontWeight: 500, lineHeight: 20,
+              radius: Number.parseFloat(token('--dsw-radius-sm')) || 6,
+              color: token(active ? '--dsw-alias-label-primary' : '--dsw-alias-label-secondary'),
+              ...(active ? { backgroundColor: token('--dsw-alias-bg-layer-1') } : { hoverColor: token('--dsw-alias-interactive-bg-hover') }),
+            },
+            children: option.label,
+          }, option.value);
+        }),
+      });
+    },
+    SegmentedTabs: ({ label, items = [], value, onChange, size = 'md', className }) => {
+      const small = size === 'sm';
+      return jsx('div', {
+        role: 'tablist', 'aria-label': label, className,
+        style: {
+          flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap',
+          padding: [small ? 2 : 4],
+          radius: Number.parseFloat(token('--dsw-radius-md')) || 8,
+          backgroundColor: token('--dsw-alias-bg-module-platform'),
+          ...styleFor(className),
+        },
+        children: items.map(item => {
+          const active = item.value === value;
+          return jsx('button', {
+            type: 'button', role: 'tab', 'aria-selected': active, 'aria-pressed': active,
+            'aria-controls': item.panelId, tabIndex: active ? 0 : -1,
+            style: {
+              flexNone: true, noWrap: true, height: small ? 30 : 34, padding: [0, 12],
+              radius: Number.parseFloat(token('--dsw-radius-md')) || 8,
+              fontSize: small ? 13 : 14, lineHeight: 20, fontWeight: active ? 500 : undefined,
+              color: token(active ? '--dsw-alias-label-primary' : '--dsw-alias-label-secondary'),
+              backgroundColor: active ? token('--dsw-alias-bg-layer-3') : undefined,
+              hoverColor: token('--dsw-alias-interactive-bg-hover'),
+            },
+            onClick: () => onChange?.(item.value), children: item.label,
+          }, item.value);
+        }),
+      });
+    },
+    Checkbox: ({ checked = false, onChange, label, disabled = false, title, className, modalAutofocus = false, indeterminate = false }) => jsx('button', {
+      type: 'button', role: 'checkbox', 'aria-checked': indeterminate ? 'mixed' : Boolean(checked),
+      'aria-label': typeof label === 'string' ? label : undefined, title, disabled, className,
+      'data-modal-autofocus': modalAutofocus || undefined,
+      onClick: () => { if (!disabled) onChange?.(!checked); },
+      style: {
+        flexDirection: 'row', alignItems: 'center', gap: 8, flexNone: true,
+        fontSize: 14, lineHeight: 20, color: token('--dsw-alias-label-primary'),
+        ...styleFor(className),
+      },
+      children: [
+        jsx(CheckboxInput, { checked, indeterminate, disabled }, 'box'),
+        label != null ? jsx('span', { children: label }, 'label') : null,
+      ],
+    }),
+    Pill: ({ active = false, className, children, onClick, ...rest }) => jsx(onClick ? 'button' : 'span', {
+      ...(onClick ? { type: 'button', onClick } : {}),
+      ...rest, className,
+      style: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexNone: true, noWrap: true,
+        padding: [4, 10], radius: 999, fontSize: 12, lineHeight: 18,
+        backgroundColor: token(active ? '--dsw-alias-bg-skeleton' : '--dsw-alias-bg-layer-1'),
+        color: token('--dsw-alias-label-primary'),
+        ...(onClick ? { hoverColor: token('--dsw-alias-interactive-bg-hover') } : {}),
+        ...styleFor(className), ...rest.style,
+      },
+      children,
+    }),
+    pointerModality: () => false,
+    usePointerGrace(close) {
+      const timerRef = React.useRef(null);
+      const closeRef = React.useRef(close);
+      closeRef.current = close;
+      const cancel = React.useCallback(() => {
+        if (timerRef.current === null) return;
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }, []);
+      const arm = React.useCallback(() => {
+        cancel();
+        timerRef.current = setTimeout(() => { timerRef.current = null; closeRef.current(); }, 200);
+      }, [cancel]);
+      React.useEffect(() => cancel, [cancel]);
+      return { arm, cancel };
+    },
+    modalSelector: '[role="dialog"][aria-modal="true"], [data-menu-popup], [role="menu"]',
     Button: ({ variant, icon, children, size, ...props }) => {
       const primary = variant === 'primary';
       const small = size === 'sm';
@@ -1017,20 +1337,16 @@ export function createReactHost(archivePath, output) {
       variant: className === 'save' ? 'primary' : 'outline', 'aria-label': props['aria-label'] ?? props.children }, key);
     return jsx(tag, { ...props, style: formStyles[className] }, key);
   };
-  Object.assign(primitives, component(registry
-    ? source('function SettingsForm(', 'var fields_module_css_default=') + source('function SettingsValueField(', 'var ShikiError=')
-      + ';({SettingsForm, SettingsValueField, SettingsFormModel, settingsNumberField, settingsTextField})'
-    : source('function VZ(', 'const qZ=[lC,cC,uC]')
-    + ';({SettingsForm:VZ,SettingsValueField:HZ,SettingsFormModel:KZ,settingsNumberField:BZ,settingsTextField:WZ})', {
+  Object.assign(primitives, component(
+    source('function SettingsForm(', 'var fields_module_css_default=') + source('function SettingsValueField(', 'var ShikiError=')
+      + ';({SettingsForm, SettingsValueField, SettingsFormModel, settingsNumberField, settingsTextField})', {
     x: React, m: { jsx: formNode, jsxs: formNode }, kp: createSnapshotStore,
     Oo: formClasses, Mt: formClasses, Yw: controls.IconQuestionOutlineRegular, Ep: controls.Tag,
   }));
 
   // The release frontend owns the zoom control's steps, menu and imperative label.
-  Object.assign(primitives, component(registry
-    ? source('const DOCUMENT_ZOOM=', 'var Pill_module_css_default=') + ';({DOCUMENT_ZOOM,ZoomControls})'
-    : source('const ar={minimum:', 'function jp(')
-    + ';({DOCUMENT_ZOOM:ar,ZoomControls:zH})', {
+  Object.assign(primitives, component(
+    source('const DOCUMENT_ZOOM=', 'var Pill_module_css_default=') + ';({DOCUMENT_ZOOM,ZoomControls})', {
     x: React, m: { jsx, jsxs }, pe: () => '', ri: {}, xp: controls.IconChevronDownOutlineRegular,
     Gn: ({ label, children }) => jsx('span', { title: label, children }),
     Pi: ({ size, className, ...props }) => jsx(primitives.Button, props),
@@ -1125,7 +1441,7 @@ export function createReactHost(archivePath, output) {
       }
       const requireModule = id => {
         if (id === '@deepseek-ai/dsh-client-ui-dockkit/client') {
-          return load({ dockkit: '7e4c75fa42ab5bd54cc19c59a06af91bd833741eea6bad2e8c3175a2ff7621f8' }).get('dockkit');
+          return dockkitClient ??= load({ dockkit: '7e4c75fa42ab5bd54cc19c59a06af91bd833741eea6bad2e8c3175a2ff7621f8' }).get('dockkit');
         }
         if (id === '@deepseek-ai/dsh-client-ui-slots/client' ||
             id === '@deepseek-ai/dsh-client-ui-primitives/client') id = id.slice(0, -7);
@@ -1262,13 +1578,32 @@ export function createReactHost(archivePath, output) {
     view.selection.abort();
     view.root?.unmount();
     for (const dispose of view.disposers.reverse()) dispose();
+    view.disposers.length = 0;
+    for (const element of view.elements.values()) {
+      element.listeners?.clear();
+      element.observers?.clear();
+      element.geometryObservers?.clear();
+    }
+    view.elements.clear();
+    view.nodes.clear();
+    view.parents.clear();
+    view.handlers.clear();
+    view.requests.clear();
+    view.hovered?.clear();
+    view.pendingDirtyTopIds?.clear();
+    view.userTextRegistries?.clear();
+    view.root = undefined;
+    view.component = undefined;
+    view.emit = undefined;
+    view.emitSeats = undefined;
+    view.feedback = undefined;
   }
 
   function open(message, fields = {}) {
     close();
     current = { ...message, ...fields, abort: new AbortController(), disposers: [],
       requests: new Map(), selection: new AbortController(),
-      nodes: new Map(), elements: new Map(), handlers: new Map() };
+      nodes: new Map(), parents: new Map(), elements: new Map(), handlers: new Map() };
     return current;
   }
 

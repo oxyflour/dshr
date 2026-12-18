@@ -138,10 +138,10 @@ impl Leases {
             );
             if let Some(key) = grant.provides.as_ref() {
                 sources.push((key, &row.id, keys));
-            } else if let Some(target) = &grant.extends {
-                if let Some((_, _, deps)) = sources.iter_mut().find(|(key, _, _)| *key == target) {
-                    deps.extend(keys);
-                }
+            } else if let Some(target) = &grant.extends
+                && let Some((_, _, deps)) = sources.iter_mut().find(|(key, _, _)| *key == target)
+            {
+                deps.extend(keys);
             }
             let mut reuse = false;
             for lease in self.0.values() {

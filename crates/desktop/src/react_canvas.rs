@@ -32,7 +32,9 @@ pub(super) fn decode_canvas_asset(encoded: String) -> Option<Value> {
         return None;
     }
     let channels: Vec<_> = atlas
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .flat_map(|pixel| [pixel[0], pixel[1]])
         .collect();
     Some(json!({"width":width, "height":height, "channels":STANDARD.encode(channels)}))
@@ -299,7 +301,7 @@ impl CanvasRasterizer {
             }
             svg_pixels(svg.as_bytes(), Some(MAX_FRAME_EDGE)).ok()?
         };
-        for pixel in image.chunks_exact_mut(4) {
+        for pixel in image.as_chunks_mut::<4>().0 {
             pixel.swap(0, 2);
         }
         Some(CanvasImage {
@@ -321,7 +323,7 @@ impl CanvasImage {
         self.pixels
             .as_bytes(0)
             .into_iter()
-            .flat_map(|bytes| bytes.chunks_exact(4))
+            .flat_map(|bytes| bytes.as_chunks::<4>().0.iter())
             .filter(|pixel| pixel[3] != 0)
             .count()
     }

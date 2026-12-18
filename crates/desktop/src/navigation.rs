@@ -48,7 +48,9 @@ impl Conversation {
                     .then(|| crate::ui_preferences::UiPreferences::load(&home).ok())
                     .flatten(),
                 crate::delegation_preferences::menu(&home).ok(),
-                reopen.then(|| crate::workspace_state::SidebarPreferences::load(&home).unwrap_or_default()),
+                reopen.then(|| {
+                    crate::workspace_state::SidebarPreferences::load(&home).unwrap_or_default()
+                }),
                 reopen.then(|| WorkspaceFolders::load(&home)),
             ))
         });
@@ -169,10 +171,19 @@ impl Conversation {
             .chain(self.background_turns.keys().map(|(path, _)| path));
         let mut folders = WorkspaceFolders::default();
         for path in paths {
-            folders.remember(path);
+            if !self.workspace_folders.is_removed(path) {
+                folders.remember(path);
+            }
         }
         self.workspace_folders.order_paths(&mut folders.paths);
         folders.paths
+    }
+
+    pub(super) fn workspace_title(&self, path: &Path) -> String {
+        self.workspace_folders
+            .title(path)
+            .map(str::to_owned)
+            .unwrap_or_else(|| super::folder_label(path))
     }
 
     pub(super) fn workspace_expanded(&self, path: &Path) -> bool {
@@ -210,6 +221,12 @@ impl Conversation {
             cx.notify();
             return;
         }
+        if self.workspace_folders.is_removed(&path)
+            && let Ok(home) = &self.data_home
+            && let Ok(folders) = WorkspaceFolders::restore_workspace(home, &path)
+        {
+            self.workspace_folders = folders;
+        }
         self.new_session_in(Some(path.clone()), cx);
         self.set_workspace_expanded(&path, true, cx);
     }
@@ -235,7 +252,10 @@ impl Conversation {
         let reuse = previous.is_some()
             && self.is_blank_conversation()
             && !self.turn_started
-            && self.agent_preset.as_ref().is_none_or(|(id, _)| id == &preset);
+            && self
+                .agent_preset
+                .as_ref()
+                .is_none_or(|(id, _)| id == &preset);
         if !reuse {
             self.create_workspace_session(path, cx);
             if self.session.as_ref().ok() == previous.as_ref() {
@@ -255,7 +275,8 @@ impl Conversation {
         text.push_str(&prompt);
         draft.reconcile(&text);
         self.composer_text = draft;
-        self.composer.update(cx, |input, cx| input.set_text(text, cx));
+        self.composer
+            .update(cx, |input, cx| input.set_text(text, cx));
         self.save_composer_text(cx);
         cx.notify();
     }
@@ -352,7 +373,8 @@ impl Conversation {
         self.record_title(&id, history.title);
         self.reset_transcript();
         self.queue = super::composer_queue::ComposerQueue::default();
-        self.queue.restore(history.queued_turns, history.queued_steps);
+        self.queue
+            .restore(history.queued_turns, history.queued_steps);
         self.model = history.model;
         self.save_composer_text(cx);
         self.activate_workspace(workspace);

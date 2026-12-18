@@ -44,6 +44,7 @@ pub(crate) fn is_collaboration_tool(name: &str) -> bool {
         || matches!(name, WORKFLOW | RUN_CODE)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn program_shell_admission(
     session: &mut Session,
     first: usize,
@@ -528,8 +529,7 @@ impl TeamSettings {
         let mut config = json!({ "root": std::path::absolute(root)?, "compression": "zstd",
             "teamTools": team_tools, "controlTools": control_tools, "workflow": workflow, "program": program });
         if let Some(profile) = profile {
-            let registry = profile.upstream_version == "0.3.0-rc.1";
-            let ptc_id = if registry { "tool-registry-ptc" } else { "tool-executor-ptc" };
+            let ptc_id = "tool-registry-ptc";
             let configured_ptc = profile
                 .entries
                 .iter()
@@ -567,23 +567,23 @@ impl TeamSettings {
                 (
                     program && configured_ptc,
                     "tool-executor-ptc",
-                    "@deepseek-ai/dsh-tool-executor-ptc",
+                    "@deepseek-ai/dsh-tool-registry-ptc",
                 ),
                 (workflow, "workflow-ptc", "@deepseek-ai/dsh-workflow-ptc"),
                 (workflow, "tool-workflow", "@deepseek-ai/dsh-tool-workflow"),
                 (
                     !configured_ptc,
                     "tool-executor-native",
-                    "@deepseek-ai/dsh-tool-executor-native",
+                    "@deepseek-ai/dsh-tool-registry-native",
                 ),
             ] {
                 if !enabled {
                     continue;
                 }
-                let (source, package) = match (registry, id) {
-                    (true, "tool-executor-ptc") => (ptc_id, "@deepseek-ai/dsh-tool-registry-ptc"),
-                    (true, "tool-executor-native") => ("tool-registry-native", "@deepseek-ai/dsh-tool-registry-native"),
-                    _ => (id, package),
+                let source = match id {
+                    "tool-executor-ptc" => ptc_id,
+                    "tool-executor-native" => "tool-registry-native",
+                    _ => id,
                 };
                 let settings = literal_tool_config(profile, source, package)?;
                 config[id] = settings.clone();
@@ -702,6 +702,7 @@ impl<'a> TeamBridge<'a> {
         crate::plugins_cli::decode_tool_reply(reply["result"].take(), &call.name)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn execute_program(
         &self,
         model: &mut dyn Model,

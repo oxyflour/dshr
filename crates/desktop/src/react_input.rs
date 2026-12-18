@@ -1,6 +1,6 @@
-use std::{ops::Range, path::PathBuf, rc::Rc};
 #[cfg(test)]
 use std::time::Duration;
+use std::{ops::Range, path::PathBuf, rc::Rc};
 
 use async_channel::Sender;
 use dshr_agent_core::SessionModel;
@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::{
     Conversation, TurnScope,
     composer_references::{DraftReference, ReferenceKind},
-    react_host::{Event, Node, Presentation, Scroll, Surface, anchored_portal, ReactClient},
+    react_host::{Event, Node, Presentation, ReactClient, Scroll, Surface, anchored_portal},
 };
 use crate::ui_preferences::ReferencePreferences;
 
@@ -95,15 +95,20 @@ struct Enter {
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[allow(clippy::enum_variant_names)]
 enum Frame {
     Providers,
-    Control { id: u64, method: String, args: Value },
+    Control {
+        id: u64,
+        method: String,
+        args: Value,
+    },
     Frame {
         revision: u64,
         open: bool,
-        tree: Option<Node>,
+        tree: Option<Box<Node>>,
         #[serde(flatten)]
-        controls: ControlTrees,
+        controls: Box<ControlTrees>,
         #[serde(default)]
         popup: bool,
     },
@@ -363,10 +368,21 @@ impl Conversation {
     fn connect_react_input(&mut self, height: f32, cx: &mut Context<Self>) {
         self.start_react_input(cx);
         let menu = &self.preset_menu;
-        let presets = menu.options.iter().map(|(id, name)| json!({
-            "id":id, "name":name, "isDefault":menu.default_preset.as_ref() == Some(id),
-        })).collect();
-        self.react_input.show(height, &self.default_model, Value::Array(presets), self.data_home.as_ref().ok());
+        let presets = menu
+            .options
+            .iter()
+            .map(|(id, name)| {
+                json!({
+                    "id":id, "name":name, "isDefault":menu.default_preset.as_ref() == Some(id),
+                })
+            })
+            .collect();
+        self.react_input.show(
+            height,
+            &self.default_model,
+            Value::Array(presets),
+            self.data_home.as_ref().ok(),
+        );
     }
 
     pub(super) fn react_input_panel(
@@ -476,7 +492,9 @@ impl Conversation {
             agent_preset_locked: self.agent_preset_locked,
             agent_preset_editable: !archived && !self.agent_preset_locked && editing,
             coding_tools: self.preset_menu.coding_tools,
-            team_enabled: self.preset_menu.team_default(self.command_preset(), self.agent_preset_locked)
+            team_enabled: self
+                .preset_menu
+                .team_default(self.command_preset(), self.agent_preset_locked)
                 .map(|default| self.messages.team_enabled(default)),
             model_used: !self.messages.outline.entries().is_empty(),
         };
@@ -577,7 +595,9 @@ impl Conversation {
         if client.serial != envelope.serial || client.selection.is_none() {
             return;
         }
-        if !client.is_current(self) { return; }
+        if !client.is_current(self) {
+            return;
+        }
         let client = &mut self.react_input;
         match envelope.frame {
             Frame::Control { id, method, args } => self.input_control(id, &method, args, cx),
@@ -596,15 +616,15 @@ impl Conversation {
                     }
                 }
                 client.open = open;
-                let highlight = tree.as_ref().and_then(selected_row);
+                let highlight = tree.as_deref().and_then(selected_row);
                 if highlight != client.highlight {
                     if let Some((_, index)) = highlight {
                         client.scrollbar.scroll_to_item(index);
                     }
                     client.highlight = highlight;
                 }
-                client.controls.apply(controls, popup, tree.as_ref(), cx);
-                client.tree = tree;
+                client.controls.apply(*controls, popup, tree.as_deref(), cx);
+                client.tree = tree.map(|node| *node);
                 cx.notify();
                 self.apply_input_control_focus(cx);
             }
@@ -693,7 +713,9 @@ impl Conversation {
     }
 
     fn apply_input_control_focus(&mut self, cx: &mut Context<Self>) {
-        let Some(focus) = self.react_input.controls.take_focus(cx) else { return; };
+        let Some(focus) = self.react_input.controls.take_focus(cx) else {
+            return;
+        };
         if self.react_input.controls.dialog_id().is_some() {
             self.react_input.controls.dialog_focus.set(focus);
         } else {
@@ -730,6 +752,7 @@ impl Conversation {
             })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn apply_react_edit(
         &mut self,
         revision: u64,
@@ -879,12 +902,15 @@ fn selected_row(node: &Node) -> Option<(u32, usize)> {
 }
 
 #[cfg(test)]
-pub(crate) fn assert_native_input_menu_geometry(home: &std::path::Path, workspace: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn assert_native_input_menu_geometry(
+    home: &std::path::Path,
+    workspace: &std::path::Path,
+) -> std::io::Result<()> {
     use std::{cell::Cell, collections::HashMap, io, time::Duration};
 
     use gpui::{App, AppContext, Entity, Render, WindowOptions, prelude::*, px};
 
-    use super::react_host::{Geometry, hidden_window_size, ReactClient};
+    use super::react_host::{Geometry, ReactClient, hidden_window_size};
 
     struct Sample {
         name: &'static str,
@@ -923,12 +949,21 @@ pub(crate) fn assert_native_input_menu_geometry(home: &std::path::Path, workspac
                     (true, _) => viewport.width - px(168.),
                     (false, _) => viewport.width * 0.5,
                 };
-                let control = self.conversation.update(cx, |this, cx| this.input_control_seat(seat, cx));
+                let control = self
+                    .conversation
+                    .update(cx, |this, cx| this.input_control_seat(seat, cx));
                 return div().size_full().relative().child(
-                    div().absolute().bottom(px(28.)).left(left).flex().children(control),
+                    div()
+                        .absolute()
+                        .bottom(px(28.))
+                        .left(left)
+                        .flex()
+                        .children(control),
                 );
             }
-            let Some(sample) = self.sample.as_ref() else { return div(); };
+            let Some(sample) = self.sample.as_ref() else {
+                return div();
+            };
             let surface = Surface {
                 namespace: "hosted-input-layout",
                 show_portals: true,
@@ -936,13 +971,25 @@ pub(crate) fn assert_native_input_menu_geometry(home: &std::path::Path, workspac
                 omit_native_slot: None,
                 markdown: None,
                 present: &|node| Presentation {
-                    scroll: node.style.scroll.then_some(Scroll { handle: None, max_height: Some(320.), shrink: false }),
-                    geometry: self.markers.get(&node.id).map(|marker| (marker, self.measurements.clone(), 1)),
+                    scroll: node.style.scroll.then_some(Scroll {
+                        handle: None,
+                        max_height: Some(320.),
+                        shrink: false,
+                    }),
+                    geometry: self
+                        .markers
+                        .get(&node.id)
+                        .map(|marker| (marker, self.measurements.clone(), 1)),
                     ..Presentation::default()
                 },
                 on_event: Rc::new(|_, _, _, _, _| {}),
             };
-            div().w(px(420.)).flex().flex_col().items_start().p_4()
+            div()
+                .w(px(420.))
+                .flex()
+                .flex_col()
+                .items_start()
+                .p_4()
                 .child(surface.render_on(&sample.root, &self.conversation, cx))
         }
     }
@@ -952,27 +999,54 @@ pub(crate) fn assert_native_input_menu_geometry(home: &std::path::Path, workspac
         let mut rows = Vec::new();
         let mut icon = None;
         root.visit(&mut |node| {
-            let is_row = if click { node.handles("click") } else {
-                node.handles("mouseDown") && !node.children.iter().any(|child| child.find(|node| node.handles("mouseDown")).is_some())
+            let is_row = if click {
+                node.handles("click")
+            } else {
+                node.handles("mouseDown")
+                    && !node
+                        .children
+                        .iter()
+                        .any(|child| child.find(|node| node.handles("mouseDown")).is_some())
             };
-            let Some(label) = node.find(|child| child.text.as_deref().is_some_and(|text| !text.trim().is_empty()))
-                .filter(|_| is_row) else { return; };
+            let Some(label) = node
+                .find(|child| {
+                    child
+                        .text
+                        .as_deref()
+                        .is_some_and(|text| !text.trim().is_empty())
+                })
+                .filter(|_| is_row)
+            else {
+                return;
+            };
             rows.push(node.id);
-            if icon.is_none() && let Some(svg) = node.find(Node::has_svg) {
+            if icon.is_none()
+                && let Some(svg) = node.find(Node::has_svg)
+            {
                 icon = Some((svg.id, label.id));
             }
         });
-        Ok(Sample { name, dark, root, rows, icon })
+        Ok(Sample {
+            name,
+            dark,
+            root,
+            rows,
+            icon,
+        })
     }
 
     fn portal(tree: &Value) -> Option<&Value> {
-        if tree["portal"] == true { return Some(tree); }
+        if tree["portal"] == true {
+            return Some(tree);
+        }
         tree["children"].as_array()?.iter().find_map(portal)
     }
 
     let (worker, frames) = ReactClient::Input.open::<Value>()?;
     let send = |message| worker.try_send(message).map_err(io::Error::other);
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
     let mut last_frame = String::new();
     let (samples, selectors) = runtime.block_on(async {
         tokio::time::timeout(Duration::from_secs(30), async {
@@ -1110,9 +1184,13 @@ pub(crate) fn assert_native_input_menu_geometry(home: &std::path::Path, workspac
     drop(worker);
     runtime.block_on(async {
         tokio::time::timeout(Duration::from_secs(5), async {
-            while let Ok(frame) = frames.recv().await { frame?; }
+            while let Ok(frame) = frames.recv().await {
+                frame?;
+            }
             Ok::<_, io::Error>(())
-        }).await.map_err(io::Error::other)?
+        })
+        .await
+        .map_err(io::Error::other)?
     })?;
 
     let profile = tempfile::tempdir()?;
@@ -1355,33 +1433,46 @@ fn installed_slash_menu_without_host() -> std::io::Result<()> {
     let skill = workspace.join(".agents/skills/local-menu-test");
     fs::create_dir_all(&skill)?;
     fs::create_dir(workspace.join(".git"))?;
-    fs::write(skill.join("SKILL.md"), "---\nname: local-menu-test\ndescription: Test slash invocation.\ndisable-model-invocation: true\n---\nTest.\n")?;
+    fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: local-menu-test\ndescription: Test slash invocation.\ndisable-model-invocation: true\n---\nTest.\n",
+    )?;
     let (worker, frames) = ReactClient::Input.open::<Value>()?;
     let send = |message| worker.try_send(message).map_err(io::Error::other);
-    send(json!({"kind":"show","serial":1,"session":"blank","height":320,
+    send(
+        json!({"kind":"show","serial":1,"session":"blank","height":320,
         "referenceScope":{"home":home,"workspace":workspace,"preset":"standard"},
-        "dark":false,"commands":true,"skills":true,"controls":{"blank":true}}))?;
+        "dark":false,"commands":true,"skills":true,"controls":{"blank":true}}),
+    )?;
     send(json!({"kind":"track","serial":1,"revision":1,"draft":"/","caret":1,"children":[]}))?;
-    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
-        tokio::time::timeout(Duration::from_secs(20), async {
-            let mut command = false;
-            let mut skill = false;
-            loop {
-                let frame = frames.recv().await.map_err(io::Error::other)??;
-                match frame["kind"].as_str() {
-                    Some("connect" | "error") => return Err(io::Error::other(frame.to_string())),
-                    Some("frame") if frame["open"] == true => {
-                        let tree = frame["tree"].to_string();
-                        command |= tree.contains("permission");
-                        skill |= tree.contains("local-menu-test");
-                        if command && skill { break; }
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            tokio::time::timeout(Duration::from_secs(20), async {
+                let mut command = false;
+                let mut skill = false;
+                loop {
+                    let frame = frames.recv().await.map_err(io::Error::other)??;
+                    match frame["kind"].as_str() {
+                        Some("connect" | "error") => {
+                            return Err(io::Error::other(frame.to_string()));
+                        }
+                        Some("frame") if frame["open"] == true => {
+                            let tree = frame["tree"].to_string();
+                            command |= tree.contains("permission");
+                            skill |= tree.contains("local-menu-test");
+                            if command && skill {
+                                break;
+                            }
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
-            }
-            Ok::<_, io::Error>(())
-        }).await?
-    })?;
+                Ok::<_, io::Error>(())
+            })
+            .await?
+        })?;
     assert!(!home.join("desktop-subagents.json").exists());
     assert!(!home.join("sessions").exists());
     Ok(())

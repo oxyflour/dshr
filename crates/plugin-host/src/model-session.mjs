@@ -12,8 +12,7 @@ function createModelSession(credential) {
     let environment = launch.createLaunchEnvironmentSnapshot([{ source: 'process', values }]);
     if (desktop) {
       const manifest = require(resolve(process.argv[1], '../package.json'));
-      const build = dsh === '0.3.0-rc.1' ? '644b8bfaad077cfdef8e12e9a99185faddc444bc' : '3f85d888b1297107937d9bd5b853f7e733e179a4';
-      if (manifest.version !== dsh || manifest.dshBuildCommit !== build) {
+      if (manifest.version !== dsh || manifest.dshBuildCommit !== '644b8bfaad077cfdef8e12e9a99185faddc444bc') {
         throw Error('The model worker requires the locked Desktop release');
       }
       const { loadLayeredEnv } = await import(locked('dsh-app-boot'));
@@ -39,7 +38,7 @@ function createModelSession(credential) {
       locked('dsh-llm-deepseek');
       await root.plugin(authorization.default, account.authorization ?? {});
       await root.plugin(service.default, account.config ?? {});
-      if (dsh === '0.3.0-rc.1') await root.plugin((await import(locked('dsh-deepseek-auth'))).default);
+      await root.plugin((await import(locked('dsh-deepseek-auth'))).default);
       await root.plugin(adapter, profile ?? {});
     }
     const providers = profiles ?? (accountRoute ? {} : { [provider]: profile });

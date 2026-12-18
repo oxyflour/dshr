@@ -17,7 +17,11 @@ pub(super) struct Scope {
 }
 
 impl Scope {
-    pub(super) async fn open(owner: crate::PluginRuntime, executable: &Path, home: &Path) -> io::Result<Self> {
+    pub(super) async fn open(
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+    ) -> io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let scope = Self {
             host: owner.acquire(executable, home).await?,

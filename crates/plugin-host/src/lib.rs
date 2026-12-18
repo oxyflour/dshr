@@ -5,7 +5,8 @@ mod code_highlight;
 mod desktop_environment;
 mod executor;
 pub use code_highlight::{
-    CodeDiffKind, CodeDiffRow, CodeSpan, DesktopCodeHighlighter, code_diff_lines, decode_diff, decode_syntax,
+    CodeDiffKind, CodeDiffRow, CodeSpan, DesktopCodeHighlighter, code_diff_lines, decode_diff,
+    decode_syntax,
 };
 pub use desktop_environment::{DesktopProviderEnvironment, desktop_provider_environment};
 mod workspace_changes;
@@ -14,13 +15,13 @@ mod workspace_dependency_tool;
 pub use workspace_dependency_tool::execute_workspace_dependency_tool;
 mod office;
 pub use office::OriginalOffice;
+mod desktop_graph;
+mod desktop_leases;
+mod desktop_shared;
 mod files;
 mod human_commands;
 mod instructions;
 mod mcp;
-mod desktop_graph;
-mod desktop_leases;
-mod desktop_shared;
 pub use desktop_shared::PluginRuntime;
 mod desktop_applications;
 pub use desktop_applications::DesktopFileAction;
@@ -29,9 +30,9 @@ pub use desktop_reference::DesktopFileSearch;
 mod desktop_export;
 pub use desktop_export::export_desktop_session;
 mod desktop_profile;
-pub use desktop_shared::DesktopStream;
 pub use desktop_profile::session_remote;
 pub use desktop_profile::{DesktopPackageChange, DesktopRegistrations, DesktopRemote};
+pub use desktop_shared::DesktopStream;
 mod turn_bindings;
 pub use turn_bindings::TurnBindings;
 mod desktop_mcp;
@@ -292,7 +293,11 @@ impl PluginHost {
         Self::build(root, Arc::new(ToolWorker::new(installation, timeout)), true)
     }
 
-    pub fn for_title_provider(root: Context, installation: &Path, settings: &TitleProviderSettings) -> Self {
+    pub fn for_title_provider(
+        root: Context,
+        installation: &Path,
+        settings: &TitleProviderSettings,
+    ) -> Self {
         Self::build(
             root,
             Arc::new(ToolWorker::for_title_provider(

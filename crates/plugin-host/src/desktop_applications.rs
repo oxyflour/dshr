@@ -8,7 +8,13 @@ pub enum DesktopFileAction {
 }
 
 impl DesktopFileAction {
-    pub async fn run(self, owner: crate::PluginRuntime, executable: &Path, home: &Path, path: &Path) -> io::Result<Value> {
+    pub async fn run(
+        self,
+        owner: crate::PluginRuntime,
+        executable: &Path,
+        home: &Path,
+        path: &Path,
+    ) -> io::Result<Value> {
         if !path.is_absolute() || !path.is_file() {
             return Err(io::ErrorKind::InvalidInput.into());
         }

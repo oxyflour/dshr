@@ -35,7 +35,14 @@ pub(super) struct Pane {
 }
 
 impl Conversation {
-    pub(super) fn show_review(&mut self, source: String, seq: u64, turn: u64, index: usize, cx: &mut Context<Self>) {
+    pub(super) fn show_review(
+        &mut self,
+        source: String,
+        seq: u64,
+        turn: u64,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) {
         if !self.can_open_session_plugins()
             || self.embedded_plugin_page.is_some()
             || self
@@ -47,9 +54,10 @@ impl Conversation {
         let client = &mut self.react_tool_cards;
         client.review_ticket += 1;
         let ticket = client.review_ticket;
-        if !client.send(json!({"kind":"showReview","serial":client.serial,"card":source,
-            "ticket":ticket,"seq":seq,"turn":turn,"index":index}))
-        {
+        if !client.send(
+            json!({"kind":"showReview","serial":client.serial,"card":source,
+            "ticket":ticket,"seq":seq,"turn":turn,"index":index}),
+        ) {
             return;
         }
         client.review = Some(Pane {
@@ -84,7 +92,8 @@ impl Conversation {
     }
 
     pub(super) fn visible_review_card(&self) -> Option<&Card> {
-        (self.embedded_plugin_page.is_none() && self.react_tool_cards.dock.file.is_none()).then_some(())?;
+        (self.embedded_plugin_page.is_none() && self.react_tool_cards.dock.file.is_none())
+            .then_some(())?;
         self.react_tool_cards.review.as_ref()?.card.as_ref()
     }
 
@@ -111,17 +120,36 @@ impl Conversation {
         self.select_document(scope, path, file.line, cx);
     }
 
-    fn select_document(&mut self, scope: &TurnScope, path: &str, line: Option<u64>, cx: &mut Context<Self>) {
+    fn select_document(
+        &mut self,
+        scope: &TurnScope,
+        path: &str,
+        line: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
         use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
-        const SEGMENT: &percent_encoding::AsciiSet =
-            &NON_ALPHANUMERIC.remove(b'.').remove(b'-').remove(b'_').remove(b':');
+        const SEGMENT: &percent_encoding::AsciiSet = &NON_ALPHANUMERIC
+            .remove(b'.')
+            .remove(b'-')
+            .remove(b'_')
+            .remove(b':');
         let encode = |value: &str| utf8_percent_encode(value, SEGMENT).to_string();
         let address = format!(
             "dsh-resource://file/session/{}/{}",
             encode(&scope.1),
-            path.split(['/', '\\']).map(encode).collect::<Vec<_>>().join("/")
+            path.split(['/', '\\'])
+                .map(encode)
+                .collect::<Vec<_>>()
+                .join("/")
         );
-        self.open_selected_preview(scope.clone(), self.react_tool_cards.serial, address, line, true, cx);
+        self.open_selected_preview(
+            scope.clone(),
+            self.react_tool_cards.serial,
+            address,
+            line,
+            true,
+            cx,
+        );
     }
 
     fn hide_docked_file(&mut self) {
@@ -159,7 +187,12 @@ impl Conversation {
         let scope = self.selected_scope()?;
         let serial = client.serial;
         let colors = &cx.theme().colors;
-        let mut tabs = div().id("document-tabs").flex().flex_1().min_w_0().overflow_x_scroll();
+        let mut tabs = div()
+            .id("document-tabs")
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .overflow_x_scroll();
         if let Some(review) = &client.review {
             let ticket = review.ticket;
             tabs = tabs.child(
@@ -183,7 +216,12 @@ impl Conversation {
         for (index, file) in client.dock.tabs.iter().enumerate().rev() {
             let file = file.clone();
             let scope = scope.clone();
-            let name = file.path.rsplit('/').next().unwrap_or(&file.path).to_owned();
+            let name = file
+                .path
+                .rsplit('/')
+                .next()
+                .unwrap_or(&file.path)
+                .to_owned();
             tabs = tabs.child(
                 Button::new(("document-tab", index))
                     .ghost()
@@ -283,7 +321,9 @@ impl Conversation {
                 .enable_all()
                 .build()
                 .ok()?;
-            let _lease = runtime.block_on(authorize(&home, Access::Changes, &cancel)).ok()?;
+            let _lease = runtime
+                .block_on(authorize(&home, Access::Changes, &cancel))
+                .ok()?;
             cancel.check().ok()?;
             super::super::react_presented_files::changed_path(&home, &target, seq, index)
                 .ok()
@@ -309,7 +349,14 @@ impl Conversation {
                     cx.notify();
                     return;
                 }
-                this.open_selected_preview(scope, this.react_tool_cards.serial, address, None, true, cx);
+                this.open_selected_preview(
+                    scope,
+                    this.react_tool_cards.serial,
+                    address,
+                    None,
+                    true,
+                    cx,
+                );
             });
         })
         .detach();
@@ -319,7 +366,9 @@ impl Conversation {
 #[test]
 #[ignore = "uses a locked Desktop installation and hidden GPUI window"]
 fn installed_changes_review_without_host() -> std::io::Result<()> {
-    use dshr_agent_core::{InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn_with_preset};
+    use dshr_agent_core::{
+        InteractiveSessions, InteractiveTurn, TurnOutcome, run_interactive_turn_with_preset,
+    };
     use std::fs;
     let root = tempfile::tempdir()?;
     let home = root.path().join("desktop");
@@ -358,7 +407,8 @@ fn installed_changes_review_without_host() -> std::io::Result<()> {
             allowed_tools: ["write".to_owned()].into(),
         },
         |recorded, _| {
-            let catalog = crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
+            let catalog =
+                crate::delegation_preferences::TurnCatalog::read(&home, recorded, &cancel)?;
             lease = Some(catalog.lease);
             Ok(children.bind_runtime(&workspace, id, catalog.runtime))
         },
@@ -402,22 +452,35 @@ fn document_fixture(office: bool) -> std::io::Result<()> {
     let id = "document-fixture";
     let header = json!({"type":"session","version":4,"id":id,"cwd":workspace,
         "createdAt":1,"isSeeded":false,"delegationDepth":0});
-    drop(V4SessionWriter::create(&home.join("sessions"), Encoding::Zstandard, &header, &[
-        json!({"seq":0,"time":1,"type":"turn/start","data":{"turn":1}}),
-        json!({"seq":1,"time":2,"type":"step/start","data":{"turn":1,"step":1}}),
-        json!({"seq":2,"time":3,"type":"assistant/message","surfaceOp":"append","data":{"turn":1,"step":1,"stream":[],
+    drop(V4SessionWriter::create(
+        &home.join("sessions"),
+        Encoding::Zstandard,
+        &header,
+        &[
+            json!({"seq":0,"time":1,"type":"turn/start","data":{"turn":1}}),
+            json!({"seq":1,"time":2,"type":"step/start","data":{"turn":1,"step":1}}),
+            json!({"seq":2,"time":3,"type":"assistant/message","surfaceOp":"append","data":{"turn":1,"step":1,"stream":[],
             "message":{"role":"assistant","id":"reply","source":{"kind":"model","provider":"scripted","model":"fixture"},
             "content":[{"type":"text","text":"[Report](./nested/report.PDF)"}]}}}),
-        json!({"seq":3,"time":4,"type":"step/end","data":{"turn":1,"step":1}}),
-        json!({"seq":4,"time":5,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
-    ])?);
-    if office { crate::compatibility_host::generate_office_fixture(&workspace.join("nested"))?; }
+            json!({"seq":3,"time":4,"type":"step/end","data":{"turn":1,"step":1}}),
+            json!({"seq":4,"time":5,"type":"turn/end","data":{"turn":1,"reason":{"kind":"completed"}}}),
+        ],
+    )?);
+    if office {
+        crate::compatibility_host::generate_office_fixture(&workspace.join("nested"))?;
+    }
     exercise_documents(home, workspace, store, id, None, office)
 }
 
 #[cfg(test)]
-fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core::InteractiveSessions,
-    id: &'static str, review: Option<u64>, office: bool) -> std::io::Result<()> {
+fn exercise_documents(
+    home: PathBuf,
+    workspace: PathBuf,
+    store: dshr_agent_core::InteractiveSessions,
+    id: &'static str,
+    review: Option<u64>,
+    office: bool,
+) -> std::io::Result<()> {
     use crate::conversation::{code_highlights::CodeHighlights, react_host::hidden_window_size};
     use gpui::{Bounds, WindowOptions, point, size};
     use std::{fs, io};
@@ -427,7 +490,10 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
         workspace.join("nested").join("笔记 #5.txt"),
         "first line\nsecond line\n",
     )?;
-    fs::write(workspace.join("nested").join("report.PDF"), document_pages::fixture())?;
+    fs::write(
+        workspace.join("nested").join("report.PDF"),
+        document_pages::fixture(),
+    )?;
     let history = store.history(&workspace, id)?;
     let sessions = store.list()?;
     let (send, result) = std::sync::mpsc::channel();
@@ -447,7 +513,8 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                     },
                     |window, app| {
                         app.new(|cx| {
-                            let mut view = Conversation::with_location(Ok(home), Ok(workspace.clone()), cx);
+                            let mut view =
+                                Conversation::with_location(Ok(home), Ok(workspace.clone()), cx);
                             view.main_window = Some(window.window_handle());
                             view.sessions = sessions;
                             view.restore(workspace, id.into(), history, cx);
@@ -463,39 +530,56 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                 let checked = async {
                     resize()?;
                     let button = |tree: &Node, label: &str| {
-                        tree.find(|n| n.handles("click") && n.label.as_deref().is_some_and(|text| text.contains(label)))
-                            .map(|n| n.id)
+                        tree.find(|n| {
+                            n.handles("click")
+                                && n.label.as_deref().is_some_and(|text| text.contains(label))
+                        })
+                        .map(|n| n.id)
                     };
-                    let opener =
-                        |this: &Conversation| button(&this.react_tool_cards.cards.get(&key)?.tree, "result.txt");
+                    let opener = |this: &Conversation| {
+                        button(&this.react_tool_cards.cards.get(&key)?.tree, "result.txt")
+                    };
                     wait_for_main_window(window, cx, "document Client ready", |this, _| {
                         this.react_tool_cards.worker.is_some()
-                    }).await?;
+                    })
+                    .await?;
                     for _ in 0..if review.is_some() { 2 } else { 0 } {
-                        wait_for_main_window(window, cx, "committed changed file", |this, _| opener(this).is_some())
-                            .await?;
+                        wait_for_main_window(window, cx, "committed changed file", |this, _| {
+                            opener(this).is_some()
+                        })
+                        .await?;
                         window
                             .update(cx, |this, _, _| {
-                                this.react_tool_cards
-                                    .card_event(opener(this).unwrap(), "click", json!({}))
+                                this.react_tool_cards.card_event(
+                                    opener(this).unwrap(),
+                                    "click",
+                                    json!({}),
+                                )
                             })
                             .unwrap();
                         wait_for_main_window(window, cx, "review diff", |this, _| {
                             this.visible_review_card().is_some_and(|card| {
                                 card.tree
-                                    .find(|n| n.text.as_deref().is_some_and(|t| t.contains("review fixture text")))
+                                    .find(|n| {
+                                        n.text
+                                            .as_deref()
+                                            .is_some_and(|t| t.contains("review fixture text"))
+                                    })
                                     .is_some()
                             })
                         })
                         .await?;
                         let (open, probe) = window
                             .update(cx, |this, _, cx| {
-                                assert!(
-                                    !this.embedded_sidebar.read(cx).started()
-                                );
+                                assert!(!this.embedded_sidebar.read(cx).started());
                                 let card = this.visible_review_card().unwrap();
                                 let open = button(&card.tree, "在侧边栏打开").unwrap();
-                                let probe = this.react_tool_cards.layout_probes.entry(open).or_default().clone();
+                                let probe = this
+                                    .react_tool_cards
+                                    .layout_probes
+                                    .entry(open)
+                                    .or_default()
+                                    .clone();
                                 cx.notify();
                                 (open, probe)
                             })
@@ -522,16 +606,18 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                                 .and_then(|file| file.card.as_ref())
                                 .is_some_and(|card| {
                                     card.tree
-                                        .find(|n| n.text.as_deref().is_some_and(|t| t.contains("review fixture text")))
+                                        .find(|n| {
+                                            n.text
+                                                .as_deref()
+                                                .is_some_and(|t| t.contains("review fixture text"))
+                                        })
                                         .is_some()
                                 })
                         })
                         .await?;
                         window
                             .update(cx, |this, _, cx| {
-                                assert!(
-                                    !this.embedded_sidebar.read(cx).started()
-                                );
+                                assert!(!this.embedded_sidebar.read(cx).started());
                                 this.close_docked_file(cx);
                                 assert!(this.visible_review_card().is_some());
                                 this.close_review(cx);
@@ -544,73 +630,120 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                             let scope = this.selected_scope().unwrap();
                             this.working_directory = Some(scope.0.join("nested"));
                             let file = FilePreview::new("笔记 #5.txt".into(), Some(2)).unwrap();
+                            this.open_workspace_sidebar(&scope, file, cx);
+                        })
+                        .unwrap();
+                    wait_for_main_window(window, cx, "docked document and line", |this, _| {
+                        this.react_tool_cards
+                            .dock
+                            .file
+                            .as_ref()
+                            .is_some_and(|file| {
+                                file.file.line == Some(2)
+                                    && file.card.as_ref().is_some_and(|card| {
+                                        card.tree
+                                            .find(|n| {
+                                                n.text
+                                                    .as_deref()
+                                                    .is_some_and(|t| t.contains("second line"))
+                                            })
+                                            .is_some()
+                                    })
+                            })
+                    })
+                    .await?;
+                    window
+                        .update(cx, |this, _, cx| {
+                            let scope = this.selected_scope().unwrap();
                             this.open_workspace_sidebar(
                                 &scope,
-                                file,
+                                FilePreview::new("report.PDF".into(), None).unwrap(),
                                 cx,
                             );
                         })
                         .unwrap();
-                    wait_for_main_window(window, cx, "docked document and line", |this, _| {
-                        this.react_tool_cards.dock.file.as_ref().is_some_and(|file| {
-                            file.file.line == Some(2)
-                                && file.card.as_ref().is_some_and(|card| {
-                                    card.tree
-                                        .find(|n| n.text.as_deref().is_some_and(|t| t.contains("second line")))
-                                        .is_some()
-                                })
-                        })
-                    })
-                    .await?;
-                    window.update(cx, |this, _, cx| {
-                        let scope = this.selected_scope().unwrap();
-                        this.open_workspace_sidebar(&scope, FilePreview::new("report.PDF".into(), None).unwrap(), cx);
-                    }).unwrap();
                     let rendered = |this: &Conversation, page: &str| {
                         let file = this.react_tool_cards.dock.file.as_ref()?;
                         let tree = &file.card.as_ref()?.tree;
                         tree.find(|n| n.text.as_deref() == Some(page))?;
                         let image = tree.find(|node| node.image.is_some())?.image.as_ref()?;
-                        file.images.iter().find(|raster| raster.source == image.source).map(|raster| raster.display.size(0))
+                        file.images
+                            .iter()
+                            .find(|raster| raster.source == image.source)
+                            .map(|raster| raster.display.size(0))
                     };
                     wait_for_main_window(window, cx, "first PDF page", |this, _| {
                         rendered(this, "1 / 2").is_some_and(|size| size.width.0 < size.height.0)
-                    }).await?;
-                    window.update(cx, |this, _, _| {
-                        let active = this.react_tool_cards.dock.file.as_ref().unwrap();
-                        let next = button(&active.card.as_ref().unwrap().tree, "下一页").unwrap();
-                        this.react_tool_cards.card_event(next, "click", json!({}));
-                    }).unwrap();
+                    })
+                    .await?;
+                    window
+                        .update(cx, |this, _, _| {
+                            let active = this.react_tool_cards.dock.file.as_ref().unwrap();
+                            let next =
+                                button(&active.card.as_ref().unwrap().tree, "下一页").unwrap();
+                            this.react_tool_cards.card_event(next, "click", json!({}));
+                        })
+                        .unwrap();
                     wait_for_main_window(window, cx, "second PDF page", |this, _| {
                         rendered(this, "2 / 2").is_some_and(|size| size.width.0 > size.height.0)
-                    }).await?;
+                    })
+                    .await?;
                     if office {
-                        window.update(cx, |this, _, cx| {
-                            let scope = this.selected_scope().unwrap();
-                            this.open_workspace_sidebar(&scope, FilePreview::new("budget.xlsx".into(), None).unwrap(), cx);
-                        }).unwrap();
-                        let has = |this: &Conversation, text: &str| this.react_tool_cards.dock.file.as_ref()
-                            .and_then(|file| file.card.as_ref()).is_some_and(|card| card.tree
-                                .find(|n| n.text.as_deref() == Some(text)).is_some());
+                        window
+                            .update(cx, |this, _, cx| {
+                                let scope = this.selected_scope().unwrap();
+                                this.open_workspace_sidebar(
+                                    &scope,
+                                    FilePreview::new("budget.xlsx".into(), None).unwrap(),
+                                    cx,
+                                );
+                            })
+                            .unwrap();
+                        let has = |this: &Conversation, text: &str| {
+                            this.react_tool_cards
+                                .dock
+                                .file
+                                .as_ref()
+                                .and_then(|file| file.card.as_ref())
+                                .is_some_and(|card| {
+                                    card.tree
+                                        .find(|n| n.text.as_deref() == Some(text))
+                                        .is_some()
+                                })
+                        };
                         wait_for_main_window(window, cx, "first worksheet", |this, _| {
                             has(this, "Office budget") && has(this, "42")
-                        }).await?;
-                        window.update(cx, |this, _, _| {
-                            let active = this.react_tool_cards.dock.file.as_ref().unwrap();
-                            let next = button(&active.card.as_ref().unwrap().tree, "下一工作表").unwrap();
-                            this.react_tool_cards.card_event(next, "click", json!({}));
-                        }).unwrap();
+                        })
+                        .await?;
+                        window
+                            .update(cx, |this, _, _| {
+                                let active = this.react_tool_cards.dock.file.as_ref().unwrap();
+                                let next =
+                                    button(&active.card.as_ref().unwrap().tree, "下一工作表")
+                                        .unwrap();
+                                this.react_tool_cards.card_event(next, "click", json!({}));
+                            })
+                            .unwrap();
                         wait_for_main_window(window, cx, "second worksheet", |this, _| {
                             has(this, "Office totals") && has(this, "=1+2")
-                        }).await?;
+                        })
+                        .await?;
                         for (name, landscape) in [("说明 #1.docx", false), ("brief.pptx", true)] {
-                            window.update(cx, |this, _, cx| {
-                                let scope = this.selected_scope().unwrap();
-                                this.open_workspace_sidebar(&scope, FilePreview::new(name.into(), None).unwrap(), cx);
-                            }).unwrap();
+                            window
+                                .update(cx, |this, _, cx| {
+                                    let scope = this.selected_scope().unwrap();
+                                    this.open_workspace_sidebar(
+                                        &scope,
+                                        FilePreview::new(name.into(), None).unwrap(),
+                                        cx,
+                                    );
+                                })
+                                .unwrap();
                             wait_for_main_window(window, cx, "Office Kit page", |this, _| {
-                                rendered(this, "1 / 1").is_some_and(|size| (size.width.0 > size.height.0) == landscape)
-                            }).await?;
+                                rendered(this, "1 / 1")
+                                    .is_some_and(|size| (size.width.0 > size.height.0) == landscape)
+                            })
+                            .await?;
                         }
                     }
                     window
@@ -621,14 +754,23 @@ fn exercise_documents(home: PathBuf, workspace: PathBuf, store: dshr_agent_core:
                             this.open_plugins(PluginsPage::Manager, cx);
                             assert!(this.manager_panel_open());
                             this.dismiss_plugin_panel(cx);
-                            assert_eq!(this.react_tool_cards.dock.file.as_ref().unwrap().id, docked);
+                            assert_eq!(
+                                this.react_tool_cards.dock.file.as_ref().unwrap().id,
+                                docked
+                            );
                             assert!(!this.embedded_sidebar.read(cx).started());
                             this.new_session(cx);
                         })
                         .unwrap();
-                    wait_for_main_window(window, cx, "document released on session switch", |this, _| {
-                        this.document_fullscreen().is_none() && this.react_tool_cards.dock.tabs.is_empty()
-                    })
+                    wait_for_main_window(
+                        window,
+                        cx,
+                        "document released on session switch",
+                        |this, _| {
+                            this.document_fullscreen().is_none()
+                                && this.react_tool_cards.dock.tabs.is_empty()
+                        },
+                    )
                     .await?;
                     Ok::<_, io::Error>(())
                 }

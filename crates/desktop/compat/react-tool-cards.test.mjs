@@ -892,8 +892,7 @@ test('stock message skill references open the catalog file only in the owning se
   const current = await next(frame => frame.kind === 'skillCatalogRequest' && frame.serial === 2);
   reply(2, current.request, 'C:/fixture/Current skill/SKILL.md');
   assert.deepEqual(await next(frame => frame.kind === 'skillResource'), { kind: 'skillResource', serial: 2,
-    address: registryRelease() ? 'dsh-resource://file/session/neighbor/C:/fixture/Current%20skill/SKILL.md'
-      : 'dsh-resource://file/session/neighbor/Current%20skill/SKILL.md' });
+    address: 'dsh-resource://file/session/neighbor/C:/fixture/Current%20skill/SKILL.md' });
 
   send({ kind: 'skillCatalogChanged', serial: 2 });
   event(chip(frame), 'click', { serial: 2 });
@@ -928,7 +927,7 @@ test('stock skill tool rows show the recorded lifecycle and scope their details'
   put({ ...call, phase: 'preparing' });
   let frame = await next(frame => frame.key === call.callId && nodes(frame).some(n => n.label === '准备加载技能'));
   assert(!has(frame, '准备加载技能'), 'screen-reader label must not create a second text run');
-  assert(nodes(frame).some(node => node.svg && node.style.width === (registryRelease() ? 14 : 16)));
+  assert(nodes(frame).some(node => node.svg && node.style.width === 14));
   assert.equal(disclosure(frame), undefined);
   put({ ...call, phase: 'start' });
   await next(frame => frame.key === call.callId && has(frame, 'project-guide'));
@@ -959,7 +958,7 @@ test('stock skill tool rows show the recorded lifecycle and scope their details'
   send({ kind: 'show', serial: 2, session: 'neighbor', workspace: 'C:/fixture' });
   const nested = { ...failure, parentCallId: 'ptc' };
   put({ callId: 'ptc', name: 'run_code', argsRaw: '{}', phase: 'start', subCalls: [nested] }, 2);
-  if (registryRelease()) await expandProgram(next, event, 'ptc', 2);
+  await expandProgram(next, event, 'ptc', 2);
   frame = await next(frame => frame.serial === 2 && frame.key === 'ptc' && has(frame, '无法加载技能'));
   event(stale, 'click', { serial: 1 });
   assert(!has(frame, '错误明细'));
@@ -1044,7 +1043,7 @@ test('stock Cordis cards render source tabs and follow the selected session inve
   const remove = settled(call('cordis_undefine', 'remove', { pluginId }), 46, '已移除');
   put({ ...call('run_code', 'program', {}), phase: 'start', subCalls: [{ ...remove, parentCallId: 'program' }] });
   const removing = await inventory();
-  if (registryRelease()) await expandProgram(next, event, 'program', 1);
+  await expandProgram(next, event, 'program', 1);
   await frameFor('program', '移除 Cordis 插件');
   reply(removing, { ok: true, value: [] });
   frame = await frameFor('latest', '包已不存在');
@@ -1662,11 +1661,9 @@ test('stock user text renders references and quotes with session-local credentia
   const upsert = (card, serial = 1) => send({ kind: 'upsert', card, serial });
   send(settings);
   upsert(card);
-  if (registryRelease()) {
-    const probe = await next(frame => frame.kind === 'referenceStat');
-    assert.equal(probe.path, 'notes/read me.md');
-    send({ kind: 'reply', request: probe.request, result: { ok: true } });
-  }
+  const probe = await next(frame => frame.kind === 'referenceStat');
+  assert.equal(probe.path, 'notes/read me.md');
+  send({ kind: 'reply', request: probe.request, result: { ok: true } });
   const hidden = await next(frame => frame.key === key && control(frame, 'read me.md'));
   assert(nodes(hidden).some(node => node.inlineFlow));
   assert(nodes(hidden).some(node => node.inlineRun));
@@ -1674,9 +1671,7 @@ test('stock user text renders references and quotes with session-local credentia
   assert(!JSON.stringify(hidden).includes(marker));
   event(control(hidden, 'read me.md'), 'key', { key: 'Enter' });
   assert.deepEqual(await next(frame => frame.kind === 'resource'),
-    { kind: 'resource', serial: 1, address: registryRelease()
-      ? 'dsh-resource://file/session/s1/C:/fixture/notes/read%20me.md'
-      : 'dsh-resource://file/session/s1/notes/read%20me.md' });
+    { kind: 'resource', serial: 1, address: 'dsh-resource://file/session/s1/C:/fixture/notes/read%20me.md' });
   const reveal = control(hidden, '显示密钥');
   event(reveal, 'click');
   const shown = await next(frame => frame.key === key && has(frame, marker));
@@ -1691,11 +1686,8 @@ test('stock user text renders references and quotes with session-local credentia
   send({ ...settings, serial: 2, session: 's2' });
   upsert(card, 2);
   const pending = await next(frame => frame.key === key && frame.serial === 2);
-  let staleProbe;
-  if (registryRelease()) {
-    assert(!control(pending, 'read me.md'));
-    staleProbe = await next(frame => frame.kind === 'referenceStat' && frame.serial === 2);
-  }
+  assert(!control(pending, 'read me.md'));
+  const staleProbe = await next(frame => frame.kind === 'referenceStat' && frame.serial === 2);
   event(reveal, 'click');
   send({ ...settings, serial: 3 });
   upsert(card, 3);
@@ -2019,5 +2011,46 @@ test('docked and floating document replies stay with their own tab and session',
   assert(!has(selected, 'retired body'));
   event(nodes(popup).find(n => n.label === '关闭浮窗'), 'click');
   assert.equal((await next(row => row.kind === 'filePreviewClose')).preview, 8);
+  await close();
+});
+
+test('incremental seat publishing coalesces burst upserts, preserves appearance refresh, and re-emits evicted keys',
+  { timeout: 12000 }, async t => {
+  const { send, next, nodes, close } = startTranscriptWorker(t);
+  const hasMarkdown = (frame, text) => nodes(frame).some(node => node.markdown?.includes(text));
+  send({ kind: 'show', session: 's1', workspace: 'C:/fixture', dark: false });
+  for (let i = 1; i <= 4; i++) {
+    send({ kind: 'upsert', card: { key: `assistant:${i}`, assistant: { text: `Message ${i}` } } });
+  }
+  const seen = new Map();
+  for (let i = 1; i <= 4; i++) {
+    const card = await next(frame => frame.kind === 'card' && frame.key.startsWith('assistant:') && !seen.has(frame.key));
+    seen.set(card.key, card.tree);
+  }
+  assert.equal(seen.size, 4);
+  assert(hasMarkdown({ tree: seen.get('assistant:3') }, 'Message 3'));
+
+  // Updating card 2 must emit assistant:2 without re-emitting unchanged cards 1/3/4.
+  send({ kind: 'upsert', card: { key: 'assistant:2', assistant: { text: 'Message 2 updated' } } });
+  const updated = await next(frame => frame.kind === 'card');
+  assert.equal(updated.key, 'assistant:2');
+  assert(hasMarkdown(updated, 'Message 2 updated'));
+
+  // Switching theme marks dirtyAll and re-emits mounted cards with updated styles.
+  send({ kind: 'appearance', dark: true, theme: { dark: true } });
+  const rethemed = new Set();
+  for (let i = 1; i <= 4; i++) {
+    const card = await next(frame => frame.kind === 'card' && frame.key.startsWith('assistant:'));
+    rethemed.add(card.key);
+  }
+  assert.equal(rethemed.size, 4);
+
+  // Evicting and re-upserting identical content re-emits because activeSeats cleaned frames.
+  send({ kind: 'evict', key: 'assistant:1' });
+  send({ kind: 'upsert', card: { key: 'assistant:4', assistant: { text: 'Message 4 updated' } } });
+  assert.equal((await next(frame => frame.kind === 'card' && frame.key === 'assistant:4')).key, 'assistant:4');
+  send({ kind: 'upsert', card: { key: 'assistant:1', assistant: { text: 'Message 1' } } });
+  const reupserted = await next(frame => frame.kind === 'card' && frame.key === 'assistant:1');
+  assert(hasMarkdown(reupserted, 'Message 1'));
   await close();
 });

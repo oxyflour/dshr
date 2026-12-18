@@ -41,7 +41,7 @@ fn launch(task: Launch) -> io::Result<()> {
             .spawn(move || {
                 let Ok(runtime) = Runtime::new() else { return };
                 runtime.set_max_stack_size(4 * 1024 * 1024);
-                runtime.set_memory_limit(256 * 1024 * 1024);
+                runtime.set_memory_limit(512 * 1024 * 1024);
                 let deadline = Rc::new(Cell::new(Instant::now()));
                 let limit = deadline.clone();
                 runtime
@@ -88,8 +88,7 @@ fn setup(
 ) -> rquickjs::Result<()> {
     let globals = ctx.globals();
     web::install(ctx)?;
-    globals.set("dshrClients03", archive.is_current())?;
-    let read = move |path: &str, digest: &str| archive.client_read(path, digest);
+    let read = move |path: &str, digest: &str| archive.read(path, digest);
     let binary = Rc::new(RefCell::new(read));
     let archive = binary.clone();
     globals.set(
@@ -187,7 +186,8 @@ async fn serve<T: DeserializeOwned>(
         if mode == "input" {
             services.prepare(message);
         }
-        if mode == "workspace" && message["kind"] == "show"
+        if mode == "workspace"
+            && message["kind"] == "show"
             && let Some(home) = message["shortcutHome"].as_str()
         {
             let path = std::path::Path::new(home).join("keybindings.json");
@@ -201,10 +201,12 @@ async fn serve<T: DeserializeOwned>(
 
     let mut services = input_services::Services::default();
     let mut wake = Wake::Tick;
+    let is_switch = |message: &Value| matches!(message["kind"].as_str(), Some("show" | "hide"));
     loop {
         if let Wake::Command(message) = &mut wake {
             prepare_command(mode, &mut services, message);
         }
+        let mut should_gc = matches!(&wake, Wake::Command(message) if is_switch(message));
         arm();
         let wait = context.with(|ctx| -> io::Result<i32> {
             let globals = ctx.globals();
@@ -214,7 +216,10 @@ async fn serve<T: DeserializeOwned>(
                         let receive = globals.get::<_, Function>("dshrReceive")?;
                         receive.call::<_, ()>((value.to_string(),))?;
                         for _ in 0..64 {
-                            let Ok(mut next) = input.try_recv() else { break };
+                            let Ok(mut next) = input.try_recv() else {
+                                break;
+                            };
+                            should_gc |= is_switch(&next);
                             prepare_command(mode, &mut services, &mut next);
                             receive.call::<_, ()>((next.to_string(),))?;
                         }
@@ -236,6 +241,9 @@ async fn serve<T: DeserializeOwned>(
                 .catch(&ctx)
                 .map_err(js_error)
         })?;
+        if should_gc {
+            runtime.run_gc();
+        }
         if matches!(wake, Wake::Close) {
             return Ok(());
         }
@@ -381,10 +389,9 @@ mod tests {
             if frame["serial"] == 2
                 && frame["revision"] == 1
                 && frame["model"].to_string().contains("Flash")
+                && let Some(id) = button(&frame["permission"], "工作区内修改")
             {
-                if let Some(id) = button(&frame["permission"], "工作区内修改") {
-                    break id;
-                }
+                break id;
             }
         };
         eprintln!("input ready without Host after {:?}", started.elapsed());
@@ -531,9 +538,11 @@ mod tests {
     #[ignore = "requires the locked Desktop archive"]
     fn embedded_ui_question_reopens_without_accepting_old_clicks() {
         let (tx, frames) = ReactClient::Questions.open::<Value>().unwrap();
-        let show = |serial| json!({"kind":"show","serial":serial,"session":"q","request":{
+        let show = |serial| {
+            json!({"kind":"show","serial":serial,"session":"q","request":{
             "callId":"same","keyed":true,"questions":[{"id":"color","question":"Which color?",
-            "options":[{"label":"Red","description":"Red color"},{"label":"Blue","description":"Blue color"}]}]}});
+            "options":[{"label":"Red","description":"Red color"},{"label":"Blue","description":"Blue color"}]}]}})
+        };
         tx.send_blocking(show(1)).unwrap();
         let old = next(&frames, "frame");
         let red = button(&old["tree"], "Red").unwrap();
@@ -547,7 +556,8 @@ mod tests {
         };
         let blue = button(&restored["tree"], "Blue").unwrap();
         for (serial, id) in [(1, red), (3, blue)] {
-            tx.send_blocking(json!({"kind":"event","serial":serial,"event":"click","id":id})).unwrap();
+            tx.send_blocking(json!({"kind":"event","serial":serial,"event":"click","id":id}))
+                .unwrap();
         }
         let draft = next(&frames, "draft");
         assert_eq!(draft["serial"], 3);
@@ -571,5 +581,42 @@ mod tests {
         let action = next(&frames, "barAction");
         assert_eq!(action["operation"], "submit");
         assert_eq!(action["draft"], "test");
+    }
+
+    #[test]
+    #[ignore = "requires the locked Desktop archive"]
+    fn embedded_tools_repeated_session_switches_do_not_oom() {
+        let (sender, frames) = ReactClient::Tools.open::<Value>().unwrap();
+        for serial in 1..=30u64 {
+            sender
+                .send_blocking(json!({
+                    "kind": "show",
+                    "serial": serial,
+                    "session": format!("s{serial}"),
+                    "workspace": "C:/fixture",
+                    "referenceUi": true,
+                    "skillUi": true,
+                    "maskCredentials": true,
+                    "messageQuotes": true
+                }))
+                .unwrap();
+            sender
+                .send_blocking(json!({
+                    "kind": "upsert",
+                    "serial": serial,
+                    "card": {
+                        "key": "user:1",
+                        "content": [{"type": "text", "text": "请检查 README.md"}],
+                        "facts": {"skillNames": ["demo"]}
+                    }
+                }))
+                .unwrap();
+            loop {
+                let frame = next(&frames, "card");
+                if frame["serial"] == serial && frame["key"] == "user:1" {
+                    break;
+                }
+            }
+        }
     }
 }

@@ -8,23 +8,21 @@ use std::{
 
 use dshr_agent_core::Cancellation;
 use tempfile::TempDir;
-use windows::{
-    Win32::{
-        Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, S_OK},
-        System::{
-            Com::IDataObject,
-            Ole::{
-                DROPEFFECT, DROPEFFECT_COPY, IDropSource, IDropSource_Impl, OleInitialize,
-                OleUninitialize,
-            },
-            SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS},
+use windows::Win32::{
+    Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, S_OK},
+    System::{
+        Com::IDataObject,
+        Ole::{
+            DROPEFFECT, DROPEFFECT_COPY, IDropSource, IDropSource_Impl, OleInitialize,
+            OleUninitialize,
         },
-        UI::{
-            Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON},
-            Shell::{
-                BHID_DataObject, IDataObjectAsyncCapability, IShellItem,
-                SHCreateItemFromParsingName, SHDoDragDrop,
-            },
+        SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS},
+    },
+    UI::{
+        Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON},
+        Shell::{
+            BHID_DataObject, IDataObjectAsyncCapability, IShellItem, SHCreateItemFromParsingName,
+            SHDoDragDrop,
         },
     },
 };
@@ -66,8 +64,8 @@ impl StagedImage {
             cancelled: cancelled.clone(),
         }
         .into();
-        let effect =
-            unsafe { SHDoDragDrop(None, &data, &source, DROPEFFECT_COPY) }.map_err(io::Error::other)?;
+        let effect = unsafe { SHDoDragDrop(None, &data, &source, DROPEFFECT_COPY) }
+            .map_err(io::Error::other)?;
         Ok(effect == DROPEFFECT_COPY)
     }
 }
@@ -180,9 +178,15 @@ mod tests {
             );
             assert_eq!(source.QueryContinueDrag(false, MK_LBUTTON), S_OK);
             assert_eq!(source.QueryContinueDrag(false, released), DRAGDROP_S_DROP);
-            assert_eq!(source.QueryContinueDrag(true, MK_LBUTTON), DRAGDROP_S_CANCEL);
+            assert_eq!(
+                source.QueryContinueDrag(true, MK_LBUTTON),
+                DRAGDROP_S_CANCEL
+            );
             cancelled.cancel();
-            assert_eq!(source.QueryContinueDrag(false, MK_LBUTTON), DRAGDROP_S_CANCEL);
+            assert_eq!(
+                source.QueryContinueDrag(false, MK_LBUTTON),
+                DRAGDROP_S_CANCEL
+            );
             assert_eq!(source.QueryContinueDrag(false, released), DRAGDROP_S_CANCEL);
         }
     }

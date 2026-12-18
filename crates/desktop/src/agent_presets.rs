@@ -46,11 +46,6 @@ impl Conversation {
         };
         let preset = self.command_preset().map(str::to_owned);
         let locked = self.agent_preset_locked;
-        match Commands::local(&home, preset.as_deref(), locked) {
-            Ok(Some(commands)) => return then(self, Ok(commands), cx),
-            Err(e) => return then(self, Err(e), cx),
-            Ok(None) => {}
-        }
         let scope = self.selected_scope();
         let prompt = self.composer_draft(cx).serialized();
         let attachments = self.draft_attachment_ids();

@@ -14,7 +14,7 @@ export function contentPrimitives({ jsx, token, controls, action }) {
     open, expandable, onToggle, collapsedContent, keepContentWhenOpen, children }) {
     const group = React.useId();
     const leading = running ? jsx(controls.IconLoadingOutlineRegular, { size: 14 }) : icon;
-    const swap = globalThis.dshrClients03 && expandable && leading;
+    const swap = expandable && leading;
     const arrow = expandable && jsx(open ? controls.IconChevronDownOutlineRegular : controls.IconChevronRightOutlineRegular,
       { size: 13 }, 'toggle');
     const heading = jsx('div', { className: rowClassName, style: { ...row, fullWidth: true, gap: 8,

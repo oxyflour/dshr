@@ -1,8 +1,4 @@
-use std::{
-    io,
-    path::Path,
-    sync::Arc,
-};
+use std::{io, path::Path, sync::Arc};
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -43,16 +39,43 @@ enum Command {
         revision: u64,
     },
     Registries {},
-    Inspect { spec: String, registry: Option<String> },
-    ListVersions { name: String },
-    InstallBundle { spec: String, options: InstallOptions },
-    UpdateBundle { name: String, version: String, options: UpdateOptions },
-    RemoveBundle { name: String },
-    WaitForInstall { id: String },
-    CancelInstall { id: String },
-    ReadBundleDetail { name: String, language: String },
-    SetPluginEnabled { id: String, enabled: bool },
-    SetBundleEnabled { name: String, enabled: bool },
+    Inspect {
+        spec: String,
+        registry: Option<String>,
+    },
+    ListVersions {
+        name: String,
+    },
+    InstallBundle {
+        spec: String,
+        options: InstallOptions,
+    },
+    UpdateBundle {
+        name: String,
+        version: String,
+        options: UpdateOptions,
+    },
+    RemoveBundle {
+        name: String,
+    },
+    WaitForInstall {
+        id: String,
+    },
+    CancelInstall {
+        id: String,
+    },
+    ReadBundleDetail {
+        name: String,
+        language: String,
+    },
+    SetPluginEnabled {
+        id: String,
+        enabled: bool,
+    },
+    SetBundleEnabled {
+        name: String,
+        enabled: bool,
+    },
 }
 
 struct Install {
@@ -81,9 +104,11 @@ struct UpdateOptions {
 impl Manager {
     pub(super) fn profile_changed(&self) -> bool {
         // Never queue a check behind an install or our own configuration write.
-        self.snapshot.try_lock().ok().and_then(|mut slot| {
-            slot.watch.as_mut()?.poll_change().ok()
-        }).unwrap_or(false)
+        self.snapshot
+            .try_lock()
+            .ok()
+            .and_then(|mut slot| slot.watch.as_mut()?.poll_change().ok())
+            .unwrap_or(false)
     }
 
     async fn observe_install(&self, id: &str, stop: bool) -> io::Result<Value> {
@@ -103,12 +128,20 @@ impl Manager {
             }
             job.completion.clone()
         };
-        let answer = result.wait_for(Option::is_some).await
-            .map_err(|_| io::ErrorKind::BrokenPipe)?.clone().unwrap();
+        let answer = result
+            .wait_for(Option::is_some)
+            .await
+            .map_err(|_| io::ErrorKind::BrokenPipe)?
+            .clone()
+            .unwrap();
         if !stop {
             return Ok(answer);
         }
-        let status = if answer["value"]["application"] == "cancelled" { "cancelled" } else { "too-late" };
+        let status = if answer["value"]["application"] == "cancelled" {
+            "cancelled"
+        } else {
+            "too-late"
+        };
         Ok(json!({"ok":true,"value":{"status":status}}))
     }
 
@@ -124,16 +157,28 @@ impl Manager {
         let cancel = dshr_agent_core::Cancellation::default();
         let (finish, completion) = tokio::sync::watch::channel(None);
         *self.install.lock().unwrap() = Some(Install {
-            id: options.request_id.clone(), cancel: cancel.clone(), completion,
+            id: options.request_id.clone(),
+            cancel: cancel.clone(),
+            completion,
         });
-        let outcome = snapshot.install_package(spec, options.registry.as_deref(), options.save_exact,
-            &options.request_id, &cancel).await;
+        let outcome = snapshot
+            .install_package(
+                spec,
+                options.registry.as_deref(),
+                options.save_exact,
+                &options.request_id,
+                &cancel,
+            )
+            .await;
         let answer = match outcome {
             Ok(answer) => answer,
-            Err(err) if err.kind() == io::ErrorKind::Interrupted =>
-                json!({"ok":true,"value":{"application":"cancelled","stage":"install","changed":false,"target":spec}}),
-            Err(err) => json!({"ok":true,"value":{"application":"failed","stage":"install","changed":false,"target":spec,
-                "error":{"code":"operation-error","diagnostic":err.to_string()}}}),
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {
+                json!({"ok":true,"value":{"application":"cancelled","stage":"install","changed":false,"target":spec}})
+            }
+            Err(err) => {
+                json!({"ok":true,"value":{"application":"failed","stage":"install","changed":false,"target":spec,
+                "error":{"code":"operation-error","diagnostic":err.to_string()}}})
+            }
         };
         finish.send_replace(Some(answer.clone()));
         self.install.lock().unwrap().take();
@@ -214,7 +259,10 @@ impl Manager {
             _ => {}
         }
         let mut state = self.snapshot.lock().await;
-        let ManagerState { watch, active: current } = &mut *state;
+        let ManagerState {
+            watch,
+            active: current,
+        } = &mut *state;
         if matches!(command, Command::Inventory {}) {
             *watch = Some(dshr_agent_core::DesktopProfileWatch::capture(home)?);
             let executable = crate::compatibility_host::desktop_installation()?;
@@ -223,13 +271,21 @@ impl Manager {
             inventory["capabilities"] = json!({"managementAvailable":true});
             // A damaged optional form must not prevent managing its package.
             let cards = loaded.cards().await.ok();
-            let forms = cards.as_ref().map(|data| json!({"ok":true, "enabled":data.enabled(),
-                "value":{"writable":true, "namespaces":data.namespaces()}}));
+            let forms = cards.as_ref().map(|data| {
+                json!({"ok":true, "enabled":data.enabled(),
+                "value":{"writable":true, "namespaces":data.namespaces()}})
+            });
             *watch = Some(loaded.watch());
-            *current = Some(ManagerSnapshot { profile: loaded, cards });
+            *current = Some(ManagerSnapshot {
+                profile: loaded,
+                cards,
+            });
             return Ok(json!({"ok":true,"value":inventory,"forms":forms}));
         }
-        let ManagerSnapshot { profile: snapshot, cards } = current.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
+        let ManagerSnapshot {
+            profile: snapshot,
+            cards,
+        } = current.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
         match command {
             Command::Mutate { ns, revision, ops } => {
                 let cards = cards.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
@@ -251,12 +307,27 @@ impl Manager {
             Command::SetBundleEnabled { name, enabled } => {
                 snapshot.set_bundle_enabled(&name, enabled).await
             }
-            Command::InstallBundle { spec, options } => self.install(snapshot, &spec, options).await,
-            Command::UpdateBundle { name, version, options } => {
-                snapshot.update_package(&name, &version, options.registry.as_deref(), &options.request_id).await
+            Command::InstallBundle { spec, options } => {
+                self.install(snapshot, &spec, options).await
+            }
+            Command::UpdateBundle {
+                name,
+                version,
+                options,
+            } => {
+                snapshot
+                    .update_package(
+                        &name,
+                        &version,
+                        options.registry.as_deref(),
+                        &options.request_id,
+                    )
+                    .await
             }
             Command::RemoveBundle { name } => snapshot.remove_package(&name).await,
-            Command::Inventory {} | Command::CancelInstall { .. } | Command::WaitForInstall { .. } => unreachable!(),
+            Command::Inventory {}
+            | Command::CancelInstall { .. }
+            | Command::WaitForInstall { .. } => unreachable!(),
         }
     }
 }
@@ -267,11 +338,18 @@ impl Manager {
 pub(super) struct Settings(Arc<tokio::sync::Mutex<Option<dshr_agent_core::DesktopSettings>>>);
 
 #[derive(serde::Deserialize)]
-#[serde(tag = "method", content = "input", rename_all = "camelCase", deny_unknown_fields)]
+#[serde(
+    tag = "method",
+    content = "input",
+    rename_all = "camelCase",
+    deny_unknown_fields
+)]
 enum SettingsCommand {
     Describe {},
     AgentPresets {},
-    ReadPreset { id: String },
+    ReadPreset {
+        id: String,
+    },
     PluginInventory {},
     Models(dshr_agent_core::ModelSettings),
     Account(dshr_agent_core::AccountRequest),
@@ -285,12 +363,21 @@ enum SettingsCommand {
 }
 
 impl Settings {
-    pub(super) async fn request(&self, home: &Path, method: String, input: Value) -> io::Result<Value> {
-        let command: SettingsCommand = serde_json::from_value(json!({"method":method,"input":input}))?;
+    pub(super) async fn request(
+        &self,
+        home: &Path,
+        method: String,
+        input: Value,
+    ) -> io::Result<Value> {
+        let command: SettingsCommand =
+            serde_json::from_value(json!({"method":method,"input":input}))?;
         let mut slot = self.0.lock().await;
         match command {
             SettingsCommand::Describe {} => {
-                if !slot.as_ref().is_some_and(dshr_agent_core::DesktopSettings::current) {
+                if !slot
+                    .as_ref()
+                    .is_some_and(dshr_agent_core::DesktopSettings::current)
+                {
                     let exe = crate::compatibility_host::desktop_installation()?;
                     *slot = Some(dshr_agent_core::DesktopSettings::load(home, &exe).await?);
                 }
@@ -300,23 +387,44 @@ impl Settings {
             }
             SettingsCommand::AgentPresets {} | SettingsCommand::ReadPreset { .. } => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
-                if !current.enabled().contains(&"@deepseek-ai/dsh-client-ui-agent-preset")
-                    || !current.namespaces().iter().any(|row| row["ns"] == "agent-preset-registry")
+                if !current
+                    .enabled()
+                    .contains(&"@deepseek-ai/dsh-client-ui-agent-preset")
+                    || !current
+                        .namespaces()
+                        .iter()
+                        .any(|row| row["ns"] == "agent-preset-registry")
                 {
                     return Err(io::ErrorKind::PermissionDenied.into());
                 }
-                if !current.current() { return Err(io::ErrorKind::WouldBlock.into()); }
+                if !current.current() {
+                    return Err(io::ErrorKind::WouldBlock.into());
+                }
                 let presets = crate::delegation_preferences::settings_roster(home)?;
                 if let SettingsCommand::ReadPreset { id } = command {
-                    let row = presets.iter().find(|row| row["id"] == id)
+                    let row = presets
+                        .iter()
+                        .find(|row| row["id"] == id)
                         .ok_or(io::ErrorKind::NotFound)?;
-                    let name = row["name"].as_str().map(str::to_owned)
+                    let name = row["name"]
+                        .as_str()
+                        .map(str::to_owned)
                         .unwrap_or_else(|| crate::delegation_preferences::preset_label(&id));
-                    let content = if row["name"].is_null() &&
-                        matches!(id.as_str(), "standard" | "chat" | "ptc" | "minimal" | "cordis") {
+                    let content = if row["name"].is_null()
+                        && matches!(
+                            id.as_str(),
+                            "standard" | "chat" | "ptc" | "minimal" | "cordis"
+                        ) {
                         let exe = crate::compatibility_host::desktop_installation()?;
-                        let mut archive = crate::react_archive::Archive::open(&exe.with_file_name("resources/app.asar"))?;
-                        archive.verified(&format!("dsh/node_modules/@deepseek-ai/dsh-web-app/presets/{id}.patch.yml"), "")?
+                        let mut archive = crate::react_archive::Archive::open(
+                            &exe.with_file_name("resources/app.asar"),
+                        )?;
+                        archive.verified(
+                            &format!(
+                                "dsh/node_modules/@deepseek-ai/dsh-web-app/presets/{id}.patch.yml"
+                            ),
+                            "",
+                        )?
                     } else {
                         serde_json::to_string_pretty(row)?
                     };
@@ -326,18 +434,24 @@ impl Settings {
             }
             SettingsCommand::InitializeDefaultModel {} => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
-                let selection = current.account_default(&crate::compatibility_host::desktop_installation()?).await?;
+                let selection = current
+                    .account_default(&crate::compatibility_host::desktop_installation()?)
+                    .await?;
                 Ok(json!({"ok":true,"value":selection}))
             }
             SettingsCommand::Account(command) => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
-                let account = current.account(&crate::compatibility_host::desktop_installation()?).await?;
+                let account = current
+                    .account(&crate::compatibility_host::desktop_installation()?)
+                    .await?;
                 drop(slot);
                 account.request(command).await
             }
             SettingsCommand::Models(command) => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
-                current.models(&crate::compatibility_host::desktop_installation()?, command).await
+                current
+                    .models(&crate::compatibility_host::desktop_installation()?, command)
+                    .await
             }
             SettingsCommand::PluginInventory {} => {
                 let current = slot.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
@@ -346,12 +460,17 @@ impl Settings {
             SettingsCommand::Mutate { ns, ops, revision } => {
                 let current = slot.as_mut().ok_or(io::ErrorKind::PermissionDenied)?;
                 if ns == "agent-preset-registry" {
-                    let [dshr_agent_core::SettingsEdit::Set { path, value }] = ops.as_slice() else {
+                    let [dshr_agent_core::SettingsEdit::Set { path, value }] = ops.as_slice()
+                    else {
                         return Err(io::ErrorKind::PermissionDenied.into());
                     };
-                    if !current.enabled().contains(&"@deepseek-ai/dsh-client-ui-agent-preset")
+                    if !current
+                        .enabled()
+                        .contains(&"@deepseek-ai/dsh-client-ui-agent-preset")
                         || path.as_slice() != ["selectedDefault"]
-                        || !crate::delegation_preferences::menu(home)?.options.iter()
+                        || !crate::delegation_preferences::menu(home)?
+                            .options
+                            .iter()
                             .any(|(id, _)| value.as_str() == Some(id.as_str()))
                     {
                         return Err(io::ErrorKind::PermissionDenied.into());

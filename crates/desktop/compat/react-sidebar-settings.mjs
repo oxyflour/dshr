@@ -8,14 +8,6 @@ export const sidebarSettingsSeat = 'sidebar.settings';
 const noop = () => {};
 const useDocumentPortal = () => React.Fragment;
 const empty = [];
-const current = globalThis.dshrClients03 === true;
-const baselineContributions = {
-  'settings-account': 'ba2a2d682590f51053bbc8c26a169f1e1805cf4d5b824201b83e2df489467920',
-  'settings-models': '990317f75a4b8ce3d6b78d137b4f62718c63b9e539a48085355741b02ca60e63',
-  'settings-session-log': 'b51aa371df474b44420ee186c3221a01d05e1010b5e1c801cf30ce9971960270',
-  'settings-plugins': 'bcd748d0533a158bdc13d22601f82d6688d6272d83e009584a9e5d72c5d0cc95',
-  'settings-plugin-inventory': 'f102f6c46bf1066850d8f1027a8bbd748b76df88cf11702c3c7e1c18318eb234',
-};
 
 export function installConfigForms(host, context) {
   context.plugin(host.load({
@@ -87,6 +79,8 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     jrmgQW_foldHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, minHeight: 28, fullWidth: true },
     jrmgQW_foldToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true, noWrap: true },
     jrmgQW_foldTitle: { noWrap: true, flexNone: true },
+    jrmgQW_foldActions: { flexDirection: 'row', alignItems: 'center', gap: 4, flexNone: true },
+    jrmgQW_textAction: { flexNone: true, noWrap: true },
     jrmgQW_foldBody: { flexDirection: 'column', gap: 12, fullWidth: true },
     jrmgQW_modelEmpty: { fullWidth: true },
     jrmgQW_modelList: { flexDirection: 'column', gap: 12, fullWidth: true },
@@ -99,6 +93,16 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     jrmgQW_dangerButton: { flexNone: true, noWrap: true },
     jrmgQW_addButton: { flexNone: true, noWrap: true },
     jrmgQW_addModelButton: { flexNone: true, noWrap: true },
+    jrmgQW_addBlock: { flexDirection: 'column', gap: 12, fullWidth: true },
+    jrmgQW_addCard: extend(card, { gap: 14 }),
+    jrmgQW_setupCard: extend(card, { gap: 14 }),
+    jrmgQW_addModes: { flexDirection: 'column', alignItems: 'flex-start', gap: 8, fullWidth: true },
+    jrmgQW_addPanel: { flexDirection: 'column', gap: 14, fullWidth: true },
+    jrmgQW_addActions: { flexDirection: 'row', alignItems: 'center', fullWidth: true },
+    jrmgQW_modelEntry: { flexDirection: 'column', gap: 8, padding: [8, 10], radius: 10, borderWidth: 1, fullWidth: true },
+    jrmgQW_modelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, fullWidth: true },
+    jrmgQW_modelInputTypes: { flexDirection: 'column', gap: 6, fullWidth: true },
+    jrmgQW_modelInputChoices: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, fullWidth: true },
     jrmgQW_form: { flexDirection: 'column', gap: 12, fullWidth: true },
     jrmgQW_footer: { flexDirection: 'column', alignItems: 'stretch', gap: 10, fullWidth: true },
     jrmgQW_actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fullWidth: true },
@@ -118,7 +122,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
   };
   function styleFor(className) {
     const trimmed = className?.trim();
-    if (!current || !trimmed) return;
+    if (!trimmed) return;
     const merged = {};
     let matched = false;
     for (const token of trimmed.split(/\s+/)) {
@@ -133,7 +137,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     return matched ? merged : undefined;
   }
   function nativeItem(tag, props, key) {
-    if (current && ['jxYm2G_row', 'uYSObG_row'].includes(props.className)) {
+    if (['jxYm2G_row', 'uYSObG_row'].includes(props.className)) {
       const [copy, ...controls] = React.Children.toArray(props.children);
       return jsx(tag, { ...props, style: row, children: [
         React.cloneElement(copy, { style: { ...copy.props.style, flexDirection: 'column', flexGrow: true, minWidth: 0 } }),
@@ -227,13 +231,12 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     if (props.className === 'AnXs9G_options') return jsx(tag, { ...props, style: {
       flexDirection: 'column', flexGrow: true, minHeight: 0, scroll: true, fullWidth: true } }, key);
     if (props.className === 'AnXs9G_close') return jsx(tag, { ...props, 'aria-label': t('close') }, key);
-    if (current && props.className === 'AnXs9G_hiddenLabel') return null;
+    if (props.className === 'AnXs9G_hiddenLabel') return null;
     return nativeItem(tag, props, key);
   }
 
   const client = host.load({
-    'settings-general': current ? '3fcd74dedc83bd1fc866bf1ec92d5ab2dd31a399fda20655c66fcd44a4fda411'
-      : 'fedff90d17d58c0b9deff2f24cbf891e2f133e3da7fbc134fc067fd602dd299a',
+    'settings-general': '3fcd74dedc83bd1fc866bf1ec92d5ab2dd31a399fda20655c66fcd44a4fda411',
   }, {
     components: { ConnectionIndicator: () => null, useModalLayer: noop },
     services: {
@@ -379,35 +382,32 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
           },
         };
       };
-      if (current) {
-        // GPUI doesn't apply GeneralSection's :has(...:empty) CSS rule.
-        const list = context.slots.entriesOfSlot;
-        context.slots.entriesOfSlot = name => name !== 'settings.general.group' ? list(name)
-          : list(name).filter(({ options: { id } }) => id === 'general' || list('settings.general.group.' + id + '.item').length);
-      }
-      const mount = surfaceGroup(host, context, false, baselineContributions, packages => host.load(packages, {
-        // GPUI lays out the keyed rows directly, without DOM transition measurements.
-        components: {
-          SegmentedTabs: ({ label, items, value, onChange }) => jsx('div', {
-            'aria-label': label, style: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-            children: items.map(item => {
-              const active = item.value === value;
-              return jsx('button', { 'aria-pressed': active,
-                style: { flexNone: true, noWrap: true, height: 30, padding: [0, 12], radius: 8,
-                  fontSize: 13, lineHeight: 20, color: host.token('--dsw-alias-label-primary'),
-                  backgroundColor: host.token(active ? '--dsw-alias-bg-skeleton' : '--dsw-alias-bg-layer-1'),
-                  hoverColor: host.token('--dsw-alias-interactive-bg-hover') },
-                onClick: () => onChange(item.value), children: item.label }, item.value);
-            }),
-          }),
-          AnimatedRows: ({ className, children, resetKey }) => jsx('div', { className, children }, resetKey),
-          useRowDragPreview: () => ({ start: noop, clear: () => true }),
-          IconDragDotsFillRegular: () => jsx('span', { 'aria-hidden': true, children: '⠿' }),
-        },
-        globals: { structuredClone, ...(packages['settings-account'] && { dshDesktop: {} }) },
-        windowGlobals: { location: { origin: host.document.baseURI } },
-        services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderContribution, jsxs: renderContribution } },
-      }));
+      // GPUI doesn't apply GeneralSection's :has(...:empty) CSS rule.
+      const list = context.slots.entriesOfSlot;
+      context.slots.entriesOfSlot = name => name !== 'settings.general.group' ? list(name)
+        : list(name).filter(({ options: { id } }) => id === 'general' || list('settings.general.group.' + id + '.item').length);
+      const mount = surfaceGroup(host, context, false, packages => {
+        const loaded = host.load(packages, {
+          // GPUI lays out the keyed rows directly, without DOM transition measurements.
+          components: {
+            AnimatedRows: ({ className, children, resetKey }) => jsx('div', { className, children }, resetKey),
+            useRowDragPreview: () => ({ start: noop, clear: () => true }),
+            IconDragDotsFillRegular: () => jsx('span', { 'aria-hidden': true, children: '⠿' }),
+          },
+          globals: { structuredClone, ...((packages['settings-account'] || packages['settings-models']) && { dshDesktop: {} }) },
+          windowGlobals: { location: { origin: host.document.baseURI } },
+          services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: renderContribution, jsxs: renderContribution } },
+        });
+        if (loaded.has('settings-models')) {
+          const models = loaded.get('settings-models');
+          const onboarding = { get: () => false, subscribe: () => noop };
+          loaded.set('settings-models', {
+            ...models,
+            apply: (ctx, config) => models.apply(ctx, config ?? { credentialOnboarding: onboarding }),
+          });
+        }
+        return loaded;
+      });
       installConfigForms(host, context);
       context.plugin(client);
       const entry = slots.get(sidebarSettingsSeat);
@@ -430,7 +430,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       function Slot({ name, props, options }) {
         React.useSyncExternalStore(listener => slots.subscribe(name, listener), () => slots.getVersion(name));
         const key = options?.entryKey ?? options?.only;
-        const list = current && slots.entries.some(row => row.descriptor.children?.[name]?.kind === 'list');
+        const list = slots.entries.some(row => row.descriptor.children?.[name]?.kind === 'list');
         if (key == null && (list || name === 'settings.general.item' || name === 'settings.models.footer' ||
             name.startsWith('settings.general.group.') && name.endsWith('.item'))) {
           const rows = slots.entriesOfSlot(name).sort((a, b) => a.descriptor.order - b.descriptor.order);

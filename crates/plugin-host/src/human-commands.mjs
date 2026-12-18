@@ -6,9 +6,8 @@ import { pathToFileURL } from 'node:url';
 globalThis.console = new Console(process.stderr);
 const require = createRequire(resolve(process.argv[1], 'package.json'));
 const dsh = require('@deepseek-ai/dsh/package.json').version;
-const current = dsh === '0.3.0-rc.1';
-if (!current && dsh !== '0.2.2-rc.5') throw Error('incorrect DSH release');
-const cordis = current ? '4.2.0' : '4.1.0';
+if (dsh !== '0.3.0-rc.1') throw Error('incorrect DSH release');
+const cordis = '4.2.0';
 function locked(name, version = dsh) {
   const pkg = '@deepseek-ai/' + name;
   if (require(pkg + '/package.json').version !== version) throw Error(`${name} requires ${version}`);
@@ -42,19 +41,15 @@ async function handle(operation, args) {
   ]);
   const name = typeof args.line === 'string' ? commands.parseCommand(args.line)?.name : undefined;
   if (!['feedback', 'goal', 'plan'].includes(name) && !args.planReview) throw Error('unsupported human command');
-  if (current) {
-    await context.plugin((await import(locked('dsh-session-data'))).SessionDataService);
-    await context.plugin((await import(locked('dsh-session-store'))).default);
-  } else await context.plugin(Sessions);
+  await context.plugin((await import(locked('dsh-session-data'))).SessionDataService);
+  await context.plugin((await import(locked('dsh-session-store'))).default);
   async function detached(seed) {
-    if (!current) return Session.create(SessionId(args.sessionId), seed);
     const { ArraySessionData } = await import(locked('dsh-session-data'));
     const { checkSessionLog } = await import(locked('dsh-session'));
     const log = checkSessionLog(args.sessionId, undefined, seed, 0, 'snapshot');
     return context.sessions.prepare(new ArraySessionData(log, context.sessionData), { mode: 'create' });
   }
   async function attach(receiver) {
-    if (!current) return context.agents.register(receiver);
     const leave = context.sessions.enter(receiver.session);
     try {
       context.sessions.announce(receiver.session);
@@ -66,7 +61,7 @@ async function handle(operation, args) {
   if (name === 'plan' || args.planReview) {
     const [projections, agents, systemPrompt, tools, executor, plan, questions] = await Promise.all([
       'dsh-session-projection', 'dsh-agent', 'dsh-system-prompt', 'dsh-tools',
-      current ? 'dsh-tool-registry-native' : 'dsh-tool-executor-native', 'dsh-plan-mode', 'dsh-user-questions',
+      'dsh-tool-registry-native', 'dsh-plan-mode', 'dsh-user-questions',
     ].map(pkg => import(locked(pkg))));
     for (const plugin of [projections, agents, systemPrompt, tools, executor]) await context.plugin(plugin.default ?? plugin);
     if (args.questions) await context.plugin(questions.default ?? questions);
@@ -81,19 +76,14 @@ async function handle(operation, args) {
       const start = session.seq;
       const signal = new AbortController().signal;
       if (args.planReview) {
-        const toolSet = current ? undefined : await context.tools.resolve({ agent: receiver, signal });
-        try {
-          const batch = await context.tools.execute({ agent: receiver, toolSet, signal,
-            calls: [{ ...args.planReview, type: 'tool-call', name: 'exit_plan_mode' }] });
-          const [settled] = batch.results;
-          if (session.seq !== start || notices.length || messages.length || batch.concluded ||
-              batch.additionalContexts.length || batch.results.length !== 1 || settled.callId !== args.planReview.id) {
-            throw Error('unexpected plan review effects');
-          }
-          return settled.result;
-        } finally {
-          toolSet?.dispose();
+        const batch = await context.tools.execute({ agent: receiver, signal,
+          calls: [{ ...args.planReview, type: 'tool-call', name: 'exit_plan_mode' }] });
+        const [settled] = batch.results;
+        if (session.seq !== start || notices.length || messages.length || batch.concluded ||
+            batch.additionalContexts.length || batch.results.length !== 1 || settled.callId !== args.planReview.id) {
+          throw Error('unexpected plan review effects');
         }
+        return settled.result;
       }
       const result = await context.commands.execute(receiver, args.line, [], signal);
       return { ...result, events: session.snapshotEvents(start).map(({ type, data }) => ({ type, data })), notices, messages };

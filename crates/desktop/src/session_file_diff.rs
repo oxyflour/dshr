@@ -1,13 +1,8 @@
-use std::sync::Arc;
-
 use dshr_agent_core::{FileDiffLine, chat_file_diff};
-use gpui::{App, ClipboardItem, Div, SharedString, div, prelude::*, px, uniform_list};
-use rok_ui::prelude::{ActiveTheme, Button, IconName};
+use gpui::SharedString;
 use serde_json::Value;
 
 use crate::file_preview;
-
-const PREVIEW_LINES: usize = 9;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -47,7 +42,9 @@ impl<'a> Hunk<'a> {
 #[derive(Default)]
 pub(super) struct FileChange {
     lines: Vec<Line>,
+    #[cfg(test)]
     added: usize,
+    #[cfg(test)]
     removed: usize,
 }
 
@@ -94,11 +91,17 @@ impl FileChange {
         for line in chat_file_diff(before, after) {
             let (kind, text) = match line {
                 FileDiffLine::Added(text) => {
-                    self.added += 1;
+                    #[cfg(test)]
+                    {
+                        self.added += 1;
+                    }
                     (Kind::Added, text)
                 }
                 FileDiffLine::Removed(text) => {
-                    self.removed += 1;
+                    #[cfg(test)]
+                    {
+                        self.removed += 1;
+                    }
                     (Kind::Removed, text)
                 }
                 FileDiffLine::Context(text) => (Kind::Context, text),
@@ -109,23 +112,6 @@ impl FileChange {
                 text: text.to_owned().into(),
             });
         }
-    }
-
-    pub(super) fn counts(&self, cx: &App) -> Div {
-        div()
-            .flex()
-            .gap_1()
-            .text_xs()
-            .child(
-                div()
-                    .text_color(added_color(cx))
-                    .child(format!("+{}", self.added)),
-            )
-            .child(
-                div()
-                    .text_color(cx.theme().colors.destructive_text)
-                    .child(format!("−{}", self.removed)),
-            )
     }
 
     pub(super) fn copy(&self) -> String {
@@ -140,107 +126,6 @@ impl FileChange {
             .collect::<Vec<_>>()
             .join("\n")
     }
-
-    pub(super) fn render(
-        self: &Arc<Self>,
-        index: usize,
-        full: bool,
-        toggle: impl Fn(&mut App) + 'static,
-        cx: &App,
-    ) -> Div {
-        let diff = Arc::clone(self);
-        let hidden = self.lines.len().saturating_sub(PREVIEW_LINES);
-        let body = div().w_full().min_w_0().font_family("Consolas").text_xs();
-        let body = if full && hidden > 0 {
-            let diff = Arc::clone(self);
-            body.child(
-                uniform_list(
-                    ("file-diff-lines", index),
-                    self.lines.len(),
-                    move |range, _, cx| {
-                        diff.lines[range]
-                            .iter()
-                            .map(|line| line.render(cx))
-                            .collect()
-                    },
-                )
-                .h(px((self.lines.len().min(14) * 18) as f32)),
-            )
-        } else if hidden > 0 {
-            let top = PREVIEW_LINES.div_ceil(2);
-            let tail = PREVIEW_LINES / 2;
-            body.children(self.lines[..top].iter().map(|line| line.render(cx)))
-                .child(div().px_2().child("⋯"))
-                .children(
-                    self.lines[self.lines.len() - tail..]
-                        .iter()
-                        .map(|line| line.render(cx)),
-                )
-        } else {
-            body.children(self.lines.iter().map(|line| line.render(cx)))
-        };
-        div()
-            .min_w_0()
-            .ml_3()
-            .border_1()
-            .border_color(cx.theme().colors.border)
-            .rounded_md()
-            .overflow_hidden()
-            .child(
-                div().flex().justify_end().px_1().child(
-                    Button::new(("copy-file-diff", index))
-                        .small()
-                        .ghost()
-                        .icon(IconName::Copy)
-                        .tooltip("复制文件差异")
-                        .on_click(move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(diff.copy()))
-                        }),
-                ),
-            )
-            .child(body)
-            .when(hidden > 0, |panel| {
-                panel.child(
-                    Button::new(("expand-file-diff", index))
-                        .small()
-                        .ghost()
-                        .label(if full {
-                            "收起差异".to_owned()
-                        } else {
-                            format!("显示其余 {hidden} 行")
-                        })
-                        .on_click(move |_, _, cx| toggle(cx)),
-                )
-            })
-    }
-}
-
-impl Line {
-    fn render(&self, cx: &App) -> Div {
-        let colors = &cx.theme().colors;
-        let (prefix, color) = match self.kind {
-            Kind::Added => ("+", added_color(cx)),
-            Kind::Removed => ("−", colors.destructive_text),
-            Kind::Context => (" ", colors.foreground),
-            Kind::Path | Kind::Gap => ("", colors.muted_foreground),
-        };
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .pl_2()
-            .h(px(18.))
-            .text_color(color)
-            .when(!prefix.is_empty(), |row| {
-                row.child(div().w_2().flex_none().child(prefix))
-            })
-            .child(div().min_w_0().truncate().child(self.text.clone()))
-    }
-}
-
-fn added_color(cx: &App) -> gpui::Hsla {
-    let background = cx.theme().colors.background;
-    gpui::hsla(0.39, 0.70, if background.l < 0.5 { 0.68 } else { 0.32 }, 1.)
 }
 
 #[cfg(test)]

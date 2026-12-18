@@ -1,10 +1,14 @@
 #[cfg(feature = "render-probe")]
 use std::path::Path;
-use std::{cell::{Cell, RefCell}, fs, io, path::PathBuf};
+use std::{
+    cell::{Cell, RefCell},
+    fs, io,
+    path::PathBuf,
+};
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, Pixels, Size, Window,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
+    LayoutId, Pixels, Size, Window,
 };
 use serde::Serialize;
 
@@ -144,8 +148,14 @@ pub(super) fn begin_capture() {
     });
 }
 
-pub(super) fn finish_capture(case_id: &str, viewport_size: Size<Pixels>, scale: f32) -> BboxSnapshot {
-    let boxes = CAPTURE.with(|cell| cell.borrow_mut().take()).unwrap_or_default();
+pub(super) fn finish_capture(
+    case_id: &str,
+    viewport_size: Size<Pixels>,
+    scale: f32,
+) -> BboxSnapshot {
+    let boxes = CAPTURE
+        .with(|cell| cell.borrow_mut().take())
+        .unwrap_or_default();
     BboxSnapshot {
         schema_version: 1,
         engine: "native",
@@ -314,105 +324,118 @@ pub(super) struct HostedBboxMeta {
 }
 
 #[cfg(feature = "render-probe")]
-pub(super) fn write_snapshot_atomic(output_dir: &Path, snapshot: &BboxSnapshot) -> io::Result<PathBuf> {
+pub(super) fn write_snapshot_atomic(
+    output_dir: &Path,
+    snapshot: &BboxSnapshot,
+) -> io::Result<PathBuf> {
     fs::create_dir_all(output_dir)?;
     let target = output_dir.join(format!("native-{}-bounds.json", snapshot.case));
     let staged = output_dir.join(format!("native-{}-bounds.json.tmp", snapshot.case));
-    fs::write(&staged, serde_json::to_vec_pretty(snapshot).map_err(io::Error::other)?)?;
+    fs::write(
+        &staged,
+        serde_json::to_vec_pretty(snapshot).map_err(io::Error::other)?,
+    )?;
     fs::rename(&staged, &target)?;
     Ok(target)
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::{Conversation, TurnUpdate, react_host::hidden_window_size};
     use super::*;
     use gpui::{AppContext, Entity, WindowBounds, WindowOptions, point, px, size};
-    use super::super::{Conversation, TurnUpdate, react_host::hidden_window_size};
+    use std::path::Path;
 
-#[test]
-fn bbox_probe_serializes_snapshot_and_clips_bounds() -> io::Result<()> {
-    assert!(!is_active());
-    begin_capture();
-    assert!(is_active());
-    CAPTURE.with(|cell| {
-        let bounds = Bounds::new(point(px(1240.0), px(700.0)), size(px(80.0), px(32.0)));
-        let viewport = Bounds::new(point(px(0.0), px(0.0)), size(px(1280.0), px(820.0)));
-        let clipped = bounds.intersect(&viewport);
-        cell.borrow_mut().as_mut().unwrap().push(CapturedBox {
-            key: "control:composer.send".into(),
-            role: "button",
-            label: "发送 · Enter".into(),
-            rect: BoxRect::from_bounds(bounds),
-            clipped_rect: BoxRect::from_bounds(clipped),
-            visible: true,
-            interactive: true,
-            z_layer: "base",
-            source: BoxSource {
-                namespace: None,
-                node_id: None,
-                scrollable_child: false,
-            },
+    #[test]
+    fn bbox_probe_serializes_snapshot_and_clips_bounds() -> io::Result<()> {
+        assert!(!is_active());
+        begin_capture();
+        assert!(is_active());
+        CAPTURE.with(|cell| {
+            let bounds = Bounds::new(point(px(1240.0), px(700.0)), size(px(80.0), px(32.0)));
+            let viewport = Bounds::new(point(px(0.0), px(0.0)), size(px(1280.0), px(820.0)));
+            let clipped = bounds.intersect(&viewport);
+            cell.borrow_mut().as_mut().unwrap().push(CapturedBox {
+                key: "control:composer.send".into(),
+                role: "button",
+                label: "发送 · Enter".into(),
+                rect: BoxRect::from_bounds(bounds),
+                clipped_rect: BoxRect::from_bounds(clipped),
+                visible: true,
+                interactive: true,
+                z_layer: "base",
+                source: BoxSource {
+                    namespace: None,
+                    node_id: None,
+                    scrollable_child: false,
+                },
+            });
         });
-    });
-    let snapshot = finish_capture("unit", size(px(1280.), px(820.)), 1.0);
-    assert!(!is_active());
-    let json = serde_json::to_value(&snapshot).map_err(io::Error::other)?;
-    assert_eq!(json["schemaVersion"], 1);
-    assert_eq!(json["engine"], "native");
-    assert_eq!(json["case"], "unit");
-    assert_eq!(json["boxes"][0]["key"], "control:composer.send");
-    assert_eq!(json["boxes"][0]["clippedRect"]["width"], 40.0);
-    Ok(())
-}
+        let snapshot = finish_capture("unit", size(px(1280.), px(820.)), 1.0);
+        assert!(!is_active());
+        let json = serde_json::to_value(&snapshot).map_err(io::Error::other)?;
+        assert_eq!(json["schemaVersion"], 1);
+        assert_eq!(json["engine"], "native");
+        assert_eq!(json["case"], "unit");
+        assert_eq!(json["boxes"][0]["key"], "control:composer.send");
+        assert_eq!(json["boxes"][0]["clippedRect"]["width"], 40.0);
+        Ok(())
+    }
 
-fn capture_window_case(
-    handle: gpui::AnyWindowHandle,
-    view: &Entity<Conversation>,
-    case_id: &str,
-    out_dir: &PathBuf,
-    cx: &mut App,
-) -> io::Result<BboxSnapshot> {
-    let _ = view.update(cx, |_, cx| cx.notify());
-    begin_capture();
-    let (viewport, scale) = handle
-        .update(cx, |_, window, app| {
-            window.draw(app).clear();
-            (window.viewport_size(), window.scale_factor())
-        })
-        .map_err(io::Error::other)?;
-    let snapshot = finish_capture(case_id, viewport, scale);
-    let path = out_dir.join(format!("native-{case_id}.json"));
-    fs::write(&path, serde_json::to_vec_pretty(&snapshot).map_err(io::Error::other)?)?;
+    fn capture_window_case(
+        handle: gpui::AnyWindowHandle,
+        view: &Entity<Conversation>,
+        case_id: &str,
+        out_dir: &Path,
+        cx: &mut App,
+    ) -> io::Result<BboxSnapshot> {
+        view.update(cx, |_, cx| cx.notify());
+        begin_capture();
+        let (viewport, scale) = handle
+            .update(cx, |_, window, app| {
+                window.draw(app).clear();
+                (window.viewport_size(), window.scale_factor())
+            })
+            .map_err(io::Error::other)?;
+        let snapshot = finish_capture(case_id, viewport, scale);
+        let path = out_dir.join(format!("native-{case_id}.json"));
+        fs::write(
+            &path,
+            serde_json::to_vec_pretty(&snapshot).map_err(io::Error::other)?,
+        )?;
 
-    let by_key = |k: &str| snapshot.boxes.iter().find(|b| b.key == k && b.visible);
-    let window_box = by_key("region:window").ok_or_else(|| io::Error::other("missing region:window"))?;
-    let sidebar = by_key("region:sidebar").ok_or_else(|| io::Error::other("missing region:sidebar"))?;
-    let main = by_key("region:main").ok_or_else(|| io::Error::other("missing region:main"))?;
-    let composer = by_key("region:composer").ok_or_else(|| io::Error::other("missing region:composer"))?;
-    assert!(window_box.rect.width > 0. && window_box.rect.height > 0.);
-    assert!(sidebar.rect.width > 0. && sidebar.rect.height > 0.);
-    assert!(main.rect.width > 0. && main.rect.height > 0.);
-    assert!(composer.rect.width > 0. && composer.rect.height > 0.);
-    assert!(
-        sidebar.rect.x + sidebar.rect.width <= main.rect.x + 1.0,
-        "sidebar {sidebar:?} overlaps main {main:?}"
-    );
-    Ok(snapshot)
-}
+        let by_key = |k: &str| snapshot.boxes.iter().find(|b| b.key == k && b.visible);
+        let window_box =
+            by_key("region:window").ok_or_else(|| io::Error::other("missing region:window"))?;
+        let sidebar =
+            by_key("region:sidebar").ok_or_else(|| io::Error::other("missing region:sidebar"))?;
+        let main = by_key("region:main").ok_or_else(|| io::Error::other("missing region:main"))?;
+        let composer =
+            by_key("region:composer").ok_or_else(|| io::Error::other("missing region:composer"))?;
+        assert!(window_box.rect.width > 0. && window_box.rect.height > 0.);
+        assert!(sidebar.rect.width > 0. && sidebar.rect.height > 0.);
+        assert!(main.rect.width > 0. && main.rect.height > 0.);
+        assert!(composer.rect.width > 0. && composer.rect.height > 0.);
+        assert!(
+            sidebar.rect.x + sidebar.rect.width <= main.rect.x + 1.0,
+            "sidebar {sidebar:?} overlaps main {main:?}"
+        );
+        Ok(snapshot)
+    }
 
-#[test]
-#[ignore = "requires a hidden GPUI window"]
-fn whole_window_bbox_snapshot() -> io::Result<()> {
-    let root = tempfile::tempdir()?;
-    let home = root.path().join("home");
-    let workspace = root.path().join("workspace");
-    fs::create_dir_all(&home)?;
-    fs::create_dir_all(&workspace)?;
-    let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.tmp/bbox-parity");
-    fs::create_dir_all(&out_dir)?;
+    #[test]
+    #[ignore = "requires a hidden GPUI window"]
+    fn whole_window_bbox_snapshot() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let home = root.path().join("home");
+        let workspace = root.path().join("workspace");
+        fs::create_dir_all(&home)?;
+        fs::create_dir_all(&workspace)?;
+        let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.tmp/bbox-parity");
+        fs::create_dir_all(&out_dir)?;
 
-    let (send, received) = std::sync::mpsc::channel();
-    gpui::Application::new()
+        let (send, received) = std::sync::mpsc::channel();
+        gpui::Application::new()
         .with_assets(crate::DesktopAssets)
         .run(move |app| {
             rok_ui::init(app);
@@ -433,7 +456,7 @@ fn whole_window_bbox_snapshot() -> io::Result<()> {
                         ..Default::default()
                     },
                     |window, cx| {
-                        let view = cx.new(|cx| {
+                        cx.new(|cx| {
                             let mut conv = Conversation::with_location(
                                 Ok(home.clone()),
                                 Ok(workspace.clone()),
@@ -441,8 +464,7 @@ fn whole_window_bbox_snapshot() -> io::Result<()> {
                             );
                             conv.main_window = Some(window.window_handle());
                             conv
-                        });
-                        view
+                        })
                     },
                 )
                 .expect("open hidden main GPUI window");
@@ -510,6 +532,6 @@ fn whole_window_bbox_snapshot() -> io::Result<()> {
             })
             .detach();
         });
-    received.recv().map_err(io::Error::other)?
-}
+        received.recv().map_err(io::Error::other)?
+    }
 }

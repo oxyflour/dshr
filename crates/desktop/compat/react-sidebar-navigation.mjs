@@ -76,7 +76,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       }
       return child;
     }) : original.children;
-    return jsx('button', { ...original, 'aria-selected': selected, disabled: !(start || more ? access.start : access[panel]),
+    return jsx('button', { ...original, ...(access.collapsed && start ? { className: undefined } : {}), 'aria-selected': selected, disabled: !(start || more ? access.start : access[panel]),
       'data-dshr-selector-attributes': more ? { 'aria-haspopup': 'menu' } : undefined,
       onKeyDown(event) {
         if (more && !original['aria-expanded'] && access.start
@@ -173,9 +173,9 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
   }
 
   const clients = host.load({
-    sidebar: '192051acc3018a89ee3bc1f3817d7f492a89e5a98baa23e86bdd23c3a0fdaa05',
-    'plugin-manager': 'd61e67486dcbdcd5a26096f830a6a76844424cea2ac9b4cdd196ba038946339a',
-    'entry-customization': '0ddf7318f62d126d00f353900fb4d18f981def819848eb85758f383b52e5f194',
+    sidebar: '465ef0bd1f355b5ace2942b038c580ee0148ea49a293f3dae509ea6dc1b4e549',
+    'plugin-manager': 'c2e985cae66829c2a83b3afd9db8eb50b02f9baab5ba9c2e402d79d66f4cd759',
+    'entry-customization': '380686c768c7e7150443eb19a495ed6e59d862c23aca213eb409678b8397ca5d',
   }, {
     globals: { document },
     services: {
@@ -237,7 +237,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       };
       const remote = {
         pluginInventory: { list() {
-          if (!globalThis.dshrClients03 || !snapshot) refreshInventory();
+          if (!snapshot) refreshInventory();
           return read('capabilities');
         } },
         pluginManager: {
@@ -251,7 +251,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
           updateBundle: (name, version, options) => request('pluginManager', 'updateBundle', { name, version, options }),
           removeBundle: name => request('pluginManager', 'removeBundle', { name }),
           listBundles() {
-            if (globalThis.dshrClients03) refreshInventory();
+            refreshInventory();
             return read('bundles');
           },
           listPlugins: () => read('plugins'),
@@ -268,10 +268,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
       });
       context.reflect = { provide: context.provide };
       remote.$on = context.on;
-      const mount = surfaceGroup(host, context, true, {
-        'settings-agent-loop': '28058c03ce09e23b1781b6a4b465f36ee54bbe1b1092b9184493709fae424dba',
-        'settings-shell': '1c3af2d234db3d42f6c6b1db42404351a2e7bf9944d0dc8d4aacf6f3b1a83abc',
-      }, pins => host.load(pins));
+      const mount = surfaceGroup(host, context, true, pins => host.load(pins));
       remote.settings = {
         async describe() {
           const response = await forms;

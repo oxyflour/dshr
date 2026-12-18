@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { deepStrictEqual } from 'node:assert';
 import { inspectDesktopArchive, readDesktopRelease } from '../../../tools/dsh/desktop-asar.mjs';
-import baseline from '../../../docs/progress/evidence/m0.1/baseline.json' with { type: 'json' };
 
 export { inspectDesktopArchive };
 export const readShortcuts = home => readFile(join(home, 'keybindings.json'), 'utf8');
@@ -14,7 +13,21 @@ export function verifiedBase64(archive, path, digest) {
 }
 export const platform = process.platform;
 export function verifyRelease(archive) {
-  deepStrictEqual(readDesktopRelease(archive), baseline.appAsar);
+  const info = readDesktopRelease(archive);
+  deepStrictEqual(
+    { desktop: info.desktop, bundledCli: info.bundledCli, release: info.release },
+    {
+      desktop: { name: '@deepseek-ai/dsh-desktop', version: '0.3.0-rc.1' },
+      bundledCli: { name: '@deepseek-ai/dsh', version: '0.3.0-rc.1' },
+      release: {
+        schemaVersion: 1,
+        version: '0.3.0-rc.1',
+        hostProtocolVersion: 5,
+        nodeVersion: '24.22.3',
+        pnpmVersion: '11.28.5',
+      },
+    },
+  );
 }
 
 export function verified(archive, path, digest) {

@@ -63,8 +63,11 @@ pub(super) fn capture(event: &Value) -> Option<Value> {
 
 pub(super) fn goal_command_run(event: &Value) -> Option<u64> {
     event["seq"].as_u64().filter(|_| {
-        event["type"] == "command/run" && event["data"]["name"] == "goal"
-            && event["data"]["commandId"].as_str().is_some_and(|id| !id.is_empty())
+        event["type"] == "command/run"
+            && event["data"]["name"] == "goal"
+            && event["data"]["commandId"]
+                .as_str()
+                .is_some_and(|id| !id.is_empty())
     })
 }
 
@@ -119,7 +122,10 @@ impl DisplayRow {
 
 pub(super) enum Row {
     Message(Message),
-    GoalCommandInput { seq: u64, event: Value },
+    GoalCommandInput {
+        seq: u64,
+        event: Value,
+    },
     TurnAnchor,
     Reasoning {
         hosted_id: u64,
@@ -131,7 +137,10 @@ pub(super) enum Row {
     },
     Tool(ToolRow),
     Retry(ModelRetryRow),
-    TurnFailure { seq: u64, failure: ModelFailure },
+    TurnFailure {
+        seq: u64,
+        failure: ModelFailure,
+    },
     WorkflowRun(WorkflowRun),
     Deliverables {
         turn: u64,
@@ -162,18 +171,27 @@ pub(super) struct WorkflowRun {
 
 impl WorkflowRun {
     pub(super) fn member_ids(&self) -> impl Iterator<Item = &str> {
-        let finished: HashSet<_> = self.events.iter()
+        let finished: HashSet<_> = self
+            .events
+            .iter()
             .filter(|event| event["type"] == "tool-workflow/agent-end")
             .filter_map(|event| event["data"]["seq"].as_u64())
             .collect();
-        self.events.iter()
+        self.events
+            .iter()
             .filter(|event| event["type"] == "tool-workflow/agent-start")
-            .filter(move |event| event["data"]["seq"].as_u64().is_some_and(|seq| !finished.contains(&seq)))
+            .filter(move |event| {
+                event["data"]["seq"]
+                    .as_u64()
+                    .is_some_and(|seq| !finished.contains(&seq))
+            })
             .filter_map(|event| event["data"]["childId"].as_str())
     }
 
     pub(super) fn is_ended(&self) -> bool {
-        self.events.last().is_some_and(|event| event["type"] == "tool-workflow/run-end")
+        self.events
+            .last()
+            .is_some_and(|event| event["type"] == "tool-workflow/run-end")
     }
 }
 
@@ -182,7 +200,10 @@ impl TranscriptRows {
         self.has_message_content
             || self.has_deliverables
             || !self.tools.is_empty()
-            || self.rows.iter().any(|row| matches!(row, Row::WorkflowRun(_) | Row::SubmittedPlans { .. }))
+            || self
+                .rows
+                .iter()
+                .any(|row| matches!(row, Row::WorkflowRun(_) | Row::SubmittedPlans { .. }))
             || self
                 .live
                 .as_ref()
@@ -255,7 +276,10 @@ impl TranscriptRows {
         let start = self.turn_anchors.last().copied().unwrap_or(0);
         self.rows[start..].iter().any(|row| match row {
             Row::Message(message) => message.role == MessageRole::Assistant,
-            Row::Reasoning { .. } | Row::Tool(_) | Row::Retry(_) | Row::TurnFailure { .. }
+            Row::Reasoning { .. }
+            | Row::Tool(_)
+            | Row::Retry(_)
+            | Row::TurnFailure { .. }
             | Row::WorkflowRun(_) => true,
             _ => false,
         })
@@ -364,7 +388,11 @@ impl ModelRetryRow {
             maximum,
             mode: data["mode"]
                 .as_str()
-                .unwrap_or(if maximum.is_some() { "normal" } else { "overload" })
+                .unwrap_or(if maximum.is_some() {
+                    "normal"
+                } else {
+                    "overload"
+                })
                 .to_owned(),
             delay_ms,
             seq: event["seq"].as_u64().unwrap_or(attempt),
@@ -530,7 +558,7 @@ pub(super) struct ToolRow {
     #[cfg(test)]
     error: Option<String>,
     #[cfg(test)]
-    output: Option<Message>,
+    output: Option<Box<Message>>,
     #[cfg(test)]
     web_result: Option<Box<WebResult>>,
     #[cfg(test)]
@@ -646,30 +674,52 @@ impl ToolRow {
         fn recorded_path(value: &Value, matches: &impl Fn(&str) -> bool) -> bool {
             match value {
                 Value::Object(entries) => entries.iter().any(|(key, value)| {
-                    (matches!(key.as_str(), "path" | "file_path" | "filePath" | "absolutePath" | "input")
-                        && value.as_str().is_some_and(matches))
+                    (matches!(
+                        key.as_str(),
+                        "path" | "file_path" | "filePath" | "absolutePath" | "input"
+                    ) && value.as_str().is_some_and(matches))
                         || recorded_path(value, matches)
                 }),
                 Value::Array(items) => items.iter().any(|item| recorded_path(item, matches)),
                 _ => false,
             }
         }
-        let matches = |path: &str| path == target || workspace.join(path) == workspace.join(Path::new(target));
-        serde_json::from_str(&self.arguments)
-            .is_ok_and(|args| recorded_path(&args, &matches))
-            || self.hosted_result.as_ref().is_some_and(|result| recorded_path(&result.meta, &matches))
-            || self.subcalls.as_ref().is_some_and(|tree| tree.calls.iter()
-                .any(|call| call.row.has_file_target(workspace, target)))
+        let matches = |path: &str| {
+            path == target || workspace.join(path) == workspace.join(Path::new(target))
+        };
+        serde_json::from_str(&self.arguments).is_ok_and(|args| recorded_path(&args, &matches))
+            || self
+                .hosted_result
+                .as_ref()
+                .is_some_and(|result| recorded_path(&result.meta, &matches))
+            || self.subcalls.as_ref().is_some_and(|tree| {
+                tree.calls
+                    .iter()
+                    .any(|call| call.row.has_file_target(workspace, target))
+            })
     }
 
     pub(super) fn image_attachment(&self, id: &str) -> Option<MessageAttachment> {
         fn own_image(row: &ToolRow, id: &str) -> Option<MessageAttachment> {
-            row.hosted_result.as_ref()?.content.as_array()?.iter().find_map(|block| {
-                (block["type"] == "image" && block["attachment"]["attachmentId"].as_str() == Some(id))
-                    .then(|| MessageAttachment::from_wire(block)).flatten()
-            })
+            row.hosted_result
+                .as_ref()?
+                .content
+                .as_array()?
+                .iter()
+                .find_map(|block| {
+                    (block["type"] == "image"
+                        && block["attachment"]["attachmentId"].as_str() == Some(id))
+                    .then(|| MessageAttachment::from_wire(block))
+                    .flatten()
+                })
         }
-        own_image(self, id).or_else(|| self.subcalls.as_ref()?.calls.iter().find_map(|call| own_image(&call.row, id)))
+        own_image(self, id).or_else(|| {
+            self.subcalls
+                .as_ref()?
+                .calls
+                .iter()
+                .find_map(|call| own_image(&call.row, id))
+        })
     }
 
     fn new(id: String, name: String, arguments: String) -> Self {
@@ -745,7 +795,7 @@ impl ToolRow {
     #[cfg(test)]
     fn capture_native_fixture(&mut self, data: &Value, message: &Value, error: Option<&str>) {
         self.error = error.map(str::to_owned);
-        self.output = Message::from_wire(MessageRole::Assistant, message);
+        self.output = Message::from_wire(MessageRole::Assistant, message).map(Box::new);
         self.web_result = None;
         self.terminal_result = None;
         self.file_preview = None;
@@ -931,7 +981,8 @@ impl TranscriptRows {
     }
 
     pub(super) fn team_enabled(&self, default: bool) -> bool {
-        self.team_enabled.unwrap_or_else(|| !self.team_tasks.is_empty() || default)
+        self.team_enabled
+            .unwrap_or(!self.team_tasks.is_empty() || default)
     }
 
     fn record_team_event(&mut self, event: &Value) {
@@ -1060,9 +1111,14 @@ impl TranscriptRows {
         let data = &event["data"];
         match event["type"].as_str() {
             Some("command/run") => {
-                let Some(seq) = goal_command_run(event) else { return Vec::new(); };
+                let Some(seq) = goal_command_run(event) else {
+                    return Vec::new();
+                };
                 self.has_message_content = true;
-                vec![self.push_row(Row::GoalCommandInput { seq, event: event.clone() })]
+                vec![self.push_row(Row::GoalCommandInput {
+                    seq,
+                    event: event.clone(),
+                })]
             }
             Some("assistant/message") => vec![self.assistant(event)],
             Some("assistant/attempt") => self.discard_live().into_iter().collect(),
@@ -1097,9 +1153,12 @@ impl TranscriptRows {
             }
             Some("llm/retry") => self.schedule_retry(event).into_iter().collect(),
             Some("llm/retry-started") => self.start_retry(data).into_iter().collect(),
-            Some("tool-workflow/run-start" | "tool-workflow/agent-start" | "tool-workflow/agent-end" | "tool-workflow/run-end") => {
-                self.workflow_event(event).into_iter().collect()
-            }
+            Some(
+                "tool-workflow/run-start"
+                | "tool-workflow/agent-start"
+                | "tool-workflow/agent-end"
+                | "tool-workflow/run-end",
+            ) => self.workflow_event(event).into_iter().collect(),
             Some("step/end" | "turn/end") => {
                 let turn_end = event["type"] == "turn/end";
                 let mut changes = if turn_end {
@@ -1138,10 +1197,18 @@ impl TranscriptRows {
                     let plans = self.submitted_plans.remove(&turn);
                     if let Some(end_seq) = event["seq"].as_u64() {
                         if let Some(events) = schedule {
-                            changes.push(self.push_row(Row::ScheduleCreated { turn, end_seq, events }));
+                            changes.push(self.push_row(Row::ScheduleCreated {
+                                turn,
+                                end_seq,
+                                events,
+                            }));
                         }
                         if let Some(events) = plans {
-                            changes.push(self.push_row(Row::SubmittedPlans { turn, end_seq, events }));
+                            changes.push(self.push_row(Row::SubmittedPlans {
+                                turn,
+                                end_seq,
+                                events,
+                            }));
                         }
                     }
                 }
@@ -1215,18 +1282,32 @@ impl TranscriptRows {
     fn workflow_event(&mut self, event: &Value) -> Option<ReplaceRows> {
         let id = event["data"]["runId"].as_str()?;
         let seq = event["seq"].as_u64()?;
-        if id.is_empty() { return None; }
-        let existing = self.rows.iter_mut().enumerate().rev().find_map(|(index, row)| match row {
-            Row::WorkflowRun(run) if run.id == id => Some((index, run)),
-            _ => None,
-        });
+        if id.is_empty() {
+            return None;
+        }
+        let existing = self
+            .rows
+            .iter_mut()
+            .enumerate()
+            .rev()
+            .find_map(|(index, row)| match row {
+                Row::WorkflowRun(run) if run.id == id => Some((index, run)),
+                _ => None,
+            });
         if event["type"] == "tool-workflow/run-start" {
-            return existing.is_none().then(|| self.push_row(Row::WorkflowRun(WorkflowRun {
-                id: id.to_owned(), anchor: seq, events: vec![event.clone()], revision: seq,
-            })));
+            return existing.is_none().then(|| {
+                self.push_row(Row::WorkflowRun(WorkflowRun {
+                    id: id.to_owned(),
+                    anchor: seq,
+                    events: vec![event.clone()],
+                    revision: seq,
+                }))
+            });
         }
         let (index, run) = existing?;
-        if seq <= run.revision || run.is_ended() { return None; }
+        if seq <= run.revision || run.is_ended() {
+            return None;
+        }
         run.events.push(event.clone());
         run.revision = seq;
         Some(ReplaceRows::one(index))
@@ -1249,15 +1330,21 @@ impl TranscriptRows {
     }
 
     pub(super) fn record_skill_name(&mut self, messages: &[u64], name: &str) -> Vec<ReplaceRows> {
-        let Some(first) = messages.first() else { return Vec::new() };
+        let Some(first) = messages.first() else {
+            return Vec::new();
+        };
         let mut changes = Vec::new();
         for (index, row) in self.rows.iter_mut().enumerate().rev() {
             let Row::Message(message) = row else { continue };
-            let Some(seq) = message.skill_message_seq else { continue };
+            let Some(seq) = message.skill_message_seq else {
+                continue;
+            };
             if seq < *first {
                 break;
             }
-            if messages.binary_search(&seq).is_ok() && !message.skill_names.iter().any(|skill| skill == name) {
+            if messages.binary_search(&seq).is_ok()
+                && !message.skill_names.iter().any(|skill| skill == name)
+            {
                 message.skill_names.push(name.to_owned());
                 message.hosted_text_revision += 1;
                 changes.push(ReplaceRows::one(index));
@@ -1635,10 +1722,14 @@ impl TranscriptRows {
     pub(super) fn tool_result(&mut self, event: &Value) -> Option<ReplaceRows> {
         let key = ToolKey::result(event)?;
         let data = &event["data"];
-        if event["surfaceOp"] == "append" && data["message"]["isError"] != true
+        if event["surfaceOp"] == "append"
+            && data["message"]["isError"] != true
             && let Some(call) = self.schedule_calls.get(&key)
         {
-            self.schedule_results.entry(key.turn).or_default().extend([call.clone(), event.clone()]);
+            self.schedule_results
+                .entry(key.turn)
+                .or_default()
+                .extend([call.clone(), event.clone()]);
         }
         self.running_tools.remove(&key);
         if let Some(&index) = self.tools.get(&key) {
@@ -1661,7 +1752,10 @@ impl TranscriptRows {
 
     fn record_submitted_plan(&mut self, turn: u64, event: &Value) {
         if event["data"]["name"] == "exit_plan_mode" {
-            self.submitted_plans.entry(turn).or_default().push(event.clone());
+            self.submitted_plans
+                .entry(turn)
+                .or_default()
+                .push(event.clone());
         }
     }
 
@@ -1677,7 +1771,10 @@ impl TranscriptRows {
         let Row::Tool(tool) = self.rows.get_mut(index)? else {
             return None;
         };
-        let applied = tool.subcalls.get_or_insert_with(Default::default).dispatch(&tool.id, event);
+        let applied = tool
+            .subcalls
+            .get_or_insert_with(Default::default)
+            .dispatch(&tool.id, event);
         if applied.is_some() {
             tool.hosted_revision = next_hosted_revision();
         }
@@ -1747,9 +1844,11 @@ impl TranscriptRows {
             PlanDispatch { turn: u64, event: &'a Value },
             Turn,
         }
-        let root_turns: HashMap<_, _> = history.tool_calls.iter().filter_map(|event| {
-            Some((event["seq"].as_u64()?, event["data"]["turn"].as_u64()?))
-        }).collect();
+        let root_turns: HashMap<_, _> = history
+            .tool_calls
+            .iter()
+            .filter_map(|event| Some((event["seq"].as_u64()?, event["data"]["turn"].as_u64()?)))
+            .collect();
         let mut rows =
             history
                 .surface
@@ -1765,9 +1864,13 @@ impl TranscriptRows {
                     Some((goal_command_run(event)?, SavedRow::Activity(event)))
                 }))
                 .chain(
-                    history.model_activity.iter().chain(&history.workflow_events).filter_map(|event| {
-                        Some((event["seq"].as_u64()?, SavedRow::Activity(event)))
-                    }),
+                    history
+                        .model_activity
+                        .iter()
+                        .chain(&history.workflow_events)
+                        .filter_map(|event| {
+                            Some((event["seq"].as_u64()?, SavedRow::Activity(event)))
+                        }),
                 )
                 .chain(
                     history.tool_calls.iter().filter_map(|event| {
@@ -1780,7 +1883,10 @@ impl TranscriptRows {
                         return None;
                     }
                     let turn = *root_turns.get(&subcall.root_dispatch_seq)?;
-                    Some((event["seq"].as_u64()?, SavedRow::PlanDispatch { turn, event }))
+                    Some((
+                        event["seq"].as_u64()?,
+                        SavedRow::PlanDispatch { turn, event },
+                    ))
                 }))
                 .chain(
                     history
@@ -1840,10 +1946,14 @@ impl TranscriptRows {
                     );
                 }
                 Some("user/message") => {
-                    let evidence = event["seq"].as_u64()
+                    let evidence = event["seq"]
+                        .as_u64()
                         .and_then(|seq| history.job_notices.get(&seq));
                     if let Some(mut message) = Message::visible_user(event, evidence) {
-                        if let Some(names) = message.skill_message_seq.and_then(|seq| history.skill_names_by_message.get(&seq)) {
+                        if let Some(names) = message
+                            .skill_message_seq
+                            .and_then(|seq| history.skill_names_by_message.get(&seq))
+                        {
                             message.skill_names.clone_from(names);
                         }
                         transcript.push(message);
@@ -2005,13 +2115,19 @@ impl Row {
             Self::Message(_) => return None,
             Self::GoalCommandInput { seq, event } => {
                 return Some(react_tool_cards::render_card(
-                    CardSource::GoalCommandInput { seq: *seq, event }, index, entity, cx,
+                    CardSource::GoalCommandInput { seq: *seq, event },
+                    index,
+                    entity,
+                    cx,
                 ));
             }
             Self::TurnAnchor => return Some(div().h(px(6.)).into_any_element()),
             Self::WorkspaceReview { seq, turn } => {
                 return Some(react_tool_cards::render_card(
-                    CardSource::WorkspaceReview { seq: *seq, turn: *turn },
+                    CardSource::WorkspaceReview {
+                        seq: *seq,
+                        turn: *turn,
+                    },
                     index,
                     entity,
                     cx,
@@ -2025,24 +2141,45 @@ impl Row {
                     cx,
                 ));
             }
-            Self::ScheduleCreated { turn, end_seq, events } => {
+            Self::ScheduleCreated {
+                turn,
+                end_seq,
+                events,
+            } => {
                 return Some(react_tool_cards::render_card(
-                    CardSource::ScheduleCreated { turn: *turn, end_seq: *end_seq, events },
+                    CardSource::ScheduleCreated {
+                        turn: *turn,
+                        end_seq: *end_seq,
+                        events,
+                    },
                     index,
                     entity,
                     cx,
                 ));
             }
-            Self::SubmittedPlans { turn, end_seq, events } => {
+            Self::SubmittedPlans {
+                turn,
+                end_seq,
+                events,
+            } => {
                 return Some(react_tool_cards::render_card(
-                    CardSource::SubmittedPlans { turn: *turn, end_seq: *end_seq, events },
+                    CardSource::SubmittedPlans {
+                        turn: *turn,
+                        end_seq: *end_seq,
+                        events,
+                    },
                     index,
                     entity,
                     cx,
                 ));
             }
             Self::WorkflowRun(run) => {
-                return Some(react_tool_cards::render_card(CardSource::WorkflowRun(run), index, entity, cx));
+                return Some(react_tool_cards::render_card(
+                    CardSource::WorkflowRun(run),
+                    index,
+                    entity,
+                    cx,
+                ));
             }
             Self::Tool(tool) => {
                 return Some(super::react_tool_cards::render_card(
@@ -2295,7 +2432,7 @@ impl TranscriptRows {
         if let Some((turn, rows)) = &process
             && let Some(ending) = &turn.ending
         {
-            let foldable = self.process_can_fold(turn, &rows, preferences);
+            let foldable = self.process_can_fold(turn, rows, preferences);
             open = !foldable || self.process_open(turn.turn, preferences);
             let first = self.display[self.display_index(rows.start)..self.display_index(rows.end)]
                 .iter()
@@ -2329,7 +2466,11 @@ impl TranscriptRows {
                     entity,
                     cx,
                 );
-                open |= header.is_none();
+                if header.is_none() && foldable && !open {
+                    header = Some(div().h(px(24.)).into_any_element());
+                } else {
+                    open |= header.is_none();
+                }
             }
         }
         let grouped = process.and_then(|(turn, _)| {
@@ -2496,10 +2637,14 @@ pub(crate) fn assert_native_model_status(events: &[Value], history: &SessionHist
                 (3, 1, RetryState::Started),
             ]
         );
-        let failures: Vec<_> = transcript.rows.iter().filter_map(|row| match row {
-            Row::TurnFailure { failure, .. } => Some(failure),
-            _ => None,
-        }).collect();
+        let failures: Vec<_> = transcript
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::TurnFailure { failure, .. } => Some(failure),
+                _ => None,
+            })
+            .collect();
         assert_eq!(failures.len(), 2);
         assert_eq!(failures[0].code.as_deref(), Some("INVALID_REQUEST"));
         assert!(failures[0].message.contains("HTTP 400"));
@@ -3071,16 +3216,52 @@ mod tests {
         let events = [
             event(0, "turn/start", json!({"turn":1})),
             event(1, "step/start", json!({"turn":1,"step":1})),
-            event(2, "tool-workflow/run-start", json!({"runId":"alpha","name":"Alpha"})),
-            event(3, "tool-workflow/agent-start", json!({"runId":"alpha","seq":1,"phase":"Prepare","childId":"reader","label":"Reader"})),
-            event(4, "tool-workflow/run-start", json!({"runId":"beta","name":"Beta"})),
-            event(5, "tool-workflow/agent-start", json!({"runId":"alpha","seq":2,"phase":"Check","childId":"verifier","label":"Verifier"})),
-            event(6, "tool-workflow/agent-end", json!({"runId":"alpha","seq":1,"outcome":"completed"})),
-            event(7, "tool-workflow/run-end", json!({"runId":"beta","stopReason":"completed"})),
+            event(
+                2,
+                "tool-workflow/run-start",
+                json!({"runId":"alpha","name":"Alpha"}),
+            ),
+            event(
+                3,
+                "tool-workflow/agent-start",
+                json!({"runId":"alpha","seq":1,"phase":"Prepare","childId":"reader","label":"Reader"}),
+            ),
+            event(
+                4,
+                "tool-workflow/run-start",
+                json!({"runId":"beta","name":"Beta"}),
+            ),
+            event(
+                5,
+                "tool-workflow/agent-start",
+                json!({"runId":"alpha","seq":2,"phase":"Check","childId":"verifier","label":"Verifier"}),
+            ),
+            event(
+                6,
+                "tool-workflow/agent-end",
+                json!({"runId":"alpha","seq":1,"outcome":"completed"}),
+            ),
+            event(
+                7,
+                "tool-workflow/run-end",
+                json!({"runId":"beta","stopReason":"completed"}),
+            ),
             event(8, "step/end", json!({"turn":1,"step":1})),
-            event(9, "turn/end", json!({"turn":1,"reason":{"kind":"completed"}})),
-            event(10, "tool-workflow/agent-end", json!({"runId":"alpha","seq":2,"outcome":"cancelled"})),
-            event(11, "tool-workflow/run-end", json!({"runId":"alpha","stopReason":"cancelled"})),
+            event(
+                9,
+                "turn/end",
+                json!({"turn":1,"reason":{"kind":"completed"}}),
+            ),
+            event(
+                10,
+                "tool-workflow/agent-end",
+                json!({"runId":"alpha","seq":2,"outcome":"cancelled"}),
+            ),
+            event(
+                11,
+                "tool-workflow/run-end",
+                json!({"runId":"alpha","stopReason":"cancelled"}),
+            ),
         ];
         let mut live = TranscriptRows::default();
         for event in &events[..7] {
@@ -3103,46 +3284,73 @@ mod tests {
 
         let header = json!({"type":"session", "version":4, "id":"workflow-test", "cwd":workspace,
             "createdAt":1, "isSeeded":false, "delegationDepth":0});
-        drop(V4SessionWriter::create(&data, Encoding::Zstandard, &header, &events)?);
+        drop(V4SessionWriter::create(
+            &data,
+            Encoding::Zstandard,
+            &header,
+            &events,
+        )?);
         let history = InteractiveSessions::open(&data)?.history(&workspace, "workflow-test")?;
         let reopened = TranscriptRows::restore(&history);
         for transcript in [&live, &reopened] {
-            let runs: Vec<_> = transcript.rows.iter().filter_map(|row| match row {
-                Row::WorkflowRun(run) => Some(run),
-                _ => None,
-            }).collect();
-            assert_eq!(runs.iter().map(|run| run.anchor).collect::<Vec<_>>(), [2, 4]);
-            assert_eq!(runs[0].events, [2, 3, 5, 6, 10, 11].map(|index| events[index].clone()));
+            let runs: Vec<_> = transcript
+                .rows
+                .iter()
+                .filter_map(|row| match row {
+                    Row::WorkflowRun(run) => Some(run),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(
+                runs.iter().map(|run| run.anchor).collect::<Vec<_>>(),
+                [2, 4]
+            );
+            assert_eq!(
+                runs[0].events,
+                [2, 3, 5, 6, 10, 11].map(|index| events[index].clone())
+            );
             assert_eq!(runs[1].events, [events[4].clone(), events[7].clone()]);
-            assert!(runs.iter().all(|run| run.is_ended() && run.member_ids().next().is_none()));
+            assert!(
+                runs.iter()
+                    .all(|run| run.is_ended() && run.member_ids().next().is_none())
+            );
         }
         Ok(())
     }
 
     #[test]
-    fn schedule_creation_stays_in_its_turn_tail_on_live_and_restored_transcripts() -> io::Result<()> {
+    fn schedule_creation_stays_in_its_turn_tail_on_live_and_restored_transcripts() -> io::Result<()>
+    {
         let root = tempfile::tempdir()?;
         let workspace = root.path().join("workspace");
         let data = root.path().join("sessions");
         fs::create_dir(&workspace)?;
         let text = json!({"id":"task-one", "title":"Team reminder", "prompt":"Check notes",
-            "kind":"after", "afterSeconds":60, "scheduledAt":"2099-01-01T00:00:00Z"}).to_string();
-        let call = |id| json!({"type":"tool/call", "data":{"turn":1, "step":1,
-            "callId":id, "name":"schedule_create", "arguments":"{}"}});
-        let result = |id, failed| json!({"type":"tool/result", "surfaceOp":"append", "data":{"turn":1, "step":1,
+            "kind":"after", "afterSeconds":60, "scheduledAt":"2099-01-01T00:00:00Z"})
+        .to_string();
+        let call = |id| {
+            json!({"type":"tool/call", "data":{"turn":1, "step":1,
+            "callId":id, "name":"schedule_create", "arguments":"{}"}})
+        };
+        let result = |id, failed| {
+            json!({"type":"tool/result", "surfaceOp":"append", "data":{"turn":1, "step":1,
             "message":{"id":format!("result-{id}"), "role":"tool", "toolCallId":id, "source":{"kind":"tool", "callId":id},
-                "isError":failed, "content":[{"type":"text", "text":text}]}}});
+                "isError":failed, "content":[{"type":"text", "text":text}]}}})
+        };
         let mut events = [
             json!({"type":"turn/start", "data":{"turn":1}}),
             json!({"type":"step/start", "data":{"turn":1, "step":1}}),
             json!({"type":"assistant/message", "surfaceOp":"append", "data":{"turn":1, "step":1,
-                "stream":[], "message":{"id":"call-schedule", "role":"assistant",
-                    "source":{"kind":"model", "provider":"scripted", "model":"fixture"},
-                    "content":[
-                        {"type":"tool-call", "id":"ok", "name":"schedule_create", "arguments":"{}"},
-                        {"type":"tool-call", "id":"failed", "name":"schedule_create", "arguments":"{}"}
-                    ]}}}),
-            call("ok"), result("ok", false), call("failed"), result("failed", true),
+            "stream":[], "message":{"id":"call-schedule", "role":"assistant",
+                "source":{"kind":"model", "provider":"scripted", "model":"fixture"},
+                "content":[
+                    {"type":"tool-call", "id":"ok", "name":"schedule_create", "arguments":"{}"},
+                    {"type":"tool-call", "id":"failed", "name":"schedule_create", "arguments":"{}"}
+                ]}}}),
+            call("ok"),
+            result("ok", false),
+            call("failed"),
+            result("failed", true),
             json!({"type":"step/end", "data":{"turn":1, "step":1}}),
             json!({"type":"turn/end", "data":{"turn":1, "reason":{"kind":"completed"}}}),
         ];
@@ -3154,15 +3362,33 @@ mod tests {
                 live.committed(&event);
             }
             if seq < 8 {
-                assert!(!live.rows.iter().any(|row| matches!(row, Row::ScheduleCreated { .. })));
+                assert!(
+                    !live
+                        .rows
+                        .iter()
+                        .any(|row| matches!(row, Row::ScheduleCreated { .. }))
+                );
             }
         }
         let header = json!({"type":"session", "version":4, "id":"schedule-tail", "cwd":workspace,
             "createdAt":1, "isSeeded":false, "delegationDepth":0});
-        drop(V4SessionWriter::create(&data, Encoding::Zstandard, &header, &events)?);
+        drop(V4SessionWriter::create(
+            &data,
+            Encoding::Zstandard,
+            &header,
+            &events,
+        )?);
         let history = InteractiveSessions::open(&data)?.history(&workspace, "schedule-tail")?;
         for transcript in [live, TranscriptRows::restore(&history)] {
-            let [.., Row::ScheduleCreated { turn, end_seq, events: stored }] = transcript.rows.as_slice() else {
+            let [
+                ..,
+                Row::ScheduleCreated {
+                    turn,
+                    end_seq,
+                    events: stored,
+                },
+            ] = transcript.rows.as_slice()
+            else {
                 panic!("expected a Schedule card outside the tool process");
             };
             assert_eq!((*turn, *end_seq), (1, 8));
@@ -3172,7 +3398,8 @@ mod tests {
     }
 
     #[test]
-    fn submitted_plan_tail_uses_the_owning_tool_turn_in_live_and_restored_transcripts() -> io::Result<()> {
+    fn submitted_plan_tail_uses_the_owning_tool_turn_in_live_and_restored_transcripts()
+    -> io::Result<()> {
         let root = tempfile::tempdir()?;
         let workspace = root.path().join("workspace");
         let data = root.path().join("sessions");
@@ -3205,17 +3432,32 @@ mod tests {
             if event["type"] == "turn/end" {
                 settled += 1;
             }
-            assert_eq!(live.rows.iter().filter(|row| matches!(row, Row::SubmittedPlans { .. })).count(), settled);
+            assert_eq!(
+                live.rows
+                    .iter()
+                    .filter(|row| matches!(row, Row::SubmittedPlans { .. }))
+                    .count(),
+                settled
+            );
         }
         let header = json!({"type":"session", "version":4, "id":"plan-tail", "cwd":workspace,
             "createdAt":1, "isSeeded":false, "delegationDepth":0});
-        drop(V4SessionWriter::create(&data, Encoding::Zstandard, &header, &events)?);
+        drop(V4SessionWriter::create(
+            &data,
+            Encoding::Zstandard,
+            &header,
+            &events,
+        )?);
         let history = InteractiveSessions::open(&data)?.history(&workspace, "plan-tail")?;
         for transcript in [live, TranscriptRows::restore(&history)] {
-            let cards: Vec<_> = transcript.rows.iter().filter_map(|row| match row {
-                Row::SubmittedPlans { turn, events, .. } => Some((*turn, events.as_slice())),
-                _ => None,
-            }).collect();
+            let cards: Vec<_> = transcript
+                .rows
+                .iter()
+                .filter_map(|row| match row {
+                    Row::SubmittedPlans { turn, events, .. } => Some((*turn, events.as_slice())),
+                    _ => None,
+                })
+                .collect();
             assert_eq!(cards, vec![(1, nested.as_slice()), (2, direct.as_slice())]);
         }
         Ok(())
@@ -3382,11 +3624,21 @@ mod tests {
             assert_eq!(read.open, opened);
             assert_eq!(read.arguments, r#"{"file_path":"文档.txt"}"#);
             assert_eq!(read.output.as_ref().unwrap().text, "文档内容");
-            let root_result = events.iter().find(|event| event["type"] == "tool/result").unwrap();
+            let root_result = events
+                .iter()
+                .find(|event| event["type"] == "tool/result")
+                .unwrap();
             assert_eq!(first.hosted_block(None)["seq"], root_result["seq"]);
-            let read_result = events.iter().find(|event| event["type"] == "tool/ptc-dispatch"
-                && event["data"]["subCallId"] == "read-ok").unwrap();
-            assert_eq!(read.hosted_block(Some(&first.id))["seq"], read_result["seq"]);
+            let read_result = events
+                .iter()
+                .find(|event| {
+                    event["type"] == "tool/ptc-dispatch" && event["data"]["subCallId"] == "read-ok"
+                })
+                .unwrap();
+            assert_eq!(
+                read.hosted_block(Some(&first.id))["seq"],
+                read_result["seq"]
+            );
             assert_eq!(tree.calls[2].row.state, ToolState::Failed);
             assert_eq!(tree.calls[2].row.error.as_deref(), Some("ENOENT"));
             assert_eq!(tree.calls[3].row.state, ToolState::Unknown);

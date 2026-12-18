@@ -361,36 +361,44 @@ def configure_wide_display(u):
     screen_w = int(u.GetSystemMetrics(0))
     dpi = _query_monitor_dpi(u)
     logical_w = screen_w * 96.0 / max(96, dpi)
-    if logical_w < 1040:
-        class _DEVMODEW(c.Structure):
-            _fields_ = [
-                ('dmDeviceName', c.c_wchar * 32), ('dmSpecVersion', c.c_uint16), ('dmDriverVersion', c.c_uint16),
-                ('dmSize', c.c_uint16), ('dmDriverExtra', c.c_uint16), ('dmFields', c.c_uint32),
-                ('dmPositionX', c.c_int32), ('dmPositionY', c.c_int32),
-                ('dmDisplayOrientation', c.c_uint32), ('dmDisplayFixedOutput', c.c_uint32),
-                ('dmColor', c.c_int16), ('dmDuplex', c.c_int16), ('dmYResolution', c.c_int16),
-                ('dmTTOption', c.c_int16), ('dmCollate', c.c_int16), ('dmFormName', c.c_wchar * 32),
-                ('dmLogPixels', c.c_uint16), ('dmBitsPerPel', c.c_uint32),
-                ('dmPelsWidth', c.c_uint32), ('dmPelsHeight', c.c_uint32),
-                ('dmDisplayFlags', c.c_uint32), ('dmDisplayFrequency', c.c_uint32),
-                ('dmICMMethod', c.c_uint32), ('dmICMIntent', c.c_uint32), ('dmMediaType', c.c_uint32),
-                ('dmDitherType', c.c_uint32), ('dmReserved1', c.c_uint32), ('dmReserved2', c.c_uint32),
-                ('dmPanningWidth', c.c_uint32), ('dmPanningHeight', c.c_uint32),
-            ]
-        try:
-            min_phys_w = round(1040 * dpi / 96.0)
-            candidates = []
-            idx = 0
-            while True:
-                dm = _DEVMODEW()
-                dm.dmSize = c.sizeof(_DEVMODEW)
-                if not u.EnumDisplaySettingsW(None, idx, c.byref(dm)):
-                    break
-                idx += 1
-                if dm.dmBitsPerPel >= 32 and dm.dmPelsWidth >= min_phys_w and dm.dmPelsHeight >= 720:
-                    candidates.append((dm.dmPelsWidth, dm.dmPelsHeight, -int(dm.dmDisplayFrequency), dm))
+    class _DEVMODEW(c.Structure):
+        _fields_ = [
+            ('dmDeviceName', c.c_wchar * 32), ('dmSpecVersion', c.c_uint16), ('dmDriverVersion', c.c_uint16),
+            ('dmSize', c.c_uint16), ('dmDriverExtra', c.c_uint16), ('dmFields', c.c_uint32),
+            ('dmPositionX', c.c_int32), ('dmPositionY', c.c_int32),
+            ('dmDisplayOrientation', c.c_uint32), ('dmDisplayFixedOutput', c.c_uint32),
+            ('dmColor', c.c_int16), ('dmDuplex', c.c_int16), ('dmYResolution', c.c_int16),
+            ('dmTTOption', c.c_int16), ('dmCollate', c.c_int16), ('dmFormName', c.c_wchar * 32),
+            ('dmLogPixels', c.c_uint16), ('dmBitsPerPel', c.c_uint32),
+            ('dmPelsWidth', c.c_uint32), ('dmPelsHeight', c.c_uint32),
+            ('dmDisplayFlags', c.c_uint32), ('dmDisplayFrequency', c.c_uint32),
+            ('dmICMMethod', c.c_uint32), ('dmICMIntent', c.c_uint32), ('dmMediaType', c.c_uint32),
+            ('dmDitherType', c.c_uint32), ('dmReserved1', c.c_uint32), ('dmReserved2', c.c_uint32),
+            ('dmPanningWidth', c.c_uint32), ('dmPanningHeight', c.c_uint32),
+        ]
+    try:
+        modes = []
+        idx = 0
+        while True:
+            dm = _DEVMODEW()
+            dm.dmSize = c.sizeof(_DEVMODEW)
+            if not u.EnumDisplaySettingsW(None, idx, c.byref(dm)):
+                break
+            idx += 1
+            if dm.dmBitsPerPel >= 32:
+                modes.append((int(dm.dmPelsWidth), int(dm.dmPelsHeight), int(dm.dmDisplayFrequency), dm))
+        unique_modes = sorted({(w, h) for w, h, _, _ in modes}, key=lambda item: (item[0] * item[1], item[0]), reverse=True)
+        info['availableModes'] = [list(m) for m in unique_modes[:8]]
+        if logical_w < 1200:
+            min_phys_w = round(1200 * dpi / 96.0)
+            candidates = [(w, h, -freq, dm) for w, h, freq, dm in modes if w >= min_phys_w and h >= 720]
+            if not candidates and modes:
+                # Fall back to the largest display mode available if none meets 1200 logical px.
+                best_w, best_h = unique_modes[0]
+                if best_w > screen_w:
+                    candidates = [(w, h, -freq, dm) for w, h, freq, dm in modes if w == best_w and h == best_h]
             if candidates:
-                candidates.sort(key=lambda item: item[:3])
+                candidates.sort(key=lambda item: (item[0] * item[1], item[0], item[2]), reverse=True)
                 best = candidates[0][3]
                 best.dmFields = 0x180000
                 rc_cds = u.ChangeDisplaySettingsW(c.byref(best), 0)
@@ -401,8 +409,8 @@ def configure_wide_display(u):
                 }
                 if rc_cds == 0:
                     time.sleep(0.4)
-        except Exception as exc:
-            info['changeDisplaySettingsError'] = repr(exc)
+    except Exception as exc:
+        info['changeDisplaySettingsError'] = repr(exc)
 
     screen = [int(u.GetSystemMetrics(0)), int(u.GetSystemMetrics(1))]
     dpi = _query_monitor_dpi(u)
@@ -429,13 +437,24 @@ def main():
     profile = root / 'profile'
     no_window = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     display_info = configure_wide_display(u)
-    if display_info['logicalScreen'][0] < 1040:
-        deadline = time.monotonic() + 8.0
-        while time.monotonic() < deadline:
-            cur_w, cur_h = int(u.GetSystemMetrics(0)), int(u.GetSystemMetrics(1))
-            cur_dpi = _query_monitor_dpi(u)
-            cur_logical_w = cur_w * 96.0 / max(96, cur_dpi)
-            if cur_logical_w >= 1040:
+    (out / 'display-ready.txt').write_text(json.dumps({
+        'initialScreen': display_info['initialScreen'],
+        'initialDpi': display_info['initialDpi'],
+    }), 'utf8')
+    initial_screen = display_info['initialScreen']
+    deadline = time.monotonic() + 15.0
+    resized_seen_at = None
+    last_dims = None
+    while time.monotonic() < deadline:
+        cur_w, cur_h = int(u.GetSystemMetrics(0)), int(u.GetSystemMetrics(1))
+        cur_dpi = _query_monitor_dpi(u)
+        cur_logical_w = cur_w * 96.0 / max(96, cur_dpi)
+        host_resized = (out / 'host-resized.txt').is_file()
+        grew = cur_w > initial_screen[0] or cur_h > initial_screen[1] or cur_logical_w >= 1200
+        if host_resized and resized_seen_at is None:
+            resized_seen_at = time.monotonic()
+        if grew:
+            if last_dims == (cur_w, cur_h) and (host_resized or cur_logical_w >= 1200):
                 wa = _work_area(u)
                 display_info['screen'] = [cur_w, cur_h]
                 display_info['dpi'] = cur_dpi
@@ -444,9 +463,28 @@ def main():
                     round(cur_logical_w, 1),
                     round(cur_h * 96.0 / max(96, cur_dpi), 1),
                 ]
+                display_info['hostResized'] = host_resized
                 display_info['waitedForWideResize'] = True
                 break
-            time.sleep(0.5)
+            last_dims = (cur_w, cur_h)
+        elif resized_seen_at is not None and time.monotonic() - resized_seen_at >= 2.5:
+            wa = _work_area(u)
+            display_info['screen'] = [cur_w, cur_h]
+            display_info['dpi'] = cur_dpi
+            display_info['workArea'] = list(wa)
+            display_info['logicalScreen'] = [
+                round(cur_logical_w, 1),
+                round(cur_h * 96.0 / max(96, cur_dpi), 1),
+            ]
+            display_info['hostResized'] = True
+            break
+        time.sleep(0.3)
+    host_display = out / 'host-display.json'
+    if host_display.is_file():
+        try:
+            display_info['hostWindow'] = json.loads(host_display.read_text('utf8-sig'))
+        except Exception:
+            pass
     screen = display_info['screen']
     dpi = display_info['dpi']
     work_box = tuple(display_info['workArea'])

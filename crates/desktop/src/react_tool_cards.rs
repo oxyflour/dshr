@@ -1,14 +1,22 @@
-use std::{cell::{Cell, RefCell}, collections::HashMap, ops::Range, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 #[cfg(test)]
 use std::time::Duration;
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    ops::Range,
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::Arc,
+};
 
 use async_channel::Sender;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use dshr_agent_core::Cancellation;
 use gpui::{
-    AnyElement, App, ClipboardItem, Context, DispatchPhase, Entity, EntityInputHandler, FocusHandle,
-    Image, ImageFormat, ImageSource, KeyDownEvent, ListOffset, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, RenderImage, ScrollHandle, Size, Task, Window, canvas, deferred, div, prelude::*, px,
+    AnyElement, App, ClipboardItem, Context, DispatchPhase, Entity, EntityInputHandler,
+    FocusHandle, Image, ImageFormat, ImageSource, KeyDownEvent, ListOffset, MouseButton,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderImage, ScrollHandle, Size, Task, Window,
+    canvas, deferred, div, prelude::*, px,
 };
 use rok_ui::prelude::{ActiveTheme, InputEvent};
 use serde::{Deserialize, Serialize};
@@ -22,9 +30,10 @@ use super::{
     react_file_drag::StagedImage,
     react_file_menu::{self, FileMenu, FileReply, FileRequest, MenuSource, StoredImage},
     react_host::{
-        Event, FloatingPanel, FocusStyle, HorizontalRequest, HorizontalScroll, PortalPlacement,
-        MarkdownPresentation, Node, PanelGrip, PopupAnchor, Presentation, Scroll, Surface, TextField,
-        anchored_portal_at, composing, hosted_listener, modal_overlay, request_reply, ReactClient,
+        Event, FloatingPanel, FocusStyle, HorizontalRequest, HorizontalScroll,
+        MarkdownPresentation, Node, PanelGrip, PopupAnchor, PortalPlacement, Presentation,
+        ReactClient, Scroll, Surface, TextField, anchored_portal_at, composing, hosted_listener,
+        modal_overlay, request_reply,
     },
     react_presented_files::{PresentedRequest, application_icon},
     session_cordis::{CordisClientPort, CordisInvoke, CordisPanelCommand, cordis_unavailable},
@@ -59,7 +68,7 @@ enum Frame {
     Card {
         serial: u64,
         key: String,
-        tree: Node,
+        tree: Box<Node>,
     },
     File {
         serial: u64,
@@ -77,21 +86,85 @@ enum Frame {
         serial: u64,
         request: u64,
     },
-    FileMenuTarget { serial: u64, card: String, path: String, line: Option<u64> },
-    ReviewResource { serial: u64, ticket: u64, seq: u64, index: usize, address: String },
-    OpenChangesReview { serial: u64, card: String, seq: u64, turn: u64, index: usize },
-    ScheduleCatalogRequest { serial: u64, request: u64 },
-    CordisInventoryRequest { serial: u64, request: u64 },
-    CordisProjections { serial: u64, request: u64, keys: Vec<String>, after: Option<i64> },
-    CordisThemeSettings { serial: u64, request: u64, edits: Vec<Value> },
-    CordisClientLoaded { serial: u64, request: u64, result: Value },
-    CordisClientInvoke { serial: u64, request: u64, #[serde(flatten)] action: CordisInvoke },
-    CordisClientResume { serial: u64, request: u64, #[serde(rename = "approvalRequestId")] approval_request_id: String },
-    SkillCatalogRequest { serial: u64, request: u64 },
-    ReferenceStat { serial: u64, request: u64, path: String },
-    SkillResource { serial: u64, address: String },
-    ScheduleTask { serial: u64, card: String, task: String },
-    WorkflowMember { serial: u64, card: String, child: String },
+    FileMenuTarget {
+        serial: u64,
+        card: String,
+        path: String,
+        line: Option<u64>,
+    },
+    ReviewResource {
+        serial: u64,
+        ticket: u64,
+        seq: u64,
+        index: usize,
+        address: String,
+    },
+    OpenChangesReview {
+        serial: u64,
+        card: String,
+        seq: u64,
+        turn: u64,
+        index: usize,
+    },
+    ScheduleCatalogRequest {
+        serial: u64,
+        request: u64,
+    },
+    CordisInventoryRequest {
+        serial: u64,
+        request: u64,
+    },
+    CordisProjections {
+        serial: u64,
+        request: u64,
+        keys: Vec<String>,
+        after: Option<i64>,
+    },
+    CordisThemeSettings {
+        serial: u64,
+        request: u64,
+        edits: Vec<Value>,
+    },
+    CordisClientLoaded {
+        serial: u64,
+        request: u64,
+        result: Value,
+    },
+    CordisClientInvoke {
+        serial: u64,
+        request: u64,
+        #[serde(flatten)]
+        action: CordisInvoke,
+    },
+    CordisClientResume {
+        serial: u64,
+        request: u64,
+        #[serde(rename = "approvalRequestId")]
+        approval_request_id: String,
+    },
+    SkillCatalogRequest {
+        serial: u64,
+        request: u64,
+    },
+    ReferenceStat {
+        serial: u64,
+        request: u64,
+        path: String,
+    },
+    SkillResource {
+        serial: u64,
+        address: String,
+    },
+    ScheduleTask {
+        serial: u64,
+        card: String,
+        task: String,
+    },
+    WorkflowMember {
+        serial: u64,
+        card: String,
+        child: String,
+    },
     ImageMenuTarget {
         serial: u64,
         card: String,
@@ -112,13 +185,43 @@ enum Frame {
         #[serde(flatten)]
         action: FileRequest,
     },
-    FileMenuNotice { serial: u64, menu: u64, text: String },
-    FileMenuDismissed { serial: u64, menu: u64 },
-    FilePreviewRequest { serial: u64, preview: u64, request: u64, offset: Option<u64>, page: Option<u32>, #[serde(default)] workbook: bool, #[serde(default)] image: bool },
-    FilePreviewClose { serial: u64, preview: u64 },
-    StartImageDrag { serial: u64, ticket: u64, source: String },
-    QuoteInsert { serial: u64, selection: u64 },
-    QuoteDismiss { serial: u64, selection: u64 },
+    FileMenuNotice {
+        serial: u64,
+        menu: u64,
+        text: String,
+    },
+    FileMenuDismissed {
+        serial: u64,
+        menu: u64,
+    },
+    FilePreviewRequest {
+        serial: u64,
+        preview: u64,
+        request: u64,
+        offset: Option<u64>,
+        page: Option<u32>,
+        #[serde(default)]
+        workbook: bool,
+        #[serde(default)]
+        image: bool,
+    },
+    FilePreviewClose {
+        serial: u64,
+        preview: u64,
+    },
+    StartImageDrag {
+        serial: u64,
+        ticket: u64,
+        source: String,
+    },
+    QuoteInsert {
+        serial: u64,
+        selection: u64,
+    },
+    QuoteDismiss {
+        serial: u64,
+        selection: u64,
+    },
     Resource {
         serial: u64,
         address: String,
@@ -222,22 +325,41 @@ impl WorkflowView {
         let turns = conversation.messages.outline.entries();
         let origin = turns.partition_point(|turn| turn.seq <= run.anchor);
         let abandoned = origin.checked_sub(1).is_some_and(|index| {
-            turns[index].ending.as_ref().is_some_and(|end| matches!(end.reason.as_str(), "interrupted" | "forked"))
+            turns[index]
+                .ending
+                .as_ref()
+                .is_some_and(|end| matches!(end.reason.as_str(), "interrupted" | "forked"))
         });
         let mut active_members = Vec::new();
-        if !abandoned && !run.is_ended() && conversation.can_open_session_plugins()
+        if !abandoned
+            && !run.is_ended()
+            && conversation.can_open_session_plugins()
             && let Some((workspace, root)) = conversation.selected_scope()
         {
             for id in run.member_ids() {
-                if let Some(mode) = conversation.messages.subagents().iter().find(|entry| entry.id == id)
+                if let Some(mode) = conversation
+                    .messages
+                    .subagents()
+                    .iter()
+                    .find(|entry| entry.id == id)
                     .and_then(|entry| entry.sidebar_mode)
-                    && conversation.child_turns.running_count(&workspace, &root, std::iter::once(id)) != 0
+                    && conversation.child_turns.running_count(
+                        &workspace,
+                        &root,
+                        std::iter::once(id),
+                    ) != 0
                 {
-                    active_members.push(WorkflowMember { id: id.to_owned(), mode });
+                    active_members.push(WorkflowMember {
+                        id: id.to_owned(),
+                        mode,
+                    });
                 }
             }
         }
-        Self { abandoned, active_members }
+        Self {
+            abandoned,
+            active_members,
+        }
     }
 }
 
@@ -254,7 +376,9 @@ impl ReplyState {
             .as_ref()
             .filter(|_| view.can_open_feedback())
             .cloned();
-        let rating = feedback_id.as_deref().and_then(|id| view.messages.feedback_rating(id));
+        let rating = feedback_id
+            .as_deref()
+            .and_then(|id| view.messages.feedback_rating(id));
         Self {
             fork_at,
             can_fork,
@@ -268,8 +392,14 @@ pub(super) enum CardSource<'a> {
     Tool(&'a ToolRow),
     User(&'a Message),
     Reply(&'a Message),
-    Command { id: u64, command: &'a CommandCard },
-    GoalCommandInput { seq: u64, event: &'a Value },
+    Command {
+        id: u64,
+        command: &'a CommandCard,
+    },
+    GoalCommandInput {
+        seq: u64,
+        event: &'a Value,
+    },
     JobNotice {
         id: u64,
         notice: &'a JobNotice,
@@ -304,10 +434,21 @@ pub(super) enum CardSource<'a> {
         turn: u64,
         files: &'a [PresentedFile],
     },
-    ScheduleCreated { turn: u64, end_seq: u64, events: &'a [Value] },
-    SubmittedPlans { turn: u64, end_seq: u64, events: &'a [Value] },
+    ScheduleCreated {
+        turn: u64,
+        end_seq: u64,
+        events: &'a [Value],
+    },
+    SubmittedPlans {
+        turn: u64,
+        end_seq: u64,
+        events: &'a [Value],
+    },
     WorkflowRun(&'a WorkflowRun),
-    WorkspaceReview { seq: u64, turn: u64 },
+    WorkspaceReview {
+        seq: u64,
+        turn: u64,
+    },
 }
 
 impl CardSource<'_> {
@@ -349,7 +490,9 @@ fn created_schedule_id(event: &Value) -> Option<String> {
     if event["type"] != "tool/result" {
         return None;
     }
-    let [part] = event["data"]["message"]["content"].as_array()?.as_slice() else { return None; };
+    let [part] = event["data"]["message"]["content"].as_array()?.as_slice() else {
+        return None;
+    };
     if part["type"] != "text" {
         return None;
     }
@@ -382,7 +525,9 @@ impl CardInput {
     fn new(seat: String, id: u32, multiline: bool, cx: &mut Context<Conversation>) -> Self {
         let field = TextField::new(multiline, cx);
         let subscription = cx.subscribe(&field.state, move |this, source, event, cx| {
-            let Some(window) = this.main_window else { return; };
+            let Some(window) = this.main_window else {
+                return;
+            };
             let owner = cx.weak_entity();
             let seat = seat.clone();
             let event = event.clone();
@@ -390,37 +535,66 @@ impl CardInput {
             // The native input handler can emit candidate and commit events in one dispatch.
             cx.defer(move |app| {
                 let _ = window.update(app, |_, window, app| {
-                    if composing(&source, window, app) || matches!(&event,
+                    if composing(&source, window, app)
+                        || matches!(&event,
                         InputEvent::Changed(value) if source.read(app).text() != value)
                     {
                         return;
                     }
                     let _ = owner.update(app, |this, _| {
                         let client = &mut this.react_tool_cards;
-                        if client.serial != serial { return; }
-                        let Some(input) = client.cards.get_mut(&seat).and_then(|card| card.inputs.get_mut(&id))
-                            .filter(|input| input.enabled && input.field.state == source) else { return; };
+                        if client.serial != serial {
+                            return;
+                        }
+                        let Some(input) = client
+                            .cards
+                            .get_mut(&seat)
+                            .and_then(|card| card.inputs.get_mut(&id))
+                            .filter(|input| input.enabled && input.field.state == source)
+                        else {
+                            return;
+                        };
                         match event {
                             InputEvent::Changed(value) => {
                                 if let Some(revision) = input.field.edited_versioned(&value) {
-                                    client.card_event(id, "change", json!({"value":value.as_ref(), "editRevision":revision}));
+                                    client.card_event(
+                                        id,
+                                        "change",
+                                        json!({"value":value.as_ref(), "editRevision":revision}),
+                                    );
                                 }
                             }
-                            InputEvent::Submitted(value) => client.card_event(id, "key", json!({"key":"Enter", "inputValue":value.as_ref()})),
+                            InputEvent::Submitted(value) => client.card_event(
+                                id,
+                                "key",
+                                json!({"key":"Enter", "inputValue":value.as_ref()}),
+                            ),
                         }
                     });
                 });
             });
         });
-        Self { field, multiline, enabled: true, _subscription: subscription }
+        Self {
+            field,
+            multiline,
+            enabled: true,
+            _subscription: subscription,
+        }
     }
 }
 
 impl Card {
     fn update(tree: Node, previous: Option<Self>, cx: &mut Context<Conversation>) -> Self {
-        let (mut focus, mut markdown, mut horizontal, mut anchors, mut icons, mut inputs) = previous
-            .map_or_else(Default::default, |card| {
-                (card.focus, card.markdown, card.horizontal, card.anchors, card.inline_images, card.inputs)
+        let (mut focus, mut markdown, mut horizontal, mut anchors, mut icons, mut inputs) =
+            previous.map_or_else(Default::default, |card| {
+                (
+                    card.focus,
+                    card.markdown,
+                    card.horizontal,
+                    card.anchors,
+                    card.inline_images,
+                    card.inputs,
+                )
             });
         let mut card = Self {
             tree,
@@ -433,8 +607,12 @@ impl Card {
         };
         let seat = card.tree.seat.as_ref();
         card.tree.visit(&mut |node| {
-            if let (Some(seat), Some(field), Some("cordis-text")) = (seat, &node.input, node.native_slot.as_deref()) {
-                let mut input = inputs.remove(&node.id).filter(|input| input.multiline == field.multiline)
+            if let (Some(seat), Some(field), Some("cordis-text")) =
+                (seat, &node.input, node.native_slot.as_deref())
+            {
+                let mut input = inputs
+                    .remove(&node.id)
+                    .filter(|input| input.multiline == field.multiline)
                     .unwrap_or_else(|| CardInput::new(seat.clone(), node.id, field.multiline, cx));
                 input.enabled = !node.disabled;
                 card.inputs.insert(node.id, input);
@@ -465,11 +643,18 @@ impl Card {
                     previous.unwrap_or_else(|| (source.clone(), Markdown::default())),
                 );
             }
-            if let Some(image) = node.image.as_ref().filter(|image| image.source.starts_with("data:image/")) {
-                let existing = icons.remove(&node.id).filter(|(source, _)| *source == image.source);
-                if let Some(icon) = existing.or_else(|| decode_inline_image(&image.source, node.style.color)
-                    .map(|decoded| (image.source.clone(), decoded)))
-                {
+            if let Some(image) = node
+                .image
+                .as_ref()
+                .filter(|image| image.source.starts_with("data:image/"))
+            {
+                let existing = icons
+                    .remove(&node.id)
+                    .filter(|(source, _)| *source == image.source);
+                if let Some(icon) = existing.or_else(|| {
+                    decode_inline_image(&image.source, node.style.color)
+                        .map(|decoded| (image.source.clone(), decoded))
+                }) {
                     card.inline_images.insert(node.id, icon);
                 }
             }
@@ -481,7 +666,8 @@ impl Card {
 fn decode_inline_image(source: &str, color: Option<u32>) -> Option<ImageSource> {
     if let Some(encoded) = source.strip_prefix("data:image/png;mask;base64,") {
         let bytes = STANDARD.decode(encoded).ok()?;
-        let image = super::markdown_images::tinted_apng(&bytes, color.unwrap_or(0x000000ff)).ok()?;
+        let image =
+            super::markdown_images::tinted_apng(&bytes, color.unwrap_or(0x000000ff)).ok()?;
         return Some(ImageSource::Render(Arc::new(image)));
     }
     application_icon(source).map(ImageSource::Image)
@@ -666,7 +852,12 @@ struct TranscriptAppearance {
 
 impl TranscriptScope {
     fn appearance_change(&self, next: &Self) -> bool {
-        self.appearance != next.appearance && *self == Self { appearance: self.appearance, ..next.clone() }
+        self.appearance != next.appearance
+            && *self
+                == Self {
+                    appearance: self.appearance,
+                    ..next.clone()
+                }
     }
 }
 
@@ -676,7 +867,10 @@ impl ReactToolCards {
     }
 
     fn preview_mut(&mut self, id: u64) -> Option<&mut DocumentPreview> {
-        self.file_preview.iter_mut().chain(self.dock.file.iter_mut()).find(|preview| preview.id == id)
+        self.file_preview
+            .iter_mut()
+            .chain(self.dock.file.iter_mut())
+            .find(|preview| preview.id == id)
     }
 
     pub(super) fn note_session_prompt(&mut self, scope: TurnScope) {
@@ -684,7 +878,10 @@ impl ReactToolCards {
     }
 
     fn feedback_dialog(&self) -> Option<&Node> {
-        self.feedback_card.as_ref()?.tree.find(|node| node.portal && node.dom_role.as_deref() == Some("dialog"))
+        self.feedback_card
+            .as_ref()?
+            .tree
+            .find(|node| node.portal && node.dom_role.as_deref() == Some("dialog"))
     }
 
     fn send(&self, message: Value) -> bool {
@@ -713,7 +910,9 @@ impl ReactToolCards {
     }
 
     fn open_pending_feedback(&mut self) {
-        if self.worker.is_some() && let Some(request) = self.feedback_pending.take() {
+        if self.worker.is_some()
+            && let Some(request) = self.feedback_pending.take()
+        {
             self.send(request);
         }
     }
@@ -727,12 +926,21 @@ impl ReactToolCards {
         let has_tail = status.is_some() || !pending_inputs.is_empty();
         let message = if has_tail {
             let mut display = pending_inputs.clone();
-            if self.scope.as_ref().is_some_and(|scope| scope.mask_credentials) {
+            if self
+                .scope
+                .as_ref()
+                .is_some_and(|scope| scope.mask_credentials)
+            {
                 for echo in &mut display {
                     if let Some(text) = echo["text"].as_str() {
                         echo["text"] = super::credential_display::mask_text(text).into();
                     }
-                    for part in echo.get_mut("content").and_then(Value::as_array_mut).into_iter().flatten() {
+                    for part in echo
+                        .get_mut("content")
+                        .and_then(Value::as_array_mut)
+                        .into_iter()
+                        .flatten()
+                    {
                         if let Some(text) = part["text"].as_str() {
                             part["text"] = super::credential_display::mask_text(text).into();
                         }
@@ -855,7 +1063,12 @@ impl ReactToolCards {
                 .cards
                 .iter()
                 .filter(|(key, _)| key.starts_with("step-process:") == step_process)
-                .filter(|(key, _)| !self.review.as_ref().is_some_and(|pane| pane.source == **key));
+                .filter(|(key, _)| {
+                    !self
+                        .review
+                        .as_ref()
+                        .is_some_and(|pane| pane.source == **key)
+                });
             if candidates.clone().count() >= CARD_CACHE
                 && let Some((key, _)) = candidates.min_by_key(|(_, request)| request.touched)
             {
@@ -871,7 +1084,11 @@ impl ReactToolCards {
                 let files: Vec<_> = files.iter().map(PresentedFile::hosted).collect();
                 json!({"key":key, "files":files})
             }
-            CardSource::ScheduleCreated { turn, end_seq, events } => {
+            CardSource::ScheduleCreated {
+                turn,
+                end_seq,
+                events,
+            } => {
                 json!({"key":key, "scheduleCreated":{"turn":turn, "endSeq":end_seq, "events":events}})
             }
             CardSource::SubmittedPlans { turn, events, .. } => {
@@ -880,7 +1097,9 @@ impl ReactToolCards {
             CardSource::WorkflowRun(run) => json!({"key":key, "workflowRun":{
                 "events":run.events, "view":workflow,
             }}),
-            CardSource::WorkspaceReview { seq, turn } => json!({"key":key, "changes":{"seq":seq, "turn":turn}}),
+            CardSource::WorkspaceReview { seq, turn } => {
+                json!({"key":key, "changes":{"seq":seq, "turn":turn}})
+            }
             CardSource::Process {
                 turn,
                 ref projection,
@@ -892,7 +1111,9 @@ impl ReactToolCards {
             }
             CardSource::ModelStatus { ref node, .. } => json!({"key":key, "modelStatus":node}),
             CardSource::Command { command, .. } => json!({"key":key, "command":command}),
-            CardSource::GoalCommandInput { event, .. } => json!({"key":key, "goalCommandInput":event}),
+            CardSource::GoalCommandInput { event, .. } => {
+                json!({"key":key, "goalCommandInput":event})
+            }
             CardSource::JobNotice { notice, .. } => json!({"key":key, "jobNotice": {
                 "event":notice.event, "evidence":notice.evidence,
             }}),
@@ -927,11 +1148,17 @@ impl ReactToolCards {
                 interrupted,
                 ..
             } => {
-                let display_text = if reasoning { reasoning_text(text) } else { text };
+                let display_text = if reasoning {
+                    reasoning_text(text)
+                } else {
+                    text
+                };
                 let fences = fenced_code(display_text);
-                let markdown_fences = (!fences.is_empty()).then(|| json!({
-                    "text":(display_text != text).then_some(display_text), "fences":fences,
-                }));
+                let markdown_fences = (!fences.is_empty()).then(|| {
+                    json!({
+                        "text":(display_text != text).then_some(display_text), "fences":fences,
+                    })
+                });
                 json!({"key":key, "assistant":{"text":text, "reasoning":reasoning,
                     "running":running, "interrupted":interrupted, "markdownFences":markdown_fences}})
             }
@@ -962,16 +1189,54 @@ impl ReactToolCards {
     }
 }
 
+#[derive(Default)]
+struct CardBatchEffects {
+    dirty_rows: Vec<usize>,
+    scroll_tail: bool,
+    scroll_to_row: Option<usize>,
+    notify: bool,
+}
+
+fn contiguous_ranges(mut rows: Vec<usize>, limit: usize) -> Vec<Range<usize>> {
+    rows.retain(|&row| row < limit);
+    rows.sort_unstable();
+    rows.dedup();
+    let mut ranges: Vec<Range<usize>> = Vec::new();
+    for row in rows {
+        if let Some(last) = ranges.last_mut()
+            && last.end == row
+        {
+            last.end = row + 1;
+        } else {
+            ranges.push(row..row + 1);
+        }
+    }
+    ranges
+}
+
 impl Conversation {
-    pub(super) fn tool_card_text_composing(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.react_tool_cards.cards.values().flat_map(|card| card.inputs.values()).any(|input| {
-            let state = &input.field.state;
-            state.read(cx).focus_handle_ref().is_focused(window) && composing(state, window, cx)
-        })
+    pub(super) fn tool_card_text_composing(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.react_tool_cards
+            .cards
+            .values()
+            .flat_map(|card| card.inputs.values())
+            .any(|input| {
+                let state = &input.field.state;
+                state.read(cx).focus_handle_ref().is_focused(window) && composing(state, window, cx)
+            })
     }
 
     pub(super) fn sync_tool_card_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        for card in self.react_tool_cards.cards.values_mut().filter(|card| !card.inputs.is_empty()) {
+        for card in self
+            .react_tool_cards
+            .cards
+            .values_mut()
+            .filter(|card| !card.inputs.is_empty())
+        {
             card.tree.visit(&mut |node| {
                 if let (Some(input), Some(field)) = (card.inputs.get_mut(&node.id), &node.input) {
                     input.field.bind_versioned(node.id, field, window, cx);
@@ -988,19 +1253,28 @@ impl Conversation {
     }
 
     fn pending_chat_inputs(&self) -> impl Iterator<Item = &Value> {
-        self.initial_echo().into_iter().chain(self.queue.steering_inputs())
+        self.initial_echo()
+            .into_iter()
+            .chain(self.queue.steering_inputs())
             .filter(|_| !self.closing)
     }
 
     fn renders_echo(&self, node: &Node) -> bool {
-        let Some(id) = node.seat.as_deref().and_then(|seat| seat.strip_prefix(SUBMISSION_ECHO)) else {
+        let Some(id) = node
+            .seat
+            .as_deref()
+            .and_then(|seat| seat.strip_prefix(SUBMISSION_ECHO))
+        else {
             return false;
         };
-        self.pending_chat_inputs().any(|input| input["requestId"] == id || input["id"] == id)
+        self.pending_chat_inputs()
+            .any(|input| input["requestId"] == id || input["id"] == id)
     }
 
     fn offers_return_to_latest(&self) -> bool {
-        !self.closing && !self.is_archived() && !self.follow_tail
+        !self.closing
+            && !self.is_archived()
+            && !self.follow_tail
             && !self.messages.outline.entries().is_empty()
     }
 
@@ -1009,8 +1283,18 @@ impl Conversation {
             return None;
         }
         let card = self.react_tool_cards.latest_control.as_ref()?;
-        let button = card.tree.find(|node| node.seat.as_deref() == Some(LATEST_BUTTON))?;
-        Some(render_node(card, button, false, self, &cx.entity(), cx, None))
+        let button = card
+            .tree
+            .find(|node| node.seat.as_deref() == Some(LATEST_BUTTON))?;
+        Some(render_node(
+            card,
+            button,
+            false,
+            self,
+            &cx.entity(),
+            cx,
+            None,
+        ))
     }
 
     fn running_status(&self) -> Option<RunningStatus> {
@@ -1018,7 +1302,12 @@ impl Conversation {
         if self.closing || self.is_archived() || self.selected_scope().is_none() {
             return None;
         }
-        let active = self.messages.outline.entries().last().filter(|turn| turn.ending.is_none());
+        let active = self
+            .messages
+            .outline
+            .entries()
+            .last()
+            .filter(|turn| turn.ending.is_none());
         let running = !cancel.is_cancelled();
         let holding = !running && active.is_some();
         (running || holding).then(|| RunningStatus {
@@ -1031,18 +1320,34 @@ impl Conversation {
     }
 
     fn cordis_session_status(&self, scope: &TurnScope) -> CordisSessionStatus {
-        let pending = self.plan_review.as_ref().map(|review| ("plan-review", &review.request.call_id))
-            .or_else(|| self.questions.iter().rfind(|panel| panel.visible && !panel.awaiting_checkpoint)
-                .map(|panel| ("question", &panel.request.call_id)))
-            .or_else(|| self.approval.as_ref().map(|approval| ("approval", &approval.id)));
+        let pending = self
+            .plan_review
+            .as_ref()
+            .map(|review| ("plan-review", &review.request.call_id))
+            .or_else(|| {
+                self.questions
+                    .iter()
+                    .rfind(|panel| panel.visible && !panel.awaiting_checkpoint)
+                    .map(|panel| ("question", &panel.request.call_id))
+            })
+            .or_else(|| {
+                self.approval
+                    .as_ref()
+                    .map(|approval| ("approval", &approval.id))
+            });
         let running = self.cancellation.is_some();
         let prompt_attempted = self.react_tool_cards.cordis_prompt_scope.as_ref() == Some(scope);
         CordisSessionStatus {
             running,
-            pending_interaction: pending.map(|(kind, key)| CordisPendingInteraction { kind, key: key.clone() }),
+            pending_interaction: pending.map(|(kind, key)| CordisPendingInteraction {
+                kind,
+                key: key.clone(),
+            }),
             blank: self.is_blank_conversation(),
             prompt_attempted,
-            awaiting_first_turn: running && prompt_attempted && self.messages.outline.entries().is_empty(),
+            awaiting_first_turn: running
+                && prompt_attempted
+                && self.messages.outline.entries().is_empty(),
         }
     }
 
@@ -1057,14 +1362,20 @@ impl Conversation {
         }
     }
 
-    pub(super) fn open_hosted_feedback(&mut self, message: Option<(&str, FeedbackRating)>, cx: &mut Context<Self>) -> bool {
+    pub(super) fn open_hosted_feedback(
+        &mut self,
+        message: Option<(&str, FeedbackRating)>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         self.sync_tool_cards(cx);
         let client = &mut self.react_tool_cards;
         if client.scope.is_none() || client.error.is_some() {
             return false;
         }
         client.feedback_pending = Some(match message {
-            Some((id, rating)) => json!({"kind":"showMessageFeedback", "serial":client.serial, "messageId":id, "rating":rating}),
+            Some((id, rating)) => {
+                json!({"kind":"showMessageFeedback", "serial":client.serial, "messageId":id, "rating":rating})
+            }
             None => json!({"kind":"showFeedback", "serial":client.serial}),
         });
         self.sync_tool_cards(cx);
@@ -1087,14 +1398,23 @@ impl Conversation {
 
     pub(super) fn cordis_client_port(&mut self, agent_id: &str) -> Option<CordisClientPort> {
         let client = &mut self.react_tool_cards;
-        if client.error.is_some() || client.scope.as_ref()?.session.1 != agent_id { return None; }
+        if client.error.is_some() || client.scope.as_ref()?.session.1 != agent_id {
+            return None;
+        }
         let worker = client.worker.as_ref()?.clone();
-        client.cordis_client_requests.retain(|_, sender| !sender.is_closed());
+        client
+            .cordis_client_requests
+            .retain(|_, sender| !sender.is_closed());
         client.cordis_next_request += 1;
         let request = client.cordis_next_request;
         let (reply, replies) = async_channel::bounded(1);
         client.cordis_client_requests.insert(request, reply);
-        Some(CordisClientPort { worker, replies, serial: client.serial, request })
+        Some(CordisClientPort {
+            worker,
+            replies,
+            serial: client.serial,
+            request,
+        })
     }
 
     pub(super) fn sync_tool_cards(&mut self, cx: &mut Context<Self>) {
@@ -1110,7 +1430,10 @@ impl Conversation {
                 session,
                 appearance: TranscriptAppearance {
                     dark: cx.theme().mode.is_dark(),
-                    system_dark: matches!(cx.window_appearance(), gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark),
+                    system_dark: matches!(
+                        cx.window_appearance(),
+                        gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
+                    ),
                     preference: self.ui_preferences.appearance,
                     font_size: self.ui_preferences.conversation_font_size,
                 },
@@ -1123,11 +1446,18 @@ impl Conversation {
                 defer_process_collapse: self.ui_preferences.defer_process_collapse,
                 keep_final_reply: self.ui_preferences.keep_final_reply,
             });
-        let latest_position = self.offers_return_to_latest()
+        let latest_position = self
+            .offers_return_to_latest()
             .then(|| f32::from(-self.transcript.scroll_px_offset_for_scrollbar().y).max(0.));
-        let session_status = selected.as_ref().map(|scope| self.cordis_session_status(&scope.session)).unwrap_or_default();
+        let session_status = selected
+            .as_ref()
+            .map(|scope| self.cordis_session_status(&scope.session))
+            .unwrap_or_default();
         let client = &mut self.react_tool_cards;
-        let appearance = client.scope.as_ref().zip(selected.as_ref())
+        let appearance = client
+            .scope
+            .as_ref()
+            .zip(selected.as_ref())
             .filter(|(scope, next)| scope.appearance_change(next))
             .map(|(_, next)| next.appearance);
         if let Some(appearance) = appearance {
@@ -1139,8 +1469,13 @@ impl Conversation {
         } else if client.scope != selected {
             client.serial += 1;
             client.scope = selected;
+            if client.worker.is_none() {
+                client.error = None;
+            }
             client.cordis_session_status = session_status.clone();
-            if client.cordis_prompt_scope.as_ref() != client.scope.as_ref().map(|scope| &scope.session) {
+            if client.cordis_prompt_scope.as_ref()
+                != client.scope.as_ref().map(|scope| &scope.session)
+            {
                 client.cordis_prompt_scope = None;
             }
             client.cordis_client_requests.clear();
@@ -1161,17 +1496,23 @@ impl Conversation {
             client.dock = Default::default();
             client.review = None;
             client.file_preview = None;
-            if let Some((_, cancel)) = client.skill_preview.take() { cancel.cancel(); }
+            if let Some((_, cancel)) = client.skill_preview.take() {
+                cancel.cancel();
+            }
             client.file_drag_card = None;
             client.drag_gesture = None;
-            if let Some(cancel) = &client.active_drag { cancel.cancel(); }
+            if let Some(cancel) = &client.active_drag {
+                cancel.cancel();
+            }
             client.quote_card = None;
             client.quote_selection = None;
             client.quote_text = None;
             client.feedback_card = None;
             client.feedback_pending = None;
             client.feedback_focus.set(false);
-            if let Some(input) = &mut client.feedback_input { input.bind(None, cx); }
+            if let Some(input) = &mut client.feedback_input {
+                input.bind(None, cx);
+            }
             for (_, request) in client.presented_requests.drain() {
                 request.cancel();
             }
@@ -1182,10 +1523,14 @@ impl Conversation {
         {
             client.cordis_session_status = session_status;
         }
-        let should_start = client.scope.is_some() && (self.messages.has_hosted_content()
-            || running_status.is_some() || pending
-            || latest_position.is_some() || client.feedback_pending.is_some());
-        if client.scope.is_some() && client.schedule_revision != Some(self.schedule_revision)
+        let should_start = client.scope.is_some()
+            && (self.messages.has_hosted_content()
+                || running_status.is_some()
+                || pending
+                || latest_position.is_some()
+                || client.feedback_pending.is_some());
+        if client.scope.is_some()
+            && client.schedule_revision != Some(self.schedule_revision)
             && client.send(json!({"kind":"scheduleCatalogChanged", "serial":client.serial}))
         {
             client.schedule_revision = Some(self.schedule_revision);
@@ -1235,12 +1580,31 @@ impl Conversation {
             if let Ok(Some(frames)) = channel {
                 let error = loop {
                     match frames.recv().await {
-                        Ok(Ok(frame)) => {
+                        Ok(Ok(first)) => {
+                            let mut batch = vec![first];
+                            let mut stream_error = None;
+                            while batch.len() < 64 {
+                                match frames.try_recv() {
+                                    Ok(Ok(next)) => batch.push(next),
+                                    Ok(Err(error)) => {
+                                        stream_error = Some(error.to_string());
+                                        break;
+                                    }
+                                    Err(async_channel::TryRecvError::Empty) => break,
+                                    Err(async_channel::TryRecvError::Closed) => {
+                                        stream_error = Some("工具卡片客户端已退出".into());
+                                        break;
+                                    }
+                                }
+                            }
                             if view
-                                .update(cx, |this, cx| this.apply_tool_card(frame, cx))
+                                .update(cx, |this, cx| this.apply_tool_card_batch(batch, cx))
                                 .is_err()
                             {
                                 return;
+                            }
+                            if let Some(error) = stream_error {
+                                break error;
                             }
                         }
                         Ok(Err(error)) => break error.to_string(),
@@ -1260,20 +1624,70 @@ impl Conversation {
         .detach();
     }
 
-    fn reply_to_cordis_client(&self, serial: u64, request: u64, work: Option<Task<Option<Value>>>, cx: &Context<Self>) {
+    fn reply_to_cordis_client(
+        &self,
+        serial: u64,
+        request: u64,
+        work: Option<Task<Option<Value>>>,
+        cx: &Context<Self>,
+    ) {
         let worker = self.react_tool_cards.worker.clone();
-        cx.background_executor().spawn(async move {
-            let result = match work {
-                Some(work) => work.await,
-                None => None,
-            }.unwrap_or_else(|| cordis_unavailable("Cordis Host 请求暂不可用。"));
-            if let Some(worker) = worker {
-                let _ = worker.try_send(request_reply(serial, request, result));
-            }
-        }).detach();
+        cx.background_executor()
+            .spawn(async move {
+                let result = match work {
+                    Some(work) => work.await,
+                    None => None,
+                }
+                .unwrap_or_else(|| cordis_unavailable("Cordis Host 请求暂不可用。"));
+                if let Some(worker) = worker {
+                    let _ = worker.try_send(request_reply(serial, request, result));
+                }
+            })
+            .detach();
     }
 
+    #[cfg(test)]
     fn apply_tool_card(&mut self, frame: Frame, cx: &mut Context<Self>) {
+        self.apply_tool_card_batch(vec![frame], cx);
+    }
+
+    fn flush_card_batch_effects(
+        &mut self,
+        effects: &mut CardBatchEffects,
+        cx: &mut Context<Self>,
+    ) {
+        let limit = self.messages.display_len();
+        for range in contiguous_ranges(std::mem::take(&mut effects.dirty_rows), limit) {
+            let count = range.len();
+            self.transcript.splice(range, count);
+        }
+        if std::mem::take(&mut effects.scroll_tail) && self.follow_tail {
+            self.scroll_to_latest();
+        } else if let Some(position) = effects.scroll_to_row.take() {
+            self.transcript.scroll_to(ListOffset {
+                item_ix: position,
+                offset_in_item: px(0.),
+            });
+        }
+        if std::mem::take(&mut effects.notify) {
+            cx.notify();
+        }
+    }
+
+    fn apply_tool_card_batch(&mut self, frames: Vec<Frame>, cx: &mut Context<Self>) {
+        let mut effects = CardBatchEffects::default();
+        for frame in frames {
+            self.apply_tool_card_one(frame, &mut effects, cx);
+        }
+        self.flush_card_batch_effects(&mut effects, cx);
+    }
+
+    fn apply_tool_card_one(
+        &mut self,
+        frame: Frame,
+        effects: &mut CardBatchEffects,
+        cx: &mut Context<Self>,
+    ) {
         let serial = match &frame {
             Frame::Card { serial, .. }
             | Frame::File { serial, .. }
@@ -1332,21 +1746,31 @@ impl Conversation {
         match frame {
             Frame::Card { key, tree, .. } if key == QUOTE_SEAT => {
                 let card = &mut self.react_tool_cards.quote_card;
-                *card = (!tree.children.is_empty()).then(|| Card::update(tree, card.take(), cx));
-                cx.notify();
+                *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
+                effects.notify = true;
             }
             Frame::QuoteInsert { selection, .. } => {
                 let client = &mut self.react_tool_cards;
-                if client.quote_ticket != selection { return; }
-                let Some(text) = client.quote_text.take() else { return; };
+                if client.quote_ticket != selection {
+                    return;
+                }
+                let Some(text) = client.quote_text.take() else {
+                    return;
+                };
                 self.clear_transcript_quote();
                 if let Some(window) = self.main_window {
                     let owner = cx.weak_entity();
                     cx.defer(move |app| {
                         let _ = window.update(app, |_, window, app| {
                             let _ = owner.update(app, |this, cx| {
-                                if this.react_tool_cards.serial == serial && this.is_turn_scope(&scope) {
-                                    let markdown = text.split('\n').map(|line| format!("> {line}")).collect::<Vec<_>>().join("\n");
+                                if this.react_tool_cards.serial == serial
+                                    && this.is_turn_scope(&scope)
+                                {
+                                    let markdown = text
+                                        .split('\n')
+                                        .map(|line| format!("> {line}"))
+                                        .collect::<Vec<_>>()
+                                        .join("\n");
                                     this.insert_draft_quote(text, markdown, window, cx);
                                 }
                             });
@@ -1363,30 +1787,36 @@ impl Conversation {
             }
             Frame::Card { key, tree, .. } if key == react_file_menu::SEAT => {
                 let card = &mut self.react_tool_cards.file_menu_card;
-                *card = (!tree.children.is_empty()).then(|| Card::update(tree, card.take(), cx));
-                cx.notify();
+                *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
+                effects.notify = true;
             }
             Frame::Card { key, tree, .. } if key == FILE_DRAG_SEAT => {
                 let card = &mut self.react_tool_cards.file_drag_card;
-                *card = (!tree.children.is_empty()).then(|| Card::update(tree, card.take(), cx));
-                cx.notify();
+                *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
+                effects.notify = true;
             }
             Frame::Card { key, tree, .. } if key.starts_with("changes-review:") => {
                 if let Some(pane) = self.react_tool_cards.review.as_mut()
                     && key == format!("changes-review:{}", pane.ticket)
                 {
-                    pane.card = Some(Card::update(tree, pane.card.take(), cx));
-                    cx.notify();
+                    pane.card = Some(Card::update(*tree, pane.card.take(), cx));
+                    effects.notify = true;
                 }
             }
-            Frame::Card { key, tree, .. } if key.starts_with(PREVIEW_SEAT) || key.starts_with(DOCKED_SEAT) => {
+            Frame::Card { key, tree, .. }
+                if key.starts_with(PREVIEW_SEAT) || key.starts_with(DOCKED_SEAT) =>
+            {
                 let client = &mut self.react_tool_cards;
-                let slot = if key.starts_with(DOCKED_SEAT) { &mut client.dock.file } else { &mut client.file_preview };
+                let slot = if key.starts_with(DOCKED_SEAT) {
+                    &mut client.dock.file
+                } else {
+                    &mut client.file_preview
+                };
                 if let Some(preview) = slot
                     && key.split_once(':').and_then(|(_, id)| id.parse().ok()) == Some(preview.id)
                 {
-                    preview.card = Some(Card::update(tree, preview.card.take(), cx));
-                    cx.notify();
+                    preview.card = Some(Card::update(*tree, preview.card.take(), cx));
+                    effects.notify = true;
                 }
             }
             Frame::Card { key, tree, .. } if key == FEEDBACK_SEAT => {
@@ -1395,57 +1825,71 @@ impl Conversation {
                     cx.subscribe(&input.state, |this, _, event, _| {
                         let client = &mut this.react_tool_cards;
                         if let InputEvent::Changed(value) = event
-                            && let Some(id) = client.feedback_input.as_mut().and_then(|input| input.edited(value))
+                            && let Some(id) = client
+                                .feedback_input
+                                .as_mut()
+                                .and_then(|input| input.edited(value))
                         {
                             client.send(json!({"kind":"event", "serial":client.serial, "id":id,
                                 "event":"change", "value":value.as_ref()}));
                         }
-                    }).detach();
+                    })
+                    .detach();
                     input
                 });
-                let field_node = tree.find(|node| node.input.is_some()).and_then(|node| node.input.as_ref().map(|input| (node.id, input)));
-                if field.id.is_none() && field_node.is_some() { self.react_tool_cards.feedback_focus.set(true); }
+                let field_node = tree
+                    .find(|node| node.input.is_some())
+                    .and_then(|node| node.input.as_ref().map(|input| (node.id, input)));
+                if field.id.is_none() && field_node.is_some() {
+                    self.react_tool_cards.feedback_focus.set(true);
+                }
                 field.bind(field_node, cx);
                 let card = &mut self.react_tool_cards.feedback_card;
-                *card = (!tree.children.is_empty()).then(|| Card::update(tree, card.take(), cx));
-                cx.notify();
+                *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
+                effects.notify = true;
             }
             Frame::Card { key, tree, .. } if key == "statistics" => {
                 let slot = &mut self.react_tool_cards.statistics;
-                *slot = Some(Card::update(tree, slot.take(), cx));
-                cx.notify();
+                *slot = Some(Card::update(*tree, slot.take(), cx));
+                effects.notify = true;
             }
             Frame::Card { key, tree, .. } if key == RUNNING_STATUS_SEAT => {
                 let client = &mut self.react_tool_cards;
-                let revision = tree.native_slot.as_deref().and_then(|revision| revision.parse().ok());
+                let revision = tree
+                    .native_slot
+                    .as_deref()
+                    .and_then(|revision| revision.parse().ok());
                 if revision == Some(client.chat_tail_revision)
-                    && (client.running_status_snapshot.is_some() || !client.pending_inputs.is_empty())
+                    && (client.running_status_snapshot.is_some()
+                        || !client.pending_inputs.is_empty())
                 {
                     let slot = &mut client.running_status;
-                    let resize = slot.as_ref().is_none_or(|card| card.tree.native_slot != tree.native_slot);
-                    *slot = Some(Card::update(tree, slot.take(), cx));
+                    let resize = slot
+                        .as_ref()
+                        .is_none_or(|card| card.tree.native_slot != tree.native_slot);
+                    *slot = Some(Card::update(*tree, slot.take(), cx));
                     let tail = self.messages.display_len();
                     if resize && self.transcript.item_count() > tail {
                         self.transcript.splice(tail..tail + 1, 1);
                         if self.follow_tail {
-                            self.scroll_to_latest();
+                            effects.scroll_tail = true;
                         }
                     }
-                    cx.notify();
+                    effects.notify = true;
                 }
             }
             Frame::Card { key, tree, .. } if key == LATEST_CONTROL => {
                 let client = &mut self.react_tool_cards;
                 if client.latest_control_visible {
                     let slot = &mut client.latest_control;
-                    *slot = Some(Card::update(tree, slot.take(), cx));
-                    cx.notify();
+                    *slot = Some(Card::update(*tree, slot.take(), cx));
+                    effects.notify = true;
                 }
             }
             Frame::Card { key, tree, .. } if key == "navigation" => {
                 let slot = &mut self.react_tool_cards.navigation;
-                *slot = Some(Card::update(tree, slot.take(), cx));
-                cx.notify();
+                *slot = Some(Card::update(*tree, slot.take(), cx));
+                effects.notify = true;
             }
             Frame::Card { key, tree, .. } => {
                 let client = &mut self.react_tool_cards;
@@ -1456,20 +1900,23 @@ impl Conversation {
                     let submitted_plans = key.starts_with(SUBMITTED_PLANS_PREFIX);
                     let plan_preview_opened = submitted_plans
                         && tree.find(|node| node.markdown.is_some()).is_some()
-                        && old.as_ref().is_none_or(|card| card.tree.find(|node| node.markdown.is_some()).is_none());
-                    let message_changed = key.starts_with("assistant:") || key.starts_with("schedule-created:")
+                        && old.as_ref().is_none_or(|card| {
+                            card.tree.find(|node| node.markdown.is_some()).is_none()
+                        });
+                    let message_changed = key.starts_with("assistant:")
+                        || key.starts_with("schedule-created:")
                         || (old.is_none() && (key.starts_with("user:") || submitted_plans));
-                    client.cards.insert(key, Card::update(tree, old, cx));
+                    client.cards.insert(key, Card::update(*tree, old, cx));
                     let position = self.messages.display_index(request.index);
                     if position < self.messages.display_len() {
-                        self.transcript.splice(position..position + 1, 1);
+                        effects.dirty_rows.push(position);
                         if (message_changed || plan_preview_opened) && self.follow_tail {
-                            self.scroll_to_latest();
+                            effects.scroll_tail = true;
                         } else if plan_preview_opened {
-                            self.transcript.scroll_to(ListOffset { item_ix: position, offset_in_item: px(0.) });
+                            effects.scroll_to_row = Some(position);
                         }
                     }
-                    cx.notify();
+                    effects.notify = true;
                 }
             }
             Frame::File {
@@ -1477,7 +1924,8 @@ impl Conversation {
             } => {
                 let file = match self.hosted_row(&card) {
                     Some(Row::Tool(tool))
-                        if card.strip_prefix("tool:") == Some(tool.id.as_str()) && tool.has_file_target(&scope.0, &path) =>
+                        if card.strip_prefix("tool:") == Some(tool.id.as_str())
+                            && tool.has_file_target(&scope.0, &path) =>
                     {
                         FilePreview::new(path, line)
                     }
@@ -1493,17 +1941,36 @@ impl Conversation {
                     self.open_workspace_sidebar(&scope, file, cx);
                 }
             }
-            Frame::PresentedFile { request, action, .. } => {
+            Frame::PresentedFile {
+                request, action, ..
+            } => {
                 self.request_presented_file(scope, serial, request, action, cx);
             }
-            Frame::OpenChangesReview { card, seq, turn, index, .. } => {
-                if let Some(Row::WorkspaceReview { seq: recorded, turn: owner }) = self.hosted_row(&card)
-                    && *recorded == seq && *owner == turn && card == workspace_review_key(seq)
+            Frame::OpenChangesReview {
+                card,
+                seq,
+                turn,
+                index,
+                ..
+            } => {
+                if let Some(Row::WorkspaceReview {
+                    seq: recorded,
+                    turn: owner,
+                }) = self.hosted_row(&card)
+                    && *recorded == seq
+                    && *owner == turn
+                    && card == workspace_review_key(seq)
                 {
                     self.show_review(card, seq, turn, index, cx);
                 }
             }
-            Frame::ReviewResource { ticket, seq, index, address, .. } => {
+            Frame::ReviewResource {
+                ticket,
+                seq,
+                index,
+                address,
+                ..
+            } => {
                 self.open_review_resource(scope, ticket, seq, index, address, cx);
             }
             Frame::CancelPresentedFile { request, .. } => {
@@ -1511,61 +1978,122 @@ impl Conversation {
                     cancel.cancel();
                 }
             }
-            Frame::FileMenuTarget { card, path, line, .. } => {
+            Frame::FileMenuTarget {
+                card, path, line, ..
+            } => {
                 let own_preview = self.react_tool_cards.previews().any(|preview| {
-                    card.strip_prefix("preview:").and_then(|id| id.parse::<u64>().ok()) == Some(preview.id)
+                    card.strip_prefix("preview:")
+                        .and_then(|id| id.parse::<u64>().ok())
+                        == Some(preview.id)
                         && Path::new(&path) == preview.absolute
                         && line == preview.file.line
                 });
-                let recorded = own_preview || match self.hosted_row(&card) {
-                    Some(Row::Deliverables { turn, files }) if deliverables_key(*turn) == card =>
-                        files.iter().any(|file| file.file.path == path),
-                    Some(Row::Tool(tool)) if card.strip_prefix("tool:") == Some(&tool.id) =>
-                        tool.has_file_target(&scope.0, &path),
-                    _ => false,
-                };
+                let recorded = own_preview
+                    || match self.hosted_row(&card) {
+                        Some(Row::Deliverables { turn, files })
+                            if deliverables_key(*turn) == card =>
+                        {
+                            files.iter().any(|file| file.file.path == path)
+                        }
+                        Some(Row::Tool(tool)) if card.strip_prefix("tool:") == Some(&tool.id) => {
+                            tool.has_file_target(&scope.0, &path)
+                        }
+                        _ => false,
+                    };
                 if recorded && let Some(file) = FilePreview::new(path, line) {
                     self.show_transcript_file_menu(&scope, file, None, cx);
                 }
             }
-            Frame::ImageMenuTarget { card, attachment_id, .. } => {
+            Frame::ImageMenuTarget {
+                card,
+                attachment_id,
+                ..
+            } => {
                 if let Some(image) = self.transcript_image_target(&card, &attachment_id) {
                     self.show_transcript_menu(&scope, MenuSource::Attachment(image), None, cx);
                 }
             }
-            Frame::PreviewImageMenuTarget { card, url, media_type, .. } => {
-                let target = self.react_tool_cards.previews().find(|preview| {
-                    card.strip_prefix("preview:").and_then(|id| id.parse::<u64>().ok()) == Some(preview.id)
-                        && preview.images.iter().any(|image| image.source == url)
-                }).map(|preview| (preview.file.clone(), preview.absolute.clone()));
-                if let Some((file, absolute)) = target {
-                    if let Some(menu) = self.open_transcript_menu(&scope, MenuSource::Workspace(file.clone()), None, cx) {
-                        let client = &mut self.react_tool_cards;
-                        if let Some(target) = client.file_menu.target.as_mut() { target.absolute = Some(absolute); }
-                        client.send(json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
-                            "image":{"sessionId":scope.1,"path":file.path,"url":url,"mediaType":media_type}}));
+            Frame::PreviewImageMenuTarget {
+                card,
+                url,
+                media_type,
+                ..
+            } => {
+                let target = self
+                    .react_tool_cards
+                    .previews()
+                    .find(|preview| {
+                        card.strip_prefix("preview:")
+                            .and_then(|id| id.parse::<u64>().ok())
+                            == Some(preview.id)
+                            && preview.images.iter().any(|image| image.source == url)
+                    })
+                    .map(|preview| (preview.file.clone(), preview.absolute.clone()));
+                if let Some((file, absolute)) = target
+                    && let Some(menu) = self.open_transcript_menu(
+                        &scope,
+                        MenuSource::Workspace(file.clone()),
+                        None,
+                        cx,
+                    )
+                {
+                    let client = &mut self.react_tool_cards;
+                    if let Some(target) = client.file_menu.target.as_mut() {
+                        target.absolute = Some(absolute);
                     }
+                    client.send(json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
+                        "image":{"sessionId":scope.1,"path":file.path,"url":url,"mediaType":media_type}}));
                 }
             }
-            Frame::FileMenuRequest { menu, request, action, .. } => {
+            Frame::FileMenuRequest {
+                menu,
+                request,
+                action,
+                ..
+            } => {
                 self.request_file_menu_action(scope, serial, menu, request, action, cx);
             }
-            Frame::FilePreviewRequest { preview, request, offset, image, page, workbook, .. } => {
+            Frame::FilePreviewRequest {
+                preview,
+                request,
+                offset,
+                image,
+                page,
+                workbook,
+                ..
+            } => {
                 let action = if workbook && offset.is_none() && !image && page.is_none() {
                     Some(FileRequest::Read)
-                } else if workbook { None } else { match (offset, image, page) {
-                    (Some(offset), false, None) if (1..1 << 53).contains(&offset) => Some(FileRequest::ReadPage { offset }),
-                    (None, false, None) => Some(FileRequest::Stat),
-                    (None, true, None) => Some(FileRequest::ReadPreviewImage),
-                    (None, false, Some(_)) => Some(FileRequest::Read),
-                    _ => None,
-                }};
+                } else if workbook {
+                    None
+                } else {
+                    match (offset, image, page) {
+                        (Some(offset), false, None) if (1..1 << 53).contains(&offset) => {
+                            Some(FileRequest::ReadPage { offset })
+                        }
+                        (None, false, None) => Some(FileRequest::Stat),
+                        (None, true, None) => Some(FileRequest::ReadPreviewImage),
+                        (None, false, Some(_)) => Some(FileRequest::Read),
+                        _ => None,
+                    }
+                };
                 self.request_preview_file(&scope, serial, preview, request, action, page, cx);
             }
             Frame::FilePreviewClose { preview, .. } => {
-                if self.react_tool_cards.file_preview.as_ref().is_some_and(|active| active.id == preview) {
+                if self
+                    .react_tool_cards
+                    .file_preview
+                    .as_ref()
+                    .is_some_and(|active| active.id == preview)
+                {
                     self.close_floating_file(cx);
-                } else if self.react_tool_cards.dock.file.as_ref().is_some_and(|active| active.id == preview) {
+                } else if self
+                    .react_tool_cards
+                    .dock
+                    .file
+                    .as_ref()
+                    .is_some_and(|active| active.id == preview)
+                {
                     self.close_docked_file(cx);
                 }
             }
@@ -1573,13 +2101,25 @@ impl Conversation {
                 self.start_image_drag(serial, ticket, &source, cx);
             }
             Frame::FileMenuNotice { menu, text, .. } => {
-                if self.react_tool_cards.file_menu.target.as_ref().is_some_and(|target| target.id == menu) {
+                if self
+                    .react_tool_cards
+                    .file_menu
+                    .target
+                    .as_ref()
+                    .is_some_and(|target| target.id == menu)
+                {
                     self.status = Some(text);
                     cx.notify();
                 }
             }
             Frame::FileMenuDismissed { menu, .. } => {
-                if self.react_tool_cards.file_menu.target.as_ref().is_some_and(|target| target.id == menu) {
+                if self
+                    .react_tool_cards
+                    .file_menu
+                    .target
+                    .as_ref()
+                    .is_some_and(|target| target.id == menu)
+                {
                     self.react_tool_cards.file_menu.close();
                 }
             }
@@ -1588,28 +2128,47 @@ impl Conversation {
                 let worker = self.react_tool_cards.worker.clone();
                 let home = self.data_home.as_ref().ok().cloned();
                 let enabled = self.ui_preferences.references.ui;
-                cx.background_executor().spawn(async move {
-                    // Mentions are untrusted text. Probe only the selected workspace
-                    // and never return file metadata or use the external preview route.
-                    let probe = || -> Option<Value> {
-                        let home = home.filter(|_| enabled)?;
-                        let cancel = Cancellation::default();
-                        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-                        let _lease = runtime.block_on(workspace_read::authorize(&home, Access::File, &cancel)).ok()?;
-                        let FileReply::Result(result) = workspace_read::read(
-                            FileRequest::Stat, &scope.0, &path, None, &cancel,
-                        ).ok()? else { return None };
-                        if result["ok"] == true || result["error"]["code"] == "workspace-file/not-regular-file" {
-                            Some(json!({"ok":true}))
-                        } else {
-                            None
+                cx.background_executor()
+                    .spawn(async move {
+                        // Mentions are untrusted text. Probe only the selected workspace
+                        // and never return file metadata or use the external preview route.
+                        let probe = || -> Option<Value> {
+                            let home = home.filter(|_| enabled)?;
+                            let cancel = Cancellation::default();
+                            let runtime = tokio::runtime::Builder::new_current_thread()
+                                .enable_all()
+                                .build()
+                                .ok()?;
+                            let _lease = runtime
+                                .block_on(workspace_read::authorize(&home, Access::File, &cancel))
+                                .ok()?;
+                            let FileReply::Result(result) = workspace_read::read(
+                                FileRequest::Stat,
+                                &scope.0,
+                                &path,
+                                None,
+                                &cancel,
+                            )
+                            .ok()?
+                            else {
+                                return None;
+                            };
+                            if result["ok"] == true
+                                || result["error"]["code"] == "workspace-file/not-regular-file"
+                            {
+                                Some(json!({"ok":true}))
+                            } else {
+                                None
+                            }
+                        };
+                        let result = probe().unwrap_or_else(
+                            || json!({"ok":false,"error":{"code":"workspace-file/not-found"}}),
+                        );
+                        if let Some(worker) = worker {
+                            let _ = worker.try_send(request_reply(serial, request, result));
                         }
-                    };
-                    let result = probe().unwrap_or_else(|| json!({"ok":false,"error":{"code":"workspace-file/not-found"}}));
-                    if let Some(worker) = worker {
-                        let _ = worker.try_send(request_reply(serial, request, result));
-                    }
-                }).detach();
+                    })
+                    .detach();
             }
             Frame::Resource { address, .. } if self.ui_preferences.references.ui => {
                 if let Some(file) = FilePreview::session_resource(&address, &scope.1) {
@@ -1657,53 +2216,101 @@ impl Conversation {
                     self.fork_after_reply(seq, cx);
                 }
             }
-            Frame::FeedbackRequest { request, operation, args, .. } => {
+            Frame::FeedbackRequest {
+                request,
+                operation,
+                args,
+                ..
+            } => {
                 let worker = self.react_tool_cards.worker.clone();
-                self.request_hosted_feedback(scope, operation, args, move |result| {
-                    if let Some(worker) = worker {
-                        let _ = worker.try_send(request_reply(serial, request, result));
-                    }
-                }, cx);
+                self.request_hosted_feedback(
+                    scope,
+                    operation,
+                    args,
+                    move |result| {
+                        if let Some(worker) = worker {
+                            let _ = worker.try_send(request_reply(serial, request, result));
+                        }
+                    },
+                    cx,
+                );
             }
             Frame::ScheduleCatalogRequest { request, .. } => {
                 let worker = self.react_tool_cards.worker.clone();
-                let work = self.request_hosted_schedule(super::session_schedule::CatalogScope::All, None, cx);
-                cx.background_executor().spawn(async move {
-                    let result = match work {
-                        Some(work) => work.await,
-                        None => None,
-                    }.unwrap_or_else(|| json!({"ok":false}));
-                    if let Some(worker) = worker {
-                        let _ = worker.try_send(request_reply(serial, request, result));
-                    }
-                }).detach();
+                let work = self.request_hosted_schedule(
+                    super::session_schedule::CatalogScope::All,
+                    None,
+                    cx,
+                );
+                cx.background_executor()
+                    .spawn(async move {
+                        let result = match work {
+                            Some(work) => work.await,
+                            None => None,
+                        }
+                        .unwrap_or_else(|| json!({"ok":false}));
+                        if let Some(worker) = worker {
+                            let _ = worker.try_send(request_reply(serial, request, result));
+                        }
+                    })
+                    .detach();
             }
             Frame::CordisInventoryRequest { request, .. } => {
                 let work = self.request_cordis_inventory(scope.1, cx);
                 self.reply_to_cordis_client(serial, request, work, cx);
             }
-            Frame::CordisProjections { request, keys, after, .. } => {
-                let activation = self.active_input.as_ref().map(|input| input.goal_activation()).unwrap_or_default();
-                let work = self.store().ok().map(|store| cx.background_executor().spawn(async move {
-                    store.client_projections(&scope.0, &scope.1, &keys, after, &activation).ok()
-                }));
+            Frame::CordisProjections {
+                request,
+                keys,
+                after,
+                ..
+            } => {
+                let activation = self
+                    .active_input
+                    .as_ref()
+                    .map(|input| input.goal_activation())
+                    .unwrap_or_default();
+                let work = self.store().ok().map(|store| {
+                    cx.background_executor().spawn(async move {
+                        store
+                            .client_projections(&scope.0, &scope.1, &keys, after, &activation)
+                            .ok()
+                    })
+                });
                 self.reply_to_cordis_client(serial, request, work, cx);
             }
             Frame::CordisThemeSettings { request, edits, .. } => {
                 let work = self.request_cordis_theme(edits, cx);
                 self.reply_to_cordis_client(serial, request, work, cx);
             }
-            Frame::CordisClientLoaded { request, result, .. } => {
-                if let Some(reply) = self.react_tool_cards.cordis_client_requests.remove(&request) {
+            Frame::CordisClientLoaded {
+                request, result, ..
+            } => {
+                if let Some(reply) = self
+                    .react_tool_cards
+                    .cordis_client_requests
+                    .remove(&request)
+                {
                     let _ = reply.try_send(result);
                 }
             }
-            Frame::CordisClientInvoke { request, action, .. } => {
+            Frame::CordisClientInvoke {
+                request, action, ..
+            } => {
                 let work = self.request_cordis_invoke(scope.1, action, cx);
                 self.reply_to_cordis_client(serial, request, work, cx);
             }
-            Frame::CordisClientResume { request, approval_request_id, .. } => {
-                let work = self.request_cordis_panel(CordisPanelCommand::ResumeClient { request_id: approval_request_id }, cx);
+            Frame::CordisClientResume {
+                request,
+                approval_request_id,
+                ..
+            } => {
+                let work = self.request_cordis_panel(
+                    CordisPanelCommand::ResumeClient {
+                        request_id: approval_request_id,
+                    },
+                    cx,
+                );
                 self.reply_to_cordis_client(serial, request, work, cx);
             }
             Frame::SkillCatalogRequest { request, .. } => {
@@ -1712,7 +2319,9 @@ impl Conversation {
             Frame::ScheduleTask { card, task, .. } => {
                 if let Some(Row::ScheduleCreated { turn, events, .. }) = self.hosted_row(&card)
                     && card == schedule_created_key(*turn)
-                    && events.iter().any(|event| created_schedule_id(event).as_deref() == Some(&task))
+                    && events
+                        .iter()
+                        .any(|event| created_schedule_id(event).as_deref() == Some(&task))
                 {
                     self.open_schedule_task(scope, task, cx);
                 }
@@ -1720,7 +2329,10 @@ impl Conversation {
             Frame::WorkflowMember { card, child, .. } => {
                 if let Some(Row::WorkflowRun(run)) = self.hosted_row(&card)
                     && card == workflow_run_key(run.anchor)
-                    && let Some(member) = WorkflowView::new(self, run).active_members.into_iter().find(|member| member.id == child)
+                    && let Some(member) = WorkflowView::new(self, run)
+                        .active_members
+                        .into_iter()
+                        .find(|member| member.id == child)
                 {
                     self.show_child(&scope, scope.1.clone(), member.id, member.mode, true, cx);
                 }
@@ -1746,6 +2358,7 @@ impl Conversation {
                 if card != format!("process:{turn}") {
                     return;
                 }
+                self.flush_card_batch_effects(effects, cx);
                 let index = self
                     .react_tool_cards
                     .requests
@@ -1759,13 +2372,17 @@ impl Conversation {
                 }) {
                     let count = rows.len();
                     self.transcript.splice(rows, count);
-                    cx.notify();
+                    effects.notify = true;
                 }
             }
             Frame::Scroll { id, horizontal, .. } => {
-                if let Some(preview) = self.react_tool_cards.previews().find(|preview|
-                    preview.card.as_ref().is_some_and(|card| card.tree.find(|node| node.id == id && node.zoom_scroll).is_some()))
-                    && let Some(request) = &horizontal
+                if let Some(preview) = self.react_tool_cards.previews().find(|preview| {
+                    preview.card.as_ref().is_some_and(|card| {
+                        card.tree
+                            .find(|node| node.id == id && node.zoom_scroll)
+                            .is_some()
+                    })
+                }) && let Some(request) = &horizontal
                 {
                     let offset = request.document_offset(preview.scroll.offset());
                     preview.scroll.set_offset(offset);
@@ -1800,18 +2417,27 @@ impl Conversation {
         cx: &mut Context<Self>,
     ) {
         let send = move |client: &ReactToolCards, status: u16, body: Option<Value>| {
-            client.send(json!({"kind":"presentedFileResult", "serial":serial, "request":request,
-                "status":status, "body":body}));
+            client.send(
+                json!({"kind":"presentedFileResult", "serial":serial, "request":request,
+                "status":status, "body":body}),
+            );
         };
         if let Some((card, seq, index)) = action.coordinates() {
             let valid = match self.hosted_row(card) {
                 Some(Row::WorkspaceReview { seq: recorded, .. }) => {
-                    action.is_review() && *recorded == seq && card == workspace_review_key(seq)
-                        && action.review_ticket().is_none_or(|ticket| self.active_review(ticket, seq))
+                    action.is_review()
+                        && *recorded == seq
+                        && card == workspace_review_key(seq)
+                        && action
+                            .review_ticket()
+                            .is_none_or(|ticket| self.active_review(ticket, seq))
                 }
                 Some(Row::Deliverables { turn, files }) => {
-                    !action.is_review() && card == deliverables_key(*turn)
-                        && index.is_some_and(|index| files.iter().any(|file| file.has_coordinates(seq, index)))
+                    !action.is_review()
+                        && card == deliverables_key(*turn)
+                        && index.is_some_and(|index| {
+                            files.iter().any(|file| file.has_coordinates(seq, index))
+                        })
                 }
                 _ => false,
             };
@@ -1822,12 +2448,19 @@ impl Conversation {
         }
         let home = self.data_home.as_ref().ok().cloned();
         let cancel = Cancellation::default();
-        if let Some(old) = self.react_tool_cards.presented_requests.insert(request, cancel.clone()) {
+        if let Some(old) = self
+            .react_tool_cards
+            .presented_requests
+            .insert(request, cancel.clone())
+        {
             old.cancel();
         }
         let work = cancel.clone();
         let task = cx.background_executor().spawn(async move {
-            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .ok()?;
             runtime.block_on(action.local(&home?, &scope, &work)).ok()
         });
         cx.spawn(async move |owner, cx| {
@@ -1835,7 +2468,9 @@ impl Conversation {
             if !cancel.is_cancelled() {
                 let _ = owner.update(cx, |this, _| {
                     let client = &mut this.react_tool_cards;
-                    if client.serial == serial && client.presented_requests.remove(&request).is_some() {
+                    if client.serial == serial
+                        && client.presented_requests.remove(&request).is_some()
+                    {
                         send(client, status, body);
                     }
                 });
@@ -1858,14 +2493,19 @@ impl Conversation {
         let digest = id.strip_prefix("sha256:")?;
         let home = self.data_home.as_ref().ok()?;
         if card == RUNNING_STATUS_SEAT {
-            let name = self.initial_draft.as_ref().and_then(|draft| draft.image_name(id))
+            let name = self
+                .initial_draft
+                .as_ref()
+                .and_then(|draft| draft.image_name(id))
                 .or_else(|| self.queue.steering_image_name(id))?;
             return StoredImage::new(home, id, name);
         }
         let image = |attachment: &MessageAttachment| match attachment {
-            MessageAttachment::Image { digest: recorded, name, .. } if recorded == digest => {
-                StoredImage::new(home, id, name)
-            }
+            MessageAttachment::Image {
+                digest: recorded,
+                name,
+                ..
+            } if recorded == digest => StoredImage::new(home, id, name),
             _ => None,
         };
         match self.hosted_row(card)? {
@@ -1889,16 +2529,33 @@ impl Conversation {
     fn draggable_image(&self, card: &str, node: u32) -> Option<&str> {
         let client = &self.react_tool_cards;
         let tree = if card.starts_with(PREVIEW_SEAT) || card.starts_with(DOCKED_SEAT) {
-            &client.previews().find_map(|preview| preview.card.as_ref()
-                .filter(|active| active.tree.seat.as_deref() == Some(card)))?.tree
+            &client
+                .previews()
+                .find_map(|preview| {
+                    preview
+                        .card
+                        .as_ref()
+                        .filter(|active| active.tree.seat.as_deref() == Some(card))
+                })?
+                .tree
         } else if card == RUNNING_STATUS_SEAT {
-            client.running_status.as_ref()?.tree.children.iter()
-                .find(|row| self.renders_echo(row) && row.find(|entry| entry.id == node).is_some())?
+            client
+                .running_status
+                .as_ref()?
+                .tree
+                .children
+                .iter()
+                .find(|row| {
+                    self.renders_echo(row) && row.find(|entry| entry.id == node).is_some()
+                })?
         } else {
             &client.cards.get(card)?.tree
         };
-        tree.find(|entry| entry.id == node)?.image.as_ref()
-            .filter(|image| image.drag).map(|image| image.source.as_str())
+        tree.find(|entry| entry.id == node)?
+            .image
+            .as_ref()
+            .filter(|image| image.drag)
+            .map(|image| image.source.as_str())
     }
 
     fn begin_image_drag(&mut self, card: &str, node: u32, position: Point<Pixels>) {
@@ -1918,33 +2575,43 @@ impl Conversation {
 
     pub(super) fn track_hosted_image_drag(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let owner = cx.weak_entity();
-        canvas(|_, _, _| (), move |_, (), window, _| {
-            // The image can sit in an occluding portal. Follow the captured
-            // window input after the image's own mouse-down hit test.
-            let moving = owner.clone();
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                if phase == DispatchPhase::Capture {
-                    let _ = moving.update(cx, |this, _| {
-                        if event.dragging() {
-                            this.advance_image_drag(event.position);
-                        } else {
-                            this.react_tool_cards.drag_gesture = None;
-                        }
-                    });
-                }
-            });
-            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
-                    let _ = owner.update(cx, |this, _| this.react_tool_cards.drag_gesture = None);
-                }
-            });
-        }).absolute().size_0()
+        canvas(
+            |_, _, _| (),
+            move |_, (), window, _| {
+                // The image can sit in an occluding portal. Follow the captured
+                // window input after the image's own mouse-down hit test.
+                let moving = owner.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Capture {
+                        let _ = moving.update(cx, |this, _| {
+                            if event.dragging() {
+                                this.advance_image_drag(event.position);
+                            } else {
+                                this.react_tool_cards.drag_gesture = None;
+                            }
+                        });
+                    }
+                });
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+                        let _ =
+                            owner.update(cx, |this, _| this.react_tool_cards.drag_gesture = None);
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_0()
     }
 
     fn advance_image_drag(&mut self, position: Point<Pixels>) {
         let client = &mut self.react_tool_cards;
-        if let Some(gesture) = client.drag_gesture.as_mut().filter(|gesture| !gesture.requested)
-            && ((position.x - gesture.origin.x).abs() > px(5.) || (position.y - gesture.origin.y).abs() > px(5.))
+        if let Some(gesture) = client
+            .drag_gesture
+            .as_mut()
+            .filter(|gesture| !gesture.requested)
+            && ((position.x - gesture.origin.x).abs() > px(5.)
+                || (position.y - gesture.origin.y).abs() > px(5.))
         {
             gesture.requested = true;
             let (node, ticket) = (gesture.node, gesture.ticket);
@@ -1952,22 +2619,41 @@ impl Conversation {
         }
     }
 
-    fn image_drag_source(&self, gesture: &ImageDragGesture, source: &str) -> Option<ImageDragSource> {
-        if self.draggable_image(&gesture.card, gesture.node) != Some(source) { return None; }
-        if let Some(attachment) = source.strip_prefix("dshr-tool-image:") {
-            return self.transcript_image_target(&gesture.card, attachment).map(ImageDragSource::Attachment);
+    fn image_drag_source(
+        &self,
+        gesture: &ImageDragGesture,
+        source: &str,
+    ) -> Option<ImageDragSource> {
+        if self.draggable_image(&gesture.card, gesture.node) != Some(source) {
+            return None;
         }
-        let (preview, image) = self.react_tool_cards.previews().find_map(|preview| preview.images.iter()
-            .find(|image| image.source == source).map(|image| (preview, image)))?;
-        Some(ImageDragSource::Preview { name: preview.absolute.file_name()?.to_string_lossy().into_owned(),
-            bytes: image.original.clone() })
+        if let Some(attachment) = source.strip_prefix("dshr-tool-image:") {
+            return self
+                .transcript_image_target(&gesture.card, attachment)
+                .map(ImageDragSource::Attachment);
+        }
+        let (preview, image) = self.react_tool_cards.previews().find_map(|preview| {
+            preview
+                .images
+                .iter()
+                .find(|image| image.source == source)
+                .map(|image| (preview, image))
+        })?;
+        Some(ImageDragSource::Preview {
+            name: preview.absolute.file_name()?.to_string_lossy().into_owned(),
+            bytes: image.original.clone(),
+        })
     }
 
     fn start_image_drag(&mut self, serial: u64, ticket: u64, source: &str, cx: &mut Context<Self>) {
         let reply = move |client: &ReactToolCards, started: bool| {
             client.send(json!({"kind":"imageDragResult", "serial":serial, "ticket":ticket, "started":started}));
         };
-        let Some(gesture) = self.react_tool_cards.drag_gesture.take_if(|gesture| gesture.ticket == ticket && gesture.requested) else {
+        let Some(gesture) = self
+            .react_tool_cards
+            .drag_gesture
+            .take_if(|gesture| gesture.ticket == ticket && gesture.requested)
+        else {
             reply(&self.react_tool_cards, true);
             return;
         };
@@ -1982,12 +2668,21 @@ impl Conversation {
         let cancel = Cancellation::default();
         let (send, result) = async_channel::bounded(1);
         let worker_cancel = cancel.clone();
-        if std::thread::Builder::new().name("dshr-image-drag".into()).spawn(move || {
-            let result = if worker_cancel.is_cancelled() { Ok(None) } else {
-                source.stage().and_then(|file| file.drag(&worker_cancel).map(|copied| copied.then_some(file)))
-            };
-            let _ = send.send_blocking(result);
-        }).is_err() {
+        if std::thread::Builder::new()
+            .name("dshr-image-drag".into())
+            .spawn(move || {
+                let result = if worker_cancel.is_cancelled() {
+                    Ok(None)
+                } else {
+                    source.stage().and_then(|file| {
+                        file.drag(&worker_cancel)
+                            .map(|copied| copied.then_some(file))
+                    })
+                };
+                let _ = send.send_blocking(result);
+            })
+            .is_err()
+        {
             reply(&self.react_tool_cards, false);
             return;
         }
@@ -1998,14 +2693,24 @@ impl Conversation {
             let _ = owner.update(cx, |this, cx| {
                 let client = &mut this.react_tool_cards;
                 client.active_drag = None;
-                if client.serial == serial { reply(client, started); }
+                if client.serial == serial {
+                    reply(client, started);
+                }
                 if let Ok(Ok(Some(file))) = result {
                     // Some drop targets read CF_HDROP now and open its paths on a worker.
-                    let timer = cx.background_executor().timer(std::time::Duration::from_secs(30));
-                    cx.background_executor().spawn(async move { timer.await; drop(file); }).detach();
+                    let timer = cx
+                        .background_executor()
+                        .timer(std::time::Duration::from_secs(30));
+                    cx.background_executor()
+                        .spawn(async move {
+                            timer.await;
+                            drop(file);
+                        })
+                        .detach();
                 }
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn show_transcript_menu(
@@ -2015,24 +2720,38 @@ impl Conversation {
         position: Option<Point<Pixels>>,
         cx: &mut Context<Self>,
     ) {
-        let Some(menu) = self.open_transcript_menu(scope, source.clone(), position, cx) else { return; };
+        let Some(menu) = self.open_transcript_menu(scope, source.clone(), position, cx) else {
+            return;
+        };
         let client = &self.react_tool_cards;
         client.send(match source {
-            MenuSource::Workspace(file) => json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
-                "file":file}),
-            MenuSource::Attachment(image) => json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
-                "image":{"name":image.name}}),
+            MenuSource::Workspace(file) => {
+                json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
+                "file":file})
+            }
+            MenuSource::Attachment(image) => {
+                json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
+                "image":{"name":image.name}})
+            }
         });
     }
 
     fn open_transcript_menu(
-        &mut self, scope: &TurnScope, source: MenuSource, position: Option<Point<Pixels>>, cx: &mut Context<Self>,
+        &mut self,
+        scope: &TurnScope,
+        source: MenuSource,
+        position: Option<Point<Pixels>>,
+        cx: &mut Context<Self>,
     ) -> Option<u64> {
         if !self.is_turn_scope(scope) || self.closing {
             return None;
         }
         let client = &mut self.react_tool_cards;
-        if !client.scope.as_ref().is_some_and(|current| &current.session == scope) {
+        if !client
+            .scope
+            .as_ref()
+            .is_some_and(|current| &current.session == scope)
+        {
             return None;
         }
         if let Some(position) = position {
@@ -2045,18 +2764,33 @@ impl Conversation {
     }
 
     fn request_file_menu_action(
-        &mut self, scope: TurnScope, serial: u64, menu: u64, request: u64,
-        action: FileRequest, cx: &mut Context<Self>,
+        &mut self,
+        scope: TurnScope,
+        serial: u64,
+        menu: u64,
+        request: u64,
+        action: FileRequest,
+        cx: &mut Context<Self>,
     ) {
         let send = move |client: &ReactToolCards, response: Value| {
-            client.send(json!({"kind":"fileMenuResult", "serial":serial, "request":request,
-                "ok":response["ok"], "value":response["value"]}));
+            client.send(
+                json!({"kind":"fileMenuResult", "serial":serial, "request":request,
+                "ok":response["ok"], "value":response["value"]}),
+            );
         };
-        let Some(target) = self.react_tool_cards.file_menu.target.as_mut().filter(|target| target.id == menu) else {
+        let Some(target) = self
+            .react_tool_cards
+            .file_menu
+            .target
+            .as_mut()
+            .filter(|target| target.id == menu)
+        else {
             send(&self.react_tool_cards, json!({"ok":false}));
             return;
         };
-        if let Some(path) = action.claimed_path() && target.absolute.as_deref() != Some(path) {
+        if let Some(path) = action.claimed_path()
+            && target.absolute.as_deref() != Some(path)
+        {
             send(&self.react_tool_cards, json!({"ok":false}));
             return;
         }
@@ -2070,7 +2804,9 @@ impl Conversation {
                     return;
                 };
                 let path = absolute.unwrap_or_else(|| scope.0.join(&file.path));
-                cx.write_to_clipboard(ClipboardItem::new_string(path.to_string_lossy().into_owned()));
+                cx.write_to_clipboard(ClipboardItem::new_string(
+                    path.to_string_lossy().into_owned(),
+                ));
                 send(&self.react_tool_cards, json!({"ok":true}));
                 return;
             }
@@ -2086,9 +2822,9 @@ impl Conversation {
             FileRequest::Float { address, line } => {
                 let version = target.version.clone();
                 let opened = match (source, absolute) {
-                    (MenuSource::Workspace(file), Some(absolute)) => {
-                        self.mount_preview(&scope, menu, file, absolute, version, address, line, false, cx)
-                    }
+                    (MenuSource::Workspace(file), Some(absolute)) => self.mount_preview(
+                        &scope, menu, file, absolute, version, address, line, false, cx,
+                    ),
                     _ => false,
                 };
                 send(&self.react_tool_cards, json!({"ok":opened}));
@@ -2110,9 +2846,10 @@ impl Conversation {
             FileRequest::Save { download } => {
                 let bytes = target.bytes.take();
                 let name = match &source {
-                    MenuSource::Workspace(_) if bytes.is_some() => {
-                        absolute.as_ref().and_then(|path| path.file_name()).and_then(|name| name.to_str())
-                    }
+                    MenuSource::Workspace(_) if bytes.is_some() => absolute
+                        .as_ref()
+                        .and_then(|path| path.file_name())
+                        .and_then(|name| name.to_str()),
                     MenuSource::Attachment(image) => Some(image.name.as_str()),
                     _ => None,
                 };
@@ -2120,41 +2857,64 @@ impl Conversation {
                     send(&self.react_tool_cards, json!({"ok":false}));
                     return;
                 };
-                let downloads = std::env::var_os("USERPROFILE").map(PathBuf::from)
-                    .map(|home| home.join("Downloads")).filter(|folder| folder.is_dir());
-                let automatic = downloads.as_ref().filter(|_| download).map(|folder| folder.join(name));
+                let downloads = std::env::var_os("USERPROFILE")
+                    .map(PathBuf::from)
+                    .map(|home| home.join("Downloads"))
+                    .filter(|folder| folder.is_dir());
+                let automatic = downloads
+                    .as_ref()
+                    .filter(|_| download)
+                    .map(|folder| folder.join(name));
                 let no_clobber = automatic.is_some();
-                let picker = automatic.is_none().then(|| cx.prompt_for_new_path(
-                    downloads.as_deref().unwrap_or(&scope.0), Some(name),
-                ));
+                let picker = automatic.is_none().then(|| {
+                    cx.prompt_for_new_path(downloads.as_deref().unwrap_or(&scope.0), Some(name))
+                });
                 cx.spawn(async move |owner, cx| {
                     let destination = if let Some(picker) = picker {
-                        picker.await.unwrap_or(Ok(None)).map_err(std::io::Error::other)
-                    } else { Ok(automatic) };
+                        picker
+                            .await
+                            .unwrap_or(Ok(None))
+                            .map_err(std::io::Error::other)
+                    } else {
+                        Ok(automatic)
+                    };
                     let result = match destination {
-                        Ok(Some(path)) if !cancel.is_cancelled() => cx.background_executor().spawn(async move {
-                            let bytes = match (source, bytes) {
-                                (MenuSource::Workspace(_), Some(bytes)) => bytes,
-                                (MenuSource::Attachment(image), _) => image.read()?,
-                                _ => return Err(std::io::Error::other("文件原始内容不可用")),
-                            };
-                            if cancel.is_cancelled() {
-                                return Ok(json!({"status":"cancelled"}));
-                            }
-                            react_file_menu::save(path, &bytes, no_clobber).map(|path| json!({"status":"saved","path":path}))
-                        }).await,
+                        Ok(Some(path)) if !cancel.is_cancelled() => {
+                            cx.background_executor()
+                                .spawn(async move {
+                                    let bytes = match (source, bytes) {
+                                        (MenuSource::Workspace(_), Some(bytes)) => bytes,
+                                        (MenuSource::Attachment(image), _) => image.read()?,
+                                        _ => {
+                                            return Err(std::io::Error::other(
+                                                "文件原始内容不可用",
+                                            ));
+                                        }
+                                    };
+                                    if cancel.is_cancelled() {
+                                        return Ok(json!({"status":"cancelled"}));
+                                    }
+                                    react_file_menu::save(path, &bytes, no_clobber)
+                                        .map(|path| json!({"status":"saved","path":path}))
+                                })
+                                .await
+                        }
                         Ok(_) => Ok(json!({"status":"cancelled"})),
                         Err(error) => Err(error),
                     };
                     let _ = owner.update(cx, |this, _| {
                         if this.react_tool_cards.serial == serial {
-                            send(&this.react_tool_cards, match result {
-                                Ok(value) => json!({"ok":true,"value":value}),
-                                Err(_) => json!({"ok":false}),
-                            });
+                            send(
+                                &this.react_tool_cards,
+                                match result {
+                                    Ok(value) => json!({"ok":true,"value":value}),
+                                    Err(_) => json!({"ok":false}),
+                                },
+                            );
                         }
                     });
-                }).detach();
+                })
+                .detach();
                 return;
             }
             _ => {}
@@ -2163,12 +2923,17 @@ impl Conversation {
         let task = match source {
             MenuSource::Attachment(image) if matches!(action, FileRequest::ReadClipboardImage) => {
                 cx.background_executor().spawn(async move {
-                    if cancel.is_cancelled() { return None; }
-                    react_file_menu::clipboard_png(image.read().ok()?).ok().map(FileReply::ClipboardImage)
+                    if cancel.is_cancelled() {
+                        return None;
+                    }
+                    react_file_menu::clipboard_png(image.read().ok()?)
+                        .ok()
+                        .map(FileReply::ClipboardImage)
                 })
             }
             MenuSource::Workspace(file) => {
-                let Some(task) = self.run_file_request(scope.1, file, absolute, cancel, action, cx) else {
+                let Some(task) = self.run_file_request(scope.1, file, absolute, cancel, action, cx)
+                else {
                     send(&self.react_tool_cards, json!({"ok":false}));
                     return;
                 };
@@ -2183,8 +2948,17 @@ impl Conversation {
             let result = task.await;
             let _ = owner.update(cx, |this, _| {
                 let client = &mut this.react_tool_cards;
-                if client.serial != serial { return; }
-                let response = match (client.file_menu.target.as_mut().filter(|target| target.id == menu), result) {
+                if client.serial != serial {
+                    return;
+                }
+                let response = match (
+                    client
+                        .file_menu
+                        .target
+                        .as_mut()
+                        .filter(|target| target.id == menu),
+                    result,
+                ) {
                     (Some(target), Some(FileReply::Bytes(bytes))) => {
                         let encoded = STANDARD.encode(&bytes);
                         target.bytes = Some(bytes);
@@ -2197,7 +2971,9 @@ impl Conversation {
                     }
                     (Some(target), Some(FileReply::Result(value))) => {
                         if stat && value["ok"] == true {
-                            target.absolute = value["value"]["absolutePath"].as_str().map(PathBuf::from)
+                            target.absolute = value["value"]["absolutePath"]
+                                .as_str()
+                                .map(PathBuf::from)
                                 .filter(|path| path.is_absolute());
                             target.version = value["value"]["version"].as_str().map(str::to_owned);
                         }
@@ -2207,97 +2983,205 @@ impl Conversation {
                 };
                 send(client, response);
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn run_file_request(
-        &mut self, session: String, file: FilePreview, absolute: Option<PathBuf>, cancel: Cancellation,
-        action: FileRequest, cx: &mut Context<Self>,
+        &mut self,
+        session: String,
+        file: FilePreview,
+        absolute: Option<PathBuf>,
+        cancel: Cancellation,
+        action: FileRequest,
+        cx: &mut Context<Self>,
     ) -> Option<Task<Option<FileReply>>> {
         use super::react_file_menu::workspace_read;
         let (workspace, selected) = self.selected_scope()?;
-        if session != selected || self.closing { return None; }
+        if session != selected || self.closing {
+            return None;
+        }
         let home = self.data_home.as_ref().ok()?.clone();
         Some(cx.background_executor().spawn(async move {
-            workspace_read::execute(action, &home, &workspace, &file.path, absolute.as_deref(), &cancel).ok()
+            workspace_read::execute(
+                action,
+                &home,
+                &workspace,
+                &file.path,
+                absolute.as_deref(),
+                &cancel,
+            )
+            .ok()
         }))
     }
 
-    fn request_skill_catalog(&mut self, session: String, serial: u64, request: u64, cx: &mut Context<Self>) {
+    fn request_skill_catalog(
+        &mut self,
+        session: String,
+        serial: u64,
+        request: u64,
+        cx: &mut Context<Self>,
+    ) {
         let worker = self.react_tool_cards.worker.clone();
-        let work = self.ui_preferences.skill_client.then(|| {
-            let (workspace,id) = self.selected_scope()?;
-            if id != session || self.closing {return None;}
-            let home = self.data_home.as_ref().ok()?.clone();
-            let preset = self.command_preset().map(str::to_owned);
-            let current = self.working_directory.clone();
-            let locked = self.agent_preset_locked;
-            Some(cx.background_executor().spawn(async move {
-                let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
-                let rows = runtime.block_on(crate::input_catalog::skills(
-                    &home, preset.as_deref(), locked, &workspace, current.as_deref(), &session,
-                )).ok()?;
-                Some(json!({"ok":true,"value":{"skills":rows}}))
-            }))
-        }).flatten();
-        cx.background_executor().spawn(async move {
-            let result = match work {
-                Some(work) => work.await,
-                None => None,
-            }.unwrap_or_else(|| json!({"ok":false,"error":{
-                "code":"gateway/service-unavailable","message":"无法读取当前会话的技能目录。"}}));
-            if let Some(worker) = worker {
-                let _ = worker.try_send(request_reply(serial, request, result));
-            }
-        }).detach();
+        let work = self
+            .ui_preferences
+            .skill_client
+            .then(|| {
+                let (workspace, id) = self.selected_scope()?;
+                if id != session || self.closing {
+                    return None;
+                }
+                let home = self.data_home.as_ref().ok()?.clone();
+                let preset = self.command_preset().map(str::to_owned);
+                let current = self.working_directory.clone();
+                let locked = self.agent_preset_locked;
+                Some(cx.background_executor().spawn(async move {
+                    let runtime = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .ok()?;
+                    let rows = runtime
+                        .block_on(crate::input_catalog::skills(
+                            &home,
+                            preset.as_deref(),
+                            locked,
+                            &workspace,
+                            current.as_deref(),
+                            &session,
+                        ))
+                        .ok()?;
+                    Some(json!({"ok":true,"value":{"skills":rows}}))
+                }))
+            })
+            .flatten();
+        cx.background_executor()
+            .spawn(async move {
+                let result = match work {
+                    Some(work) => work.await,
+                    None => None,
+                }
+                .unwrap_or_else(|| {
+                    json!({"ok":false,"error":{
+                "code":"gateway/service-unavailable","message":"无法读取当前会话的技能目录。"}})
+                });
+                if let Some(worker) = worker {
+                    let _ = worker.try_send(request_reply(serial, request, result));
+                }
+            })
+            .detach();
     }
 
     fn open_selected_preview(
-        &mut self, scope: TurnScope, serial: u64, address: String, line: Option<u64>, docked: bool, cx: &mut Context<Self>,
+        &mut self,
+        scope: TurnScope,
+        serial: u64,
+        address: String,
+        line: Option<u64>,
+        docked: bool,
+        cx: &mut Context<Self>,
     ) {
-        let Some(mut file) = FilePreview::session_resource(&address, &scope.1) else { return; };
+        let Some(mut file) = FilePreview::session_resource(&address, &scope.1) else {
+            return;
+        };
         file.line = line;
         let cancel = Cancellation::default();
-        let Some(task) = self.run_file_request(scope.1.clone(), file.clone(), None, cancel.clone(), FileRequest::Stat, cx)
-        else { return; };
+        let Some(task) = self.run_file_request(
+            scope.1.clone(),
+            file.clone(),
+            None,
+            cancel.clone(),
+            FileRequest::Stat,
+            cx,
+        ) else {
+            return;
+        };
         let client = &mut self.react_tool_cards;
         let ticket = client.file_menu.next_request();
-        let pending = if docked { &mut client.dock.pending } else { &mut client.skill_preview };
-        if let Some((_, previous)) = pending.replace((ticket, cancel)) { previous.cancel(); }
+        let pending = if docked {
+            &mut client.dock.pending
+        } else {
+            &mut client.skill_preview
+        };
+        if let Some((_, previous)) = pending.replace((ticket, cancel)) {
+            previous.cancel();
+        }
         cx.spawn(async move |owner, cx| {
             let result = task.await;
             let _ = owner.update(cx, |this, cx| {
-                if !this.is_turn_scope(&scope) || this.react_tool_cards.serial != serial { return; }
+                if !this.is_turn_scope(&scope) || this.react_tool_cards.serial != serial {
+                    return;
+                }
                 let client = &mut this.react_tool_cards;
-                let pending = if docked { &mut client.dock.pending } else { &mut client.skill_preview };
-                if pending.take_if(|(id, _)| *id == ticket).is_none() { return; }
+                let pending = if docked {
+                    &mut client.dock.pending
+                } else {
+                    &mut client.skill_preview
+                };
+                if pending.take_if(|(id, _)| *id == ticket).is_none() {
+                    return;
+                }
                 if docked {
-                    if !this.can_open_session_plugins() || this.embedded_plugin_page.is_some()
-                        || this.workspace_state.flags(&scope.1).archived { return; }
-                } else if !this.ui_preferences.skill_client { return; }
-                if let Some(FileReply::Result(value)) = result && value["ok"] == true
-                    && let Some(absolute) = value["value"]["absolutePath"].as_str().map(PathBuf::from).filter(|path| path.is_absolute())
+                    if !this.can_open_session_plugins()
+                        || this.embedded_plugin_page.is_some()
+                        || this.workspace_state.flags(&scope.1).archived
+                    {
+                        return;
+                    }
+                } else if !this.ui_preferences.skill_client {
+                    return;
+                }
+                if let Some(FileReply::Result(value)) = result
+                    && value["ok"] == true
+                    && let Some(absolute) = value["value"]["absolutePath"]
+                        .as_str()
+                        .map(PathBuf::from)
+                        .filter(|path| path.is_absolute())
                 {
                     let version = value["value"]["version"].as_str().map(str::to_owned);
-                    if this.mount_preview(&scope, ticket, file, absolute, version, address, line, docked, cx) { return; }
+                    if this.mount_preview(
+                        &scope, ticket, file, absolute, version, address, line, docked, cx,
+                    ) {
+                        return;
+                    }
                 }
-                this.status = Some(if docked { "无法打开该文件。" } else { "无法打开技能说明。" }.into());
+                this.status = Some(
+                    if docked {
+                        "无法打开该文件。"
+                    } else {
+                        "无法打开技能说明。"
+                    }
+                    .into(),
+                );
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn mount_preview(
-        &mut self, scope: &TurnScope, id: u64, file: FilePreview, absolute: PathBuf, version: Option<String>,
-        address: String, line: Option<u64>, docked: bool, cx: &mut Context<Self>,
+        &mut self,
+        scope: &TurnScope,
+        id: u64,
+        file: FilePreview,
+        absolute: PathBuf,
+        version: Option<String>,
+        address: String,
+        line: Option<u64>,
+        docked: bool,
+        cx: &mut Context<Self>,
     ) -> bool {
-        let Some(target) = FilePreview::session_resource(&address, &scope.1) else { return false; };
+        let Some(target) = FilePreview::session_resource(&address, &scope.1) else {
+            return false;
+        };
         let target = scope.0.join(target.path);
         if file.line != line || (target != scope.0.join(&file.path) && target != absolute) {
             return false;
         }
         let client = &mut self.react_tool_cards;
-        if !docked && let Some((_, cancel)) = client.skill_preview.take() { cancel.cancel(); }
+        if !docked && let Some((_, cancel)) = client.skill_preview.take() {
+            cancel.cancel();
+        }
         if !client.send(json!({"kind":"showFilePreview", "serial":client.serial, "preview":id, "docked":docked,
             "file":file, "address":address, "absolute":absolute, "version":version, "paged":file.page_format().is_some(), "workbook":file.workbook_format()}))
         {
@@ -2309,69 +3193,140 @@ impl Conversation {
             client.dock.tabs.retain(|tab| tab.path != file.path);
             client.dock.tabs.push(file.clone());
             &mut client.dock.file
-        } else { &mut client.file_preview };
-        *target = Some(DocumentPreview { id, file, absolute, cancel: Cancellation::default(),
-            focus: cx.focus_handle(), focus_pending: Rc::new(Cell::new(true)),
-            card: None, images: Vec::new(), pages: Default::default(), panel: FloatingPanel::default(), scroll: ScrollHandle::new(), scroll_geometry: Rc::default(),
-            line_bounds: PopupAnchor::default(), line_located: Rc::default() });
+        } else {
+            &mut client.file_preview
+        };
+        *target = Some(DocumentPreview {
+            id,
+            file,
+            absolute,
+            cancel: Cancellation::default(),
+            focus: cx.focus_handle(),
+            focus_pending: Rc::new(Cell::new(true)),
+            card: None,
+            images: Vec::new(),
+            pages: Default::default(),
+            panel: FloatingPanel::default(),
+            scroll: ScrollHandle::new(),
+            scroll_geometry: Rc::default(),
+            line_bounds: PopupAnchor::default(),
+            line_located: Rc::default(),
+        });
         cx.notify();
         true
     }
 
     fn close_floating_file(&mut self, cx: &mut Context<Self>) {
         let client = &mut self.react_tool_cards;
-        if let Some((_, cancel)) = client.skill_preview.take() { cancel.cancel(); }
+        if let Some((_, cancel)) = client.skill_preview.take() {
+            cancel.cancel();
+        }
         if client.file_preview.take().is_some() {
             client.send(json!({"kind":"closeFilePreview", "serial":client.serial}));
             cx.notify();
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn request_preview_file(
-        &mut self, scope: &TurnScope, serial: u64, preview: u64, request: u64, action: Option<FileRequest>, page: Option<u32>, cx: &mut Context<Self>,
+        &mut self,
+        scope: &TurnScope,
+        serial: u64,
+        preview: u64,
+        request: u64,
+        action: Option<FileRequest>,
+        page: Option<u32>,
+        cx: &mut Context<Self>,
     ) {
-        let docked = self.react_tool_cards.dock.file.as_ref().is_some_and(|file| file.id == preview);
+        let docked = self
+            .react_tool_cards
+            .dock
+            .file
+            .as_ref()
+            .is_some_and(|file| file.id == preview);
         let send = move |client: &ReactToolCards, result: Value| {
             client.send(json!({"kind":"filePreviewResult", "serial":serial, "request":request, "docked":docked, "result":result}));
         };
         let client = &self.react_tool_cards;
-        let Some(target) = client.previews().find(|target| target.id == preview) else { return; };
-        let (file, absolute, cancel) = (target.file.clone(), target.absolute.clone(), target.cancel.clone());
-        let Some(action) = action else { send(client, Value::Null); return; };
-        let pages = page.and_then(|index| Some((index, file.page_format()?, target.pages.clone(),
-            self.data_home.as_ref().ok()?.clone())));
-        if page.is_some() && pages.is_none() || page.is_none() && matches!(action, FileRequest::Read) && file.workbook_format().is_none() {
+        let Some(target) = client.previews().find(|target| target.id == preview) else {
+            return;
+        };
+        let (file, absolute, cancel) = (
+            target.file.clone(),
+            target.absolute.clone(),
+            target.cancel.clone(),
+        );
+        let Some(action) = action else {
+            send(client, Value::Null);
+            return;
+        };
+        let pages = page.and_then(|index| {
+            Some((
+                index,
+                file.page_format()?,
+                target.pages.clone(),
+                self.data_home.as_ref().ok()?.clone(),
+            ))
+        });
+        if page.is_some() && pages.is_none()
+            || page.is_none()
+                && matches!(action, FileRequest::Read)
+                && file.workbook_format().is_none()
+        {
             send(client, Value::Null);
             return;
         }
-        let task = self.run_file_request(scope.1.clone(), file, Some(absolute), cancel.clone(), action, cx);
+        let task = self.run_file_request(
+            scope.1.clone(),
+            file,
+            Some(absolute),
+            cancel.clone(),
+            action,
+            cx,
+        );
         let Some(task) = task else {
             send(&self.react_tool_cards, Value::Null);
             return;
         };
         cx.spawn(async move |owner, cx| {
             let result = match (task.await, pages) {
-                (Some(FileReply::Bytes(bytes)), Some((index, format, cache, home))) => cx.background_executor().spawn(async move {
-                    cache.page(home, format, &bytes, index, &cancel)
-                        .ok()
-                }).await.or_else(|| Some(FileReply::Result(json!({"ok":false,"error":{
-                    "message":"无法渲染此页，请检查文档是否损坏或需要密码。"}})))),
-                (Some(FileReply::Bytes(bytes)), None) if bytes.len() <= 16 * 1024 * 1024 =>
-                    cx.background_executor().spawn(async move {
-                        Some(FileReply::Result(json!({"ok":true, "value":{"data":STANDARD.encode(bytes)}})))
-                    }).await,
+                (Some(FileReply::Bytes(bytes)), Some((index, format, cache, home))) => cx
+                    .background_executor()
+                    .spawn(async move { cache.page(home, format, &bytes, index, &cancel).ok() })
+                    .await
+                    .or_else(|| {
+                        Some(FileReply::Result(json!({"ok":false,"error":{
+                    "message":"无法渲染此页，请检查文档是否损坏或需要密码。"}})))
+                    }),
+                (Some(FileReply::Bytes(bytes)), None) if bytes.len() <= 16 * 1024 * 1024 => {
+                    cx.background_executor()
+                        .spawn(async move {
+                            Some(FileReply::Result(
+                                json!({"ok":true, "value":{"data":STANDARD.encode(bytes)}}),
+                            ))
+                        })
+                        .await
+                }
                 (other, _) => other,
             };
             let _ = owner.update(cx, |this, _| {
                 let client = &mut this.react_tool_cards;
-                if client.serial == serial && let Some(active) = client.preview_mut(preview) {
+                if client.serial == serial
+                    && let Some(active) = client.preview_mut(preview)
+                {
                     let response = match result {
                         Some(FileReply::Result(result)) => result,
                         Some(FileReply::PreviewImage { mut result, image }) => {
                             let source = format!("dshr-preview-image:{preview}:{request}");
                             if let Some((image, original)) = image {
-                                if active.images.len() == 2 { active.images.remove(0); }
-                                active.images.push(PreviewImage { source: source.clone(), display: Arc::new(image), original });
+                                if active.images.len() == 2 {
+                                    active.images.remove(0);
+                                }
+                                active.images.push(PreviewImage {
+                                    source: source.clone(),
+                                    display: Arc::new(image),
+                                    original,
+                                });
                             }
                             result["value"]["source"] = source.into();
                             result
@@ -2381,7 +3336,8 @@ impl Conversation {
                     send(client, response);
                 }
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn hosted_tool(&self, key: &str) -> Option<&ToolRow> {
@@ -2392,8 +3348,11 @@ impl Conversation {
     }
 
     pub(super) fn can_quote_transcript(&self) -> bool {
-        self.react_tool_cards.worker.is_some() && self.ui_preferences.message_quotes && self.composer_enabled()
-            && !self.composer_submission_pending() && !self.closing
+        self.react_tool_cards.worker.is_some()
+            && self.ui_preferences.message_quotes
+            && self.composer_enabled()
+            && !self.composer_submission_pending()
+            && !self.closing
     }
 
     #[cfg(test)]
@@ -2402,47 +3361,89 @@ impl Conversation {
         self.ui_preferences.message_quotes = true;
     }
 
-    pub(super) fn begin_transcript_quote(&mut self, source: u64, at: TextPosition, cx: &mut Context<Self>) {
-        if !self.can_quote_transcript() { return; }
+    pub(super) fn begin_transcript_quote(
+        &mut self,
+        source: u64,
+        at: TextPosition,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_quote_transcript() {
+            return;
+        }
         self.clear_transcript_quote();
-        self.react_tool_cards.quote_selection = Some(Selection { source, start: at, end: at, dragging: true });
+        self.react_tool_cards.quote_selection = Some(Selection {
+            source,
+            start: at,
+            end: at,
+            dragging: true,
+        });
         cx.notify();
     }
 
-    pub(super) fn extend_transcript_quote(&mut self, source: u64, at: TextPosition, cx: &mut Context<Self>) {
+    pub(super) fn extend_transcript_quote(
+        &mut self,
+        source: u64,
+        at: TextPosition,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(selection) = self.react_tool_cards.quote_selection.as_mut()
-            && selection.source == source && selection.dragging && selection.end != at
+            && selection.source == source
+            && selection.dragging
+            && selection.end != at
         {
             selection.end = at;
             cx.notify();
         }
     }
 
-    pub(super) fn finish_transcript_quote(&mut self, source: u64, at: Point<Pixels>, excerpt: impl FnOnce(&Selection) -> String,
+    pub(super) fn finish_transcript_quote(
+        &mut self,
+        source: u64,
+        at: Point<Pixels>,
+        excerpt: impl FnOnce(&Selection) -> String,
         cx: &mut Context<Self>,
     ) {
         let client = &mut self.react_tool_cards;
-        let Some(selection) = client.quote_selection.as_mut().filter(|selection| selection.source == source && selection.dragging) else {
+        let Some(selection) = client
+            .quote_selection
+            .as_mut()
+            .filter(|selection| selection.source == source && selection.dragging)
+        else {
             return;
         };
         selection.dragging = false;
         let text = excerpt(selection).replace("\r\n", "\n").replace('\r', "\n");
-        if text.trim().is_empty() { return; }
+        if text.trim().is_empty() {
+            return;
+        }
         client.quote_ticket += 1;
-        client.quote_anchor.set(Some(gpui::Bounds::new(at, gpui::size(px(1.), px(1.)))));
+        client
+            .quote_anchor
+            .set(Some(gpui::Bounds::new(at, gpui::size(px(1.), px(1.)))));
         client.send(json!({"kind":"quoteSelection", "serial":client.serial, "selection":client.quote_ticket, "text":text}));
         client.quote_text = Some(text);
         cx.notify();
     }
 
-    pub(super) fn transcript_quote_range(&self, source: u64, block: usize, len: usize) -> Option<Range<usize>> {
-        let selection = self.react_tool_cards.quote_selection.as_ref().filter(|selection| selection.source == source)?;
+    pub(super) fn transcript_quote_range(
+        &self,
+        source: u64,
+        block: usize,
+        len: usize,
+    ) -> Option<Range<usize>> {
+        let selection = self
+            .react_tool_cards
+            .quote_selection
+            .as_ref()
+            .filter(|selection| selection.source == source)?;
         selection.range(block, len)
     }
 
     pub(super) fn transcript_quote_dragged(&self, source: u64) -> bool {
-        self.react_tool_cards.quote_selection.as_ref().is_some_and(|selection|
-            selection.source == source && selection.start != selection.end)
+        self.react_tool_cards
+            .quote_selection
+            .as_ref()
+            .is_some_and(|selection| selection.source == source && selection.start != selection.end)
     }
 
     fn clear_transcript_quote(&mut self) {
@@ -2474,7 +3475,11 @@ impl Conversation {
         }
     }
 
-    pub(super) fn react_tool_portals(&self, viewport: Size<Pixels>, cx: &Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn react_tool_portals(
+        &self,
+        viewport: Size<Pixels>,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
         let client = &self.react_tool_cards;
         let owner = cx.entity();
         client
@@ -2488,7 +3493,10 @@ impl Conversation {
             .chain(client.file_drag_card.iter())
             .filter_map(|card| {
                 let portal = if card.tree.seat.as_deref() == Some(RUNNING_STATUS_SEAT) {
-                    card.tree.children.iter().filter(|row| self.renders_echo(row))
+                    card.tree
+                        .children
+                        .iter()
+                        .filter(|row| self.renders_echo(row))
                         .find_map(|row| row.find(|node| node.portal))
                 } else {
                     card.tree.find(|node| node.portal)
@@ -2507,15 +3515,22 @@ impl Conversation {
                         &owner,
                         anchor,
                         render_node(card, portal, true, self, &owner, cx, None),
-                        if name.starts_with("presented-apps:") || name == "review-selector" || name == react_file_menu::SEAT {
+                        if name.starts_with("presented-apps:")
+                            || name == "review-selector"
+                            || name == react_file_menu::SEAT
+                        {
                             PortalPlacement::Below
                         } else {
                             PortalPlacement::Above
                         },
                         move |this| {
                             if this.react_tool_cards.serial == serial {
-                                if quote { this.clear_transcript_quote(); }
-                                else { this.react_tool_cards.send(json!({"kind":"outside", "serial":serial})); }
+                                if quote {
+                                    this.clear_transcript_quote();
+                                } else {
+                                    this.react_tool_cards
+                                        .send(json!({"kind":"outside", "serial":serial}));
+                                }
                             }
                         },
                     );
@@ -2537,45 +3552,82 @@ impl Conversation {
 
     fn render_feedback(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let client = &self.react_tool_cards;
-        let Some(card) = &client.feedback_card else { return Vec::new(); };
+        let Some(card) = &client.feedback_card else {
+            return Vec::new();
+        };
         let owner = cx.entity();
         let mut portals = Vec::new();
         if let Some(dialog) = client.feedback_dialog() {
-            let mut overlay = modal_overlay(render_node(card, dialog, true, self, &owner, cx, None));
-            if client.feedback_focus.get() && let Some(input) = &client.feedback_input {
+            let mut overlay =
+                modal_overlay(render_node(card, dialog, true, self, &owner, cx, None));
+            if client.feedback_focus.get()
+                && let Some(input) = &client.feedback_input
+            {
                 let focus = input.state.read(cx).focus_handle_ref().clone();
                 let pending = client.feedback_focus.clone();
                 let serial = client.serial;
                 let owner = owner.downgrade();
-                overlay = overlay.child(canvas(|_, _, _| (), move |_, (), window, _| {
-                    if pending.replace(false) {
-                        let focus = focus.clone();
-                        let owner = owner.clone();
-                        window.on_next_frame(move |window, cx| {
-                            if owner.read_with(cx, |this, _| this.react_tool_cards.serial == serial
-                                && this.hosted_feedback_visible()).unwrap_or(false)
-                            {
-                                FloatingPanel::focus(window, &focus);
+                overlay = overlay.child(
+                    canvas(
+                        |_, _, _| (),
+                        move |_, (), window, _| {
+                            if pending.replace(false) {
+                                let focus = focus.clone();
+                                let owner = owner.clone();
+                                window.on_next_frame(move |window, cx| {
+                                    if owner
+                                        .read_with(cx, |this, _| {
+                                            this.react_tool_cards.serial == serial
+                                                && this.hosted_feedback_visible()
+                                        })
+                                        .unwrap_or(false)
+                                    {
+                                        FloatingPanel::focus(window, &focus);
+                                    }
+                                });
                             }
-                        });
-                    }
-                }).absolute().size_0());
+                        },
+                    )
+                    .absolute()
+                    .size_0(),
+                );
             }
             portals.push(deferred(overlay).with_priority(6).into_any_element());
         }
-        if let Some(toast) = card.tree.find(|node| node.portal && node.dom_role.as_deref() == Some("alert")) {
-            portals.push(deferred(div().absolute().bottom(px(28.)).w_full().flex().justify_center()
-                .child(render_node(card, toast, true, self, &owner, cx, None)))
-                .with_priority(7).into_any_element());
+        if let Some(toast) = card
+            .tree
+            .find(|node| node.portal && node.dom_role.as_deref() == Some("alert"))
+        {
+            portals.push(
+                deferred(
+                    div()
+                        .absolute()
+                        .bottom(px(28.))
+                        .w_full()
+                        .flex()
+                        .justify_center()
+                        .child(render_node(card, toast, true, self, &owner, cx, None)),
+                )
+                .with_priority(7)
+                .into_any_element(),
+            );
         }
         portals
     }
 
     pub(super) fn floating_file_visible(&self) -> bool {
-        self.react_tool_cards.file_preview.as_ref().and_then(|preview| preview.card.as_ref()).is_some()
+        self.react_tool_cards
+            .file_preview
+            .as_ref()
+            .and_then(|preview| preview.card.as_ref())
+            .is_some()
     }
 
-    fn render_floating_file(&self, viewport: Size<Pixels>, cx: &Context<Self>) -> Option<AnyElement> {
+    fn render_floating_file(
+        &self,
+        viewport: Size<Pixels>,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
         let preview = self.react_tool_cards.file_preview.as_ref()?;
         let card = preview.card.as_ref()?;
         let portal = card.tree.find(|node| node.portal)?;
@@ -2583,42 +3635,79 @@ impl Conversation {
     }
 
     fn render_document(
-        &self, preview: &DocumentPreview, card: &Card, body: &Node, viewport: Option<Size<Pixels>>, cx: &Context<Self>,
+        &self,
+        preview: &DocumentPreview,
+        card: &Card,
+        body: &Node,
+        viewport: Option<Size<Pixels>>,
+        cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let panel = div()
             .id(("document-preview", preview.id as usize))
             .when_some(viewport, |panel, size| {
                 let bounds = preview.panel.bounds(size);
-                panel.absolute().top(bounds.origin.y).left(bounds.origin.x)
-                    .w(bounds.size.width).h(bounds.size.height)
+                panel
+                    .absolute()
+                    .top(bounds.origin.y)
+                    .left(bounds.origin.x)
+                    .w(bounds.size.width)
+                    .h(bounds.size.height)
             })
-            .when(viewport.is_none(), |panel| panel.relative().flex_1().min_h_0().overflow_hidden())
+            .when(viewport.is_none(), |panel| {
+                panel.relative().flex_1().min_h_0().overflow_hidden()
+            })
             .occlude()
             .track_focus(&preview.focus)
-            .child(render_node(card, body, viewport.is_some(), self, &cx.entity(), cx, None))
-            .when(viewport.is_some(), |panel| panel.child(preview.panel.track_drag()));
+            .child(render_node(
+                card,
+                body,
+                viewport.is_some(),
+                self,
+                &cx.entity(),
+                cx,
+                None,
+            ))
+            .when(viewport.is_some(), |panel| {
+                panel.child(preview.panel.track_drag())
+            });
         let panel = if preview.focus_pending.get() {
             let focus = preview.focus.clone();
             let pending = preview.focus_pending.clone();
             let id = preview.id;
             let owner = cx.weak_entity();
-            panel.child(canvas(|_, _, _| (), move |_, (), window, _| {
-                if pending.replace(false) {
-                    let focus = focus.clone();
-                    let owner = owner.clone();
-                    window.on_next_frame(move |window, cx| {
-                        if owner.read_with(cx, |view, _| view.react_tool_cards.previews()
-                            .any(|preview| preview.id == id)).unwrap_or(false)
-                        {
-                            FloatingPanel::focus(window, &focus);
+            panel.child(
+                canvas(
+                    |_, _, _| (),
+                    move |_, (), window, _| {
+                        if pending.replace(false) {
+                            let focus = focus.clone();
+                            let owner = owner.clone();
+                            window.on_next_frame(move |window, cx| {
+                                if owner
+                                    .read_with(cx, |view, _| {
+                                        view.react_tool_cards
+                                            .previews()
+                                            .any(|preview| preview.id == id)
+                                    })
+                                    .unwrap_or(false)
+                                {
+                                    FloatingPanel::focus(window, &focus);
+                                }
+                            });
                         }
-                    });
-                }
-            }).absolute().inset_0())
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            )
         } else {
             panel
         };
-        let panel = if let Some(body) = card.tree.find(|node| node.zoom_scroll).or_else(|| card.tree.find(|node| node.preview_body)) {
+        let panel = if let Some(body) = card
+            .tree
+            .find(|node| node.zoom_scroll)
+            .or_else(|| card.tree.find(|node| node.preview_body))
+        {
             let scroll = preview.scroll.clone();
             let located = preview.line_located.clone();
             let target = preview.line_bounds.clone();
@@ -2626,51 +3715,81 @@ impl Conversation {
             let serial = self.react_tool_cards.serial;
             let geometry = preview.scroll_geometry.clone();
             let id = body.id;
-            panel.child(canvas(
-                |_, _, _| (),
-                move |_, (), window, _| {
-                    let viewport = scroll.bounds();
-                    if viewport.size.height <= px(0.) { return; }
-                    let offset = scroll.offset();
-                    let extent = viewport.size + scroll.max_offset();
-                    let measured = DocumentGeometry { id, x: viewport.origin.x.into(), y: viewport.origin.y.into(),
-                        left: (-offset.x).into(), top: (-offset.y).into(), width: extent.width.into(), height: extent.height.into(),
-                        viewport: viewport.size.width.into(), viewport_height: viewport.size.height.into() };
-                    if geometry.get() != Some(measured)
-                        && let Some(worker) = &worker
-                    {
-                        let mut message = json!(measured);
-                        message["kind"] = "event".into();
-                        message["serial"] = serial.into();
-                        message["event"] = "geometry".into();
-                        if worker.try_send(message).is_ok() { geometry.set(Some(measured)); }
-                    }
-                    if !located.get() && let Some(bounds) = target.get() {
-                        let current = scroll.offset();
-                        let offset = preview_line_offset(current, viewport, bounds);
-                        located.set(true);
-                        let scroll = scroll.clone();
-                        window.on_next_frame(move |window, _| {
-                            scroll.set_offset(offset);
-                            window.refresh();
-                        });
-                    }
-                },
-            ).absolute().inset_0())
+            panel.child(
+                canvas(
+                    |_, _, _| (),
+                    move |_, (), window, _| {
+                        let viewport = scroll.bounds();
+                        if viewport.size.height <= px(0.) {
+                            return;
+                        }
+                        let offset = scroll.offset();
+                        let extent = viewport.size + scroll.max_offset();
+                        let measured = DocumentGeometry {
+                            id,
+                            x: viewport.origin.x.into(),
+                            y: viewport.origin.y.into(),
+                            left: (-offset.x).into(),
+                            top: (-offset.y).into(),
+                            width: extent.width.into(),
+                            height: extent.height.into(),
+                            viewport: viewport.size.width.into(),
+                            viewport_height: viewport.size.height.into(),
+                        };
+                        if geometry.get() != Some(measured)
+                            && let Some(worker) = &worker
+                        {
+                            let mut message = json!(measured);
+                            message["kind"] = "event".into();
+                            message["serial"] = serial.into();
+                            message["event"] = "geometry".into();
+                            if worker.try_send(message).is_ok() {
+                                geometry.set(Some(measured));
+                            }
+                        }
+                        if !located.get()
+                            && let Some(bounds) = target.get()
+                        {
+                            let current = scroll.offset();
+                            let offset = preview_line_offset(current, viewport, bounds);
+                            located.set(true);
+                            let scroll = scroll.clone();
+                            window.on_next_frame(move |window, _| {
+                                scroll.set_offset(offset);
+                                window.refresh();
+                            });
+                        }
+                    },
+                )
+                .absolute()
+                .inset_0(),
+            )
         } else {
             panel
         };
-        Some(if viewport.is_some() { deferred(panel).with_priority(3).into_any_element() }
-            else { panel.into_any_element() })
+        Some(if viewport.is_some() {
+            deferred(panel).with_priority(3).into_any_element()
+        } else {
+            panel.into_any_element()
+        })
     }
 
-    pub(super) fn react_tool_keyboard(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn react_tool_keyboard(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if event.keystroke.key != "escape" {
             return false;
         }
         let client = &self.react_tool_cards;
         if let Some(dialog) = client.feedback_dialog() {
-            if !client.feedback_input.as_ref().is_some_and(|input| composing(&input.state, window, cx)) {
+            if !client
+                .feedback_input
+                .as_ref()
+                .is_some_and(|input| composing(&input.state, window, cx))
+            {
                 client.card_event(dialog.id, "key", json!({"key":"Escape"}));
                 cx.stop_propagation();
                 return true;
@@ -2682,7 +3801,9 @@ impl Conversation {
             cx.stop_propagation();
             return true;
         }
-        let Some(dialog) = client.file_menu_card.iter()
+        let Some(dialog) = client
+            .file_menu_card
+            .iter()
             .chain(client.cards.values())
             .chain(self.visible_review_card())
             .chain(client.statistics.iter())
@@ -2755,9 +3876,14 @@ impl Conversation {
 }
 
 fn preview_line_offset(
-    current: Point<Pixels>, viewport: gpui::Bounds<Pixels>, row: gpui::Bounds<Pixels>,
+    current: Point<Pixels>,
+    viewport: gpui::Bounds<Pixels>,
+    row: gpui::Bounds<Pixels>,
 ) -> Point<Pixels> {
-    gpui::point(current.x, (current.y - row.top() + viewport.top() + px(12.)).min(px(0.)))
+    gpui::point(
+        current.x,
+        (current.y - row.top() + viewport.top() + px(12.)).min(px(0.)),
+    )
 }
 
 #[cfg(test)]
@@ -2766,14 +3892,31 @@ fn floating_preview_places_the_requested_line_inside_the_scroller() {
     use gpui::{Bounds, point, size};
     let viewport = Bounds::new(point(px(24.), px(70.)), size(px(400.), px(300.)));
     let row = Bounds::new(point(px(24.), px(500.)), size(px(390.), px(24.)));
-    assert_eq!(preview_line_offset(point(px(-8.), px(-10.)), viewport, row), point(px(-8.), px(-428.)));
-    assert_eq!(preview_line_offset(Point::default(), viewport, viewport), Point::default());
+    assert_eq!(
+        preview_line_offset(point(px(-8.), px(-10.)), viewport, row),
+        point(px(-8.), px(-428.))
+    );
+    assert_eq!(
+        preview_line_offset(Point::default(), viewport, viewport),
+        Point::default()
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn contiguous_ranges_merge_and_bound_batch_splices() {
+    assert_eq!(
+        contiguous_ranges(vec![5, 2, 3, 2, 4, 8, 12], 10),
+        vec![2..6, 8..9]
+    );
+    assert!(contiguous_ranges(vec![10, 11], 10).is_empty());
 }
 
 #[cfg(test)]
 #[test]
 #[ignore = "runs the Windows GPUI application loop without opening a window"]
-fn native_transcript_appearance_keeps_client_requests_until_session_switch() -> std::io::Result<()> {
+fn native_transcript_appearance_keeps_client_requests_until_session_switch() -> std::io::Result<()>
+{
     use rok_ui::prelude::Theme;
 
     let root = tempfile::tempdir()?;
@@ -2795,18 +3938,24 @@ fn native_transcript_appearance_keeps_client_requests_until_session_switch() -> 
             while receive.try_recv().is_ok() {}
 
             let (request, result) = async_channel::bounded(1);
-            this.react_tool_cards.cordis_client_requests.insert(42, request);
+            this.react_tool_cards
+                .cordis_client_requests
+                .insert(42, request);
             Theme::toggle_mode(cx);
             this.sync_tool_cards(cx);
             appearance["dark"] = json!(!dark);
-            assert_eq!(receive.try_recv().expect("missing transcript appearance"),
-                json!({"kind":"appearance", "serial":serial, "dark":!dark, "theme":appearance}));
+            assert_eq!(
+                receive.try_recv().expect("missing transcript appearance"),
+                json!({"kind":"appearance", "serial":serial, "dark":!dark, "theme":appearance})
+            );
             assert!(!result.is_closed());
             this.ui_preferences.conversation_font_size = 18;
             this.sync_tool_cards(cx);
             appearance["fontSize"] = json!(18);
-            assert_eq!(receive.try_recv().expect("missing transcript font size"),
-                json!({"kind":"appearance", "serial":serial, "dark":!dark, "theme":appearance}));
+            assert_eq!(
+                receive.try_recv().expect("missing transcript font size"),
+                json!({"kind":"appearance", "serial":serial, "dark":!dark, "theme":appearance})
+            );
             assert!(!result.is_closed());
 
             this.session = Ok("neighbor".into());
@@ -2838,32 +3987,50 @@ fn native_transcript_publishes_only_its_current_session_status() -> std::io::Res
     std::fs::create_dir_all(&workspace)?;
     gpui::Application::headless().run(move |app| {
         rok_ui::init(app);
-        let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
+        let desktop =
+            app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
             this.react_tool_cards.worker = Some(send);
             let next = |kind| loop {
                 let message = receive.try_recv().expect("missing transcript status");
-                if message["kind"] == kind { break message; }
+                if message["kind"] == kind {
+                    break message;
+                }
             };
             this.sync_tool_cards(cx);
             let shown = next("show");
-            assert_eq!(shown["sessionStatus"], json!({"running":false,"pendingInteraction":null,
-                "blank":true,"promptAttempted":false,"awaitingFirstTurn":false}));
+            assert_eq!(
+                shown["sessionStatus"],
+                json!({"running":false,"pendingInteraction":null,
+                "blank":true,"promptAttempted":false,"awaitingFirstTurn":false})
+            );
             let serial = shown["serial"].as_u64().unwrap();
 
             let (_finish, completion) = async_channel::bounded(1);
-            this.activate_worker(TurnWorker {
-                cancellation: Cancellation::default(), input: InteractiveInput::default(),
-                journal: TurnJournal::new(), completion,
-            }, true);
-            this.react_tool_cards.note_session_prompt(this.selected_scope().unwrap());
+            this.activate_worker(
+                TurnWorker {
+                    cancellation: Cancellation::default(),
+                    input: InteractiveInput::default(),
+                    journal: TurnJournal::new(),
+                    completion,
+                },
+                true,
+            );
+            this.react_tool_cards
+                .note_session_prompt(this.selected_scope().unwrap());
             this.sync_tool_cards(cx);
-            assert_eq!(next("sessionStatus"), json!({"kind":"sessionStatus", "serial":serial,
+            assert_eq!(
+                next("sessionStatus"),
+                json!({"kind":"sessionStatus", "serial":serial,
                 "status":{"running":true,"pendingInteraction":null,
-                    "blank":false,"promptAttempted":true,"awaitingFirstTurn":true}}));
+                    "blank":false,"promptAttempted":true,"awaitingFirstTurn":true}})
+            );
 
-            let started = TurnOutlineEvent::capture(&json!({"type":"turn/start","seq":1,"time":10,"data":{"turn":1}})).unwrap();
+            let started = TurnOutlineEvent::capture(
+                &json!({"type":"turn/start","seq":1,"time":10,"data":{"turn":1}}),
+            )
+            .unwrap();
             this.apply(TurnUpdate::Outline(started), cx);
             this.sync_tool_cards(cx);
             let active = next("sessionStatus");
@@ -2872,28 +4039,57 @@ fn native_transcript_publishes_only_its_current_session_status() -> std::io::Res
 
             let (reply, _decision) = std::sync::mpsc::channel();
             this.approval = Some(ApprovalPrompt {
-                id: "permit-1".into(), tool: "fixture".into(), call_id: "invocation".into(),
-                path: workspace.join("sample.txt"), justification: "fixture".into(), command: None,
-                mode: "read", reply,
+                id: "permit-1".into(),
+                tool: "fixture".into(),
+                call_id: "invocation".into(),
+                path: workspace.join("sample.txt"),
+                justification: "fixture".into(),
+                command: None,
+                mode: "read",
+                reply,
             });
             this.sync_tool_cards(cx);
-            assert_eq!(next("sessionStatus"), json!({"kind":"sessionStatus", "serial":serial,
+            assert_eq!(
+                next("sessionStatus"),
+                json!({"kind":"sessionStatus", "serial":serial,
                 "status":{"running":true,"pendingInteraction":{"kind":"approval","key":"permit-1"},
-                    "blank":false,"promptAttempted":true,"awaitingFirstTurn":false}}));
+                    "blank":false,"promptAttempted":true,"awaitingFirstTurn":false}})
+            );
 
-            this.restore_continued_questions(vec![QuestionRequest {
-                call_id: "ask-1".into(), questions: Vec::new(), remaining_ms: None, keyed: true,
-            }], cx);
+            this.restore_continued_questions(
+                vec![QuestionRequest {
+                    call_id: "ask-1".into(),
+                    questions: Vec::new(),
+                    remaining_ms: None,
+                    keyed: true,
+                }],
+                cx,
+            );
             this.sync_tool_cards(cx);
-            assert_eq!(next("sessionStatus")["status"]["pendingInteraction"], json!({"kind":"question","key":"ask-1"}));
+            assert_eq!(
+                next("sessionStatus")["status"]["pendingInteraction"],
+                json!({"kind":"question","key":"ask-1"})
+            );
 
             let (reply, _decision) = std::sync::mpsc::channel();
-            this.receive_plan_review(PlanReviewRequest { call_id: "plan-1".into(), plan: "fixture".into() }, reply);
+            this.receive_plan_review(
+                PlanReviewRequest {
+                    call_id: "plan-1".into(),
+                    plan: "fixture".into(),
+                },
+                reply,
+            );
             this.sync_tool_cards(cx);
-            assert_eq!(next("sessionStatus")["status"]["pendingInteraction"], json!({"kind":"plan-review","key":"plan-1"}));
+            assert_eq!(
+                next("sessionStatus")["status"]["pendingInteraction"],
+                json!({"kind":"plan-review","key":"plan-1"})
+            );
             drop(this.close_plan_review(None));
             this.sync_tool_cards(cx);
-            assert_eq!(next("sessionStatus")["status"]["pendingInteraction"], json!({"kind":"question","key":"ask-1"}));
+            assert_eq!(
+                next("sessionStatus")["status"]["pendingInteraction"],
+                json!({"kind":"question","key":"ask-1"})
+            );
 
             this.suspend_selected_turn(cx);
             this.session = Ok("neighbor".into());
@@ -2901,8 +4097,11 @@ fn native_transcript_publishes_only_its_current_session_status() -> std::io::Res
             let switched = next("show");
             assert_eq!(switched["serial"], serial + 1);
             assert_eq!(switched["session"], "neighbor");
-            assert_eq!(switched["sessionStatus"], json!({"running":false,"pendingInteraction":null,
-                "blank":true,"promptAttempted":false,"awaitingFirstTurn":false}));
+            assert_eq!(
+                switched["sessionStatus"],
+                json!({"running":false,"pendingInteraction":null,
+                "blank":true,"promptAttempted":false,"awaitingFirstTurn":false})
+            );
         });
         app.quit();
     });
@@ -2918,7 +4117,10 @@ pub(super) fn render_card(
     let view = owner.read(cx);
     let client = &view.react_tool_cards;
     let key = source.key();
-    let optional_tail = matches!(source, CardSource::ScheduleCreated { .. } | CardSource::SubmittedPlans { .. });
+    let optional_tail = matches!(
+        source,
+        CardSource::ScheduleCreated { .. } | CardSource::SubmittedPlans { .. }
+    );
     let command_input = matches!(source, CardSource::GoalCommandInput { .. });
     client.request(&key, source, index, view);
     let frame = client.cards.get(&key);
@@ -2928,24 +4130,34 @@ pub(super) fn render_card(
     div()
         .w_full()
         .min_w_0()
-        .when(command_input, |row| row.px(px(super::TRANSCRIPT_ROW_PADDING)).py_3())
+        .when(command_input, |row| {
+            row.px(px(super::TRANSCRIPT_ROW_PADDING)).py_3()
+        })
         .when(!command_input, |row| row.px_2().py_1())
         .child(match frame {
             Some(card) => render_node(card, &card.tree, false, view, owner, cx, None),
             None => div()
                 .h(px(28.))
+                .overflow_hidden()
                 .text_sm()
                 .text_color(cx.theme().colors.muted_foreground)
                 .child(client.error.as_ref().map_or_else(
                     || String::from("正在加载会话卡片…"),
-                    |error| format!("会话卡片加载失败 · {error}"),
+                    |error| {
+                        let summary = error.lines().next().unwrap_or(error);
+                        format!("会话卡片加载失败 · {summary}")
+                    },
                 ))
                 .into_any_element(),
         })
         .into_any_element()
 }
 
-pub(super) fn render_chat_tail(owner: &Entity<Conversation>, bubble_width: Pixels, cx: &App) -> AnyElement {
+pub(super) fn render_chat_tail(
+    owner: &Entity<Conversation>,
+    bubble_width: Pixels,
+    cx: &App,
+) -> AnyElement {
     let view = owner.read(cx);
     let card = view.react_tool_cards.running_status.as_ref();
     let height = f32::from(view.ui_preferences.conversation_font_size) + 18.;
@@ -2956,10 +4168,23 @@ pub(super) fn render_chat_tail(owner: &Entity<Conversation>, bubble_width: Pixel
         for row in &card.tree.children {
             if running && row.seat.as_deref() == Some(RUNNING_STATUS_ROW) {
                 painted_status = true;
-                rows.push(div().h(px(height)).w_full()
-                    .child(render_node(card, row, false, view, owner, cx, None)).into_any_element());
+                rows.push(
+                    div()
+                        .h(px(height))
+                        .w_full()
+                        .child(render_node(card, row, false, view, owner, cx, None))
+                        .into_any_element(),
+                );
             } else if view.renders_echo(row) {
-                rows.push(render_node(card, row, false, view, owner, cx, Some(bubble_width)));
+                rows.push(render_node(
+                    card,
+                    row,
+                    false,
+                    view,
+                    owner,
+                    cx,
+                    Some(bubble_width),
+                ));
             }
         }
     }
@@ -2978,7 +4203,8 @@ pub(super) fn render_chat_tail(owner: &Entity<Conversation>, bubble_width: Pixel
 #[cfg(test)]
 #[test]
 #[ignore = "runs the Windows GPUI application loop without opening a window"]
-fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> std::io::Result<()> {
+fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> std::io::Result<()>
+{
     use super::{TurnUpdate, TurnWorker};
     use crate::compatibility_journal::TurnJournal;
     use dshr_agent_core::{InputPlacement, InteractiveInput};
@@ -2989,24 +4215,30 @@ fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> 
     std::fs::create_dir_all(&workspace)?;
     gpui::Application::headless().run(move |app| {
         rok_ui::init(app);
-        let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
+        let desktop =
+            app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
             this.react_tool_cards.worker = Some(send);
             let scope = this.selected_scope().unwrap();
             let mailbox = InteractiveInput::default();
             let (_finished, completion) = async_channel::bounded(1);
-            this.activate_worker(TurnWorker {
-                cancellation: Cancellation::default(),
-                input: mailbox.clone(),
-                journal: TurnJournal::new(),
-                completion,
-            }, true);
+            this.activate_worker(
+                TurnWorker {
+                    cancellation: Cancellation::default(),
+                    input: mailbox.clone(),
+                    journal: TurnJournal::new(),
+                    completion,
+                },
+                true,
+            );
             let stage = |this: &mut Conversation, text: &str, cx: &mut Context<Conversation>| {
-                this.composer.update(cx, |input, cx| input.set_text(text.to_owned(), cx));
+                this.composer
+                    .update(cx, |input, cx| input.set_text(text.to_owned(), cx));
                 let draft = this.take_native_draft(text.into(), cx);
                 let id = mailbox.submit(text, InputPlacement::Steer).unwrap();
-                this.queue.stage(id.clone(), text.into(), InputPlacement::Steer, Some(draft));
+                this.queue
+                    .stage(id.clone(), text.into(), InputPlacement::Steer, Some(draft));
                 id
             };
             let next_tail = || loop {
@@ -3028,8 +4260,12 @@ fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> 
             assert_eq!(this.pending_chat_inputs().count(), 0);
             let admitted = json!({"id":id, "source":{"kind":"user"},
                 "content":[{"type":"text", "text":"steer first"}]});
-            this.receive_turn_update(&scope, TurnUpdate::Inbox(json!({"target":"next-step", "start":0,
-                "inserted":[{"id":"notice", "source":{"kind":"tool-jobs"}}, admitted]})), cx);
+            this.receive_turn_update(
+                &scope,
+                TurnUpdate::Inbox(json!({"target":"next-step", "start":0,
+                "inserted":[{"id":"notice", "source":{"kind":"tool-jobs"}}, admitted]})),
+                cx,
+            );
             this.open_session(workspace, scope.1.clone(), cx);
             this.sync_tool_cards(cx);
             let accepted = next_tail();
@@ -3039,16 +4275,24 @@ fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> 
             let deferred = stage(this, "next turn instead", cx);
             this.sync_tool_cards(cx);
             assert_eq!(next_tail()["pendingInputs"].as_array().unwrap().len(), 2);
-            this.apply(TurnUpdate::Inbox(json!({"target":"next-turn","start":0,
+            this.apply(
+                TurnUpdate::Inbox(json!({"target":"next-turn","start":0,
                 "inserted":[{"id":deferred, "source":{"kind":"user"},
-                "content":[{"type":"text","text":"next turn instead"}]}]})), cx);
+                "content":[{"type":"text","text":"next turn instead"}]}]})),
+                cx,
+            );
             this.sync_tool_cards(cx);
             assert_eq!(next_tail()["pendingInputs"], json!([admitted]));
             assert!(this.queue.contains_user_row(&deferred));
 
-            this.apply(TurnUpdate::Inbox(json!({"target":"next-step","start":0,
-                "removedCount":2,"inserted":[]})), cx);
-            let message = Message::visible_user(&json!({"type":"user/message", "data":admitted}), None).unwrap();
+            this.apply(
+                TurnUpdate::Inbox(json!({"target":"next-step","start":0,
+                "removedCount":2,"inserted":[]})),
+                cx,
+            );
+            let message =
+                Message::visible_user(&json!({"type":"user/message", "data":admitted}), None)
+                    .unwrap();
             this.apply(TurnUpdate::User(message), cx);
             this.sync_tool_cards(cx);
             assert_eq!(next_tail()["pendingInputs"], json!([]));
@@ -3062,7 +4306,8 @@ fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> 
 #[cfg(test)]
 #[test]
 #[ignore = "runs the Windows GPUI application loop without opening a window"]
-fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_draft() -> std::io::Result<()> {
+fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_draft()
+-> std::io::Result<()> {
     use super::{InitialSubmission, TurnUpdate, TurnWorker};
     use crate::compatibility_journal::TurnJournal;
     use dshr_agent_core::InteractiveInput;
@@ -3073,33 +4318,49 @@ fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_d
     std::fs::create_dir_all(&workspace)?;
     gpui::Application::headless().run(move |app| {
         rok_ui::init(app);
-        let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
+        let desktop =
+            app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
             this.react_tool_cards.worker = Some(send);
             let owner = this.selected_scope().unwrap().1;
             let (_finished, completion) = async_channel::bounded(1);
-            this.activate_worker(TurnWorker {
-                cancellation: Cancellation::default(), input: InteractiveInput::default(),
-                journal: TurnJournal::new(), completion,
-            }, true);
+            this.activate_worker(
+                TurnWorker {
+                    cancellation: Cancellation::default(),
+                    input: InteractiveInput::default(),
+                    journal: TurnJournal::new(),
+                    completion,
+                },
+                true,
+            );
             const DRAFT: &str = "First line\nSecond line";
-            let submit = |this: &mut Conversation, id: &str, text: &str, cx: &mut Context<Conversation>| {
-                this.composer.update(cx, |input, cx| input.set_text(text.to_owned(), cx));
-                this.initial_draft = Some(InitialSubmission::new(this.take_native_draft(text.into(), cx), id.into()));
-                this.composer.update(cx, |input, cx| input.set_text("", cx));
-                this.sync_tool_cards(cx);
-            };
+            let submit =
+                |this: &mut Conversation, id: &str, text: &str, cx: &mut Context<Conversation>| {
+                    this.composer
+                        .update(cx, |input, cx| input.set_text(text.to_owned(), cx));
+                    this.initial_draft = Some(InitialSubmission::new(
+                        this.take_native_draft(text.into(), cx),
+                        id.into(),
+                    ));
+                    this.composer.update(cx, |input, cx| input.set_text("", cx));
+                    this.sync_tool_cards(cx);
+                };
             let next_tail = || loop {
                 let message = receive.try_recv().expect("missing Chat tail");
-                if message["card"]["key"] == RUNNING_STATUS_SEAT || message["key"] == RUNNING_STATUS_SEAT {
+                if message["card"]["key"] == RUNNING_STATUS_SEAT
+                    || message["key"] == RUNNING_STATUS_SEAT
+                {
                     break message;
                 }
             };
             submit(this, "accepted", DRAFT, cx);
             let first = this.react_tool_cards.serial;
             assert_eq!(next_tail()["card"]["pendingInputs"][0]["text"], DRAFT);
-            assert_eq!(this.transcript.item_count(), this.messages.display_len() + 1);
+            assert_eq!(
+                this.transcript.item_count(),
+                this.messages.display_len() + 1
+            );
 
             this.suspend_selected_turn(cx);
             this.session = Ok("reader".into());
@@ -3107,18 +4368,28 @@ fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_d
             this.sync_tool_cards(cx);
             assert!(this.initial_echo().is_none());
             assert_eq!(this.transcript.item_count(), this.messages.display_len());
-            let stale = serde_json::from_value(json!({"kind":"card", "serial":first, "key":RUNNING_STATUS_SEAT,
-                "tree":{"id":1, "children":[], "events":[]}})).unwrap();
+            let stale = serde_json::from_value(
+                json!({"kind":"card", "serial":first, "key":RUNNING_STATUS_SEAT,
+                "tree":{"id":1, "children":[], "events":[]}}),
+            )
+            .unwrap();
             this.apply_tool_card(stale, cx);
             assert!(this.react_tool_cards.running_status.is_none());
 
             this.open_session(workspace, owner, cx);
             this.sync_tool_cards(cx);
-            assert_eq!(next_tail()["card"]["pendingInputs"][0]["requestId"], "accepted");
-            let message = Message::visible_user(&json!({"type":"user/message", "data":{
-                "source":{"kind":"user", "rpcId":"accepted"},
-                "content":[{"type":"text", "text":DRAFT}],
-            }}), None).unwrap();
+            assert_eq!(
+                next_tail()["card"]["pendingInputs"][0]["requestId"],
+                "accepted"
+            );
+            let message = Message::visible_user(
+                &json!({"type":"user/message", "data":{
+                    "source":{"kind":"user", "rpcId":"accepted"},
+                    "content":[{"type":"text", "text":DRAFT}],
+                }}),
+                None,
+            )
+            .unwrap();
             this.apply(TurnUpdate::Submitted(Some(message)), cx);
             this.sync_tool_cards(cx);
             assert_eq!(next_tail()["card"]["pendingInputs"], json!([]));
@@ -3126,8 +4397,14 @@ fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_d
             assert!(this.composer_draft(cx).is_empty());
 
             submit(this, "rejected", "Keep this draft", cx);
-            assert_eq!(next_tail()["card"]["pendingInputs"][0]["requestId"], "rejected");
-            this.apply(TurnUpdate::Finished(Err(std::io::Error::other("rejected")), None, true), cx);
+            assert_eq!(
+                next_tail()["card"]["pendingInputs"][0]["requestId"],
+                "rejected"
+            );
+            this.apply(
+                TurnUpdate::Finished(Err(std::io::Error::other("rejected")), None, true),
+                cx,
+            );
             this.sync_tool_cards(cx);
             assert_eq!(next_tail()["kind"], "evict");
             assert_eq!(this.messages.len(), 1);
@@ -3215,7 +4492,8 @@ fn hosted_latest_button_follows_the_current_native_list() -> std::io::Result<()>
 #[cfg(test)]
 #[test]
 #[ignore = "requires the locked Windows DSH installation"]
-fn locked_chat_fences_use_native_markdown_order_without_a_window() -> Result<(), Box<dyn std::error::Error>> {
+fn locked_chat_fences_use_native_markdown_order_without_a_window()
+-> Result<(), Box<dyn std::error::Error>> {
     use super::markdown_view::FenceBodyKind;
 
     const SOURCE: &str = concat!(
@@ -3228,7 +4506,9 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window() -> Result<(),
     let workspace = root.path().join("workspace");
     std::fs::create_dir_all(&workspace)?;
     let (worker, receive) = ReactClient::Tools.open::<Frame>()?;
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()?;
     gpui::Application::headless().run(move |app| {
         rok_ui::init(app);
         let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace), cx));
@@ -3238,38 +4518,86 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window() -> Result<(),
             this.append_message(Message::assistant(SOURCE.into()));
         });
         let prepare = || CardSource::Assistant {
-            id: 61, revision: 1, text: SOURCE, reasoning: false, running: false, interrupted: false,
+            id: 61,
+            revision: 1,
+            text: SOURCE,
+            reasoning: false,
+            running: false,
+            interrupted: false,
         };
         let key = prepare().key();
-        render_message_text(prepare(), 0, None, &desktop, app).expect("requesting the React card");
+        assert!(render_message_text(prepare(), 0, None, &desktop, app).is_none());
+        assert!(
+            desktop
+                .read(app)
+                .react_tool_cards
+                .requests
+                .borrow()
+                .cards
+                .contains_key(&key)
+        );
         let receive_until = |predicate: &dyn Fn(&Frame) -> bool| {
-            runtime.block_on(async {
-                tokio::time::timeout(Duration::from_secs(10), async {
-                    loop {
-                        let frame = receive.recv().await.expect("Worker closed").expect("Worker frame");
-                        if predicate(&frame) {
-                            break frame;
+            runtime
+                .block_on(async {
+                    tokio::time::timeout(Duration::from_secs(10), async {
+                        loop {
+                            let frame = receive
+                                .recv()
+                                .await
+                                .expect("Worker closed")
+                                .expect("Worker frame");
+                            if predicate(&frame) {
+                                break frame;
+                            }
                         }
-                    }
-                }).await
-            }).expect("locked Chat Worker timed out")
+                    })
+                    .await
+                })
+                .expect("locked Chat Worker timed out")
         };
-        let frame = receive_until(&|frame| matches!(frame, Frame::Card { key: actual, .. } if actual == &key));
-        let Frame::Card { serial, tree, .. } = &frame else { unreachable!() };
-        let markdown = tree.find(|node| node.markdown.as_deref() == Some(SOURCE)).expect("assistant Markdown");
-        let bodies: Vec<_> = markdown.children.iter()
-            .map(|child| child.find(|node| node.fence_body.is_some()).and_then(|node| node.fence_body))
+        let frame = receive_until(
+            &|frame| matches!(frame, Frame::Card { key: actual, .. } if actual == &key),
+        );
+        let Frame::Card { serial, tree, .. } = &frame else {
+            unreachable!()
+        };
+        let markdown = tree
+            .find(|node| node.markdown.as_deref() == Some(SOURCE))
+            .expect("assistant Markdown");
+        let bodies: Vec<_> = markdown
+            .children
+            .iter()
+            .map(|child| {
+                child
+                    .find(|node| node.fence_body.is_some())
+                    .and_then(|node| node.fence_body)
+            })
             .collect();
-        assert_eq!(bodies, [
-            Some(FenceBodyKind::Code { diff: true, wrapped: true }),
-            Some(FenceBodyKind::Code { diff: false, wrapped: true }),
-            Some(FenceBodyKind::Math),
-        ]);
-        let copy = markdown.children[1].find(|node| {
-            node.handles("click") && node.find(|label| label.text.as_deref() == Some("复制")).is_some()
-        })
+        assert_eq!(
+            bodies,
+            [
+                Some(FenceBodyKind::Code {
+                    diff: true,
+                    wrapped: true
+                }),
+                Some(FenceBodyKind::Code {
+                    diff: false,
+                    wrapped: true
+                }),
+                Some(FenceBodyKind::Math),
+            ]
+        );
+        let copy = markdown.children[1]
+            .find(|node| {
+                node.handles("click")
+                    && node
+                        .find(|label| label.text.as_deref() == Some("复制"))
+                        .is_some()
+            })
             .expect("the Rust fence copy button");
-        worker.send_blocking(json!({"kind":"event", "serial":serial, "id":copy.id, "event":"click"})).unwrap();
+        worker
+            .send_blocking(json!({"kind":"event", "serial":serial, "id":copy.id, "event":"click"}))
+            .unwrap();
         let copy = receive_until(&|frame| matches!(frame, Frame::Copy { .. }));
         assert!(matches!(copy, Frame::Copy { text, .. } if text == "  let note = \"保留缩进\";"));
 
@@ -3277,7 +4605,8 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window() -> Result<(),
             this.apply_tool_card(frame, cx);
             assert!(this.react_tool_cards.cards.contains_key(&key));
         });
-        render_message_text(prepare(), 0, None, &desktop, app).expect("rendering the hosted Markdown");
+        render_message_text(prepare(), 0, None, &desktop, app)
+            .expect("rendering the hosted Markdown");
         app.quit();
     });
     Ok(())
@@ -3286,25 +4615,34 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window() -> Result<(),
 #[cfg(test)]
 #[test]
 #[ignore = "requires the locked Windows DSH installation"]
-fn locked_chat_running_mask_decodes_to_native_animation_frames() -> Result<(), Box<dyn std::error::Error>> {
+fn locked_chat_running_mask_decodes_to_native_animation_frames()
+-> Result<(), Box<dyn std::error::Error>> {
     let (send, receive) = ReactClient::Tools.open::<Frame>()?;
-    send.send_blocking(json!({"kind":"show", "serial":1, "session":"probe", "workspace":"C:/workspace"}))?;
+    send.send_blocking(
+        json!({"kind":"show", "serial":1, "session":"probe", "workspace":"C:/workspace"}),
+    )?;
     send.send_blocking(json!({"kind":"upsert", "serial":1, "card":{
         "key":RUNNING_STATUS_SEAT, "runningStatus":{"running":true, "reducedMotion":false},
     }}))?;
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_time().build()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()?;
     let tree = runtime.block_on(async {
         tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                if let Frame::Card { key, tree, .. } = receive.recv().await.map_err(std::io::Error::other)??
+                if let Frame::Card { key, tree, .. } =
+                    receive.recv().await.map_err(std::io::Error::other)??
                     && key == RUNNING_STATUS_SEAT
                 {
                     return Ok::<_, std::io::Error>(tree);
                 }
             }
-        }).await
+        })
+        .await
     })??;
-    let mask = tree.find(|node| node.image.is_some()).ok_or("missing running whale")?;
+    let mask = tree
+        .find(|node| node.image.is_some())
+        .ok_or("missing running whale")?;
     let color = mask.style.color.ok_or("missing theme color")?;
     let source = &mask.image.as_ref().unwrap().source;
     let Some(ImageSource::Render(image)) = decode_inline_image(source, Some(color)) else {
@@ -3314,8 +4652,15 @@ fn locked_chat_running_mask_decodes_to_native_animation_frames() -> Result<(), B
     assert_eq!(image.size(0).width.0, 28);
     assert_ne!(image.as_bytes(0), image.as_bytes(image.frame_count() / 2));
     let [r, g, b, _] = color.to_be_bytes();
-    assert!(image.as_bytes(0).unwrap().chunks_exact(4)
-        .any(|pixel| pixel[..3] == [b, g, r] && pixel[3] > 0));
+    assert!(
+        image
+            .as_bytes(0)
+            .unwrap()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[..3] == [b, g, r] && pixel[3] > 0)
+    );
     Ok(())
 }
 
@@ -3397,15 +4742,24 @@ pub(super) async fn wait_for_main_window(
     let handle: gpui::AnyWindowHandle = window.into();
     let deadline = std::time::Instant::now() + Duration::from_secs(12);
     loop {
-        handle.update(cx, |_, window, app| {
-            assert!(!window.is_window_active());
-            window.refresh();
-            window.draw(app).clear();
-        }).expect("draw hidden main window");
-        if window.update(cx, |this, window, _| {
-            assert!(this.react_tool_cards.error.is_none(), "transcript Worker error: {:?}", this.react_tool_cards.error);
-            ready(this, window)
-        }).expect("read hidden main window") {
+        handle
+            .update(cx, |_, window, app| {
+                assert!(!window.is_window_active());
+                window.refresh();
+                window.draw(app).clear();
+            })
+            .expect("draw hidden main window");
+        if window
+            .update(cx, |this, window, _| {
+                assert!(
+                    this.react_tool_cards.error.is_none(),
+                    "transcript Worker error: {:?}",
+                    this.react_tool_cards.error
+                );
+                ready(this, window)
+            })
+            .expect("read hidden main window")
+        {
             return Ok(());
         }
         if std::time::Instant::now() >= deadline {
@@ -3413,7 +4767,9 @@ pub(super) async fn wait_for_main_window(
                 "hidden GPUI window did not display {description}"
             )));
         }
-        cx.background_executor().timer(Duration::from_millis(30)).await;
+        cx.background_executor()
+            .timer(Duration::from_millis(30))
+            .await;
     }
 }
 
@@ -3430,7 +4786,9 @@ fn installed_main_window_keeps_live_docks_and_tools_with_their_sessions() -> std
     use dshr_agent_core::{InteractiveInput, SessionTodo, TodoStatus, TurnOutlineEvent};
     use gpui::{WindowOptions, point, size};
 
-    use super::{TurnUpdate, TurnWorker, code_highlights::CodeHighlights, react_host::hidden_window_size};
+    use super::{
+        TurnUpdate, TurnWorker, code_highlights::CodeHighlights, react_host::hidden_window_size,
+    };
     use crate::{compatibility_journal::TurnJournal, ui_preferences::TranscriptView};
 
     const TOOL: &str = "tool:shared-call";
@@ -3439,46 +4797,87 @@ fn installed_main_window_keeps_live_docks_and_tools_with_their_sessions() -> std
 
     fn run_turn(this: &mut Conversation, cx: &mut Context<Conversation>) -> TurnScope {
         let (_, completion) = async_channel::bounded(1);
-        this.activate_worker(TurnWorker {
-            cancellation: Cancellation::default(), input: InteractiveInput::default(),
-            journal: TurnJournal::new(), completion,
-        }, true);
+        this.activate_worker(
+            TurnWorker {
+                cancellation: Cancellation::default(),
+                input: InteractiveInput::default(),
+                journal: TurnJournal::new(),
+                completion,
+            },
+            true,
+        );
         let scope = this.selected_scope().unwrap();
         let start = json!({"type":"turn/start", "seq":1, "time":1000, "data":{"turn":1}});
-        this.receive_turn_update(&scope, TurnUpdate::Outline(TurnOutlineEvent::capture(&start).unwrap()), cx);
+        this.receive_turn_update(
+            &scope,
+            TurnUpdate::Outline(TurnOutlineEvent::capture(&start).unwrap()),
+            cx,
+        );
         scope
     }
 
     fn update_docks(
-        this: &mut Conversation, scope: &TurnScope, task: &str, status: TodoStatus,
-        queued: &str, removed: usize, cx: &mut Context<Conversation>,
+        this: &mut Conversation,
+        scope: &TurnScope,
+        task: &str,
+        status: TodoStatus,
+        queued: &str,
+        removed: usize,
+        cx: &mut Context<Conversation>,
     ) {
-        this.receive_turn_update(scope, TurnUpdate::Todos(vec![SessionTodo { content: task.into(), status }]), cx);
-        this.receive_turn_update(scope, TurnUpdate::Inbox(json!({
-            "target":"next-turn", "start":0, "removedCount":removed,
-            "inserted":[{"id":QUEUE, "source":{"kind":"user", "rpcId":QUEUE},
-                "content":[{"type":"text", "text":queued}]}],
-        })), cx);
+        this.receive_turn_update(
+            scope,
+            TurnUpdate::Todos(vec![SessionTodo {
+                content: task.into(),
+                status,
+            }]),
+            cx,
+        );
+        this.receive_turn_update(
+            scope,
+            TurnUpdate::Inbox(json!({
+                "target":"next-turn", "start":0, "removedCount":removed,
+                "inserted":[{"id":QUEUE, "source":{"kind":"user", "rpcId":QUEUE},
+                    "content":[{"type":"text", "text":queued}]}],
+            })),
+            cx,
+        );
     }
 
-    fn start_tool(this: &mut Conversation, scope: &TurnScope, name: &str, cx: &mut Context<Conversation>) {
-        this.receive_turn_update(scope, TurnUpdate::Activity(json!({
-            "type":"tool/call", "seq":2, "data":{"turn":1, "step":1, "callId":"shared-call",
-                "name":name, "arguments":"{\"query\":\"switch fixture\"}"},
-        })), cx);
+    fn start_tool(
+        this: &mut Conversation,
+        scope: &TurnScope,
+        name: &str,
+        cx: &mut Context<Conversation>,
+    ) {
+        this.receive_turn_update(
+            scope,
+            TurnUpdate::Activity(json!({
+                "type":"tool/call", "seq":2, "data":{"turn":1, "step":1, "callId":"shared-call",
+                    "name":name, "arguments":"{\"query\":\"switch fixture\"}"},
+            })),
+            cx,
+        );
     }
 
     fn has(node: &Node, text: &str) -> bool {
         let contains = |value: &str| value.contains(text);
         node.find(|node| {
-            node.text.as_deref().is_some_and(contains) || node.markdown.as_deref().is_some_and(contains)
-        }).is_some()
+            node.text.as_deref().is_some_and(contains)
+                || node.markdown.as_deref().is_some_and(contains)
+        })
+        .is_some()
     }
 
     fn open_tasks(this: &Conversation) {
-        let toggle = this.react_composer.hosted_tree().unwrap()
-            .find(|node| node.seat.as_deref() == Some("todos")).unwrap()
-            .find(|node| node.events.iter().any(|event| event == "click") && has(node, "任务")).unwrap();
+        let toggle = this
+            .react_composer
+            .hosted_tree()
+            .unwrap()
+            .find(|node| node.seat.as_deref() == Some("todos"))
+            .unwrap()
+            .find(|node| node.events.iter().any(|event| event == "click") && has(node, "任务"))
+            .unwrap();
         this.react_composer.activate_hosted_node(toggle.id);
     }
 
@@ -3618,15 +5017,10 @@ pub(super) fn render_message_text(
     }
     let key = source.key();
     client.request(&key, source, index, view);
-    Some(client.cards.get(&key).map_or_else(
-        || {
-            div()
-                .text_color(cx.theme().colors.muted_foreground)
-                .child("正在加载消息正文…")
-                .into_any_element()
-        },
-        |card| render_node(card, &card.tree, false, view, owner, cx, width),
-    ))
+    client
+        .cards
+        .get(&key)
+        .map(|card| render_node(card, &card.tree, false, view, owner, cx, width))
 }
 
 pub(super) fn render_step_process(
@@ -3711,7 +5105,9 @@ fn render_node(
         Some(key) if key.starts_with(DOCKED_SEAT) => client.dock.file.as_ref(),
         _ => None,
     };
-    let feedback_input = (seat.as_deref() == Some(FEEDBACK_SEAT)).then(|| client.feedback_input.as_ref()).flatten();
+    let feedback_input = (seat.as_deref() == Some(FEEDBACK_SEAT))
+        .then_some(client.feedback_input.as_ref())
+        .flatten();
     let zoomable = preview.is_some() && card.tree.find(|node| node.zoom_scroll).is_some();
     let resources = assistant
         .then(|| SessionResourceTarget::new(owner, cx))
@@ -3730,10 +5126,14 @@ fn render_node(
         present: &|node| Presentation {
             pointer_serial: serial,
             #[cfg(test)]
-            geometry: client.markdown_probe.as_ref()
+            geometry: client
+                .markdown_probe
+                .as_ref()
                 .filter(|(text, _, _)| node.markdown.as_deref() == Some(*text))
                 .map(|(_, geometry, sender)| (geometry, sender.clone(), serial)),
-            input: feedback_input.filter(|input| input.id == Some(node.id)).map(|input| &input.state)
+            input: feedback_input
+                .filter(|input| input.id == Some(node.id))
+                .map(|input| &input.state)
                 .or_else(|| card.inputs.get(&node.id).map(|input| &input.field.state)),
             panel_grip: preview.and_then(|preview| match node.native_slot.as_deref() {
                 Some("file-preview-title-grip") => Some((&preview.panel, PanelGrip::Title)),
@@ -3741,28 +5141,41 @@ fn render_node(
                 _ => None,
             }),
             scroll: (!(zoomable && node.preview_body)
-                && (node.style.scroll || preview.is_some() && (node.preview_body || node.zoom_scroll))).then_some(Scroll {
-                handle: preview.filter(|_| node.preview_body || node.zoom_scroll).map(|preview| &preview.scroll),
-                max_height: None,
-                shrink: node.preview_body,
-            }),
+                && (node.style.scroll
+                    || preview.is_some() && (node.preview_body || node.zoom_scroll)))
+                .then_some(Scroll {
+                    handle: preview
+                        .filter(|_| node.preview_body || node.zoom_scroll)
+                        .map(|preview| &preview.scroll),
+                    max_height: None,
+                    shrink: node.preview_body,
+                }),
             horizontal: card
                 .horizontal
                 .get(&node.id)
                 .zip(client.worker.clone())
                 .map(|(handle, worker)| (handle, worker, serial)),
-            image: card.inline_images.get(&node.id).map(|(_, image)| image.clone()).or_else(|| node
-                .image
-                .as_ref()
-                .and_then(|image| {
-                    if let Some(display) = preview.and_then(|preview| preview.images.iter().find(|entry| entry.source == image.source)) {
-                        return Some(ImageSource::Render(display.display.clone()));
-                    }
-                    thumbnail_path(
-                        view.data_home.as_ref().ok()?,
-                        image.source.strip_prefix("dshr-tool-image:")?,
-                    ).map(Into::into)
-                })),
+            image: card
+                .inline_images
+                .get(&node.id)
+                .map(|(_, image)| image.clone())
+                .or_else(|| {
+                    node.image.as_ref().and_then(|image| {
+                        if let Some(display) = preview.and_then(|preview| {
+                            preview
+                                .images
+                                .iter()
+                                .find(|entry| entry.source == image.source)
+                        }) {
+                            return Some(ImageSource::Render(display.display.clone()));
+                        }
+                        thumbnail_path(
+                            view.data_home.as_ref().ok()?,
+                            image.source.strip_prefix("dshr-tool-image:")?,
+                        )
+                        .map(Into::into)
+                    })
+                }),
             markdown: card
                 .markdown
                 .get(&node.id)
@@ -3773,11 +5186,22 @@ fn render_node(
                     font_size,
                 }),
             inline_width,
-            highlighted: preview.is_some_and(|preview| node.preview_line.is_some() && node.preview_line == preview.file.line),
+            highlighted: preview.is_some_and(|preview| {
+                node.preview_line.is_some() && node.preview_line == preview.file.line
+            }),
             anchor: {
-                let anchor = preview.filter(|preview| node.preview_line.is_some() && node.preview_line == preview.file.line)
-                    .map(|preview| preview.line_bounds.clone()).or_else(|| node.style.anchor_name.as_ref()
-                        .and_then(|name| card.anchors.get(name)).cloned());
+                let anchor = preview
+                    .filter(|preview| {
+                        node.preview_line.is_some() && node.preview_line == preview.file.line
+                    })
+                    .map(|preview| preview.line_bounds.clone())
+                    .or_else(|| {
+                        node.style
+                            .anchor_name
+                            .as_ref()
+                            .and_then(|name| card.anchors.get(name))
+                            .cloned()
+                    });
                 #[cfg(test)]
                 let anchor = anchor.or_else(|| client.layout_probes.get(&node.id).cloned());
                 anchor
@@ -3795,34 +5219,65 @@ fn render_node(
                     client.card_event(id, "contextMenu", Value::Null);
                 }
                 Event::Pointer(event) => {
-                    let down = client.drag_gesture.as_ref().is_some_and(|gesture| gesture.node == id);
+                    let down = client
+                        .drag_gesture
+                        .as_ref()
+                        .is_some_and(|gesture| gesture.node == id);
                     client.card_event(id, event, json!({"detail":{"buttons":u8::from(down)}}));
                 }
                 Event::PointerPosition(event, position, down) => {
-                    client.card_event(id, event, json!({"detail":{"clientX":f32::from(position.x),
-                        "clientY":f32::from(position.y), "buttons":u8::from(down)}}));
-                    if event == "pointerDown" && let Some(seat) = &seat {
+                    client.card_event(
+                        id,
+                        event,
+                        json!({"detail":{"clientX":f32::from(position.x),
+                        "clientY":f32::from(position.y), "buttons":u8::from(down)}}),
+                    );
+                    if event == "pointerDown"
+                        && let Some(seat) = &seat
+                    {
                         this.begin_image_drag(seat, id, position);
                     }
                 }
-                Event::ZoomWheel(position, delta) => client.card_event(id, "wheel", json!({
-                    "control":true, "x":f32::from(position.x), "y":f32::from(position.y),
-                    "deltaX":f32::from(-delta.x), "deltaY":f32::from(-delta.y)
-                })),
+                Event::ZoomWheel(position, delta) => client.card_event(
+                    id,
+                    "wheel",
+                    json!({
+                        "control":true, "x":f32::from(position.x), "y":f32::from(position.y),
+                        "deltaX":f32::from(-delta.x), "deltaY":f32::from(-delta.y)
+                    }),
+                ),
                 Event::SubmitText if seat.as_deref() == Some(FEEDBACK_SEAT) => {
-                    if let Some(input) = client.feedback_input.as_ref().filter(|input| input.id == Some(id)) {
-                        input.state.update(cx, |state, cx| state.replace_text_in_range(None, "\n", window, cx));
+                    if let Some(input) = client
+                        .feedback_input
+                        .as_ref()
+                        .filter(|input| input.id == Some(id))
+                    {
+                        input.state.update(cx, |state, cx| {
+                            state.replace_text_in_range(None, "\n", window, cx)
+                        });
                     }
                 }
-                Event::SubmitText if let Some(input) = seat.as_ref().and_then(|key| client.cards.get(key))
-                    .and_then(|card| card.inputs.get(&id)) =>
+                Event::SubmitText
+                    if let Some(input) = seat
+                        .as_ref()
+                        .and_then(|key| client.cards.get(key))
+                        .and_then(|card| card.inputs.get(&id)) =>
                 {
                     let value = input.field.state.read(cx).text();
-                    client.card_event(id, "key", json!({"key":"Enter", "inputValue":value.as_ref()}));
-                    input.field.state.update(cx, |state, cx| state.replace_text_in_range(None, "\n", window, cx));
+                    client.card_event(
+                        id,
+                        "key",
+                        json!({"key":"Enter", "inputValue":value.as_ref()}),
+                    );
+                    input.field.state.update(cx, |state, cx| {
+                        state.replace_text_in_range(None, "\n", window, cx)
+                    });
                 }
                 event => {
-                    let keys: &[&str] = if seat.as_ref().is_some_and(|seat| seat.starts_with(SUBMITTED_PLANS_PREFIX)) {
+                    let keys: &[&str] = if seat
+                        .as_ref()
+                        .is_some_and(|seat| seat.starts_with(SUBMITTED_PLANS_PREFIX))
+                    {
                         &["Enter", " ", "Escape"]
                     } else {
                         &["Enter", " "]

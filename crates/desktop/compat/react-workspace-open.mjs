@@ -4,7 +4,7 @@ import { createSnapshotStore } from './react-host.mjs';
 const directorySeat = 'sidebar.right.tab.files.actions';
 const iconRoute = 'open-in-app/icon/';
 export const workspaceOpenSeat = 'workspace.open-in-app';
-export const openInAppDigest = '677565992dbb8fae78caa26760e5ee3b9831e58db4ad315b887181931362304d';
+export const openInAppDigest = 'e3c23896dc9d71ef42c1585fcb51f0c2be400858e0a80ec1d1adddd48b8a3883';
 
 export function registerWorkspaceOpen(host, ctx, notify) {
   const { jsx } = host;

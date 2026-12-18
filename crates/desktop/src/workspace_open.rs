@@ -21,7 +21,7 @@ use url::Url;
 
 #[cfg(test)]
 use super::session_export::authenticated_host;
-use super::{Conversation, TurnScope};
+use super::{Conversation, TurnScope, same_workspace};
 #[path = "workspace_apps.rs"]
 mod native;
 
@@ -240,10 +240,14 @@ impl Conversation {
             && !self.closing
             && !self.choosing_workspace
             && (self.is_turn_scope(scope)
-                || self
-                    .sessions
-                    .iter()
-                    .any(|entry| entry.workspace == scope.0 && entry.id == scope.1))
+                || self.sessions.iter().any(|entry| {
+                    same_workspace(&entry.workspace, &scope.0) && entry.id == scope.1
+                })
+                || (scope.1.is_empty()
+                    && self
+                        .workspace_paths()
+                        .iter()
+                        .any(|entry| same_workspace(entry, &scope.0))))
     }
 
     fn request_workspace_open(
@@ -266,7 +270,12 @@ impl Conversation {
                     .is_some_and(|apps| !apps.is_empty())))
             && !self.workspace_open.busy
             && self.can_change_selection()
-            && let Some(scope) = self.workspace_open_scope()
+            && let Some(scope) = self.workspace_open_scope().or_else(|| {
+                self.workspace_paths()
+                    .into_iter()
+                    .find(|path| path.is_dir())
+                    .map(|path| (path, String::new()))
+            })
             && self.workspace_open.failed_catalog_scope.as_ref() != Some(&scope)
         {
             self.request_workspace_open(scope, DirectoryOperation::List, cx);
@@ -285,12 +294,20 @@ impl Conversation {
         }
         let scope = self
             .selected_scope()
-            .filter(|scope| scope.0 == path)
+            .filter(|scope| same_workspace(&scope.0, path))
             .or_else(|| {
                 self.sessions
                     .iter()
-                    .find(|entry| entry.workspace == path)
+                    .find(|entry| same_workspace(&entry.workspace, path))
                     .map(|entry| (entry.workspace.clone(), entry.id.clone()))
+            })
+            .or_else(|| {
+                (path.is_dir()
+                    && self
+                        .workspace_paths()
+                        .iter()
+                        .any(|entry| same_workspace(entry, path)))
+                .then(|| (path.to_path_buf(), String::new()))
             });
         if let Some(scope) = scope {
             self.request_workspace_application(
@@ -397,17 +414,13 @@ impl Conversation {
         .detach();
     }
 
-    fn load_workspace_app_icons(
-        &mut self,
-        apps: Vec<String>,
-        cx: &mut Context<Self>,
-    ) {
+    fn load_workspace_app_icons(&mut self, apps: Vec<String>, cx: &mut Context<Self>) {
         let request = Cancellation::default();
         self.workspace_open.icon_request = Some(request.clone());
         let cancelled = request.clone();
-        let task = cx.background_executor().spawn(async move {
-            Some(native::icons(&apps, &cancelled))
-        });
+        let task = cx
+            .background_executor()
+            .spawn(async move { Some(native::icons(&apps, &cancelled)) });
         cx.spawn(async move |owner, cx| {
             let icons = task.await;
             if !request.is_cancelled() {

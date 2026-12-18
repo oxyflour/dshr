@@ -308,6 +308,15 @@ test('CSS supports height auto, vw/clamp length reduction, direct-child combinat
   css.applyChildren([], [heading, actions], () => [], [], { flexDirection: 'row', flexWrap: 'wrap' });
   assert.equal(heading.style.flexGrow, true);
   assert.equal(heading.style.minWidth, 0);
+
+  const actionButton = { id: 12, tag: 'button', style: {}, children: [{ id: 13, text: '恢复默认' }] };
+  const sizedButton = { id: 14, tag: 'button', style: { width: 80 }, children: [{ id: 15, text: '固定宽度' }] };
+  const growButton = { id: 16, tag: 'button', style: { flexGrow: true }, children: [{ id: 17, text: '拉伸按钮' }] };
+  css.applyChildren([], [actionButton, sizedButton, growButton], () => [], [], { flexDirection: 'row', flexWrap: 'wrap' });
+  assert.equal(actionButton.style.noWrap, true);
+  assert.equal(actionButton.style.flexNone, true);
+  assert.equal(sizedButton.style.noWrap, undefined);
+  assert.equal(growButton.style.flexNone, undefined);
 });
 
 test('structured matcher handles [attr], :not(), :is(), :where(), combinators, and sibling pseudos', () => {

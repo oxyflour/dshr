@@ -38,8 +38,7 @@ const fixedInputs = [
 
 export function registerShortcutReference(host, locale) {
   const { jsx } = host;
-  const slots = createSlots(name => name === overlay ||
-    (globalThis.dshrClients03 && name.startsWith('settings.general.')));
+  const slots = createSlots(name => name === overlay || name.startsWith('settings.general.'));
   const catalog = createSnapshotStore([]);
   const fixedCatalog = createSnapshotStore(fixedInputs);
   const config = createSnapshotStore({ status: 'loading', document: parseShortcutDocument(null) });
@@ -69,7 +68,7 @@ export function registerShortcutReference(host, locale) {
     return jsx(tag, { ...props, ...slot, ...(merged ? { style: merged } : {}) }, key);
   }
 
-  const plugin = host.load({ shortcuts: '0227adc08d7345a8a4da07fd4baa21779bec35f8d1748df0e60159c400cea9f1' }, {
+  const plugin = host.load({ shortcuts: '92a1c9d9d8780389f734451de16704a04eae887ce251810b88843917e0b3e5ae' }, {
     components: {
       Modal: props => jsx(host.primitives.Modal, { ...props,
         layout: props.headless ? { height: undefined, heightFraction: 0.83, maxHeight: 600, maxWidth: 480 } : undefined }),

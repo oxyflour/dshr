@@ -18,12 +18,12 @@ const commands = 16;
 export function createUserTextClient(host, archive, goal) {
   const { jsx } = host;
   const packages = host.load({
-    reference: '99bf7db5babf6a7ca517de59f13338afa2e4fac91be84d6f396e9a1f1317fee2',
-    'secret-mask': 'b627c419231775f6a1b2aae88c7ca2dc7e1379a710ef2dcfd2852a43659307ae',
+    reference: 'f708a14cb6fb5b6d857fe6a8012e385b36d25f186ac221a92f7892565b3563b9',
+    'secret-mask': '42fc164f2a4bc93cfbe1ae57d5f48d57350845e7f2c6b79d579a663c6edef95a',
     skill: skillClientDigest,
     quotes: {
       name: '@deepseek-ai/dsh-message-quotes',
-      digest: '7f2221a6f9a675ac043fe45f73e9696759fd38e830317bce6d566d0a8935e643',
+      digest: '5b6371351989a579bba2095b39ef34ccc4cdb8519c9e8e08a64c9e4ac8f8df12',
     },
   });
   const registries = new Map();

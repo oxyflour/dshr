@@ -90,7 +90,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
   if (operation.startsWith('model/')) return modelRequest(operation, args, signal, callHost);
   if (operation === 'scope/open') {
     if (toolScopes.has(args.token)) throw Error('Duplicate tool owner');
-    const tools = createScopedTools(name => import(locked(name)), dsh, () => callFrame().ctx);
+    const tools = createScopedTools(name => import(locked(name)), () => callFrame().ctx);
     toolScopes.set(args.token, { tools, tail: Promise.resolve() });
     return true;
   }
@@ -148,7 +148,7 @@ await serveShared(async (operation, args, { signal, callHost }) => {
         throw Error('Invalid tool request');
       }
       owner.dispatch ??= createMcpDispatch(owner.ctx, args.root, {
-        registry: currentDesktop ? moduleUrl('dsh-tools') : undefined,
+        registry: moduleUrl('dsh-tools'),
         scope: moduleUrl('dsh-scope'), pipeline: moduleUrl('dsh-tools/pipeline'), unscoped: true,
       });
       return replyInChunks(await owner.dispatch(request, signal), callHost, signal);

@@ -57,7 +57,9 @@ impl PresentedRequest {
             Self::Host => None,
             Self::ChangesSummary { card, seq } => Some((card, *seq, None)),
             Self::ChangesDiff { card, seq, index }
-            | Self::Applications { card, seq, index, .. }
+            | Self::Applications {
+                card, seq, index, ..
+            }
             | Self::Launch {
                 card, seq, index, ..
             } => Some((card, *seq, Some(*index))),
@@ -85,12 +87,16 @@ impl PresentedRequest {
         scope: &super::TurnScope,
         cancel: &dshr_agent_core::Cancellation,
     ) -> io::Result<(u16, Option<Value>)> {
+        use super::react_file_menu::workspace_read::{Access, authorize};
         use dshr_plugin_host::DesktopFileAction;
         use windows_sys::Win32::System::SystemInformation::{
             ComputerNameDnsHostname, GetComputerNameExW,
         };
-        use super::react_file_menu::workspace_read::{Access, authorize};
-        let access = if self.reads_archive() { Access::Changes } else { Access::Application };
+        let access = if self.reads_archive() {
+            Access::Changes
+        } else {
+            Access::Application
+        };
         let _lease = authorize(home, access, cancel).await?;
         cancel.check()?;
         if matches!(self, Self::Host) {
@@ -127,7 +133,8 @@ impl PresentedRequest {
         } else {
             let log = dshr_agent_core::InteractiveSessions::open(&home.join("sessions"))?
                 .committed_log(&scope.0, &scope.1)?;
-            log.events().iter()
+            log.events()
+                .iter()
                 .find(|e| e["seq"] == seq && e["type"] == "deliverables/presented")
                 .and_then(|event| event["data"]["files"][index]["path"].as_str())
                 .map(str::to_owned)
@@ -174,7 +181,9 @@ impl PresentedRequest {
             Self::Host => ("/api/present.host", MAX_CATALOG),
             Self::ChangesSummary { .. } => ("/api/changes.summary", MAX_CHANGES_RESPONSE),
             Self::ChangesDiff { .. } => ("/api/changes.diff", MAX_CHANGES_RESPONSE),
-            Self::Applications { .. } | Self::Launch { .. } if self.review_ticket().is_some() => ("/api/changes.open", MAX_CATALOG),
+            Self::Applications { .. } | Self::Launch { .. } if self.review_ticket().is_some() => {
+                ("/api/changes.open", MAX_CATALOG)
+            }
             Self::Applications { .. } | Self::Launch { .. } => ("/api/present.open", MAX_CATALOG),
         };
         let mut url = host.join(path).map_err(io::Error::other)?;
@@ -239,7 +248,10 @@ impl PresentedRequest {
 }
 
 pub(super) fn changed_path(
-    home: &std::path::Path, scope: &super::TurnScope, seq: u64, index: usize,
+    home: &std::path::Path,
+    scope: &super::TurnScope,
+    seq: u64,
+    index: usize,
 ) -> io::Result<Option<String>> {
     let summary = review(home, scope, seq, None)?;
     Ok(summary["files"][index]["path"].as_str().map(str::to_owned))

@@ -24,7 +24,7 @@ function notifyRuntimes(view, message) {
 const observe = source => select => select(React.useSyncExternalStore(source.subscribe, source.getSnapshot));
 
 export function loadCordisClient(host, render, windowGlobals) {
-  return host.load({ cordis: 'b5cbb330efe5755010006f263ee57fba85a8380b9978a6d7a3def5bc62fdcd93' }, {
+  return host.load({ cordis: 'eea0d623bd9d892f1b8f935fbfaf317a32cd942e86cdd3daa9fd913f8ecf4ef3' }, {
     services: { 'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render } },
     windowGlobals,
   }).get('cordis');

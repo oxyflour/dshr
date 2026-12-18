@@ -113,6 +113,8 @@ impl PolicyConfig {
     }
 }
 
+type CompactOutcome = io::Result<Option<(u64, usize, u64)>>;
+
 impl CompactionConfig {
     pub fn from_desktop_rows(rows: &Value) -> io::Result<Self> {
         let image_offload = rows["imageOffload"].as_bool().unwrap_or(false);
@@ -339,8 +341,8 @@ impl CompactionConfig {
     fn commit_command(
         session: &mut Session,
         raw_input: &str,
-        execute: impl FnOnce(&mut Session, &str) -> io::Result<Option<(u64, usize, u64)>>,
-    ) -> io::Result<(Value, io::Result<Option<(u64, usize, u64)>>)> {
+        execute: impl FnOnce(&mut Session, &str) -> CompactOutcome,
+    ) -> io::Result<(Value, CompactOutcome)> {
         let command = new_id()?;
         session.commit(vec![json!({"type":"command/run", "data":{
             "commandId":command, "name":"compact", "args":raw_input, "source":{"kind":"user"}

@@ -18,8 +18,8 @@ use super::{
     Conversation, TurnScope,
     markdown_view::Markdown,
     react_host::{
-        Event as HostedEvent, Focus, FocusStyle, Keyboard, Node, Presentation, Scroll, Surface,
-        TextField, ReactClient,
+        Event as HostedEvent, Focus, FocusStyle, Keyboard, Node, Presentation, ReactClient, Scroll,
+        Surface, TextField,
     },
 };
 
@@ -39,10 +39,11 @@ struct Selection {
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[allow(clippy::enum_variant_names)]
 enum Frame {
     Frame {
         serial: u64,
-        tree: Option<Node>,
+        tree: Option<Box<Node>>,
     },
     Draft {
         serial: u64,
@@ -356,6 +357,7 @@ impl Conversation {
         };
         match frame {
             Frame::Frame { tree, .. } => {
+                let tree = tree.map(|node| *node);
                 let client = &mut self.react_questions;
                 let input = tree
                     .as_ref()
@@ -485,7 +487,9 @@ impl Conversation {
         if client.viewport_width != width {
             client.viewport_width = width;
             if client.selected.is_some() {
-                client.send(json!({ "kind": "viewport", "serial": client.serial, "viewportWidth": width }));
+                client.send(
+                    json!({ "kind": "viewport", "serial": client.serial, "viewportWidth": width }),
+                );
             }
         }
         self.sync_question_client(cx);

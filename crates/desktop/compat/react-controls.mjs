@@ -677,6 +677,8 @@ export function controlPrimitives({ jsx, token, document, icons }) {
     ] });
   }
   return {
+    ICON_REGULAR_STROKE: 1,
+    ICON_MEDIUM_STROKE: 1.3,
     Menu, MenuItemButton, RiskConfirmation,
     // DSH-ADAPT[menu-group] 所有 MenuGroup 都会展平。ScrollHandle 按直接子项定位，
     // 供应商标题单行裁剪，模型逐行滚动，避免整组被压缩。

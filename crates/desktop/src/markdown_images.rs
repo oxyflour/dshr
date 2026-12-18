@@ -226,13 +226,16 @@ pub(super) fn tinted_apng(bytes: &[u8], color: u32) -> io::Result<RenderImage> {
     let decoder = PngDecoder::new(Cursor::new(bytes)).map_err(io::Error::other)?;
     check_dimensions(decoder.dimensions())?;
     let [r, g, b, opacity] = color.to_be_bytes();
-    animated_pixels(decoder.apng().map_err(io::Error::other)?.into_frames(), |mut pixels| {
-        for pixel in pixels.chunks_exact_mut(4) {
-            let alpha = ((u16::from(pixel[3]) * u16::from(opacity) + 127) / 255) as u8;
-            pixel.copy_from_slice(&[b, g, r, alpha]);
-        }
-        pixels
-    })
+    animated_pixels(
+        decoder.apng().map_err(io::Error::other)?.into_frames(),
+        |mut pixels| {
+            for pixel in pixels.as_chunks_mut::<4>().0 {
+                let alpha = ((u16::from(pixel[3]) * u16::from(opacity) + 127) / 255) as u8;
+                pixel.copy_from_slice(&[b, g, r, alpha]);
+            }
+            pixels
+        },
+    )
 }
 
 fn animated_pixels(
@@ -269,7 +272,7 @@ fn preview_pixels(mut rgba: RgbaImage) -> RgbaImage {
             FilterType::Triangle,
         );
     }
-    for pixel in rgba.chunks_exact_mut(4) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
     rgba
@@ -297,11 +300,14 @@ pub(super) fn svg_pixels(bytes: &[u8], max_edge: Option<u32>) -> io::Result<Rgba
     let text = std::str::from_utf8(bytes).map_err(io::Error::other)?;
     let tree = usvg::Tree::from_str(text, &options).map_err(io::Error::other)?;
     let size = tree.size();
-    let scale = max_edge.map_or(1., |limit| (limit as f32 / size.width().max(size.height())).min(1.));
+    let scale = max_edge.map_or(1., |limit| {
+        (limit as f32 / size.width().max(size.height())).min(1.)
+    });
     let edge = |number: f32| (number * scale).ceil().max(1.) as u32;
     let dimensions = (edge(size.width()), edge(size.height()));
     check_dimensions(dimensions)?;
-    let mut pixmap = Pixmap::new(dimensions.0, dimensions.1).ok_or_else(|| io::Error::other("invalid SVG size"))?;
+    let mut pixmap = Pixmap::new(dimensions.0, dimensions.1)
+        .ok_or_else(|| io::Error::other("invalid SVG size"))?;
     resvg::render(
         &tree,
         Transform::from_scale(scale, scale),

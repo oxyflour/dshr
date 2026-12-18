@@ -12,8 +12,7 @@ let context, agentEvents, deepFreeze, BlockAssembler, markAgentLoopRequest, cord
 const tools = new Map();
 const mirrors = new Map();
 const currentCall = new AsyncLocalStorage();
-const registryRelease = dsh === '0.3.0-rc.1';
-const registeredTools = (ctx, scope) => registryRelease ? ctx.tools.getAll(scope) : ctx.tools.definitions(scope);
+const registeredTools = (ctx, scope) => ctx.tools.getAll(scope);
 
 async function start(args) {
   ({ agentEvents } = await import(locked('dsh-agent')));
@@ -43,8 +42,7 @@ async function start(args) {
   });
   const allowed = [...tools.values()];
   const { projectToolSchema } = await import(locked('dsh-tools'));
-  const schemas = registryRelease ? allowed.map(tool => projectToolSchema(tool, false))
-    : context.tools.selectExecutor().describe(allowed).schemas;
+  const schemas = allowed.map(tool => projectToolSchema(tool, false));
   const modelStream = !!context.llm &&
     context.events.dispatch('waterfall', [context.llm, 'llm/stream']).length > 0;
   return { modelStream, tools: schemas.map(schema => ({ schema, timeoutMs: tools.get(schema.name)?.timeoutMs ?? null })) };
@@ -83,10 +81,8 @@ async function sync({ header, sessionId, inheritedEventCount, fromSeq, events })
     setup.inheritedEventCount = inheritedEventCount;
   }
   const { type, ...meta } = header;
-  const session = registryRelease
-    ? await registrySession(name => import(locked(name)), context, sessionId, meta,
-        setup.seed ?? [], setup.inheritedEventCount ?? 0, 'create')
-    : context.sessions.prepare(sessionId, setup);
+  const session = await registrySession(name => import(locked(name)), context, sessionId, meta,
+    setup.seed ?? [], setup.inheritedEventCount ?? 0, 'create');
   applyEvents(session, events.slice(localStart), localStart, false);
   Object.defineProperty(session, 'append', { value() { throw Error('the Rust host owns session writes'); } });
   const detach = context.sessions.enter(session);
