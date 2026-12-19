@@ -296,6 +296,7 @@ impl Conversation {
                     .rounded_xl()
                     .overflow_hidden()
                     .bg(cx.theme().colors.background)
+                    .text_sm()
                     .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .children(self.react_settings_panel(cx)),
             );

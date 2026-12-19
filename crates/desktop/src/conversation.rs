@@ -764,6 +764,7 @@ pub struct Conversation {
     embedded_plugin_page: Option<PluginsPage>,
     schedule_task: Option<(TurnScope, String)>,
     panel_generation: u64,
+    session_switch_generation: u64,
     settings_focus: FocusHandle,
     child_turns: ChildTurns,
     background_turns: HashMap<TurnScope, BackgroundTurn>,
@@ -939,6 +940,7 @@ impl Conversation {
             embedded_plugin_page: None,
             schedule_task: None,
             panel_generation: 0,
+            session_switch_generation: 0,
             settings_focus: cx.focus_handle(),
             scheduler: None,
             profile_services: Default::default(),
@@ -1081,6 +1083,7 @@ impl Conversation {
     ) {
         match new_id() {
             Ok(id) => {
+                self.session_switch_generation = self.session_switch_generation.wrapping_add(1);
                 self.close_session_plugins(cx);
                 self.suspend_selected_turn(cx);
                 self.markdown_image_preview = None;

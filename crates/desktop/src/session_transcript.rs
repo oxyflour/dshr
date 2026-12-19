@@ -2466,36 +2466,34 @@ impl TranscriptRows {
                     entity,
                     cx,
                 );
-                if header.is_none() && foldable && !open {
-                    header = Some(div().h(px(24.)).into_any_element());
-                } else {
-                    open |= header.is_none();
-                }
             }
         }
-        let grouped = process.and_then(|(turn, _)| {
-            let key = format!(
-                "{}:{}",
-                turn.turn,
-                self.rows[range.start].process_member_key()?
-            );
-            let members: Vec<_> = if open {
+        let step_hosted = open
+            && process.is_some()
+            && self.rows[range.start].process_member_key().is_some();
+        let grouped = if open {
+            process.and_then(|(turn, _)| {
+                let key = format!(
+                    "{}:{}",
+                    turn.turn,
+                    self.rows[range.start].process_member_key()?
+                );
                 let active_reasoning = self.last_streaming_block();
-                range
+                let members: Vec<_> = range
                     .clone()
                     .filter_map(|index| {
                         self.rows[index].hosted_process_member(index, active_reasoning)
                     })
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            let projection = json!({"turn":turn.turn, "members":members,
-                "ended":turn.ending.as_ref().map(|ending| ending.reason.as_str()),
-                "maxHeight":(viewport_height / 2.).min(400.),
-                "followed":range.end < self.rows.len()});
-            react_tool_cards::render_step_process(key, projection, range, entity, cx)
-        });
+                    .collect();
+                let projection = json!({"turn":turn.turn, "members":members,
+                    "ended":turn.ending.as_ref().map(|ending| ending.reason.as_str()),
+                    "maxHeight":(viewport_height / 2.).min(400.),
+                    "followed":range.end < self.rows.len()});
+                react_tool_cards::render_step_process(key, projection, range, entity, cx)
+            })
+        } else {
+            None
+        };
         div()
             .w_full()
             .flex()
@@ -2503,6 +2501,7 @@ impl TranscriptRows {
             .children(header.map(|header| div().px_5().child(header)))
             .when(open, |group| match grouped {
                 Some(process) => group.child(div().w_full().min_w_0().px_5().child(process)),
+                None if step_hosted => group,
                 None => group.children(range.clone().filter_map(|index| {
                     self.rows[index].render_activity(index, entity, font_size, cx)
                 })),

@@ -1442,8 +1442,6 @@ impl Conversation {
             client.drag = None;
             client.cancel_search();
             client.show();
-        } else if self.loading && client.tree.is_some() {
-            // Skip transient loading snapshot updates during async session disk reads.
         } else if client.snapshot != snapshot {
             if snapshot["emptyHero"] != true || snapshot["selected"] != client.snapshot["selected"]
             {
@@ -3627,13 +3625,12 @@ impl Conversation {
     }
 
     pub(super) fn react_session_title(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        let session = self.session.as_ref().ok()?;
-        let seat = format!("{SESSION_TITLE_SEAT}:{session}");
+        self.session.as_ref().ok()?;
         let node = self
             .react_workspace
             .tree
             .as_ref()?
-            .find(|node| node.seat.as_deref() == Some(&seat))?;
+            .find(|node| node.seat.as_deref() == Some(SESSION_TITLE_SEAT))?;
         Some(self.render_workspace_node(node, false, cx))
     }
 

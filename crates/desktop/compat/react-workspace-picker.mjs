@@ -85,7 +85,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
 
   function SessionTitle({ view, snapshot }) {
     const { session, title, rename } = snapshot;
-    const store = React.useMemo(() => bindStore(header.descriptor.store), []);
+    const store = React.useMemo(() => bindStore(header.descriptor.store), [session]);
     const { hooks, ...services } = React.useMemo(() => header.descriptor.inject(session, store.actions), [session, store]);
     const useContextMenu = () => ({ getTriggerProps: ({ value }) => ({
       onDoubleClick: rename && value.sessionId === session ? () => {
@@ -96,7 +96,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
       } : undefined,
     }) });
     // The right-hand header contributions are already mounted in the GPUI window.
-    return jsx('div', { 'data-dshr-seat': titleSeat + ':' + session,
+    return jsx('div', { 'data-dshr-seat': titleSeat,
       children: jsx(header.component, {
         ...services, sessionId: session, t: headerText, useStore: store.useStore, useContextMenu,
         useSessions: select => select({ byId: { [session]: { id: session, displayTitle: title } } }),
@@ -134,7 +134,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
     renderSessionTitle(view, snapshot) {
       const title = snapshot.sessionTitle;
       return title && title.session === snapshot.selected
-        ? jsx(SessionTitle, { view, snapshot: title }, titleSeat + ':' + title.session) : null;
+        ? jsx(SessionTitle, { view, snapshot: title }, titleSeat) : null;
     },
     render(view, snapshot) {
       const picker = snapshot.composerWorkspace;

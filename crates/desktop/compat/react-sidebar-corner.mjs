@@ -56,6 +56,6 @@ export function registerSidebarCorner(host, archive, locale) {
           }
         },
       },
-    }, session);
+    }, 'sidebar-corner');
   };
 }

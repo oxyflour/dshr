@@ -283,6 +283,7 @@ impl Conversation {
             }
             BackgroundView::Suspended(view) => {
                 let view = *view;
+                self.session_switch_generation = self.session_switch_generation.wrapping_add(1);
                 self.save_pending_question_drafts(cx);
                 self.save_composer_text(cx);
                 self.status = view.status;

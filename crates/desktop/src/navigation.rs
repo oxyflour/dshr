@@ -292,16 +292,17 @@ impl Conversation {
             return;
         }
         if self.is_turn_scope(&scope) {
+            self.session_switch_generation = self.session_switch_generation.wrapping_add(1);
             return;
         }
-        self.markdown_image_preview = None;
-        self.statistics_panel = None;
-        self.turn_navigation = Default::default();
         if let Some(background) = self.background_turns.get(&scope) {
             if !background.ready() {
                 return;
             }
             let background = self.background_turns.remove(&scope).expect("ready turn");
+            self.markdown_image_preview = None;
+            self.statistics_panel = None;
+            self.turn_navigation = Default::default();
             self.close_session_plugins(cx);
             self.suspend_selected_turn(cx);
             self.title_editor = None;
@@ -319,18 +320,23 @@ impl Conversation {
                 return;
             }
         };
+        self.session_switch_generation = self.session_switch_generation.wrapping_add(1);
+        let generation = self.session_switch_generation;
         let task = cx.background_executor().spawn(async move {
             let history = store.history(&workspace, &id)?;
             Ok::<_, io::Error>((workspace, id, history))
         });
-        self.loading = true;
-        cx.notify();
         cx.spawn(async move |view, cx| {
             let result = task.await;
             let _ = view.update(cx, |this, cx| {
-                this.loading = false;
+                if this.session_switch_generation != generation || this.closing {
+                    return;
+                }
                 match result {
                     Ok((workspace, id, history)) => {
+                        this.markdown_image_preview = None;
+                        this.statistics_panel = None;
+                        this.turn_navigation = Default::default();
                         this.close_session_plugins(cx);
                         this.suspend_selected_turn(cx);
                         this.title_editor = None;
@@ -358,6 +364,7 @@ impl Conversation {
         history: SessionHistory,
         cx: &mut Context<Self>,
     ) {
+        self.session_switch_generation = self.session_switch_generation.wrapping_add(1);
         self.messages = TranscriptRows::restore(&history);
         self.retryable_failure = history.retryable_failure;
         self.restore_permission(&history);
@@ -383,5 +390,53 @@ impl Conversation {
         self.restore_continued_questions(history.continued_questions, cx);
         self.load_sidebar_titles(cx);
         self.restore_composer_text(cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::AppContext;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn open_session_keeps_loading_false_and_supersedes_pending_switch() -> io::Result<()> {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = env::temp_dir().join(format!("dshr-nav-test-{nanos}"));
+        let home = root.join("home");
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(&workspace)?;
+
+        gpui::Application::headless().run(move |app| {
+            rok_ui::init(app);
+            let desktop =
+                app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
+            desktop.update(app, |this, cx| {
+                let start = this.session_switch_generation;
+                let current = this.session.as_ref().unwrap().clone();
+
+                // Kick off switch to A: must not flip self.loading.
+                this.open_session(workspace.clone(), "session-a".into(), cx);
+                assert!(!this.loading);
+                let after_a = this.session_switch_generation;
+                assert_ne!(after_a, start);
+
+                // Re-selecting current session cancels the pending switch to A.
+                this.open_session(workspace.clone(), current, cx);
+                let after_current = this.session_switch_generation;
+                assert_ne!(after_current, after_a);
+
+                // Opening B supersedes again without toggling self.loading.
+                this.open_session(workspace, "session-b".into(), cx);
+                assert!(!this.loading);
+                assert_ne!(this.session_switch_generation, after_current);
+            });
+            app.quit();
+        });
+        let _ = std::fs::remove_dir_all(&root);
+        Ok(())
     }
 }

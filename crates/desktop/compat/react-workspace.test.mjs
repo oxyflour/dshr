@@ -815,14 +815,14 @@ test('locked sidebar settings launcher delegates opening to the native window', 
 
 test('locked conversation header updates the title and only renames the selected editable session', { timeout: 12000 }, async t => {
   const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
-  const seat = 'conversation.session.header.title:';
+  const seat = 'conversation.session.header.title';
   const first = { session: 'first', title: '已有会话标题🙂', rename: true };
   const second = { session: 'second', title: '另一个会话', rename: false };
   const show = (sessionTitle, kind = 'update') => send({
     kind, snapshot: workspaceSnapshot({ selected: sessionTitle?.session, sessionTitle }),
   });
-  const header = (frame, session) => find(frame, node => node.seat === seat + session);
-  const text = (root, title) => nodes(root).find(node => node.text === title);
+  const header = frame => find(frame, node => node.seat === seat);
+  const text = (root, title) => root && nodes(root).find(node => node.text === title);
   const rename = root => nodes(root).find(node => node.pointerEvents?.includes('doubleClick'));
   const noAction = predicate => next(frame => {
     assert.notEqual(frame.kind, 'action');
@@ -830,7 +830,7 @@ test('locked conversation header updates the title and only renames the selected
   });
 
   show(first, 'show');
-  const initial = header(await next(frame => header(frame, first.session)), first.session);
+  const initial = header(await next(frame => text(header(frame), first.title)));
   const crumb = nodes(initial).find(node => node.tag === 'span' && node.children.some(child => child.text === first.title));
   assert(crumb.style.noWrap);
   assert(crumb.style.clip);
@@ -842,20 +842,19 @@ test('locked conversation header updates the title and only renames the selected
   event(rename(initial), 'click');
   const updated = { ...first, title: '保存后的标题' };
   show(updated);
-  const refreshed = await noAction(frame => text(header(frame, first.session), updated.title));
-  const oldTitle = rename(header(refreshed, first.session));
+  const refreshed = await noAction(frame => text(header(frame), updated.title));
+  const oldTitle = rename(header(refreshed));
   event(oldTitle, 'doubleClick');
   assert.deepEqual(await next(frame => frame.kind === 'action'), {
     kind: 'action', serial: 1, operation: 'sessionHeaderAction', session: first.session, action: 'rename',
   });
 
   show(second);
-  const changed = await next(frame => text(header(frame, second.session), second.title));
-  assert(!header(changed, first.session));
-  assert(!rename(header(changed, second.session)));
+  const changed = await next(frame => text(header(frame), second.title));
+  assert(!rename(header(changed)));
   event(oldTitle, 'doubleClick');
   show(null);
-  await noAction(frame => frame.kind === 'frame' && !find(frame, node => node.seat?.startsWith(seat)));
+  await noAction(frame => frame.kind === 'frame' && !find(frame, node => node.seat === seat));
   await close();
 });
 

@@ -457,6 +457,8 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     const mirror = instance.mirror;
     const state = React.useSyncExternalStore(listener => mirror.subscribe(listener), () => mirror.getSnapshot());
     if (!state.view) return jsx('div', { 'data-dshr-seat': 'workspace.settings',
+      style: { flexDirection: 'row', fullWidth: true, heightFraction: 1, alignItems: 'center', justifyContent: 'center',
+        color: host.token('--dsw-alias-label-secondary') },
       children: state.error || '正在加载设置…' });
     return jsx(instance.entry.component, { ...instance.props, useSessions: select => select(sessions) });
   }

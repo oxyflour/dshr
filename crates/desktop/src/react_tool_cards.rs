@@ -2012,7 +2012,11 @@ impl Conversation {
                         });
                     let message_changed = key.starts_with("assistant:")
                         || key.starts_with("schedule-created:")
-                        || (old.is_none() && (key.starts_with("user:") || submitted_plans));
+                        || (old.is_none()
+                            && (key.starts_with("user:")
+                                || submitted_plans
+                                || key.starts_with("process:")
+                                || key.starts_with("step-process:")));
                     client.stale_cards.remove(&key);
                     client.cards.insert(key, Card::update(*tree, old, cx));
                     let position = self.messages.display_index(request.index);
