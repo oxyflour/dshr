@@ -20,9 +20,11 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
 $payload = [ordered]@{
     CliExe = 'dshr.exe'
+    LibNodeLibrary = 'libnode.dll'
     RipgrepExe = 'dshr-rg.exe'
     Readme = 'README.md'
     RipgrepLicense = 'RIPGREP-LICENSE.txt'
+    NodeLicense = 'NODE-LICENSE.txt'
     LanguageLicense = 'DSH-CODE-LANGUAGE-LICENSE.txt'
     JsdiffLicense = 'JSDIFF-LICENSE.txt'
     ImageLicenses = 'IMAGE-CODECS-LICENSES.txt'
@@ -35,6 +37,31 @@ if ([BitConverter]::ToUInt16($bytes, 0) -ne 0x5a4d -or
     [BitConverter]::ToUInt32($bytes, [BitConverter]::ToInt32($bytes, 60)) -ne 0x4550 -or
     [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4) -ne 0x8664) {
     throw 'Expected a Windows x64 dshr.exe.'
+}
+$libnodeSource = Join-Path $binaries $payload.LibNodeLibrary
+if (-not (Test-Path -LiteralPath $libnodeSource -PathType Leaf)) {
+    $libnodeSource = Join-Path $repo 'target\libnode-v24.10.0\libnode.dll'
+}
+if (-not (Test-Path -LiteralPath $libnodeSource -PathType Leaf)) {
+    throw "Missing libnode.dll at $binaries or target\libnode-v24.10.0."
+}
+Copy-Item -LiteralPath $libnodeSource -Destination (Join-Path $stage $payload.LibNodeLibrary)
+$libnodeBytes = [IO.File]::ReadAllBytes((Join-Path $stage $payload.LibNodeLibrary))
+if ([BitConverter]::ToUInt16($libnodeBytes, 0) -ne 0x5a4d -or
+    [BitConverter]::ToUInt32($libnodeBytes, [BitConverter]::ToInt32($libnodeBytes, 60)) -ne 0x4550 -or
+    [BitConverter]::ToUInt16($libnodeBytes, [BitConverter]::ToInt32($libnodeBytes, 60) + 4) -ne 0x8664) {
+    throw 'Expected a Windows x64 libnode.dll.'
+}
+$nodeLicenseSource = Join-Path $binaries $payload.NodeLicense
+if (-not (Test-Path -LiteralPath $nodeLicenseSource -PathType Leaf)) {
+    $nodeLicenseSource = Join-Path $repo 'target\libnode-v24.10.0\node-v24.10.0\LICENSE'
+}
+if (-not (Test-Path -LiteralPath $nodeLicenseSource -PathType Leaf)) {
+    throw 'Missing Node.js LICENSE for NODE-LICENSE.txt.'
+}
+Copy-Item -LiteralPath $nodeLicenseSource -Destination (Join-Path $stage $payload.NodeLicense)
+if ($payload.Values -contains 'DeepSeek Harness.exe') {
+    throw 'D-07/P-0012: DeepSeek Harness.exe must not be packaged.'
 }
 $cef = if ($env:CEF_PATH) { (Resolve-Path -LiteralPath $env:CEF_PATH).Path } else { $binaries }
 $cefDll = Get-Item -LiteralPath (Join-Path $cef 'libcef.dll')

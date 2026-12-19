@@ -291,7 +291,7 @@ test('D-07 concurrent tool calls only see their own frozen Core projection', asy
 });
 
 test('D-07 shared React runtime has no process transport or Host discovery', async () => {
-  for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-embedded.mjs', 'react-embedded-globals.mjs', 'react-embedded-assets.mjs', 'react-embedded-input.mjs', 'react-embedded-cordis.mjs', 'react-embedded-web.mjs', 'react-embedded-intl.mjs']) {
+  for (const name of ['react-runtime.mjs', 'react-input.mjs', 'react-libnode.mjs', 'react-libnode-assets.mjs', 'react-libnode-cordis.mjs', 'react-embedded-input.mjs', 'libnode-syntax.js']) {
     const source = await readFile(new URL(name, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /\bprocess\s*\.|\bfetch\s*\(|dsh-desktop-host|node:(child_process|readline)/, name);
   }
@@ -560,7 +560,7 @@ test('D-07 backend executors use call frames without a second Cordis root', asyn
 });
 
 test('embedded projection reads have no Host connection or network capability', async () => {
-  for (const file of ['../src/react_embedded_cordis.rs', 'react-embedded-cordis.mjs', 'react-session-projections.mjs']) {
+  for (const file of ['../src/react_embedded.rs', 'react-libnode-cordis.mjs', 'react-session-projections.mjs']) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8');
     assert.doesNotMatch(source, /dshrStream|TcpStream|WebSocket|tungstenite|cookie|session\/control/i, file);
   }
@@ -689,7 +689,8 @@ test('approved calls retain the provider receiver and cannot widen a Core snapsh
 test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async t => {
   const { existsSync } = await import('node:fs');
   const { dirname, join } = await import('node:path');
-  const { randomUUID } = await import('node:crypto');
+  const cryptoMod = await import('node:crypto');
+  const timersPromisesMod = await import('node:timers/promises');
   const vm = await import('node:vm');
   const { inspectDesktopArchive } = await import('../../../tools/dsh/desktop-asar.mjs');
 
@@ -699,42 +700,55 @@ test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async 
     : new URL('./resources/app.asar', exe);
   if (!existsSync(asarPath)) return t.skip('0.3.0-rc.1 app.asar not staged');
 
-  const bundle = await readFile(new URL('./react-embedded.bundle.js', import.meta.url), 'utf8');
+  const bundle = await readFile(new URL('./react-libnode.bundle.cjs', import.meta.url), 'utf8');
   const asarBytes = path => inspectDesktopArchive(asarPath, archive => archive.readBytes(path));
   let primitives;
-  const start = Date.now();
+  const timers = [];
   const sandbox = {
-    dshrMode: 'workspace',
-    dshrNow: () => Date.now() - start,
-    dshrUUID: () => randomUUID(),
-    dshrBytes: (s, b64) => new Uint8Array(Buffer.from(s, b64 ? 'base64' : 'utf8')),
-    dshrString: (u8, b64) => Buffer.from(u8).toString(b64 ? 'base64' : 'utf8'),
-    dshrByteLength: s => Buffer.byteLength(s),
-    dshrUrl: (input, base) => {
-      const u = new URL(input, base || undefined);
-      return JSON.stringify({
-        href: u.href, origin: u.origin, protocol: u.protocol, host: u.host,
-        hostname: u.hostname, port: u.port, pathname: u.pathname, search: u.search,
-        hash: u.hash, entries: [...u.searchParams.entries()],
-      });
+    require: id => {
+      if (id === 'node:crypto') return cryptoMod;
+      if (id === 'node:timers/promises') return timersPromisesMod;
+      if (id === 'node:vm') return vm;
+      throw new Error('blocked module ' + id);
     },
-    dshrQuery: q => JSON.stringify([...new URLSearchParams(q).entries()]),
-    dshrQueryFormat: entries => new URLSearchParams(JSON.parse(entries)).toString(),
-    dshrRead: path => asarBytes(path).toString('utf8'),
-    dshrAsset: path => asarBytes(path).toString('base64'),
-    dshrRandom: len => JSON.stringify(Array.from({ length: len }, (_, i) => i & 255)),
-    dshrLog: () => {},
-    dshrEmit: () => {},
-    dshrCapture: value => { primitives ??= new Set(Object.keys(value)); },
+    module: { exports: {} },
+    exports: {},
+    Buffer,
+    TextEncoder,
+    TextDecoder,
+    URL,
+    URLSearchParams,
+    performance,
+    setTimeout: (...args) => { const h = setTimeout(...args); h.unref?.(); timers.push(h); return h; },
+    clearTimeout,
+    setInterval: (...args) => { const h = setInterval(...args); h.unref?.(); timers.push(h); return h; },
+    clearInterval,
+    setImmediate,
+    clearImmediate,
+    queueMicrotask,
+    AbortController,
+    AbortSignal,
+    EventTarget,
+    structuredClone,
     console,
+    __dshrNativeRead: path => asarBytes(path).toString('utf8'),
+    __dshrNativeAsset: path => asarBytes(path).toString('base64'),
+    __dshrNativeEmit: () => {},
+    __dshrNativeLog: () => {},
+    dshrCapture: value => { primitives ??= new Set(Object.keys(value)); },
   };
   sandbox.globalThis = sandbox;
   const patched = bundle.replace(
     /"@deepseek-ai\/dsh-client-ui-primitives":\{\.\.\.([\w$]+),\.\.\.([\w$]+)\}/,
     (_, base, overrides) => `"@deepseek-ai/dsh-client-ui-primitives":(dshrCapture(${base}),{...${base},...${overrides}})`,
   );
-  assert.notEqual(patched, bundle, 'expected ui-primitives binding in react-embedded.bundle.js');
-  vm.runInContext(patched, vm.createContext(sandbox));
+  assert.notEqual(patched, bundle, 'expected ui-primitives binding in react-libnode.bundle.cjs');
+  try {
+    vm.runInContext(patched, vm.createContext(sandbox));
+    sandbox.__dshrDispatch(1, JSON.stringify({ op: 'open', mode: 'workspace' }));
+  } finally {
+    for (const h of timers) { clearTimeout(h); clearInterval(h); }
+  }
   assert(primitives?.size > 200, 'captured host.primitives');
 
   // Mounted 0.3 clients plus per-surface components/globals overrides declared in compat/*.mjs.
@@ -788,4 +802,31 @@ test('0.3 mounted UI clients resolve all imported ui-primitives symbols', async 
     }
     assert.deepEqual([...new Set(missing)], []);
   });
+});
+
+test('D-07 embedded libnode UI runtime disables inspector, native addons, and global paths', async () => {
+  const bridge = await readFile(new URL('../../embedded-node/src/bridge.cpp', import.meta.url), 'utf8');
+  for (const flag of [
+    'kNoCreateInspector',
+    'kNoStartDebugSignalHandler',
+    'kNoNativeAddons',
+    'kNoGlobalSearchPaths',
+    'kHideConsoleWindows',
+  ]) {
+    assert.ok(bridge.includes(flag), `bridge.cpp missing EnvironmentFlags::${flag}`);
+  }
+  const desktopToml = await readFile(new URL('../Cargo.toml', import.meta.url), 'utf8');
+  assert.doesNotMatch(desktopToml, /\brquickjs\b/, 'desktop Cargo.toml must not depend on rquickjs');
+});
+
+test('D-07 backend plugin host reuses embedded libnode worker and ASAR VFS', async () => {
+  const executor = await readFile(new URL('../../plugin-host/src/executor.rs', import.meta.url), 'utf8');
+  assert.match(executor, /pub fn register_embedded_node_worker\(/);
+  assert.match(executor, /"--internal-node-worker"/);
+  assert.match(executor, /include_str!\("asar-vfs\.mjs"\)/);
+  const main = await readFile(new URL('../src/main.rs', import.meta.url), 'utf8');
+  assert.match(main, /dshr_plugin_host::register_embedded_node_worker\(/);
+  const metadata = await readFile(new URL('../../plugin-host/src/desktop-metadata.mjs', import.meta.url), 'utf8');
+  assert.match(metadata, /globalThis\.__dshrEmbeddedNodeWorker/);
+  assert.match(metadata, /'--internal-node-worker'/);
 });

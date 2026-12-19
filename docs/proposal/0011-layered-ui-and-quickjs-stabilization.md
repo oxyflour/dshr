@@ -1,6 +1,6 @@
 # 三层桌面 UI 分层与 QuickJS 管线稳定化
 
-`P-0011` · `accepted` · 2026-12-18 · [P-0001](0001-framework-direction.md) · [P-0007](0007-original-react-in-gpui.md) · [P-0008](0008-desktop-parity.md) · [P-0009](0009-desktop-runtime-ownership.md) · [M1.2](../plan/roadmap.md#m1-gpui-desktop-与-dsh-桌面插件)
+`P-0011` · `accepted`（进程内 JS 引擎选型已由 [P-0012](0012-embedded-libnode-runtime.md) 替代，三层 UI 分层、P-0008 校准与缓存/双缓冲结论继续有效） · 2026-12-18 · [P-0001](0001-framework-direction.md) · [P-0007](0007-original-react-in-gpui.md) · [P-0008](0008-desktop-parity.md) · [P-0009](0009-desktop-runtime-ownership.md) · [P-0012](0012-embedded-libnode-runtime.md) · [M1.2](../plan/roadmap.md#m1-gpui-desktop-与-dsh-桌面插件)
 
 ## 背景与问题
 
@@ -34,3 +34,7 @@
 - **修复 `react-css.mjs` 跨帧缓存**：以浅层标量对比缓存 `currentEnvKey()`；用按值签名索引 `evalCacheByVarSig` 替代随对象引用失效的 `WeakMap`。
 - **固定控件双缓冲防闪烁**：同主题切会话时，`ReactComposer` 与 `ReactInput` 保留过渡视觉树（严格按 `serial` 隔离测试探针与交互事件），等新 `serial` 首帧返回后原子替换，禁止先清空再异步冒出。
 - **`ReactToolCards` 近期会话视觉缓存**：按精确 `TranscriptScope` 缓存最近 4 个会话的只读纯展示卡片（上限 64 张/会话），在收到新 `serial` 活卡片前以指纹校验复用，消除 A ↔ B 来回切换时的原生回退闪烁。
+
+## 后继提案说明（2026-12-19）
+
+本提案中涉及 QuickJS 运行时承载的部分已由 [P-0012 内嵌 libnode 运行时](0012-embedded-libnode-runtime.md) 替代（进程内 UI 与语法高亮统一迁移至 `dshr-embedded-node` + `libnode.dll`，移除 `rquickjs` 与 QuickJS polyfill）。本提案确立的三层桌面 UI 分层架构、`P-0008` 对照门禁校准以及 `M1.2-QJS-01` 中的 `react-css.mjs` 跨帧缓存、`Composer`/`Input` 同主题过渡帧保活与 `ReactToolCards` 只读视觉缓存继续保留并生效。

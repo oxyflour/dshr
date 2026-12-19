@@ -1075,6 +1075,7 @@ pub(crate) static PROFILE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::ne
 pub(super) fn desktop_installation() -> io::Result<PathBuf> {
     let executable = env::var_os("DSHR_DESKTOP_DSH")
         .map(PathBuf::from)
+        .or_else(bundled_distribution)
         .or_else(development_distribution)
         .or_else(|| {
             env::var_os("LOCALAPPDATA").map(|root| {
@@ -1089,9 +1090,16 @@ pub(super) fn desktop_installation() -> io::Result<PathBuf> {
         .ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::NotFound,
-                "未找到 DeepSeek Harness Desktop。请安装锁定版本或设置 DSHR_DESKTOP_DSH。",
+                "未找到 DeepSeek Harness Desktop 资源。请确认 resources/app.asar 存在或设置 DSHR_DESKTOP_DSH。",
             )
         })
+}
+
+// Self-contained distribution: dshr.exe alongside resources/app.asar (no DeepSeek Harness.exe).
+fn bundled_distribution() -> Option<PathBuf> {
+    let exe = env::current_exe().ok()?;
+    let asar = exe.parent()?.join("resources").join("app.asar");
+    asar.is_file().then_some(exe)
 }
 
 // Local development builds use the verified distribution staged by tools/uc.
@@ -1101,9 +1109,15 @@ fn development_distribution() -> Option<PathBuf> {
     {
         let exe = env::current_exe().ok()?;
         let directory = exe.parent()?.join("dsh-0.3.0-rc.1");
-        directory
-            .is_dir()
-            .then(|| directory.join("DeepSeek Harness.exe"))
+        if !directory.is_dir() {
+            return None;
+        }
+        let official = directory.join("DeepSeek Harness.exe");
+        if official.is_file() {
+            return Some(official);
+        }
+        let asar = directory.join("resources").join("app.asar");
+        asar.is_file().then_some(asar)
     }
     #[cfg(not(debug_assertions))]
     None

@@ -79,12 +79,21 @@ struct Slot {
     stopped: oneshot::Receiver<()>,
 }
 
+struct TempShim(PathBuf);
+
+impl Drop for TempShim {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 pub(crate) struct DesktopShared {
     pub(crate) graph: Arc<crate::desktop_graph::Graph>,
     pub(crate) projection: Mutex<()>,
     leases: std::sync::Mutex<crate::desktop_leases::Leases>,
     executable: PathBuf,
     profile: PathBuf,
+    node_shim: std::sync::OnceLock<TempShim>,
     pub(crate) transport: Arc<SharedTransport>,
     // Fields drop in order. Release the last client transport before waking the reaper.
     _release: oneshot::Sender<()>,
@@ -146,6 +155,7 @@ impl PluginRuntime {
             leases: Default::default(),
             executable: executable.to_owned(),
             profile: profile.to_owned(),
+            node_shim: std::sync::OnceLock::new(),
             transport: transport.clone(),
             _release: release,
         });
@@ -183,22 +193,53 @@ impl DesktopShared {
     // Derive both paths from the locked executable. Neither the Client nor
     // profile settings can substitute another program or a shell command.
     pub(crate) fn package_runtime(&self) -> io::Result<Value> {
-        let root = self
-            .executable
-            .parent()
-            .ok_or(io::ErrorKind::InvalidInput)?
-            .join("resources/runtime");
-        let pnpm = root.join("primary-runtime/dependencies/pnpm/bin/pnpm.mjs");
-        if !pnpm.is_file() {
+        let root = crate::executor::desktop_root(&self.executable)?.join("resources/runtime");
+        let pnpm_mjs = root.join("primary-runtime/dependencies/pnpm/bin/pnpm.mjs");
+        let pnpm_cjs = root.join("primary-runtime/dependencies/pnpm/bin/pnpm.cjs");
+        let pnpm = if pnpm_mjs.is_file() {
+            pnpm_mjs
+        } else if pnpm_cjs.is_file() {
+            pnpm_cjs
+        } else {
             return Err(io::ErrorKind::NotFound.into());
-        }
-        Ok(serde_json::json!({"pnpm":pnpm, "bin":root.join("bin")}))
+        };
+        let bin = if crate::executor::embedded_node_worker().is_some() {
+            if let Some(shim) = self.node_shim.get() {
+                shim.0.clone()
+            } else {
+                let dir = std::env::temp_dir().join(format!(
+                    "dshr-node-shim-{}-{}",
+                    std::process::id(),
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_nanos()
+                ));
+                std::fs::create_dir_all(&dir)?;
+                std::fs::write(
+                    dir.join("node.cmd"),
+                    "@echo off\r\n\"%DSH_DESKTOP_NODE_EXECUTABLE%\" --internal-node-worker %*\r\n",
+                )?;
+                std::fs::write(
+                    dir.join("node"),
+                    "#!/bin/sh\nexec \"$DSH_DESKTOP_NODE_EXECUTABLE\" --internal-node-worker \"$@\"\n",
+                )?;
+                let _ = self.node_shim.set(TempShim(dir));
+                self.node_shim
+                    .get()
+                    .ok_or_else(|| io::Error::other("node shim unavailable"))?
+                    .0
+                    .clone()
+            }
+        } else {
+            root.join("bin")
+        };
+        Ok(serde_json::json!({"pnpm": pnpm, "bin": bin}))
     }
 
     pub(crate) fn has_primary_runtime(&self) -> bool {
-        self.executable
-            .parent()
-            .is_some_and(|root| root.join("resources/runtime/primary-runtime").is_dir())
+        crate::executor::desktop_root(&self.executable)
+            .is_ok_and(|root| root.join("resources/runtime/primary-runtime").is_dir())
     }
 
     fn registration(&self, plan: &Value, op: &str, args: Value) -> io::Result<Value> {

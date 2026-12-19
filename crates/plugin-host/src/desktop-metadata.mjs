@@ -49,15 +49,24 @@ function projectLoader(owner, composition, rows, { conditions, activation, bundl
     }
   }
   if (runtime) {
-    profileContext.packageManager = {
-      command: process.execPath,
-      args: ['--expose-internals', runtime.pnpm],
-      env: {
-        ELECTRON_RUN_AS_NODE: '1',
-        DSH_DESKTOP_NODE_EXECUTABLE: process.execPath,
-        PATH: runtime.bin + require('node:path').delimiter + (process.env.PATH ?? ''),
-      },
-    };
+    profileContext.packageManager = globalThis.__dshrEmbeddedNodeWorker
+      ? {
+          command: process.execPath,
+          args: ['--internal-node-worker', runtime.pnpm],
+          env: {
+            DSH_DESKTOP_NODE_EXECUTABLE: process.execPath,
+            PATH: runtime.bin + require('node:path').delimiter + (process.env.PATH ?? ''),
+          },
+        }
+      : {
+          command: process.execPath,
+          args: ['--expose-internals', runtime.pnpm],
+          env: {
+            ELECTRON_RUN_AS_NODE: '1',
+            DSH_DESKTOP_NODE_EXECUTABLE: process.execPath,
+            PATH: runtime.bin + require('node:path').delimiter + (process.env.PATH ?? ''),
+          },
+        };
   }
   const inputs = new Map([
     ['profileContext', profileContext],

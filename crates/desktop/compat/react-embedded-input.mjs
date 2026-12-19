@@ -1,7 +1,7 @@
 import { createInputClient } from './react-input.mjs';
 import { inputClients } from './react-registry.mjs';
 
-export function embeddedInput(host) {
+export function embeddedInput(host, emit = message => dshrEmit(JSON.stringify(message))) {
   let current;
   let sequence = 0;
   const pending = new Map();
@@ -34,7 +34,7 @@ export function embeddedInput(host) {
         };
         const abort = () => {
           pending.delete(id);
-          if (!core && sent) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
+          if (!core && sent) emit({ kind: 'cancelService', serial: view.serial, id });
           reject(scope.reason);
         };
         scope.addEventListener('abort', abort, { once: true });
@@ -42,7 +42,7 @@ export function embeddedInput(host) {
         const send = () => {
           if (sent || (catalog && !view.commandsRequested)) return;
           sent = true;
-          dshrEmit(JSON.stringify({ kind: core ? 'control' : 'service', serial: view.serial, id, method, args }));
+          emit({ kind: core ? 'control' : 'service', serial: view.serial, id, method, args });
         };
         pending.set(id, { finish, send });
         send();
@@ -68,7 +68,7 @@ export function embeddedInput(host) {
     if (message.kind === 'seat' && current?.serial === message.serial && message.event === 'click'
         && !current.queriedProviders && current.models && message.modelTrigger) {
       current.queriedProviders = true;
-      dshrEmit(JSON.stringify({ kind: 'providers', serial: current.serial }));
+      emit({ kind: 'providers', serial: current.serial });
     }
     client.receive(message);
   } };

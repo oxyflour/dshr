@@ -83,8 +83,10 @@ function jobStreams(controller) {
 
 const aclConsoleRelay = `
 const [file, ...args] = process.argv.slice(1);
+const env = { ...process.env };
+if (${globalThis.__dshrEmbeddedNodeWorker ? 'false' : 'true'}) env.ELECTRON_RUN_AS_NODE = '1';
 const child = require('node:child_process').spawn(file, args, {
-  stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+  stdio: 'inherit', env,
 });
 child.once('exit', code => { process.exitCode = code ?? 127; });
 child.once('error', error => { console.error(error.message); process.exitCode = 127; });
@@ -97,7 +99,10 @@ async function mountPersistentConsole(context, load, resolveRunner) {
   const originalPrompt = ENCODING_PREAMBLE + PWSH_PROMPT_SETUP + '\r';
   const terminalPrompt = "Set-PSReadLineOption -HistorySaveStyle SaveNothing; "
     + "function prompt { Write-Host -NoNewline ([char]27 + ']133;D;' + [int]$LASTEXITCODE + [char]7); 'dsh> ' }\r";
-  const node = join(dirname(process.execPath), 'resources', 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node.exe');
+  const node = globalThis.__dshrEmbeddedNodeWorker
+    ? join(process.argv[1], '..', '..', 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node.exe')
+    : join(dirname(process.execPath), 'resources', 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node.exe');
+  const nodeExists = !globalThis.__dshrEmbeddedNodeWorker || require('node:fs').existsSync(node);
   const aclRunner = resolveRunner('@deepseek-ai/dsh-sandbox-windows-acl/runner');
   const provider = context.subprocess;
   const spawn = provider.spawnTerminal.bind(provider);
@@ -105,8 +110,11 @@ async function mountPersistentConsole(context, load, resolveRunner) {
     if (request.argv[0] !== process.execPath || request.argv[1] !== aclRunner) {
       throw Error('persistent PowerShell requires the original Windows ACL runner');
     }
-    // The console Node process supplies inherited console handles to the Electron runner.
-    const terminal = await spawn({ ...request, argv: [node, '-e', aclConsoleRelay, '--', ...request.argv] });
+    // The console Node process supplies inherited console handles to the runner.
+    const relayArgv = globalThis.__dshrEmbeddedNodeWorker && !nodeExists
+      ? [process.execPath, '--internal-node-worker', '-e', aclConsoleRelay, '--', ...request.argv]
+      : [node, '-e', aclConsoleRelay, '--', ...request.argv];
+    const terminal = await spawn({ ...request, argv: relayArgv });
     const write = terminal.write.bind(terminal);
     let initializing = true;
     terminal.write = data => {

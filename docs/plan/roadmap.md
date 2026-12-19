@@ -39,6 +39,8 @@ CLI 能完成会话、流式对话、工具调用与取消，重启能恢复历�
 
 ## M1 GPUI Desktop 与 DSH 桌面插件
 
+`M1.2-NODE-01` · `done` · [P-0012](../proposal/0012-embedded-libnode-runtime.md) · [验证记录](../progress/m1.md#m12-node-01--2026-12-19) · 依赖 `M1.2-QJS-01`。新增内部 crate `dshr-embedded-node` 动态链接 `libnode.dll`（Node 24 ABI `137`），以共享 `dshr-node-ui` 与独立 `dshr-node-syntax` 取代 QuickJS 并彻底移除 `rquickjs` 与 10 个 polyfill/运行时文件，启用 `EnvironmentFlags` 安全加固；将产品 `dshr-plugin-host` 后端执行器、`pnpm` 包装脚本与 `bundled_distribution()`（直接识别 `dshr.exe` 同级 `resources/app.asar`）全部切换至 `dshr.exe --internal-node-worker` + 只读 `crates/plugin-host/src/asar-vfs.mjs`，彻底移除对 `DeepSeek Harness.exe` 的产品运行期与打包依赖；更新 `package-windows-preview.ps1` / `verify-windows-preview.ps1`（纳入 `libnode.dll` + `NODE-LICENSE.txt` 并禁止 `DeepSeek Harness.exe`）并新增 CI `v24.22.3` 可复现构建脚本 `tools/uc/build-libnode.ps1`；通过 `node-first` / `cef-first` 双序 CEF 共存、`installed_shared_desktop_services`（无 `DeepSeek Harness.exe`）、`verify-standalone-libnode.mjs`（`childCount=0` + `pnpm` 闭环）、`libnode-pnpm-plugin-e2e.mjs`、`runtime-boundary.test.mjs`、`code_highlights` 3/3、全套单测与桌面 `--ignored` 集成回归。
+
 `M1.2-QJS-01` · `done` · [P-0011](../proposal/0011-layered-ui-and-quickjs-stabilization.md) · [验证记录](../progress/m1.md#m12-qjs-01--2026-12-18) · 依赖 RT-04。隔离 `syntax` 至独立进程内线程并改为 500 ms 空闲防抖 GC；修复 `react-css.mjs` 跨帧缓存失效；同主题切会话保留 `ReactComposer` / `ReactInput` 过渡帧并按 `serial` 隔离交互；为 `ReactToolCards` 增加最近会话只读视觉缓存以消除切会话卡顿与闪烁。
 
 `M1.2-PAR-02` · `done` · [P-0008](../proposal/0008-desktop-parity.md) · 依赖 RT-04。在 Windows Sandbox 中分批各启动一次官方参照和产品，验证空白、输入、历史、斜杠和权限五项。输出自动判定、原图、差异和进程记录，缺失证据不得通过。[测试搭建完成，五项画面未通过](../progress/m1.md#m12-par-02-windows-sandbox-五项对照)

@@ -1,6 +1,6 @@
 # 运行时与 DSH 兼容规格草案
 
-`S-0001` · `0.372-draft` · `draft`
+`S-0001` · `0.374-draft` · `draft`
 
 适用于 M0 的 Rust Core 与 DSH 后端兼容，以及 M1 的桌面兼容。M2 将另立原生模块规格，沿用本文件中已经验证的能力与回归用例。[框架提案](../proposal/0001-framework-direction.md) · [M0 性能优先提案](../proposal/0004-m0-performance-first.md) · [里程碑计划](../plan/roadmap.md)
 
@@ -12,8 +12,9 @@
 
 - **D-07.1** 普通冷启动、恢复本地历史和内置模型与权限菜单只有一个 `dshr.exe`。全应用唯一 Rust Core 对会话、授权、回合、工具调度及持久化负责。界面通过 Core 命令和事件获取状态，禁止创建另一套 Agent、会话副本或写入者。产品任何路径均不得启动、连接或内嵌完整官方 Desktop Host 及其监督程序。
 - **D-07.1a** Windows 桌面按数据目录持有唯一主实例。再次双击或使用 desktop profile 启动同一目录时，在创建 GPUI 和 Core 前识别已有实例，恢复最小化的主窗口并请求前台，随后退出重复入口。不得打开第二个写入者或覆盖草稿。不同目录可隔离运行。实例退出或崩溃后释放所有权，不依赖删除残留文件。验证同目录并发启动、重复启动、草稿保留、独立目录、正常及异常退出后重开。重启入口进程须单列，不计作首个实例派生的进程。
-- **D-07.2** 内置 React 由 Rust 在进程内的专用 JS 线程统一驱动。多个窗口和组件共享同一运行时，各自拥有独立实例和生命周期。通过内存通道提交更新及回送事件。切换或释放后丢弃迟到帧与回调。运行时错误须可见，失败时不得扩大授权或回退到任何独立 React 进程。
-- **D-07.3** 允许外部工具、尚未迁移的后端插件及第三方 Web 内容按实际请求隔离运行，记录触发者和释放条件。不得用上述进程托管内置 React 或完整 DSH 后端。上游对照程序只能由独立测试启动。
+- **D-07.2** 内置 React 由 Rust 在进程内通过 `dshr-embedded-node`（动态链接 `libnode.dll`，Node 24 LTS ABI `137`）在专用 JS 线程统一驱动：共享 `dshr-node-ui` 线程承载全部内置 React Client 与隔离 `node:vm` Cordis Client Compartment，独立 `dshr-node-syntax` 线程承载代码高亮与 diff 投影。UI 运行时须强制启用 `kNoCreateInspector`、`kNoStartDebugSignalHandler`、`kNoNativeAddons`、`kNoGlobalSearchPaths` 与 `kHideConsoleWindows`，不再依赖 `rquickjs` 或 QuickJS polyfill 运行时。多个窗口和组件共享同一运行时，各自拥有独立实例和生命周期，通过内存通道提交更新及回送事件。切换或释放后丢弃迟到帧与回调。运行时错误须可见，失败时不得扩大授权或回退到任何独立 React 进程。
+- **D-07.2a** 内嵌 `libnode` 运行时的验证须覆盖：静态边界与 `EnvironmentFlags` 加固及零 `rquickjs` 依赖检查（`crates/desktop/compat/runtime-boundary.test.mjs`）、`dshr-embedded-node` 单元测试（JS/Wasm 陷阱/`node:crypto`/`node:vm`/定时器与消息往返）、`node-first` 与 `cef-first` 双序 `libnode.dll` + `libcef.dll` 共存校验（`tools/uc/verify-libnode-cef.mjs`），以及针对内嵌 `libnode` 夹具的 6 套 React 交互回归（`crates/desktop/compat/check-embedded-react.mjs`）。
+- **D-07.3** 允许外部工具、尚未迁移的后端 JS 插件、第三方插件及随包 `pnpm` 依赖管理按实际请求隔离运行，记录触发者和释放条件。产品后端 `dshr-plugin-host`（`executor.rs` / `desktop_shared.rs`）与 `pnpm` 运行时统一复用同一 `libnode.dll` 的内部隐藏入口（`dshr.exe --internal-node-worker --expose-internals`）配合产品级只读 `app.asar` VFS（[asar-vfs.mjs](../../crates/plugin-host/src/asar-vfs.mjs)）与 RAII `node.cmd`/`node` 包装脚本；发行包发现支持直接读取 `dshr.exe` 同级 `resources/app.asar`（无需 `DeepSeek Harness.exe`）。以 `installed_shared_desktop_services`（无 `DeepSeek Harness.exe` 的 `app.asar` 目录）、[libnode-pnpm-plugin-e2e.mjs](../../tools/uc/libnode-pnpm-plugin-e2e.mjs)、[verify-standalone-libnode.mjs](../../tools/uc/verify-standalone-libnode.mjs)（独立目录冷启动 `childCount=0` 与插件安装/调用/卸载闭环）及 Windows 打包校验（[package-windows-preview.ps1](../../tools/m1.4/package-windows-preview.ps1) / [verify-windows-preview.ps1](../../tools/m1.4/verify-windows-preview.ps1) 纳入 `libnode.dll` + `NODE-LICENSE.txt` 并禁止 `DeepSeek Harness.exe`）验收。不得用上述进程托管内置 React UI 或完整 DSH 后端。上游对照程序只能由独立测试启动。
 - **D-07.3a** 产品构建不包含旧宿主的启动、附加、会话镜像或兼容窗口入口。允许读取发行包的 profile 和预设元数据，不得启动内置 Web App。工作区侧栏由 GPUI 渲染，手动终端经 Core 校验工作区、会话和用户操作后调用原包控制器。外部浏览只接受显式打开的 HTTP(S) 地址，不提供宿主命令桥。切换会话后旧面板不得操作新会话的终端。
 - **D-07.3b** 服务实现、可导入的服务和最后一次卸载由 Rust 根决定。JS 只在获得的作用域内调用原包及其子插件。连接故障时原代请求失败，恢复须先回收旧进程，禁止将旧句柄转发给新实例或自动重放写操作。已就绪的活动定时订阅可从持久化记录重建一次。配置错误、未获授权或重复失败应报告给用户。用存活的另一消费者、强制退出、代码替换、重选和卸载验证。
 - **D-07.3c** 已持久化的定时提醒唤醒桌面会话时，若内置 DeepSeek 模型未配置密钥，Core 仍在原会话消费该提醒并以模型错误结束回合。缺少密钥时不发送模型请求。重启不得再次投递或消费该提醒。普通发送、CLI 和其他配置错误保留既有前置检查。用锁定版日志读取器核对消息 ID、尝试次数、回合结束原因及重启前后状态。

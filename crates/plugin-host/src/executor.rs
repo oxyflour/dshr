@@ -2,7 +2,7 @@ use std::env;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -549,20 +549,146 @@ fn node_command(source: &str) -> Command {
     node_command_with_flags(source, &[])
 }
 
+static EMBEDDED_NODE_WORKER: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn register_embedded_node_worker(exe: PathBuf) {
+    let _ = EMBEDDED_NODE_WORKER.set(exe);
+}
+
+pub(crate) fn embedded_node_worker() -> Option<PathBuf> {
+    if let Some(exe) = EMBEDDED_NODE_WORKER.get() {
+        return has_libnode(exe).then(|| exe.clone());
+    }
+    let exe = env::current_exe().ok()?;
+    if exe
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("dshr.exe"))
+        && has_libnode(&exe)
+    {
+        return Some(exe);
+    }
+    #[cfg(any(test, debug_assertions))]
+    {
+        let parent = exe.parent()?;
+        if parent
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("deps"))
+        {
+            let candidate = parent.parent()?.join("dshr.exe");
+            if candidate.is_file() && has_libnode(&candidate) {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn has_libnode(exe: &Path) -> bool {
+    exe.parent()
+        .is_some_and(|dir| dir.join("libnode.dll").is_file())
+}
+
+pub(crate) fn desktop_root(executable: &Path) -> io::Result<PathBuf> {
+    if !executable.is_absolute() {
+        return Err(io::Error::other(
+            "expected the installed Desktop executable or app.asar path",
+        ));
+    }
+    if executable
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("app.asar"))
+    {
+        executable
+            .parent()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .ok_or_else(|| io::Error::other("invalid app.asar path"))
+    } else {
+        executable
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or_else(|| io::Error::other("expected the installed Desktop executable path"))
+    }
+}
+
 pub(crate) fn desktop_installation(executable: &Path) -> io::Result<PathBuf> {
-    executable
-        .parent()
-        .filter(|_| executable.is_absolute())
-        .map(|root| root.join("resources/app.asar/dsh"))
-        .ok_or_else(|| io::Error::other("expected the installed Desktop executable path"))
+    Ok(desktop_root(executable)?.join("resources/app.asar/dsh"))
 }
 
 pub(crate) fn desktop_node_command(executable: &Path, source: &str) -> Command {
+    if let Some(worker) = embedded_node_worker() {
+        let mut command = Command::new(worker);
+        command.arg("--internal-node-worker");
+        let mut command = configure_embedded_node_command(
+            command,
+            include_str!("asar-vfs.mjs"),
+            source,
+            &["--expose-internals"],
+        );
+        #[cfg(windows)]
+        command.creation_flags(0x0800_0000);
+        return command;
+    }
     let mut command =
         configure_node_command(Command::new(executable), source, &["--expose-internals"]);
     command.env("ELECTRON_RUN_AS_NODE", "1");
     #[cfg(windows)]
     command.creation_flags(0x0800_0000);
+    command
+}
+
+fn chunk_env_source(command: &mut Command, prefix: &str, source: &str) {
+    let mut remaining = source;
+    for index in 0.. {
+        if remaining.is_empty() {
+            break;
+        }
+        let mut end = remaining.len().min(16_000);
+        while !remaining.is_char_boundary(end) {
+            end -= 1;
+        }
+        let (part, rest) = remaining.split_at(end);
+        command.env(format!("{prefix}{index}"), part);
+        remaining = rest;
+    }
+}
+
+fn configure_embedded_node_command(
+    mut command: Command,
+    vfs_source: &str,
+    source: &str,
+    flags: &[&str],
+) -> Command {
+    command
+        .env_clear()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .kill_on_drop(true);
+    command.envs(tool_worker_environment());
+    const BOOTSTRAP: &str = r#"
+const readChunks = prefix => {
+  const parts = [];
+  for (let i = 0; ; i++) {
+    const key = prefix + i;
+    if (!(key in process.env)) break;
+    parts.push(process.env[key]);
+    delete process.env[key];
+  }
+  return parts.join('');
+};
+const vfs = readChunks('DSHR_IPC_VFS_');
+const src = readChunks('DSHR_IPC_SOURCE_');
+await import('data:text/javascript;base64,' +
+  Buffer.from(vfs + '\n//# sourceURL=dshr-asar-vfs.mjs').toString('base64'));
+await import('data:text/javascript;base64,' +
+  Buffer.from(src + '\n//# sourceURL=dshr-node-executor.mjs').toString('base64'));
+"#;
+    chunk_env_source(&mut command, "DSHR_IPC_VFS_", vfs_source);
+    chunk_env_source(&mut command, "DSHR_IPC_SOURCE_", source);
+    command
+        .args(flags)
+        .args(["--input-type=module", "-e", BOOTSTRAP, "--"]);
     command
 }
 
