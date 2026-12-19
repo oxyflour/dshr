@@ -7,7 +7,7 @@ function turnEnabled(value) {
       case "process.platform !== 'win32'": return process.platform === 'win32';
       case "process.platform === 'win32'": return process.platform !== 'win32';
       case "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME":
-        return existsSync(join(process.execPath, '..', 'resources', 'runtime', 'primary-runtime'));
+        return existsSync(join(process.argv[1], '..', '..', 'runtime', 'primary-runtime'));
     }
   }
   throw Error('Unsupported activation condition');

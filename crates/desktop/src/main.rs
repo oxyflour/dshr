@@ -20,6 +20,8 @@ mod desktop_instance;
 mod file_preview;
 mod input_catalog;
 #[cfg(windows)]
+mod libnode_cef_probe;
+#[cfg(windows)]
 mod mcp;
 #[cfg(windows)]
 mod model_preferences;
@@ -140,11 +142,18 @@ fn main() -> std::process::ExitCode {
     let flag = first.as_deref().and_then(std::ffi::OsStr::to_str);
     // Explorer must not allocate a console on a normal desktop launch. A CLI
     // invocation can reuse its caller's console, including redirected stdio.
-    if first.is_some() && !flag.is_some_and(|arg| arg.starts_with("--type=")) {
+    if first.is_some()
+        && !flag.is_some_and(|arg| arg.starts_with("--type=") || arg == "--internal-node-worker")
+    {
         use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
         // SAFETY: the documented parent sentinel takes no pointers. No parent
         // console is normal for GUI launches and callers using only pipes.
         unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    }
+    if !flag.is_some_and(|arg| arg.starts_with("--type=") || arg == "--internal-node-worker")
+        && let Ok(exe) = std::env::current_exe()
+    {
+        dshr_plugin_host::register_embedded_node_worker(exe);
     }
     let desktop_profile = match flag {
         Some("--profile") => args
@@ -160,6 +169,16 @@ fn main() -> std::process::ExitCode {
         // Leave a literal --type= argument in a CLI task to the CLI parser.
         Some(flag) if flag.starts_with("--type=") => sidebar_browser::dispatch_helper(),
         Some("--compat-permission-probe") => probe_exit(permission_probe::run()),
+        Some("--libnode-cef-probe") => {
+            let reverse = args.next().is_some_and(|a| a == "reverse");
+            probe_exit(libnode_cef_probe::run(reverse))
+        }
+        Some("--internal-node-worker") => {
+            let mut worker_args = vec!["dshr-node".to_owned()];
+            worker_args.extend(args.map(|a| a.to_string_lossy().into_owned()));
+            let code = dshr_embedded_node::run_node_worker(&worker_args);
+            ExitCode::from(u8::try_from(code).unwrap_or(1))
+        }
         #[cfg(test)]
         Some("--compat-window") => probe_exit(web_compat::run_probe()),
         _ if desktop_profile

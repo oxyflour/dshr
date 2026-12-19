@@ -1,6 +1,6 @@
 # QuickJS + React 统一渲染管线与通用宿主协议收敛
 
-`P-0011` · `accepted` · 2026-12-18（2026-12-19 修订） · [P-0001](0001-framework-direction.md) · [P-0007](0007-original-react-in-gpui.md) · [P-0008](0008-desktop-parity.md) · [P-0009](0009-desktop-runtime-ownership.md) · [M1.2](../plan/roadmap.md#m1-gpui-desktop-与-dsh-桌面插件)
+`P-0011` · `accepted`（进程内 JS 引擎选型与阶段 4 已由 [P-0012](0012-embedded-libnode-runtime.md) 替代，单轨 React 渲染、通用宿主协议收敛、`P-0008` 校准与缓存/双缓冲结论继续有效） · 2026-12-18（2026-12-19 修订） · [P-0001](0001-framework-direction.md) · [P-0007](0007-original-react-in-gpui.md) · [P-0008](0008-desktop-parity.md) · [P-0009](0009-desktop-runtime-ownership.md) · [P-0012](0012-embedded-libnode-runtime.md) · [M1.2](../plan/roadmap.md#m1-gpui-desktop-与-dsh-桌面插件)
 
 ## 修订说明（2026-12-19）
 
@@ -54,10 +54,10 @@
    - **批次 D（消息区与工具卡，`done`）**：`react_tool_cards`（删除 42 变体 `Frame`、`presentedFileResult`/`fileMenuResult`/`filePreviewResult`/`imageDragResult`/`cancelPresentedFile`）。
    全部 JS 兼容测试、Rust 单测、6 项嵌入式 QuickJS 集成测试与 Windows 开发构建通过，零代码警告且未新增任何用户可配置入口。
 
-#### 阶段 4 · 共享 QuickJS 运行时与深度性能优化（`M1.2-QJS-04`，`planned`，依赖 `M1.2-QJS-03`）
+#### 阶段 4 · 共享 QuickJS 运行时与深度性能优化（`M1.2-QJS-04`，`superseded`，已由 `P-0012` / `M1.2-NODE-01` 替代）
 
-- 评估将 7 个各自加载 `react-embedded.bundle.js` 与基础样式表的独立 QuickJS `Context` 收敛为共享运行时 / 多 Root，或共享只读样式与模块缓存，压低冷启动时间、内存占用与跨线程序列化开销。
-- 同步评估裁剪 `crates/desktop/Cargo.toml` 中已不再使用的 `rok-ui` features（`dropdown-menu`、`popover`、`select`）。
+- 原规划的共享 QuickJS Context 优化已被 [P-0012](0012-embedded-libnode-runtime.md) 的共享 `dshr-node-ui` / 独立 `dshr-node-syntax` 内嵌 `libnode.dll` 运行时直接替代（移除 `rquickjs` 与 QuickJS polyfill）。
+- 后续仍可独立评估裁剪 `crates/desktop/Cargo.toml` 中已不再使用的 `rok-ui` features（`dropdown-menu`、`popover`、`select`）。
 
 ## 取舍与已知边界
 
@@ -66,4 +66,8 @@
 1. **无 JIT 解释器与跨线程序列化性能天花板**：优化可显著缓解卡顿，但理论上限仍低于纯原生确定性帧率与内存。
 2. **自研 DOM/CSS 模拟对上游大版本升级的耦合**：`react-css.mjs` 与 SHA-256 锁定的 110 个上游内部 `lib/client.js` 仍随上游架构变动需要集中适配。
 3. **异步跨线程交互复杂度**：弹层定位、焦点环、快捷键仲裁、IME 组合态、拖拽与文本引用依赖异步回执与 `serial` 世代隔离，须持续依赖隐藏窗口回归守门。
-4. **单项逃生阀**：若阶段 3 与阶段 4 完成后，个别高频热路径仍未达到性能基线，再依据同机基准数据单项评审是否迁回原生，而非预先重写整套界面。
+4. **单项逃生阀**：若后续个别高频热路径仍未达到性能基线，再依据同机基准数据单项评审是否迁回原生，而非预先重写整套界面。
+
+## 后继提案说明（2026-12-19）
+
+本提案中涉及 QuickJS 运行时承载与阶段 4 的部分已由 [P-0012 内嵌 libnode 运行时](0012-embedded-libnode-runtime.md) 替代（进程内 UI 与语法高亮统一迁移至 `dshr-embedded-node` + `libnode.dll`，移除 `rquickjs` 与 QuickJS polyfill）。本提案确立的单轨 React 渲染、阶段 2 原生回退清理、阶段 3 通用宿主协议收敛、`P-0008` 对照门禁校准以及 `M1.2-QJS-01` 中的 `react-css.mjs` 跨帧缓存、`Composer`/`Input` 同主题过渡帧保活与 `ReactToolCards` 只读视觉缓存继续保留并生效。

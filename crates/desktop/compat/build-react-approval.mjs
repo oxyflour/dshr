@@ -61,8 +61,7 @@ const lockedShortcuts = {
   setup(builder) {
     const namespace = 'dshr-shortcuts';
     builder.onResolve({ filter: /^dshr:shortcut-protocol$/ }, () => ({ path: 'protocol', namespace }));
-    builder.onResolve({ filter: /^@deepseek-ai\/dsh-util-crypto$/, namespace }, () => builder.initialOptions.platform === 'browser'
-      ? { path: resolve(source, 'react-embedded-assets.mjs') } : { path: 'node:crypto', external: true });
+    builder.onResolve({ filter: /^@deepseek-ai\/dsh-util-crypto$/, namespace }, () => ({ path: 'node:crypto', external: true }));
     builder.onResolve({ filter: /^@deepseek-ai\/dsh-util-values$/, namespace }, () => ({ path: 'values', namespace }));
     builder.onLoad({ filter: /^protocol$/, namespace }, () => ({
       contents: lockedDesktopEntry('dsh-client-shortcuts', 'lib/protocol.js',
@@ -94,14 +93,14 @@ export async function browserComparisonBindings() {
 }
 
 export async function bundleHostedClient(entry, outfile) {
-  const embedded = entry === 'react-embedded.mjs';
+  const embedded = entry === 'react-libnode.mjs';
   const { metafile } = await build({
     entryPoints: [resolve(source, entry)],
     outfile,
     bundle: true,
-    platform: embedded ? 'browser' : 'node',
-    format: embedded ? 'iife' : 'cjs',
-    target: embedded ? 'es2023' : 'node24',
+    platform: 'node',
+    format: 'cjs',
+    target: 'node24',
     minify: true,
     legalComments: 'eof',
     logOverride: { 'empty-import-meta': 'silent' },
@@ -116,12 +115,11 @@ export async function bundleHostedClient(entry, outfile) {
       name: 'embedded-platform',
       setup(builder) {
         if (!embedded) return;
-        builder.onResolve({ filter: /^node:timers\/promises$/ }, () => ({ path: resolve(source, 'react-embedded-globals.mjs') }));
-        builder.onResolve({ filter: /^\.\/react-cordis-compartment\.mjs$/ }, () => ({
-          path: resolve(source, 'react-embedded-cordis.mjs'),
+        builder.onResolve({ filter: /^\.\/react-(assets|desktop-dependency)\.mjs$/ }, () => ({
+          path: resolve(source, 'react-libnode-assets.mjs'),
         }));
-        builder.onResolve({ filter: /^(node:vm|node:crypto|\.\/react-(assets|desktop-dependency)\.mjs)$/ }, () => ({
-          path: resolve(source, 'react-embedded-assets.mjs'),
+        builder.onResolve({ filter: /^\.\/react-cordis-compartment\.mjs$/ }, () => ({
+          path: resolve(source, 'react-libnode-cordis.mjs'),
         }));
       },
     }, {
@@ -155,10 +153,10 @@ export async function bundleHostedClient(entry, outfile) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const embedded = resolve(source, 'react-embedded.bundle.js');
+  const embedded = resolve(source, 'react-libnode.bundle.cjs');
   const index = desktopIndex(desktopArchive());
   writeFileSync(resolve(source, 'client-registry-0.3.json'), JSON.stringify(clientRegistry(desktopArchive(), index), null, 2) + '\n');
   await bundleHostedClient('react-worker.mjs', resolve(source, 'react-approval.bundle.cjs'));
-  await bundleHostedClient('react-embedded.mjs', embedded);
+  await bundleHostedClient('react-libnode.mjs', embedded);
   writeFileSync(resolve(source, 'desktop-index-0.3.json'), JSON.stringify(index, null, 2) + '\n');
 }

@@ -1,7 +1,7 @@
 import { createInputClient } from './react-input.mjs';
 import { inputClients } from './react-registry.mjs';
 
-export function embeddedInput(host) {
+export function embeddedInput(host, emit = message => dshrEmit(JSON.stringify(message))) {
   let current;
   let sequence = 0;
   const pending = new Map();
@@ -44,7 +44,7 @@ export function embeddedInput(host) {
         };
         const abort = () => {
           pending.delete(id);
-          if (sent) dshrEmit(JSON.stringify({ kind: 'cancelService', serial: view.serial, id }));
+          if (sent) emit({ kind: 'cancelService', serial: view.serial, id });
           reject(scope.reason);
         };
         scope.addEventListener('abort', abort, { once: true });
@@ -52,7 +52,7 @@ export function embeddedInput(host) {
         const send = () => {
           if (sent || (catalog && !view.commandsRequested)) return;
           sent = true;
-          dshrEmit(JSON.stringify({ kind: 'service', serial: view.serial, id, method, args }));
+          emit({ kind: 'service', serial: view.serial, id, method, args });
         };
         pending.set(id, { finish, send });
         send();

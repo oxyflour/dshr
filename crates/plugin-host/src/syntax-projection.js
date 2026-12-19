@@ -34,11 +34,15 @@ function primitiveSyntax(read, incremental) {
   load.async = async key => load(key);
   register(entry.slice(0, entry.lastIndexOf('window.__ModuleLoader__.load(')));
   let shiki = section('var ShikiError=', 'if(typeof requestIdleCallback===');
-  if (incremental) {
-    // QuickJS needs u-mode output and bounded scanner warm-up batches.
+  const needsEs2018Regex = !new RegExp('(?i:^(get|post))', 'dgv').test('GET');
+  if (incremental || needsEs2018Regex) {
+    // Embedded runtimes or V8 13.6 builds with broken (?i:...) + v-flag bytecode need ES2018 output.
     shiki = shiki.replace('defaultJavaScriptRegexConstructor(pattern,{lazyCompileLength:',
-      'defaultJavaScriptRegexConstructor(pattern,{target:"ES2018",lazyCompileLength:')
-      .replace('const regexEngine=createJavaScriptRegexEngine(', 'const regexEngine=incremental(createJavaScriptRegexEngine)(');
+      'defaultJavaScriptRegexConstructor(pattern,{target:"ES2018",lazyCompileLength:');
+  }
+  if (incremental) {
+    shiki = shiki.replace('const regexEngine=createJavaScriptRegexEngine(',
+      'const regexEngine=incremental(createJavaScriptRegexEngine)(');
   }
   const api = new Function('require', 'incremental', '"use strict";' +
     section('const require_rolldown_runtime=require(', 'let react_jsx_runtime=require(') +

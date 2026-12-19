@@ -54,8 +54,9 @@ function Check-Installed($product) {
     }
     $files = @('dshr.exe','dshr-rg.exe','RIPGREP-LICENSE.txt','RUST-THIRD-PARTY-NOTICES.txt','README.md')
     if ($product.Unified) {
-        $files += @('libcef.dll','resources.pak','locales\en-US.pak','CEF-LICENSE.txt','CEF-CREDITS.html')
+        $files += @('libnode.dll','NODE-LICENSE.txt','libcef.dll','resources.pak','locales\en-US.pak','CEF-LICENSE.txt','CEF-CREDITS.html')
         if (Test-Path -LiteralPath (Join-Path $targetFolder 'dshr-desktop.exe')) { throw 'The former desktop executable is still installed.' }
+        if (Test-Path -LiteralPath (Join-Path $targetFolder 'DeepSeek Harness.exe')) { throw 'Official DeepSeek Harness.exe must not be installed.' }
     } else {
         $files += 'dshr-desktop.exe'
     }

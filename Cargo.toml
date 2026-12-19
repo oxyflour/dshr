@@ -1,12 +1,7 @@
 [workspace]
-members = ["crates/session-log", "crates/agent-core", "crates/plugin-host", "crates/desktop"]
-default-members = ["crates/session-log", "crates/agent-core", "crates/plugin-host", "crates/desktop"]
+members = ["crates/session-log", "crates/agent-core", "crates/plugin-host", "crates/embedded-node", "crates/desktop"]
+default-members = ["crates/session-log", "crates/agent-core", "crates/plugin-host", "crates/embedded-node", "crates/desktop"]
 resolver = "3"
-
-# The embedded interpreter runs stock React even in the development desktop.
-# Optimize its C implementation while leaving application code debuggable.
-[profile.dev.package.rquickjs-sys]
-opt-level = 2
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

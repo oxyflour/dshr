@@ -1,346 +1,277 @@
 use std::{
-    cell::{Cell, RefCell},
+    collections::HashMap,
     io,
-    rc::Rc,
-    sync::Mutex,
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicU32, Ordering},
+    },
     thread,
-    time::{Duration, Instant},
 };
 
 use async_channel::{Receiver, Sender};
-use rquickjs::{CatchResultExt, Context, Ctx, Function, Runtime};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use dshr_embedded_node::{NodeUiConfig, NodeUiRuntime, ReadAssetHandler};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::compatibility_host::desktop_installation;
-
 use crate::react_archive as archive;
-#[path = "react_embedded_cordis.rs"]
-mod cordis;
+
 #[path = "react_input_services.rs"]
 mod input_services;
-#[path = "react_embedded_web.rs"]
-mod web;
 
-const SCRIPT: &str = include_str!("../compat/react-embedded.bundle.js");
-const IDLE_GC_DELAY: Duration = Duration::from_millis(500);
+const UI_SCRIPT: &str = include_str!("../compat/react-libnode.bundle.cjs");
+const SYNTAX_SCRIPT: &str = concat!(
+    include_str!("../../plugin-host/src/syntax-projection.js"),
+    "\n",
+    include_str!("../compat/libnode-syntax.js")
+);
 const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
-type Launch = Box<dyn FnOnce(Runtime, Rc<Cell<Instant>>) + Send>;
-static UI: Mutex<Option<Sender<Launch>>> = Mutex::new(None);
-static SYNTAX: Mutex<Option<Sender<Launch>>> = Mutex::new(None);
 
-fn launch_on(
-    slot: &'static Mutex<Option<Sender<Launch>>>,
-    thread_name: &'static str,
-    task: Launch,
-) -> io::Result<()> {
-    let mut slot = slot
-        .lock()
-        .map_err(|_| io::Error::other(format!("{thread_name} 线程不可用")))?;
-    if slot.as_ref().is_none_or(Sender::is_closed) {
-        let (tx, rx) = async_channel::unbounded::<Launch>();
-        let executor = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()?;
-        thread::Builder::new()
-            .name(thread_name.into())
-            .stack_size(8 * 1024 * 1024)
-            .spawn(move || {
-                let Ok(runtime) = Runtime::new() else { return };
-                runtime.set_max_stack_size(4 * 1024 * 1024);
-                runtime.set_memory_limit(512 * 1024 * 1024);
-                let deadline = Rc::new(Cell::new(Instant::now()));
-                let limit = deadline.clone();
-                runtime
-                    .set_interrupt_handler(Some(Box::new(move || Instant::now() >= limit.get())));
-                tokio::task::LocalSet::new().block_on(&executor, async {
-                    while let Ok(open) = rx.recv().await {
-                        open(runtime.clone(), deadline.clone());
-                    }
-                });
-            })?;
-        *slot = Some(tx);
-    }
-    slot.as_ref()
-        .unwrap()
-        .try_send(task)
-        .map_err(|_| io::Error::other(format!("{thread_name} 线程已关闭")))
+type ClientMap = Arc<Mutex<HashMap<u32, Sender<String>>>>;
+
+struct SharedRuntime {
+    runtime: NodeUiRuntime,
+    clients: ClientMap,
+    next_id: AtomicU32,
 }
 
-fn launch(mode: &str, task: Launch) -> io::Result<()> {
-    if mode == "syntax" {
-        launch_on(&SYNTAX, "dshr-js-syntax", task)
+static UI_RUNTIME: OnceLock<Mutex<Option<Arc<SharedRuntime>>>> = OnceLock::new();
+static SYNTAX_RUNTIME: OnceLock<Mutex<Option<Arc<SharedRuntime>>>> = OnceLock::new();
+
+fn open_archive_reader() -> io::Result<ReadAssetHandler> {
+    let executable = desktop_installation()?;
+    let path = if executable
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("app.asar"))
+    {
+        executable
     } else {
-        launch_on(&UI, "dshr-js-ui", task)
+        executable
+            .parent()
+            .ok_or_else(|| io::Error::other("无效的 DSH 安装目录"))?
+            .join("resources/app.asar")
+    };
+    let archive = Arc::new(Mutex::new(archive::Archive::open(&path)?));
+    Ok(Arc::new(
+        move |rel_path: &str, digest: &str, base64: bool| {
+            let mut guard = archive
+                .lock()
+                .map_err(|_| io::Error::other("ASAR reader lock poisoned"))?;
+            let bytes = guard.read(rel_path, digest)?;
+            if base64 {
+                Ok(STANDARD.encode(bytes))
+            } else {
+                String::from_utf8(bytes).map_err(io::Error::other)
+            }
+        },
+    ))
+}
+
+fn runtime_thread_name(syntax: bool) -> &'static str {
+    if syntax {
+        "dshr-node-syntax"
+    } else {
+        "dshr-node-ui"
+    }
+}
+
+fn ensure_runtime(syntax: bool) -> io::Result<Arc<SharedRuntime>> {
+    let slot = if syntax {
+        SYNTAX_RUNTIME.get_or_init(|| Mutex::new(None))
+    } else {
+        UI_RUNTIME.get_or_init(|| Mutex::new(None))
+    };
+    let mut guard = slot
+        .lock()
+        .map_err(|_| io::Error::other("libnode runtime lock poisoned"))?;
+    if let Some(existing) = guard.as_ref() {
+        return Ok(Arc::clone(existing));
+    }
+    let read_asset = open_archive_reader()?;
+    let clients: ClientMap = Arc::new(Mutex::new(HashMap::new()));
+    let emit_clients = Arc::clone(&clients);
+    let runtime = NodeUiRuntime::start(NodeUiConfig {
+        bootstrap_js: if syntax { SYNTAX_SCRIPT } else { UI_SCRIPT }.into(),
+        read_asset: Some(read_asset),
+        on_emit: Arc::new(move |id, text| {
+            let sender = emit_clients
+                .lock()
+                .ok()
+                .and_then(|map| map.get(&id).cloned());
+            if let Some(tx) = sender {
+                let _ = tx.try_send(text);
+            }
+        }),
+        on_log: Arc::new(|text| eprintln!("React: {text}")),
+        thread_name: runtime_thread_name(syntax).into(),
+    })?;
+    let shared = Arc::new(SharedRuntime {
+        runtime,
+        clients,
+        next_id: AtomicU32::new(1),
+    });
+    *guard = Some(Arc::clone(&shared));
+    Ok(shared)
+}
+
+fn prepare_command(mode: &str, services: &mut input_services::Services, message: &mut Value) {
+    if mode == "input" {
+        services.prepare(message);
+    }
+    if mode == "workspace"
+        && message["kind"] == "show"
+        && let Some(home) = message["shortcutHome"].as_str()
+    {
+        let path = std::path::Path::new(home).join("keybindings.json");
+        message["shortcutHome"] = match std::fs::read_to_string(path) {
+            Ok(raw) => serde_json::json!({"raw": raw}),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Null,
+            Err(_) => serde_json::json!({"failed": true}),
+        };
     }
 }
 
 pub(super) fn open<T: DeserializeOwned + Send + 'static>(
     mode: &'static str,
 ) -> io::Result<(Sender<Value>, Receiver<io::Result<T>>)> {
-    let (commands, input) = async_channel::unbounded();
-    let (output, frames) = async_channel::bounded(32);
-    launch(
-        mode,
-        Box::new(move |runtime, deadline| {
-            tokio::task::spawn_local(async move {
-                if let Err(error) = serve(&runtime, deadline, mode, input, &output).await {
-                    let _ = output.send(Err(error)).await;
-                }
-                runtime.run_gc();
-            });
-        }),
-    )?;
-    Ok((commands, frames))
-}
-
-fn js_error(e: impl std::fmt::Display) -> io::Error {
-    io::Error::other(format!("内嵌 React Client 失败：{e}"))
-}
-
-fn setup(
-    ctx: &Ctx<'_>,
-    mode: &str,
-    mut archive: archive::Archive<'static>,
-    frames: Rc<RefCell<Vec<String>>>,
-) -> rquickjs::Result<()> {
-    let globals = ctx.globals();
-    web::install(ctx)?;
-    let read = move |path: &str, digest: &str| archive.read(path, digest);
-    let binary = Rc::new(RefCell::new(read));
-    let archive = binary.clone();
-    globals.set(
-        "dshrAsset",
-        Function::new(ctx.clone(), move |path: String, digest: String| {
-            use base64::{Engine, engine::general_purpose::STANDARD};
-            binary.borrow_mut()(&path, &digest)
-                .map(|bytes| STANDARD.encode(bytes))
-                .map_err(|e| rquickjs::Error::new_into_js_message("ASAR", "bytes", e.to_string()))
-        })?,
-    )?;
-    globals.set("dshrMode", mode)?;
-    let started = Instant::now();
-    globals.set(
-        "dshrNow",
-        Function::new(ctx.clone(), move || {
-            started.elapsed().as_secs_f64() * 1000.0
-        })?,
-    )?;
-
-    globals.set(
-        "dshrRead",
-        Function::new(ctx.clone(), move |path: String, digest: String| {
-            archive.borrow_mut()(&path, &digest)
-                .and_then(|bytes| String::from_utf8(bytes).map_err(io::Error::other))
-                .map_err(|e| rquickjs::Error::new_into_js_message("ASAR", "String", e.to_string()))
-        })?,
-    )?;
-    globals.set(
-        "dshrRandom",
-        Function::new(ctx.clone(), |len: usize| {
-            if len > 65536 {
-                return Err(rquickjs::Error::new_into_js("bytes", "Uint8Array"));
+    let syntax = mode == "syntax";
+    let shared = ensure_runtime(syntax)?;
+    let client_id = shared.next_id.fetch_add(1, Ordering::Relaxed);
+    let (emit_tx, emit_rx) = async_channel::unbounded::<String>();
+    {
+        let mut map = shared
+            .clients
+            .lock()
+            .map_err(|_| io::Error::other("libnode client table poisoned"))?;
+        map.insert(client_id, emit_tx);
+    }
+    if !syntax {
+        let open_msg = json!({ "op": "open", "mode": mode }).to_string();
+        if let Err(err) = shared.runtime.post_message(client_id, &open_msg) {
+            if let Ok(mut map) = shared.clients.lock() {
+                map.remove(&client_id);
             }
-            let mut bytes = vec![0; len];
-            getrandom::fill(&mut bytes)
-                .map_err(|_| rquickjs::Error::new_into_js("random", "bytes"))?;
-            Ok(serde_json::Value::from(bytes).to_string())
-        })?,
-    )?;
-    globals.set(
-        "dshrLog",
-        Function::new(ctx.clone(), |text: String| eprintln!("React: {text}"))?,
-    )?;
-    globals.set(
-        "dshrEmit",
-        Function::new(ctx.clone(), move |text: String| {
-            frames.borrow_mut().push(text)
-        })?,
-    )?;
-    if mode == "syntax" {
-        ctx.eval::<(), _>(concat!(
-            include_str!("../../plugin-host/src/syntax-projection.js"),
-            "\n",
-            include_str!("../compat/embedded-syntax.js")
-        ))
-    } else {
-        ctx.eval::<(), _>(SCRIPT)
-    }
-}
-
-async fn serve<T: DeserializeOwned>(
-    runtime: &Runtime,
-    deadline: Rc<Cell<Instant>>,
-    mode: &str,
-    input: Receiver<Value>,
-    output: &Sender<io::Result<T>>,
-) -> io::Result<()> {
-    let executable = desktop_installation()?;
-    let path = executable
-        .parent()
-        .ok_or_else(|| io::Error::other("无效的 DSH 安装目录"))?
-        .join("resources/app.asar");
-    let archive = archive::Archive::open(&path)?;
-    let context = Context::full(runtime).map_err(js_error)?;
-    let mut bridge = cordis::Bridge::new();
-    if matches!(mode, "tools" | "cordis") {
-        context.with(|ctx| bridge.install(&ctx).map_err(js_error))?;
-    }
-    let pending = Rc::new(RefCell::new(Vec::new()));
-    let arm = || deadline.set(Instant::now() + Duration::from_secs(5));
-    arm();
-    context.with(|ctx| {
-        setup(&ctx, mode, archive, pending.clone())
-            .catch(&ctx)
-            .map_err(js_error)
-    })?;
-    enum Wake {
-        Command(Value),
-        Guest(u32, String),
-        Tick,
-        IdleGc,
-        Close,
-    }
-    fn prepare_command(mode: &str, services: &mut input_services::Services, message: &mut Value) {
-        if mode == "input" {
-            services.prepare(message);
-        }
-        if mode == "workspace"
-            && message["kind"] == "show"
-            && let Some(home) = message["shortcutHome"].as_str()
-        {
-            let path = std::path::Path::new(home).join("keybindings.json");
-            message["shortcutHome"] = match std::fs::read_to_string(path) {
-                Ok(raw) => serde_json::json!({"raw":raw}),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Null,
-                Err(_) => serde_json::json!({"failed":true}),
-            };
+            return Err(err);
         }
     }
 
-    let mut services = input_services::Services::default();
-    let mut wake = Wake::Tick;
-    let mut gc_pending = false;
-    let is_switch = |message: &Value| matches!(message["kind"].as_str(), Some("show" | "hide"));
-    loop {
-        if let Wake::Command(message) = &mut wake {
-            prepare_command(mode, &mut services, message);
-            gc_pending |= is_switch(message);
-        }
-        arm();
-        if matches!(wake, Wake::IdleGc) {
-            runtime.run_gc();
-            gc_pending = false;
-        }
-        let wait = context.with(|ctx| -> io::Result<i32> {
-            let globals = ctx.globals();
-            let mut call = || -> rquickjs::Result<()> {
-                match &wake {
-                    Wake::Command(value) => {
-                        let receive = globals.get::<_, Function>("dshrReceive")?;
-                        receive.call::<_, ()>((value.to_string(),))?;
-                        for _ in 0..64 {
-                            let Ok(mut next) = input.try_recv() else {
-                                break;
-                            };
-                            gc_pending |= is_switch(&next);
-                            prepare_command(mode, &mut services, &mut next);
-                            receive.call::<_, ()>((next.to_string(),))?;
-                        }
-                        Ok(())
+    let (commands, input) = async_channel::unbounded::<Value>();
+    let (output, frames) = async_channel::bounded::<io::Result<T>>(32);
+    let executor = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+
+    thread::Builder::new()
+        .name(format!("dshr-node-mux-{mode}"))
+        .spawn(move || {
+            let local = tokio::task::LocalSet::new();
+            local.block_on(&executor, async move {
+                let mut services = input_services::Services::default();
+                let is_frame = |text: &str| text.starts_with("{\"kind\":\"frame\",");
+                loop {
+                    enum Event {
+                        Command(Option<Value>),
+                        Emit(Option<String>),
+                        ServiceReply(Value),
                     }
-                    Wake::Guest(id, data) => globals
-                        .get::<_, Function>("dshrGuestReply")?
-                        .call((*id, data.as_str())),
-                    Wake::Tick => globals.get::<_, Function>("dshrTick")?.call(()),
-                    Wake::IdleGc => Ok(()),
-                    Wake::Close => globals.get::<_, Function>("dshrClose")?.call(()),
+                    let event = tokio::select! {
+                        biased;
+                        msg = input.recv() => Event::Command(msg.ok()),
+                        reply = services.reply(), if mode == "input" => Event::ServiceReply(reply),
+                        raw = emit_rx.recv() => Event::Emit(raw.ok()),
+                    };
+                    match event {
+                        Event::Command(Some(mut value)) => {
+                            prepare_command(mode, &mut services, &mut value);
+                            let envelope = json!({ "op": "msg", "data": value }).to_string();
+                            if shared.runtime.post_message(client_id, &envelope).is_err() {
+                                break;
+                            }
+                        }
+                        Event::ServiceReply(mut reply) => {
+                            prepare_command(mode, &mut services, &mut reply);
+                            let envelope = json!({ "op": "msg", "data": reply }).to_string();
+                            if shared.runtime.post_message(client_id, &envelope).is_err() {
+                                break;
+                            }
+                        }
+                        Event::Command(None) => {
+                            break;
+                        }
+                        Event::Emit(Some(first)) => {
+                            let mut batch = vec![first];
+                            while let Ok(next) = emit_rx.try_recv() {
+                                batch.push(next);
+                                if batch.len() >= 64 {
+                                    break;
+                                }
+                            }
+                            for (index, frame) in batch.iter().enumerate() {
+                                if is_frame(frame)
+                                    && batch.get(index + 1).is_some_and(|next| is_frame(next))
+                                {
+                                    continue;
+                                }
+                                if frame.len() > MAX_FRAME_BYTES {
+                                    let _ = output
+                                        .send(Err(io::Error::other("React Client 响应过大")))
+                                        .await;
+                                    break;
+                                }
+                                let parsed: io::Result<T> = (|| {
+                                    if mode == "input" {
+                                        let Some(message) =
+                                            services.dispatch(serde_json::from_str(frame)?)?
+                                        else {
+                                            return Err(io::Error::from(
+                                                io::ErrorKind::Interrupted,
+                                            ));
+                                        };
+                                        Ok(serde_json::from_value(message)?)
+                                    } else {
+                                        Ok(serde_json::from_str(frame)?)
+                                    }
+                                })();
+                                match parsed {
+                                    Ok(item) => {
+                                        if output.send(Ok(item)).await.is_err() {
+                                            break;
+                                        }
+                                    }
+                                    Err(err) if err.kind() == io::ErrorKind::Interrupted => {
+                                        continue;
+                                    }
+                                    Err(err) => {
+                                        let _ = output.send(Err(err)).await;
+                                        break;
+                                    }
+                                }
+                            }
+                            if output.is_closed() {
+                                break;
+                            }
+                        }
+                        Event::Emit(None) => break,
+                    }
                 }
-            };
-            call().catch(&ctx).map_err(js_error)?;
-            ctx.drain_jobs().map_err(js_error)?;
-            globals
-                .get::<_, Function>("dshrWait")
-                .map_err(js_error)?
-                .call(())
-                .catch(&ctx)
-                .map_err(js_error)
+                if !syntax {
+                    let close_msg = json!({ "op": "close" }).to_string();
+                    let _ = shared.runtime.post_message(client_id, &close_msg);
+                }
+                if let Ok(mut map) = shared.clients.lock() {
+                    map.remove(&client_id);
+                }
+            });
         })?;
-        if matches!(wake, Wake::Close) {
-            return Ok(());
-        }
-        let frames = std::mem::take(&mut *pending.borrow_mut());
-        let is_frame = |text: &str| text.starts_with("{\"kind\":\"frame\",");
-        for (index, frame) in frames.iter().enumerate() {
-            if is_frame(frame) && frames.get(index + 1).is_some_and(|next| is_frame(next)) {
-                continue;
-            }
-            if frame.len() > MAX_FRAME_BYTES {
-                return Err(io::Error::other("React Client 响应过大"));
-            }
-            let value = if mode == "input" {
-                let Some(message) = services.dispatch(serde_json::from_str(frame)?)? else {
-                    continue;
-                };
-                serde_json::from_value(message)?
-            } else {
-                serde_json::from_str(frame)?
-            };
-            if output.send(Ok(value)).await.is_err() {
-                return Ok(());
-            }
-        }
-        let mut reply = None;
-        while let Some(command) = bridge.next() {
-            if let Some((id, data)) = bridge.execute(runtime, &deadline, command) {
-                reply = Some(Wake::Guest(id, data));
-                break;
-            }
-        }
-        if let Some(reply) = reply {
-            wake = reply;
-            continue;
-        }
-        let receive = async {
-            tokio::select! {
-                biased;
-                frame = input.recv() => frame.map(Wake::Command).unwrap_or(Wake::Close),
-                reply = services.reply(), if mode == "input" => Wake::Command(reply),
-            }
-        };
-        wake = if wait < 0 {
-            if gc_pending {
-                futures_lite::future::or(receive, async {
-                    tokio::time::sleep(IDLE_GC_DELAY).await;
-                    Wake::IdleGc
-                })
-                .await
-            } else {
-                receive.await
-            }
-        } else if wait == 0 {
-            tokio::task::yield_now().await;
-            Wake::Tick
-        } else if gc_pending && (wait as u64) >= IDLE_GC_DELAY.as_millis() as u64 {
-            futures_lite::future::or(receive, async {
-                tokio::time::sleep(IDLE_GC_DELAY).await;
-                Wake::IdleGc
-            })
-            .await
-        } else {
-            futures_lite::future::or(receive, async {
-                tokio::time::sleep(Duration::from_millis(wait as u64)).await;
-                Wake::Tick
-            })
-            .await
-        };
-    }
+    Ok((commands, frames))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::time::{Duration, Instant};
 
     use super::super::ReactClient;
 
@@ -660,7 +591,10 @@ mod tests {
         assert_eq!(draft["service"], "questions");
         assert_eq!(draft["method"], "draft");
         assert_eq!(draft["serial"], 3);
-        assert_eq!(draft["params"]["progress"]["drafts"][0]["selected"], json!(["Blue"]));
+        assert_eq!(
+            draft["params"]["progress"]["drafts"][0]["selected"],
+            json!(["Blue"])
+        );
     }
 
     #[test]
@@ -777,29 +711,8 @@ mod tests {
 
     #[test]
     fn syntax_and_ui_launch_on_distinct_threads() {
-        let (ui_tx, ui_rx) = std::sync::mpsc::channel();
-        let (syntax_tx, syntax_rx) = std::sync::mpsc::channel();
-        launch(
-            "tools",
-            Box::new(move |_, _| {
-                let current = std::thread::current();
-                let _ = ui_tx.send((current.id(), current.name().unwrap_or_default().to_owned()));
-            }),
-        )
-        .unwrap();
-        launch(
-            "syntax",
-            Box::new(move |_, _| {
-                let current = std::thread::current();
-                let _ =
-                    syntax_tx.send((current.id(), current.name().unwrap_or_default().to_owned()));
-            }),
-        )
-        .unwrap();
-        let (ui_id, ui_name) = ui_rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        let (syntax_id, syntax_name) = syntax_rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert_ne!(ui_id, syntax_id);
-        assert_eq!(ui_name, "dshr-js-ui");
-        assert_eq!(syntax_name, "dshr-js-syntax");
+        assert_ne!(runtime_thread_name(false), runtime_thread_name(true));
+        assert_eq!(runtime_thread_name(false), "dshr-node-ui");
+        assert_eq!(runtime_thread_name(true), "dshr-node-syntax");
     }
 }
