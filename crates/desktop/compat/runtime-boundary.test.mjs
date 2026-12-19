@@ -324,7 +324,7 @@ test('D-07 file and review cards cannot acquire a session host', async () => {
   assert.doesNotMatch(child, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar|Host::attach/);
   assert.doesNotMatch(await readFile(new URL('file_preview.rs', src), 'utf8'), /childSessionId|SidebarItem/);
   assert.doesNotMatch(dock, /ensure_(?:desktop|session)_host|SidebarHost::start|open_embedded_sidebar/);
-  assert.match(dock, /this\.open_selected_preview\(\s*scope,\s*this\.react_tool_cards\.serial,\s*address,\s*None,\s*true,\s*cx,?\s*\)/);
+  assert.match(dock, /this\.open_selected_preview\(\s*scope,\s*this\.react_tool_cards\.client\.serial,\s*address,\s*None,\s*true,\s*cx,?\s*\)/);
   assert.doesNotMatch(await readFile(new URL('sidebar_webview.rs', src), 'utf8'), /SidebarRequest|SidebarTab|\.resources/);
   assert.match(cards, /self\.show_review\(card, seq, turn, index, cx\)/);
   assert.match(await readFile(new URL('react_input_services.rs', src), 'utf8'), /input_catalog::skills\(/);

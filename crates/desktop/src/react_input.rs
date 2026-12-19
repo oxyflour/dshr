@@ -2,7 +2,6 @@
 use std::time::Duration;
 use std::{ops::Range, path::PathBuf, rc::Rc};
 
-use async_channel::Sender;
 use dshr_agent_core::SessionModel;
 use gpui::{
     AnyElement, Context, Div, EntityInputHandler, ScrollHandle, Window, div, prelude::*, px,
@@ -15,6 +14,7 @@ use super::{
     Conversation, TurnScope,
     composer_references::{DraftReference, ReferenceKind},
     react_host::{Event, Node, Presentation, ReactClient, Scroll, Surface, anchored_portal},
+    react_protocol::{HostedClient, ProtocolEnvelope, ProtocolFrame, ServiceInvoke},
 };
 use crate::ui_preferences::ReferencePreferences;
 
@@ -53,15 +53,14 @@ struct Draft {
 }
 
 pub(super) struct ReactInput {
-    sender: Option<Sender<Value>>,
+    pub(super) client: HostedClient,
     selection: Option<Selection>,
-    serial: u64,
     controls_serial: u64,
     revision: u64,
+    height: f32,
     draft: Option<Draft>,
     ready: bool,
     open: bool,
-    error: Option<String>,
     tree: Option<Node>,
     scrollbar: ScrollHandle,
     highlight: Option<(u32, usize)>,
@@ -79,6 +78,7 @@ struct ControlProjection {
     model: SessionModel,
     permission: Option<String>,
     locked: bool,
+    permission_locked: bool,
     blank: bool,
     agent_preset: Option<String>,
     agent_preset_locked: bool,
@@ -95,65 +95,52 @@ struct Enter {
 }
 
 #[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-#[allow(clippy::enum_variant_names)]
-enum Frame {
-    Providers,
-    Control {
-        id: u64,
-        method: String,
-        args: Value,
-    },
-    Frame {
-        revision: u64,
-        open: bool,
-        tree: Option<Box<Node>>,
-        #[serde(flatten)]
-        controls: Box<ControlTrees>,
-        #[serde(default)]
-        popup: bool,
-    },
-    Key {
-        revision: u64,
-        request: u64,
-        result: String,
-    },
-    Edit {
-        revision: u64,
-        start: usize,
-        end: usize,
-        event: String,
-        text: Option<String>,
-        reference: Option<Reference>,
-    },
-    File {
-        revision: u64,
-    },
-    Run {
-        revision: u64,
-        request: u64,
-        line: String,
-    },
-    Error {
-        text: String,
-    },
-    Notice {
-        text: String,
-    },
-    Focus {
-        id: u32,
-    },
-    FocusComposer,
-    Scroll {
-        id: u32,
-    },
+struct InputFrameExtra {
+    revision: u64,
+    open: bool,
+    #[serde(flatten)]
+    controls: ControlTrees,
+    #[serde(default)]
+    popup: bool,
 }
 
 #[derive(Deserialize)]
-struct Envelope {
-    serial: u64,
-    #[serde(flatten)]
-    frame: Frame,
+struct ControlParams {
+    method: String,
+    args: Value,
+}
+
+#[derive(Deserialize)]
+struct KeyParams {
+    revision: u64,
+    request: u64,
+    result: String,
+}
+
+#[derive(Deserialize)]
+struct EditParams {
+    revision: u64,
+    start: usize,
+    end: usize,
+    event: String,
+    text: Option<String>,
+    reference: Option<Reference>,
+}
+
+#[derive(Deserialize)]
+struct FileParams {
+    revision: u64,
+}
+
+#[derive(Deserialize)]
+struct RunParams {
+    revision: u64,
+    line: String,
+}
+
+#[derive(Deserialize)]
+struct NoticeParams {
+    text: String,
 }
 
 #[derive(Deserialize)]
@@ -183,15 +170,14 @@ impl Reference {
 impl ReactInput {
     pub(super) fn new(cx: &mut Context<Conversation>) -> Self {
         Self {
-            sender: None,
+            client: HostedClient::default(),
             selection: None,
-            serial: 0,
             controls_serial: 0,
             revision: 0,
+            height: 0.,
             draft: None,
             ready: false,
             open: false,
-            error: None,
             tree: None,
             scrollbar: ScrollHandle::new(),
             highlight: None,
@@ -210,22 +196,15 @@ impl ReactInput {
             .is_some_and(|selection| this.is_turn_scope(&selection.scope))
     }
 
-    fn send(&self, message: Value) {
-        if let Some(sender) = &self.sender {
-            let _ = sender.try_send(message);
-        }
-    }
-
     fn hide(&mut self) {
-        self.send(json!({ "kind": "hide" }));
+        self.client.hide();
         self.selection = None;
-        self.serial += 1;
+        self.client.bump_serial();
         self.controls_serial = 0;
         self.draft = None;
         self.ready = false;
         self.open = false;
         self.tree = None;
-        self.error = None;
         self.enter = None;
         self.accepted_edit = None;
         self.toggle_commands = false;
@@ -237,12 +216,11 @@ impl ReactInput {
 
     fn begin_switch(&mut self) {
         self.selection = None;
-        self.serial += 1;
+        self.client.bump_serial();
         self.draft = None;
         self.ready = false;
         self.open = false;
         self.tree = None;
-        self.error = None;
         self.enter = None;
         self.accepted_edit = None;
         self.toggle_commands = false;
@@ -252,16 +230,16 @@ impl ReactInput {
         self.projection = None;
     }
 
-    fn show(&self, height: f32, preferred: &SessionModel, presets: Value, home: Option<&PathBuf>) {
+    fn show(&self, height: f32, catalog: Value, presets: Value, home: Option<&PathBuf>) {
         if let Some(selection) = &self.selection {
-            self.send(json!({
-                "kind": "show", "serial": self.serial, "session": selection.scope.1,
+            self.client.send_scoped(json!({
+                "kind": "show", "session": selection.scope.1,
                 "referenceScope":{"home":home,"workspace":selection.scope.0,"current":selection.directory,
                     "preset":selection.preset, "locked":selection.locked},
                 "dark": selection.dark,
                 "teamClient": selection.team_client, "presets": presets,
                 "disabledClients": selection.disabled_clients.names(),
-                "catalog": crate::compatibility_host::native_model_catalog(preferred),
+                "catalog": catalog,
                 "height": height, "commands": selection.commands,
                 "skills": selection.skills,
                 "references": selection.references.ui,
@@ -277,16 +255,16 @@ impl ReactInput {
     fn track(&self) {
         let Some(draft) = &self.draft else { return };
         if self.selection.is_some() {
-            self.send(json!({
-                "kind": "track", "serial": self.serial, "revision": self.revision,
+            self.client.send_scoped(json!({
+                "kind": "track", "revision": self.revision,
                 "draft": draft.text, "caret": draft.caret, "frozen": draft.frozen, "children": draft.children,
             }));
         }
     }
 
     fn key(&self, key: &str, request: u64) {
-        self.send(json!({
-            "kind": "key", "serial": self.serial, "revision": self.revision, "key": key, "request": request,
+        self.client.send_scoped(json!({
+            "kind": "key", "revision": self.revision, "key": key, "request": request,
         }));
     }
 }
@@ -299,7 +277,7 @@ impl Conversation {
     ) -> Option<AnyElement> {
         let anchor = self.react_composer.input_anchor.clone();
         let width = anchor.get()?.size.width;
-        let serial = self.react_input.serial;
+        let serial = self.react_input.client.serial;
         let surface = div()
             .w(width)
             .bg(cx.theme().colors.popover)
@@ -311,15 +289,15 @@ impl Conversation {
             surface.into_any_element(),
             move |this| {
                 let client = &this.react_input;
-                if client.serial == serial {
-                    client.send(json!({"kind":"outside", "serial":serial}));
+                if client.client.serial == serial {
+                    client.client.send(json!({"kind":"outside", "serial":serial}));
                 }
             },
         )
     }
 
     pub(super) fn request_composer_command_menu(&mut self, cx: &mut Context<Self>) {
-        if self.ui_preferences.command_menu && self.react_input.error.is_none() {
+        if self.ui_preferences.command_menu && self.react_input.client.error.is_none() {
             self.react_input.toggle_commands = true;
         } else {
             self.choose_attachments(cx);
@@ -332,62 +310,10 @@ impl Conversation {
 
     pub(super) fn refresh_input_catalogs(&self) {
         let client = &self.react_input;
-        client.send(json!({"kind": "catalogChanged", "serial": client.serial}));
+        client.client.send_scoped(json!({"kind": "catalogChanged"}));
     }
 
-    fn start_react_input(&mut self, cx: &mut Context<Self>) {
-        let client = &mut self.react_input;
-        if client.sender.is_some() {
-            return;
-        }
-        // Opening only enqueues work. Archive access and JS setup run on the UI runtime thread.
-        let (sender, frames) = match ReactClient::Input.open() {
-            Ok(channels) => channels,
-            Err(error) => {
-                client.error = Some(error.to_string());
-                client.enter = None;
-                return;
-            }
-        };
-        client.sender = Some(sender);
-        cx.spawn(async move |view, cx| {
-            while let Ok(frame) = frames.recv().await {
-                match frame {
-                    Ok(frame) => {
-                        if view
-                            .update(cx, |this, cx| this.react_input_frame(frame, cx))
-                            .is_err()
-                        {
-                            return;
-                        }
-                    }
-                    Err(error) => {
-                        let _ = view.update(cx, |this, _| {
-                            this.react_input.error = Some(error.to_string());
-                        });
-                        break;
-                    }
-                }
-            }
-            let _ = view.update(cx, |this, cx| {
-                let client = &mut this.react_input;
-                client.sender = None;
-                client.open = false;
-                client.tree = None;
-                client.controls.clear();
-                client.controls_serial = 0;
-                client.enter = None;
-                if client.selection.is_some() && client.error.is_none() {
-                    client.error = Some("原版输入 Client 已退出。".into());
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    fn connect_react_input(&mut self, height: f32, cx: &mut Context<Self>) {
-        self.start_react_input(cx);
+    fn show_react_input(&mut self, cx: &mut Context<Self>) {
         let menu = &self.preset_menu;
         let presets = menu
             .options
@@ -398,11 +324,46 @@ impl Conversation {
                 })
             })
             .collect();
+        let catalog = self.build_model_catalog();
         self.react_input.show(
-            height,
-            &self.default_model,
+            self.react_input.height,
+            catalog,
             Value::Array(presets),
             self.data_home.as_ref().ok(),
+        );
+        if self.react_input.selection.as_ref().is_some_and(|s| s.models) {
+            self.load_provider_models(false, cx);
+        }
+    }
+
+    fn connect_react_input(&mut self, height: f32, cx: &mut Context<Self>) {
+        self.react_input.height = height;
+        if self.react_input.client.worker.is_some() {
+            self.show_react_input(cx);
+            return;
+        }
+        HostedClient::ensure_started(
+            self,
+            ReactClient::Input,
+            "原版输入 Client 已退出。",
+            |this| &mut this.react_input.client,
+            cx,
+            |this, cx| this.show_react_input(cx),
+            |this, envelope, cx| {
+                this.react_input_frame(envelope, cx);
+                true
+            },
+            |this, _| {
+                let client = &mut this.react_input;
+                client.open = false;
+                client.tree = None;
+                client.controls.clear();
+                client.controls_serial = 0;
+                client.enter = None;
+                if client.selection.is_none() {
+                    client.client.error = None;
+                }
+            },
         );
     }
 
@@ -431,7 +392,7 @@ impl Conversation {
             || (references.ui && text.contains('@'))
             || self.react_input.open
             || toggle_commands;
-        if !relevant && !models && !permissions && !agent_preset && self.react_input.error.is_some()
+        if !relevant && !models && !permissions && !agent_preset && self.react_input.client.error.is_some()
         {
             self.refresh_react_input();
         }
@@ -497,7 +458,7 @@ impl Conversation {
         let changed = self.react_input.selection.as_ref() != Some(&selection);
         let height = (f32::from(window.viewport_size().height) / 2. - 45.).clamp(125., 400.);
         if changed {
-            let keep_triggers = self.react_input.sender.is_some()
+            let keep_triggers = self.react_input.client.worker.is_some()
                 && self.react_input.selection.as_ref().is_some_and(|old| {
                     old.dark == selection.dark
                         && old.models == selection.models
@@ -512,6 +473,10 @@ impl Conversation {
             self.react_input.selection = Some(selection);
             self.react_input.toggle_commands = toggle_commands;
         }
+        let stopping = self
+            .cancellation
+            .as_ref()
+            .is_some_and(dshr_agent_core::Cancellation::is_cancelled);
         let projection = ControlProjection {
             model: self.current_model().clone(),
             permission: self
@@ -519,6 +484,7 @@ impl Conversation {
                 .as_ref()
                 .map(|state| state.current_value.clone()),
             locked: !editing,
+            permission_locked: archived || !self.can_change_selection() || stopping,
             blank: !self.turn_started,
             agent_preset: self.command_preset().map(str::to_owned),
             agent_preset_locked: self.agent_preset_locked,
@@ -534,7 +500,9 @@ impl Conversation {
         if client.projection.as_ref() != Some(&projection) {
             client.projection = Some(projection);
             if !changed {
-                client.send(json!({"kind": "controls", "serial": client.serial, "controls": client.projection}));
+                client
+                    .client
+                    .send_scoped(json!({"kind": "controls", "controls": client.projection}));
             }
         }
         if client.draft.as_ref() != Some(&draft) {
@@ -546,12 +514,9 @@ impl Conversation {
         if toggle_commands
             && client.ready
             && !frozen
-            && client.sender.as_ref().is_some_and(|sender| {
-                sender
-                    .try_send(json!({"kind":"toggleCommands", "serial":client.serial,
-                "revision":client.revision}))
-                    .is_ok()
-            })
+            && client
+                .client
+                .send_scoped(json!({"kind":"toggleCommands", "revision":client.revision}))
         {
             client.toggle_commands = false;
         }
@@ -559,7 +524,7 @@ impl Conversation {
             self.connect_react_input(height, cx);
         }
         let client = &self.react_input;
-        if frozen && !client.controls.command_popup && client.error.is_none() {
+        if frozen && !client.controls.command_popup && client.client.error.is_none() {
             return None;
         }
         if let Some(tree) = &client.tree {
@@ -570,7 +535,7 @@ impl Conversation {
             };
             return Some(div().w_full().child(tree));
         }
-        client.error.as_ref().map(|error| {
+        client.client.error.as_ref().map(|error| {
             div()
                 .text_sm()
                 .child(format!("无法加载原版输入菜单：{error}"))
@@ -600,7 +565,7 @@ impl Conversation {
     pub(super) fn react_input_enter(&mut self, accelerated: bool) -> bool {
         let client = &mut self.react_input;
         let starting = !client.ready
-            && client.error.is_none()
+            && client.client.error.is_none()
             && client
                 .draft
                 .as_ref()
@@ -622,25 +587,29 @@ impl Conversation {
         true
     }
 
-    fn react_input_frame(&mut self, envelope: Envelope, cx: &mut Context<Self>) {
-        let client = &self.react_input;
-        if client.serial != envelope.serial || client.selection.is_none() {
+    fn react_input_frame(&mut self, envelope: ProtocolEnvelope, cx: &mut Context<Self>) {
+        let serial = self.react_input.client.serial;
+        if !envelope.matches(serial) || self.react_input.selection.is_none() {
             return;
         }
-        if !client.is_current(self) {
+        if !self.react_input.is_current(self) {
             return;
         }
-        let client = &mut self.react_input;
         match envelope.frame {
-            Frame::Control { id, method, args } => self.input_control(id, &method, args, cx),
-            Frame::Providers => self.load_provider_models(cx),
-            Frame::Frame {
-                revision,
-                open,
-                tree,
-                controls,
-                popup,
-            } if revision == client.revision => {
+            ProtocolFrame::Frame { tree, extra } => {
+                let Ok(InputFrameExtra {
+                    revision,
+                    open,
+                    controls,
+                    popup,
+                }) = serde_json::from_value(Value::Object(extra))
+                else {
+                    return;
+                };
+                let client = &mut self.react_input;
+                if revision != client.revision {
+                    return;
+                }
                 if !client.ready {
                     client.ready = true;
                     if let Some(enter) = &client.enter {
@@ -655,17 +624,69 @@ impl Conversation {
                     }
                     client.highlight = highlight;
                 }
-                client.controls.apply(*controls, popup, tree.as_deref(), cx);
-                client.controls_serial = client.serial;
+                client.controls.apply(controls, popup, tree.as_deref(), cx);
+                client.controls_serial = client.client.serial;
                 client.tree = tree.map(|node| *node);
                 cx.notify();
                 self.apply_input_control_focus(cx);
             }
-            Frame::Key {
-                revision,
-                request,
-                result,
-            } => {
+            ProtocolFrame::Invoke(invoke) if invoke.service == "input" => {
+                self.react_input_invoke(serial, invoke, cx);
+            }
+            ProtocolFrame::Error { text } => {
+                let client = &mut self.react_input;
+                client.enter = None;
+                client.client.error = Some(text);
+                cx.notify();
+            }
+            ProtocolFrame::Focus { id: Some(id) } => {
+                self.react_input.controls.request_focus(id);
+                self.apply_input_control_focus(cx);
+                cx.notify();
+            }
+            ProtocolFrame::Scroll { id, .. } => {
+                let client = &mut self.react_input;
+                client.controls.request_scroll(id, client.tree.as_ref());
+                cx.notify();
+            }
+            ProtocolFrame::Invoke(_)
+            | ProtocolFrame::Patch { .. }
+            | ProtocolFrame::Card { .. }
+            | ProtocolFrame::Focus { id: None }
+            | ProtocolFrame::Copy { .. }
+            | ProtocolFrame::External { .. }
+            | ProtocolFrame::Cancel { .. } => {}
+        }
+    }
+
+    fn react_input_invoke(
+        &mut self,
+        serial: u64,
+        invoke: ServiceInvoke,
+        cx: &mut Context<Self>,
+    ) {
+        match invoke.method.as_str() {
+            "providers" => self.load_provider_models(true, cx),
+            "control" => {
+                let Some(request) = invoke.request else {
+                    return;
+                };
+                let Ok(ControlParams { method, args }) = serde_json::from_value(invoke.params)
+                else {
+                    return;
+                };
+                self.input_control(request, &method, args, cx);
+            }
+            "key" => {
+                let Ok(KeyParams {
+                    revision,
+                    request,
+                    result,
+                }) = serde_json::from_value(invoke.params)
+                else {
+                    return;
+                };
+                let client = &mut self.react_input;
                 if client
                     .enter
                     .as_ref()
@@ -677,23 +698,26 @@ impl Conversation {
                     }
                 }
             }
-            Frame::Edit {
-                revision,
-                start,
-                end,
-                event,
-                text,
-                reference,
-            } => {
+            "edit" => {
+                let Ok(EditParams {
+                    revision,
+                    start,
+                    end,
+                    event,
+                    text,
+                    reference,
+                }) = serde_json::from_value(invoke.params)
+                else {
+                    return;
+                };
                 let Some(window) = self.main_window else {
                     return;
                 };
                 let view = cx.weak_entity();
-                let serial = envelope.serial;
                 cx.defer(move |app| {
                     let _ = window.update(app, |_, window, app| {
                         let _ = view.update(app, |this, cx| {
-                            if this.react_input.serial == serial
+                            if this.react_input.client.serial == serial
                                 && this.react_input_draft_current(revision, cx)
                             {
                                 this.apply_react_edit(
@@ -710,36 +734,31 @@ impl Conversation {
                     });
                 });
             }
-            Frame::File { revision } => {
-                self.after_react_edit(envelope.serial, revision, None, cx);
+            "file" => {
+                let Ok(FileParams { revision }) = serde_json::from_value(invoke.params) else {
+                    return;
+                };
+                self.after_react_edit(serial, revision, None, cx);
             }
-            Frame::Run {
-                revision,
-                request,
-                line,
-            } => {
-                self.after_react_edit(envelope.serial, revision, Some((request, line)), cx);
+            "run" => {
+                let Some(request) = invoke.request else {
+                    return;
+                };
+                let Ok(RunParams { revision, line }) = serde_json::from_value(invoke.params)
+                else {
+                    return;
+                };
+                self.after_react_edit(serial, revision, Some((request, line)), cx);
             }
-            Frame::Error { text } => {
-                client.enter = None;
-                client.error = Some(text);
-                cx.notify();
-            }
-            Frame::Notice { text } => {
+            "notice" => {
+                let Ok(NoticeParams { text }) = serde_json::from_value(invoke.params) else {
+                    return;
+                };
                 self.status = Some(text);
                 cx.notify();
             }
-            Frame::Focus { id } => {
-                client.controls.request_focus(id);
-                self.apply_input_control_focus(cx);
-                cx.notify();
-            }
-            Frame::FocusComposer => {
+            "focusComposer" => {
                 self.focus_input(self.composer.read(cx).focus_handle_ref().clone(), cx);
-            }
-            Frame::Scroll { id } => {
-                client.controls.request_scroll(id, client.tree.as_ref());
-                cx.notify();
             }
             _ => {}
         }
@@ -761,11 +780,12 @@ impl Conversation {
             return;
         };
         let view = cx.weak_entity();
-        let serial = self.react_input.serial;
+        let serial = self.react_input.client.serial;
         cx.defer(move |app| {
             let _ = window.update(app, |_, window, app| {
                 let _ = view.update(app, |this, _| {
-                    if this.react_input.serial == serial && this.react_input.is_current(this) {
+                    if this.react_input.client.serial == serial && this.react_input.is_current(this)
+                    {
                         window.focus(&focus);
                     }
                 });
@@ -861,14 +881,14 @@ impl Conversation {
             let _ = view.update(app, |this, cx| {
                 let scope = this.selected_scope();
                 let client = &mut this.react_input;
-                if client.serial != serial
+                if client.client.serial != serial
                     || client.selection.as_ref().map(|selection| &selection.scope) != scope.as_ref()
                 {
                     return;
                 }
                 let accepted = client.accepted_edit.take() == Some(revision);
                 if let Some((request, line)) = command {
-                    client.send(json!({ "kind": "run", "serial": serial, "request": request, "allowed": accepted }));
+                    client.client.reply(serial, request, json!({ "allowed": accepted }));
                     if accepted && line == "/export" {
                         match this.submit_attachments("") {
                             Ok(parts) => this.send_export_command("/export", "", parts, cx),
@@ -887,7 +907,7 @@ impl Conversation {
 
     fn render_react_input(&self, node: &Node, cx: &Context<Self>) -> AnyElement {
         let client = &self.react_input;
-        let serial = client.serial;
+        let serial = client.client.serial;
         let revision = client.revision;
         Surface {
             namespace: "react-input",
@@ -914,8 +934,8 @@ impl Conversation {
 
     fn react_input_pointer(&self, serial: u64, revision: u64, id: u32, event: &str) {
         let client = &self.react_input;
-        if serial == client.serial && revision == client.revision && client.open {
-            client.send(json!({
+        if serial == client.client.serial && revision == client.revision && client.open {
+            client.client.send(json!({
                 "kind": "pointer", "serial": serial, "revision": revision, "id": id, "event": event,
             }));
         }
@@ -1094,13 +1114,17 @@ pub(crate) fn assert_native_input_menu_geometry(
                         if frame["kind"] == "connect" && frame["serial"] == serial {
                             return Err(io::Error::other("reference requested a session Host"));
                         }
-                        if frame["kind"] == "control" && frame["serial"] == serial {
-                            let value = input_core::fixture_commit(home, workspace, &frame)?;
-                            send(json!({"kind":"reply","serial":serial,"id":frame["id"],"result":{"ok":true,"value":value}}))?;
+                        if frame["kind"] == "invoke"
+                            && frame["service"] == "input"
+                            && frame["method"] == "control"
+                            && frame["serial"] == serial
+                        {
+                            let value = input_core::fixture_commit(home, workspace, &frame["params"])?;
+                            send(json!({"kind":"reply","serial":serial,"request":frame["request"],"result":{"ok":true,"value":value}}))?;
                             continue;
                         }
                         if frame["kind"] == "error" { return Err(io::Error::other(frame.to_string())); }
-                        if frame["serial"] == serial && frame["revision"] == revision { return Ok(frame); }
+                        if frame["kind"] == "frame" && frame["serial"] == serial && frame["revision"] == revision { return Ok(frame); }
                     }
                 }
             };
@@ -1344,9 +1368,9 @@ pub(crate) fn assert_native_input_menu_geometry(
                             references: this.ui_preferences.references, team_client: true, models: true, permissions: true, agent_preset: false,
                             dark: selector.dark,
                         });
-                        this.react_input.serial = selector.serial;
+                        this.react_input.client.serial = selector.serial;
                         this.react_input.controls_serial = selector.serial;
-                        this.react_input.sender = Some(events);
+                        this.react_input.client.worker = Some(events);
                         this.react_input.controls.geometry_probe = Some((selector.popup, Geometry::default(), measurements));
                         this.react_input.controls.menu_bounds = probes.clone();
                         this.react_input.controls.apply(selector.opened, false, None, cx);

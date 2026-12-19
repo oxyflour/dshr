@@ -67,7 +67,7 @@ export function createReview(host, slots, locale, renderSlot) {
     const tab = { id, signal: controller.signal, navigation: { revision: ticket, params: { index } },
       contentId: 'dsh-resource://changes-review/session/' + encodeURIComponent(sessionId) + '/' + seq + '/' + turn,
       actions: { openResource(address) {
-        if (!controller.signal.aborted) host.emit(view, 'reviewResource', { ticket, seq, index: active, address });
+        if (!controller.signal.aborted) host.invoke(view, 'tools', 'reviewResource', { ticket, seq, index: active, address });
       } } };
     const url = 'api/changes.diff?' + new URLSearchParams({ sessionId, seq: String(seq), index: String(active) });
     const diff = bindings.useChangesDiff(rows => rows[url]);

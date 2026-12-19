@@ -207,8 +207,14 @@ impl SystemPromptSettings {
                 json!({"name":"working-directory:current", "text": format!("Current working directory: {}.", json!(path))}),
             );
         }
-        if !writable_roots.is_empty()
-            && session.sandbox_mode()? == dshr_agent_core::SandboxMode::WorkspaceWrite
+        let sandbox_mode = session.sandbox_mode()?;
+        if sandbox_mode == dshr_agent_core::SandboxMode::FullAccess {
+            sections.push(json!({
+                "name": "sandbox:policy",
+                "text": "Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations."
+            }));
+        } else if !writable_roots.is_empty()
+            && sandbox_mode == dshr_agent_core::SandboxMode::WorkspaceWrite
         {
             let workspace = json!(session.workspace());
             let extra = json!(writable_roots);

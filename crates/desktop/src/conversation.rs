@@ -3,7 +3,6 @@ use std::{
     env, io,
     path::{Path, PathBuf},
     sync::{
-        OnceLock,
         atomic::{AtomicU64, Ordering},
         mpsc,
     },
@@ -24,13 +23,11 @@ use dshr_agent_core::{
 };
 use gpui::{
     App, Context, Div, Entity, EntityInputHandler, ExternalPaths, FocusHandle, FontWeight,
-    KeyBinding, ListAlignment, ListOffset, ListState, PathPromptOptions, SharedString, StyledImage,
-    Subscription, Window, div, img, list, prelude::*, px,
+    KeyBinding, ListAlignment, ListOffset, ListState, PathPromptOptions, StyledImage, Subscription,
+    Window, div, img, list, prelude::*, px,
 };
 use rok_ui::components::input as input_actions;
-use rok_ui::prelude::{
-    ActiveTheme, AppRoot, Attachment, Button, Dialog, Icon, IconName, InputState,
-};
+use rok_ui::prelude::{ActiveTheme, AppRoot, Attachment, Dialog, InputState};
 use serde_json::{Value, json};
 
 use crate::child_turns::{ChildTurns, allowed_tools};
@@ -48,64 +45,6 @@ const USER_BUBBLE_WIDTH: f32 = 0.78;
 const TRANSCRIPT_ROW_PADDING: f32 = 20.;
 const USER_BUBBLE_PADDING: f32 = 16.;
 const REFERENCE_SEND_ERROR: &str = "引用插件已停用。请重新启用插件或移除草稿中的引用。";
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ComposerPrimary {
-    Stop,
-    Sending,
-    Send,
-    Continue,
-    Queue,
-    Steer,
-}
-
-impl ComposerPrimary {
-    fn resolve(
-        running: bool,
-        pending: bool,
-        has_draft: bool,
-        blocked: bool,
-        retryable: bool,
-        deliverable: Option<InputPlacement>,
-    ) -> Self {
-        if pending {
-            return Self::Sending;
-        }
-        if running && (!has_draft || blocked) {
-            return Self::Stop;
-        }
-        if !running && !has_draft && !blocked && retryable {
-            return Self::Continue;
-        }
-        match deliverable.filter(|_| running) {
-            Some(InputPlacement::Queue) => Self::Queue,
-            Some(InputPlacement::Steer) => Self::Steer,
-            None => Self::Send,
-        }
-    }
-
-    fn tooltip(self) -> &'static str {
-        match self {
-            Self::Stop => "停止",
-            Self::Sending => "发送中",
-            Self::Send => "发送 · Enter",
-            Self::Continue => "继续生成",
-            Self::Queue => "排队 · Enter",
-            Self::Steer => "插入当前回合 · Enter",
-        }
-    }
-
-    fn button_id(self) -> &'static str {
-        match self {
-            Self::Stop => "composer-stop",
-            Self::Sending => "composer-sending",
-            Self::Send => "composer-send",
-            Self::Continue => "composer-continue",
-            Self::Queue => "composer-enqueue",
-            Self::Steer => "composer-steer",
-        }
-    }
-}
 
 #[path = "agent_presets.rs"]
 mod agent_presets;
@@ -134,8 +73,6 @@ mod markdown_images;
 mod markdown_math;
 #[path = "markdown_view.rs"]
 mod markdown_view;
-#[path = "message_actions.rs"]
-mod message_actions;
 #[path = "message_quotes.rs"]
 mod message_quotes;
 #[path = "models.rs"]
@@ -160,6 +97,8 @@ mod react_host;
 mod react_input;
 #[path = "react_presented_files.rs"]
 mod react_presented_files;
+#[path = "react_protocol.rs"]
+mod react_protocol;
 #[path = "react_questions.rs"]
 mod react_questions;
 #[cfg(test)]
@@ -211,6 +150,7 @@ pub(crate) use session_schedule::hosted_schedule_rpc;
 pub(crate) use session_schedule::{has_saved_schedule_work, schedule_task_involves};
 #[path = "session_search.rs"]
 mod session_search;
+#[cfg(test)]
 #[path = "session_statistics.rs"]
 pub(super) mod session_statistics;
 #[path = "session_subagents.rs"]
@@ -245,7 +185,7 @@ mod workspace_navigation;
 pub(super) mod workspace_open;
 
 use crate::compatibility_host::PluginsPage;
-use background_turns::{BackgroundTurn, TurnStatus, sidebar_status_dot};
+use background_turns::{BackgroundTurn, TurnStatus};
 use composer_attachments::{ComposerAttachments, InitialSubmission, file_metadata};
 use composer_queue::{ComposerQueue, submitted_preview};
 use session_search::{SearchSessions, SessionSearch};
@@ -404,7 +344,6 @@ struct Message {
     job_notice: Option<JobNotice>,
     feedback_id: Option<String>,
     reply_actions: Option<session_transcript::ReplyActions>,
-    credentials: OnceLock<credential_display::CredentialDisplay>,
     session_references: Vec<String>,
     skill_message_seq: Option<u64>,
     skill_names: Vec<String>,
@@ -538,6 +477,20 @@ impl MessageAttachment {
 }
 
 impl Message {
+    pub(super) fn copy_text(&self) -> Option<&str> {
+        match self.role {
+            MessageRole::User if !self.text.is_empty() => Some(&self.text),
+            MessageRole::Assistant => Some(
+                self.reply_actions
+                    .as_ref()?
+                    .copy_text
+                    .as_deref()
+                    .unwrap_or(&self.text),
+            ),
+            _ => None,
+        }
+    }
+
     fn visible_user(
         event: &Value,
         evidence: Option<&dshr_agent_core::JobNoticeEvidence>,
@@ -574,7 +527,6 @@ impl Message {
             command: None,
             feedback_id: None,
             reply_actions: None,
-            credentials: Default::default(),
             session_references: Vec::new(),
             skill_message_seq: None,
             skill_names: Vec::new(),
@@ -599,7 +551,6 @@ impl Message {
             job_notice: None,
             feedback_id: None,
             reply_actions: None,
-            credentials: Default::default(),
             session_references: Vec::new(),
             skill_message_seq: None,
             skill_names: Vec::new(),
@@ -660,7 +611,6 @@ impl Message {
             command: None,
             feedback_id: None,
             reply_actions: None,
-            credentials: Default::default(),
             session_references: Vec::new(),
             skill_message_seq: None,
             skill_names: Vec::new(),
@@ -708,6 +658,7 @@ pub struct Conversation {
     todos: composer_todos::ComposerTodos,
     title_editor: Option<TitleEditor>,
     permission: Option<SessionPermission>,
+    permission_seq: Option<u64>,
     inherits_default_permission: bool,
     model: Option<SessionModel>,
     agent_preset: Option<(String, String)>,
@@ -715,13 +666,15 @@ pub struct Conversation {
     preset_menu: crate::delegation_preferences::PresetMenu,
     preset_catalog_load: Option<agent_presets::PresetCatalogLoad>,
     default_model: SessionModel,
+    provider_models: Option<Vec<dshr_agent_core::compat_model::DesktopModelGroup>>,
+    provider_models_loading: bool,
+    provider_models_generation: u64,
     ui_preferences: UiPreferences,
     composer: Entity<InputState>,
     composer_text: composer_references::ComposerText,
     react_input: react_input::ReactInput,
     control_pending: bool,
     session_exporting: bool,
-    statistics_panel: Option<(TurnScope, session_statistics::StatisticsPanel)>,
     workspace_open: workspace_open::WorkspaceOpen,
     markdown_image_preview: Option<(TurnScope, markdown_images::MarkdownImage, String)>,
     attachments: ComposerAttachments,
@@ -729,11 +682,8 @@ pub struct Conversation {
     retryable_failure: Option<u64>,
     queue: ComposerQueue,
     messages: session_transcript::TranscriptRows,
-    copied_message: Option<message_actions::CopiedMessage>,
-    revealed_credentials: HashSet<(u64, usize)>,
     transcript: ListState,
     follow_tail: bool,
-    turn_navigation: turn_navigation::TurnNavigation,
     #[cfg(feature = "render-probe")]
     render_probe: Option<render_probe::RenderProbe>,
     #[cfg(feature = "render-probe")]
@@ -887,6 +837,7 @@ impl Conversation {
             todos: composer_todos::ComposerTodos::default(),
             title_editor: None,
             permission: None,
+            permission_seq: None,
             inherits_default_permission: true,
             model: None,
             agent_preset: None,
@@ -894,13 +845,15 @@ impl Conversation {
             preset_menu: Default::default(),
             preset_catalog_load: None,
             default_model: SessionModel::native_default(),
+            provider_models: None,
+            provider_models_loading: false,
+            provider_models_generation: 0,
             ui_preferences: UiPreferences::default(),
             composer,
             composer_text: Default::default(),
             react_input: react_input::ReactInput::new(cx),
             control_pending: false,
             session_exporting: false,
-            statistics_panel: None,
             workspace_open: Default::default(),
             markdown_image_preview: None,
             attachments: ComposerAttachments::default(),
@@ -908,11 +861,8 @@ impl Conversation {
             retryable_failure: None,
             queue: ComposerQueue::default(),
             messages: Default::default(),
-            copied_message: None,
-            revealed_credentials: HashSet::new(),
             transcript,
             follow_tail: true,
-            turn_navigation: Default::default(),
             #[cfg(feature = "render-probe")]
             render_probe: render_probe::RenderProbe::load(),
             #[cfg(feature = "render-probe")]
@@ -1087,7 +1037,6 @@ impl Conversation {
                 self.close_session_plugins(cx);
                 self.suspend_selected_turn(cx);
                 self.markdown_image_preview = None;
-                self.statistics_panel = None;
                 self.status = None;
                 self.save_composer_text(cx);
                 self.save_pending_question_drafts(cx);
@@ -1111,6 +1060,7 @@ impl Conversation {
                 self.agent_preset = None;
                 self.agent_preset_locked = false;
                 self.refresh_preset_menu();
+                self.permission_seq = None;
                 self.inherits_default_permission = true;
                 self.load_default_permission();
                 self.restore_composer_text(cx);
@@ -1342,25 +1292,6 @@ impl Conversation {
             self.status = Some(error.to_string());
         }
         cx.notify();
-    }
-
-    fn stop_composer_button(id: &'static str, stopping: bool, cx: &mut Context<Self>) -> Button {
-        Button::new(id)
-            .tooltip(ComposerPrimary::Stop.tooltip())
-            .w(px(34.))
-            .h(px(34.))
-            .p_0()
-            .rounded_full()
-            .disabled(stopping)
-            // DSH-ADAPT[composer-stop] 原生停止按钮仅在停止请求处理中降到禁用透明度。
-            .when(stopping, |button| button.opacity(0.4))
-            .child(
-                div()
-                    .size(px(10.))
-                    .rounded(px(2.))
-                    .bg(cx.theme().colors.primary_foreground),
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.cancel_turn(cx)))
     }
 
     fn supports_images(&self) -> bool {
@@ -2206,7 +2137,14 @@ impl Conversation {
                     if let Some(seq) = history.through_seq {
                         self.reflect_plan(history.plan, seq);
                     }
-                    self.restore_permission(&history);
+                    if !self.control_pending
+                        && self
+                            .permission_seq
+                            .is_none_or(|seq| history.through_seq.is_some_and(|h| h >= seq))
+                    {
+                        self.restore_permission(&history);
+                        self.permission_seq = history.through_seq;
+                    }
                     self.todos.rows = history.todos;
                     self.restore_continued_questions(history.continued_questions, cx);
                     if let Ok(id) = self.session.as_ref() {
@@ -2276,10 +2214,8 @@ impl Conversation {
     }
 
     fn reset_transcript(&mut self) {
-        self.revealed_credentials.clear();
         self.messages.reset_layout();
         self.transcript.reset(self.messages.display_len());
-        self.turn_navigation = Default::default();
         self.follow_tail = true;
         self.scroll_to_latest();
     }
@@ -2295,9 +2231,6 @@ impl Conversation {
             || self.ui_preferences.model_client != settings.model_client
             || self.ui_preferences.permission_client != settings.permission_client
             || self.ui_preferences.agent_preset_client != settings.agent_preset_client;
-        if mask_changed {
-            self.revealed_credentials.clear();
-        }
         if mask_changed
             || reference_ui_changed
             || skills_changed
@@ -2322,12 +2255,12 @@ impl Conversation {
         } else {
             self.refresh_input_catalogs();
         }
+        if self.ui_preferences.model_client {
+            self.load_provider_models(true, cx);
+        }
         self.refresh_hosted_skills();
         if settings.references.ui && self.status.as_deref() == Some(REFERENCE_SEND_ERROR) {
             self.status = None;
-        }
-        if settings.compact_performance_usage {
-            self.statistics_panel = None;
         }
         if settings.max_title_bytes.is_none() {
             self.title_editor = None;
@@ -2353,6 +2286,7 @@ impl Conversation {
             {
                 "read-only" => Some(InteractivePermissionPreset::ReadOnly),
                 "workspace-write" => Some(InteractivePermissionPreset::WorkspaceWrite),
+                "danger-full-access" => Some(InteractivePermissionPreset::FullAccess),
                 _ => None,
             }
         })
@@ -2413,359 +2347,30 @@ impl Conversation {
         prompt.reply.send(decision).is_ok()
     }
 
-    fn workspace_group(
-        &self,
-        path: PathBuf,
-        entries: &[(&PathBuf, &String)],
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let navigating = self.can_change_selection();
+    fn sidebar(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> Div {
         let colors = cx.theme().colors.clone();
-        let selected = self
-            .workspace
-            .as_ref()
-            .is_ok_and(|current| same_workspace(current, &path));
-        let expanded = self.workspace_expanded(&path);
-        let toggle_path = path.clone();
-        let create_path = path.clone();
-        let label = self.workspace_title(&path);
-        let identity = path.display().to_string();
-        let header =
-            div()
-                .flex()
-                .items_center()
-                .gap_1()
-                .child(
-                    Button::new(SharedString::from(format!("workspace-{identity}")))
-                        .flex_1()
-                        .min_w_0()
-                        .justify_start()
-                        .ghost()
-                        .small()
-                        .icon(if expanded {
-                            IconName::ChevronDown
-                        } else {
-                            IconName::ChevronRight
-                        })
-                        .tooltip(identity.clone())
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .min_w_0()
-                                .child(Icon::new(IconName::Folder).size(px(14.)).color(
-                                    if selected {
-                                        colors.primary
-                                    } else {
-                                        colors.muted_foreground
-                                    },
-                                ))
-                                .child(div().min_w_0().truncate().child(label)),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.set_workspace_expanded(&toggle_path, !expanded, cx);
-                        })),
-                )
-                .child(
-                    Button::new(SharedString::from(format!("workspace-new-{identity}")))
-                        .icon_only(IconName::Plus)
-                        .tooltip("在此工作区新建会话")
-                        .ghost()
-                        .small()
-                        .disabled(!navigating)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.create_workspace_session(create_path.clone(), cx);
-                        })),
-                );
-        let group = div().flex().flex_col().gap_1().child(header);
-        if !expanded {
-            return group;
-        }
-        let provisional = selected
-            && self.archive_filter != ArchiveFilter::Only
-            && self
-                .session
-                .as_ref()
-                .is_ok_and(|current| !entries.iter().any(|(_, id)| *id == current));
-        let (mut active_entries, archived_entries): (Vec<_>, Vec<_>) = entries
-            .iter()
-            .copied()
-            .filter(|(_, id)| {
-                self.archive_filter
-                    .includes(self.workspace_state.flags(id).archived)
-            })
-            .partition(|(_, id)| !self.workspace_state.flags(id).archived);
-        active_entries
-            .sort_by_key(|(_, id)| self.workspace_state.pin_position(id).unwrap_or(usize::MAX));
-        let sessions = active_entries
-            .into_iter()
-            .map(|(path, id)| {
-                let scope = (path.clone(), id.clone());
-                let background = self.background_turns.get(&scope);
-                let title = self.display_title(id);
-                let status = self.navigation_turn_status(&scope);
-                let selected = self.is_turn_scope(&scope);
-                let tooltip = status.map_or_else(
-                    || title.to_owned(),
-                    |status| format!("{title} · {}", status.label()),
-                );
-                let (path, id) = scope.clone();
-                let pinned = self.workspace_state.flags(&id).pinned;
-                let row = div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .w_full()
-                    .min_w_0()
-                    .child(sidebar_status_dot(status, cx))
-                    .child(div().flex_1().min_w_0().truncate().child(title.to_owned()))
-                    .children(status.map(|status| {
-                        div()
-                            .flex_shrink_0()
-                            .whitespace_nowrap()
-                            .text_xs()
-                            .text_color(colors.muted_foreground)
-                            .child(status.label())
-                    }))
-                    .when(pinned, |row| {
-                        row.child(
-                            div().flex_shrink_0().child(
-                                Icon::new(IconName::ArrowUp)
-                                    .size(px(12.))
-                                    .color(colors.muted_foreground),
-                            ),
-                        )
-                    });
-                let button = Button::new(SharedString::from(format!("session-{id}")))
-                    .tooltip(tooltip)
-                    .w_full()
-                    .min_w_0()
-                    .child(row)
-                    .small()
-                    .disabled(!navigating || background.is_some_and(|turn| !turn.ready()));
-                let button = if selected {
-                    button.outline()
-                } else {
-                    button.ghost()
-                };
-                let button = button.on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_session(path.clone(), id.clone(), cx)
-                }));
-                self.workspace_open_row(scope, button, cx)
-            })
-            .collect::<Vec<_>>();
-        let archived = archived_entries
-            .into_iter()
-            .map(|(path, id)| {
-                let title = self.display_title(id).to_owned();
-                let restore = self.unarchive_sidebar_button(path, id, cx);
-                let (path, id) = (path.clone(), id.clone());
-                let scope = (path.clone(), id.clone());
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .child(
-                        div().flex_1().min_w_0().child(
-                            self.workspace_open_row(
-                                scope,
-                                Button::new(SharedString::from(format!("archived-session-{id}")))
-                                    .w_full()
-                                    .min_w_0()
-                                    .small()
-                                    .ghost()
-                                    .tooltip(title.clone())
-                                    .child(
-                                        div()
-                                            .w_full()
-                                            .min_w_0()
-                                            .truncate()
-                                            .text_color(colors.muted_foreground)
-                                            .child(title),
-                                    )
-                                    .disabled(!navigating)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.open_session(path.clone(), id.clone(), cx)
-                                    })),
-                                cx,
-                            ),
-                        ),
-                    )
-                    .child(restore)
-            })
-            .collect::<Vec<_>>();
-        group.child(
-            div()
-                .pl_4()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .when(provisional, |rows| {
-                    rows.child(
-                        div()
-                            .px_2()
-                            .py_1()
-                            .rounded_md()
-                            .bg(colors.accent)
-                            .text_sm()
-                            .child("新会话"),
-                    )
-                })
-                .children(sessions)
-                .children(archived),
-        )
-    }
-
-    fn sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        const SIDEBAR_PADDING: f32 = 16.;
-        // DSH places the account row at 8 + 2px from the side and 6 + 4px from the bottom.
-        let settings_offset = px(10. - SIDEBAR_PADDING);
-        let navigation = self.react_sidebar_navigation(cx);
-        let hosted = self.react_workspace_sidebar(cx);
-        let use_react = hosted.is_some();
-        let react_chrome = use_react || navigation.is_some();
-        let search = (!use_react)
-            .then(|| self.session_search_sidebar(window, cx))
-            .flatten();
-        let searching = search.is_some();
-        let showing_search_results = self.session_search.has_query();
-        let colors = cx.theme().colors.clone();
-        let navigating = self.can_change_selection();
-        let mut entries: Vec<_> = self
-            .sessions
-            .iter()
-            .map(|entry| (&entry.workspace, &entry.id))
-            .collect();
-        let visible: HashSet<_> = entries.iter().copied().collect();
-        entries.extend(
-            self.background_turns
-                .keys()
-                .filter_map(|(path, id)| (!visible.contains(&(path, id))).then_some((path, id))),
-        );
-        let workspaces = if use_react || showing_search_results {
-            Vec::new()
-        } else {
-            self.workspace_paths()
-                .into_iter()
-                .filter_map(|workspace| {
-                    let members = entries
-                        .iter()
-                        .copied()
-                        .filter(|(path, _)| same_workspace(path, &workspace))
-                        .collect::<Vec<_>>();
-                    if self.archive_filter == ArchiveFilter::Only
-                        && !members
-                            .iter()
-                            .any(|(_, id)| self.workspace_state.flags(id).archived)
-                    {
-                        return None;
-                    }
-                    Some(self.workspace_group(workspace, &members, cx))
-                })
-                .collect::<Vec<_>>()
-        };
         div()
             .relative()
             .w(px(self.left_sidebar_width()))
             .flex_shrink_0()
-            .when(react_chrome, |sidebar| sidebar.py(px(6.)).px(px(8.)))
-            .when(!react_chrome, |sidebar| {
-                sidebar.p(px(SIDEBAR_PADDING)).gap_2()
-            })
+            .py(px(6.))
+            .px(px(8.))
             .bg(colors.muted)
             .flex()
             .flex_col()
             .track_focus(&self.react_workspace.left_sidebar_scope)
-            .when(navigation.is_none(), |sidebar| {
-                sidebar.child(
-                    div()
-                        .px_2()
-                        .pb_2()
-                        .text_sm()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("DSHR"),
-                )
-            })
-            .children(navigation)
-            .when(!use_react, |sidebar| {
-                sidebar.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("工作区"),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_1()
-                                .when(!searching, |controls| {
-                                    controls.child(
-                                        Button::new("search-sessions")
-                                            .icon_only(IconName::Search)
-                                            .tooltip("搜索会话（Ctrl+K）")
-                                            .small()
-                                            .ghost()
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.open_session_search(cx)
-                                            })),
-                                    )
-                                })
-                                .child(self.archive_filter_control(cx))
-                                .child(
-                                    Button::new("add-workspace")
-                                        .icon_only(IconName::Plus)
-                                        .tooltip("添加工作区")
-                                        .small()
-                                        .ghost()
-                                        .disabled(!navigating)
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| this.choose_workspace(cx)),
-                                        ),
-                                ),
-                        ),
-                )
-            })
-            .children(hosted)
-            .children(search)
-            .when(!use_react && !showing_search_results, |sidebar| {
-                sidebar.child(
-                    div()
-                        .id("desktop-navigation")
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .when(workspaces.is_empty(), |navigation| {
-                            navigation.child(self.empty_session_list(cx))
-                        })
-                        .children(workspaces),
-                )
-            })
+            .children(self.react_sidebar_navigation(cx))
+            .children(self.react_workspace_sidebar(cx))
             .child(
                 div()
                     .mt_auto()
                     .flex()
                     .flex_col()
                     .children(self.react_cordis_panel(cx))
-                    .children(self.react_sidebar_settings(cx).map(|settings| {
-                        div()
-                            .flex()
-                            .flex_col()
-                            .when(!react_chrome, |footer| {
-                                footer.mx(settings_offset).mb(settings_offset)
-                            })
-                            .mt(px(4.))
-                            .child(settings)
-                    })),
+                    .children(
+                        self.react_sidebar_settings(cx)
+                            .map(|settings| div().flex().flex_col().mt(px(4.)).child(settings)),
+                    ),
             )
             .child(self.left_sidebar_grip(cx))
     }
@@ -2828,7 +2433,6 @@ impl Render for Conversation {
         self.embedded_sidebar
             .update(cx, |view, _| view.set_occluded(occluded));
         let colors = cx.theme().colors.clone();
-        let running = self.cancellation.is_some();
         let editing = self.can_navigate();
         let archived = self.is_archived();
         let blank = self.is_blank_conversation();
@@ -2843,75 +2447,8 @@ impl Render for Conversation {
             .ok()
             .map(|id| self.display_title(id).to_owned())
             .unwrap_or_else(|| "新会话".into());
-        let draft = self.composer.read(cx).text().trim();
-        let has_draft = !draft.is_empty() || self.has_draft_attachments();
-        let blocked = !composing_enabled;
-        let can_send = has_draft && !blocked && !stopping && !self.draft_uploads_pending();
-        let deliverable =
-            (can_send && !draft.starts_with('/')).then(|| self.busy_send_placement(false));
-        let primary = ComposerPrimary::resolve(
-            running,
-            self.composer_submission_pending(),
-            has_draft,
-            blocked,
-            self.can_continue(),
-            deliverable,
-        );
-        let interrupt = (running && primary == ComposerPrimary::Sending)
-            .then(|| Self::stop_composer_button("interrupt-submission", stopping, cx));
-        let primary_button = {
-            let button = if primary == ComposerPrimary::Stop {
-                Self::stop_composer_button(primary.button_id(), stopping, cx).into_any_element()
-            } else {
-                let button = Button::new(primary.button_id());
-                let button = if primary == ComposerPrimary::Continue {
-                    button.label("继续生成").px_3()
-                } else {
-                    button.icon_only(IconName::ArrowUp).w(px(34.)).p_0()
-                };
-                button
-                    .tooltip(primary.tooltip())
-                    .h(px(34.))
-                    .rounded_full()
-                    .disabled(!can_send && primary != ComposerPrimary::Continue)
-                    // DSH-ADAPT[composer-submit] 原生提交按钮模拟禁用透明度，继续操作不依赖输入内容。
-                    .when(
-                        !can_send && primary != ComposerPrimary::Continue,
-                        |button| button.opacity(0.4),
-                    )
-                    .loading(primary == ComposerPrimary::Sending)
-                    .when(primary == ComposerPrimary::Sending, |button| {
-                        button.opacity(1.)
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if primary == ComposerPrimary::Continue {
-                            this.continue_failed_turn(cx);
-                        } else {
-                            this.send(false, cx);
-                        }
-                    }))
-                    .into_any_element()
-            };
-            #[cfg(any(test, feature = "render-probe"))]
-            {
-                bbox_probe::wrap(
-                    button,
-                    "control:composer.send",
-                    "button",
-                    primary.tooltip(),
-                    true,
-                    "base",
-                )
-            }
-            #[cfg(not(any(test, feature = "render-probe")))]
-            {
-                button
-            }
-        };
         let entity = cx.entity();
-        let image_home = self.data_home.as_ref().ok().cloned();
         let message_font_size = f32::from(self.ui_preferences.conversation_font_size);
-        let mask_credentials = self.ui_preferences.mask_credentials;
         let viewport = self.transcript.viewport_bounds().size.width;
         let sidebar_collapsed = self.left_sidebar_collapsed();
         let initial_viewport = window.viewport_size().width
@@ -2933,7 +2470,6 @@ impl Render for Conversation {
             - px(USER_BUBBLE_PADDING * 2.))
         .max(px(24.));
         let transcript = list(self.transcript.clone(), move |index, window, cx| {
-            let colors = &cx.theme().colors;
             let messages = &entity.read(cx).messages;
             if index == messages.display_len() {
                 return react_tool_cards::render_chat_tail(&entity, bubble_content_width, cx);
@@ -2990,131 +2526,129 @@ impl Render for Conversation {
             let hosted_user = user.then(|| react_tool_cards::render_user(
                 message, index, bubble_content_width, &entity, cx,
             )).flatten();
-            let has_hosted_user = hosted_user.is_some();
-            let turn_process = (!has_hosted_user
-                && !message.text.is_empty()
-                && message.role == MessageRole::Assistant
-                && message.reply_actions.is_some())
-                .then(|| messages.render_reply_turn_process(index, &entity, cx))
-                .flatten();
-            let has_turn_process = turn_process.is_some();
-            let row = div()
-                .w_full()
-                .px(px(TRANSCRIPT_ROW_PADDING))
-                .when(has_turn_process, |row| row.pt_1().pb_3())
-                .when(!has_turn_process, |row| row.py_3())
-                .flex()
-                .when(user, |row| row.justify_end())
-                .child(
-                    div()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .text_size(px(message_font_size))
-                        .line_height(px(message_font_size * (22. / 14.)))
-                        .when(message.role == MessageRole::Assistant, |stack| {
-                            stack.w_full()
-                        })
-                        .when(user, |stack| {
-                            stack.max_w(gpui::relative(USER_BUBBLE_WIDTH)).items_end()
-                        })
-                        .when_some(hosted_user, |stack, card| stack.child(card))
-                        .when(!has_hosted_user && !message.attachments.is_empty(), |stack| {
-                            let compact = message.attachments.len() > 1;
-                            stack.child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .items_center()
-                                    .gap_2()
-                                    .when(user, |row| row.justify_end())
-                                    .children(message.attachments.iter().enumerate().map(
-                                        |(attachment_index, attachment)| {
-                                            if message.role == MessageRole::Assistant
-                                                && matches!(attachment, MessageAttachment::Image { .. })
-                                                && let Some(card) = react_tool_cards::render_message_text(
-                                                    react_tool_cards::CardSource::AssistantImage {
-                                                        id: message.hosted_text_id,
-                                                        index: attachment_index,
-                                                        image: attachment,
-                                                    },
-                                                    index,
-                                                    None, &entity, cx,
-                                                )
-                                            {
-                                                return card;
-                                            }
-                                            attachment.render(attachment_index, image_home.as_deref(), compact)
-                                        },
-                                    )),
-                            )
-                        })
-                        .when(!has_hosted_user && !message.text.is_empty(), |stack| {
-                            if message.role == MessageRole::Assistant {
-                                let running = messages.is_streaming(index);
-                                return stack
-                                    .children(turn_process.map(|tp| div().mb_2().child(tp)))
-                                    .child(
-                                    react_tool_cards::render_message_text(
-                                        react_tool_cards::CardSource::Assistant {
-                                            id: message.hosted_text_id,
-                                            revision: message.hosted_text_revision,
-                                            text: &message.text,
-                                            reasoning: false,
-                                            running,
-                                            interrupted: message.interrupted,
-                                        },
-                                        index,
-                                        None,
-                                        &entity,
-                                        cx,
-                                    )
-                                    .unwrap_or_else(|| {
-                                        message.markdown.render_with_files(
-                                            &message.text,
-                                            index,
-                                            message_font_size,
-                                            session_plugins::SessionResourceTarget::new(
-                                                &entity, cx,
-                                            ),
-                                            running,
-                                            Some(&entity),
-                                            cx,
-                                        )
-                                    }),
-                                );
+            let row = if user {
+                let fallback = hosted_user
+                    .is_none()
+                    .then(|| entity.read(cx).react_tool_cards.client.error.as_deref())
+                    .flatten()
+                    .map(|error| {
+                        let summary = error.lines().next().unwrap_or(error);
+                        div()
+                            .text_sm()
+                            .text_color(cx.theme().colors.muted_foreground)
+                            .child(format!("消息加载失败 · {summary}"))
+                    });
+                div()
+                    .w_full()
+                    .px(px(TRANSCRIPT_ROW_PADDING))
+                    .py_3()
+                    .flex()
+                    .justify_end()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .text_size(px(message_font_size))
+                            .line_height(px(message_font_size * (22. / 14.)))
+                            .max_w(gpui::relative(USER_BUBBLE_WIDTH))
+                            .items_end()
+                            .children(hosted_user)
+                            .children(fallback),
+                    )
+            } else {
+                let turn_process = (!message.text.is_empty()
+                    && message.role == MessageRole::Assistant
+                    && message.reply_actions.is_some())
+                    .then(|| messages.render_reply_turn_process(index, &entity, cx))
+                    .flatten();
+                let has_turn_process = turn_process.is_some();
+                let assistant_images = (!message.attachments.is_empty()).then(|| {
+                    let images = message
+                        .attachments
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(attachment_index, attachment)| {
+                            if message.role == MessageRole::Assistant
+                                && matches!(attachment, MessageAttachment::Image { .. })
+                            {
+                                react_tool_cards::render_message_text(
+                                    react_tool_cards::CardSource::AssistantImage {
+                                        id: message.hosted_text_id,
+                                        index: attachment_index,
+                                        image: attachment,
+                                    },
+                                    index,
+                                    None,
+                                    &entity,
+                                    cx,
+                                )
+                            } else {
+                                None
                             }
-                            stack.child(
-                                div()
-                                    .when(user, |bubble| {
-                                        bubble
-                                            .rounded_lg()
-                                            .bg(colors.secondary)
-                                            .text_color(colors.secondary_foreground)
-                                            .px(px(USER_BUBBLE_PADDING))
-                                            .py_2()
-                                    })
-                                    .child(if user {
-                                        credential_display::render_user_text(
-                                            message, index, message_font_size, bubble_content_width,
-                                            mask_credentials, &entity, window, cx,
-                                        )
-                                    } else {
-                                        message.text.clone().into_any_element()
-                                    }),
-                            )
                         })
-                        .when(!has_hosted_user, |stack| {
-                            let actions = (message.role == MessageRole::Assistant
-                                && (message.copy_text().is_some() || message.feedback_id.is_some()))
-                                .then(|| react_tool_cards::render_message_text(
-                                    react_tool_cards::CardSource::Reply(message), index, None, &entity, cx,
-                                )).flatten()
-                                .or_else(|| message_actions::row(&entity, index, message, cx).map(IntoElement::into_any_element));
-                            stack.children(actions)
-                        }),
-                );
+                        .collect::<Vec<_>>();
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .children(images)
+                });
+                let assistant_body = (!message.text.is_empty()
+                    && message.role == MessageRole::Assistant)
+                    .then(|| {
+                        let running = messages.is_streaming(index);
+                        react_tool_cards::render_message_text(
+                            react_tool_cards::CardSource::Assistant {
+                                id: message.hosted_text_id,
+                                revision: message.hosted_text_revision,
+                                text: &message.text,
+                                reasoning: false,
+                                running,
+                                interrupted: message.interrupted,
+                            },
+                            index,
+                            None,
+                            &entity,
+                            cx,
+                        )
+                    })
+                    .flatten();
+                let actions = (message.role == MessageRole::Assistant
+                    && (message.copy_text().is_some() || message.feedback_id.is_some()))
+                    .then(|| {
+                        react_tool_cards::render_message_text(
+                            react_tool_cards::CardSource::Reply(message),
+                            index,
+                            None,
+                            &entity,
+                            cx,
+                        )
+                    })
+                    .flatten();
+                div()
+                    .w_full()
+                    .px(px(TRANSCRIPT_ROW_PADDING))
+                    .when(has_turn_process, |row| row.pt_1().pb_3())
+                    .when(!has_turn_process, |row| row.py_3())
+                    .flex()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .w_full()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .text_size(px(message_font_size))
+                            .line_height(px(message_font_size * (22. / 14.)))
+                            .children(assistant_images)
+                            .children(turn_process.map(|tp| div().mb_2().child(tp)))
+                            .children(assistant_body)
+                            .children(actions),
+                    )
+            };
             #[cfg(feature = "render-probe")]
             let row = {
                 let view = entity.read(cx);
@@ -3164,7 +2698,6 @@ impl Render for Conversation {
             .children(latest);
         let input_overlay =
             self.react_input_panel(composing_enabled && !stopping, editing, window, cx);
-        let composer_focused = self.composer.read(cx).focus_handle_ref().is_focused(window);
         let suggestion_active = self.react_input_menu_open();
         let composer_input =
             div()
@@ -3274,75 +2807,22 @@ impl Render for Conversation {
         let shell = match self.react_input_bar(composer_input.into_any_element(), cx) {
             Ok(shell) => shell,
             Err(composer_input) => div()
-                // DSH-ADAPT[composer-inset] 原版输入栏自带 4px 底边距，仅在原生备用布局补齐。
-                .when(!blank, |bar| bar.pb(px(4.)))
-                .child(
+                .flex()
+                .flex_col()
+                .gap_1()
+                .children(self.react_composer.client.error.as_ref().map(|error| {
+                    let summary = error.lines().next().unwrap_or(error);
                     div()
-                        .rounded_xl()
-                        .border_1()
-                        .border_color(if composer_focused {
-                            colors.ring
-                        } else {
-                            colors.input
-                        })
-                        .bg(colors.card)
-                        .p_2()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .children(self.react_composer_seat("attachments", cx))
-                        .child(composer_input)
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .flex_wrap()
-                                .justify_between()
-                                .gap_2()
-                                .px_1()
-                                .pb_1()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap_2()
-                                        .child(
-                                            Button::new("composer-attach")
-                                                .icon_only(IconName::Plus)
-                                                .tooltip("添加文件")
-                                                .ghost()
-                                                .small()
-                                                .disabled(!composing_enabled || stopping)
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.choose_attachments(cx)
-                                                })),
-                                        )
-                                        .children(self.input_control_seat(
-                                            react_input::InputControlSeat::Permission,
-                                            cx,
-                                        ))
-                                        .children(self.react_composer_seat("plan", cx)),
-                                )
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .flex_wrap()
-                                        .gap_2()
-                                        .children(self.input_control_seat(
-                                            react_input::InputControlSeat::Model,
-                                            cx,
-                                        ))
-                                        .children(interrupt)
-                                        .child(primary_button),
-                                ),
-                        ),
-                )
-                .child(self.statistics_dock(blank, cx))
+                        .text_sm()
+                        .text_color(colors.muted_foreground)
+                        .child(format!("输入栏加载失败 · {summary}"))
+                }))
+                .child(composer_input)
                 .into_any_element(),
         };
         let composer = div()
             .w_full()
+            .min_w_0()
             .max_w(px(composer_outer_max_width))
             .mx_auto()
             .px(px(16.))
@@ -3391,6 +2871,8 @@ impl Render for Conversation {
             .child(
                 div()
                     .relative()
+                    .w_full()
+                    .min_w_0()
                     .child(react_host::track_popup_anchor(
                         self.react_composer.input_anchor.clone(),
                     ))
@@ -3697,6 +3179,8 @@ impl Render for Conversation {
                                     .children(self.react_conversation_background(cx))
                                     .child(
                                         div()
+                                            .w_full()
+                                            .min_w_0()
                                             .my_auto()
                                             .pb(px(32.))
                                             .flex()
@@ -3917,52 +3401,6 @@ mod tests {
                 Message::visible_user(&serde_json::json!({"data":message}), None).is_some(),
                 visible,
                 "{source}"
-            );
-        }
-    }
-
-    #[test]
-    fn composer_primary_follows_draft_and_submission_state() {
-        use ComposerPrimary::{Continue, Queue, Send, Sending, Steer, Stop};
-        for (running, pending, draft, blocked, retryable, placement, expected) in [
-            (false, false, false, false, false, None, Send),
-            (false, false, false, false, true, None, Continue),
-            (false, false, false, true, true, None, Send),
-            (
-                false,
-                false,
-                true,
-                false,
-                true,
-                Some(InputPlacement::Queue),
-                Send,
-            ),
-            (true, true, false, false, true, None, Sending),
-            (true, false, false, false, true, None, Stop),
-            (true, false, true, true, false, None, Stop),
-            (true, false, true, false, false, None, Send),
-            (
-                true,
-                false,
-                true,
-                false,
-                false,
-                Some(InputPlacement::Queue),
-                Queue,
-            ),
-            (
-                true,
-                false,
-                true,
-                false,
-                false,
-                Some(InputPlacement::Steer),
-                Steer,
-            ),
-        ] {
-            assert_eq!(
-                ComposerPrimary::resolve(running, pending, draft, blocked, retryable, placement),
-                expected,
             );
         }
     }

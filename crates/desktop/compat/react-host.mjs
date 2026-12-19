@@ -42,8 +42,10 @@ export function createReactHost(archivePath, output) {
         '79a7d771fc166c37a5a5c2b0af7943781982d621a6e0b2fbcfb53c4a23865f4b') };
   });
 
-  const { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle,
+  const { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle,
     inherit, applyChildren, matchRulesWithVars, resolveColors, cssValue } = createStyleEngine([base, design, elevation], () => current);
+  const menuShadow = () => shadow('--dsw-elevation-prominent',
+    current?.dark ? '--dsw-alias-border-l3' : '--dsw-alias-border-l1');
 
   function buildElementMeta(view, id, siblingsMeta = [], index = 0, count = 1) {
     const node = view.nodes.get(id);
@@ -249,7 +251,7 @@ export function createReactHost(archivePath, output) {
           ? { ...nextVars, $currentColor: computed.color }
           : nextVars;
         style = resolveHoverDisplay(cssClasses, restDisplays, hoverDisplays, computed);
-        if (style?.hidden) {
+        if (style?.hidden && !node.zoomSurface) {
           view.projCache.set(id, {
             hidden: true, elMeta, inNoWrap, zoom, inherited, restDisplays, hoverDisplays, index: idx, count: cnt,
             rev: frameRev, hoverSources: null,
@@ -330,6 +332,12 @@ export function createReactHost(archivePath, output) {
       const beforeChildStyles = children.map(c => c.style);
       style = resolveHover(cssClasses, children, classesFor, variables, style);
       applyChildren(cssClasses, children, classesFor, scope, style, variables);
+      if (node.tag === 'div' && !style?.flexDirection && !style?.gridColumns && style?.fullWidth && style?.clip) {
+        const flow = children.filter(c => !c.portal && c.style?.position !== 'absolute');
+        if (flow.length >= 2 && flow.every(c => c.style?.flexDirection || c.style?.fullWidth)) {
+          style = { flexDirection: 'column', ...style };
+        }
+      }
       if (activeHoverSources.has(id)) {
         style = { ...style, hoverDisplaySource: true };
       }
@@ -938,7 +946,7 @@ export function createReactHost(archivePath, output) {
     for (const [k, v] of Object.entries(props)) {
       if (v === undefined || v === null) continue;
       if (k.startsWith('data-') && !k.startsWith('data-dshr-')) {
-        if (v !== false) attrs[k] = v === true ? '' : String(v);
+        if (v !== false) attrs[k] = v === true ? 'true' : String(v);
       } else if (k.startsWith('aria-')) {
         attrs[k] = v === true ? 'true' : v === false ? 'false' : String(v);
       } else if ((k === 'role' || k === 'type') && typeof v === 'string') {
@@ -975,7 +983,7 @@ export function createReactHost(archivePath, output) {
     const zoomFrame = props['data-document-zoom-frame'] === true;
     const zoomScroll = props['data-document-zoom-scrollport'] === true;
     const zoomSurface = props['data-document-zoom-surface'] === true;
-    if (props.hidden && !zoomSurface || style.hidden && !classes?.some(name => displayTargets.has(name)) || props['data-composer-placeholder']
+    if (props.hidden && !zoomSurface || style.hidden && !zoomSurface && !classes?.some(name => displayTargets.has(name)) || props['data-composer-placeholder']
       || props['data-document-zoom-reveal-zone']) return null;
     if (zoomFrame || zoomScroll) setExplicit({ fullWidth: true, heightFraction: 1, minHeight: 0 });
     if (zoomFrame) setExplicit({ position: 'relative', clip: true });
@@ -1016,6 +1024,9 @@ export function createReactHost(archivePath, output) {
     }
     if (props['data-question-key'] || props['data-plan-review-key']) {
       setExplicit({ padding: [0], fullWidth: true });
+    }
+    if (props['data-approval-key']) {
+      setExplicit({ padding: [0], fullWidth: true, alignItems: 'stretch' });
     }
 
     let svg = tag === 'svg' && (props.hostSvg ?? inlineSvg(tag, props));
@@ -1178,7 +1189,7 @@ export function createReactHost(archivePath, output) {
   const jsx = (tag, props, key) => hosted(runtime.jsx, tag, props, key);
   const jsxs = (tag, props, key) => hosted(runtime.jsxs, tag, props, key);
   const icons = readControlIcons(frontend, frontend);
-  const controls = controlPrimitives({ jsx, token, document, icons });
+  const controls = controlPrimitives({ jsx, token, menuShadow, document, icons });
   const iconTypes = new Set(Object.keys(icons).map(name => controls[name]));
   // Only evaluate the selected release's verified component definitions.
   const source = (first, last) => {
@@ -1401,8 +1412,9 @@ export function createReactHost(archivePath, output) {
     useAnchoredMaxHeight: (_ref, maximum) => Math.min(maximum, current?.height ?? maximum),
     MenuSurface: props => {
       const original = styleFor(props.className);
-      return jsx('div', { ...props, style: {
+      return jsx('div', { ...props, 'data-menu-material': '', style: {
         backgroundColor: token('--dsw-specific-menu'), radius: Number.parseFloat(token('--dsw-radius-lg')),
+        boxShadow: menuShadow(),
         flexDirection: 'column', ...original, ...props.style,
         ...(original.position === 'absolute' ? { position: 'relative', left: undefined, right: undefined, bottom: undefined } : {}),
       } });
@@ -1427,8 +1439,10 @@ export function createReactHost(archivePath, output) {
         ref: element, 'data-dshr-portal': true, role: 'dialog', 'aria-label': title, className,
         onKeyDown: event => consumeEscape(event, onClose),
         style: { widthFraction: 0.95, maxWidth: 488, flexDirection: 'column',
-          ...(headless ? {} : { padding: [20], gap: 16, radius: 12 }), ...layout,
-          borderColor: token('--dsw-alias-border-l2'), backgroundColor: token('--dsw-alias-bg-layer-2') },
+          ...(headless ? {} : { padding: [20], gap: 16, radius: 12 }),
+          boxShadow: shadow('--dsw-elevation-prominent', '--dsw-alias-border-l2'),
+          ...layout,
+          backgroundColor: token('--dsw-alias-bg-layer-2') },
         children: headless ? children : [jsx('div', { style: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, children: [
           // DSH-ADAPT[dialog-title] 既有带标题对话框保留至少 120 像素，标题不换行，正文不受此规则限制。
           jsx('span', { style: { fontSize: 17, fontWeight: 600, minWidth: 120, flexGrow: true, noWrap: true }, children: title }, 'title'),
@@ -1437,6 +1451,52 @@ export function createReactHost(archivePath, output) {
         ] }, 'header'), description && jsx('div', { style: { fullWidth: true }, children: description }, 'description'),
         children, footer && jsx('div', { style: { flexDirection: 'row', justifyContent: 'flex-end',
           fullWidth: true, gap: 8 }, children: footer }, 'footer')],
+      });
+    },
+    RiskConfirmation({
+      open = true,
+      title,
+      description,
+      acknowledgeLabel,
+      cancelLabel,
+      closeLabel,
+      confirmLabel,
+      acknowledged = false,
+      disabled = false,
+      onAcknowledgedChange,
+      onCancel,
+      onConfirm,
+    }) {
+      if (!open) return null;
+      return jsx(primitives.Modal, {
+        open: true,
+        title,
+        description,
+        closeLabel: closeLabel ?? cancelLabel,
+        onClose: onCancel,
+        footer: [
+          jsx(primitives.Button, {
+            type: 'button',
+            variant: 'outline',
+            disabled,
+            onClick: onCancel,
+            children: cancelLabel,
+          }, 'cancel'),
+          jsx(primitives.Button, {
+            type: 'button',
+            variant: 'primary',
+            disabled: disabled || !acknowledged,
+            onClick: onConfirm,
+            children: confirmLabel,
+          }, 'confirm'),
+        ],
+        children: jsx(primitives.Checkbox, {
+          checked: Boolean(acknowledged),
+          disabled,
+          label: acknowledgeLabel,
+          modalAutofocus: true,
+          onChange: next => onAcknowledgedChange?.(Boolean(next)),
+        }, 'acknowledge'),
       });
     },
     StateDot: ({ state }) => {
@@ -1738,9 +1798,11 @@ export function createReactHost(archivePath, output) {
   function anchoredMenu(props, key) {
     const layout = styleFor(props.className);
     return jsx('div', { ...props, 'data-dshr-portal': true, 'data-dshr-anchored-menu': true,
+      'data-menu-material': '',
       'data-dshr-focus-target': true, style: { ...props.style, width: layout.width ?? props.style?.width, minHeight: 0,
         scroll: true, padding: layout.padding ?? props.style?.padding ?? [0], radius: layout.radius ?? Number.parseFloat(token('--dsw-radius-lg')),
         flexDirection: 'column', backgroundColor: layout.backgroundColor ?? token('--dsw-specific-menu'),
+        boxShadow: layout.boxShadow ?? props.style?.boxShadow ?? menuShadow(),
         borderWidth: 0,
       } }, key);
   }
@@ -1840,7 +1902,15 @@ export function createReactHost(archivePath, output) {
   }
 
   function requestAction(view, operation, fields, options) {
-    return request(view, 'action', { operation, ...fields }, options);
+    return invokeRequest(view, 'workspace', 'action', { operation, ...fields }, options);
+  }
+
+  function invoke(view, service, method, params = {}) {
+    emit(view, 'invoke', { service, method, params });
+  }
+
+  function invokeRequest(view, service, method, params = {}, options) {
+    return request(view, 'invoke', { service, method, params }, { cancelKind: 'cancel', ...options });
   }
 
   function selectRequestSession(view, session) {
@@ -1940,7 +2010,7 @@ export function createReactHost(archivePath, output) {
   }
 
   return { get current() { return current; }, document, DocumentPortal, frontend, jsx, styleFor, scopedCss, token, mixedToken, primitives, load, emit, open, mount, dispatch, close,
-    anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, selectRequestSession, useSessionLifetime,
+    anchoredMenuAdapter, dismissAnchoredOnEscape, menuTrigger, request, requestAction, invoke, invokeRequest, selectRequestSession, useSessionLifetime,
     cssValue,
     asset: (path, digest) => inspectDesktopArchive(archivePath, archive => verified(archive, path, digest)),
     error: error => output({ kind: 'error', serial: current?.serial, text: error.message }) };

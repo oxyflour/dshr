@@ -273,7 +273,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
         const unavailable = { ok: false, error: { code: 'unavailable', message: '设置页面已关闭。' } };
         if (!active() || lifetime.signal.aborted) return unavailable;
         const result = await host.requestAction(view, 'panelRequest', { generation, service: 'settings', method, input },
-          { signal, cancelKind: 'cancelPanelRequest' });
+          { signal });
         return active() && !lifetime.signal.aborted && result ? result : unavailable;
       };
       const remote = { $host: { isLoopback: false }, settings: {
@@ -415,7 +415,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
       store.actions.open();
       const { hooks, ...actions } = entry.descriptor.inject();
       const close = () => {
-        if (active()) host.emit(view, 'action', { operation: 'closePanel', id: 'settings', generation });
+        if (active()) host.invoke(view, 'workspace', 'action', { operation: 'closePanel', id: 'settings', generation });
       };
       function SlotEntry({ row, props }) {
         const { descriptor, component } = row;
@@ -468,7 +468,7 @@ export function registerSidebarSettings(host, locale, shortcutReference) {
     if (!state) return null;
     const open = () => {
       const current = view.state.getSnapshot().sidebarSettings;
-      if (current?.enabled && !current.open) host.emit(view, 'action', { operation: 'openDesktopSettings' });
+      if (current?.enabled && !current.open) host.invoke(view, 'workspace', 'action', { operation: 'openDesktopSettings' });
     };
     const launcher = jsx(settings.Provider, { value: state, children: jsx(entry.component, {
       wide: true, t, renderSlot, useDocumentPortal,

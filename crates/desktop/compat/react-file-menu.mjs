@@ -7,19 +7,14 @@ export function createFileMenu(host, slots) {
   const { jsx } = host;
   const shown = createSnapshotStore(null);
   const definitions = [];
-  const pending = new Map();
-  let sequence = 0;
   let active;
   const failed = { ok: false };
 
-  function request(owner, operation, fields = {}) {
+  async function request(owner, operation, fields = {}) {
     const view = host.current;
-    if (!view || active !== owner || owner.controller.signal.aborted) return Promise.resolve(failed);
-    const id = ++sequence;
-    return new Promise(resolve => {
-      pending.set(id, resolve);
-      host.emit(view, 'fileMenuRequest', { request: id, menu: owner.id, operation, ...fields });
-    });
+    if (!view || active !== owner || owner.controller.signal.aborted) return failed;
+    return await host.invokeRequest(view, 'fileMenu', 'request', { menu: owner.id, operation, ...fields },
+      { signal: owner.controller.signal }) ?? failed;
   }
   const current = (operation, fields) => active ? request(active, operation, fields) : Promise.resolve(failed);
   const contextMenus = {
@@ -28,7 +23,7 @@ export function createFileMenu(host, slots) {
       return () => {};
     },
     notify(text) {
-      if (active) host.emit(host.current, 'fileMenuNotice', { menu: active.id, text });
+      if (active) host.invoke(host.current, 'fileMenu', 'notice', { menu: active.id, text });
     },
   };
   const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
@@ -103,7 +98,7 @@ export function createFileMenu(host, slots) {
 
   function dismiss() {
     if (active && !active.running) {
-      if (host.current) host.emit(host.current, 'fileMenuDismissed', { menu: active.id });
+      if (host.current) host.invoke(host.current, 'fileMenu', 'dismissed', { menu: active.id });
       clear();
     } else shown.set(null);
   }
@@ -112,8 +107,6 @@ export function createFileMenu(host, slots) {
     active?.controller.abort();
     active = undefined;
     shown.set(null);
-    for (const done of pending.values()) done(failed);
-    pending.clear();
   }
 
   function show(view, { menu, file, image }) {
@@ -168,11 +161,6 @@ export function createFileMenu(host, slots) {
       host.load({ 'file-actions': 'eca54b3f63b556c8bfdeafa4c55ff5fffb4f3e440cc127759311be4fffda1e12' },
         { globals, windowGlobals }).get('file-actions').apply(ctx);
     },
-    reply(message) {
-      const done = pending.get(message.request);
-      pending.delete(message.request);
-      done?.({ ok: message.ok, value: message.value });
-    },
     useFor(view, card) {
       return () => ({ getTriggerProps: target => target ? { onContextMenu(event) {
         const selected = typeof target === 'function' ? target() : target;
@@ -190,7 +178,7 @@ export function createFileMenu(host, slots) {
         } else return;
         event.preventDefault();
         event.stopPropagation();
-        host.emit(view, kind, { card, ...fields });
+        host.invoke(view, 'fileMenu', kind, { card, ...fields });
       } } : {} });
     },
   };

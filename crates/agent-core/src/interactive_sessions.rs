@@ -201,6 +201,7 @@ pub struct SessionPermission {
 pub enum InteractivePermissionPreset {
     ReadOnly,
     WorkspaceWrite,
+    FullAccess,
 }
 
 impl InteractivePermissionPreset {
@@ -208,6 +209,7 @@ impl InteractivePermissionPreset {
         match self {
             Self::ReadOnly => "read-only",
             Self::WorkspaceWrite => "workspace-write",
+            Self::FullAccess => "danger-full-access",
         }
     }
 }
@@ -1130,47 +1132,8 @@ impl InteractiveSessions {
         if !workspace.is_dir() {
             return Err(invalid("workspace must be an existing directory"));
         }
-        let config = permission_cli::config(None)?;
         let mut session = Session::open_desktop(self.location(workspace, id)?, false, None)?;
-        let current = session.permissions()?;
-        let previous_value = permission_value(&current, &config).current_value;
-        let changes = session.permission_updates(&current, &config, Some(preset), None)?;
-        before_sandbox_mode_change(&mut session, &changes, before_mode_change)?;
-        let command_id = new_id()?;
-        let mut events = vec![json!({"type": "command/run", "data": {
-            "commandId": command_id, "name": "permission", "args": format!(" {preset}"),
-            "source": {"kind": "user"},
-        }})];
-        events.extend(changes);
-        events.push(json!({"type": "command/done", "data": {
-            "commandId": command_id, "kind": "success", "text": format!("preset {preset}"),
-        }}));
-        let batch = session.commit(events)?;
-        let through_seq = batch
-            .last()
-            .and_then(|event| event["seq"].as_u64())
-            .ok_or_else(|| invalid("permission command must commit a sequence"))?;
-        let last_permission_seq = batch
-            .iter()
-            .rev()
-            .find(|event| {
-                matches!(
-                    event["type"].as_str(),
-                    Some("permission/preset" | "sandbox/mode" | "approval/policy")
-                )
-            })
-            .and_then(|event| event["seq"].as_u64());
-        let permission = permission_value(&session.permissions()?, &config);
-        Ok(PermissionCommandOutcome {
-            command_id,
-            permission_seq: if previous_value == permission.current_value {
-                None
-            } else {
-                last_permission_seq
-            },
-            permission,
-            through_seq,
-        })
+        commit_permission_command(&mut session, preset, before_mode_change)
     }
 
     fn location(&self, workspace: &Path, id: &str) -> io::Result<SessionLocation> {
@@ -1181,6 +1144,67 @@ impl InteractiveSessions {
             true,
         )
     }
+}
+
+pub(crate) fn preview_permission_preset(preset: &str) -> io::Result<SessionPermission> {
+    let config = permission_cli::config(None)?;
+    let found = config
+        .presets
+        .iter()
+        .find(|entry| entry.name == preset)
+        .ok_or_else(|| invalid("unsupported permission preset"))?;
+    Ok(SessionPermission {
+        current_value: found.name.clone(),
+        sandbox: found.sandbox,
+        approval: found.approval,
+    })
+}
+
+pub(crate) fn commit_permission_command(
+    session: &mut Session,
+    preset: &str,
+    before_mode_change: impl FnOnce(&mut Session) -> io::Result<()>,
+) -> io::Result<PermissionCommandOutcome> {
+    let config = permission_cli::config(None)?;
+    let current = session.permissions()?;
+    let previous_value = permission_value(&current, &config).current_value;
+    let changes = session.permission_updates(&current, &config, Some(preset), None)?;
+    before_sandbox_mode_change(session, &changes, before_mode_change)?;
+    let command_id = new_id()?;
+    let mut events = vec![json!({"type": "command/run", "data": {
+        "commandId": command_id, "name": "permission", "args": format!(" {preset}"),
+        "source": {"kind": "user"},
+    }})];
+    events.extend(changes);
+    events.push(json!({"type": "command/done", "data": {
+        "commandId": command_id, "kind": "success", "text": format!("preset {preset}"),
+    }}));
+    let batch = session.commit(events)?;
+    let through_seq = batch
+        .last()
+        .and_then(|event| event["seq"].as_u64())
+        .ok_or_else(|| invalid("permission command must commit a sequence"))?;
+    let last_permission_seq = batch
+        .iter()
+        .rev()
+        .find(|event| {
+            matches!(
+                event["type"].as_str(),
+                Some("permission/preset" | "sandbox/mode" | "approval/policy")
+            )
+        })
+        .and_then(|event| event["seq"].as_u64());
+    let permission = permission_value(&session.permissions()?, &config);
+    Ok(PermissionCommandOutcome {
+        command_id,
+        permission_seq: if previous_value == permission.current_value {
+            None
+        } else {
+            last_permission_seq
+        },
+        permission,
+        through_seq,
+    })
 }
 
 pub(crate) fn normalize_title(proposed: &str, max_bytes: usize) -> Option<String> {

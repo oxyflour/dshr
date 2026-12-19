@@ -17,7 +17,7 @@ export function createFeedbackClient(host) {
     const slots = createSlots([feedbackActions, overlay]);
     const call = operation => async args => {
       if (args.sessionId !== view.session) return unavailable;
-      return await host.request(view, 'feedbackRequest', { operation, args }) ?? unavailable;
+      return await host.invokeRequest(view, 'feedback', 'request', { operation, args }) ?? unavailable;
     };
     const context = createClientContext({
       locale, slots,

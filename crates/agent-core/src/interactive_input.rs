@@ -176,6 +176,9 @@ enum Command {
         command: crate::PlanCommand,
         confirmation: oneshot::Sender<io::Result<crate::PlanCommandReceipt>>,
     },
+    Permission {
+        preset: String,
+    },
     AnswerQuestion {
         call_id: String,
         answers: Vec<crate::QuestionAnswer>,
@@ -267,6 +270,39 @@ impl InteractiveInput {
             confirmation,
         })?;
         Ok(reply)
+    }
+
+    /// Queue a permission preset switch to commit durably on the live session.
+    ///
+    /// Returns immediately without waiting for the next turn boundary so
+    /// switching permissions during streaming, tool execution, or approval
+    /// prompts never blocks or deadlocks.
+    pub fn set_permission(&self, preset: &str) -> io::Result<crate::SessionPermission> {
+        let permission = crate::interactive_sessions::preview_permission_preset(preset)?;
+        self.push(Command::Permission {
+            preset: preset.to_owned(),
+        })?;
+        Ok(permission)
+    }
+
+    pub(crate) fn drain_permissions(&self, session: &mut Session) -> io::Result<()> {
+        let presets: Vec<String> = {
+            let mut mailbox = self.lock();
+            let mut extracted = Vec::new();
+            let mut kept = VecDeque::with_capacity(mailbox.pending.len());
+            for command in mailbox.pending.drain(..) {
+                match command {
+                    Command::Permission { preset } => extracted.push(preset),
+                    other => kept.push_back(other),
+                }
+            }
+            mailbox.pending = kept;
+            extracted
+        };
+        for preset in presets {
+            crate::interactive_sessions::commit_permission_command(session, &preset, |_| Ok(()))?;
+        }
+        Ok(())
     }
 
     pub fn submit(&self, text: &str, placement: InputPlacement) -> io::Result<String> {
@@ -494,6 +530,13 @@ impl InteractiveInput {
                             session.execute_desktop_plan_command(command, can_steer)
                         };
                         let _ = confirmation.send(result);
+                    }
+                    Command::Permission { preset } => {
+                        crate::interactive_sessions::commit_permission_command(
+                            session,
+                            &preset,
+                            |_| Ok(()),
+                        )?;
                     }
                 }
             }

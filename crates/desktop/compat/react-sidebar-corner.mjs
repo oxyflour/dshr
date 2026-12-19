@@ -52,7 +52,7 @@ export function registerSidebarCorner(host, archive, locale) {
       actions: {
         setExpanded(id, value) {
           if (value && id === session && view.state.getSnapshot().sidebarCorner === corner && corner.enabled) {
-            host.emit(view, 'action', { operation: 'expandSidebar', session });
+            host.invoke(view, 'workspace', 'action', { operation: 'expandSidebar', session });
           }
         },
       },

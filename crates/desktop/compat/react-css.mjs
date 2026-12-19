@@ -146,8 +146,10 @@ function declarations(block) {
 }
 
 function evalColorMixParts(expr, resolveColorString) {
-  const mix = /^color-mix\(\s*in\s+srgb\s*,\s*([^,]+),\s*([^)]+)\)$/i.exec(expr.trim());
-  if (!mix) return undefined;
+  const match = /^color-mix\(([\s\S]+)\)$/i.exec(expr.trim());
+  if (!match) return undefined;
+  const parts = splitTopLevel(match[1], ',');
+  if (parts.length !== 3 || !/^in\s+srgb$/i.test(parts[0].trim())) return undefined;
   const parseSide = side => {
     const tokens = splitTopLevel(side.trim(), ' ');
     let pct;
@@ -158,8 +160,8 @@ function evalColorMixParts(expr, resolveColorString) {
     }
     return { raw: colorTokens.join(' '), pct };
   };
-  const left = parseSide(mix[1]);
-  const right = parseSide(mix[2]);
+  const left = parseSide(parts[1]);
+  const right = parseSide(parts[2]);
   if (!left.raw || !right.raw) return undefined;
   let p1 = left.pct;
   let p2 = right.pct;
@@ -1815,26 +1817,33 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
       if (parentStyle?.scroll && parentStyle.flexDirection === 'column' && !child.portal &&
           child.style?.position !== 'absolute' && !child.style?.flexGrow && !child.style?.flexNone &&
           child.style?.heightFraction == null) {
-        child.style = { ...child.style, flexNone: true };
+        child.style = { minWidth: 0, ...child.style, flexNone: true };
       }
       if (stretchColumn && child.tag === 'li' && !child.style?.flexDirection &&
           child.style?.width == null && child.style?.widthFraction == null && child.style?.position !== 'absolute') {
         child.style = { flexDirection: 'column', fullWidth: true, minWidth: 0, ...child.style };
       }
-      if (parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') &&
-          ['div', 'span'].includes(child.tag) &&
+      const blockFullWidth = !parentStyle?.flexDirection && parentStyle?.fullWidth === true;
+      if (((parentStyle?.flexDirection === 'column' && (!parentStyle.alignItems || parentStyle.alignItems === 'stretch') && ['div', 'span'].includes(child.tag)) ||
+          (blockFullWidth && child.tag === 'div')) &&
           (child.style?.flexDirection === 'row' || child.style?.flexDirection === 'column') &&
           !child.portal && child.style?.width == null && child.style?.widthFraction == null &&
           !child.style?.flexNone && child.style?.position !== 'absolute' &&
           (!child.style?.alignSelf || child.style.alignSelf === 'stretch')) {
         child.style = { fullWidth: true, ...child.style };
       }
-      if (parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns && children.length >= 2 &&
-          ((child.text != null && !child.tag) || ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(child.tag)) &&
+      if (parentStyle?.flexDirection === 'row' && !parentStyle.gridColumns &&
           !child.style?.flexNone && child.style?.width == null && child.style?.widthFraction == null &&
           !child.style?.position &&
+          ((children.length >= 2 && ((child.text != null && !child.tag) || ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(child.tag))) ||
+            (child.tag === 'div' && parentStyle.flexWrap === 'wrap')) &&
           children.every(item => item === child || item.style?.flexNone || item.style?.width != null)) {
-        child.style = { flexGrow: true, minWidth: 0, ...child.style };
+        child.style = {
+          ...(children.length === 1 ? { fullWidth: true } : {}),
+          flexGrow: true,
+          minWidth: 0,
+          ...child.style,
+        };
       }
       if (rowTracks && child.style?.position !== 'absolute') {
         const track = rowTracks[Math.min(index, rowTracks.length - 1)];
@@ -1971,7 +1980,13 @@ export function createStyleEngine(themeSheets = [], context = () => ({})) {
     }
   }
 
+  function shadow(name = '--dsw-elevation-prominent', strokeVar) {
+    const layer = { 'box-shadow': `var(${name})` };
+    if (strokeVar) layer['--dsw-elevation-stroke-color'] = `var(${strokeVar})`;
+    return evaluateLayers([layer]).style.boxShadow;
+  }
+
   const parentClasses = classes => classes?.filter(name => childRules.has(name)) ?? [];
-  return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors,
+  return { addSheet, beginFrame, endFrame, envKey: currentEnvKey, resolveHover, hoverSources, displayTargets, resolveDisplay, resolveHoverDisplay, descendantDisplay, parentClasses, styleFor, scopedCss, token, mixedToken, paintValue, shadow, computeStyle, inherit, applyChildren, matchRules, matchRulesWithVars, resolveColors,
     cssValue: (className, property) => css.get(className)?.[property] };
 }

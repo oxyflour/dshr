@@ -90,7 +90,7 @@ child.once('exit', code => { process.exitCode = code ?? 127; });
 child.once('error', error => { console.error(error.message); process.exitCode = 127; });
 `;
 
-async function mountPersistentConsole(context, load, resolveRunner) {
+async function mountPersistentConsole(context, load, resolveRunner, getMode) {
   const [{ ENCODING_PREAMBLE }, { PWSH_PROMPT_SETUP }] = await Promise.all([
     load('dsh-pwsh-local'), load('dsh-terminal-bash'),
   ]);
@@ -102,6 +102,9 @@ async function mountPersistentConsole(context, load, resolveRunner) {
   const provider = context.subprocess;
   const spawn = provider.spawnTerminal.bind(provider);
   provider.spawnTerminal = async request => {
+    if (getMode() === 'danger-full-access') {
+      return spawn(request);
+    }
     if (request.argv[0] !== process.execPath || request.argv[1] !== aclRunner) {
       throw Error('persistent PowerShell requires the original Windows ACL runner');
     }
@@ -247,7 +250,7 @@ export function createShellHandlers(createScope, load, resolveRunner, createWork
       };
     }
     const mounted = mark();
-    if (persistent) await mountPersistentConsole(context, load, resolveRunner);
+    if (persistent) await mountPersistentConsole(context, load, resolveRunner, () => active?.mode);
     if (settings.runner) {
       const { installWindowsJob } = await import(`data:text/javascript;base64,${Buffer.from(settings.windowsJob).toString('base64')}`);
       const provider = context.subprocess;
@@ -419,14 +422,14 @@ export function createShellHandlers(createScope, load, resolveRunner, createWork
         throw Error('shell escalation must be handled by Rust before dispatch');
       }
     }
-    if (persistent && (mode === 'danger-full-access' || persistentMode !== undefined && persistentMode !== mode)) {
-      throw Error('persistent PowerShell requires an unchanged confined mode');
+    if (persistent && persistentMode !== undefined && persistentMode !== mode) {
+      throw Error('persistent PowerShell requires an unchanged mode');
     }
     const agent = jobsEnabled || persistent ? await ownerFor(id, workspace)
       : { id, session: { id, header: { id, cwd: workspace }, surface: { nodes: [] } } };
     if (persistent) persistentMode = mode;
     if (jobsEnabled) verifyOwner(args);
-    if (name === 'workflow' && (mode === 'danger-full-access' || !createWorkflowActivation)) {
+    if (name === 'workflow' && !createWorkflowActivation) {
       throw Error('invalid Rust workflow authority');
     }
     active = { id, name, callId, session: agent.session, cwd, workspace, mode };

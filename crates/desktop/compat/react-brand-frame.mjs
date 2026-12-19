@@ -44,7 +44,7 @@ export function registerBrandFrame(host, archivePath) {
         }
         const bytes = inspectDesktopArchive(archivePath,
           archive => archive.readBytes(`dsh/node_modules/${pluginName}/lib/assets/${atlasFile}`));
-        const decoded = await host.request(view, 'canvasAsset', { id: seat.id, bytes: bytes.toString('base64') },
+        const decoded = await host.invokeRequest(view, 'workspace', 'canvasAsset', { id: seat.id, bytes: bytes.toString('base64') },
           { signal: seat.abort.signal });
         if (!valid()) return;
         const { width, height, channels } = decoded ?? {};
@@ -93,7 +93,7 @@ export function registerBrandFrame(host, archivePath) {
           queued = false;
           if (view.brandCanvas !== seat || seat.abort.signal.aborted) return;
           const opacity = Number(host.cssValue(canvasClass, 'opacity') ?? 1);
-          host.emit(view, 'canvasFrame', { id: seat.id, frame: canvas.frame(seat.layout, opacity) });
+          host.invoke(view, 'workspace', 'canvasFrame', { id: seat.id, frame: canvas.frame(seat.layout, opacity) });
         });
       });
       Object.defineProperties(canvas, {

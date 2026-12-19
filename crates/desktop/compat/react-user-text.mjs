@@ -41,7 +41,7 @@ export function createUserTextClient(host, archive, goal) {
     } };
     ctx.sidebarRight = { openResource(address) {
       const view = host.current;
-      if (view) host.emit(view, 'resource', { address });
+      if (view) host.invoke(view, 'tools', 'resource', { address });
     } };
     ctx.inputTriggers = { registerSource: noop };
     if (flags & references) {
@@ -49,7 +49,7 @@ export function createUserTextClient(host, archive, goal) {
         async stat(session, path, signal) {
           const missing = { ok: false, error: { code: 'workspace-file/not-found' } };
           if (session !== view.session || host.current !== view) return missing;
-          return await host.request(view, 'referenceStat', { path }, { signal }) ?? missing;
+          return await host.invokeRequest(view, 'tools', 'referenceStat', { path }, { signal }) ?? missing;
         },
       } };
     }

@@ -10,8 +10,6 @@ export function registerWorkspaceOpen(host, ctx, notify) {
   const { jsx } = host;
   const choice = createSnapshotStore('');
   let state = { apps: [], icons: [], enabled: false };
-  let request = 0;
-  const pending = new Map();
   const fetch = async (route, init) => {
     if (route === 'open-in-app/apps' && state.enabled) {
       return { ok: true, json: async () => ({ apps: state.apps }) };
@@ -21,11 +19,7 @@ export function registerWorkspaceOpen(host, ctx, notify) {
     }
     const { app, path } = JSON.parse(init.body);
     if (!state.apps.includes(app) || typeof path !== 'string') return { ok: false };
-    const id = ++request;
-    return new Promise(resolve => {
-      pending.set(id, resolve);
-      notify('launchApp', { request: id, app, path });
-    });
+    return (await host.invokeRequest(host.current, 'workspace', 'action', { operation: 'launchApp', app, path })) ?? { ok: false };
   };
   const libraries = host.load({ 'open-in-app': openInAppDigest }, {
     globals: { fetch },
@@ -72,15 +66,6 @@ export function registerWorkspaceOpen(host, ctx, notify) {
       state = next ?? { apps: [], icons: [], enabled: false };
       hooks.openInAppApps.set(state.enabled ? state.apps : []);
       choice.set(state.preferred ?? '');
-    },
-    result({ request, ok }) {
-      const done = pending.get(request);
-      pending.delete(request);
-      done?.({ ok });
-    },
-    cancel() {
-      for (const done of pending.values()) done({ ok: false });
-      pending.clear();
     },
   };
 }

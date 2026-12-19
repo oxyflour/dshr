@@ -388,12 +388,6 @@ impl Conversation {
         !self.draft_rows().is_empty()
     }
 
-    pub(super) fn draft_uploads_pending(&self) -> bool {
-        self.draft_rows()
-            .iter()
-            .any(|row| !matches!(row.state, DraftState::Ready(_)))
-    }
-
     pub(super) fn submit_attachments(&self, text: &str) -> io::Result<Option<SubmittedPrompt>> {
         let rows = self.draft_rows();
         if rows.is_empty() {

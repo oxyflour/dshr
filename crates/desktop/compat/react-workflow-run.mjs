@@ -40,7 +40,7 @@ export function registerWorkflowRun(host, locale) {
     const statuses = new Map(activeMembers.map(({ id }) => [id, { running: true }]));
     const openSession = ({ parentSessionId, childSessionId }) => {
       if (parentSessionId === view.session && statuses.has(childSessionId)) {
-        host.emit(view, 'workflowMember', { card: card.key, child: childSessionId });
+        host.invoke(view, 'tools', 'workflowMember', { card: card.key, child: childSessionId });
       }
     };
     return jsx('div', { 'data-dshr-seat': card.key, style: { fullWidth: true },

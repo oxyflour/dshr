@@ -213,6 +213,9 @@ impl UiPreferences {
                 Some(value) if value == "workspace-write" => {
                     (Some(InteractivePermissionPreset::WorkspaceWrite), false)
                 }
+                Some(value) if value == "danger-full-access" => {
+                    (Some(InteractivePermissionPreset::FullAccess), false)
+                }
                 Some(value) => (
                     Some(InteractivePermissionPreset::ReadOnly),
                     value != "read-only",

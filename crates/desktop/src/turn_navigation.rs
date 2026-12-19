@@ -1,65 +1,12 @@
-use gpui::{
-    Context, Div, FontWeight, ListOffset, ScrollStrategy, SharedString, UniformListScrollHandle,
-    Window, div, prelude::*, px, uniform_list,
-};
-use rok_ui::components::overlay::popover_surface;
-use rok_ui::prelude::{ActiveTheme, Button};
+use gpui::{Context, Div, ListOffset, Window, div, prelude::*, px};
 
 use super::Conversation;
 
-const ITEM_HEIGHT: f32 = 24.0;
 const TURN_RAIL_WIDTH: f32 = 40.;
-
-#[derive(Default)]
-pub(super) struct TurnNavigation {
-    scroll: UniformListScrollHandle,
-    last_active: Option<usize>,
-}
-
-#[derive(Clone)]
-struct TurnPreview {
-    prompt: SharedString,
-    response: SharedString,
-    running: bool,
-}
-
-impl Render for TurnPreview {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let muted = cx.theme().colors.muted_foreground;
-        let width = (window.viewport_size().width - px(120.)).clamp(px(120.), px(300.));
-        popover_surface()
-            .w(width)
-            .overflow_hidden()
-            .px_3()
-            .py_2()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::MEDIUM)
-                    .line_clamp(1)
-                    .child(self.prompt.clone()),
-            )
-            .when(!self.response.is_empty(), |preview| {
-                preview.child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .line_clamp(3)
-                        .child(self.response.clone()),
-                )
-            })
-            .when(self.running, |preview| {
-                preview.child(div().text_xs().text_color(muted).child("运行中"))
-            })
-    }
-}
 
 impl Conversation {
     pub(super) fn turn_rail(&mut self, window: &Window, cx: &Context<Self>) -> Option<Div> {
-        let scope = self.selected_scope()?;
+        let _scope = self.selected_scope()?;
         let outline = &self.messages.outline;
         let count = outline.entries().len();
         if count < 2 {
@@ -73,110 +20,18 @@ impl Conversation {
                     .source_index(self.transcript.logical_scroll_top().item_ix),
             )
         };
-        let busy = outline.active_turn();
         let viewport = window.viewport_size();
         let height =
             (count as f32 * 10. + 2.).min((f32::from(viewport.height) - 260.).clamp(28., 420.));
         let preview_width = (f32::from(viewport.width) - 350.).clamp(120., 300.);
-        if let Some(rail) = self.react_turn_rail(
+        let rail = self.react_turn_rail(
             active
                 .and_then(|index| outline.entries().get(index))
                 .map(|entry| entry.turn),
             height,
             preview_width,
             cx,
-        ) {
-            return Some(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top_0()
-                    .bottom_0()
-                    .w(px(TURN_RAIL_WIDTH))
-                    .h_full()
-                    .flex_shrink_0()
-                    .flex()
-                    .flex_col()
-                    .justify_center()
-                    .pl(px(12.))
-                    .child(rail),
-            );
-        }
-        if self.turn_navigation.last_active != active {
-            if let Some(index) = active {
-                self.turn_navigation
-                    .scroll
-                    .scroll_to_item(index, ScrollStrategy::Center);
-            }
-            self.turn_navigation.last_active = active;
-        }
-        let handle = self.turn_navigation.scroll.clone();
-        let entity = cx.entity();
-        let rail = uniform_list(
-            "conversation-turn-navigation",
-            count,
-            move |range, _, cx| {
-                let outline = &entity.read(cx).messages.outline;
-                let colors = &cx.theme().colors;
-                range
-                    .map(|index| {
-                        let entry = &outline.entries()[index];
-                        let turn = entry.turn;
-                        let preview = TurnPreview {
-                            prompt: if entry.prompt.is_empty() {
-                                format!("第 {turn} 轮").into()
-                            } else {
-                                entry.prompt.clone().into()
-                            },
-                            response: entry.response.clone().into(),
-                            running: busy == Some(turn),
-                        };
-                        let current = active == Some(index);
-                        let view = entity.clone();
-                        let target = scope.clone();
-                        div()
-                            .id(("turn-preview", index))
-                            .h(px(ITEM_HEIGHT))
-                            .w_full()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .tooltip(move |_, cx| cx.new(|_| preview.clone()).into())
-                            .child(
-                                Button::new(("turn-mark", index))
-                                    .label(turn.to_string())
-                                    .small()
-                                    .ghost()
-                                    .h(px(22.))
-                                    .w_full()
-                                    .px_0()
-                                    .rounded_md()
-                                    .when(current, |button| {
-                                        button
-                                            .bg(colors.accent)
-                                            .text_color(colors.accent_foreground)
-                                    })
-                                    .when(!current && busy == Some(turn), |button| {
-                                        button.text_color(colors.primary)
-                                    })
-                                    .on_click(move |_, _, cx| {
-                                        view.update(cx, |this, cx| {
-                                            if this.is_turn_scope(&target) {
-                                                this.jump_to_turn(turn, cx);
-                                            }
-                                        });
-                                    }),
-                            )
-                    })
-                    .collect()
-            },
-        )
-        .track_scroll(handle)
-        .w_full()
-        .h(px(ITEM_HEIGHT * count.min(14) as f32))
-        .max_h_full()
-        .min_h_0()
-        .flex_shrink();
+        )?;
         Some(
             div()
                 .absolute()
@@ -189,7 +44,6 @@ impl Conversation {
                 .flex()
                 .flex_col()
                 .justify_center()
-                .py_3()
                 .pl(px(12.))
                 .child(rail),
         )

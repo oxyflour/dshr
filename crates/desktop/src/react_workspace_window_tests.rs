@@ -252,7 +252,7 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
             for (session, title) in titles {
                 view.record_title(session, Some(title));
             }
-            view.react_workspace.worker = Some(worker);
+            view.react_workspace.client.worker = Some(worker);
             view.apply(TurnUpdate::Activity(json!({
                 "type":"assistant/message","seq":1,"data":{"turn":1,"step":1,"message":{
                     "content":[{"type":"text","text":"Header menu fixture"}],
@@ -270,8 +270,12 @@ fn installed_main_window_keeps_header_menu_focus_visible() -> io::Result<()> {
         app.spawn(async move |cx| {
             while let Ok(Ok(frame)) = frames.recv().await {
                 let dispatched = window.update(cx, |this, _, cx| {
-                    if frame["serial"] != this.react_workspace.serial { return; }
-                    if frame["kind"] == "action" && frame["operation"] != "openSession" {
+                    if frame["serial"] != this.react_workspace.client.serial { return; }
+                    if frame["kind"] == "invoke"
+                        && frame["service"] == "workspace"
+                        && frame["method"] == "action"
+                        && frame["params"]["operation"] != "openSession"
+                    {
                         reply(this, &frame);
                     } else {
                         this.apply_workspace_frame(serde_json::from_value(frame).unwrap(), cx);
@@ -940,9 +944,10 @@ async fn exercise_existing_shortcuts(
     use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_KEYDOWN, WM_KEYUP};
     let hwnd = window.update(cx, |this, window, cx| -> io::Result<_> {
         assert!(this.react_workspace.shortcut_keyboard_attached);
-        let serial = this.react_workspace.serial;
-        this.apply_workspace_frame(serde_json::from_value(json!({"kind":"shortcutBindings", "serial":serial,
-            "bindings":[{"id":"sidebar.left.toggle", "code":"KeyJ", "modifiers":[], "blocked":false}]}))?, cx);
+        let serial = this.react_workspace.client.serial;
+        this.apply_workspace_frame(serde_json::from_value(json!({"kind":"invoke", "serial":serial,
+            "service":"workspace", "method":"shortcutBindings",
+            "params":{"bindings":[{"id":"sidebar.left.toggle", "code":"KeyJ", "modifiers":[], "blocked":false}]}}))?, cx);
         let raw = HasWindowHandle::window_handle(window)
             .map_err(|error| io::Error::other(format!("{error:?}")))?.as_raw();
         let RawWindowHandle::Win32(raw) = raw else { return Err(io::Error::other("not a Win32 window")); };
@@ -1951,7 +1956,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             this.react_workspace.event(add, "click", json!({}));
                         }).unwrap();
                         wait_for_main_window(window, cx, "add custom model mode", |this, _| {
-                            !this.react_workspace.error
+                            this.react_workspace.client.error.is_none()
                                 && (find_group(this, "自定义模型 API").is_some() || find_group(this, "创建提供商").is_some())
                         }).await?;
                         window.update(cx, |this, _, _| {
@@ -1960,7 +1965,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             }
                         }).unwrap();
                         wait_for_main_window(window, cx, "custom model form", |this, _| {
-                            !this.react_workspace.error
+                            this.react_workspace.client.error.is_none()
                                 && find_group(this, "创建提供商").is_some()
                                 && find_group(this, "添加模型").is_some()
                         }).await?;
@@ -1969,7 +1974,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                             this.react_workspace.event(add_model, "click", json!({}));
                         }).unwrap();
                         wait_for_main_window(window, cx, "custom model checkboxes", |this, _| {
-                            !this.react_workspace.error
+                            this.react_workspace.client.error.is_none()
                                 && seat(this, SEAT).is_some_and(|panel| panel.find(|node| {
                                     node.dom_role.as_deref() == Some("checkbox")
                                 }).is_some())
@@ -2016,7 +2021,7 @@ fn exercise_main_panel(panel: TestPanel) -> io::Result<()> {
                                 this.react_workspace.event(fetch, "click", json!({}));
                             }).unwrap();
                             wait_for_main_window(window, cx, "model picker dialog open", |this, _| {
-                                !this.react_workspace.error
+                                this.react_workspace.client.error.is_none()
                                     && this.react_workspace.dialog().is_some_and(|dialog| {
                                         dialog.portal
                                             && dialog.dom_role.as_deref() == Some("dialog")

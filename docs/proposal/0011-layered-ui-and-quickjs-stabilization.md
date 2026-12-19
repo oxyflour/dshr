@@ -1,36 +1,69 @@
-# 三层桌面 UI 分层与 QuickJS 管线稳定化
+# QuickJS + React 统一渲染管线与通用宿主协议收敛
 
-`P-0011` · `accepted` · 2026-12-18 · [P-0001](0001-framework-direction.md) · [P-0007](0007-original-react-in-gpui.md) · [P-0008](0008-desktop-parity.md) · [P-0009](0009-desktop-runtime-ownership.md) · [M1.2](../plan/roadmap.md#m1-gpui-desktop-与-dsh-桌面插件)
+`P-0011` · `accepted` · 2026-12-18（2026-12-19 修订） · [P-0001](0001-framework-direction.md) · [P-0007](0007-original-react-in-gpui.md) · [P-0008](0008-desktop-parity.md) · [P-0009](0009-desktop-runtime-ownership.md) · [M1.2](../plan/roadmap.md#m1-gpui-desktop-与-dsh-桌面插件)
+
+## 修订说明（2026-12-19）
+
+2026-12-18 初版曾提出将 Tier 1/2 热路径迁回原生 `rok-ui`、Tier 3 保留 QuickJS 的三层方案。经 2026-12-19 代码评审与清理实测，当前业务界面已由锁定版 React Client 驱动（`0.3.0-rc.1`），双轨并存反而导致旧原生回退与托管渲染交替闪烁、并成倍增加同步维护成本。因此将本提案修订为 **「QuickJS + React 单轨渲染管线：清理旧原生回退 + 7 类桥接收敛为通用宿主协议 + 持续性能优化」**，保留初版中已落地的阶段 1 稳定化措施与 `P-0008` 门禁校准。
 
 ## 背景与问题
 
-在 `P-0007` 与 `P-0009` 确立单进程架构后，桌面同时承担两个相互冲突的压力：
+在 `P-0007` 与 `P-0009` 确立单进程架构后，桌面同时面临三类压力：
 
-1. **高频热路径卡顿与闪烁**：`syntax` 高亮编译与 7 类内置 React Client 共用单一 `dshr-js-ui` 线程；每次 `show`/`hide` 触发全堆同步 `run_gc()`；`react-css.mjs` 的 `WeakMap` 缓存因每帧新建变量对象而跨帧失效；切会话时先清空 `ReactComposer`/`ReactInput`/`ReactToolCards` 旧树再异步回填，导致底部输入控件闪烁、消息区先画原生回退再被 React 卡片替换。
-2. **上游快迭代带来的 Rust 同步债**：DSH 上游版本迭代快（如 `0.2.2-rc.5 → 0.3.0-rc.1` 发生协议、包名、注册表与 React 19 调整）。若在 M2 中把全部上游插件页面 1:1 重写为硬编码 Rust + `rok-ui` 视图，并在 `react-css.mjs` 中无限追逐浏览器逐像素对齐，将导致重复劳动与高昂同步维护成本。
+1. **历史双轨叠加**：P-0006 遗留的原生回退 UI 未在切到 P-0007 后移除，首帧在途时先画原生分支再切回 React 树，既引入闪烁也掩盖了真实状态边界。
+2. **7 类专用 Rust 桥接膨胀**：`react_approval`、`react_composer`、`react_input`（含 `react_controls`）、`react_questions`、`react_tool_cards`、`react_trajectory`、`react_workspace` 合计约 1.68 万行，各自重复维护 worker 通道、`serial` 隔离、`FocusHandle` / `ScrollHandle` / `PopupAnchor` / `TextField` 状态表、`Surface` 组装与约 **100 个专用 `Frame` 枚举变体**（其中 `react_tool_cards.rs` 占 42 个、`react_workspace.rs` 含 14 个变体且 `Action` 又拆出大量子变体），每次接入新扩展仍需 Rust 与 JS 两侧联动。
+3. **QuickJS 运行时开销**：7 个客户端各自持有独立 QuickJS `Context` 并重复加载 `react-embedded.bundle.js` 与基础样式表，`syntax` 与 UI 曾共用单线程、同步 GC 与跨帧样式缓存失效曾加剧切会话卡顿。
 
 ## 方案
 
-采纳 **三层 UI 分层架构 + 阶段 1 QuickJS 管线稳定化**：
+### 1. 架构边界与单轨定位
 
-### 1. 三层 UI 分层与原生迁移准入闸门
+- **业务界面统一走 QuickJS + React → GPUI**：遵守 [P-0009](0009-desktop-runtime-ownership.md) / [S-0001 D-07](../spec/0001-runtime-and-compatibility.md#d-07-桌面运行时边界) 单进程约束，由进程内 QuickJS 线程运行锁定版原包 React Client（当前基线 `0.3.0-rc.1`），经 [react_host.rs](../../crates/desktop/src/react_host.rs) 直渲到 GPUI `div()` / `anchored()`。
+- **Rust 侧收敛为原生壳与原子叶节点**：仅保留窗口框架、Windows 自定义标题栏、虚拟列表、`rok-ui` 提供的原生 IME `Input`/`Textarea`/`Tooltip`/主题/焦点陷阱、被 React 树复用的 Markdown/公式/高亮叶节点、右侧原生文件树与 `vt100` 手动终端、子智能体侧栏（`child_panel.rs`）及 CEF/Kurogane 兜底。
+- **不做 React → `rok-ui` 高层组件映射**：不把 React 的 `<button>` 或弹层强行映射到 `rok-ui` 的 `Button` / `DropdownMenu` / `Dialog` / `Popover` / `Select`，避免与原版 CSS Modules 冲突及引发双状态源竞态；也不再保留第二套业务原生回退 UI。
+- **`P-0008` 对照门禁校准**：门禁重心保持为「交互行为等价 + 关键布局几何（不重叠、不截断、弹层定位正确、焦点可达）」，停止在 `react-css.mjs` 中为追逐浏览器抗锯齿或全图 3% 像素容差持续扩写专有 CSS 兼容规则。
 
-| 层级 | 职责范围 | 承载方式 | 同步上游策略 |
-| --- | --- | --- | --- |
-| **Tier 1 · 原生稳定热路径** | 窗口壳、侧栏工作区与会话树、虚拟消息流、Markdown/原生代码高亮/Diff/公式、基础消息气泡、输入栏壳/附件/队列、审批与提问壳、文件/图片/PDF 预览、手动终端 | **GPUI + `rok-ui`** | 回归 `P-0001`：流程与状态对齐，采用项目自有稳定视觉样式，不依赖 DSH 内部 React 组件树或 CSS Modules 哈希类名。 |
-| **Tier 2 · 元数据 / Schema 驱动原生层** | 通用工具调用卡、Schema 驱动设置表单、斜杠命令与 `@` 引用列表、快捷键速查、会话统计 | **GPUI + `rok-ui` 通用渲染器** | 由声明式 Schema 与标准化 Projection 驱动，不针对单个插件硬编码专用 Rust 视图。 |
-| **Tier 3 · 快变 / 重生态兼容层** | 插件管理与市场、账号、Agent 预设复杂配置、自动化任务管理页、Agent Teams 任务板、MCP 高级配置、Office/Document 工具、PTC/Workflow、动态 Cordis Client | **轻量化 QuickJS + 按需 Node 执行器** | 移出主消息流与切会话热路径，直接运行锁定发行包原包，随 `tools/uc/` 升级索引即可。 |
+### 2. 四阶段实施路线
 
-**原生迁移准入闸门**：一项能力仅在同时满足「处于高频热路径（冷启动、切会话、每轮对话、流式渲染）」且「上游契约已稳定或可抽象为 Tier 2 通用协议」时，才迁入 Rust / `rok-ui`；上游新增或实验性功能默认通过 Tier 2 / Tier 3 即日可用。
+#### 阶段 1 · QuickJS 管线稳定化（`M1.2-QJS-01`，`done`，2026-12-18）
 
-### 2. `P-0008` 对照门禁校准
-
-`P-0008` 门禁重心校准为「交互行为等价 + 关键布局几何（不重叠、不截断、弹层定位正确、焦点可达）」，停止在 `react-css.mjs` 中为追逐浏览器抗锯齿或全图 3% 像素容差持续扩写专有 CSS 兼容规则。
-
-### 3. 阶段 1：QuickJS 管线稳定化（M1.2-QJS-01）
-
-在保持 `P-0009` / `S-0001 D-07` 单进程及进程内 JS 运行时约束的前提下，立即落地四项定向修复：
 - **线程隔离与空闲 GC**：将 `mode == "syntax"` 拆至独立进程内线程 `dshr-js-syntax`；移除 `show`/`hide` 同步全堆 `run_gc()`，改为 500 ms 空闲防抖 GC。
 - **修复 `react-css.mjs` 跨帧缓存**：以浅层标量对比缓存 `currentEnvKey()`；用按值签名索引 `evalCacheByVarSig` 替代随对象引用失效的 `WeakMap`。
-- **固定控件双缓冲防闪烁**：同主题切会话时，`ReactComposer` 与 `ReactInput` 保留过渡视觉树（严格按 `serial` 隔离测试探针与交互事件），等新 `serial` 首帧返回后原子替换，禁止先清空再异步冒出。
-- **`ReactToolCards` 近期会话视觉缓存**：按精确 `TranscriptScope` 缓存最近 4 个会话的只读纯展示卡片（上限 64 张/会话），在收到新 `serial` 活卡片前以指纹校验复用，消除 A ↔ B 来回切换时的原生回退闪烁。
+- **固定控件双缓冲防闪烁**：同主题切会话时，`ReactComposer` 与 `ReactInput` 保留过渡视觉树（严格按 `serial` 隔离测试探针与交互事件），等新 `serial` 首帧返回后原子替换。
+- **`ReactToolCards` 近期会话视觉缓存**：按精确 `TranscriptScope` 缓存最近 4 个会话的只读纯展示卡片（上限 64 张/会话），收到新 `serial` 活卡片前以指纹校验复用；DOM-diff 补丁减少整树重传。
+
+#### 阶段 2 · 清理历史原生回退 UI（`M1.2-QJS-02`，`done`，2026-12-19）
+
+- 删除 P-0006 遗留的原生左栏、原生输入栏外壳、原生用户/助手消息气泡与操作条、`ActivityCard`、原生统计栏、原生轮次导航、原生侧栏搜索、`workspace_open_control` 等双轨回退代码（删除 `message_actions.rs`，19 个文件 `+318 / -3,117`，净删 2,799 行）。
+- 区分“托管渲染不可用”与“异步首帧尚未到达”，托管模式下不再先画结构不同的原生分支再闪回 React 树。
+
+#### 阶段 3 · 7 类 `react_*.rs` 桥接收敛为通用宿主协议（`M1.2-QJS-03`，`done`，2026-12-19）
+
+已将分散在 7 个桥接模块中的重复宿主逻辑收敛为通用协议（[react_protocol.rs](../../crates/desktop/src/react_protocol.rs) 与 JS `host.invoke` / `host.invokeRequest` / canonical `reply` / `cancel`），后续新增插件不再向专用 `Frame` 枚举追加变体：
+
+1. **通用宿主实例与渲染原语**：抽取统一的 `HostedClient`（含 `ensure_started` / `ensure_started_batched`）与 `HostedSurfaceState`，集中管理 worker 生命周期、`serial` 世代隔离、`show`/`hide`/`appearance`、同主题过渡缓冲、错误态、`FocusHandle` / `ScrollHandle` / `PopupAnchor` / `TextField` 注册表与键盘路由；将重复的 `Frame` / `Patch` / `Card` / `Focus` / `Scroll` / `Copy` / `External` / `Error` 合并为统一协议帧。
+2. **通用服务 RPC 协议**：将分散的业务指令收口为统一信封：
+   - `Invoke { serial, request, service, method, params }`
+   - `Cancel { serial, request }`
+   - `Reply { serial, request, result }`
+   由各宿主模块按服务路由表（`approval`、`trajectory`、`questions`、`composer`、`input`、`workspace`、`tools`、`cordis`、`fileMenu`、`filePreview`、`quote`、`feedback`）分派至 Rust Core 与桌面服务。
+3. **四批次全部完成**：
+   - **批次 A（小体量、低风险，`done`）**：`react_approval`、`react_trajectory`、`react_questions`。
+   - **批次 B（输入域，`done`）**：`react_composer`、`react_input` + `react_controls` + `input_core`。
+   - **批次 C（工作区与侧栏，`done`）**：`react_workspace`（删除 14 变体 `Frame`、`appResult`/`cancelSearch`/`cancelPanelRequest`）。
+   - **批次 D（消息区与工具卡，`done`）**：`react_tool_cards`（删除 42 变体 `Frame`、`presentedFileResult`/`fileMenuResult`/`filePreviewResult`/`imageDragResult`/`cancelPresentedFile`）。
+   全部 JS 兼容测试、Rust 单测、6 项嵌入式 QuickJS 集成测试与 Windows 开发构建通过，零代码警告且未新增任何用户可配置入口。
+
+#### 阶段 4 · 共享 QuickJS 运行时与深度性能优化（`M1.2-QJS-04`，`planned`，依赖 `M1.2-QJS-03`）
+
+- 评估将 7 个各自加载 `react-embedded.bundle.js` 与基础样式表的独立 QuickJS `Context` 收敛为共享运行时 / 多 Root，或共享只读样式与模块缓存，压低冷启动时间、内存占用与跨线程序列化开销。
+- 同步评估裁剪 `crates/desktop/Cargo.toml` 中已不再使用的 `rok-ui` features（`dropdown-menu`、`popover`、`select`）。
+
+## 取舍与已知边界
+
+采用 QuickJS + React 单轨路线需明确接受并持续监控以下 4 项结构性边界：
+
+1. **无 JIT 解释器与跨线程序列化性能天花板**：优化可显著缓解卡顿，但理论上限仍低于纯原生确定性帧率与内存。
+2. **自研 DOM/CSS 模拟对上游大版本升级的耦合**：`react-css.mjs` 与 SHA-256 锁定的 110 个上游内部 `lib/client.js` 仍随上游架构变动需要集中适配。
+3. **异步跨线程交互复杂度**：弹层定位、焦点环、快捷键仲裁、IME 组合态、拖拽与文本引用依赖异步回执与 `serial` 世代隔离，须持续依赖隐藏窗口回归守门。
+4. **单项逃生阀**：若阶段 3 与阶段 4 完成后，个别高频热路径仍未达到性能基线，再依据同机基准数据单项评审是否迁回原生，而非预先重写整套界面。

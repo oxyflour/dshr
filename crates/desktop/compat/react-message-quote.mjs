@@ -30,7 +30,7 @@ export function createMessageQuote(host) {
 
   function dismiss(view, record = shown.getSnapshot()) {
     if (!record || record !== shown.getSnapshot()) return;
-    host.emit(view, 'quoteDismiss', { selection: record.selection });
+    host.invoke(view, 'quote', 'dismiss', { selection: record.selection });
     shown.set(null);
   }
 
@@ -44,7 +44,7 @@ export function createMessageQuote(host) {
         readText: () => record === shown.getSnapshot() ? record.text : null,
         inputActions: { insertQuote: text => {
           if (record !== shown.getSnapshot() || text !== record.text) return false;
-          host.emit(view, 'quoteInsert', { selection: record.selection });
+          host.invoke(view, 'quote', 'insert', { selection: record.selection });
           return true;
         } },
       }),

@@ -1,6 +1,5 @@
 use std::{collections::HashMap, path::PathBuf, rc::Rc};
 
-use async_channel::Sender;
 use dshr_agent_core::{Cancellation, DesktopJobCommand};
 use gpui::{
     AnyElement, Bounds, ClipboardItem, Context, FocusHandle, Pixels, Point, ScrollHandle, Window,
@@ -26,6 +25,7 @@ use super::{
         PortalPlacement, Presentation, ReactClient, RequestReceipt, RowDragKind, Scroll, Surface,
         TextField, anchored_portal_at, composing, modal_overlay, reveal_scroll_target,
     },
+    react_protocol::{HostedClient, ProtocolEnvelope, ProtocolFrame},
     same_workspace,
     session_cordis::{CordisPanelCommand, cordis_unavailable},
     session_export::SessionHeaderAction,
@@ -136,79 +136,6 @@ pub(super) fn reduced_motion() -> bool {
         )
     };
     queried != 0 && animations == 0
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-#[allow(clippy::enum_variant_names)]
-enum Frame {
-    Frame {
-        serial: u64,
-        tree: Option<Box<Node>>,
-    },
-    Patch {
-        serial: u64,
-        root: Option<u32>,
-        #[serde(default)]
-        reset: bool,
-        #[serde(default)]
-        upsert: Vec<Node>,
-        #[serde(default)]
-        remove: Vec<u32>,
-    },
-    ShortcutBindings {
-        serial: u64,
-        bindings: Vec<ShortcutBinding>,
-    },
-    Focus {
-        serial: u64,
-        id: u32,
-    },
-    Scroll {
-        serial: u64,
-        id: u32,
-    },
-    Action {
-        serial: u64,
-        #[serde(flatten)]
-        action: SidebarAction,
-    },
-    External {
-        serial: u64,
-        url: String,
-    },
-    Copy {
-        serial: u64,
-        text: String,
-    },
-    Search {
-        serial: u64,
-        request: u64,
-        query: String,
-    },
-    CancelPanelRequest {
-        serial: u64,
-        request: u64,
-    },
-    CancelSearch {
-        serial: u64,
-        request: u64,
-    },
-    CanvasAsset {
-        serial: u64,
-        id: u32,
-        request: u64,
-        bytes: String,
-    },
-    CanvasFrame {
-        serial: u64,
-        id: u32,
-        frame: Option<CanvasFrame>,
-    },
-    Error {
-        serial: Option<u64>,
-        text: String,
-    },
 }
 
 #[derive(Deserialize)]
@@ -414,10 +341,7 @@ enum SidebarAction {
 }
 
 pub(super) struct ReactWorkspace {
-    worker: Option<Sender<Value>>,
-    starting: bool,
-    error: bool,
-    serial: u64,
+    pub(super) client: HostedClient,
     dark: Option<bool>,
     snapshot: Value,
     pub(super) view_preferences: WorkspaceView,
@@ -520,10 +444,7 @@ impl ReactWorkspace {
         })
         .detach();
         Self {
-            worker: None,
-            starting: false,
-            error: false,
-            serial: 0,
+            client: HostedClient::default(),
             dark: None,
             snapshot: Value::Null,
             view_preferences: WorkspaceView::default(),
@@ -581,19 +502,16 @@ impl ReactWorkspace {
         }
     }
 
-    fn send(&self, mut message: Value) -> bool {
-        message["serial"] = self.serial.into();
-        self.worker
-            .as_ref()
-            .is_some_and(|worker| worker.try_send(message).is_ok())
+    fn send(&self, message: Value) -> bool {
+        self.client.send_scoped(message)
     }
 
     fn reply(&self, request: u64, result: Value) {
-        self.send(self.receipt(request).message(result));
+        self.client.reply(self.client.serial, request, result);
     }
 
     fn receipt(&self, request: u64) -> RequestReceipt {
-        RequestReceipt::new(self.serial, request)
+        RequestReceipt::new(self.client.serial, request)
     }
 
     fn portal_dialog(&self, seat: &str) -> Option<&Node> {
@@ -769,13 +687,16 @@ mod tests {
             desktop.update(app, |this, cx| {
                 const TEMPLATE: &str = "创建一个带左侧栏入口的 DSH 插件。";
                 let deliver = |this: &mut Conversation, owner, cx: &mut Context<Conversation>| {
-                    let frame = serde_json::from_value(json!({
-                        "kind":"action", "serial":this.react_workspace.serial,
-                        "operation":"startSidebarDraft", "session":owner,
-                        "preset":"cordis", "prompt":TEMPLATE, "append":true,
+                    let envelope = serde_json::from_value(json!({
+                        "kind":"invoke", "serial":this.react_workspace.client.serial,
+                        "service":"workspace", "method":"action",
+                        "params":{
+                            "operation":"startSidebarDraft", "session":owner,
+                            "preset":"cordis", "prompt":TEMPLATE, "append":true,
+                        },
                     }))
                     .unwrap();
-                    this.apply_workspace_frame(frame, cx);
+                    this.apply_workspace_frame(envelope, cx);
                 };
                 let first = this.session.as_ref().unwrap().clone();
                 this.restore_agent_preset(Some("standard".into()));
@@ -833,7 +754,7 @@ mod tests {
             desktop.update(app, |this, cx| {
                 let (send, receive) = async_channel::bounded(4);
                 this.session = Ok("selected-neighbor".to_owned());
-                this.react_workspace.worker = Some(send);
+                this.react_workspace.client.worker = Some(send);
                 this.receive_turn_update(&scope, TurnUpdate::Activity(event.clone()), cx);
                 assert!(this.react_workspace.pending_quota_notice.is_none());
 
@@ -851,12 +772,15 @@ mod tests {
                 assert!(receive.is_empty());
                 assert!(this.react_workspace.pending_quota_notice.is_some());
                 this.apply_workspace_frame(
-                    Frame::Frame {
-                        serial: this.react_workspace.serial,
-                        tree: Some(Box::new(
-                            serde_json::from_value(json!({"id":1, "children":[], "events":[]}))
-                                .unwrap(),
-                        )),
+                    ProtocolEnvelope {
+                        serial: Some(this.react_workspace.client.serial),
+                        frame: ProtocolFrame::Frame {
+                            tree: Some(Box::new(
+                                serde_json::from_value(json!({"id":1, "children":[], "events":[]}))
+                                    .unwrap(),
+                            )),
+                            extra: Default::default(),
+                        },
                     },
                     cx,
                 );
@@ -901,7 +825,7 @@ mod tests {
     #[ignore = "requires the locked Windows DSH installation"]
     fn locked_sidebar_navigation_decodes_to_native_frames() -> Result<(), Box<dyn std::error::Error>>
     {
-        let (commands, frames) = ReactClient::Workspace.open::<Frame>()?;
+        let (commands, frames) = ReactClient::Workspace.open::<ProtocolEnvelope>()?;
         commands.send_blocking(json!({"kind":"show", "serial":1, "snapshot":{
             "canNavigate":true, "selected":"root", "expanded":{}, "archivedFilter":"default", "statuses":[],
             "sessions":{"phase":"ready", "ids":[], "byId":{}, "projectionsBySession":{}},
@@ -923,9 +847,10 @@ mod tests {
             let tree = tokio::time::timeout(Duration::from_secs(10), async {
                 loop {
                     match frames.recv().await.map_err(std::io::Error::other)?? {
-                        Frame::ShortcutBindings { serial: 1, .. } => continue,
-                        Frame::Frame { serial: 1, tree: Some(tree) } => return Ok(*tree),
-                        Frame::Error { text, .. } => return Err(std::io::Error::other(text)),
+                        ProtocolEnvelope { serial: Some(1), frame: ProtocolFrame::Invoke(invoke) }
+                            if invoke.service == "workspace" && invoke.method == "shortcutBindings" => continue,
+                        ProtocolEnvelope { serial: Some(1), frame: ProtocolFrame::Frame { tree: Some(tree), .. } } => return Ok(*tree),
+                        ProtocolEnvelope { frame: ProtocolFrame::Error { text }, .. } => return Err(std::io::Error::other(text)),
                         _ => return Err(std::io::Error::other("unexpected sidebar startup message")),
                     }
                 }
@@ -946,7 +871,7 @@ mod tests {
             commands.send(json!({"kind":"event", "serial":1, "id":fish.id, "event":"pointerEnter", "reducedMotion":false})).await?;
             tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
-                    if let Frame::Frame { tree: Some(tree), .. } = frames.recv().await.map_err(std::io::Error::other)?? {
+                    if let ProtocolEnvelope { frame: ProtocolFrame::Frame { tree: Some(tree), .. }, .. } = frames.recv().await.map_err(std::io::Error::other)?? {
                         let welcome = tree.find(|node| node.seat.as_deref() == Some("conversation.hero.welcome"));
                         if welcome.is_some_and(|node| node.find(Node::svg_path_changes).is_some()) {
                             return Ok::<_, std::io::Error>(());
@@ -957,8 +882,10 @@ mod tests {
             commands.send(json!({"kind":"event", "serial":1, "id":corner.id, "event":"click"})).await?;
             let expansion = tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
-                    if let Frame::Action { action, .. } = frames.recv().await.map_err(std::io::Error::other)?? {
-                        return Ok::<_, std::io::Error>(action);
+                    if let ProtocolEnvelope { frame: ProtocolFrame::Invoke(invoke), .. } = frames.recv().await.map_err(std::io::Error::other)??
+                        && invoke.service == "workspace" && invoke.method == "action"
+                    {
+                        return Ok::<_, std::io::Error>(serde_json::from_value::<SidebarAction>(invoke.params).map_err(std::io::Error::other)?);
                     }
                 }
             }).await??;
@@ -969,7 +896,7 @@ mod tests {
             commands.send(json!({"kind":"event", "serial":1, "id":more.id, "event":"key", "key":"Enter"})).await?;
             let markdown = tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
-                    if let Frame::Frame { tree: Some(tree), .. } = frames.recv().await.map_err(std::io::Error::other)??
+                    if let ProtocolEnvelope { frame: ProtocolFrame::Frame { tree: Some(tree), .. }, .. } = frames.recv().await.map_err(std::io::Error::other)??
                         && let Some(popup) = tree.find(|node| node.portal && node.anchored_menu
                             && node.style.position_anchor.as_deref() == Some("session-header-more"))
                         && let Some(item) = popup.find(|node| node.dom_role.as_deref() == Some("menuitem")
@@ -982,8 +909,10 @@ mod tests {
             commands.send(json!({"kind":"event", "serial":1, "id":markdown, "event":"click"})).await?;
             let copy = tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
-                    if let Frame::Action { action, .. } = frames.recv().await.map_err(std::io::Error::other)?? {
-                        return Ok::<_, std::io::Error>(action);
+                    if let ProtocolEnvelope { frame: ProtocolFrame::Invoke(invoke), .. } = frames.recv().await.map_err(std::io::Error::other)??
+                        && invoke.service == "workspace" && invoke.method == "action"
+                    {
+                        return Ok::<_, std::io::Error>(serde_json::from_value::<SidebarAction>(invoke.params).map_err(std::io::Error::other)?);
                     }
                 }
             }).await??;
@@ -992,8 +921,10 @@ mod tests {
             commands.send(json!({"kind":"event", "serial":1, "id":settings.id, "event":"key", "key":"Enter"})).await?;
             let open_settings = tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
-                    if let Frame::Action { action, .. } = frames.recv().await.map_err(std::io::Error::other)?? {
-                        return Ok::<_, std::io::Error>(action);
+                    if let ProtocolEnvelope { frame: ProtocolFrame::Invoke(invoke), .. } = frames.recv().await.map_err(std::io::Error::other)??
+                        && invoke.service == "workspace" && invoke.method == "action"
+                    {
+                        return Ok::<_, std::io::Error>(serde_json::from_value::<SidebarAction>(invoke.params).map_err(std::io::Error::other)?);
                     }
                 }
             }).await??;
@@ -1003,8 +934,10 @@ mod tests {
             let action = tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
                     let frame = frames.recv().await.map_err(std::io::Error::other)??;
-                    if let Frame::Action { action, .. } = frame {
-                        return Ok::<_, std::io::Error>(action);
+                    if let ProtocolEnvelope { frame: ProtocolFrame::Invoke(invoke), .. } = frame
+                        && invoke.service == "workspace" && invoke.method == "action"
+                    {
+                        return Ok::<_, std::io::Error>(serde_json::from_value::<SidebarAction>(invoke.params).map_err(std::io::Error::other)?);
                     }
                 }
             }).await??;
@@ -1015,7 +948,7 @@ mod tests {
             commands.send(json!({"kind":"event", "serial":1, "id":trigger.id, "event":"key", "key":"ArrowDown"})).await?;
             tokio::time::timeout(Duration::from_secs(5), async {
                 loop {
-                    if let Frame::Frame { tree: Some(tree), .. } = frames.recv().await.map_err(std::io::Error::other)??
+                    if let ProtocolEnvelope { frame: ProtocolFrame::Frame { tree: Some(tree), .. }, .. } = frames.recv().await.map_err(std::io::Error::other)??
                         && tree.find(|node| node.portal && node.anchored_menu && node.focusable()
                             && node.style.position_anchor.as_deref() == trigger.style.anchor_name.as_deref()
                             && node.find(|row| row.dom_role.as_deref() == Some("treeitem")).is_some()).is_some()
@@ -1032,7 +965,7 @@ mod tests {
     #[ignore = "requires the locked Windows DSH installation"]
     fn locked_welcome_canvas_draws_dots_and_masked_lettering()
     -> Result<(), Box<dyn std::error::Error>> {
-        let (commands, frames) = ReactClient::Workspace.open::<Frame>()?;
+        let (commands, frames) = ReactClient::Workspace.open::<ProtocolEnvelope>()?;
         let mut snapshot = json!({
             "canNavigate":true, "selected":null, "expanded":{}, "archivedFilter":"default", "statuses":[],
             "sessions":{"phase":"ready", "ids":[], "byId":{}, "projectionsBySession":{}},
@@ -1046,12 +979,12 @@ mod tests {
         runtime.block_on(async {
             let next = || async {
                 match tokio::time::timeout(Duration::from_secs(8), frames.recv()).await??? {
-                    Frame::Error { text, .. } => Err(std::io::Error::other(text).into()),
-                    frame => Ok::<_, Box<dyn std::error::Error>>(frame),
+                    ProtocolEnvelope { frame: ProtocolFrame::Error { text }, .. } => Err(std::io::Error::other(text).into()),
+                    envelope => Ok::<_, Box<dyn std::error::Error>>(envelope.frame),
                 }
             };
             let (frame, canvas) = loop {
-                if let Frame::Frame { tree: Some(tree), .. } = next().await?
+                if let ProtocolFrame::Frame { tree: Some(tree), .. } = next().await?
                     && let Some(frame) = tree.find(|node| node.seat.as_deref() == Some("conversation.hero.frame"))
                 {
                     let canvas = frame.find(|node| node.seat.as_deref() == Some("conversation.hero.canvas"))
@@ -1070,8 +1003,15 @@ mod tests {
             commands.send(click(2)).await?;
             let quiet = tokio::time::timeout(Duration::from_millis(150), async {
                 loop {
-                    if matches!(next().await?, Frame::CanvasAsset { .. } | Frame::CanvasFrame { frame: Some(_), .. }) {
-                        return Ok::<_, Box<dyn std::error::Error>>(());
+                    match next().await? {
+                        ProtocolFrame::Invoke(invoke)
+                            if invoke.service == "workspace"
+                                && (invoke.method == "canvasAsset"
+                                    || (invoke.method == "canvasFrame" && !invoke.params["frame"].is_null())) =>
+                        {
+                            return Ok::<_, Box<dyn std::error::Error>>(());
+                        }
+                        _ => {}
                     }
                 }
             }).await;
@@ -1081,7 +1021,7 @@ mod tests {
             ]);
             commands.send(json!({"kind":"update", "serial":1, "snapshot":snapshot})).await?;
             loop {
-                if let Frame::Frame { tree: Some(tree), .. } = next().await?
+                if let ProtocolFrame::Frame { tree: Some(tree), .. } = next().await?
                     && tree.find(|node| node.text.as_deref() == Some("Workspace refresh")).is_some()
                 {
                     assert!(tree.find(|node| node.id == canvas && node.seat.as_deref() == Some("conversation.hero.canvas")).is_some());
@@ -1090,7 +1030,12 @@ mod tests {
             }
             commands.send(click(0)).await?;
             let (request, bytes) = loop {
-                if let Frame::CanvasAsset { id, request, bytes, .. } = next().await? {
+                if let ProtocolFrame::Invoke(invoke) = next().await?
+                    && invoke.service == "workspace" && invoke.method == "canvasAsset"
+                {
+                    let id = invoke.params["id"].as_u64().unwrap() as u32;
+                    let request = invoke.request.unwrap();
+                    let bytes = invoke.params["bytes"].as_str().unwrap().to_owned();
                     assert_eq!(id, canvas);
                     break (request, bytes);
                 }
@@ -1100,7 +1045,11 @@ mod tests {
             commands.send(RequestReceipt::new(1, request).message(decoded)).await?;
             loop {
                 let frame = next().await.map_err(|error| format!("waiting for visible dots: {error}"))?;
-                if let Frame::CanvasFrame { id, frame: Some(frame), .. } = frame {
+                if let ProtocolFrame::Invoke(invoke) = frame
+                    && invoke.service == "workspace" && invoke.method == "canvasFrame"
+                    && let Some(frame) = serde_json::from_value::<Option<CanvasFrame>>(invoke.params["frame"].clone())?
+                {
+                    let id = invoke.params["id"].as_u64().unwrap() as u32;
                     assert_eq!(id, canvas);
                     if frame.has_mask() {
                         return Err("first playback must draw the original dots".into());
@@ -1113,7 +1062,10 @@ mod tests {
             commands.send(layout(true)).await?;
             loop {
                 let frame = next().await.map_err(|error| format!("waiting for reduced motion to clear the canvas: {error}"))?;
-                if matches!(frame, Frame::CanvasFrame { frame: None, .. }) {
+                if let ProtocolFrame::Invoke(invoke) = frame
+                    && invoke.service == "workspace" && invoke.method == "canvasFrame"
+                    && invoke.params["frame"].is_null()
+                {
                     break;
                 }
             }
@@ -1122,7 +1074,11 @@ mod tests {
             let started = Instant::now();
             loop {
                 let frame = next().await.map_err(|error| format!("waiting for masked lettering: {error}"))?;
-                if let Frame::CanvasFrame { id, frame: Some(frame), .. } = frame {
+                if let ProtocolFrame::Invoke(invoke) = frame
+                    && invoke.service == "workspace" && invoke.method == "canvasFrame"
+                    && let Some(frame) = serde_json::from_value::<Option<CanvasFrame>>(invoke.params["frame"].clone())?
+                {
+                    let id = invoke.params["id"].as_u64().unwrap() as u32;
                     assert_eq!(id, canvas);
                     assert!(frame.has_mask(), "second playback must draw the original masked lettering");
                     let raster_started = Instant::now();
@@ -1136,7 +1092,7 @@ mod tests {
             snapshot["selected"] = "history".into();
             commands.send(json!({"kind":"update", "serial":1, "snapshot":snapshot})).await?;
             loop {
-                if let Frame::Frame { tree: Some(tree), .. } = next().await?
+                if let ProtocolFrame::Frame { tree: Some(tree), .. } = next().await?
                     && tree.find(|node| node.seat.as_deref() == Some("conversation.hero.canvas")).is_none()
                 {
                     break;
@@ -1145,7 +1101,10 @@ mod tests {
             commands.send(click(0)).await?;
             let quiet = tokio::time::timeout(Duration::from_millis(150), async {
                 loop {
-                    if matches!(next().await?, Frame::CanvasAsset { .. } | Frame::CanvasFrame { .. }) {
+                    if let ProtocolFrame::Invoke(invoke) = next().await?
+                        && invoke.service == "workspace"
+                        && matches!(invoke.method.as_str(), "canvasAsset" | "canvasFrame")
+                    {
                         return Ok::<_, Box<dyn std::error::Error>>(());
                     }
                 }
@@ -1158,7 +1117,7 @@ mod tests {
 
 impl Conversation {
     pub(super) fn can_host_workspace_dialog(&self) -> bool {
-        !self.react_workspace.error
+        self.react_workspace.client.error.is_none()
     }
 
     pub(super) fn next_workspace_ticket(&mut self) -> u64 {
@@ -1381,7 +1340,7 @@ impl Conversation {
                 cx.stop_active_drag(window);
             }
         }
-        if self.closing || self.react_workspace.error {
+        if self.closing || self.react_workspace.client.error.is_some() {
             self.retire_workspace_selection(None, None);
             self.react_workspace.canvas.retire(window);
             return;
@@ -1430,7 +1389,7 @@ impl Conversation {
             client.restore_dialog_focus |= client.shortcut_origin.is_some();
             client.shortcut_keys.clear();
             client.dark = Some(dark);
-            client.serial += 1;
+            client.client.serial += 1;
             client.snapshot = snapshot;
             client.tree = None;
             client.tree_patch.clear();
@@ -1487,11 +1446,11 @@ impl Conversation {
                 if let Some(dialog) = client.dialog() {
                     let owner = cx.weak_entity();
                     let dialog_id = dialog.id;
-                    let serial = client.serial;
+                    let serial = client.client.serial;
                     Self::defer_focus(window, cx, move |window, cx| {
                         if owner
                             .read_with(cx, |this, _| {
-                                this.react_workspace.serial == serial
+                                this.react_workspace.client.serial == serial
                                     && this
                                         .react_workspace
                                         .dialog()
@@ -1543,55 +1502,33 @@ impl Conversation {
                 }
             });
         }
-        if client.worker.is_some() || client.starting {
-            return;
-        }
-        client.starting = true;
-        let start = cx
-            .background_executor()
-            .spawn(async { ReactClient::Workspace.open::<Frame>() });
-        cx.spawn(async move |owner, cx| {
-            let started = start.await;
-            let frames = owner.update(cx, |this, cx| {
-                let state = &mut this.react_workspace;
-                state.starting = false;
-                match started {
-                    Ok((worker, frames)) => {
-                        state.worker = Some(worker);
-                        state.show();
-                        Some(frames)
-                    }
-                    Err(error) => {
-                        this.workspace_client_failed(error.to_string(), cx);
-                        None
-                    }
-                }
-            });
-            if let Ok(Some(frames)) = frames {
-                let error = loop {
-                    match frames.recv().await {
-                        Ok(Ok(frame)) => {
-                            if owner
-                                .update(cx, |this, cx| this.apply_workspace_frame(frame, cx))
-                                .is_err()
-                            {
-                                return;
-                            }
-                        }
-                        Ok(Err(error)) => break error.to_string(),
-                        Err(_) => break "工作区界面已退出".into(),
-                    }
-                };
-                let _ = owner.update(cx, |this, cx| this.workspace_client_failed(error, cx));
-            }
-        })
-        .detach();
+        HostedClient::ensure_started(
+            self,
+            ReactClient::Workspace,
+            "工作区界面已退出",
+            |this| &mut this.react_workspace.client,
+            cx,
+            |this, _| this.react_workspace.show(),
+            |this, envelope, cx| {
+                this.apply_workspace_frame(envelope, cx);
+                true
+            },
+            |this, cx| {
+                let error = this
+                    .react_workspace
+                    .client
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "工作区界面已退出".into());
+                this.workspace_client_failed(error, cx);
+            },
+        );
     }
 
     fn workspace_client_failed(&mut self, error: String, cx: &mut Context<Self>) {
         self.retire_workspace_selection(None, None);
         eprintln!("DSHR workspace UI: {error}");
-        self.react_workspace.error = true;
+        self.react_workspace.client.error = Some(error);
         self.react_workspace.tree = None;
         self.react_workspace.tree_patch.clear();
         super::react_host::prune_hover_sources(cx, "react-workspace", None);
@@ -1769,43 +1706,26 @@ impl Conversation {
         cx.notify();
     }
 
-    fn apply_workspace_frame(&mut self, frame: Frame, cx: &mut Context<Self>) {
-        let serial = match &frame {
-            Frame::Frame { serial, .. }
-            | Frame::Patch { serial, .. }
-            | Frame::Focus { serial, .. }
-            | Frame::ShortcutBindings { serial, .. }
-            | Frame::Scroll { serial, .. }
-            | Frame::Action { serial, .. }
-            | Frame::External { serial, .. }
-            | Frame::Copy { serial, .. }
-            | Frame::Search { serial, .. }
-            | Frame::CanvasAsset { serial, .. }
-            | Frame::CanvasFrame { serial, .. }
-            | Frame::CancelPanelRequest { serial, .. }
-            | Frame::CancelSearch { serial, .. } => *serial,
-            Frame::Error { serial, .. } => serial.unwrap_or(self.react_workspace.serial),
-        };
-        if self.react_workspace.serial != serial || self.closing {
+    fn apply_workspace_frame(&mut self, envelope: ProtocolEnvelope, cx: &mut Context<Self>) {
+        if !envelope.matches(self.react_workspace.client.serial) || self.closing {
             return;
         }
         let client = &mut self.react_workspace;
-        match frame {
-            Frame::Frame { tree, .. } => {
+        match envelope.frame {
+            ProtocolFrame::Frame { tree, .. } => {
                 client.tree_patch.clear();
                 self.apply_workspace_tree(tree.map(|node| std::sync::Arc::new(*node)), cx);
             }
-            Frame::Patch {
+            ProtocolFrame::Patch {
                 root,
                 reset,
                 upsert,
                 remove,
-                ..
             } => {
                 let tree = client.tree_patch.apply(root, reset, upsert, remove);
                 self.apply_workspace_tree(tree, cx);
             }
-            Frame::Focus { id, .. } => {
+            ProtocolFrame::Focus { id: Some(id) } => {
                 if client
                     .dialog()
                     .is_none_or(|dialog| dialog.find(|node| node.id == id).is_some())
@@ -1814,93 +1734,140 @@ impl Conversation {
                     cx.notify();
                 }
             }
-            Frame::ShortcutBindings { bindings, .. } => {
-                client.shortcut_keys.bindings = Some(bindings);
-                cx.notify();
-            }
-            Frame::Scroll { id, .. } => {
+            ProtocolFrame::Scroll { id, .. } => {
                 client.reveal = Some(id);
                 cx.notify();
             }
-            Frame::Search { request, query, .. } => {
-                let receipt = client.receipt(request);
-                client.cancel_search();
-                let cancel = Cancellation::default();
-                client.search = Some((request, cancel.clone()));
-                let result = self.workspace_content_search(&query, cancel.clone(), cx);
-                cx.spawn(async move |owner, cx| {
-                    let result = result.await;
-                    if cancel.is_cancelled() {
-                        return;
-                    }
-                    let _ = owner.update(cx, |this, _| {
-                        this.finish_workspace_request(receipt, |client| {
-                            if !client.search.as_ref().is_some_and(|(id, _)| *id == request) {
-                                return None;
-                            }
-                            client.search = None;
-                            Some(result.map_or_else(
-                                |_| json!({"ok":false}),
-                                |mut reply| {
-                                    reply["ok"] = true.into();
-                                    reply
-                                },
-                            ))
-                        });
-                    });
-                })
-                .detach();
-            }
-            Frame::CancelPanelRequest { request, .. } => {
+            ProtocolFrame::Cancel { request } => {
                 client.panel_reads.remove(&request);
-            }
-            Frame::CancelSearch { request, .. } => {
                 if client.search.as_ref().is_some_and(|(id, _)| *id == request) {
                     client.cancel_search();
                 }
             }
-            Frame::CanvasAsset {
-                id, request, bytes, ..
-            } => {
-                if !client.owns_canvas(id) {
-                    client.reply(request, Value::Null);
-                    return;
-                }
-                let receipt = client.receipt(request);
-                let decode = cx
-                    .background_executor()
-                    .spawn(async move { decode_canvas_asset(bytes) });
-                cx.spawn(async move |owner, cx| {
-                    let result = decode.await;
-                    let _ = owner.update(cx, |this, _| {
-                        this.finish_workspace_request(receipt, |workspace| {
-                            workspace
-                                .owns_canvas(id)
-                                .then(|| result.unwrap_or(Value::Null))
-                        });
-                    });
-                })
-                .detach();
-            }
-            Frame::CanvasFrame { id, frame, .. } => {
-                if client.owns_canvas(id) {
-                    if let Some(frame) = frame {
-                        client.canvas.stage(frame);
-                        self.rasterize_workspace_canvas(cx);
-                    } else {
-                        client.canvas.clear();
-                        cx.notify();
+            ProtocolFrame::Invoke(invoke) if invoke.service == "workspace" => {
+                match invoke.method.as_str() {
+                    "action" => {
+                        let mut params = invoke.params;
+                        if let (Some(request), Some(object)) =
+                            (invoke.request, params.as_object_mut())
+                        {
+                            object.insert("request".into(), request.into());
+                        }
+                        if let Ok(action) = serde_json::from_value::<SidebarAction>(params) {
+                            self.run_workspace_sidebar_action(action, cx);
+                        }
                     }
+                    "shortcutBindings" => {
+                        if let Ok(bindings) = serde_json::from_value::<Vec<ShortcutBinding>>(
+                            invoke.params["bindings"].clone(),
+                        ) {
+                            client.shortcut_keys.bindings = Some(bindings);
+                            cx.notify();
+                        }
+                    }
+                    "search" => {
+                        let Some(request) = invoke.request else { return };
+                        let Some(query) = invoke.params["query"].as_str().map(str::to_owned)
+                        else {
+                            return;
+                        };
+                        let receipt = client.receipt(request);
+                        client.cancel_search();
+                        let cancel = Cancellation::default();
+                        client.search = Some((request, cancel.clone()));
+                        let result = self.workspace_content_search(&query, cancel.clone(), cx);
+                        cx.spawn(async move |owner, cx| {
+                            let result = result.await;
+                            if cancel.is_cancelled() {
+                                return;
+                            }
+                            let _ = owner.update(cx, |this, _| {
+                                this.finish_workspace_request(receipt, |client| {
+                                    if !client
+                                        .search
+                                        .as_ref()
+                                        .is_some_and(|(id, _)| *id == request)
+                                    {
+                                        return None;
+                                    }
+                                    client.search = None;
+                                    Some(result.map_or_else(
+                                        |_| json!({"ok":false}),
+                                        |mut reply| {
+                                            reply["ok"] = true.into();
+                                            reply
+                                        },
+                                    ))
+                                });
+                            });
+                        })
+                        .detach();
+                    }
+                    "canvasAsset" => {
+                        let Some(request) = invoke.request else { return };
+                        let Some(id) = invoke.params["id"]
+                            .as_u64()
+                            .and_then(|value| u32::try_from(value).ok())
+                        else {
+                            return;
+                        };
+                        let Some(bytes) = invoke.params["bytes"].as_str().map(str::to_owned)
+                        else {
+                            return;
+                        };
+                        if !client.owns_canvas(id) {
+                            client.reply(request, Value::Null);
+                            return;
+                        }
+                        let receipt = client.receipt(request);
+                        let decode = cx
+                            .background_executor()
+                            .spawn(async move { decode_canvas_asset(bytes) });
+                        cx.spawn(async move |owner, cx| {
+                            let result = decode.await;
+                            let _ = owner.update(cx, |this, _| {
+                                this.finish_workspace_request(receipt, |workspace| {
+                                    workspace
+                                        .owns_canvas(id)
+                                        .then(|| result.unwrap_or(Value::Null))
+                                });
+                            });
+                        })
+                        .detach();
+                    }
+                    "canvasFrame" => {
+                        let Some(id) = invoke.params["id"]
+                            .as_u64()
+                            .and_then(|value| u32::try_from(value).ok())
+                        else {
+                            return;
+                        };
+                        let Ok(frame) = serde_json::from_value::<Option<CanvasFrame>>(
+                            invoke.params["frame"].clone(),
+                        ) else {
+                            return;
+                        };
+                        if client.owns_canvas(id) {
+                            if let Some(frame) = frame {
+                                client.canvas.stage(frame);
+                                self.rasterize_workspace_canvas(cx);
+                            } else {
+                                client.canvas.clear();
+                                cx.notify();
+                            }
+                        }
+                    }
+                    _ => {}
                 }
             }
-            Frame::Action { action, .. } => self.run_workspace_sidebar_action(action, cx),
-            Frame::External { url, .. } => {
+            ProtocolFrame::External { url } => {
                 if let Some(link) = super::markdown_view::external_link(&url) {
                     cx.open_url(link.as_str());
                 }
             }
-            Frame::Copy { text, .. } => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-            Frame::Error { text, .. } => self.workspace_client_failed(text, cx),
+            ProtocolFrame::Copy { text } => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            ProtocolFrame::Error { text } => self.workspace_client_failed(text, cx),
+            _ => {}
         }
     }
 
@@ -1962,7 +1929,7 @@ impl Conversation {
                 }
             }
             SidebarAction::LaunchApp { request, path, app } => {
-                let serial = self.react_workspace.serial;
+                let serial = self.react_workspace.client.serial;
                 let (reply, result) = async_channel::bounded(1);
                 if self.can_change_selection() {
                     self.launch_workspace_application(&path, app, reply, cx);
@@ -1972,10 +1939,9 @@ impl Conversation {
                 cx.spawn(async move |owner, cx| {
                     let ok = result.recv().await.unwrap_or(false);
                     let _ = owner.update(cx, |this, _| {
-                        if this.react_workspace.serial == serial {
-                            this.react_workspace
-                                .send(json!({"kind":"appResult", "request":request, "ok":ok}));
-                        }
+                        this.react_workspace
+                            .client
+                            .reply(serial, request, json!({"ok": ok}));
                     });
                 })
                 .detach();
@@ -2080,6 +2046,10 @@ impl Conversation {
                     self.react_workspace.login_generation = Some(generation);
                 }
                 let initialize = method == "initializeDefaultModel";
+                let credential_change = method == "models"
+                    && matches!(input["operation"].as_str(), Some("set" | "unset"));
+                let account_sign_out =
+                    method == "account" && input["operation"] == "signOut";
                 let preset_change = method == "mutate"
                     && matches!(
                         input["ns"].as_str(),
@@ -2153,10 +2123,20 @@ impl Conversation {
                         {
                             if crate::model_preferences::remember(home, &model).is_ok() {
                                 this.default_model = model;
+                                this.load_provider_models(true, cx);
                                 cx.notify();
                             } else {
                                 result = json!({"ok":false,"error":{"message":"无法保存默认模型。"}});
                             }
+                        } else if result["ok"] == true
+                            && (credential_change
+                                || account_sign_out
+                                || (current
+                                    && watch
+                                    && result["value"]["state"]["attempt"]["phase"] == "succeeded"))
+                            && this.ui_preferences.model_client
+                        {
+                            this.load_provider_models(true, cx);
                         }
                         this.finish_workspace_request(receipt, |client| {
                             client.panel_reads.remove(&request);
@@ -2185,7 +2165,7 @@ impl Conversation {
                 let manager = client.manager.get_or_insert_default().clone();
                 if client.profile_watch.is_none() {
                     let observer = manager.clone();
-                    let serial = client.serial;
+                    let serial = client.client.serial;
                     client.profile_watch = Some(cx.spawn(async move |owner, cx| {
                         loop {
                             cx.background_executor()
@@ -2201,7 +2181,7 @@ impl Conversation {
                                     .update(cx, |this, cx| {
                                         if !this.manager_panel_open()
                                             || this.panel_generation != generation
-                                            || this.react_workspace.serial != serial
+                                            || this.react_workspace.client.serial != serial
                                         {
                                             return false;
                                         }
@@ -2653,7 +2633,6 @@ impl Conversation {
                     if state.revision() >= self.workspace_state.revision() {
                         self.workspace_state = state;
                     }
-                    self.start_session_search(cx);
                     if self.selected_scope().is_some_and(|(workspace, sid)| {
                         same_workspace(&workspace, &path) && archived.iter().any(|entry| entry == &sid)
                     }) {
@@ -2698,7 +2677,7 @@ impl Conversation {
         finish: impl FnOnce(&mut ReactWorkspace) -> Option<Value>,
     ) -> bool {
         let client = &mut self.react_workspace;
-        if self.closing || client.error || !receipt.matches(client.serial) {
+        if self.closing || client.client.error.is_some() || !receipt.matches(client.client.serial) {
             return false;
         }
         let Some(result) = finish(client) else {
@@ -3091,7 +3070,7 @@ impl Conversation {
         request: u64,
         cx: &mut Context<Self>,
     ) {
-        let serial = self.react_workspace.serial;
+        let serial = self.react_workspace.client.serial;
         if !self.composer_workspace_owner(&session) || !self.can_change_selection() {
             self.react_workspace
                 .reply(request, json!({"error":"当前无法选择工作区。"}));
@@ -3099,7 +3078,7 @@ impl Conversation {
         }
         self.react_workspace.picked_workspace = None;
         self.prompt_workspace_directory(cx, move |this, selection, _| {
-            if this.react_workspace.serial != serial {
+            if this.react_workspace.client.serial != serial {
                 return;
             }
             let selection = if this.composer_workspace_owner(&session) {
@@ -3123,8 +3102,8 @@ impl Conversation {
 
     fn workspace_dialog_reply(&self, request: u64) -> impl FnOnce(Option<String>) + use<> {
         let client = &self.react_workspace;
-        let serial = client.serial;
-        let worker = client.worker.clone();
+        let serial = client.client.serial;
+        let worker = client.client.worker.clone();
         move |error| {
             if let Some(worker) = worker {
                 let _ = worker.try_send(json!({"kind":"dialogResult", "serial":serial, "request":request, "error":error}));
@@ -3262,7 +3241,7 @@ impl Conversation {
         let Some(active) = client
             .drag
             .as_ref()
-            .filter(|active| drag.serial == client.serial && active.source == drag.id)
+            .filter(|active| drag.serial == client.client.serial && active.source == drag.id)
         else {
             return;
         };
@@ -3285,7 +3264,7 @@ impl Conversation {
         let client = &mut self.react_workspace;
         let Some(active) = client
             .drag
-            .take_if(|active| drag.serial == client.serial && active.source == drag.id)
+            .take_if(|active| drag.serial == client.client.serial && active.source == drag.id)
         else {
             return;
         };
@@ -3723,7 +3702,7 @@ impl Conversation {
             .as_ref()?
             .find(|node| node.seat.as_deref() == Some("conversation.hero.frame"))?
             .id;
-        let worker = client.worker.clone()?;
+        let worker = client.client.worker.clone()?;
         Some(
             div()
                 .id("conversation-hero-background")
@@ -3732,7 +3711,7 @@ impl Conversation {
                 .child(
                     client
                         .canvas
-                        .layer(worker, client.serial, id, reduced_motion()),
+                        .layer(worker, client.client.serial, id, reduced_motion()),
                 )
                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, _| {
                     if !event.standard_click()
@@ -3908,7 +3887,7 @@ impl Conversation {
         cx: &Context<Self>,
     ) -> AnyElement {
         let client = &self.react_workspace;
-        let serial = client.serial;
+        let serial = client.client.serial;
         Surface {
             namespace: "react-workspace",
             show_portals: portal,
@@ -3978,7 +3957,7 @@ impl Conversation {
             },
             on_event: Rc::new(move |this, id, event, window, cx| {
                 let client = &mut this.react_workspace;
-                if client.serial != serial {
+                if client.client.serial != serial {
                     return;
                 }
                 match event {

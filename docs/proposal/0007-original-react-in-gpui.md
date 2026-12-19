@@ -13,3 +13,5 @@ GPUIX 的桌面 `render()` 自带原生窗口。隔离试验用它的 Windows Di
 2026-12-12 补充。运行时边界由 [P-0009](0009-desktop-runtime-ownership.md) 接替，保留本文的交互目标及历史决策。
 
 2026-12-18 补充。后续三层 UI 分层（Tier 1/2 原生 `rok-ui`、Tier 3 QuickJS 兼容层）及 QuickJS 切会话管线稳定化见 [P-0011](0011-layered-ui-and-quickjs-stabilization.md)。
+
+2026-12-19 修订。[P-0011](0011-layered-ui-and-quickjs-stabilization.md) 已收敛为 QuickJS + React 单轨渲染管线：完成旧原生回退 UI 清理（`M1.2-QJS-02`），后续将 7 类专用 `react_*.rs` 桥接收敛为通用宿主协议（`M1.2-QJS-03`）并推进共享运行时性能优化（`M1.2-QJS-04`）。

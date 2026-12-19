@@ -22,7 +22,7 @@ enum Change {
 }
 
 enum Applied {
-    Permission(SessionPermission),
+    Permission(SessionPermission, u64),
     Model(SessionModel, Option<String>),
     Team(bool),
     Preset(String),
@@ -67,9 +67,11 @@ impl Change {
 
     fn permission(preset: &str) -> io::Result<Self> {
         match preset {
-            "read-only" | "workspace-write" => Ok(Self::Permission(preset.into())),
+            "read-only" | "workspace-write" | "danger-full-access" => {
+                Ok(Self::Permission(preset.into()))
+            }
             _ => Err(io::Error::other(
-                "请输入 /permission read-only 或 /permission workspace-write。",
+                "请输入 /permission read-only、/permission workspace-write 或 /permission danger-full-access。",
             )),
         }
     }
@@ -95,7 +97,7 @@ impl Change {
                 )?;
                 let receipt = compatibility_host::permission_receipt(&saved);
                 Ok((
-                    Applied::Permission(saved.permission),
+                    Applied::Permission(saved.permission, saved.through_seq),
                     json!({"kind":"success","text":format!("preset {preset}"),"receipt":receipt}),
                 ))
             }
@@ -159,39 +161,67 @@ fn providers(home: &Path) -> io::Result<Vec<dshr_agent_core::compat_model::Deskt
 }
 
 impl Conversation {
-    pub(super) fn load_provider_models(&self, cx: &mut Context<Self>) {
+    pub(super) fn build_model_catalog(&self) -> Value {
+        let mut catalog = compatibility_host::native_model_catalog(&self.default_model);
+        if let Some(groups) = &self.provider_models {
+            let routable = catalog["routableProviders"].as_array_mut().unwrap();
+            let existing: Vec<String> = routable
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect();
+            let mut appended = Vec::new();
+            for group in groups {
+                if !existing.contains(&group.id) {
+                    routable.push(json!(group.id));
+                    appended.push(json!(group));
+                }
+            }
+            catalog["groups"].as_array_mut().unwrap().extend(appended);
+        }
+        catalog
+    }
+
+    pub(in crate::conversation) fn load_provider_models(&mut self, force: bool, cx: &mut Context<Self>) {
+        if !force && (self.provider_models_loading || self.provider_models.is_some()) {
+            return;
+        }
         let Ok(home) = self.data_home.as_ref().cloned() else {
             return;
         };
-        let serial = self.react_input.serial;
+        self.provider_models_generation += 1;
+        let generation = self.provider_models_generation;
+        self.provider_models_loading = true;
         let task = cx
             .background_executor()
             .spawn(async move { providers(&home) });
         cx.spawn(async move |view, cx| {
             let groups = task.await;
             let _ = view.update(cx, |this, cx| {
-                if this.react_input.serial != serial || !this.react_input.is_current(this) {
+                if this.provider_models_generation != generation {
                     return;
                 }
-                let groups = match groups {
-                    Ok(groups) if groups.is_empty() => return,
-                    Ok(groups) => groups,
-                    Err(error) => {
-                        this.status = Some(error.to_string());
-                        cx.notify();
-                        return;
+                this.provider_models_loading = false;
+                match groups {
+                    Ok(groups) => {
+                        let changed = this.provider_models.as_ref() != Some(&groups);
+                        this.provider_models = Some(groups);
+                        if (changed || force)
+                            && this.react_input.selection.as_ref().is_some_and(|s| s.models)
+                            && this.react_input.is_current(this)
+                        {
+                            let catalog = this.build_model_catalog();
+                            this.react_input
+                                .client
+                                .send_scoped(json!({"kind": "catalog", "catalog": catalog}));
+                        }
                     }
-                };
-                let mut catalog = compatibility_host::native_model_catalog(&this.default_model);
-                for group in groups {
-                    catalog["routableProviders"]
-                        .as_array_mut()
-                        .unwrap()
-                        .push(json!(group.id));
-                    catalog["groups"].as_array_mut().unwrap().push(json!(group));
+                    Err(error) => {
+                        if force || this.current_model().provider != DeepSeekModel::PROVIDER {
+                            this.status = Some(error.to_string());
+                            cx.notify();
+                        }
+                    }
                 }
-                this.react_input
-                    .send(json!({"kind":"catalog","serial":serial,"catalog":catalog}));
             });
         })
         .detach();
@@ -223,7 +253,12 @@ impl Conversation {
                 Change::Team(_) => selection.team_client && projection.team_enabled.is_some(),
                 Change::Preset(_) => selection.agent_preset && projection.agent_preset_editable,
             };
-            if projection.locked || !allowed {
+            let locked = if matches!(&change, Change::Permission(_)) {
+                projection.permission_locked
+            } else {
+                projection.locked
+            };
+            if locked || !allowed {
                 Err(invalid())
             } else {
                 Ok(change)
@@ -233,12 +268,12 @@ impl Conversation {
     }
 
     fn input_command(&mut self, id: u64, args: Value, cx: &mut Context<Self>) {
-        let serial = self.react_input.serial;
+        let serial = self.react_input.client.serial;
         if self.authorized_input_command(&args).is_none() {
             return self.run_input_command(id, args, Err(invalid()), cx);
         }
         self.with_commands(cx, move |this, commands, cx| {
-            if this.react_input.serial == serial {
+            if this.react_input.client.serial == serial {
                 this.run_input_command(id, args, commands, cx);
             }
         });
@@ -253,19 +288,15 @@ impl Conversation {
     ) {
         use crate::compatibility_turns::ActionResult;
         use dshr_agent_core::{GoalCommand, PlanCommand};
-        let serial = self.react_input.serial;
+        let serial = self.react_input.client.serial;
         let respond = move |this: &Self, result: io::Result<Value>| {
-            if this.react_input.serial != serial {
-                return;
-            }
             let result = match result {
                 Ok(value) => json!({"ok":true,"value":value}),
                 Err(error) => {
                     json!({"ok":false,"error":{"code":"gateway/invocation-unavailable","message":error.to_string()}})
                 }
             };
-            this.react_input
-                .send(json!({"kind":"reply","serial":serial,"id":id,"result":result}));
+            this.react_input.client.reply(serial, id, result);
         };
         let Some((name, input)) = self.authorized_input_command(&args) else {
             return respond(self, Err(invalid()));
@@ -394,7 +425,7 @@ impl Conversation {
         prompt: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        let serial = self.react_input.serial;
+        let serial = self.react_input.client.serial;
         let answer = move |this: &mut Self, result: io::Result<Value>| {
             let result = match result {
                 Ok(value) => json!({"ok":true,"value":value}),
@@ -403,15 +434,60 @@ impl Conversation {
                     json!({"ok":false,"error":{"code":"session/control-failed","message":error.to_string()}})
                 }
             };
-            if let Some(id) = request
-                && this.react_input.serial == serial
-            {
-                this.react_input
-                    .send(json!({"kind":"reply","serial":serial,"id":id,"result":result}));
+            if let Some(id) = request {
+                this.react_input.client.reply(serial, id, result);
             }
         };
+        let mut allow_settling_permission = false;
+        let mut settling_preset: Option<String> = None;
+        if let Ok(Change::Permission(preset)) = &change
+            && let Some(input) = self.active_input.as_ref()
+        {
+            let stopping = self
+                .cancellation
+                .as_ref()
+                .is_some_and(dshr_agent_core::Cancellation::is_cancelled);
+            if self.is_archived() || !self.can_change_selection() || stopping {
+                answer(self, Err(io::Error::other("会话当前不可修改。")));
+                cx.notify();
+                return;
+            }
+            match input.set_permission(preset) {
+                Ok(permission) => {
+                    self.permission = Some(permission);
+                    self.inherits_default_permission = false;
+                    if prompt
+                        .as_ref()
+                        .is_some_and(|p| &self.composer_draft(cx).serialized() == p)
+                    {
+                        self.composer.update(cx, |input, cx| input.set_text("", cx));
+                    }
+                    self.status = None;
+                    answer(
+                        self,
+                        Ok(json!({"kind":"success","text":format!("preset {preset}")})),
+                    );
+                    cx.notify();
+                    return;
+                }
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {
+                    allow_settling_permission = true;
+                    settling_preset = Some(preset.clone());
+                }
+                Err(error) => {
+                    answer(self, Err(error));
+                    cx.notify();
+                    return;
+                }
+            }
+        }
         let prepared = change.and_then(|change| {
-            if !self.can_navigate() || self.is_archived() {
+            let allowed_state = if allow_settling_permission {
+                self.can_change_selection()
+            } else {
+                self.can_navigate()
+            };
+            if !allowed_state || self.is_archived() {
                 return Err(io::Error::other("会话当前不可修改。"));
             }
             Ok((
@@ -435,8 +511,19 @@ impl Conversation {
         let children = self.child_turns.clone();
         let target = scope.clone();
         let task = cx.background_executor().spawn(async move {
-            let saved = change.commit(&home, &target, &children)?;
-            Ok::<_, io::Error>(saved)
+            if let Some(preset) = settling_preset {
+                for attempt in 0..20 {
+                    match Change::Permission(preset.clone()).commit(&home, &target, &children) {
+                        Err(error) if error.kind() == io::ErrorKind::WouldBlock && attempt < 19 => {
+                            std::thread::sleep(std::time::Duration::from_millis(25));
+                        }
+                        other => return other,
+                    }
+                }
+                unreachable!()
+            } else {
+                change.commit(&home, &target, &children)
+            }
         });
         cx.spawn(async move |view, cx| {
             let saved = task.await;
@@ -448,8 +535,9 @@ impl Conversation {
                 }
                 let result = saved.map(|(applied, value)| {
                     match applied {
-                        Applied::Permission(permission) => {
+                        Applied::Permission(permission, through_seq) => {
                             this.permission = Some(permission);
+                            this.permission_seq = Some(through_seq);
                             this.inherits_default_permission = false;
                             if prompt
                                 .as_ref()
@@ -512,7 +600,8 @@ mod tests {
             )
         };
         assert!(permission("other", "read-only").is_err());
-        assert!(permission("selected", "danger-full-access").is_err());
+        assert!(permission("selected", "danger-full-access").is_ok());
+        assert!(permission("selected", "auto").is_err());
         assert!(Change::parse("session/selectModel",&json!({"request":{"sessionId":"other","provider":DeepSeekModel::PROVIDER,"model":"deepseek-v4-pro"}}),"selected").is_err());
         assert!(store.committed_log(&workspace, "selected").is_err());
         permission("selected", "read-only")?.commit(home, &scope, &children)?;

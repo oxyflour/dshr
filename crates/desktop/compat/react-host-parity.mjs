@@ -183,7 +183,9 @@ export async function compareHost(t, pilot = null) {
         await eventually(() => evaluate('events.length > 0'), title + ' has no ReactDOM action');
         const expected = { operation, kind: 'action', ...fields };
         assert.deepEqual(await evaluate('events.shift()'), expected);
-        assert.deepEqual(await next(m => m.kind === 'action'), { ...expected, serial });
+        assert.deepEqual(await next(m => m.kind === 'invoke'), {
+          kind: 'invoke', serial, service: 'workspace', method: 'action', params: { operation, ...fields },
+        });
       };
       const click = async selector => {
         const rect = await evaluate(`measure(${selector})`);
@@ -259,8 +261,8 @@ export async function compareHost(t, pilot = null) {
           }
           await click(actions + '[1]');
           event(buttons[1], 'click');
-          await eventually(() => evaluate("events.some(e=>e.decision==='allowed-once')"), title + ' decision missing');
-          const decision = await next(m => m.kind === 'decision');
+          await eventually(() => evaluate("events.some(e=>e.params?.decision==='allowed-once')"), title + ' decision missing');
+          const decision = await next(m => m.kind === 'invoke' && m.service === 'approval' && m.method === 'decision');
           assert.deepEqual(decision, { ...await evaluate('events.shift()'), serial });
           break;
         }
@@ -273,10 +275,10 @@ export async function compareHost(t, pilot = null) {
           for (const [i, option] of options.entries()) await probe(option, rows + '[' + i + ']', ['alignItems']);
           await click(rows + '[0]');
           event(options[0], 'click');
-          const draft = await next(m => m.kind === 'draft' && m.progress.drafts[0]?.selected?.length);
-          assert.deepEqual(draft.progress.drafts[0].selected, ['Alpha']);
-          await eventually(() => evaluate("events.some(e=>e.progress?.drafts[0]?.selected[0]==='Alpha')"), title + ' draft missing');
-          assert.deepEqual(draft.progress, await evaluate('events.find(e=>e.progress?.drafts[0]?.selected.length).progress'));
+          const draft = await next(m => m.kind === 'invoke' && m.service === 'questions' && m.method === 'draft' && m.params.progress.drafts[0]?.selected?.length);
+          assert.deepEqual(draft.params.progress.drafts[0].selected, ['Alpha']);
+          await eventually(() => evaluate("events.some(e=>e.params?.progress?.drafts[0]?.selected[0]==='Alpha')"), title + ' draft missing');
+          assert.deepEqual(draft.params.progress, await evaluate('events.find(e=>e.params?.progress?.drafts[0]?.selected.length).params.progress'));
           await evaluate('events.length=0');
           break;
         }
@@ -313,11 +315,14 @@ export async function compareHost(t, pilot = null) {
           await frame(t => nodes(t).some(n => n.input?.value === 'Changed text'));
           await click('button("保存排队消息")');
           event(editor, 'key', { key: 'Enter' });
-          await eventually(() => evaluate("events.some(e=>e.kind==='queue')"), title + ' missing save');
-          const saved = await next(m => m.kind === 'queue');
-          assert.deepEqual(saved, { ...await evaluate('events.shift()'), serial });
-          assert.deepEqual(saved.action, { kind: 'edit', content: [{ type: 'text', text: 'Changed text' }] });
-          send({ kind: 'queueResult', serial, receipt: saved.receipt, result: { ok: true } });
+          await eventually(() => evaluate("events.some(e=>e.kind==='invoke'&&e.service==='composer'&&e.method==='queue')"), title + ' missing save');
+          const saved = await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'queue');
+          const browserSaved = await evaluate("events.find(e=>e.kind==='invoke'&&e.service==='composer'&&e.method==='queue')");
+          await evaluate('events.length=0');
+          assert.deepEqual({ service: saved.service, method: saved.method, params: saved.params },
+            { service: browserSaved.service, method: browserSaved.method, params: browserSaved.params });
+          assert.deepEqual(saved.params.action, { kind: 'edit', content: [{ type: 'text', text: 'Changed text' }] });
+          send({ kind: 'reply', serial, request: saved.request, result: { ok: true } });
           break;
         }
         case 'sessions': {

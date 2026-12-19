@@ -107,7 +107,7 @@ export function registerShortcutReference(host, locale) {
       return { ...row, label: label(), aliases, ...presentBinding(row.binding, platform) };
     }));
     config.set(snapshot);
-    host.emit(view, 'shortcutBindings', { bindings: catalog.getSnapshot()
+    host.invoke(view, 'workspace', 'shortcutBindings', { bindings: catalog.getSnapshot()
       .filter(row => row.binding && row.issue === null)
       .map(({ id, binding, conflicts }) => ({ id, ...binding, blocked: conflicts.length > 0 })) });
   }

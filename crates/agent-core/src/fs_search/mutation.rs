@@ -181,15 +181,15 @@ fn absolute_data_root(data_root: &Path) -> io::Result<PathBuf> {
     }
 }
 
-struct Target<'a> {
+struct Target {
     display: String,
-    root: &'a Path,
+    root: PathBuf,
     relative: PathBuf,
 }
 
-impl<'a> Target<'a> {
+impl Target {
     fn authorize(
-        directory: &'a paths::SearchDirectory,
+        directory: &paths::SearchDirectory,
         data_root: &Path,
         request: &str,
     ) -> Result<Self, FsFailure> {
@@ -253,7 +253,7 @@ pub(super) struct Access<'a> {
     observations: Option<&'a FileObservations>,
     name: &'a str,
     arguments: Value,
-    target: Option<Target<'a>>,
+    target: Option<Target>,
     resolved: bool,
     published: bool,
     denial: Option<FsFailure>,
@@ -389,7 +389,7 @@ impl Guard {
     fn select(
         observations: Option<&FileObservations>,
         directory: &paths::SearchDirectory,
-        target: &Target<'_>,
+        target: &Target,
         write: bool,
     ) -> Result<Self, FsFailure> {
         let Some(observations) = observations else {
@@ -425,7 +425,7 @@ impl Guard {
 #[allow(clippy::too_many_arguments)]
 fn apply<T>(
     directory: &paths::SearchDirectory,
-    target: &Target<'_>,
+    target: &Target,
     name: &str,
     args: &Value,
     cancellation: &Cancellation,
@@ -458,7 +458,7 @@ fn apply<T>(
         )
     };
     let create_parent = write && !matches!(guard, Guard::Match(_));
-    let parent = match windows::Parent::open(target.root, parent_path, create_parent) {
+    let parent = match windows::Parent::open(&target.root, parent_path, create_parent) {
         Ok(parent) => parent,
         Err(error) if !create_parent && paths::missing(&error) => {
             return Ok(Err(stale_missing(name, display)));
@@ -582,7 +582,7 @@ fn apply<T>(
     let Some(canonical) = destination.to_str() else {
         return Ok(Err(denied(display, "path must be Unicode")));
     };
-    if target.root == directory.workspace_root()
+    if target.root.as_path() == directory.workspace_root()
         && let Some(capture) = capture
     {
         cancellation.check()?;
@@ -732,4 +732,83 @@ fn denied(path: &str, reason: &str) -> FsFailure {
         "FS_SANDBOX_DENIED",
         format!("cannot resolve \"{path}\": {reason}"),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dshr_agent_core::{PersistenceBackend, SandboxMode, Session, SessionLocation};
+    use dshr_session_log::{Encoding, SessionPersistence};
+
+    #[test]
+    fn full_access_allows_sibling_directory_while_protecting_data_root() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let workspace = root.path().join("workspace");
+        let sibling = root.path().join("sibling");
+        let data_root = root.path().join("sessions");
+        std::fs::create_dir_all(&workspace)?;
+        std::fs::create_dir_all(&sibling)?;
+        std::fs::create_dir_all(&data_root)?;
+        let store = PersistenceBackend::Rust(SessionPersistence::new(&data_root, Encoding::Zstandard)?);
+        let mut session = Session::open(SessionLocation::new(
+            store,
+            &workspace,
+            "full-access-fs".into(),
+            true,
+        )?)?;
+        session.commit(vec![
+            json!({"type": "permission/preset", "data": {"preset": "danger-full-access"}}),
+            json!({"type": "sandbox/mode", "data": {"mode": "danger-full-access"}}),
+            json!({"type": "approval/policy", "data": {"policy": "never"}}),
+        ])?;
+        assert!(matches!(session.sandbox_mode()?, SandboxMode::FullAccess));
+
+        let directory = paths::SearchDirectory::read(&mut session)
+            .map_err(|failure| io::Error::other(failure.text))?;
+        let cancel = Cancellation::default();
+        let outside_file = sibling.join("nested").join("hello.txt");
+        let outside_args = json!({
+            "file_path": outside_file,
+            "content": "hello full access"
+        })
+        .to_string();
+        let write_reply = execute(
+            &directory,
+            &data_root,
+            "write",
+            &outside_args,
+            &cancel,
+            None,
+        )?;
+        assert!(
+            write_reply.error.is_none(),
+            "{}",
+            write_reply
+                .error
+                .as_ref()
+                .map_or("", |error| error.code.as_str())
+        );
+        assert_eq!(std::fs::read_to_string(&outside_file)?, "hello full access");
+
+        let protected_file = data_root.join("blocked.txt");
+        let protected_args = json!({
+            "file_path": protected_file,
+            "content": "should fail"
+        })
+        .to_string();
+        let denied_reply = execute(
+            &directory,
+            &data_root,
+            "write",
+            &protected_args,
+            &cancel,
+            None,
+        )?;
+        assert_eq!(
+            denied_reply.error.as_ref().map(|error| error.code.as_str()),
+            Some("FS_SANDBOX_DENIED")
+        );
+        assert!(!protected_file.exists());
+        Ok(())
+    }
 }

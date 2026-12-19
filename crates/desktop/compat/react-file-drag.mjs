@@ -6,7 +6,7 @@ export const fileDragSeat = 'transcript-file-drag';
 
 export function createFileDrag(host, locale) {
   const slots = createSlots([slot]);
-  const pending = new Map();
+  const inFlight = new Set();
   const desktop = {
     async prepare(source) {
       // These addresses identify already rendered images. Rust resolves the
@@ -18,14 +18,17 @@ export function createFileDrag(host, locale) {
     },
     cancel() {},
     release() {},
-    start(source) {
+    async start(source) {
       const view = host.current;
       const ticket = view?.dragTicket;
-      if (!ticket || pending.has(ticket)) return Promise.resolve(false);
-      return new Promise(resolve => {
-        pending.set(ticket, resolve);
-        host.emit(view, 'startImageDrag', { ticket, source });
-      });
+      if (!ticket || inFlight.has(ticket)) return false;
+      inFlight.add(ticket);
+      try {
+        const result = await host.invokeRequest(view, 'tools', 'startImageDrag', { ticket, source });
+        return result === undefined ? true : result.started === true;
+      } finally {
+        inFlight.delete(ticket);
+      }
     },
   };
   let service;
@@ -45,14 +48,8 @@ export function createFileDrag(host, locale) {
   }
 
   return { actions: service.actions, Portal,
-    reply(ticket, started) {
-      const resolve = pending.get(ticket);
-      pending.delete(ticket);
-      resolve?.(started);
-    },
     clear() {
-      for (const resolve of pending.values()) resolve(true);
-      pending.clear();
+      inFlight.clear();
       dismiss();
     },
   };

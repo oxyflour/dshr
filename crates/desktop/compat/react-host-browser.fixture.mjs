@@ -8,6 +8,7 @@ globalThis.stockBindings = (clients, emit) => {
   const jsx = globalThis.modules['react/jsx-runtime'].jsx;
   let current;
   let content;
+  let nextRequest = 0;
   const host = {
     jsx, primitives: globalThis.modules['@deepseek-ai/dsh-client-ui-primitives'],
     load(packages, { services } = {}) {
@@ -23,6 +24,11 @@ globalThis.stockBindings = (clients, emit) => {
     },
     mount(view, component) { content = component; },
     emit(view, kind, fields) { if (view === current) emit({ kind, ...fields }); },
+    invoke(view, service, method, params = {}) { if (view === current) emit({ kind: 'invoke', service, method, params }); },
+    invokeRequest(view, service, method, params = {}) {
+      if (view === current) emit({ kind: 'invoke', request: ++nextRequest, service, method, params });
+      return new Promise(() => {});
+    },
   };
   const approval = createApprovalClient(host);
   const questions = createQuestionClient(host);
@@ -40,7 +46,7 @@ globalThis.stockBindings = (clients, emit) => {
     }
     if (surface === 'todos') return jsx(docks.Todo, { rows: message.snapshot.todos });
     if (surface === 'queue') {
-      const view = host.open(message, { receipt: 0, replies: new Map() });
+      const view = host.open(message);
       return jsx(docks.Queue, { view, snapshot: message.snapshot.queue });
     }
   };

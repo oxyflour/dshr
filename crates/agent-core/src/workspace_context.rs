@@ -18,10 +18,10 @@ pub(crate) fn working_directory(session: &Session) -> io::Result<PathBuf> {
     let mut current = session.workspace();
     if let Some(recorded) = session.recorded_working_directory()? {
         let workspace = session.workspace().canonicalize()?;
-        if recorded
-            .canonicalize()
-            .is_ok_and(|directory| directory.starts_with(&workspace) && directory.is_dir())
-        {
+        let unrestricted = session.sandbox_mode()? == dshr_agent_core::SandboxMode::FullAccess;
+        if recorded.canonicalize().is_ok_and(|directory| {
+            (unrestricted || directory.starts_with(&workspace)) && directory.is_dir()
+        }) {
             current = recorded;
         }
     }

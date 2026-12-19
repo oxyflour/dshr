@@ -55,7 +55,7 @@ impl Conversation {
         client.review_ticket += 1;
         let ticket = client.review_ticket;
         if !client.send(
-            json!({"kind":"showReview","serial":client.serial,"card":source,
+            json!({"kind":"showReview","serial":client.client.serial,"card":source,
             "ticket":ticket,"seq":seq,"turn":turn,"index":index}),
         ) {
             return;
@@ -76,7 +76,7 @@ impl Conversation {
     pub(in crate::conversation) fn close_review(&mut self, cx: &mut Context<Self>) {
         let client = &mut self.react_tool_cards;
         if client.review.take().is_some() {
-            client.send(json!({"kind":"closeReview","serial":client.serial}));
+            client.send(json!({"kind":"closeReview","serial":client.client.serial}));
             cx.notify();
         }
     }
@@ -144,7 +144,7 @@ impl Conversation {
         );
         self.open_selected_preview(
             scope.clone(),
-            self.react_tool_cards.serial,
+            self.react_tool_cards.client.serial,
             address,
             line,
             true,
@@ -156,7 +156,7 @@ impl Conversation {
         let client = &mut self.react_tool_cards;
         client.dock.cancel();
         if client.dock.file.take().is_some() {
-            client.send(json!({"kind":"closeFilePreview","docked":true,"serial":client.serial}));
+            client.send(json!({"kind":"closeFilePreview","docked":true,"serial":client.client.serial}));
         }
     }
 
@@ -185,7 +185,7 @@ impl Conversation {
         let fullscreen = self.document_fullscreen()?;
         let client = &self.react_tool_cards;
         let scope = self.selected_scope()?;
-        let serial = client.serial;
+        let serial = client.client.serial;
         let colors = &cx.theme().colors;
         let mut tabs = div()
             .id("document-tabs")
@@ -228,7 +228,7 @@ impl Conversation {
                     .small()
                     .label(name)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.is_turn_scope(&scope) && this.react_tool_cards.serial == serial {
+                        if this.is_turn_scope(&scope) && this.react_tool_cards.client.serial == serial {
                             this.select_document(&scope, &file.path, file.line, cx);
                         }
                     })),
@@ -268,7 +268,7 @@ impl Conversation {
                                 .small()
                                 .label(if fullscreen { "还原" } else { "全屏" })
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.react_tool_cards.serial == serial {
+                                    if this.react_tool_cards.client.serial == serial {
                                         this.react_tool_cards.dock.fullscreen = !fullscreen;
                                         cx.notify();
                                     }
@@ -280,7 +280,7 @@ impl Conversation {
                                 .small()
                                 .label("关闭")
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.react_tool_cards.serial == serial {
+                                    if this.react_tool_cards.client.serial == serial {
                                         this.close_documents(cx);
                                         this.dismiss_plugin_panel(cx);
                                     }
@@ -351,7 +351,7 @@ impl Conversation {
                 }
                 this.open_selected_preview(
                     scope,
-                    this.react_tool_cards.serial,
+                    this.react_tool_cards.client.serial,
                     address,
                     None,
                     true,
@@ -540,7 +540,7 @@ fn exercise_documents(
                         button(&this.react_tool_cards.cards.get(&key)?.tree, "result.txt")
                     };
                     wait_for_main_window(window, cx, "document Client ready", |this, _| {
-                        this.react_tool_cards.worker.is_some()
+                        this.react_tool_cards.client.worker.is_some()
                     })
                     .await?;
                     for _ in 0..if review.is_some() { 2 } else { 0 } {

@@ -225,7 +225,7 @@ fn installed_core_controls_restore_without_host() -> io::Result<()> {
                             if this.embedded_sidebar.read(cx).started() {
                                 return Err(io::Error::other("Host requested during restore"));
                             }
-                            assert!(this.react_input.error.is_none());
+                            assert!(this.react_input.client.error.is_none());
                             Ok(())
                         })
                         .unwrap()?;

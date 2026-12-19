@@ -11,11 +11,36 @@ async function expandProgram(next, event, key, serial) {
   event(row, 'click', { serial });
 }
 
+const toolServices = new Set(['tools', 'cordis', 'fileMenu', 'filePreview', 'quote', 'feedback']);
+const toolKindAliases = {
+  'fileMenu:request': 'fileMenuRequest',
+  'fileMenu:notice': 'fileMenuNotice',
+  'fileMenu:dismissed': 'fileMenuDismissed',
+  'filePreview:request': 'filePreviewRequest',
+  'filePreview:close': 'filePreviewClose',
+  'quote:insert': 'quoteInsert',
+  'quote:dismiss': 'quoteDismiss',
+  'feedback:request': 'feedbackRequest',
+  'cordis:inventoryRequest': 'cordisInventoryRequest',
+  'cordis:projections': 'cordisProjections',
+  'cordis:themeSettings': 'cordisThemeSettings',
+  'cordis:clientLoaded': 'cordisClientLoaded',
+  'cordis:clientInvoke': 'cordisClientInvoke',
+  'cordis:clientResume': 'cordisClientResume',
+};
 function startTranscriptWorker(t, mode = 'tools') {
   const worker = startHostedWorker(t, mode);
+  const decode = message => {
+    if (message.kind !== 'invoke') return message;
+    assert.ok(mode === 'trajectory' ? message.service === 'trajectory' : toolServices.has(message.service),
+      `unexpected ${mode} service: ${message.service}`);
+    const request = message.request === undefined ? {} : { request: message.request };
+    const kind = toolKindAliases[`${message.service}:${message.method}`] ?? message.method;
+    return { kind, serial: message.serial, ...request, ...message.params };
+  };
   const nodes = frame => flatten(frame.tree);
   const has = (frame, text) => nodes(frame).some(node => node.text?.includes(text));
-  return { ...worker, has, nodes };
+  return { ...worker, next: async predicate => decode(await worker.next(m => predicate(decode(m)))), has, nodes };
 }
 
 test('stock Chat flow echoes a submitted draft before its live status and retires the echo on admission', { timeout: 12000 }, async t => {
@@ -567,8 +592,8 @@ test('stock changed-files card folds, previews and opens the selected review coo
   const key = 'workspace-review:71';
   const files = Array.from({ length: 5 }, (_, index) => ({ path: `docs/file-${index}.txt`,
     display: `docs/file-${index}.txt`, added: 2, deleted: 1 }));
-  const result = (request, body) => send({ kind: 'presentedFileResult', serial: request.serial,
-    request: request.request, status: 200, body });
+  const result = (request, body) => send({ kind: 'reply', serial: request.serial,
+    request: request.request, result: { status: 200, body } });
   const button = (frame, label) => nodes(frame).find(node => node.tag === 'button' && node.label?.includes(label));
   const card = serial => next(frame => frame.key === key && frame.serial === serial && button(frame, 'file-0.txt'));
   const upsert = serial => send({ kind: 'upsert', serial, card: { key, changes: { seq: 71, turn: 4 } } });
@@ -614,7 +639,7 @@ test('stock changed-files card folds, previews and opens the selected review coo
   assert.equal(launch.action, 'reveal');
   assert.equal(launch.seq, 71);
   assert.equal(launch.index, 4);
-  send({ kind: 'presentedFileResult', request: launch.request, status: 204, body: null });
+  send({ kind: 'reply', request: launch.request, result: { status: 204, body: null } });
   const review = await next(frame => pane(frame) && has(frame, 'new fixture') && button(frame, '显示文件位置')?.disabled === false);
   event(button(review, '左右对比'), 'click');
   const unified = await next(frame => pane(frame) && has(frame, 'new fixture'));
@@ -1292,16 +1317,16 @@ test('stock presented file controls use committed coordinates to list applicatio
   send({ kind: 'upsert', card: { key, files: [{ path: '结果.md', seq: 17, index: 2 }] } });
   const info = await next(frame => frame.kind === 'presentedFile');
   assert.equal(info.operation, 'host');
-  send({ kind: 'presentedFileResult', request: info.request, status: 200,
-    body: { name: 'Windows', available: true, fileManager: 'explorer' } });
+  send({ kind: 'reply', request: info.request, result: { status: 200,
+    body: { name: 'Windows', available: true, fileManager: 'explorer' } } });
   const catalog = await next(frame => frame.kind === 'presentedFile');
   assert.deepEqual(catalog, { kind: 'presentedFile', serial: 1, request: catalog.request,
     operation: 'applications', card: key, seq: 17, index: 2 });
   const icon = 'data:image/svg+xml;base64,' + Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><rect width="14" height="14"/></svg>',
   ).toString('base64');
-  send({ kind: 'presentedFileResult', request: catalog.request, status: 200,
-    body: [{ id: 'editor', name: 'Fixture Editor', default: true, icon }] });
+  send({ kind: 'reply', request: catalog.request, result: { status: 200,
+    body: [{ id: 'editor', name: 'Fixture Editor', default: true, icon }] } });
   const control = (frame, label) => nodes(frame).find(node => node.tag === 'button' && node.label === label);
   const ready = await next(frame => control(frame, '用 Fixture Editor 打开'));
   assert(nodes(ready).some(node => node.image?.source === icon));
@@ -1313,7 +1338,7 @@ test('stock presented file controls use committed coordinates to list applicatio
   const launch = await next(frame => frame.kind === 'presentedFile' && frame.operation === 'launch');
   assert.deepEqual(launch, { kind: 'presentedFile', serial: 1, request: launch.request,
     operation: 'launch', card: key, seq: 17, index: 2, action: 'reveal', application: null });
-  send({ kind: 'presentedFileResult', request: launch.request, status: 204, body: null });
+  send({ kind: 'reply', request: launch.request, result: { status: 204, body: null } });
   const idle = await next(frame => frame.key === key && control(frame, '用 Fixture Editor 打开')?.disabled === false);
   event(control(idle, '更多打开方式'), 'click');
   const reopened = await next(frame => nodes(frame).some(node => node.portal) && has(frame, 'Fixture Editor（默认）'));
@@ -1323,7 +1348,7 @@ test('stock presented file controls use committed coordinates to list applicatio
   const chosen = await next(frame => frame.kind === 'presentedFile' && frame.operation === 'launch');
   assert.deepEqual(chosen, { kind: 'presentedFile', serial: 1, request: chosen.request,
     operation: 'launch', card: key, seq: 17, index: 2, action: 'open', application: 'editor' });
-  send({ kind: 'presentedFileResult', request: chosen.request, status: 204, body: null });
+  send({ kind: 'reply', request: chosen.request, result: { status: 204, body: null } });
   await close();
 });
 
@@ -1354,7 +1379,7 @@ test('stock transcript file menu obtains file bytes and submits native Save As f
     }[request.operation];
     assert.notEqual(value, undefined);
     inputs.add(request.operation);
-    send({ kind: 'fileMenuResult', request: request.request, ok: true, value });
+    send({ kind: 'reply', request: request.request, result: { ok: true, value } });
   }
   const menu = await next(frame => frame.key === 'transcript-file-menu' && has(frame, '另存为'));
   const save = nodes(menu).find(node => node.domRole === 'menuitemradio' && has({ tree: node }, '另存为'));
@@ -1362,29 +1387,29 @@ test('stock transcript file menu obtains file bytes and submits native Save As f
   event(save, 'click');
   const read = await next(frame => frame.kind === 'fileMenuRequest');
   assert.deepEqual({ operation: read.operation, menu: read.menu }, { operation: 'read', menu: 9 });
-  send({ kind: 'fileMenuResult', request: read.request, ok: true, value: Buffer.from('hello world').toString('base64') });
+  send({ kind: 'reply', request: read.request, result: { ok: true, value: Buffer.from('hello world').toString('base64') } });
   const write = await next(frame => frame.kind === 'fileMenuRequest');
   assert.deepEqual({ operation: write.operation, menu: write.menu, download: write.download },
     { operation: 'save', menu: 9, download: false });
-  send({ kind: 'fileMenuResult', request: write.request, ok: true,
-    value: { status: 'saved', path: 'C:/fixture/selected.txt' } });
+  send({ kind: 'reply', request: write.request, result: { ok: true,
+    value: { status: 'saved', path: 'C:/fixture/selected.txt' } } });
   assert(await next(frame => frame.kind === 'fileMenuNotice' && frame.menu === 9));
   assert(await next(frame => frame.kind === 'fileMenuDismissed' && frame.menu === 9));
 
   send({ kind: 'showFileMenu', menu: 10, file });
   const stat = await next(frame => frame.kind === 'fileMenuRequest');
   assert.equal(stat.operation, 'stat');
-  send({ kind: 'fileMenuResult', request: stat.request, ok: true,
-    value: { absolutePath: 'C:/fixture/' + file.path, size: 11 } });
+  send({ kind: 'reply', request: stat.request, result: { ok: true,
+    value: { absolutePath: 'C:/fixture/' + file.path, size: 11 } } });
   const refresh = await next(frame => frame.kind === 'fileMenuRequest');
   assert.equal(refresh.operation, 'applications');
-  send({ kind: 'fileMenuResult', request: refresh.request, ok: true, value: [] });
+  send({ kind: 'reply', request: refresh.request, result: { ok: true, value: [] } });
   const copyMenu = await next(frame => frame.key === 'transcript-file-menu' && has(frame, '复制文件路径'));
   const copy = nodes(copyMenu).find(node => node.domRole === 'menuitemradio' && has({ tree: node }, '复制文件路径'));
   event(copy, 'click');
   const clipboard = await next(frame => frame.kind === 'fileMenuRequest');
   assert.deepEqual({ operation: clipboard.operation, menu: clipboard.menu }, { operation: 'copyPath', menu: 10 });
-  send({ kind: 'fileMenuResult', request: clipboard.request, ok: true });
+  send({ kind: 'reply', request: clipboard.request, result: { ok: true } });
   assert(await next(frame => frame.kind === 'fileMenuDismissed' && frame.menu === 10));
   await close();
 });
@@ -1400,7 +1425,7 @@ test('stock file menu opens a line in the original floating document preview', {
   for (let i = 0; i < 3; i++) {
     const request = await next(frame => frame.kind === 'fileMenuRequest');
     assert(Object.hasOwn(results, request.operation));
-    send({ kind: 'fileMenuResult', request: request.request, ok: true, value: results[request.operation] });
+    send({ kind: 'reply', request: request.request, result: { ok: true, value: results[request.operation] } });
     delete results[request.operation];
   }
   const menu = await next(frame => frame.key === 'transcript-file-menu' && has(frame, '浮窗'));
@@ -1417,7 +1442,7 @@ test('stock file menu opens a line in the original floating document preview', {
     const request = await next(frame => frame.kind === 'filePreviewRequest');
     assert.equal(request.preview, 20);
     assert.equal(request.offset, offset);
-    send({ kind: 'filePreviewResult', request: request.request, result: { ok: true, value: {
+    send({ kind: 'reply', request: request.request, result: { ok: true, value: {
       offset, text, eof, lines: text.split('\n').length, absolutePath: absolute, version: 'v1',
     } } });
   };
@@ -1453,7 +1478,7 @@ test('stock floating Markdown pages from native scroll geometry and refreshes af
     send({ kind: 'showFilePreview', preview, file, address, absolute });
     const request = (offset) => next(frame => frame.kind === 'filePreviewRequest'
       && frame.preview === preview && frame.offset === offset);
-    const reply = ({ request }, value) => send({ kind: 'filePreviewResult', request, result: { ok: true, value } });
+    const reply = ({ request }, value) => send({ kind: 'reply', request, result: { ok: true, value } });
     const frame = text => next(frame => frame.key === `floating-file-preview:${preview}`
       && nodes(frame).some(node => node.markdown?.includes(text)));
     const first = '# Markdown 原包';
@@ -1484,7 +1509,7 @@ test('stock floating image projects native geometry and zoom and uses its worksp
     const request = await next(frame => frame.kind === 'filePreviewRequest');
     assert.equal(request.preview, preview);
     assert.equal(request.image, true);
-    send({ kind: 'filePreviewResult', request: request.request, result: { ok: true, value: {
+    send({ kind: 'reply', request: request.request, result: { ok: true, value: {
       absolutePath: absolute, data: png, eof: true, offset: 0, version: '1', source, width: 800, height: 400,
     } } });
     const frame = predicate => next(frame => frame.key === `floating-file-preview:${preview}` && predicate(nodes(frame)));
@@ -1500,7 +1525,7 @@ test('stock floating image projects native geometry and zoom and uses its worksp
     const drag = await next(frame => frame.kind === 'startImageDrag');
     assert.equal(drag.source, source);
     assert.equal(drag.ticket, 90);
-    send({ kind: 'imageDragResult', ticket: 90, started: true });
+    send({ kind: 'reply', request: drag.request, result: { started: true } });
     event(image(items), 'pointerUp', { detail: { clientX: 180, clientY: 210, buttons: 0 } });
     event(items.find(node => node.zoomFrame), 'pointerMove', { detail: { clientX: 180, clientY: 342, buttons: 0 } });
     const label = '放大';
@@ -1528,10 +1553,10 @@ test('stock floating image projects native geometry and zoom and uses its worksp
     event(item(await next(frame => frame.key === 'transcript-file-menu' && item(frame))), 'click');
     const read = await next(frame => frame.kind === 'fileMenuRequest');
     assert.equal(read.operation, 'readClipboardImage');
-    send({ kind: 'fileMenuResult', request: read.request, ok: true, value: png });
+    send({ kind: 'reply', request: read.request, result: { ok: true, value: png } });
     const copy = await next(frame => frame.kind === 'fileMenuRequest');
     assert.equal(copy.operation, 'copyImage');
-    send({ kind: 'fileMenuResult', request: copy.request, ok: true });
+    send({ kind: 'reply', request: copy.request, result: { ok: true } });
     await next(frame => frame.kind === 'fileMenuDismissed');
     send({ kind: 'closeFilePreview' });
     await close();
@@ -1548,14 +1573,14 @@ test('PDF and Office file menus support docked and floating previews', { timeout
       assert.equal(frame.menu, menu);
       const value = { stat: { absolutePath: `C:/fixture/${path}` }, canOpen: true, applications: [] }[frame.operation];
       assert.notEqual(value, undefined);
-      send({ kind: 'fileMenuResult', request: frame.request, ok: true, value });
+      send({ kind: 'reply', request: frame.request, result: { ok: true, value } });
     }
     const frame = await next(frame => frame.key === 'transcript-file-menu' && item(frame, '在侧边栏打开'));
     assert(item(frame, '在浮窗中打开'));
     event(item(frame, '在侧边栏打开'), 'click');
     const opened = await next(frame => frame.kind === 'fileMenuRequest');
     assert.equal(opened.operation, 'sidebar');
-    send({ kind: 'fileMenuResult', request: opened.request, ok: true });
+    send({ kind: 'reply', request: opened.request, result: { ok: true } });
     await next(frame => frame.kind === 'fileMenuDismissed');
   }
   await close();
@@ -1575,7 +1600,7 @@ test('stock image menus copy normalized PNG and send original attachment saves t
     return frame;
   };
   const ready = () => next(frame => frame.key === 'transcript-file-menu' && item(frame, '复制图片'));
-  const result = ({ request }, value, ok = true) => send({ kind: 'fileMenuResult', request, ok, value });
+  const result = ({ request }, value, ok = true) => send({ kind: 'reply', request, result: { ok, value } });
   const dismissed = menu => next(frame => frame.kind === 'fileMenuDismissed' && frame.menu === menu);
   send({ kind: 'show', session: 's1', workspace: 'C:/fixture', dark: true });
   send({ kind: 'upsert', card: { key: 'user:1', content: [{ type: 'image', attachment: image }] } });
@@ -1634,8 +1659,9 @@ test('stock FileDrag Client routes a transcript image and its lightbox through t
     assert.equal(node.image.drag, true);
     event(node, 'pointerDown', { detail: { buttons: 1 } });
     event(node, 'dragStart', { ticket });
-    assert.deepEqual(await next(frame => frame.kind === 'startImageDrag'), { kind: 'startImageDrag', serial: 1, ticket, source });
-    send({ kind: 'imageDragResult', ticket, started });
+    const drag = await next(frame => frame.kind === 'startImageDrag');
+    assert.deepEqual(drag, { kind: 'startImageDrag', serial: 1, request: drag.request, ticket, source });
+    send({ kind: 'reply', request: drag.request, result: { started } });
     event(node, 'pointerUp', { detail: { buttons: 0 } });
   };
   await verify(thumbnail, 1, true);
@@ -1957,7 +1983,7 @@ test('PDF pages use scoped native rasters, zoom and retire on tab replacement', 
   const show = preview => send({ kind: 'showFilePreview', preview, docked: true, paged: true, file: { path: 'Paper.PDF' },
     absolute: 'C:/fixture/Paper.PDF', address: 'dsh-resource://file/session/owner/Paper.PDF' });
   const pending = (preview, page) => next(row => row.kind === 'filePreviewRequest' && row.preview === preview && row.page === page);
-  const result = ({ request, page }, source) => send({ kind: 'filePreviewResult', request, docked: true,
+  const result = ({ request, page }, source) => send({ kind: 'reply', request,
     result: { ok: true, value: { source, page, pages: 2, width: 1200, height: 1800 } } });
   const find = (row, label) => nodes(row).find(node => node.label === label);
   show(81);
@@ -1990,7 +2016,7 @@ test('docked and floating document replies stay with their own tab and session',
       address: 'dsh-resource://file/session/owner/' + encodeURIComponent(path) });
     return next(row => row.kind === 'filePreviewRequest' && row.preview === preview && row.offset === 1);
   };
-  const result = ({ request }, docked, text) => send({ kind: 'filePreviewResult', request, docked,
+  const result = ({ request }, _docked, text) => send({ kind: 'reply', request,
     result: { ok: true, value: { offset: 1, lines: 1, text, eof: true, version: 'v1' } } });
   const floating = await open(8, false, 'floating.txt');
   const dock = await open(9, true, 'docked.txt');
@@ -2052,5 +2078,46 @@ test('incremental seat publishing coalesces burst upserts, preserves appearance 
   send({ kind: 'upsert', card: { key: 'assistant:1', assistant: { text: 'Message 1' } } });
   const reupserted = await next(frame => frame.kind === 'card' && frame.key === 'assistant:1');
   assert(hasMarkdown(reupserted, 'Message 1'));
+  await close();
+});
+
+test('large DiffBlock caps rendered line nodes while Copy retains the full diff',
+  { timeout: 12000 }, async t => {
+  const { event, next, nodes, send, close } = startTranscriptWorker(t);
+  const oldLines = Array.from({ length: 1800 }, (_, i) => `old line ${i}`).join('\n');
+  const newLines = Array.from({ length: 1800 }, (_, i) => `new line ${i}`).join('\n');
+  const argsRaw = JSON.stringify({ file_path: 'big.txt', old_string: oldLines, new_string: newLines });
+  send({ kind: 'show', session: 's1', workspace: 'C:/fixture', dark: true });
+  send({ kind: 'upsert', card: {
+    key: 'tool:big-diff',
+    block: {
+      callId: 'c1', name: 'edit', kind: 'tool-result', isError: false,
+      argsRaw,
+      call: { name: 'edit', argsRaw },
+      content: [{ type: 'text', text: 'Updated big.txt' }],
+      meta: { path: 'C:/fixture/big.txt', diffs: [{ path: 'big.txt', oldText: oldLines, newText: newLines }] },
+      subCalls: [],
+    },
+  } });
+  let frame = await next(message => message.kind === 'card' && message.key === 'tool:big-diff');
+  const toggle = nodes(frame).find(node => node.tag === 'button' && node.label === '编辑');
+  assert.ok(toggle, 'expected edit disclosure button');
+  event(toggle, 'click');
+  frame = await next(message => message.kind === 'card' && message.key === 'tool:big-diff'
+    && nodes(message).some(node => node.tag === 'pre'));
+  const expand = nodes(frame).find(node => node.tag === 'button' && node.label && !node.label.includes('换行') && /展开|显示|其余|更多/.test(node.label));
+  assert.ok(expand, 'expected expand button on collapsed diff block: ' + JSON.stringify(nodes(frame).filter(n => n.tag === 'button').map(b => b.label)));
+  event(expand, 'click');
+  frame = await next(message => message.kind === 'card' && message.key === 'tool:big-diff'
+    && nodes(message).some(node => node.text?.includes('已省略')));
+  const notice = nodes(frame).find(node => node.text?.includes('已省略'));
+  assert.ok(notice, 'expected truncation notice for >1500 rich diff lines');
+  const pre = nodes(frame).find(node => node.tag === 'pre');
+  assert.ok(pre && pre.children.length <= 1502, `expected bounded <pre> children, got ${pre?.children.length}`);
+  const copyButton = nodes(frame).find(node => node.tag === 'button' && node.label === '复制');
+  assert.ok(copyButton, 'expected copy button');
+  event(copyButton, 'click');
+  const copied = await next(message => message.kind === 'copy');
+  assert.ok(copied.text.includes('new line 1799'), 'copy text must keep full untruncated diff');
   await close();
 });

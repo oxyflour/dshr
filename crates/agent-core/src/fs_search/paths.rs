@@ -2,7 +2,7 @@ use std::io;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use dshr_agent_core::Session;
+use dshr_agent_core::{SandboxMode, Session};
 pub(crate) use dshr_agent_core::win_file::unprefixed;
 use dshr_agent_core::win_file::{
     physical_directory, relative::relative, resolve_file_path, supported_path,
@@ -16,10 +16,11 @@ pub(super) struct SearchDirectory {
     workspace: PathBuf,
     pub(super) cwd: PathBuf,
     file_roots: Vec<PathBuf>,
+    unrestricted: bool,
 }
 
 impl SearchDirectory {
-    pub(super) fn at(workspace: &Path, cwd: &Path) -> io::Result<Self> {
+    pub(super) fn at(workspace: &Path, cwd: &Path, unrestricted: bool) -> io::Result<Self> {
         let workspace = workspace.canonicalize()?;
         if !workspace.is_dir() {
             return Err(io::Error::new(
@@ -31,10 +32,12 @@ impl SearchDirectory {
             workspace,
             cwd: cwd.to_owned(),
             file_roots: Vec::new(),
+            unrestricted,
         })
     }
 
     pub(super) fn read(session: &mut Session) -> Result<Self, Failure> {
+        let unrestricted = session.sandbox_mode().map_err(Failure::io)? == SandboxMode::FullAccess;
         let workspace = session.workspace().canonicalize().map_err(|error| {
             Failure::search(format!("cannot resolve session workspace: {error}"))
         })?;
@@ -46,22 +49,28 @@ impl SearchDirectory {
                 cwd: workspace.clone(),
                 workspace,
                 file_roots: Vec::new(),
+                unrestricted,
             });
         };
         match recorded.canonicalize() {
             Ok(cwd) => {
-                within(&workspace, &cwd)?;
+                if !unrestricted {
+                    within(&workspace, &cwd)?;
+                }
                 if cwd.is_dir() {
                     return Ok(Self {
                         workspace,
                         cwd,
                         file_roots: Vec::new(),
+                        unrestricted,
                     });
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 let ancestor = existing_ancestor(recorded)?;
-                within(&workspace, &ancestor)?;
+                if !unrestricted {
+                    within(&workspace, &ancestor)?;
+                }
             }
             Err(error) => return Err(Failure::io(error)),
         }
@@ -70,6 +79,7 @@ impl SearchDirectory {
             cwd: workspace.clone(),
             workspace,
             file_roots: Vec::new(),
+            unrestricted,
         })
     }
 
@@ -96,10 +106,36 @@ impl SearchDirectory {
         Ok(())
     }
 
-    pub(super) fn mutation_root(&self, target: &Path) -> io::Result<Option<(&Path, PathBuf)>> {
+    pub(super) fn mutation_root(&self, target: &Path) -> io::Result<Option<(PathBuf, PathBuf)>> {
         for root in std::iter::once(&self.workspace).chain(&self.file_roots) {
             if let Some(path) = relative(&unprefixed(root)?, target) {
-                return Ok(Some((root, path)));
+                return Ok(Some((root.to_path_buf(), path)));
+            }
+        }
+        if self.unrestricted {
+            for ancestor in target.ancestors().skip(1) {
+                match ancestor.canonicalize() {
+                    Ok(canon) => {
+                        if !canon.is_dir() {
+                            return Err(io::Error::new(
+                                io::ErrorKind::NotADirectory,
+                                "parent path is not a directory",
+                            ));
+                        }
+                        let rel = target
+                            .strip_prefix(ancestor)
+                            .map_err(|_| {
+                                io::Error::new(
+                                    io::ErrorKind::InvalidInput,
+                                    "failed to derive relative path",
+                                )
+                            })?
+                            .to_path_buf();
+                        return Ok(Some((canon, rel)));
+                    }
+                    Err(error) if missing(&error) => continue,
+                    Err(error) => return Err(error),
+                }
             }
         }
         Ok(None)
@@ -120,7 +156,9 @@ impl SearchDirectory {
                 path.display()
             ))
         })?;
-        within(&self.workspace, &canonical)?;
+        if !self.unrestricted {
+            within(&self.workspace, &canonical)?;
+        }
         if let Ok(relative) = canonical.strip_prefix(&self.cwd) {
             if relative.as_os_str().is_empty() {
                 return Ok(PathBuf::from("."));
@@ -156,7 +194,8 @@ impl SearchDirectory {
             None => existing_ancestor(&display)
                 .map_err(|failure| io::Error::new(io::ErrorKind::PermissionDenied, failure.text))?,
         };
-        if let Err(failure) = within(&self.workspace, &boundary)
+        if !self.unrestricted
+            && let Err(failure) = within(&self.workspace, &boundary)
             && !self
                 .file_roots
                 .iter()

@@ -57,11 +57,11 @@ test('stock skill completion uses the selected Host catalog and inserts a plain 
   assert(flatten(frame.tree).some(node => /Fixture guide/.test(node.text ?? '')));
   send({ kind: 'key', serial: 1, revision: 1, key: 'enter', request: 1 });
   send({ kind: 'key', serial: 2, revision: 2, key: 'enter', request: 2 });
-  const edit = await next(frame => frame.kind === 'edit');
+  const edit = await next(frame => frame.kind === 'invoke' && frame.service === 'input' && frame.method === 'edit');
   assert.equal(edit.serial, 2);
-  assert.equal(edit.event, 'slash/input-insert-text');
-  assert.deepEqual([edit.start, edit.end, edit.text], [3, 9, '/guide-current ']);
-  assert.equal(edit.reference, undefined);
+  assert.equal(edit.params.event, 'slash/input-insert-text');
+  assert.deepEqual([edit.params.start, edit.params.end, edit.params.text], [3, 9, '/guide-current ']);
+  assert.equal(edit.params.reference, undefined);
   show(3, 'disabled', false);
   track(3, 3, '/guide');
   frame = await next(frame => frame.serial === 3 && frame.revision === 3);
@@ -160,27 +160,27 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   const command = await row(1, 1, 'compact');
   t.diagnostic('Original slash row rendered');
   send({ kind: 'pointer', serial: 1, revision: 1, event: 'mouseDown', id: command.id });
-  const consumed = await next(frame => frame.kind === 'edit');
+  const consumed = await next(frame => frame.kind === 'invoke' && frame.service === 'input' && frame.method === 'edit');
   t.diagnostic('Original slash row handled the pointer');
-  assert.equal(consumed.event, 'slash/input-consume-token');
-  assert.deepEqual([consumed.start, consumed.end], [0, 5]);
-  const run = await next(frame => frame.kind === 'run');
-  assert.equal(run.line, '/compact');
-  send({ kind: 'run', serial: 1, request: run.request, allowed: true });
+  assert.equal(consumed.params.event, 'slash/input-consume-token');
+  assert.deepEqual([consumed.params.start, consumed.params.end], [0, 5]);
+  const run = await next(frame => frame.kind === 'invoke' && frame.service === 'input' && frame.method === 'run');
+  assert.equal(run.params.line, '/compact');
+  send({ kind: 'reply', serial: 1, request: run.request, result: { allowed: true } });
   track(1, 2, '🙂 @');
   const folder = await row(1, 2, 'notes/');
   assert.equal(folder.selected, true);
   assert.match(icons(folder)[0].svg, /<path\b/);
   press(1, 2, 'tab');
-  const drill = await next(frame => frame.kind === 'edit');
-  assert.deepEqual([drill.start, drill.end, drill.text], [3, 4, '@notes/']);
+  const drill = await next(frame => frame.kind === 'invoke' && frame.service === 'input' && frame.method === 'edit');
+  assert.deepEqual([drill.params.start, drill.params.end, drill.params.text], [3, 4, '@notes/']);
   track(1, 3, '🙂 @notes/');
   const file = await row(1, 3, 'read me.md');
   assert.equal(file.selected, true);
   press(1, 3, 'enter');
-  const reference = await next(frame => frame.kind === 'edit');
+  const reference = await next(frame => frame.kind === 'invoke' && frame.service === 'input' && frame.method === 'edit');
   t.diagnostic('Original reference inserted');
-  assert.deepEqual(reference.reference, {
+  assert.deepEqual(reference.params.reference, {
     source: 'reference', appearance: 'file', label: 'read me.md',
     ref: '@"notes/read me.md"', clipboardText: '@"notes/read me.md"',
   });
@@ -211,7 +211,7 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   const click = id => send({ kind: 'seat', serial: 4, event: 'click', id });
   const modelTrigger = await button('model', 'Fixture Model 1');
   assert.equal(modelTrigger.style.height, 28);
-  assert.deepEqual(icons(modelTrigger).map(icon => icon.style.width), [16, 14]);
+  assert.deepEqual(icons(modelTrigger).map(icon => icon.style.width), [14]);
   assert.ok(icons(modelTrigger).every(icon => /^<svg\b[^>]*viewBox=/.test(icon.svg)));
   click(modelTrigger.id);
   t.diagnostic('Original model seat loaded');
@@ -220,7 +220,7 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   assert.equal(modelCell.style.alignItems, 'center');
   assert.equal(modelCell.style.lineHeight, 20);
   assert.ok(flatten(modelCell).some(node => node.style?.flexGrow && node.style.textRight));
-  assert.deepEqual(icons(modelCell).map(icon => icon.style.height), [12]);
+  assert.deepEqual(icons(modelCell).map(icon => icon.style.height), [14]);
   send({ kind: 'seat', serial: 4, event: 'key', id: modelTrigger.id, key: 'ArrowDown' });
   await next(frame => frame.kind === 'focus' && frame.serial === 4 && frame.id === modelCell.id);
   send({ kind: 'seat', serial: 4, event: 'key', id: modelCell.id, key: 'Enter' });
@@ -255,26 +255,92 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
     && flatten(node).some(child => child.text === '工作区内修改'));
   assert.ok(permissionTrigger);
   assert.equal(permissionTrigger.style.height, 28);
-  assert.deepEqual(icons(permissionTrigger).map(icon => icon.style.width), [14, 14]);
+  assert.deepEqual(icons(permissionTrigger).map(icon => icon.style.width), [16, 14]);
   click(permissionTrigger.id);
   const permissionOpen = await next(frame => frame.serial === 4 && flatten(frame.permission).some(node => node.portal));
-  assert.equal(flatten(permissionOpen.permission).find(node => node.portal).style.backgroundColor & 255, 255);
+  const permissionPortal = flatten(permissionOpen.permission).find(node => node.portal);
+  assert.equal(permissionPortal.style.backgroundColor & 255, 255);
+  assert.equal(permissionPortal.style.boxShadow?.length, 3, 'permission menu portal should carry DSH prominent elevation shadow');
+  assert.ok(permissionPortal.style.boxShadow.some(s => s.blur === 0 && s.spread === 0.5));
+  assert.equal(permissionPortal.style.boxShadow.filter(s => s.blur > 0).length, 2);
   const option = flatten(permissionOpen.permission).find(node => node.domRole === 'menuitemradio'
     && flatten(node).some(child => child.text === '仅可查看'));
+  const fullAccessOption = flatten(permissionOpen.permission).find(node => node.domRole === 'menuitemradio'
+    && flatten(node).some(child => child.text === '完全权限'));
+  assert.ok(fullAccessOption, 'expected danger-full-access option in permission menu');
   assert.equal(option.style.minHeight, 34);
   assert.equal(option.style.lineHeight, 20);
   assert.equal(option.style.alignItems, 'center');
   assert.match(icons(option)[0].svg, /<path\b/);
   const openTrigger = flatten(permissionOpen.permission).find(node => node.id === permissionTrigger.id);
-  assert.deepEqual(icons(openTrigger).map(icon => icon.style.width), [14, 14]);
+  assert.deepEqual(icons(openTrigger).map(icon => icon.style.width), [16, 14]);
   assert.equal(icons(openTrigger)[1].style.rotateIcon, true);
   t.diagnostic('Original permission menu shown');
   click(option.id);
-  await button('permission', '仅可查看');
+  const readOnlyTrigger = await button('permission', '仅可查看');
   assert.ok(calls.some(call => call.method === 'session/selectModel' && call.request?.model === 'm5'));
   assert.ok(calls.some(call => call.method === 'session/selectModel' && call.request?.reasoningEffort === 'high'));
   assert.ok(calls.some(call => call.method === 'commands/execute' && call.agentId === 'controls'
     && call.line === '/permission read-only'));
+
+  // Selecting danger-full-access opens RiskConfirmation inside teamDialog instead of leaving the trigger stuck disabled.
+  click(readOnlyTrigger.id);
+  t.diagnostic('Re-opened permission menu click sent');
+  const fullMenu = await next(frame => frame.serial === 4 && flatten(frame.permission).some(node => node.portal));
+  t.diagnostic('Re-opened permission menu shown');
+  const fullChoice = flatten(fullMenu.permission).find(node => node.domRole === 'menuitemradio'
+    && flatten(node).some(child => child.text === '完全权限'));
+  assert.ok(fullChoice);
+  click(fullChoice.id);
+  const riskOpen = await next(frame => frame.serial === 4 && frame.teamDialog?.domRole === 'dialog');
+  t.diagnostic('RiskConfirmation opened');
+  assert.equal(riskOpen.teamDialog.style.boxShadow?.length, 3, 'RiskConfirmation modal should carry DSH prominent elevation shadow');
+  assert.ok(riskOpen.teamDialog.style.boxShadow.some(s => s.blur === 0 && s.spread === 0.5));
+  assert.equal(riskOpen.teamDialog.style.boxShadow.filter(s => s.blur > 0).length, 2);
+  assert.ok(flatten(riskOpen.teamDialog).some(node => node.text === '确认启用完全权限？'));
+  const riskAck = flatten(riskOpen.teamDialog).find(node => node.domRole === 'checkbox'
+    && flatten(node).some(child => child.text === '我已了解风险，并愿意继续'));
+  const riskCancel = flatten(riskOpen.teamDialog).find(node => node.tag === 'button'
+    && flatten(node).some(child => child.text === '取消'));
+  const riskConfirm = flatten(riskOpen.teamDialog).find(node => node.tag === 'button'
+    && flatten(node).some(child => child.text === '启用完全权限'));
+  assert.ok(riskAck && riskCancel && riskConfirm);
+  assert.equal(riskConfirm.disabled, true);
+  assert.equal(flatten(riskOpen.permission).find(node => node.id === permissionTrigger.id)?.disabled, true);
+
+  // Escape closes the modal and re-enables the permission trigger without changing permission.
+  send({ kind: 'seat', serial: 4, event: 'key', id: riskOpen.teamDialog.id, key: 'Escape' });
+  const riskCanceled = await next(frame => frame.serial === 4 && !frame.teamDialog
+    && flatten(frame.permission).some(node => node.id === permissionTrigger.id && !node.disabled));
+  t.diagnostic('RiskConfirmation canceled via Escape');
+  assert.ok(flatten(riskCanceled.permission).some(node => node.text === '仅可查看'));
+
+  // Acknowledging and confirming commits /permission danger-full-access and re-enables the trigger.
+  const canceledTrigger = flatten(riskCanceled.permission).find(node => node.id === permissionTrigger.id);
+  click(canceledTrigger.id);
+  const fullMenu2 = await next(frame => frame.serial === 4 && flatten(frame.permission).some(node => node.portal));
+  const fullChoice2 = flatten(fullMenu2.permission).find(node => node.domRole === 'menuitemradio'
+    && flatten(node).some(child => child.text === '完全权限'));
+  assert.ok(fullChoice2);
+  click(fullChoice2.id);
+  const riskOpen2 = await next(frame => frame.serial === 4 && frame.teamDialog?.domRole === 'dialog');
+  const riskAck2 = flatten(riskOpen2.teamDialog).find(node => node.domRole === 'checkbox'
+    && flatten(node).some(child => child.text === '我已了解风险，并愿意继续'));
+  assert.ok(riskAck2);
+  click(riskAck2.id);
+  const riskReady = await next(frame => frame.serial === 4 && frame.teamDialog
+    && flatten(frame.teamDialog).some(node => node.tag === 'button' && !node.disabled
+      && flatten(node).some(child => child.text === '启用完全权限')));
+  const riskConfirm2 = flatten(riskReady.teamDialog).find(node => node.tag === 'button'
+    && flatten(node).some(child => child.text === '启用完全权限'));
+  click(riskConfirm2.id);
+  const fullCommitted = await next(frame => frame.serial === 4 && !frame.teamDialog
+    && flatten(frame.permission).some(node => node.tag === 'button' && !node.disabled
+      && flatten(node).some(child => child.text === '完全权限')));
+  assert.ok(fullCommitted.permission);
+  assert.ok(calls.some(call => call.method === 'commands/execute' && call.agentId === 'controls'
+    && call.line === '/permission danger-full-access'));
+  t.diagnostic('Original danger-full-access RiskConfirmation verified');
   track(4, 7, '/model');
   await row(4, 7, '模型');
   press(4, 7, 'enter');
@@ -289,6 +355,44 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   await next(frame => frame.serial === 4
     && flatten(frame.model).some(node => node.tag === 'button' && node.disabled)
     && flatten(frame.permission).some(node => node.tag === 'button' && node.disabled));
+
+  // Running turn: model is locked while permission remains interactive (matching DSH 0.3.0-rc.1).
+  send({ kind: 'controls', serial: 4, controls: {
+    ...controls, locked: true, permissionLocked: false, permission: 'read-only',
+    model: { provider: 'fixture', model: 'm5', reasoningEffort: 'high' },
+  } });
+  const runningFrame = await next(frame => frame.serial === 4
+    && flatten(frame.model).some(node => node.tag === 'button' && node.disabled)
+    && flatten(frame.permission).some(node => node.tag === 'button' && !node.disabled
+      && flatten(node).some(child => child.text === '仅可查看')));
+  const runningPermTrigger = flatten(runningFrame.permission).find(node => node.tag === 'button'
+    && flatten(node).some(child => child.text === '仅可查看'));
+  click(runningPermTrigger.id);
+  const runningMenu = await next(frame => frame.serial === 4 && flatten(frame.permission).some(node => node.portal));
+  const runningFullChoice = flatten(runningMenu.permission).find(node => node.domRole === 'menuitemradio'
+    && flatten(node).some(child => child.text === '完全权限'));
+  assert.ok(runningFullChoice);
+  click(runningFullChoice.id);
+  const runningRisk = await next(frame => frame.serial === 4 && frame.teamDialog?.domRole === 'dialog');
+  const runningAck = flatten(runningRisk.teamDialog).find(node => node.domRole === 'checkbox'
+    && flatten(node).some(child => child.text === '我已了解风险，并愿意继续'));
+  assert.ok(runningAck);
+  click(runningAck.id);
+  const runningRiskReady = await next(frame => frame.serial === 4 && frame.teamDialog
+    && flatten(frame.teamDialog).some(node => node.tag === 'button' && !node.disabled
+      && flatten(node).some(child => child.text === '启用完全权限')));
+  const runningConfirm = flatten(runningRiskReady.teamDialog).find(node => node.tag === 'button'
+    && flatten(node).some(child => child.text === '启用完全权限'));
+  const prevExecCount = calls.filter(call => call.method === 'commands/execute'
+    && call.agentId === 'controls' && call.line === '/permission danger-full-access').length;
+  click(runningConfirm.id);
+  await next(frame => frame.serial === 4 && !frame.teamDialog
+    && flatten(frame.permission).some(node => node.tag === 'button' && !node.disabled
+      && flatten(node).some(child => child.text === '完全权限')));
+  const nextExecCount = calls.filter(call => call.method === 'commands/execute'
+    && call.agentId === 'controls' && call.line === '/permission danger-full-access').length;
+  assert.equal(nextExecCount, prevExecCount + 1);
+  t.diagnostic('Mid-turn permission switching verified while locked=true, permissionLocked=false');
   const presetControls = { blank: true, locked: false, agentPresetEditable: true, codingTools: true };
   send({ kind: 'show', serial: 5, session: 'preset-a', url, height: 320,
     agentPreset: true, controls: presetControls });
@@ -346,6 +450,9 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
     const frame = shown ?? await inTeamView(serial, frame =>
       flatten(frame.model).some(node => node.tag === 'button' && node.label?.includes('Fixture Model 1')) && !teamSwitch(frame));
     seatEvent(flatten(frame.model).find(node => node.tag === 'button'), serial);
+    const isTeamItem = node => node.domRole === 'menuitem' && flatten(node).some(child => child.text === '智能体团队协作');
+    const menu = await inTeamView(serial, frame => flatten(frame.model).find(isTeamItem));
+    seatEvent(flatten(menu.model).find(isTeamItem), serial);
     return inTeamView(serial, teamSwitch);
   };
   const dialogButton = (frame, label) => flatten(frame.teamDialog)
@@ -359,11 +466,10 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   assert(!teamPopup.style.position && teamPopup.children.every(node => node.style.position !== 'fixed'));
   const teamRow = flatten(teamPopup).find(node => node.children.includes(teamSwitch(disabledTeam)));
   const teamLabel = teamRow.children.find(node => node.tag === 'span');
-  const text = teamLabel.children.find(node => node.children.some(child => child.text === '启用智能体团队协作'));
   assert.equal(teamRow.style.fullWidth, true);
-  assert.equal(teamLabel.style.flexGrow, true);
-  assert.equal(text.style.noWrap, true);
-  assert.equal(teamLabel.children.find(node => node.tag === 'button').style.width, 20);
+  assert.equal(teamRow.style.justifyContent, 'space-between');
+  assert.ok(flatten(teamLabel).some(child => child.text === '开启智能体团队协作'));
+  assert.ok(flatten(teamPopup).some(child => child.text?.includes('通过共享任务板协调多个智能体')));
   seatEvent(teamSwitch(disabledTeam), 8, 'key', { key: ' ' });
   const enabledTeam = await inTeamView(8, frame => teamSwitch(frame)?.selected);
   t.diagnostic('Original team switch handled keyboard activation');
@@ -378,12 +484,12 @@ test('unchanged input Clients render, pick and drill in the GPUI renderer seat',
   const canceled = await inTeamView(8, frame => !frame.teamDialog && !teamSwitch(frame));
   t.diagnostic('Original confirmation canceled');
   seatEvent(teamSwitch(await openTeamMenu(8, canceled)));
-  let confirmation = await inTeamView(8, frame => dialogButton(frame, '确认停用'));
-  seatEvent(dialogButton(confirmation, '确认停用'));
+  let confirmation = await inTeamView(8, frame => dialogButton(frame, '确认关闭'));
+  seatEvent(dialogButton(confirmation, '确认关闭'));
   confirmation = await inTeamView(8, frame =>
     flatten(frame.teamDialog).some(node => node.text?.includes('Fixture writer held')));
   t.diagnostic('Original confirmation displayed a failed request');
-  seatEvent(dialogButton(confirmation, '确认停用'));
+  seatEvent(dialogButton(confirmation, '确认关闭'));
   const closed = await inTeamView(8, frame => !frame.teamDialog && !teamSwitch(frame));
   const savedTeam = await openTeamMenu(8, closed);
   assert.equal(teamSwitch(savedTeam).selected, false);

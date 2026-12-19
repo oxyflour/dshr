@@ -7,10 +7,7 @@ use std::{
 };
 
 use dshr_agent_core::Cancellation;
-use gpui::{
-    AnyElement, App, Context, Div, Image, ImageFormat, ImageSource, KeyBinding, MouseButton,
-    SharedString, div, prelude::*,
-};
+use gpui::{App, Context, Image, ImageFormat, ImageSource, KeyBinding};
 #[cfg(test)]
 use reqwest::header;
 #[cfg(test)]
@@ -29,8 +26,6 @@ mod native;
 pub(crate) fn native_applications(home: &Path) -> io::Result<Vec<String>> {
     native::catalog(home)
 }
-
-use rok_ui::prelude::{Button, ContextMenu, DropdownMenu, IconName, Menu, MenuItem};
 
 gpui::actions!(dshr_open_in_app, [OpenWorkspaceInApp]);
 
@@ -88,141 +83,6 @@ pub(super) fn bind_keys(app: &mut App) {
 }
 
 impl Conversation {
-    #[allow(dead_code)]
-    pub(super) fn workspace_open_control(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let scope = self.workspace_open_scope()?;
-        let available = self
-            .workspace_open
-            .directory_apps
-            .as_deref()
-            .unwrap_or_default();
-        let current = preferred_app(available, self.workspace_open.preferred.as_deref());
-        if self.workspace_open.directory_apps.is_some() && available.is_empty() {
-            return None;
-        }
-        let primary_scope = scope.clone();
-        let primary = Button::new("workspace-open-default")
-            .icon_only(IconName::ExternalLink)
-            .tooltip(current.and_then(app_label).map_or_else(
-                || "在应用中打开 · Ctrl+Alt+O".to_owned(),
-                |label| format!("用 {label} 打开 · Ctrl+Alt+O"),
-            ))
-            .ghost()
-            .small()
-            .disabled(self.workspace_open.busy)
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.request_workspace_open(
-                    primary_scope.clone(),
-                    DirectoryOperation::Open(None),
-                    cx,
-                );
-            }));
-        let mut control = div().flex().items_center().gap_0().child(primary);
-        if self.workspace_open.directory_apps.is_none() || available.len() > 1 {
-            let open_scope = scope.clone();
-            control = control.child(
-                DropdownMenu::new("workspace-open-applications")
-                    .trigger(
-                        Button::new("workspace-open-more")
-                            .icon_only(IconName::ChevronDown)
-                            .tooltip("更多打开方式")
-                            .small()
-                            .ghost(),
-                    )
-                    .menu(self.workspace_app_menu(&scope, cx))
-                    .on_open_change(cx.listener(move |this, open, _, cx| {
-                        if *open && this.workspace_open.directory_apps.is_none() {
-                            this.request_workspace_open(
-                                open_scope.clone(),
-                                DirectoryOperation::List,
-                                cx,
-                            );
-                        }
-                    })),
-            );
-        }
-        Some(control)
-    }
-
-    pub(super) fn workspace_open_row(
-        &self,
-        scope: TurnScope,
-        row: Button,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        if !self.can_open_workspace(&scope)
-            || self
-                .workspace_open
-                .directory_apps
-                .as_ref()
-                .is_some_and(Vec::is_empty)
-        {
-            return row.into_any_element();
-        }
-        let menu = MenuItem::new("在应用中打开").submenu(self.workspace_app_menu(&scope, cx));
-        ContextMenu::new(SharedString::from(format!(
-            "workspace-open-row-{}",
-            scope.1
-        )))
-        .menu(Menu::new().item(menu))
-        .child(
-            div()
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |this, _, _, cx| {
-                        if this.workspace_open.directory_apps.is_none() {
-                            this.request_workspace_open(
-                                scope.clone(),
-                                DirectoryOperation::List,
-                                cx,
-                            );
-                        }
-                    }),
-                )
-                .child(row),
-        )
-        .into_any_element()
-    }
-
-    fn workspace_app_menu(&self, scope: &TurnScope, cx: &mut Context<Self>) -> Menu {
-        let available = self
-            .workspace_open
-            .directory_apps
-            .as_deref()
-            .unwrap_or_default();
-        let current = preferred_app(available, self.workspace_open.preferred.as_deref());
-        if available.is_empty() {
-            let target = scope.clone();
-            return Menu::new().item(
-                MenuItem::new(if self.workspace_open.busy {
-                    "正在读取本机应用…"
-                } else {
-                    "读取本机应用"
-                })
-                .disabled(self.workspace_open.busy)
-                .on_select(cx.listener(move |this, _, _, cx| {
-                    this.request_workspace_open(target.clone(), DirectoryOperation::List, cx);
-                })),
-            );
-        }
-        available.iter().fold(Menu::new(), |menu, id| {
-            let target = scope.clone();
-            let app = id.clone();
-            menu.item(
-                MenuItem::new(app_label(id).expect("catalog app label"))
-                    .checked(current == Some(id.as_str()))
-                    .disabled(self.workspace_open.busy)
-                    .on_select(cx.listener(move |this, _, _, cx| {
-                        this.request_workspace_open(
-                            target.clone(),
-                            DirectoryOperation::Open(Some(app.clone())),
-                            cx,
-                        );
-                    })),
-            )
-        })
-    }
-
     pub(super) fn open_workspace_in_app(&mut self, cx: &mut Context<Self>) {
         if let Some(scope) = self.workspace_open_scope() {
             self.request_workspace_open(scope, DirectoryOperation::Open(None), cx);

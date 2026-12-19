@@ -19,7 +19,7 @@ use gpui::{
     canvas, deferred, div, prelude::*, px,
 };
 use rok_ui::prelude::{ActiveTheme, InputEvent};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{
@@ -30,11 +30,12 @@ use super::{
     react_file_drag::StagedImage,
     react_file_menu::{self, FileMenu, FileReply, FileRequest, MenuSource, StoredImage},
     react_host::{
-        Event, FloatingPanel, FocusStyle, HorizontalRequest, HorizontalScroll,
+        Event, FloatingPanel, FocusStyle, HorizontalScroll,
         MarkdownPresentation, Node, PanelGrip, PopupAnchor, PortalPlacement, Presentation,
         ReactClient, Scroll, Surface, TextField, anchored_portal_at, composing, hosted_listener,
         modal_overlay, request_reply,
     },
+    react_protocol::{HostedClient, ProtocolEnvelope, ProtocolFrame},
     react_presented_files::{PresentedRequest, application_icon},
     session_cordis::{CordisClientPort, CordisInvoke, CordisPanelCommand, cordis_unavailable},
     session_plugins::SessionResourceTarget,
@@ -63,226 +64,6 @@ const FEEDBACK_SEAT: &str = "feedback";
 const SUBMITTED_PLANS_PREFIX: &str = "submitted-plans:";
 const LATEST_CONTROL: &str = "chat.return-to-bottom";
 const LATEST_BUTTON: &str = "conversation.chat.return-to-bottom.button";
-
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-enum Frame {
-    Card {
-        serial: u64,
-        key: String,
-        tree: Box<Node>,
-    },
-    File {
-        serial: u64,
-        card: String,
-        path: String,
-        line: Option<u64>,
-    },
-    PresentedFile {
-        serial: u64,
-        request: u64,
-        #[serde(flatten)]
-        action: PresentedRequest,
-    },
-    CancelPresentedFile {
-        serial: u64,
-        request: u64,
-    },
-    FileMenuTarget {
-        serial: u64,
-        card: String,
-        path: String,
-        line: Option<u64>,
-    },
-    ReviewResource {
-        serial: u64,
-        ticket: u64,
-        seq: u64,
-        index: usize,
-        address: String,
-    },
-    OpenChangesReview {
-        serial: u64,
-        card: String,
-        seq: u64,
-        turn: u64,
-        index: usize,
-    },
-    ScheduleCatalogRequest {
-        serial: u64,
-        request: u64,
-    },
-    CordisInventoryRequest {
-        serial: u64,
-        request: u64,
-    },
-    CordisProjections {
-        serial: u64,
-        request: u64,
-        keys: Vec<String>,
-        after: Option<i64>,
-    },
-    CordisThemeSettings {
-        serial: u64,
-        request: u64,
-        edits: Vec<Value>,
-    },
-    CordisClientLoaded {
-        serial: u64,
-        request: u64,
-        result: Value,
-    },
-    CordisClientInvoke {
-        serial: u64,
-        request: u64,
-        #[serde(flatten)]
-        action: CordisInvoke,
-    },
-    CordisClientResume {
-        serial: u64,
-        request: u64,
-        #[serde(rename = "approvalRequestId")]
-        approval_request_id: String,
-    },
-    SkillCatalogRequest {
-        serial: u64,
-        request: u64,
-    },
-    ReferenceStat {
-        serial: u64,
-        request: u64,
-        path: String,
-    },
-    SkillResource {
-        serial: u64,
-        address: String,
-    },
-    ScheduleTask {
-        serial: u64,
-        card: String,
-        task: String,
-    },
-    WorkflowMember {
-        serial: u64,
-        card: String,
-        child: String,
-    },
-    ImageMenuTarget {
-        serial: u64,
-        card: String,
-        #[serde(rename = "attachmentId")]
-        attachment_id: String,
-    },
-    PreviewImageMenuTarget {
-        serial: u64,
-        card: String,
-        url: String,
-        #[serde(rename = "mediaType")]
-        media_type: String,
-    },
-    FileMenuRequest {
-        serial: u64,
-        menu: u64,
-        request: u64,
-        #[serde(flatten)]
-        action: FileRequest,
-    },
-    FileMenuNotice {
-        serial: u64,
-        menu: u64,
-        text: String,
-    },
-    FileMenuDismissed {
-        serial: u64,
-        menu: u64,
-    },
-    FilePreviewRequest {
-        serial: u64,
-        preview: u64,
-        request: u64,
-        offset: Option<u64>,
-        page: Option<u32>,
-        #[serde(default)]
-        workbook: bool,
-        #[serde(default)]
-        image: bool,
-    },
-    FilePreviewClose {
-        serial: u64,
-        preview: u64,
-    },
-    StartImageDrag {
-        serial: u64,
-        ticket: u64,
-        source: String,
-    },
-    QuoteInsert {
-        serial: u64,
-        selection: u64,
-    },
-    QuoteDismiss {
-        serial: u64,
-        selection: u64,
-    },
-    Resource {
-        serial: u64,
-        address: String,
-    },
-    Child {
-        serial: u64,
-        card: String,
-    },
-    Question {
-        serial: u64,
-        card: String,
-        id: String,
-    },
-    Copy {
-        serial: u64,
-        text: String,
-    },
-    Branch {
-        serial: u64,
-        card: String,
-        seq: u64,
-    },
-    FeedbackRequest {
-        serial: u64,
-        request: u64,
-        operation: super::session_feedback::FeedbackOperation,
-        args: Value,
-    },
-    External {
-        serial: u64,
-        url: String,
-    },
-    Scroll {
-        serial: u64,
-        id: u32,
-        horizontal: Option<HorizontalRequest>,
-    },
-    Focus {
-        serial: u64,
-    },
-    ProcessDisclosure {
-        serial: u64,
-        card: String,
-        turn: u64,
-        open: bool,
-    },
-    NavigateTurn {
-        serial: u64,
-        turn: u64,
-        seq: u64,
-    },
-    ReturnToLatest {
-        serial: u64,
-    },
-    Error {
-        serial: Option<u64>,
-        text: String,
-    },
-}
 
 #[derive(Default)]
 struct Requests {
@@ -543,7 +324,7 @@ impl CardInput {
             let owner = cx.weak_entity();
             let seat = seat.clone();
             let event = event.clone();
-            let serial = this.react_tool_cards.serial;
+            let serial = this.react_tool_cards.client.serial;
             // The native input handler can emit candidate and commit events in one dispatch.
             cx.defer(move |app| {
                 let _ = window.update(app, |_, window, app| {
@@ -555,7 +336,7 @@ impl CardInput {
                     }
                     let _ = owner.update(app, |this, _| {
                         let client = &mut this.react_tool_cards;
-                        if client.serial != serial {
+                        if client.client.serial != serial {
                             return;
                         }
                         let Some(input) = client
@@ -717,10 +498,7 @@ struct CordisPendingInteraction {
 
 #[derive(Default)]
 pub(super) struct ReactToolCards {
-    worker: Option<Sender<Value>>,
-    starting: bool,
-    error: Option<String>,
-    serial: u64,
+    pub(super) client: HostedClient,
     scope: Option<TranscriptScope>,
     requests: RefCell<Requests>,
     cards: HashMap<String, Card>,
@@ -899,15 +677,13 @@ impl ReactToolCards {
     }
 
     fn send(&self, message: Value) -> bool {
-        self.worker
-            .as_ref()
-            .is_some_and(|worker| worker.try_send(message).is_ok())
+        self.client.send(message)
     }
 
     fn show(&self) {
         if let Some(scope) = &self.scope {
             let (workspace, session) = &scope.session;
-            self.send(json!({"kind":"show", "serial":self.serial, "session":session,
+            self.send(json!({"kind":"show", "serial":self.client.serial, "session":session,
                 "workspace":workspace.to_string_lossy(), "dark":scope.appearance.dark, "theme":scope.appearance,
                 "sessionStatus":self.cordis_session_status,
                 "maskCredentials":scope.mask_credentials, "referenceUi":scope.reference_ui,
@@ -924,7 +700,7 @@ impl ReactToolCards {
     }
 
     fn open_pending_feedback(&mut self) {
-        if self.worker.is_some()
+        if self.client.worker.is_some()
             && let Some(request) = self.feedback_pending.take()
         {
             self.send(request);
@@ -961,11 +737,11 @@ impl ReactToolCards {
                     }
                 }
             }
-            json!({"kind":"upsert", "serial":self.serial,
+            json!({"kind":"upsert", "serial":self.client.serial,
                 "card":{"key":RUNNING_STATUS_SEAT, "runningStatus":status, "pendingInputs":display,
                     "tailRevision":revision}})
         } else {
-            json!({"kind":"evict", "serial":self.serial, "key":RUNNING_STATUS_SEAT})
+            json!({"kind":"evict", "serial":self.client.serial, "key":RUNNING_STATUS_SEAT})
         };
         if self.send(message) {
             self.running_status_snapshot = status;
@@ -983,10 +759,10 @@ impl ReactToolCards {
             return;
         }
         let message = match scroll_top {
-            Some(top) => json!({"kind":"upsert", "serial":self.serial, "card":{
+            Some(top) => json!({"kind":"upsert", "serial":self.client.serial, "card":{
                 "key":LATEST_CONTROL, "latestControl":{"position":{"anchorKey":"", "anchorTop":0, "scrollTop":top}},
             }}),
-            None => json!({"kind":"evict", "serial":self.serial, "key":LATEST_CONTROL}),
+            None => json!({"kind":"evict", "serial":self.client.serial, "key":LATEST_CONTROL}),
         };
         if self.send(message) {
             self.latest_control_visible = visible;
@@ -1100,7 +876,7 @@ impl ReactToolCards {
         conversation: &Conversation,
     ) -> CachedCardFingerprint {
         let fingerprint = Self::card_fingerprint(&source, conversation);
-        if self.worker.is_none() || self.scope.is_none() || self.error.is_some() {
+        if self.client.worker.is_none() || self.scope.is_none() || self.client.error.is_some() {
             return fingerprint;
         }
         let mut requests = self.requests.borrow_mut();
@@ -1129,7 +905,7 @@ impl ReactToolCards {
             {
                 let key = key.clone();
                 requests.cards.remove(&key);
-                self.send(json!({"kind":"evict", "serial":self.serial, "key":key}));
+                self.send(json!({"kind":"evict", "serial":self.client.serial, "key":key}));
             }
         }
         let card = match source {
@@ -1218,7 +994,7 @@ impl ReactToolCards {
                     "running":running, "interrupted":interrupted, "markdownFences":markdown_fences}})
             }
         };
-        if self.send(json!({"kind":"upsert", "serial":self.serial, "card":card})) {
+        if self.send(json!({"kind":"upsert", "serial":self.client.serial, "card":card})) {
             requests.cards.insert(
                 key.to_owned(),
                 Request {
@@ -1238,7 +1014,7 @@ impl ReactToolCards {
     }
 
     fn card_event(&self, id: u32, event: &str, fields: Value) {
-        let mut message = json!({"kind":"event", "serial":self.serial, "id":id, "event":event});
+        let mut message = json!({"kind":"event", "serial":self.client.serial, "id":id, "event":event});
         if let Value::Object(fields) = fields {
             message.as_object_mut().unwrap().extend(fields);
         }
@@ -1426,14 +1202,14 @@ impl Conversation {
     ) -> bool {
         self.sync_tool_cards(cx);
         let client = &mut self.react_tool_cards;
-        if client.scope.is_none() || client.error.is_some() {
+        if client.scope.is_none() || client.client.error.is_some() {
             return false;
         }
         client.feedback_pending = Some(match message {
             Some((id, rating)) => {
-                json!({"kind":"showMessageFeedback", "serial":client.serial, "messageId":id, "rating":rating})
+                json!({"kind":"showMessageFeedback", "serial":client.client.serial, "messageId":id, "rating":rating})
             }
-            None => json!({"kind":"showFeedback", "serial":client.serial}),
+            None => json!({"kind":"showFeedback", "serial":client.client.serial}),
         });
         self.sync_tool_cards(cx);
         true
@@ -1441,24 +1217,24 @@ impl Conversation {
 
     pub(super) fn refresh_hosted_feedback(&self) {
         let client = &self.react_tool_cards;
-        client.send(json!({"kind":"feedbackRefresh", "serial":client.serial}));
+        client.send(json!({"kind":"feedbackRefresh", "serial":client.client.serial}));
     }
 
     pub(super) fn refresh_hosted_skills(&self) {
         let client = &self.react_tool_cards;
-        client.send(json!({"kind":"skillCatalogChanged", "serial":client.serial}));
+        client.send(json!({"kind":"skillCatalogChanged", "serial":client.client.serial}));
     }
 
     pub(super) fn can_render_process_control(&self) -> bool {
-        self.react_tool_cards.scope.is_some() && self.react_tool_cards.error.is_none()
+        self.react_tool_cards.scope.is_some() && self.react_tool_cards.client.error.is_none()
     }
 
     pub(super) fn cordis_client_port(&mut self, agent_id: &str) -> Option<CordisClientPort> {
         let client = &mut self.react_tool_cards;
-        if client.error.is_some() || client.scope.as_ref()?.session.1 != agent_id {
+        if client.client.error.is_some() || client.scope.as_ref()?.session.1 != agent_id {
             return None;
         }
-        let worker = client.worker.as_ref()?.clone();
+        let worker = client.client.worker.as_ref()?.clone();
         client
             .cordis_client_requests
             .retain(|_, sender| !sender.is_closed());
@@ -1469,7 +1245,7 @@ impl Conversation {
         Some(CordisClientPort {
             worker,
             replies,
-            serial: client.serial,
+            serial: client.client.serial,
             request,
         })
     }
@@ -1518,8 +1294,8 @@ impl Conversation {
             .filter(|(scope, next)| scope.appearance_change(next))
             .map(|(_, next)| next.appearance);
         if let Some(appearance) = appearance {
-            if client.worker.is_none()
-                || client.send(json!({"kind":"appearance", "serial":client.serial, "dark":appearance.dark, "theme":appearance}))
+            if client.client.worker.is_none()
+                || client.send(json!({"kind":"appearance", "serial":client.client.serial, "dark":appearance.dark, "theme":appearance}))
             {
                 client.session_card_cache.clear();
                 client.stale_cards.clear();
@@ -1532,7 +1308,7 @@ impl Conversation {
                 .zip(selected.as_ref())
                 .is_some_and(|(old, next)| old.appearance != next.appearance);
             if let Some(old_scope) = old_scope {
-                if appearance_changed || client.error.is_some() {
+                if appearance_changed || client.client.error.is_some() {
                     client.session_card_cache.clear();
                 } else {
                     let requests = &client.requests.get_mut().cards;
@@ -1578,10 +1354,10 @@ impl Conversation {
             {
                 client.stale_cards = cached;
             }
-            client.serial += 1;
+            client.client.serial += 1;
             client.scope = selected;
-            if client.worker.is_none() {
-                client.error = None;
+            if client.client.worker.is_none() {
+                client.client.error = None;
             }
             client.cordis_session_status = session_status.clone();
             if client.cordis_prompt_scope.as_ref()
@@ -1629,8 +1405,8 @@ impl Conversation {
             }
             client.show();
         }
-        if client.cordis_session_status != session_status && (client.worker.is_none()
-            || client.send(json!({"kind":"sessionStatus", "serial":client.serial, "status":session_status})))
+        if client.cordis_session_status != session_status && (client.client.worker.is_none()
+            || client.send(json!({"kind":"sessionStatus", "serial":client.client.serial, "status":session_status})))
         {
             client.cordis_session_status = session_status;
         }
@@ -1642,97 +1418,50 @@ impl Conversation {
                 || client.feedback_pending.is_some());
         if client.scope.is_some()
             && client.schedule_revision != Some(self.schedule_revision)
-            && client.send(json!({"kind":"scheduleCatalogChanged", "serial":client.serial}))
+            && client.send(json!({"kind":"scheduleCatalogChanged", "serial":client.client.serial}))
         {
             client.schedule_revision = Some(self.schedule_revision);
         }
         client.open_pending_feedback();
         client.update_chat_tail(running_status, pending_inputs);
         client.update_latest_control(latest_position);
-        if should_start && self.messages.has_hosted_content() && client.worker.is_some() {
+        if should_start && self.messages.has_hosted_content() && client.client.worker.is_some() {
             let statistics = json!({
                 "sessionStats":self.messages.stats.totals,
                 "tokenUsage":self.messages.stats.tokens,
             });
             if client.statistics_snapshot.as_ref() != Some(&statistics)
-                && client.send(json!({"kind":"upsert", "serial":client.serial,
+                && client.send(json!({"kind":"upsert", "serial":client.client.serial,
                     "card":{"key":"statistics", "statistics":statistics}}))
             {
                 client.statistics_snapshot = Some(statistics);
             }
         }
-        if !should_start || client.starting || client.worker.is_some() || client.error.is_some() {
+        if !should_start {
             return;
         }
-        client.starting = true;
-        let start = cx
-            .background_executor()
-            .spawn(async { ReactClient::Tools.open::<Frame>() });
-        cx.spawn(async move |view, cx| {
-            let started = start.await;
-            let channel = view.update(cx, |this, cx| {
+        HostedClient::ensure_started_batched(
+            self,
+            ReactClient::Tools,
+            64,
+            "工具卡片客户端已退出",
+            |this| &mut this.react_tool_cards.client,
+            cx,
+            |this, _| {
                 let client = &mut this.react_tool_cards;
-                client.starting = false;
-                let result = match started {
-                    Ok((worker, frames)) => {
-                        client.worker = Some(worker);
-                        client.show();
-                        client.open_pending_feedback();
-                        Some(frames)
-                    }
-                    Err(error) => {
-                        client.error = Some(error.to_string());
-                        None
-                    }
-                };
-                cx.notify();
-                result
-            });
-            if let Ok(Some(frames)) = channel {
-                let error = loop {
-                    match frames.recv().await {
-                        Ok(Ok(first)) => {
-                            let mut batch = vec![first];
-                            let mut stream_error = None;
-                            while batch.len() < 64 {
-                                match frames.try_recv() {
-                                    Ok(Ok(next)) => batch.push(next),
-                                    Ok(Err(error)) => {
-                                        stream_error = Some(error.to_string());
-                                        break;
-                                    }
-                                    Err(async_channel::TryRecvError::Empty) => break,
-                                    Err(async_channel::TryRecvError::Closed) => {
-                                        stream_error = Some("工具卡片客户端已退出".into());
-                                        break;
-                                    }
-                                }
-                            }
-                            if view
-                                .update(cx, |this, cx| this.apply_tool_card_batch(batch, cx))
-                                .is_err()
-                            {
-                                return;
-                            }
-                            if let Some(error) = stream_error {
-                                break error;
-                            }
-                        }
-                        Ok(Err(error)) => break error.to_string(),
-                        Err(_) => break "工具卡片客户端已退出".into(),
-                    }
-                };
-                let _ = view.update(cx, |this, cx| {
-                    this.react_tool_cards.error = Some(error);
-                    this.react_tool_cards.worker = None;
-                    this.react_tool_cards.cordis_client_requests.clear();
-                    this.react_tool_cards.feedback_pending = None;
-                    this.react_tool_cards.feedback_card = None;
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
+                client.show();
+                client.open_pending_feedback();
+            },
+            |this, batch, cx| {
+                this.apply_tool_card_batch(batch, cx);
+                true
+            },
+            |this, _| {
+                this.react_tool_cards.cordis_client_requests.clear();
+                this.react_tool_cards.feedback_pending = None;
+                this.react_tool_cards.feedback_card = None;
+            },
+        );
     }
 
     fn reply_to_cordis_client(
@@ -1742,7 +1471,7 @@ impl Conversation {
         work: Option<Task<Option<Value>>>,
         cx: &Context<Self>,
     ) {
-        let worker = self.react_tool_cards.worker.clone();
+        let worker = self.react_tool_cards.client.worker.clone();
         cx.background_executor()
             .spawn(async move {
                 let result = match work {
@@ -1758,8 +1487,8 @@ impl Conversation {
     }
 
     #[cfg(test)]
-    fn apply_tool_card(&mut self, frame: Frame, cx: &mut Context<Self>) {
-        self.apply_tool_card_batch(vec![frame], cx);
+    fn apply_tool_card(&mut self, envelope: ProtocolEnvelope, cx: &mut Context<Self>) {
+        self.apply_tool_card_batch(vec![envelope], cx);
     }
 
     fn flush_card_batch_effects(&mut self, effects: &mut CardBatchEffects, cx: &mut Context<Self>) {
@@ -1781,7 +1510,7 @@ impl Conversation {
         }
     }
 
-    fn apply_tool_card_batch(&mut self, frames: Vec<Frame>, cx: &mut Context<Self>) {
+    fn apply_tool_card_batch(&mut self, frames: Vec<ProtocolEnvelope>, cx: &mut Context<Self>) {
         let mut effects = CardBatchEffects::default();
         for frame in frames {
             self.apply_tool_card_one(frame, &mut effects, cx);
@@ -1791,54 +1520,11 @@ impl Conversation {
 
     fn apply_tool_card_one(
         &mut self,
-        frame: Frame,
+        envelope: ProtocolEnvelope,
         effects: &mut CardBatchEffects,
         cx: &mut Context<Self>,
     ) {
-        let serial = match &frame {
-            Frame::Card { serial, .. }
-            | Frame::File { serial, .. }
-            | Frame::PresentedFile { serial, .. }
-            | Frame::ReviewResource { serial, .. }
-            | Frame::OpenChangesReview { serial, .. }
-            | Frame::ScheduleCatalogRequest { serial, .. }
-            | Frame::CordisInventoryRequest { serial, .. }
-            | Frame::CordisProjections { serial, .. }
-            | Frame::CordisThemeSettings { serial, .. }
-            | Frame::CordisClientLoaded { serial, .. }
-            | Frame::CordisClientInvoke { serial, .. }
-            | Frame::CordisClientResume { serial, .. }
-            | Frame::SkillCatalogRequest { serial, .. }
-            | Frame::ReferenceStat { serial, .. }
-            | Frame::SkillResource { serial, .. }
-            | Frame::ScheduleTask { serial, .. }
-            | Frame::WorkflowMember { serial, .. }
-            | Frame::CancelPresentedFile { serial, .. }
-            | Frame::FileMenuTarget { serial, .. }
-            | Frame::ImageMenuTarget { serial, .. }
-            | Frame::PreviewImageMenuTarget { serial, .. }
-            | Frame::FileMenuRequest { serial, .. }
-            | Frame::FileMenuNotice { serial, .. }
-            | Frame::FileMenuDismissed { serial, .. }
-            | Frame::FilePreviewRequest { serial, .. }
-            | Frame::FilePreviewClose { serial, .. }
-            | Frame::StartImageDrag { serial, .. }
-            | Frame::QuoteInsert { serial, .. }
-            | Frame::QuoteDismiss { serial, .. }
-            | Frame::Resource { serial, .. }
-            | Frame::Child { serial, .. }
-            | Frame::Question { serial, .. }
-            | Frame::Copy { serial, .. }
-            | Frame::Branch { serial, .. }
-            | Frame::FeedbackRequest { serial, .. }
-            | Frame::External { serial, .. }
-            | Frame::Scroll { serial, .. }
-            | Frame::ProcessDisclosure { serial, .. }
-            | Frame::NavigateTurn { serial, .. }
-            | Frame::ReturnToLatest { serial }
-            | Frame::Focus { serial } => *serial,
-            Frame::Error { serial, .. } => serial.unwrap_or(self.react_tool_cards.serial),
-        };
+        let serial = self.react_tool_cards.client.serial;
         let Some(scope) = self
             .react_tool_cards
             .scope
@@ -1847,62 +1533,26 @@ impl Conversation {
         else {
             return;
         };
-        if self.closing || serial != self.react_tool_cards.serial || !self.is_turn_scope(&scope) {
+        if self.closing || !envelope.matches(serial) || !self.is_turn_scope(&scope) {
             return;
         }
-        match frame {
-            Frame::Card { key, tree, .. } if key == QUOTE_SEAT => {
+        match envelope.frame {
+            ProtocolFrame::Card { key, tree } if key == QUOTE_SEAT => {
                 let card = &mut self.react_tool_cards.quote_card;
                 *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
                 effects.notify = true;
             }
-            Frame::QuoteInsert { selection, .. } => {
-                let client = &mut self.react_tool_cards;
-                if client.quote_ticket != selection {
-                    return;
-                }
-                let Some(text) = client.quote_text.take() else {
-                    return;
-                };
-                self.clear_transcript_quote();
-                if let Some(window) = self.main_window {
-                    let owner = cx.weak_entity();
-                    cx.defer(move |app| {
-                        let _ = window.update(app, |_, window, app| {
-                            let _ = owner.update(app, |this, cx| {
-                                if this.react_tool_cards.serial == serial
-                                    && this.is_turn_scope(&scope)
-                                {
-                                    let markdown = text
-                                        .split('\n')
-                                        .map(|line| format!("> {line}"))
-                                        .collect::<Vec<_>>()
-                                        .join("\n");
-                                    this.insert_draft_quote(text, markdown, window, cx);
-                                }
-                            });
-                        });
-                    });
-                }
-                cx.notify();
-            }
-            Frame::QuoteDismiss { selection, .. } => {
-                if self.react_tool_cards.quote_ticket == selection {
-                    self.clear_transcript_quote();
-                    cx.notify();
-                }
-            }
-            Frame::Card { key, tree, .. } if key == react_file_menu::SEAT => {
+            ProtocolFrame::Card { key, tree } if key == react_file_menu::SEAT => {
                 let card = &mut self.react_tool_cards.file_menu_card;
                 *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
                 effects.notify = true;
             }
-            Frame::Card { key, tree, .. } if key == FILE_DRAG_SEAT => {
+            ProtocolFrame::Card { key, tree } if key == FILE_DRAG_SEAT => {
                 let card = &mut self.react_tool_cards.file_drag_card;
                 *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
                 effects.notify = true;
             }
-            Frame::Card { key, tree, .. } if key.starts_with("changes-review:") => {
+            ProtocolFrame::Card { key, tree } if key.starts_with("changes-review:") => {
                 if let Some(pane) = self.react_tool_cards.review.as_mut()
                     && key == format!("changes-review:{}", pane.ticket)
                 {
@@ -1910,7 +1560,7 @@ impl Conversation {
                     effects.notify = true;
                 }
             }
-            Frame::Card { key, tree, .. }
+            ProtocolFrame::Card { key, tree }
                 if key.starts_with(PREVIEW_SEAT) || key.starts_with(DOCKED_SEAT) =>
             {
                 let client = &mut self.react_tool_cards;
@@ -1926,7 +1576,7 @@ impl Conversation {
                     effects.notify = true;
                 }
             }
-            Frame::Card { key, tree, .. } if key == FEEDBACK_SEAT => {
+            ProtocolFrame::Card { key, tree } if key == FEEDBACK_SEAT => {
                 let field = self.react_tool_cards.feedback_input.get_or_insert_with(|| {
                     let input = TextField::new(true, cx);
                     cx.subscribe(&input.state, |this, _, event, _| {
@@ -1937,8 +1587,12 @@ impl Conversation {
                                 .as_mut()
                                 .and_then(|input| input.edited(value))
                         {
-                            client.send(json!({"kind":"event", "serial":client.serial, "id":id,
-                                "event":"change", "value":value.as_ref()}));
+                            client.client.event(
+                                client.client.serial,
+                                id,
+                                "change",
+                                json!({"value":value.as_ref()}),
+                            );
                         }
                     })
                     .detach();
@@ -1955,12 +1609,12 @@ impl Conversation {
                 *card = (!tree.children.is_empty()).then(|| Card::update(*tree, card.take(), cx));
                 effects.notify = true;
             }
-            Frame::Card { key, tree, .. } if key == "statistics" => {
+            ProtocolFrame::Card { key, tree } if key == "statistics" => {
                 let slot = &mut self.react_tool_cards.statistics;
                 *slot = Some(Card::update(*tree, slot.take(), cx));
                 effects.notify = true;
             }
-            Frame::Card { key, tree, .. } if key == RUNNING_STATUS_SEAT => {
+            ProtocolFrame::Card { key, tree } if key == RUNNING_STATUS_SEAT => {
                 let client = &mut self.react_tool_cards;
                 let revision = tree
                     .native_slot
@@ -1985,7 +1639,7 @@ impl Conversation {
                     effects.notify = true;
                 }
             }
-            Frame::Card { key, tree, .. } if key == LATEST_CONTROL => {
+            ProtocolFrame::Card { key, tree } if key == LATEST_CONTROL => {
                 let client = &mut self.react_tool_cards;
                 if client.latest_control_visible {
                     let slot = &mut client.latest_control;
@@ -1993,12 +1647,12 @@ impl Conversation {
                     effects.notify = true;
                 }
             }
-            Frame::Card { key, tree, .. } if key == "navigation" => {
+            ProtocolFrame::Card { key, tree } if key == "navigation" => {
                 let slot = &mut self.react_tool_cards.navigation;
                 *slot = Some(Card::update(*tree, slot.take(), cx));
                 effects.notify = true;
             }
-            Frame::Card { key, tree, .. } => {
+            ProtocolFrame::Card { key, tree } => {
                 let client = &mut self.react_tool_cards;
                 let requests = &client.requests.get_mut().cards;
                 client.cards.retain(|key, _| requests.contains_key(key));
@@ -2031,463 +1685,577 @@ impl Conversation {
                     effects.notify = true;
                 }
             }
-            Frame::File {
-                card, path, line, ..
-            } => {
-                let file = match self.hosted_row(&card) {
-                    Some(Row::Tool(tool))
-                        if card.strip_prefix("tool:") == Some(tool.id.as_str())
-                            && tool.has_file_target(&scope.0, &path) =>
-                    {
-                        FilePreview::new(path, line)
-                    }
-                    Some(Row::Deliverables { turn, files }) if deliverables_key(*turn) == card => {
-                        files
-                            .iter()
-                            .find(|file| file.file.path == path)
-                            .map(|file| file.file.clone())
-                    }
-                    _ => None,
-                };
-                if let Some(file) = file {
-                    self.open_workspace_sidebar(&scope, file, cx);
-                }
-            }
-            Frame::PresentedFile {
-                request, action, ..
-            } => {
-                self.request_presented_file(scope, serial, request, action, cx);
-            }
-            Frame::OpenChangesReview {
-                card,
-                seq,
-                turn,
-                index,
-                ..
-            } => {
-                if let Some(Row::WorkspaceReview {
-                    seq: recorded,
-                    turn: owner,
-                }) = self.hosted_row(&card)
-                    && *recorded == seq
-                    && *owner == turn
-                    && card == workspace_review_key(seq)
-                {
-                    self.show_review(card, seq, turn, index, cx);
-                }
-            }
-            Frame::ReviewResource {
-                ticket,
-                seq,
-                index,
-                address,
-                ..
-            } => {
-                self.open_review_resource(scope, ticket, seq, index, address, cx);
-            }
-            Frame::CancelPresentedFile { request, .. } => {
+            ProtocolFrame::Cancel { request } => {
                 if let Some(cancel) = self.react_tool_cards.presented_requests.remove(&request) {
                     cancel.cancel();
                 }
             }
-            Frame::FileMenuTarget {
-                card, path, line, ..
-            } => {
-                let own_preview = self.react_tool_cards.previews().any(|preview| {
-                    card.strip_prefix("preview:")
-                        .and_then(|id| id.parse::<u64>().ok())
-                        == Some(preview.id)
-                        && Path::new(&path) == preview.absolute
-                        && line == preview.file.line
-                });
-                let recorded = own_preview
-                    || match self.hosted_row(&card) {
+            ProtocolFrame::Invoke(invoke) => match (invoke.service.as_str(), invoke.method.as_str())
+            {
+                ("quote", "insert") => {
+                    let Some(selection) = invoke.params["selection"].as_u64() else {
+                        return;
+                    };
+                    let client = &mut self.react_tool_cards;
+                    if client.quote_ticket != selection {
+                        return;
+                    }
+                    let Some(text) = client.quote_text.take() else {
+                        return;
+                    };
+                    self.clear_transcript_quote();
+                    if let Some(window) = self.main_window {
+                        let owner = cx.weak_entity();
+                        cx.defer(move |app| {
+                            let _ = window.update(app, |_, window, app| {
+                                let _ = owner.update(app, |this, cx| {
+                                    if this.react_tool_cards.client.serial == serial
+                                        && this.is_turn_scope(&scope)
+                                    {
+                                        let markdown = text
+                                            .split('\n')
+                                            .map(|line| format!("> {line}"))
+                                            .collect::<Vec<_>>()
+                                            .join("\n");
+                                        this.insert_draft_quote(text, markdown, window, cx);
+                                    }
+                                });
+                            });
+                        });
+                    }
+                    cx.notify();
+                }
+                ("quote", "dismiss") => {
+                    let Some(selection) = invoke.params["selection"].as_u64() else {
+                        return;
+                    };
+                    if self.react_tool_cards.quote_ticket == selection {
+                        self.clear_transcript_quote();
+                        cx.notify();
+                    }
+                }
+                ("tools", "file") => {
+                    let Some(card) = invoke.params["card"].as_str() else { return };
+                    let Some(path) = invoke.params["path"].as_str() else { return };
+                    let line = invoke.params["line"].as_u64();
+                    let file = match self.hosted_row(card) {
+                        Some(Row::Tool(tool))
+                            if card.strip_prefix("tool:") == Some(tool.id.as_str())
+                                && tool.has_file_target(&scope.0, path) =>
+                        {
+                            FilePreview::new(path.to_owned(), line)
+                        }
                         Some(Row::Deliverables { turn, files })
                             if deliverables_key(*turn) == card =>
                         {
-                            files.iter().any(|file| file.file.path == path)
+                            files
+                                .iter()
+                                .find(|file| file.file.path == path)
+                                .map(|file| file.file.clone())
                         }
-                        Some(Row::Tool(tool)) if card.strip_prefix("tool:") == Some(&tool.id) => {
-                            tool.has_file_target(&scope.0, &path)
-                        }
-                        _ => false,
+                        _ => None,
                     };
-                if recorded && let Some(file) = FilePreview::new(path, line) {
-                    self.show_transcript_file_menu(&scope, file, None, cx);
+                    if let Some(file) = file {
+                        self.open_workspace_sidebar(&scope, file, cx);
+                    }
                 }
-            }
-            Frame::ImageMenuTarget {
-                card,
-                attachment_id,
-                ..
-            } => {
-                if let Some(image) = self.transcript_image_target(&card, &attachment_id) {
-                    self.show_transcript_menu(&scope, MenuSource::Attachment(image), None, cx);
+                ("tools", "presentedFile") => {
+                    let Some(request) = invoke.request else { return };
+                    let Ok(action) = serde_json::from_value::<PresentedRequest>(invoke.params)
+                    else {
+                        return;
+                    };
+                    self.request_presented_file(scope, serial, request, action, cx);
                 }
-            }
-            Frame::PreviewImageMenuTarget {
-                card,
-                url,
-                media_type,
-                ..
-            } => {
-                let target = self
-                    .react_tool_cards
-                    .previews()
-                    .find(|preview| {
+                ("tools", "openChangesReview") => {
+                    let Some(card) = invoke.params["card"].as_str().map(str::to_owned) else {
+                        return;
+                    };
+                    let Some(seq) = invoke.params["seq"].as_u64() else { return };
+                    let Some(turn) = invoke.params["turn"].as_u64() else { return };
+                    let Some(index) = invoke.params["index"].as_u64().map(|v| v as usize) else {
+                        return;
+                    };
+                    if let Some(Row::WorkspaceReview {
+                        seq: recorded,
+                        turn: owner,
+                    }) = self.hosted_row(&card)
+                        && *recorded == seq
+                        && *owner == turn
+                        && card == workspace_review_key(seq)
+                    {
+                        self.show_review(card, seq, turn, index, cx);
+                    }
+                }
+                ("tools", "reviewResource") => {
+                    let Some(ticket) = invoke.params["ticket"].as_u64() else { return };
+                    let Some(seq) = invoke.params["seq"].as_u64() else { return };
+                    let Some(index) = invoke.params["index"].as_u64().map(|v| v as usize) else {
+                        return;
+                    };
+                    let Some(address) = invoke.params["address"].as_str().map(str::to_owned) else {
+                        return;
+                    };
+                    self.open_review_resource(scope, ticket, seq, index, address, cx);
+                }
+                ("fileMenu", "fileMenuTarget") => {
+                    let Some(card) = invoke.params["card"].as_str() else { return };
+                    let Some(path) = invoke.params["path"].as_str() else { return };
+                    let line = invoke.params["line"].as_u64();
+                    let own_preview = self.react_tool_cards.previews().any(|preview| {
                         card.strip_prefix("preview:")
                             .and_then(|id| id.parse::<u64>().ok())
                             == Some(preview.id)
-                            && preview.images.iter().any(|image| image.source == url)
-                    })
-                    .map(|preview| (preview.file.clone(), preview.absolute.clone()));
-                if let Some((file, absolute)) = target
-                    && let Some(menu) = self.open_transcript_menu(
-                        &scope,
-                        MenuSource::Workspace(file.clone()),
+                            && Path::new(path) == preview.absolute
+                            && line == preview.file.line
+                    });
+                    let recorded = own_preview
+                        || match self.hosted_row(card) {
+                            Some(Row::Deliverables { turn, files })
+                                if deliverables_key(*turn) == card =>
+                            {
+                                files.iter().any(|file| file.file.path == path)
+                            }
+                            Some(Row::Tool(tool))
+                                if card.strip_prefix("tool:") == Some(&tool.id) =>
+                            {
+                                tool.has_file_target(&scope.0, path)
+                            }
+                            _ => false,
+                        };
+                    if recorded && let Some(file) = FilePreview::new(path.to_owned(), line) {
+                        self.show_transcript_file_menu(&scope, file, None, cx);
+                    }
+                }
+                ("fileMenu", "imageMenuTarget") => {
+                    let Some(card) = invoke.params["card"].as_str() else { return };
+                    let Some(attachment_id) = invoke.params["attachmentId"].as_str() else {
+                        return;
+                    };
+                    if let Some(image) = self.transcript_image_target(card, attachment_id) {
+                        self.show_transcript_menu(&scope, MenuSource::Attachment(image), None, cx);
+                    }
+                }
+                ("fileMenu", "previewImageMenuTarget") => {
+                    let Some(card) = invoke.params["card"].as_str() else { return };
+                    let Some(url) = invoke.params["url"].as_str().map(str::to_owned) else {
+                        return;
+                    };
+                    let Some(media_type) =
+                        invoke.params["mediaType"].as_str().map(str::to_owned)
+                    else {
+                        return;
+                    };
+                    let target = self
+                        .react_tool_cards
+                        .previews()
+                        .find(|preview| {
+                            card.strip_prefix("preview:")
+                                .and_then(|id| id.parse::<u64>().ok())
+                                == Some(preview.id)
+                                && preview.images.iter().any(|image| image.source == url)
+                        })
+                        .map(|preview| (preview.file.clone(), preview.absolute.clone()));
+                    if let Some((file, absolute)) = target
+                        && let Some(menu) = self.open_transcript_menu(
+                            &scope,
+                            MenuSource::Workspace(file.clone()),
+                            None,
+                            cx,
+                        )
+                    {
+                        let client = &mut self.react_tool_cards;
+                        if let Some(target) = client.file_menu.target.as_mut() {
+                            target.absolute = Some(absolute);
+                        }
+                        client.send(json!({"kind":"showFileMenu", "serial":client.client.serial, "menu":menu,
+                            "image":{"sessionId":scope.1,"path":file.path,"url":url,"mediaType":media_type}}));
+                    }
+                }
+                ("fileMenu", "request") => {
+                    let Some(request) = invoke.request else { return };
+                    let Some(menu) = invoke.params["menu"].as_u64() else { return };
+                    let Ok(action) = serde_json::from_value::<FileRequest>(invoke.params) else {
+                        return;
+                    };
+                    self.request_file_menu_action(scope, serial, menu, request, action, cx);
+                }
+                ("fileMenu", "notice") => {
+                    let Some(menu) = invoke.params["menu"].as_u64() else { return };
+                    let Some(text) = invoke.params["text"].as_str().map(str::to_owned) else {
+                        return;
+                    };
+                    if self
+                        .react_tool_cards
+                        .file_menu
+                        .target
+                        .as_ref()
+                        .is_some_and(|target| target.id == menu)
+                    {
+                        self.status = Some(text);
+                        cx.notify();
+                    }
+                }
+                ("fileMenu", "dismissed") => {
+                    let Some(menu) = invoke.params["menu"].as_u64() else { return };
+                    if self
+                        .react_tool_cards
+                        .file_menu
+                        .target
+                        .as_ref()
+                        .is_some_and(|target| target.id == menu)
+                    {
+                        self.react_tool_cards.file_menu.close();
+                    }
+                }
+                ("filePreview", "request") => {
+                    let Some(request) = invoke.request else { return };
+                    let Some(preview) = invoke.params["preview"].as_u64() else { return };
+                    let offset = invoke.params["offset"].as_u64();
+                    let page = invoke.params["page"].as_u64().and_then(|v| u32::try_from(v).ok());
+                    let workbook = invoke.params["workbook"].as_bool().unwrap_or(false);
+                    let image = invoke.params["image"].as_bool().unwrap_or(false);
+                    let action = if workbook && offset.is_none() && !image && page.is_none() {
+                        Some(FileRequest::Read)
+                    } else if workbook {
+                        None
+                    } else {
+                        match (offset, image, page) {
+                            (Some(offset), false, None) if (1..1 << 53).contains(&offset) => {
+                                Some(FileRequest::ReadPage { offset })
+                            }
+                            (None, false, None) => Some(FileRequest::Stat),
+                            (None, true, None) => Some(FileRequest::ReadPreviewImage),
+                            (None, false, Some(_)) => Some(FileRequest::Read),
+                            _ => None,
+                        }
+                    };
+                    self.request_preview_file(&scope, serial, preview, request, action, page, cx);
+                }
+                ("filePreview", "close") => {
+                    let Some(preview) = invoke.params["preview"].as_u64() else { return };
+                    if self
+                        .react_tool_cards
+                        .file_preview
+                        .as_ref()
+                        .is_some_and(|active| active.id == preview)
+                    {
+                        self.close_floating_file(cx);
+                    } else if self
+                        .react_tool_cards
+                        .dock
+                        .file
+                        .as_ref()
+                        .is_some_and(|active| active.id == preview)
+                    {
+                        self.close_docked_file(cx);
+                    }
+                }
+                ("tools", "startImageDrag") => {
+                    let Some(request) = invoke.request else { return };
+                    let Some(ticket) = invoke.params["ticket"].as_u64() else { return };
+                    let Some(source) = invoke.params["source"].as_str() else { return };
+                    self.start_image_drag(serial, request, ticket, source, cx);
+                }
+                ("tools", "referenceStat") => {
+                    use super::react_file_menu::workspace_read::{self, Access};
+                    let Some(request) = invoke.request else { return };
+                    let Some(path) = invoke.params["path"].as_str().map(str::to_owned) else {
+                        return;
+                    };
+                    let worker = self.react_tool_cards.client.worker.clone();
+                    let home = self.data_home.as_ref().ok().cloned();
+                    let enabled = self.ui_preferences.references.ui;
+                    cx.background_executor()
+                        .spawn(async move {
+                            // Mentions are untrusted text. Probe only the selected workspace
+                            // and never return file metadata or use the external preview route.
+                            let probe = || -> Option<Value> {
+                                let home = home.filter(|_| enabled)?;
+                                let cancel = Cancellation::default();
+                                let runtime = tokio::runtime::Builder::new_current_thread()
+                                    .enable_all()
+                                    .build()
+                                    .ok()?;
+                                let _lease = runtime
+                                    .block_on(workspace_read::authorize(&home, Access::File, &cancel))
+                                    .ok()?;
+                                let FileReply::Result(result) = workspace_read::read(
+                                    FileRequest::Stat,
+                                    &scope.0,
+                                    &path,
+                                    None,
+                                    &cancel,
+                                )
+                                .ok()?
+                                else {
+                                    return None;
+                                };
+                                if result["ok"] == true
+                                    || result["error"]["code"] == "workspace-file/not-regular-file"
+                                {
+                                    Some(json!({"ok":true}))
+                                } else {
+                                    None
+                                }
+                            };
+                            let result = probe().unwrap_or_else(
+                                || json!({"ok":false,"error":{"code":"workspace-file/not-found"}}),
+                            );
+                            if let Some(worker) = worker {
+                                let _ = worker.try_send(request_reply(serial, request, result));
+                            }
+                        })
+                        .detach();
+                }
+                ("tools", "resource") => {
+                    if self.ui_preferences.references.ui
+                        && let Some(address) = invoke.params["address"].as_str()
+                        && let Some(file) = FilePreview::session_resource(address, &scope.1)
+                    {
+                        self.open_workspace_sidebar(&scope, file, cx);
+                    }
+                }
+                ("tools", "skillResource") => {
+                    if self.ui_preferences.skill_client
+                        && let Some(address) = invoke.params["address"].as_str().map(str::to_owned)
+                    {
+                        self.open_selected_preview(scope, serial, address, None, false, cx);
+                    }
+                }
+                ("tools", "child") => {
+                    if let Some(card) = invoke.params["card"].as_str()
+                        && let Some(child) = self
+                            .hosted_tool(card)
+                            .and_then(|tool| tool.hosted_child(self))
+                            .map(str::to_owned)
+                    {
+                        self.open_subagent_sidebar(&scope, &child, cx);
+                    }
+                }
+                ("tools", "question") => {
+                    if let Some(card) = invoke.params["card"].as_str()
+                        && let Some(id) = invoke.params["id"].as_str()
+                        && self.hosted_tool(card).is_some()
+                        && let Some(question) = self
+                            .questions
+                            .iter_mut()
+                            .find(|question| question.request.call_id == id)
+                    {
+                        question.visible = true;
+                        cx.notify();
+                    }
+                }
+                ("tools", "branch") => {
+                    if let Some(card) = invoke.params["card"].as_str()
+                        && let Some(seq) = invoke.params["seq"].as_u64()
+                        && self
+                            .hosted_reply(card)
+                            .is_some_and(|message| ReplyState::new(message, self).fork_at == Some(seq))
+                    {
+                        self.fork_after_reply(seq, cx);
+                    }
+                }
+                ("feedback", "request") => {
+                    let Some(request) = invoke.request else { return };
+                    let Ok(operation) = serde_json::from_value::<
+                        super::session_feedback::FeedbackOperation,
+                    >(invoke.params["operation"].clone())
+                    else {
+                        return;
+                    };
+                    let args = invoke.params["args"].clone();
+                    let worker = self.react_tool_cards.client.worker.clone();
+                    self.request_hosted_feedback(
+                        scope,
+                        operation,
+                        args,
+                        move |result| {
+                            if let Some(worker) = worker {
+                                let _ = worker.try_send(request_reply(serial, request, result));
+                            }
+                        },
+                        cx,
+                    );
+                }
+                ("tools", "scheduleCatalogRequest") => {
+                    let Some(request) = invoke.request else { return };
+                    let worker = self.react_tool_cards.client.worker.clone();
+                    let work = self.request_hosted_schedule(
+                        super::session_schedule::CatalogScope::All,
                         None,
                         cx,
-                    )
-                {
-                    let client = &mut self.react_tool_cards;
-                    if let Some(target) = client.file_menu.target.as_mut() {
-                        target.absolute = Some(absolute);
-                    }
-                    client.send(json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
-                        "image":{"sessionId":scope.1,"path":file.path,"url":url,"mediaType":media_type}}));
-                }
-            }
-            Frame::FileMenuRequest {
-                menu,
-                request,
-                action,
-                ..
-            } => {
-                self.request_file_menu_action(scope, serial, menu, request, action, cx);
-            }
-            Frame::FilePreviewRequest {
-                preview,
-                request,
-                offset,
-                image,
-                page,
-                workbook,
-                ..
-            } => {
-                let action = if workbook && offset.is_none() && !image && page.is_none() {
-                    Some(FileRequest::Read)
-                } else if workbook {
-                    None
-                } else {
-                    match (offset, image, page) {
-                        (Some(offset), false, None) if (1..1 << 53).contains(&offset) => {
-                            Some(FileRequest::ReadPage { offset })
-                        }
-                        (None, false, None) => Some(FileRequest::Stat),
-                        (None, true, None) => Some(FileRequest::ReadPreviewImage),
-                        (None, false, Some(_)) => Some(FileRequest::Read),
-                        _ => None,
-                    }
-                };
-                self.request_preview_file(&scope, serial, preview, request, action, page, cx);
-            }
-            Frame::FilePreviewClose { preview, .. } => {
-                if self
-                    .react_tool_cards
-                    .file_preview
-                    .as_ref()
-                    .is_some_and(|active| active.id == preview)
-                {
-                    self.close_floating_file(cx);
-                } else if self
-                    .react_tool_cards
-                    .dock
-                    .file
-                    .as_ref()
-                    .is_some_and(|active| active.id == preview)
-                {
-                    self.close_docked_file(cx);
-                }
-            }
-            Frame::StartImageDrag { ticket, source, .. } => {
-                self.start_image_drag(serial, ticket, &source, cx);
-            }
-            Frame::FileMenuNotice { menu, text, .. } => {
-                if self
-                    .react_tool_cards
-                    .file_menu
-                    .target
-                    .as_ref()
-                    .is_some_and(|target| target.id == menu)
-                {
-                    self.status = Some(text);
-                    cx.notify();
-                }
-            }
-            Frame::FileMenuDismissed { menu, .. } => {
-                if self
-                    .react_tool_cards
-                    .file_menu
-                    .target
-                    .as_ref()
-                    .is_some_and(|target| target.id == menu)
-                {
-                    self.react_tool_cards.file_menu.close();
-                }
-            }
-            Frame::ReferenceStat { request, path, .. } => {
-                use super::react_file_menu::workspace_read::{self, Access};
-                let worker = self.react_tool_cards.worker.clone();
-                let home = self.data_home.as_ref().ok().cloned();
-                let enabled = self.ui_preferences.references.ui;
-                cx.background_executor()
-                    .spawn(async move {
-                        // Mentions are untrusted text. Probe only the selected workspace
-                        // and never return file metadata or use the external preview route.
-                        let probe = || -> Option<Value> {
-                            let home = home.filter(|_| enabled)?;
-                            let cancel = Cancellation::default();
-                            let runtime = tokio::runtime::Builder::new_current_thread()
-                                .enable_all()
-                                .build()
-                                .ok()?;
-                            let _lease = runtime
-                                .block_on(workspace_read::authorize(&home, Access::File, &cancel))
-                                .ok()?;
-                            let FileReply::Result(result) = workspace_read::read(
-                                FileRequest::Stat,
-                                &scope.0,
-                                &path,
-                                None,
-                                &cancel,
-                            )
-                            .ok()?
-                            else {
-                                return None;
-                            };
-                            if result["ok"] == true
-                                || result["error"]["code"] == "workspace-file/not-regular-file"
-                            {
-                                Some(json!({"ok":true}))
-                            } else {
-                                None
+                    );
+                    cx.background_executor()
+                        .spawn(async move {
+                            let result = match work {
+                                Some(work) => work.await,
+                                None => None,
                             }
-                        };
-                        let result = probe().unwrap_or_else(
-                            || json!({"ok":false,"error":{"code":"workspace-file/not-found"}}),
-                        );
-                        if let Some(worker) = worker {
-                            let _ = worker.try_send(request_reply(serial, request, result));
-                        }
-                    })
-                    .detach();
-            }
-            Frame::Resource { address, .. } if self.ui_preferences.references.ui => {
-                if let Some(file) = FilePreview::session_resource(&address, &scope.1) {
-                    self.open_workspace_sidebar(&scope, file, cx);
+                            .unwrap_or_else(|| json!({"ok":false}));
+                            if let Some(worker) = worker {
+                                let _ = worker.try_send(request_reply(serial, request, result));
+                            }
+                        })
+                        .detach();
                 }
-            }
-            Frame::Resource { .. } => {}
-            Frame::SkillResource { address, .. } if self.ui_preferences.skill_client => {
-                self.open_selected_preview(scope, serial, address, None, false, cx);
-            }
-            Frame::SkillResource { .. } => {}
-            Frame::Child { card, .. } => {
-                if let Some(child) = self
-                    .hosted_tool(&card)
-                    .and_then(|tool| tool.hosted_child(self))
-                    .map(str::to_owned)
-                {
-                    self.open_subagent_sidebar(&scope, &child, cx);
+                ("cordis", "inventoryRequest") => {
+                    let Some(request) = invoke.request else { return };
+                    let work = self.request_cordis_inventory(scope.1, cx);
+                    self.reply_to_cordis_client(serial, request, work, cx);
                 }
-            }
-            Frame::Question { card, id, .. } => {
-                if self.hosted_tool(&card).is_some()
-                    && let Some(question) = self
-                        .questions
-                        .iter_mut()
-                        .find(|question| question.request.call_id == id)
-                {
-                    question.visible = true;
-                    cx.notify();
+                ("cordis", "projections") => {
+                    let Some(request) = invoke.request else { return };
+                    let Ok(keys) =
+                        serde_json::from_value::<Vec<String>>(invoke.params["keys"].clone())
+                    else {
+                        return;
+                    };
+                    let after = invoke.params["after"].as_i64();
+                    let activation = self
+                        .active_input
+                        .as_ref()
+                        .map(|input| input.goal_activation())
+                        .unwrap_or_default();
+                    let work = self.store().ok().map(|store| {
+                        cx.background_executor().spawn(async move {
+                            store
+                                .client_projections(&scope.0, &scope.1, &keys, after, &activation)
+                                .ok()
+                        })
+                    });
+                    self.reply_to_cordis_client(serial, request, work, cx);
                 }
-            }
-            Frame::External { url, .. } => {
+                ("cordis", "themeSettings") => {
+                    let Some(request) = invoke.request else { return };
+                    let Ok(edits) =
+                        serde_json::from_value::<Vec<Value>>(invoke.params["edits"].clone())
+                    else {
+                        return;
+                    };
+                    let work = self.request_cordis_theme(edits, cx);
+                    self.reply_to_cordis_client(serial, request, work, cx);
+                }
+                ("cordis", "clientLoaded") => {
+                    let Some(request) = invoke.params["request"].as_u64() else { return };
+                    let result = invoke.params["result"].clone();
+                    if let Some(reply) = self
+                        .react_tool_cards
+                        .cordis_client_requests
+                        .remove(&request)
+                    {
+                        let _ = reply.try_send(result);
+                    }
+                }
+                ("cordis", "clientInvoke") => {
+                    let Some(request) = invoke.request else { return };
+                    let Ok(action) = serde_json::from_value::<CordisInvoke>(invoke.params) else {
+                        return;
+                    };
+                    let work = self.request_cordis_invoke(scope.1, action, cx);
+                    self.reply_to_cordis_client(serial, request, work, cx);
+                }
+                ("cordis", "clientResume") => {
+                    let Some(request) = invoke.request else { return };
+                    let Some(approval_request_id) = invoke.params["approvalRequestId"]
+                        .as_str()
+                        .map(str::to_owned)
+                    else {
+                        return;
+                    };
+                    let work = self.request_cordis_panel(
+                        CordisPanelCommand::ResumeClient {
+                            request_id: approval_request_id,
+                        },
+                        cx,
+                    );
+                    self.reply_to_cordis_client(serial, request, work, cx);
+                }
+                ("tools", "skillCatalogRequest") => {
+                    let Some(request) = invoke.request else { return };
+                    self.request_skill_catalog(scope.1, serial, request, cx);
+                }
+                ("tools", "scheduleTask") => {
+                    let Some(card) = invoke.params["card"].as_str() else { return };
+                    let Some(task) = invoke.params["task"].as_str().map(str::to_owned) else {
+                        return;
+                    };
+                    if let Some(Row::ScheduleCreated { turn, events, .. }) = self.hosted_row(card)
+                        && card == schedule_created_key(*turn)
+                        && events
+                            .iter()
+                            .any(|event| created_schedule_id(event).as_deref() == Some(&task))
+                    {
+                        self.open_schedule_task(scope, task, cx);
+                    }
+                }
+                ("tools", "workflowMember") => {
+                    let Some(card) = invoke.params["card"].as_str() else { return };
+                    let Some(child) = invoke.params["child"].as_str() else { return };
+                    if let Some(Row::WorkflowRun(run)) = self.hosted_row(card)
+                        && card == workflow_run_key(run.anchor)
+                        && let Some(member) = WorkflowView::new(self, run)
+                            .active_members
+                            .into_iter()
+                            .find(|member| member.id == child)
+                    {
+                        self.show_child(&scope, scope.1.clone(), member.id, member.mode, true, cx);
+                    }
+                }
+                ("tools", "returnToLatest") => {
+                    if self.react_tool_cards.latest_control_visible
+                        && self.offers_return_to_latest()
+                    {
+                        self.return_to_latest_turn(cx);
+                    }
+                }
+                ("tools", "navigateTurn") => {
+                    let Some(turn) = invoke.params["turn"].as_u64() else { return };
+                    let Some(seq) = invoke.params["seq"].as_u64() else { return };
+                    let entries = self.messages.outline.entries();
+                    if entries
+                        .binary_search_by_key(&turn, |entry| entry.turn)
+                        .is_ok_and(|index| entries[index].seq == seq)
+                    {
+                        self.jump_to_turn(turn, cx);
+                    }
+                }
+                ("tools", "processDisclosure") => {
+                    let Some(card) = invoke.params["card"].as_str() else { return };
+                    let Some(turn) = invoke.params["turn"].as_u64() else { return };
+                    let Some(open) = invoke.params["open"].as_bool() else { return };
+                    if card != format!("process:{turn}") {
+                        return;
+                    }
+                    self.flush_card_batch_effects(effects, cx);
+                    let index = self
+                        .react_tool_cards
+                        .requests
+                        .borrow()
+                        .cards
+                        .get(card)
+                        .map(|request| request.index);
+                    if let Some(rows) = index.and_then(|index| {
+                        self.messages
+                            .set_process_open(index, turn, open, self.ui_preferences)
+                    }) {
+                        let count = rows.len();
+                        self.transcript.splice(rows, count);
+                        effects.notify = true;
+                    }
+                }
+                _ => {}
+            },
+            ProtocolFrame::External { url } => {
                 if let Ok(parsed) = url::Url::parse(&url)
                     && matches!(parsed.scheme(), "http" | "https")
                 {
                     cx.open_url(parsed.as_str());
                 }
             }
-            Frame::Copy { text, .. } => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-            Frame::Branch { card, seq, .. } => {
-                if self
-                    .hosted_reply(&card)
-                    .is_some_and(|message| ReplyState::new(message, self).fork_at == Some(seq))
-                {
-                    self.fork_after_reply(seq, cx);
-                }
-            }
-            Frame::FeedbackRequest {
-                request,
-                operation,
-                args,
-                ..
-            } => {
-                let worker = self.react_tool_cards.worker.clone();
-                self.request_hosted_feedback(
-                    scope,
-                    operation,
-                    args,
-                    move |result| {
-                        if let Some(worker) = worker {
-                            let _ = worker.try_send(request_reply(serial, request, result));
-                        }
-                    },
-                    cx,
-                );
-            }
-            Frame::ScheduleCatalogRequest { request, .. } => {
-                let worker = self.react_tool_cards.worker.clone();
-                let work = self.request_hosted_schedule(
-                    super::session_schedule::CatalogScope::All,
-                    None,
-                    cx,
-                );
-                cx.background_executor()
-                    .spawn(async move {
-                        let result = match work {
-                            Some(work) => work.await,
-                            None => None,
-                        }
-                        .unwrap_or_else(|| json!({"ok":false}));
-                        if let Some(worker) = worker {
-                            let _ = worker.try_send(request_reply(serial, request, result));
-                        }
-                    })
-                    .detach();
-            }
-            Frame::CordisInventoryRequest { request, .. } => {
-                let work = self.request_cordis_inventory(scope.1, cx);
-                self.reply_to_cordis_client(serial, request, work, cx);
-            }
-            Frame::CordisProjections {
-                request,
-                keys,
-                after,
-                ..
-            } => {
-                let activation = self
-                    .active_input
-                    .as_ref()
-                    .map(|input| input.goal_activation())
-                    .unwrap_or_default();
-                let work = self.store().ok().map(|store| {
-                    cx.background_executor().spawn(async move {
-                        store
-                            .client_projections(&scope.0, &scope.1, &keys, after, &activation)
-                            .ok()
-                    })
-                });
-                self.reply_to_cordis_client(serial, request, work, cx);
-            }
-            Frame::CordisThemeSettings { request, edits, .. } => {
-                let work = self.request_cordis_theme(edits, cx);
-                self.reply_to_cordis_client(serial, request, work, cx);
-            }
-            Frame::CordisClientLoaded {
-                request, result, ..
-            } => {
-                if let Some(reply) = self
-                    .react_tool_cards
-                    .cordis_client_requests
-                    .remove(&request)
-                {
-                    let _ = reply.try_send(result);
-                }
-            }
-            Frame::CordisClientInvoke {
-                request, action, ..
-            } => {
-                let work = self.request_cordis_invoke(scope.1, action, cx);
-                self.reply_to_cordis_client(serial, request, work, cx);
-            }
-            Frame::CordisClientResume {
-                request,
-                approval_request_id,
-                ..
-            } => {
-                let work = self.request_cordis_panel(
-                    CordisPanelCommand::ResumeClient {
-                        request_id: approval_request_id,
-                    },
-                    cx,
-                );
-                self.reply_to_cordis_client(serial, request, work, cx);
-            }
-            Frame::SkillCatalogRequest { request, .. } => {
-                self.request_skill_catalog(scope.1, serial, request, cx);
-            }
-            Frame::ScheduleTask { card, task, .. } => {
-                if let Some(Row::ScheduleCreated { turn, events, .. }) = self.hosted_row(&card)
-                    && card == schedule_created_key(*turn)
-                    && events
-                        .iter()
-                        .any(|event| created_schedule_id(event).as_deref() == Some(&task))
-                {
-                    self.open_schedule_task(scope, task, cx);
-                }
-            }
-            Frame::WorkflowMember { card, child, .. } => {
-                if let Some(Row::WorkflowRun(run)) = self.hosted_row(&card)
-                    && card == workflow_run_key(run.anchor)
-                    && let Some(member) = WorkflowView::new(self, run)
-                        .active_members
-                        .into_iter()
-                        .find(|member| member.id == child)
-                {
-                    self.show_child(&scope, scope.1.clone(), member.id, member.mode, true, cx);
-                }
-            }
-            Frame::Focus { .. } => {}
-            Frame::ReturnToLatest { .. } => {
-                if self.react_tool_cards.latest_control_visible && self.offers_return_to_latest() {
-                    self.return_to_latest_turn(cx);
-                }
-            }
-            Frame::NavigateTurn { turn, seq, .. } => {
-                let entries = self.messages.outline.entries();
-                if entries
-                    .binary_search_by_key(&turn, |entry| entry.turn)
-                    .is_ok_and(|index| entries[index].seq == seq)
-                {
-                    self.jump_to_turn(turn, cx);
-                }
-            }
-            Frame::ProcessDisclosure {
-                card, turn, open, ..
-            } => {
-                if card != format!("process:{turn}") {
-                    return;
-                }
-                self.flush_card_batch_effects(effects, cx);
-                let index = self
-                    .react_tool_cards
-                    .requests
-                    .borrow()
-                    .cards
-                    .get(&card)
-                    .map(|request| request.index);
-                if let Some(rows) = index.and_then(|index| {
-                    self.messages
-                        .set_process_open(index, turn, open, self.ui_preferences)
-                }) {
-                    let count = rows.len();
-                    self.transcript.splice(rows, count);
-                    effects.notify = true;
-                }
-            }
-            Frame::Scroll { id, horizontal, .. } => {
+            ProtocolFrame::Copy { text } => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            ProtocolFrame::Focus { .. } => {}
+            ProtocolFrame::Scroll { id, horizontal } => {
                 if let Some(preview) = self.react_tool_cards.previews().find(|preview| {
                     preview.card.as_ref().is_some_and(|card| {
                         card.tree
@@ -2513,10 +2281,11 @@ impl Conversation {
                     cx.notify();
                 }
             }
-            Frame::Error { text, .. } => {
-                self.react_tool_cards.error = Some(text);
+            ProtocolFrame::Error { text } => {
+                self.react_tool_cards.client.error = Some(text);
                 cx.notify();
             }
+            _ => {}
         }
     }
 
@@ -2529,9 +2298,10 @@ impl Conversation {
         cx: &mut Context<Self>,
     ) {
         let send = move |client: &ReactToolCards, status: u16, body: Option<Value>| {
-            client.send(
-                json!({"kind":"presentedFileResult", "serial":serial, "request":request,
-                "status":status, "body":body}),
+            client.client.reply(
+                serial,
+                request,
+                json!({"status": status, "body": body}),
             );
         };
         if let Some((card, seq, index)) = action.coordinates() {
@@ -2580,7 +2350,7 @@ impl Conversation {
             if !cancel.is_cancelled() {
                 let _ = owner.update(cx, |this, _| {
                     let client = &mut this.react_tool_cards;
-                    if client.serial == serial
+                    if client.client.serial == serial
                         && client.presented_requests.remove(&request).is_some()
                     {
                         send(client, status, body);
@@ -2757,9 +2527,18 @@ impl Conversation {
         })
     }
 
-    fn start_image_drag(&mut self, serial: u64, ticket: u64, source: &str, cx: &mut Context<Self>) {
+    fn start_image_drag(
+        &mut self,
+        serial: u64,
+        request: u64,
+        ticket: u64,
+        source: &str,
+        cx: &mut Context<Self>,
+    ) {
         let reply = move |client: &ReactToolCards, started: bool| {
-            client.send(json!({"kind":"imageDragResult", "serial":serial, "ticket":ticket, "started":started}));
+            client
+                .client
+                .reply(serial, request, json!({"started": started}));
         };
         let Some(gesture) = self
             .react_tool_cards
@@ -2805,7 +2584,7 @@ impl Conversation {
             let _ = owner.update(cx, |this, cx| {
                 let client = &mut this.react_tool_cards;
                 client.active_drag = None;
-                if client.serial == serial {
+                if client.client.serial == serial {
                     reply(client, started);
                 }
                 if let Ok(Ok(Some(file))) = result {
@@ -2838,11 +2617,11 @@ impl Conversation {
         let client = &self.react_tool_cards;
         client.send(match source {
             MenuSource::Workspace(file) => {
-                json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
+                json!({"kind":"showFileMenu", "serial":client.client.serial, "menu":menu,
                 "file":file})
             }
             MenuSource::Attachment(image) => {
-                json!({"kind":"showFileMenu", "serial":client.serial, "menu":menu,
+                json!({"kind":"showFileMenu", "serial":client.client.serial, "menu":menu,
                 "image":{"name":image.name}})
             }
         });
@@ -2885,9 +2664,10 @@ impl Conversation {
         cx: &mut Context<Self>,
     ) {
         let send = move |client: &ReactToolCards, response: Value| {
-            client.send(
-                json!({"kind":"fileMenuResult", "serial":serial, "request":request,
-                "ok":response["ok"], "value":response["value"]}),
+            client.client.reply(
+                serial,
+                request,
+                json!({"ok": response["ok"], "value": response["value"]}),
             );
         };
         let Some(target) = self
@@ -3015,7 +2795,7 @@ impl Conversation {
                         Err(error) => Err(error),
                     };
                     let _ = owner.update(cx, |this, _| {
-                        if this.react_tool_cards.serial == serial {
+                        if this.react_tool_cards.client.serial == serial {
                             send(
                                 &this.react_tool_cards,
                                 match result {
@@ -3060,7 +2840,7 @@ impl Conversation {
             let result = task.await;
             let _ = owner.update(cx, |this, _| {
                 let client = &mut this.react_tool_cards;
-                if client.serial != serial {
+                if client.client.serial != serial {
                     return;
                 }
                 let response = match (
@@ -3134,7 +2914,7 @@ impl Conversation {
         request: u64,
         cx: &mut Context<Self>,
     ) {
-        let worker = self.react_tool_cards.worker.clone();
+        let worker = self.react_tool_cards.client.worker.clone();
         let work = self
             .ui_preferences
             .skill_client
@@ -3220,7 +3000,7 @@ impl Conversation {
         cx.spawn(async move |owner, cx| {
             let result = task.await;
             let _ = owner.update(cx, |this, cx| {
-                if !this.is_turn_scope(&scope) || this.react_tool_cards.serial != serial {
+                if !this.is_turn_scope(&scope) || this.react_tool_cards.client.serial != serial {
                     return;
                 }
                 let client = &mut this.react_tool_cards;
@@ -3294,7 +3074,7 @@ impl Conversation {
         if !docked && let Some((_, cancel)) = client.skill_preview.take() {
             cancel.cancel();
         }
-        if !client.send(json!({"kind":"showFilePreview", "serial":client.serial, "preview":id, "docked":docked,
+        if !client.send(json!({"kind":"showFilePreview", "serial":client.client.serial, "preview":id, "docked":docked,
             "file":file, "address":address, "absolute":absolute, "version":version, "paged":file.page_format().is_some(), "workbook":file.workbook_format()}))
         {
             return false;
@@ -3334,7 +3114,7 @@ impl Conversation {
             cancel.cancel();
         }
         if client.file_preview.take().is_some() {
-            client.send(json!({"kind":"closeFilePreview", "serial":client.serial}));
+            client.send(json!({"kind":"closeFilePreview", "serial":client.client.serial}));
             cx.notify();
         }
     }
@@ -3350,14 +3130,8 @@ impl Conversation {
         page: Option<u32>,
         cx: &mut Context<Self>,
     ) {
-        let docked = self
-            .react_tool_cards
-            .dock
-            .file
-            .as_ref()
-            .is_some_and(|file| file.id == preview);
         let send = move |client: &ReactToolCards, result: Value| {
-            client.send(json!({"kind":"filePreviewResult", "serial":serial, "request":request, "docked":docked, "result":result}));
+            client.client.reply(serial, request, result);
         };
         let client = &self.react_tool_cards;
         let Some(target) = client.previews().find(|target| target.id == preview) else {
@@ -3423,7 +3197,7 @@ impl Conversation {
             };
             let _ = owner.update(cx, |this, _| {
                 let client = &mut this.react_tool_cards;
-                if client.serial == serial
+                if client.client.serial == serial
                     && let Some(active) = client.preview_mut(preview)
                 {
                     let response = match result {
@@ -3460,7 +3234,7 @@ impl Conversation {
     }
 
     pub(super) fn can_quote_transcript(&self) -> bool {
-        self.react_tool_cards.worker.is_some()
+        self.react_tool_cards.client.worker.is_some()
             && self.ui_preferences.message_quotes
             && self.composer_enabled()
             && !self.composer_submission_pending()
@@ -3469,7 +3243,7 @@ impl Conversation {
 
     #[cfg(test)]
     pub(super) fn set_quote_test_transport(&mut self, worker: Sender<Value>) {
-        self.react_tool_cards.worker = Some(worker);
+        self.react_tool_cards.client.worker = Some(worker);
         self.ui_preferences.message_quotes = true;
     }
 
@@ -3532,7 +3306,7 @@ impl Conversation {
         client
             .quote_anchor
             .set(Some(gpui::Bounds::new(at, gpui::size(px(1.), px(1.)))));
-        client.send(json!({"kind":"quoteSelection", "serial":client.serial, "selection":client.quote_ticket, "text":text}));
+        client.send(json!({"kind":"quoteSelection", "serial":client.client.serial, "selection":client.quote_ticket, "text":text}));
         client.quote_text = Some(text);
         cx.notify();
     }
@@ -3563,7 +3337,7 @@ impl Conversation {
         client.quote_selection = None;
         if client.quote_text.take().is_some() || client.quote_card.take().is_some() {
             client.quote_card = None;
-            client.send(json!({"kind":"quoteClear", "serial":client.serial}));
+            client.send(json!({"kind":"quoteClear", "serial":client.client.serial}));
         }
     }
 
@@ -3622,7 +3396,7 @@ impl Conversation {
                     } else {
                         card.anchors.get(name)?.clone()
                     };
-                    let serial = client.serial;
+                    let serial = client.client.serial;
                     return anchored_portal_at(
                         &owner,
                         anchor,
@@ -3636,7 +3410,7 @@ impl Conversation {
                             PortalPlacement::Above
                         },
                         move |this| {
-                            if this.react_tool_cards.serial == serial {
+                            if this.react_tool_cards.client.serial == serial {
                                 if quote {
                                     this.clear_transcript_quote();
                                 } else {
@@ -3677,7 +3451,7 @@ impl Conversation {
             {
                 let focus = input.state.read(cx).focus_handle_ref().clone();
                 let pending = client.feedback_focus.clone();
-                let serial = client.serial;
+                let serial = client.client.serial;
                 let owner = owner.downgrade();
                 overlay = overlay.child(
                     canvas(
@@ -3689,7 +3463,7 @@ impl Conversation {
                                 window.on_next_frame(move |window, cx| {
                                     if owner
                                         .read_with(cx, |this, _| {
-                                            this.react_tool_cards.serial == serial
+                                            this.react_tool_cards.client.serial == serial
                                                 && this.hosted_feedback_visible()
                                         })
                                         .unwrap_or(false)
@@ -3823,8 +3597,8 @@ impl Conversation {
             let scroll = preview.scroll.clone();
             let located = preview.line_located.clone();
             let target = preview.line_bounds.clone();
-            let worker = self.react_tool_cards.worker.clone();
-            let serial = self.react_tool_cards.serial;
+            let worker = self.react_tool_cards.client.worker.clone();
+            let serial = self.react_tool_cards.client.serial;
             let geometry = preview.scroll_geometry.clone();
             let id = body.id;
             panel.child(
@@ -3909,7 +3683,7 @@ impl Conversation {
             return false;
         }
         if client.file_menu_card.is_none() && client.quote_card.is_some() {
-            client.send(json!({"kind":"quoteEscape", "serial":client.serial}));
+            client.send(json!({"kind":"quoteEscape", "serial":client.client.serial}));
             cx.stop_propagation();
             return true;
         }
@@ -3955,7 +3729,7 @@ impl Conversation {
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let client = &self.react_tool_cards;
-        if client.error.is_some() || client.scope.is_none() {
+        if client.client.error.is_some() || client.scope.is_none() {
             return None;
         }
         let entries = self.messages.outline.entries();
@@ -3964,7 +3738,7 @@ impl Conversation {
         if !sent.as_ref().is_some_and(|snapshot| {
             snapshot.items == entries && snapshot.active == active && snapshot.busy == busy
                 && snapshot.height == height && snapshot.preview_width == preview_width
-        }) && client.send(json!({"kind":"upsert", "serial":client.serial, "card":{"key":"navigation",
+        }) && client.send(json!({"kind":"upsert", "serial":client.client.serial, "card":{"key":"navigation",
             "navigation":{"items":entries, "active":active, "busy":busy, "height":height, "previewWidth":preview_width}
         }}))
         {
@@ -3972,11 +3746,11 @@ impl Conversation {
         }
         let card = client.navigation.as_ref()?;
         let owner = cx.entity();
-        let serial = client.serial;
+        let serial = client.client.serial;
         Some(div().w(px(28.)).h(px(height))
             .on_scroll_wheel(hosted_listener(&owner, move |this, event: &gpui::ScrollWheelEvent, _, cx| {
                 let client = &this.react_tool_cards;
-                if client.serial == serial && (this.messages.outline.entries().len() as f32 * 10. + 2.) > height {
+                if client.client.serial == serial && (this.messages.outline.entries().len() as f32 * 10. + 2.) > height {
                     let delta = -f32::from(event.delta.pixel_delta(px(12.)).y);
                     if delta != 0. {
                         client.send(json!({"kind":"navigationScroll", "serial":serial, "delta":delta}));
@@ -4040,11 +3814,11 @@ fn native_transcript_appearance_keeps_client_requests_until_session_switch() -> 
         let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
-            this.react_tool_cards.worker = Some(send);
+            this.react_tool_cards.client.worker = Some(send);
             this.sync_tool_cards(cx);
             let show = receive.try_recv().expect("missing transcript show");
             assert_eq!(show["kind"], "show");
-            let serial = this.react_tool_cards.serial;
+            let serial = this.react_tool_cards.client.serial;
             let dark = show["dark"].as_bool().unwrap();
             let mut appearance = show["theme"].clone();
             while receive.try_recv().is_ok() {}
@@ -4103,7 +3877,7 @@ fn native_transcript_publishes_only_its_current_session_status() -> std::io::Res
             app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
-            this.react_tool_cards.worker = Some(send);
+            this.react_tool_cards.client.worker = Some(send);
             let next = |kind| loop {
                 let message = receive.try_recv().expect("missing transcript status");
                 if message["kind"] == kind {
@@ -4255,7 +4029,7 @@ pub(super) fn render_card(
                 .overflow_hidden()
                 .text_sm()
                 .text_color(cx.theme().colors.muted_foreground)
-                .child(client.error.as_ref().map_or_else(
+                .child(client.client.error.as_ref().map_or_else(
                     || String::from("正在加载会话卡片…"),
                     |error| {
                         let summary = error.lines().next().unwrap_or(error);
@@ -4333,7 +4107,7 @@ fn native_steering_echo_follows_the_owning_inbox_and_its_committed_message() -> 
             app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
-            this.react_tool_cards.worker = Some(send);
+            this.react_tool_cards.client.worker = Some(send);
             let scope = this.selected_scope().unwrap();
             let mailbox = InteractiveInput::default();
             let (_finished, completion) = async_channel::bounded(1);
@@ -4436,7 +4210,7 @@ fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_d
             app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
-            this.react_tool_cards.worker = Some(send);
+            this.react_tool_cards.client.worker = Some(send);
             let owner = this.selected_scope().unwrap().1;
             let (_finished, completion) = async_channel::bounded(1);
             this.activate_worker(
@@ -4469,7 +4243,7 @@ fn native_submission_echo_settles_with_its_own_message_and_restores_a_rejected_d
                 }
             };
             submit(this, "accepted", DRAFT, cx);
-            let first = this.react_tool_cards.serial;
+            let first = this.react_tool_cards.client.serial;
             assert_eq!(next_tail()["card"]["pendingInputs"][0]["text"], DRAFT);
             assert_eq!(
                 this.transcript.item_count(),
@@ -4545,7 +4319,7 @@ fn hosted_latest_button_follows_the_current_native_list() -> std::io::Result<()>
         let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
-            this.react_tool_cards.worker = Some(send);
+            this.react_tool_cards.client.worker = Some(send);
             let project = |event| TurnUpdate::Outline(TurnOutlineEvent::capture(&event).unwrap());
             for turn in [1, 2] {
                 this.apply(project(json!({
@@ -4556,7 +4330,7 @@ fn hosted_latest_button_follows_the_current_native_list() -> std::io::Result<()>
                 })), cx);
             }
             this.sync_tool_cards(cx);
-            let old_serial = this.react_tool_cards.serial;
+            let old_serial = this.react_tool_cards.client.serial;
             assert!(!this.react_tool_cards.latest_control_visible);
 
             this.jump_to_turn(1, cx);
@@ -4575,14 +4349,20 @@ fn hosted_latest_button_follows_the_current_native_list() -> std::io::Result<()>
 
             this.session = Ok("neighbor".into());
             this.sync_tool_cards(cx);
-            let serial = this.react_tool_cards.serial;
+            let serial = this.react_tool_cards.client.serial;
             assert_ne!(serial, old_serial);
             assert_eq!(next_control()["serial"], serial);
-            this.apply_tool_card(Frame::ReturnToLatest { serial: old_serial }, cx);
+            this.apply_tool_card(
+                serde_json::from_value(json!({"kind":"invoke", "serial":old_serial, "service":"tools", "method":"returnToLatest", "params":{}})).unwrap(),
+                cx,
+            );
             assert!(!this.follow_tail);
             assert_eq!(this.transcript.logical_scroll_top().item_ix, earlier);
 
-            this.apply_tool_card(Frame::ReturnToLatest { serial }, cx);
+            this.apply_tool_card(
+                serde_json::from_value(json!({"kind":"invoke", "serial":serial, "service":"tools", "method":"returnToLatest", "params":{}})).unwrap(),
+                cx,
+            );
             assert!(this.follow_tail);
             assert_eq!(this.transcript.logical_scroll_top().item_ix, this.transcript.item_count());
             this.sync_tool_cards(cx);
@@ -4619,7 +4399,7 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window()
     let home = root.path().join("desktop");
     let workspace = root.path().join("workspace");
     std::fs::create_dir_all(&workspace)?;
-    let (worker, receive) = ReactClient::Tools.open::<Frame>()?;
+    let (worker, receive) = ReactClient::Tools.open::<ProtocolEnvelope>()?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()?;
@@ -4627,7 +4407,7 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window()
         rok_ui::init(app);
         let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace), cx));
         desktop.update(app, |this, cx| {
-            this.react_tool_cards.worker = Some(worker.clone());
+            this.react_tool_cards.client.worker = Some(worker.clone());
             this.sync_tool_cards(cx);
             this.append_message(Message::assistant(SOURCE.into()));
         });
@@ -4650,7 +4430,7 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window()
                 .cards
                 .contains_key(&key)
         );
-        let receive_until = |predicate: &dyn Fn(&Frame) -> bool| {
+        let receive_until = |predicate: &dyn Fn(&ProtocolEnvelope) -> bool| {
             runtime
                 .block_on(async {
                     tokio::time::timeout(Duration::from_secs(10), async {
@@ -4670,9 +4450,9 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window()
                 .expect("locked Chat Worker timed out")
         };
         let frame = receive_until(
-            &|frame| matches!(frame, Frame::Card { key: actual, .. } if actual == &key),
+            &|envelope| matches!(&envelope.frame, ProtocolFrame::Card { key: actual, .. } if actual == &key),
         );
-        let Frame::Card { serial, tree, .. } = &frame else {
+        let (Some(serial), ProtocolFrame::Card { tree, .. }) = (frame.serial, &frame.frame) else {
             unreachable!()
         };
         let markdown = tree
@@ -4712,8 +4492,8 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window()
         worker
             .send_blocking(json!({"kind":"event", "serial":serial, "id":copy.id, "event":"click"}))
             .unwrap();
-        let copy = receive_until(&|frame| matches!(frame, Frame::Copy { .. }));
-        assert!(matches!(copy, Frame::Copy { text, .. } if text == "  let note = \"保留缩进\";"));
+        let copy = receive_until(&|envelope| matches!(envelope.frame, ProtocolFrame::Copy { .. }));
+        assert!(matches!(copy.frame, ProtocolFrame::Copy { text, .. } if text == "  let note = \"保留缩进\";"));
 
         desktop.update(app, |this, cx| {
             this.apply_tool_card(frame, cx);
@@ -4731,7 +4511,7 @@ fn locked_chat_fences_use_native_markdown_order_without_a_window()
 #[ignore = "requires the locked Windows DSH installation"]
 fn locked_chat_running_mask_decodes_to_native_animation_frames()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (send, receive) = ReactClient::Tools.open::<Frame>()?;
+    let (send, receive) = ReactClient::Tools.open::<ProtocolEnvelope>()?;
     send.send_blocking(
         json!({"kind":"show", "serial":1, "session":"probe", "workspace":"C:/workspace"}),
     )?;
@@ -4744,7 +4524,7 @@ fn locked_chat_running_mask_decodes_to_native_animation_frames()
     let tree = runtime.block_on(async {
         tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                if let Frame::Card { key, tree, .. } =
+                if let ProtocolEnvelope { frame: ProtocolFrame::Card { key, tree }, .. } =
                     receive.recv().await.map_err(std::io::Error::other)??
                     && key == RUNNING_STATUS_SEAT
                 {
@@ -4795,7 +4575,7 @@ fn running_chat_tail_belongs_to_the_selected_live_turn() -> std::io::Result<()> 
         let desktop = app.new(|cx| Conversation::with_location(Ok(home), Ok(workspace.clone()), cx));
         desktop.update(app, |this, cx| {
             let (send, receive) = async_channel::unbounded();
-            this.react_tool_cards.worker = Some(send);
+            this.react_tool_cards.client.worker = Some(send);
             let owner = this.selected_scope().unwrap().1;
             let cancel = Cancellation::default();
             let (_finished, completion) = async_channel::bounded(1);
@@ -4806,7 +4586,7 @@ fn running_chat_tail_belongs_to_the_selected_live_turn() -> std::io::Result<()> 
             let project = |event| TurnUpdate::Outline(TurnOutlineEvent::capture(&event).unwrap());
             this.apply(project(json!({"type":"turn/start", "seq":1, "time":1000, "data":{"turn":1}})), cx);
             this.sync_tool_cards(cx);
-            let first = this.react_tool_cards.serial;
+            let first = this.react_tool_cards.client.serial;
             assert_eq!(this.transcript.item_count(), this.messages.display_len() + 1);
             assert_eq!(this.running_status().unwrap().start_time, Some(1000));
             let next_status = || loop {
@@ -4866,9 +4646,9 @@ pub(super) async fn wait_for_main_window(
         if window
             .update(cx, |this, window, _| {
                 assert!(
-                    this.react_tool_cards.error.is_none(),
+                    this.react_tool_cards.client.error.is_none(),
                     "transcript Worker error: {:?}",
-                    this.react_tool_cards.error
+                    this.react_tool_cards.client.error
                 );
                 ready(this, window)
             })
@@ -5042,7 +4822,7 @@ fn installed_main_window_keeps_live_docks_and_tools_with_their_sessions() -> std
                     let tree = this.react_composer.hosted_tree().unwrap();
                     let edit = tree.find(|node| node.label.as_deref() == Some(EDIT) && !node.disabled).unwrap();
                     this.react_composer.activate_hosted_node(edit.id);
-                    this.react_tool_cards.serial
+                    this.react_tool_cards.client.serial
                 }).unwrap();
                 wait_for_main_window(window, cx, "A's queue editor", |this, _| this.react_composer.hosted_tree()
                     .and_then(|tree| tree.find(|node| node.input.as_ref().is_some_and(|input| input.value == "Queue A initial")))
@@ -5074,7 +4854,7 @@ fn installed_main_window_keeps_live_docks_and_tools_with_their_sessions() -> std
                     let tree = this.react_composer.hosted_tree().unwrap();
                     assert!(!has(tree, "Queue A") && tree.find(|node| node.input.is_some()).is_none());
                     assert!(!has(&this.react_tool_cards.cards[TOOL].tree, "Tool A"));
-                    assert!(this.react_tool_cards.serial > first_serial);
+                    assert!(this.react_tool_cards.client.serial > first_serial);
                     this.open_session(first.0.clone(), first.1.clone(), cx);
                 }).unwrap();
 
@@ -5126,7 +4906,7 @@ pub(super) fn render_message_text(
 ) -> Option<AnyElement> {
     let view = owner.read(cx);
     let client = &view.react_tool_cards;
-    if client.error.is_some() || client.scope.is_none() {
+    if client.client.error.is_some() || client.scope.is_none() {
         return None;
     }
     let key = source.key();
@@ -5222,7 +5002,7 @@ fn render_node_with_live(
     inline_width: Option<Pixels>,
 ) -> AnyElement {
     let client = &view.react_tool_cards;
-    let serial = client.serial;
+    let serial = client.client.serial;
     let seat = card.tree.seat.clone();
     let assistant = card
         .tree
@@ -5287,7 +5067,7 @@ fn render_node_with_live(
                 .then(|| {
                     card.horizontal
                         .get(&node.id)
-                        .zip(client.worker.clone())
+                        .zip(client.client.worker.clone())
                         .map(|(handle, worker)| (handle, worker, serial))
                 })
                 .flatten(),
@@ -5349,7 +5129,7 @@ fn render_node_with_live(
         },
         on_event: Rc::new(move |this, id, event, window, cx| {
             let client = &this.react_tool_cards;
-            if !live || client.serial != serial {
+            if !live || client.client.serial != serial {
                 return;
             }
             match event {

@@ -1,7 +1,6 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use gpui::{App, Context, Div, ListOffset, div, prelude::*, px};
-use rok_ui::prelude::ActiveTheme;
+use gpui::{Context, ListOffset, px};
 
 use super::{
     ApprovalPrompt, Conversation, InitialSubmission, PlanStatus, SessionHistory, SessionModel,
@@ -29,39 +28,6 @@ pub(super) enum TurnStatus {
     Failed,
 }
 
-impl TurnStatus {
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Running => "运行中",
-            Self::AwaitingApproval => "等待审批",
-            Self::AwaitingPlanReview => "等待审阅计划",
-            Self::AwaitingAnswer => "等待答复",
-            Self::Stopping => "正在停止",
-            Self::Completed => "已完成",
-            Self::Stopped => "已停止",
-            Self::OutputLimit => "达到输出上限",
-            Self::Failed => "运行失败",
-        }
-    }
-}
-
-pub(super) fn sidebar_status_dot(status: Option<TurnStatus>, cx: &App) -> Div {
-    let colors = &cx.theme().colors;
-    let color = status.map(|status| match status {
-        TurnStatus::AwaitingApproval
-        | TurnStatus::AwaitingPlanReview
-        | TurnStatus::AwaitingAnswer
-        | TurnStatus::Running => colors.primary,
-        TurnStatus::Failed => colors.destructive_text,
-        _ => colors.muted_foreground,
-    });
-    div()
-        .size(px(6.))
-        .flex_shrink_0()
-        .rounded_full()
-        .when_some(color, |dot, color| dot.bg(color))
-}
-
 #[derive(Default)]
 struct PendingInteractions {
     approval: bool,
@@ -81,6 +47,7 @@ struct SuspendedTurn {
     scroll: ListOffset,
     follow_tail: bool,
     permission: Option<SessionPermission>,
+    permission_seq: Option<u64>,
     inherits_default_permission: bool,
     model: Option<SessionModel>,
     agent_preset: Option<(String, String)>,
@@ -195,6 +162,7 @@ impl Conversation {
             scroll: self.transcript.logical_scroll_top(),
             follow_tail: self.follow_tail,
             permission: self.permission.take(),
+            permission_seq: self.permission_seq.take(),
             inherits_default_permission: self.inherits_default_permission,
             model: self.model.take(),
             agent_preset: self.agent_preset.take(),
@@ -302,6 +270,7 @@ impl Conversation {
                     });
                 }
                 self.permission = view.permission;
+                self.permission_seq = view.permission_seq;
                 self.inherits_default_permission = view.inherits_default_permission;
                 if self.inherits_default_permission {
                     self.load_default_permission();

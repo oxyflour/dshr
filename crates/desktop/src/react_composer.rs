@@ -1,6 +1,5 @@
 use std::{cell::RefCell, collections::HashMap, path::PathBuf, rc::Rc, sync::mpsc, time::Duration};
 
-use async_channel::Sender;
 use dshr_agent_core::{GoalAction, GoalActionResult, InputPlacement, PlanCommand, QueueAction};
 use gpui::{AnyElement, Context, FocusHandle, KeyDownEvent, Window, deferred, div, prelude::*};
 use rok_ui::prelude::{ActiveTheme, InputEvent};
@@ -10,10 +9,11 @@ use serde_json::{Value, json};
 use super::{
     COMPOSER_PLACEHOLDER, Conversation, TurnScope,
     react_host::{
-        Event, FocusStyle, HorizontalRequest, HorizontalScroll, Key, Node, PopupAnchor,
-        Presentation, ReactClient, Scroll, Surface, TextField, anchored_portal, composing,
+        Event, FocusStyle, HorizontalScroll, Key, Node, PopupAnchor, Presentation, ReactClient,
+        Scroll, Surface, TextField, anchored_portal, composing, request_reply,
     },
     react_input::InputControlSeat,
+    react_protocol::{HostedClient, ProtocolEnvelope, ProtocolFrame, ServiceInvoke},
 };
 use crate::compatibility_turns::ActionResult;
 
@@ -49,67 +49,41 @@ impl From<QueueMutation> for QueueAction {
 }
 
 #[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-#[allow(clippy::enum_variant_names)]
-enum Frame {
-    Frame {
-        serial: u64,
-        tree: Option<Box<Node>>,
-    },
-    Goal {
-        serial: u64,
-        receipt: u64,
-        action: GoalAction,
-    },
-    PlanExit {
-        serial: u64,
-        receipt: u64,
-    },
-    Queue {
-        serial: u64,
-        receipt: u64,
-        id: String,
-        action: QueueMutation,
-    },
-    QueueNotice {
-        serial: u64,
-        text: String,
-    },
-    Remove {
-        serial: u64,
-        id: String,
-    },
-    RemoveDraftQuote {
-        serial: u64,
-        id: usize,
-    },
-    Retry {
-        serial: u64,
-        id: String,
-    },
-    DropResult {
-        serial: u64,
-        token: u64,
-        indices: Vec<usize>,
-    },
-    Focus {
-        serial: u64,
-        id: u32,
-    },
-    BarAction {
-        serial: u64,
-        operation: BarOperation,
-        draft: String,
-    },
-    Scroll {
-        serial: u64,
-        id: u32,
-        horizontal: Option<HorizontalRequest>,
-    },
-    Error {
-        serial: Option<u64>,
-        text: String,
-    },
+struct GoalParams {
+    action: GoalAction,
+}
+
+#[derive(Deserialize)]
+struct QueueParams {
+    id: String,
+    action: QueueMutation,
+}
+
+#[derive(Deserialize)]
+struct QueueNoticeParams {
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct IdParams {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct QuoteIdParams {
+    id: usize,
+}
+
+#[derive(Deserialize)]
+struct DropResultParams {
+    token: u64,
+    indices: Vec<usize>,
+}
+
+#[derive(Deserialize)]
+struct BarActionParams {
+    operation: BarOperation,
+    draft: String,
 }
 
 #[derive(Deserialize)]
@@ -122,10 +96,7 @@ enum BarOperation {
 }
 
 pub(super) struct ReactComposer {
-    worker: Option<Sender<Value>>,
-    starting: bool,
-    error: Option<String>,
-    serial: u64,
+    pub(super) client: HostedClient,
     tree_serial: u64,
     selection: Option<(TurnScope, bool)>,
     snapshot: Value,
@@ -165,10 +136,7 @@ impl ReactComposer {
             input
         });
         Self {
-            worker: None,
-            starting: false,
-            error: None,
-            serial: 0,
+            client: HostedClient::default(),
             tree_serial: 0,
             selection: None,
             snapshot: Value::Null,
@@ -193,35 +161,24 @@ impl ReactComposer {
         }
     }
 
-    fn send(&self, message: Value) -> bool {
-        self.worker
-            .as_ref()
-            .is_some_and(|worker| worker.try_send(message).is_ok())
-    }
-
     fn is_tree_current(&self) -> bool {
-        self.tree.is_some() && self.tree_serial == self.serial
+        self.tree.is_some() && self.tree_serial == self.client.serial
     }
 
     fn event(&self, id: u32, event: &str, fields: Value) {
         if !self.is_tree_current() {
             return;
         }
-        let mut message = json!({"kind":"event", "serial":self.serial, "id":id, "event":event});
-        if let Value::Object(fields) = fields {
-            message.as_object_mut().unwrap().extend(fields);
-        }
-        self.send(message);
+        self.client.event(self.client.serial, id, event, fields);
     }
 
     fn show(&self) {
         if let Some(((_, session), dark)) = &self.selection {
-            self.send(
-                json!({"kind":"show", "serial":self.serial, "session":session,
-                "dark":dark, "snapshot":self.snapshot}),
+            self.client.send_scoped(
+                json!({"kind":"show", "session":session, "dark":dark, "snapshot":self.snapshot}),
             );
         } else {
-            self.send(json!({"kind":"hide"}));
+            self.client.hide();
         }
     }
 
@@ -238,7 +195,7 @@ impl ReactComposer {
 
     fn apply_tree(&mut self, tree: Option<Node>, cx: &mut Context<Conversation>) {
         let had_dialog = self.dialog().is_some();
-        self.tree_serial = if tree.is_some() { self.serial } else { 0 };
+        self.tree_serial = if tree.is_some() { self.client.serial } else { 0 };
         self.tree = tree;
         for (field, seat) in self.inputs.iter_mut().zip(EDITOR_SEATS) {
             let editor = self
@@ -291,9 +248,9 @@ impl ReactComposer {
     #[cfg(test)]
     pub(super) fn hosted_tree(&self) -> Option<&Node> {
         assert!(
-            self.error.is_none(),
+            self.client.error.is_none(),
             "composer Worker error: {:?}",
-            self.error
+            self.client.error
         );
         self.is_tree_current()
             .then_some(self.tree.as_ref())
@@ -356,7 +313,7 @@ impl Conversation {
                 (&client.selection, &selected),
                 (Some((_, old_dark)), Some((_, new_dark))) if old_dark == new_dark
             ) && client.tree.is_some();
-            client.serial += 1;
+            client.client.serial += 1;
             client.selection = selected;
             client.snapshot = snapshot;
             client.drops.clear();
@@ -376,7 +333,8 @@ impl Conversation {
         } else if client.snapshot != snapshot {
             client.snapshot = snapshot;
             client
-                .send(json!({"kind":"update", "serial":client.serial, "snapshot":client.snapshot}));
+                .client
+                .send_scoped(json!({"kind":"update", "snapshot":client.snapshot}));
         }
         if let Some(handle) = client.focus_after_dialog.take() {
             window.defer(cx, move |window, _| window.focus(&handle));
@@ -395,60 +353,24 @@ impl Conversation {
                 window.defer(cx, move |window, _| window.focus(&handle));
             }
         }
-        if client.selection.is_none()
-            || client.worker.is_some()
-            || client.starting
-            || client.error.is_some()
-        {
+        if self.react_composer.selection.is_none() || self.react_composer.client.error.is_some() {
             return;
         }
-        client.starting = true;
-        let start = cx
-            .background_executor()
-            .spawn(async { ReactClient::Composer.open::<Frame>() });
-        cx.spawn(async move |view, cx| {
-            let result = start.await;
-            let frames = view.update(cx, |this, cx| {
-                let client = &mut this.react_composer;
-                client.starting = false;
-                match result {
-                    Ok((worker, frames)) => {
-                        client.worker = Some(worker);
-                        client.show();
-                        Some(frames)
-                    }
-                    Err(error) => {
-                        this.react_composer_failed(error.to_string(), cx);
-                        None
-                    }
-                }
-            });
-            if let Ok(Some(frames)) = frames {
-                let error = loop {
-                    match frames.recv().await {
-                        Ok(Ok(frame)) => {
-                            if view
-                                .update(cx, |this, cx| this.apply_react_composer_frame(frame, cx))
-                                .is_err()
-                            {
-                                return;
-                            }
-                        }
-                        Ok(Err(error)) => break error.to_string(),
-                        Err(_) => break "客户端已退出".into(),
-                    }
-                };
-                let _ = view.update(cx, |this, cx| this.react_composer_failed(error, cx));
-            }
-        })
-        .detach();
+        HostedClient::ensure_started(
+            self,
+            ReactClient::Composer,
+            "客户端已退出",
+            |this| &mut this.react_composer.client,
+            cx,
+            |this, _| this.react_composer.show(),
+            |this, envelope, cx| this.apply_react_composer_frame(envelope, cx),
+            |this, cx| this.react_composer_reset_after_exit(cx),
+        );
     }
 
-    fn react_composer_failed(&mut self, error: String, cx: &mut Context<Self>) {
-        self.react_composer.worker = None;
+    fn react_composer_reset_after_exit(&mut self, cx: &mut Context<Self>) {
         self.react_composer.apply_tree(None, cx);
         self.react_composer.drops.clear();
-        self.react_composer.error = Some(error);
         self.set_hosted_placeholder(None, cx);
     }
 
@@ -461,46 +383,20 @@ impl Conversation {
         }
     }
 
-    fn apply_react_composer_frame(&mut self, frame: Frame, cx: &mut Context<Self>) {
-        let serial = match &frame {
-            Frame::Frame { serial, .. }
-            | Frame::Goal { serial, .. }
-            | Frame::PlanExit { serial, .. }
-            | Frame::Queue { serial, .. }
-            | Frame::QueueNotice { serial, .. }
-            | Frame::Remove { serial, .. }
-            | Frame::RemoveDraftQuote { serial, .. }
-            | Frame::Retry { serial, .. }
-            | Frame::DropResult { serial, .. }
-            | Frame::Focus { serial, .. }
-            | Frame::BarAction { serial, .. }
-            | Frame::Scroll { serial, .. } => *serial,
-            Frame::Error { serial, .. } => serial.unwrap_or(self.react_composer.serial),
-        };
+    fn apply_react_composer_frame(
+        &mut self,
+        envelope: ProtocolEnvelope,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let serial = self.react_composer.client.serial;
         let Some((scope, _)) = self.react_composer.selection.clone() else {
-            return;
+            return true;
         };
-        if serial != self.react_composer.serial || !self.is_turn_scope(&scope) || self.closing {
-            return;
+        if !envelope.matches(serial) || !self.is_turn_scope(&scope) || self.closing {
+            return true;
         }
-        match frame {
-            Frame::RemoveDraftQuote { id, .. } => {
-                if let Some(window) = self.main_window {
-                    let owner = cx.weak_entity();
-                    cx.defer(move |app| {
-                        let _ = window.update(app, |_, window, app| {
-                            let _ = owner.update(app, |this, cx| {
-                                if this.react_composer.serial == serial
-                                    && this.is_turn_scope(&scope)
-                                {
-                                    this.remove_draft_quote(id, window, cx);
-                                }
-                            });
-                        });
-                    });
-                }
-            }
-            Frame::Frame { tree, .. } => {
+        match envelope.frame {
+            ProtocolFrame::Frame { tree, .. } => {
                 let tree = tree.map(|node| *node);
                 self.set_hosted_placeholder(
                     tree.as_ref()
@@ -512,9 +408,71 @@ impl Conversation {
                 );
                 self.react_composer.apply_tree(tree, cx);
             }
-            Frame::BarAction {
-                operation, draft, ..
+            ProtocolFrame::Invoke(invoke) if invoke.service == "composer" => {
+                self.apply_react_composer_invoke(serial, scope, invoke, cx);
+            }
+            ProtocolFrame::Focus { id: Some(id) } => {
+                self.react_composer.requested_focus = Some(id);
+                cx.notify();
+            }
+            ProtocolFrame::Scroll {
+                id,
+                horizontal: Some(request),
             } => {
+                if let Some(scroll) = self.react_composer.horizontal.get(&id) {
+                    scroll.request(request);
+                    cx.notify();
+                }
+            }
+            ProtocolFrame::Error { text } => {
+                self.react_composer.client.error = Some(text);
+                return false;
+            }
+            ProtocolFrame::Invoke(_)
+            | ProtocolFrame::Patch { .. }
+            | ProtocolFrame::Card { .. }
+            | ProtocolFrame::Focus { id: None }
+            | ProtocolFrame::Scroll { .. }
+            | ProtocolFrame::Copy { .. }
+            | ProtocolFrame::External { .. }
+            | ProtocolFrame::Cancel { .. } => {}
+        }
+        true
+    }
+
+    fn apply_react_composer_invoke(
+        &mut self,
+        serial: u64,
+        scope: TurnScope,
+        invoke: ServiceInvoke,
+        cx: &mut Context<Self>,
+    ) {
+        match invoke.method.as_str() {
+            "removeDraftQuote" => {
+                let Ok(QuoteIdParams { id }) = serde_json::from_value(invoke.params) else {
+                    return;
+                };
+                if let Some(window) = self.main_window {
+                    let owner = cx.weak_entity();
+                    cx.defer(move |app| {
+                        let _ = window.update(app, |_, window, app| {
+                            let _ = owner.update(app, |this, cx| {
+                                if this.react_composer.client.serial == serial
+                                    && this.is_turn_scope(&scope)
+                                {
+                                    this.remove_draft_quote(id, window, cx);
+                                }
+                            });
+                        });
+                    });
+                }
+            }
+            "barAction" => {
+                let Ok(BarActionParams { operation, draft }) =
+                    serde_json::from_value(invoke.params)
+                else {
+                    return;
+                };
                 if matches!(operation, BarOperation::Submit | BarOperation::Commands)
                     && (self.composer_draft(cx).serialized() != draft || !self.composer_enabled())
                 {
@@ -529,7 +487,10 @@ impl Conversation {
                 self.react_composer.focus_draft = true;
                 cx.notify();
             }
-            Frame::PlanExit { receipt, .. } => {
+            "planExit" => {
+                let Some(request) = invoke.request else {
+                    return;
+                };
                 let (reply, result) = mpsc::channel();
                 if self.plan.active == self.plan.pending {
                     let _ = reply.send(ActionResult::Unavailable);
@@ -551,7 +512,9 @@ impl Conversation {
                     .spawn(async move { result.recv().ok() });
                 cx.spawn(async move |view, cx| {
                     let result = match result.await {
-                        Some(ActionResult::PlanCommand(receipt)) if receipt.result["kind"] == "success" => {
+                        Some(ActionResult::PlanCommand(receipt))
+                            if receipt.result["kind"] == "success" =>
+                        {
                             json!({"ok":true, "value":receipt.result})
                         }
                         Some(ActionResult::PlanCommand(receipt)) => {
@@ -560,16 +523,23 @@ impl Conversation {
                         _ => json!({"ok":false, "error":{"code":"unavailable", "message":"无法退出计划模式"}}),
                     };
                     let _ = view.update(cx, |this, _| {
-                        let client = &this.react_composer;
-                        if client.serial == serial {
-                            client.send(json!({"kind":"planExitResult", "serial":serial, "receipt":receipt, "result":result}));
-                        }
+                        this.react_composer.client.reply(serial, request, result);
                     });
-                }).detach();
+                })
+                .detach();
             }
-            Frame::Goal {
-                receipt, action, ..
-            } => {
+            "goal" => {
+                let Some(request) = invoke.request else {
+                    return;
+                };
+                let Ok(GoalParams { action }) = serde_json::from_value(invoke.params) else {
+                    self.react_composer.client.reply(
+                        serial,
+                        request,
+                        json!({"ok":false, "error":{"code":"invalid", "message":"无效的目标操作"}}),
+                    );
+                    return;
+                };
                 let (send, receive) = mpsc::channel();
                 if self.loading || self.is_archived() {
                     let _ = send.send(ActionResult::Busy);
@@ -581,35 +551,43 @@ impl Conversation {
                     .spawn(async move { receive.recv().ok() });
                 cx.spawn(async move |view, cx| {
                     let result = match result.await {
-                        Some(ActionResult::Goal(GoalActionResult::Applied(value))) => json!({"ok":true, "value":value}),
-                        Some(ActionResult::Goal(GoalActionResult::Rejected { code, message })) => json!({"ok":false, "error":{"code":code, "message":message}}),
+                        Some(ActionResult::Goal(GoalActionResult::Applied(value))) => {
+                            json!({"ok":true, "value":value})
+                        }
+                        Some(ActionResult::Goal(GoalActionResult::Rejected { code, message })) => {
+                            json!({"ok":false, "error":{"code":code, "message":message}})
+                        }
                         _ => json!({"ok":false, "error":{"code":"unavailable", "message":"当前无法修改目标"}}),
                     };
                     let _ = view.update(cx, |this, _| {
-                        let client = &this.react_composer;
-                        if client.serial == serial {
-                            client.send(json!({"kind":"goalResult", "serial":serial, "receipt":receipt, "result":result}));
-                        }
+                        this.react_composer.client.reply(serial, request, result);
                     });
-                }).detach();
+                })
+                .detach();
             }
-            Frame::Remove { id, .. } => {
+            "remove" => {
+                let Ok(IdParams { id }) = serde_json::from_value(invoke.params) else {
+                    return;
+                };
                 if let Ok(id) = id.parse() {
                     self.remove_attachment(&scope, id, cx);
                 }
             }
-            Frame::Queue {
-                receipt,
-                id,
-                action,
-                ..
-            } => {
-                let worker = self.react_composer.worker.clone();
+            "queue" => {
+                let Some(request) = invoke.request else {
+                    return;
+                };
+                let Ok(QueueParams { id, action }) = serde_json::from_value(invoke.params) else {
+                    self.react_composer
+                        .client
+                        .reply(serial, request, json!({"ok":false}));
+                    return;
+                };
+                let worker = self.react_composer.client.worker.clone();
                 let complete = move |result| {
                     if let Some(worker) = worker {
                         let ok = matches!(result, ActionResult::Accepted);
-                        let _ = worker.try_send(json!({"kind":"queueResult", "serial":serial,
-                            "receipt":receipt, "result":{"ok":ok}}));
+                        let _ = worker.try_send(request_reply(serial, request, json!({"ok":ok})));
                     }
                 };
                 if !self.accepts_attachments()
@@ -625,16 +603,27 @@ impl Conversation {
                     self.dispatch_queue_action(&id, action.into(), complete, cx);
                 }
             }
-            Frame::QueueNotice { text, .. } => {
+            "queueNotice" => {
+                let Ok(QueueNoticeParams { text }) = serde_json::from_value(invoke.params) else {
+                    return;
+                };
                 self.status = Some(text);
                 cx.notify();
             }
-            Frame::Retry { id, .. } => {
+            "retry" => {
+                let Ok(IdParams { id }) = serde_json::from_value(invoke.params) else {
+                    return;
+                };
                 if let Ok(id) = id.parse() {
                     self.retry_attachment(scope, id, cx);
                 }
             }
-            Frame::DropResult { token, indices, .. } => {
+            "dropResult" => {
+                let Ok(DropResultParams { token, indices }) =
+                    serde_json::from_value(invoke.params)
+                else {
+                    return;
+                };
                 if let Some(paths) = self.react_composer.drops.remove(&token) {
                     let mut paths: Vec<_> = paths.into_iter().map(Some).collect();
                     let accepted: Vec<_> = indices
@@ -644,33 +633,18 @@ impl Conversation {
                     self.drop_attachments(&accepted, cx);
                 }
             }
-            Frame::Focus { id, .. } => {
-                self.react_composer.requested_focus = Some(id);
-                cx.notify();
-            }
-            Frame::Scroll {
-                id,
-                horizontal: Some(request),
-                ..
-            } => {
-                if let Some(scroll) = self.react_composer.horizontal.get(&id) {
-                    scroll.request(request);
-                    cx.notify();
-                }
-            }
-            Frame::Scroll { .. } => {}
-            Frame::Error { text, .. } => self.react_composer_failed(text, cx),
+            _ => {}
         }
     }
 
     pub(super) fn hosted_file_drag(&mut self, cx: &mut Context<Self>) {
         let client = &mut self.react_composer;
-        if client.dragging || client.selection.is_none() || client.worker.is_none() {
+        if client.dragging || client.selection.is_none() || client.client.worker.is_none() {
             return;
         }
         client.dragging = true;
-        let serial = client.serial;
-        client.send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragenter"}));
+        let serial = client.client.serial;
+        client.client.send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragenter"}));
         let clock = cx.background_executor().clone();
         // GPUI translates Windows/OLE drag entry and submit to mouse events.
         // A file drag can leave the HWND without producing a mouse-up event.
@@ -679,14 +653,14 @@ impl Conversation {
                 clock.timer(Duration::from_millis(50)).await;
                 let keep = view.update(cx, |this, cx| {
                     let client = &mut this.react_composer;
-                    if !client.dragging || client.serial != serial {
+                    if !client.dragging || client.client.serial != serial {
                         return false;
                     }
                     if cx.has_active_drag() {
                         return true;
                     }
                     client.dragging = false;
-                    client.send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragleave"}));
+                    client.client.send(json!({"kind":"fileDrag", "serial":serial, "phase":"dragleave"}));
                     false
                 });
                 if !matches!(keep, Ok(true)) {
@@ -707,8 +681,7 @@ impl Conversation {
         }).collect();
         if client.selection.is_some()
             && client.is_tree_current()
-            && client.send(json!({"kind":"fileDrag",
-            "serial":client.serial, "phase":"drop", "token":token, "files":files}))
+            && client.client.send_scoped(json!({"kind":"fileDrag", "phase":"drop", "token":token, "files":files}))
         {
             client.drops.insert(token, paths.to_vec());
         } else {
@@ -719,7 +692,7 @@ impl Conversation {
     pub(super) fn react_composer_seat(&self, name: &str, cx: &Context<Self>) -> Option<AnyElement> {
         let client = &self.react_composer;
         if name == "attachments"
-            && let Some(error) = &client.error
+            && let Some(error) = &client.client.error
         {
             return Some(
                 div()
@@ -752,7 +725,7 @@ impl Conversation {
                     let content = self.render_react_composer(node, true, cx);
                     if let Some(name) = &node.style.position_anchor {
                         let client = &self.react_composer;
-                        let serial = client.serial;
+                        let serial = client.client.serial;
                         if let Some(anchor) = client.anchors.get(name)
                             && let Some(portal) = anchored_portal(
                                 &cx.entity(),
@@ -760,8 +733,8 @@ impl Conversation {
                                 content,
                                 move |this| {
                                     let client = &this.react_composer;
-                                    if client.serial == serial {
-                                        client.send(json!({"kind":"outside", "serial":serial}));
+                                    if client.client.serial == serial {
+                                        client.client.send(json!({"kind":"outside", "serial":serial}));
                                     }
                                 },
                             )
@@ -870,7 +843,7 @@ impl Conversation {
                 horizontal: client
                     .horizontal
                     .get(&node.id)
-                    .zip(client.worker.as_ref())
+                    .zip(client.client.worker.as_ref())
                     .map(|(scroll, worker)| (scroll, worker.clone(), serial)),
                 image: node
                     .image
@@ -899,7 +872,7 @@ impl Conversation {
             },
             on_event: Rc::new(move |this, id, event, window, cx| {
                 let client = &mut this.react_composer;
-                if client.serial != serial {
+                if client.client.serial != serial {
                     return;
                 }
                 match event {

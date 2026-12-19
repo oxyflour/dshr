@@ -8,8 +8,6 @@ const failure = () => ({ ok: false, status: 503 });
 export function createPresentedFiles(host, ctx, globals) {
   const { jsx } = host;
   const anchor = React.createContext(null);
-  let request = 0;
-  const pending = new Map();
 
   async function fetch(url, { method = 'GET', signal } = {}) {
     const view = host.current;
@@ -48,23 +46,12 @@ export function createPresentedFiles(host, ctx, globals) {
       if (changed) fields.review = view.review.getSnapshot().ticket;
     } else return failure();
 
-    const id = ++request;
-    return new Promise(resolve => {
-      const abort = () => {
-        pending.delete(id);
-        host.emit(view, 'cancelPresentedFile', { request: id });
-        resolve(failure());
-      };
-      signal?.addEventListener('abort', abort, { once: true });
-      pending.set(id, result => {
-        signal?.removeEventListener('abort', abort);
-        resolve({ ok: result.status >= 200 && result.status < 300,
-          status: result.status, json: async () => fields.operation === 'changesSummary'
-            && result.body && result.body.cwd === undefined
-            ? { ...result.body, cwd: view.workspace } : result.body });
-      });
-      host.emit(view, 'presentedFile', { request: id, ...fields });
-    });
+    const result = await host.invokeRequest(view, 'tools', 'presentedFile', fields, { signal });
+    if (!result || signal?.aborted) return failure();
+    return { ok: result.status >= 200 && result.status < 300,
+      status: result.status, json: async () => fields.operation === 'changesSummary'
+        && result.body && result.body.cwd === undefined
+        ? { ...result.body, cwd: view.workspace } : result.body };
   }
   const libraries = host.load({ 'open-in-app': openInAppDigest }, {
     globals: { ...globals, fetch },
@@ -90,15 +77,6 @@ export function createPresentedFiles(host, ctx, globals) {
     render(name, input) {
       const entry = (name === actionSeat || name === 'deliverables.review.file.actions') && ctx.slots.get(name);
       return entry ? jsx(Action, { entry, input }) : null;
-    },
-    result({ request, status, body }) {
-      const done = pending.get(request);
-      pending.delete(request);
-      done?.({ status, body });
-    },
-    clear() {
-      for (const done of pending.values()) done({ status: 503 });
-      pending.clear();
     },
   };
 }

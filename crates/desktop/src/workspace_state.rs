@@ -262,6 +262,7 @@ pub(super) enum WorkspaceOrder {
 }
 
 impl ArchiveFilter {
+    #[cfg(test)]
     pub(super) fn includes(self, archived: bool) -> bool {
         match self {
             Self::Hide => !archived,
@@ -368,10 +369,6 @@ impl WorkspaceState {
 
     pub(super) fn revision(&self) -> u64 {
         self.revision
-    }
-
-    pub(super) fn archived_changed(&self, other: &Self) -> bool {
-        self.archived_session_ids != other.archived_session_ids
     }
 
     pub(super) fn change(home: &Path, id: &str, action: WorkspaceAction) -> io::Result<Self> {

@@ -1,8 +1,7 @@
 use std::{collections::HashSet, io, path::Path, time::Duration};
 
 use dshr_agent_core::SessionFork;
-use gpui::{App, Context, Div, KeyBinding, SharedString, div, prelude::*};
-use rok_ui::prelude::{ActiveTheme, Button, DropdownMenu, IconName, Menu, MenuItem};
+use gpui::{App, Context, KeyBinding};
 
 use crate::compatibility_host::McpChannel;
 #[cfg(test)]
@@ -46,12 +45,6 @@ impl ArchiveReply {
     }
 }
 
-const ARCHIVE_OPTIONS: [(ArchiveFilter, &str); 3] = [
-    (ArchiveFilter::Hide, "隐藏已归档"),
-    (ArchiveFilter::Include, "全部对话（显示已归档）"),
-    (ArchiveFilter::Only, "仅显示已归档"),
-];
-
 pub(super) fn bind_keys(app: &mut App) {
     app.bind_keys([
         KeyBinding::new(
@@ -68,29 +61,6 @@ pub(super) fn bind_keys(app: &mut App) {
 }
 
 impl Conversation {
-    pub(super) fn archive_filter_control(&self, cx: &Context<Self>) -> DropdownMenu {
-        let mut menu = Menu::new();
-        for (filter, label) in ARCHIVE_OPTIONS {
-            menu = menu.item(
-                MenuItem::new(label)
-                    .checked(self.archive_filter == filter)
-                    .on_select(cx.listener(move |this, _, _, cx| {
-                        this.set_archive_filter(filter, cx);
-                    })),
-            );
-        }
-        DropdownMenu::new("sidebar-archive-filter")
-            .trigger(
-                Button::new("sidebar-archive-filter-trigger")
-                    .icon_only(IconName::Filter)
-                    .tooltip("筛选已归档会话")
-                    .ghost()
-                    .small()
-                    .disabled(self.loading || self.closing),
-            )
-            .menu(menu)
-    }
-
     pub(super) fn set_archive_filter(&mut self, filter: ArchiveFilter, cx: &mut Context<Self>) {
         if filter == self.archive_filter {
             return;
@@ -104,58 +74,7 @@ impl Conversation {
             self.status = Some(format!("无法保存会话筛选：{error}"));
         }
         self.archive_filter = filter;
-        self.start_session_search(cx);
         cx.notify();
-    }
-
-    pub(super) fn empty_session_list(&self, cx: &mut Context<Self>) -> Div {
-        let archived = self.archive_filter == ArchiveFilter::Only;
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .text_xs()
-            .text_color(cx.theme().colors.muted_foreground)
-            .child(if archived {
-                "暂无已归档会话"
-            } else {
-                "暂无会话"
-            })
-            .when(archived, |view| {
-                view.child(
-                    Button::new("leave-archived-only")
-                        .label("查看其他会话")
-                        .ghost()
-                        .small()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.set_archive_filter(ArchiveFilter::Hide, cx)
-                        })),
-                )
-            })
-    }
-
-    pub(super) fn unarchive_sidebar_button(
-        &self,
-        workspace: &Path,
-        id: &str,
-        cx: &mut Context<Self>,
-    ) -> Button {
-        let scope = (workspace.to_owned(), id.to_owned());
-        Button::new(SharedString::from(format!("sidebar-unarchive-{id}")))
-            .icon(IconName::Inbox)
-            .tooltip("取消归档")
-            .ghost()
-            .small()
-            .disabled(!self.can_change_selection() || self.archive_pending.contains(&scope))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.update_workspace_session(
-                    &scope.0,
-                    &scope.1,
-                    WorkspaceAction::Unarchive,
-                    false,
-                    cx,
-                );
-            }))
     }
 
     pub(super) fn fork_current_session(&mut self, cx: &mut Context<Self>) {
@@ -339,7 +258,6 @@ impl Conversation {
                     {
                         self.archive_notice = None;
                     }
-                    self.start_session_search(cx);
                 }
                 cx.notify();
                 ActionResult::WorkspaceChanged(flags)

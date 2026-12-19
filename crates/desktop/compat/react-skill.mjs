@@ -22,7 +22,7 @@ export function registerTranscriptSkill(host, view, ctx, client) {
       skills: {
         async list({ sessionId }, signal) {
           if (!active(sessionId)) return unavailable;
-          return await host.request(view, 'skillCatalogRequest', {}, { signal }) ?? unavailable;
+          return await host.invokeRequest(view, 'tools', 'skillCatalogRequest', {}, { signal }) ?? unavailable;
         },
       },
       $on(name, callback) {
@@ -31,7 +31,7 @@ export function registerTranscriptSkill(host, view, ctx, client) {
       },
     },
     sidebarRight: { openResource(address) {
-      if (host.current === view) host.emit(view, 'skillResource', { address });
+      if (host.current === view) host.invoke(view, 'tools', 'skillResource', { address });
     } },
     on: noop,
     effect(run) {

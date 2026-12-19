@@ -196,14 +196,14 @@ fn installed_main_window_applies_cordis_theme_and_keeps_the_running_card() -> io
                         height.get()
                     };
                     wait_for_main_window(window, cx, "assistant Markdown layout", |this, _| {
-                        this.react_tool_cards.worker.is_some() && read_height() > 0.
+                        this.react_tool_cards.client.worker.is_some() && read_height() > 0.
                     })
                     .await?;
                     let before_height = read_height();
                     let (before_dark, serial) = window
                         .update(cx, |this, _, cx| {
                             assert_eq!(this.ui_preferences.conversation_font_size, 14);
-                            (cx.theme().mode.is_dark(), this.react_tool_cards.serial)
+                            (cx.theme().mode.is_dark(), this.react_tool_cards.client.serial)
                         })
                         .unwrap();
                     let inventory = async |cx: &mut gpui::AsyncApp| {
@@ -453,7 +453,7 @@ fn installed_main_window_applies_cordis_theme_and_keeps_the_running_card() -> io
                     let rendered = window
                         .update(cx, |this, _, cx| -> io::Result<_> {
                             assert_eq!(cx.theme().mode.is_dark(), !before_dark);
-                            assert_eq!(this.react_tool_cards.serial, serial);
+                            assert_eq!(this.react_tool_cards.client.serial, serial);
                             assert_eq!(button(this, "Hold fixture result").unwrap().id, hold);
                             assert!(shown(this, "Result waiting"));
                             let changed_paint = if before_dark { 0x325e45ff } else { 0x9ee7b0ff };
@@ -546,7 +546,7 @@ fn installed_main_window_applies_cordis_theme_and_keeps_the_running_card() -> io
                         |this, _| {
                             this.session.as_deref().ok() == Some(NEIGHBOR)
                                 && !this.react_tool_cards.cards.contains_key(CARD)
-                                && this.react_tool_cards.serial > serial
+                                && this.react_tool_cards.client.serial > serial
                         },
                     )
                     .await?;

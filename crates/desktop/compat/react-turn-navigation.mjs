@@ -115,7 +115,7 @@ export function createTurnNavigation(host) {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center', radius: 17,
         padding: [0], backgroundColor: host.token('--dsw-alias-button-floating-fill'),
         hoverColor: host.token('--dsw-alias-button-floating-hover') },
-      onClick: () => host.emit(view, 'returnToLatest'),
+      onClick: () => host.invoke(view, 'tools', 'returnToLatest'),
     });
   }
 
@@ -144,7 +144,7 @@ export function createTurnNavigation(host) {
     return jsx('div', { 'data-dshr-seat': card.key, children: jsx(railContext.Provider, {
       value: { viewport, card: snapshot },
       children: jsx(Rail, { items, activeTurn: snapshot.active, busyTurn: snapshot.busy,
-        onNavigate: item => host.emit(view, 'navigateTurn', { turn: item.turn, seq: item.seq }),
+        onNavigate: item => host.invoke(view, 'tools', 'navigateTurn', { turn: item.turn, seq: item.seq }),
         t: view.chatLocale }),
     }) });
   }

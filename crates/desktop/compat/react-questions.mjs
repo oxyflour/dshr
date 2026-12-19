@@ -10,6 +10,7 @@ const noop = () => {};
 const unused = () => noop;
 export function createQuestionClient(host) {
   const { jsx, primitives, emit } = host;
+  const invoke = (view, method, params) => host.invoke(view, 'questions', method, params);
   const clients = host.load(packages, {
     components: {
       extractMarkdownPlainText: (_text, { mode }) => mode === 'first-line'
@@ -18,11 +19,7 @@ export function createQuestionClient(host) {
   });
 
   function show(message) {
-    const view = host.open(message, { replies: new Map() });
-    view.disposers.push(() => {
-      for (const finish of view.replies.values()) finish(false, 'Question closed');
-      view.replies.clear();
-    });
+    const view = host.open(message);
     const { request, session, continued, plan } = view;
     const pending = createSnapshotStore(undefined);
     const active = createSnapshotStore(continued ? { active: [{ ...request, state: 'continued' }] } : undefined);
@@ -31,7 +28,6 @@ export function createQuestionClient(host) {
     const locale = createLocale({ fallback: {
       submit: '提交', submitting: '正在提交…', copy: '复制', copied: '已复制',
     } });
-    let receipt = 0;
     const ctx = createClientContext({
       sessions: { scopeOf: () => session, list, subagentAddress: () => undefined,
         binding: () => ({ session: { projections: { faceOf: key => key === 'userQuestions' ? active : createSnapshotStore(undefined) } } }) },
@@ -41,7 +37,7 @@ export function createQuestionClient(host) {
         return () => {
           if (pending.getSnapshot() === card) {
             pending.set(undefined);
-            if (!view.settled && request.keyed && !plan) emit(view, 'dismiss');
+            if (!view.settled && request.keyed && !plan) invoke(view, 'dismiss');
           }
         };
       } },
@@ -52,11 +48,10 @@ export function createQuestionClient(host) {
       sidebarRightTabs: { register: unused },
       sidebarRight: { openResource: (address, options) => view.openPreview?.({ address, params: options?.params }) },
       remote: { userQuestions: {
-        answer: (_session, _call, answer) => new Promise(resolve => {
-          const id = ++receipt;
-          view.replies.set(id, (ok, text) => resolve(ok ? { ok: true, value: true } : { ok: false, error: { message: text } }));
-          emit(view, 'answer', { receipt: id, answers: answer.answers });
-        }),
+        answer: (_session, _call, answer) => host.invokeRequest(view, 'questions', 'answer', { answers: answer.answers })
+          .then(reply => reply?.accepted
+            ? { ok: true, value: true }
+            : { ok: false, error: { message: reply?.text ?? 'Question closed' } }),
         attachWait(_session, _call, signal) {
           return { dispose: noop, async *[Symbol.asyncIterator]() {
             yield { remainingMs: request.remainingMs };
@@ -75,7 +70,7 @@ export function createQuestionClient(host) {
       ?? (continued ? 'question:' + session + ':' + request.callId : undefined);
     const draftStore = bindStore(composer.descriptor.store, snapshot => {
       const progress = snapshot.progressByRequest[requestKey()];
-      if (progress) emit(view, 'draft', { progress });
+      if (progress) invoke(view, 'draft', { progress });
     });
     if (message.progress) {
       const restore = () => {
@@ -97,14 +92,14 @@ export function createQuestionClient(host) {
         wait: !plan && request.keyed ? { callId: request.callId, timed: request.remainingMs !== undefined } : undefined,
       }, noop).then(answer => {
         view.settled = true;
-        if (answer) emit(view, 'answer', { answers: answer.answers });
+        if (answer) invoke(view, 'answer', { answers: answer.answers });
       }, error => {
         if (error.code === 'ASK_CANCELLED') {
           view.settled = true;
-          emit(view, 'cancel');
+          invoke(view, 'cancel');
         } else if (error.code === 'ASK_TIMED_OUT') {
           view.settled = true;
-          emit(view, 'expire');
+          invoke(view, 'expire');
         } else if (!view.abort.signal.aborted) {
           emit(view, 'error', { text: error.message });
         }
@@ -147,12 +142,7 @@ export function createQuestionClient(host) {
       if (message.kind === 'hide') return host.close();
       const view = host.current;
       if (!view || view.serial !== message.serial) return;
-      if (message.kind === 'receipt') {
-        view.replies.get(message.receipt)?.(message.accepted, message.text);
-        view.replies.delete(message.receipt);
-      } else {
-        host.dispatch(view, message);
-      }
+      host.dispatch(view, message);
     },
   };
 }

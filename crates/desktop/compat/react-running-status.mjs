@@ -33,7 +33,7 @@ export function createRunningStatus(host, archivePath) {
     const styles = {
       running: { position: 'relative', flexDirection: 'column', alignItems: 'flex-start', fullWidth: true,
         color, fontSize: fontSize - 2, lineHeight: fontSize + 8,
-        opacity: props['data-holding'] !== undefined ? 0 : 1 },
+        hidden: false, opacity: props['data-holding'] !== undefined ? 0 : 1 },
       runningDivider: { position: 'absolute', top: -4, left: 0, right: 0, height: 0.5,
         minHeight: 0.5, backgroundColor: token('--dsw-alias-border-l1'), opacity: 1 },
       runningContent: { flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: 6,

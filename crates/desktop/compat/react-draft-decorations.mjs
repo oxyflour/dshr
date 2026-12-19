@@ -50,7 +50,7 @@ export function draftDecorations(host, input, view) {
       .filter(node => ['reference-chip', 'quote'].includes(node.getType()))
       .map((node, index) => {
         const id = items[index].id;
-        const input = { dispatchCommand: () => host.emit(view, 'removeDraftQuote', { id }) };
+        const input = { dispatchCommand: () => host.invoke(view, 'composer', 'removeDraftQuote', { id }) };
         return jsx('div', { 'data-dshr-seat': 'draft-reference-' + id, children: node.decorate(input) }, id);
       }));
     return decorations;

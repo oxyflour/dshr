@@ -24,14 +24,14 @@ pub struct CompatRoute<'a> {
 
 pub struct DesktopCompatModels(ProfilePlan);
 
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
 pub struct DesktopModelGroup {
     pub id: String,
     pub name: String,
     pub models: Vec<DesktopModelOption>,
 }
 
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
 pub struct DesktopModelOption {
     pub id: String,
     pub name: String,
@@ -39,7 +39,7 @@ pub struct DesktopModelOption {
     pub reasoning: Option<DesktopModelReasoning>,
 }
 
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
 pub struct DesktopModelReasoning {
     #[serde(
         default,
@@ -50,7 +50,7 @@ pub struct DesktopModelReasoning {
     pub efforts: Vec<DesktopModelEffort>,
 }
 
-#[derive(Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
 pub struct DesktopModelEffort {
     pub id: String,
     pub name: String,

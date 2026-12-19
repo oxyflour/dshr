@@ -6,8 +6,23 @@ import { test } from 'node:test';
 
 import { anchoredMenu, nodes, registryRelease, startHostedWorker, workspaceSnapshot } from './react-test-worker.mjs';
 
+function startWorkspaceWorker(t) {
+  const worker = startHostedWorker(t, 'workspace');
+  const decode = message => {
+    if (message.kind === 'cancel') return { kind: 'cancel', serial: message.serial, request: message.request };
+    if (message.kind !== 'invoke') return message;
+    assert.equal(message.service, 'workspace');
+    const request = message.request === undefined ? {} : { request: message.request };
+    return { kind: message.method, serial: message.serial, ...request, ...message.params };
+  };
+  return {
+    ...worker,
+    next: async predicate => decode(await worker.next(message => predicate(decode(message)))),
+  };
+}
+
 test('stock shortcut reference opens, searches live bindings and restores its empty search', { timeout: 15000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const dialog = frame => find(frame, node => node.domRole === 'dialog' && node.label === '快捷键');
   const field = frame => nodes(dialog(frame)).find(node => node.nativeSlot === 'shortcut-search');
   const text = frame => nodes(dialog(frame)).map(node => node.text).filter(Boolean);
@@ -41,7 +56,7 @@ test('stock shortcut reference opens, searches live bindings and restores its em
 
 test('registry forms mount by identity, save through Core and disappear on disable', { timeout: 15000 }, async t => {
   registryRelease();
-  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply, find } = startWorkspaceWorker(t);
   const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
   const panel = frame => find(frame, node => node.seat === 'workspace.settings');
   const field = frame => nodes(panel(frame)).find(n => n.label === '对话字号 +');
@@ -86,7 +101,7 @@ test('stock shortcut reference uses a previously saved binding without modifying
     'session.rename': { code: 'KeyJ', secondCode: 'KeyL', modifiers: ['control'] },
   } } }, null, 2);
   await writeFile(path, saved);
-  const { close, send, find, next } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next } = startWorkspaceWorker(t);
   send({ kind: 'show', snapshot: workspaceSnapshot(), shortcutHome: home });
   const { bindings } = await next(message => message.kind === 'shortcutBindings');
   assert.deepEqual(bindings.find(binding => binding.id === 'session.rename'),
@@ -102,7 +117,7 @@ test('stock shortcut reference uses a previously saved binding without modifying
 });
 
 test('stock Cordis footer uses a native above-anchor portal and sends exact version commands', { timeout: 15000 }, async t => {
-  const { close, send, find, next, event, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event, reply } = startWorkspaceWorker(t);
   const packageOf = (packageId, name) => ({ packageId, name, purpose: 'fixture', hasHostHalf: true, hasClientHalf: false });
   const owner = { agentId: 'a', pluginId: 'plugin-a', packages: [packageOf('v1', 'First'), packageOf('v2', 'Second')],
     currentPackageId: 'v1' };
@@ -179,7 +194,7 @@ test('stock Cordis footer uses a native above-anchor portal and sends exact vers
 });
 
 test('stock Cordis panel declines original approvals and routes a selected Client run', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply } = startWorkspaceWorker(t);
   const owner = { agentId: 'a', pluginId: 'plugin-client', packages: [{ packageId: 'client', name: 'Client fixture',
     purpose: 'fixture', hasHostHalf: false, hasClientHalf: true }] };
   let rows = [{ ...owner, latestRun: { status: 'awaiting-approval', approvalRequestId: 'approval-1', packageId: 'client' } }];
@@ -218,7 +233,7 @@ test('stock Cordis panel declines original approvals and routes a selected Clien
 });
 
 test('stock Cordis approval buttons send the exact request and authorization scope', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply } = startWorkspaceWorker(t);
   const { menu } = anchoredMenu('sidebar.cordis');
   const entry = { agentId: 'a', pluginId: 'plugin-client', packages: [{ packageId: 'client', name: 'Client fixture',
     purpose: 'fixture', hasHostHalf: false, hasClientHalf: true }] };
@@ -246,7 +261,7 @@ test('stock Cordis approval buttons send the exact request and authorization sco
 });
 
 test('stock quota notice is raised only for live ends and stays mounted across session switches', { timeout: 15000 }, async t => {
-  const { close, send, find, next } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next } = startWorkspaceWorker(t);
   const quotaSeat = frame => find(frame, node => node.seat === 'chat.quota-notice');
   const toast = frame => nodes(quotaSeat(frame)).find(node => node.portal && node.domRole === 'alert');
   const ended = (code, kind = 'error') => ({ type: 'turn/end', data: { reason: { kind, error: { code } } } });
@@ -284,7 +299,7 @@ test('stock quota notice is raised only for live ends and stays mounted across s
 });
 
 test('locked Schedule catalog drives one header, multiple task choices and the session row mark', { timeout: 15000 }, async t => {
-  const { close, send, find, next, event, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event, reply } = startWorkspaceWorker(t);
   const session = id => ({ id, cwd: 'C:/workspace', title: `Session ${id}`, blank: false, updatedAt: 1, retainedBy: { mainView: 0 } });
   const task = (id, owner, status = 'active') => ({ id, status, title: `Task ${id}`, kind: 'after',
     afterSeconds: 60, scheduledAt: '2099-01-01T00:00:00.000Z', target: { kind: 'session', sessionId: owner }, involvedSessionIds: [owner] });
@@ -386,7 +401,7 @@ test('locked Schedule catalog drives one header, multiple task choices and the s
 });
 
 test('locked job Clients stream output, resume and confirm stopping in the owning session', { timeout: 16000 }, async t => {
-  const { close, send, next, event, reply: sendReply } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply: sendReply } = startWorkspaceWorker(t);
   const snapshot = workspaceSnapshot();
   const show = (session, kind) => send({ kind, snapshot: { ...snapshot, selected: session, jobSession: session } });
   const streams = new Map();
@@ -476,7 +491,7 @@ test('locked job Clients stream output, resume and confirm stopping in the ownin
 });
 
 test('locked subagent catalog shows running children, nested branches and team tasks', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply } = startWorkspaceWorker(t);
   const direct = { id: 'one', label: 'Direct helper', name: 'one', createdAt: 1, mode: 'continuable' };
   const nested = { id: 'two', label: 'Nested helper', createdAt: 2, mode: 'one-shot' };
   const tree = {
@@ -544,7 +559,7 @@ test('locked subagent catalog shows running children, nested branches and team t
 });
 
 test('three header menus can mount together, replace a hover menu, and retire on session switch', { timeout: 12000 }, async t => {
-  const { close, send, next, event, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply } = startWorkspaceWorker(t);
   const children = anchoredMenu('subagent.catalog');
   const jobs = anchoredMenu('jobs.list');
   const schedules = anchoredMenu('schedule.header');
@@ -582,7 +597,7 @@ test('three header menus can mount together, replace a hover menu, and retire on
 });
 
 test('locked sidebar registers the original session, plugin and schedule navigation', { timeout: 12000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const snapshot = {
     canNavigate: true, selected: null, expanded: {}, archivedFilter: 'default', statuses: [],
     sessions: { phase: 'ready', ids: [], byId: {}, projectionsBySession: {} },
@@ -680,7 +695,7 @@ test('locked sidebar registers the original session, plugin and schedule navigat
 });
 
 test('locked sidebar More renders entry customization and dispatches the original Creator draft', { timeout: 12000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const update = (selected, sidebar = {}, kind = 'update') => send({ kind, snapshot: workspaceSnapshot({
     selected, sidebarNavigation: { width: 250, start: true, plugins: true, schedules: true, ...sidebar },
   }) });
@@ -763,7 +778,7 @@ test('locked sidebar More renders entry customization and dispatches the origina
 });
 
 test('locked sidebar settings launcher delegates opening to the native window', { timeout: 12000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const snapshot = {
     canNavigate: true, expanded: {}, archivedFilter: 'default', statuses: [],
     sessions: { phase: 'ready', ids: [], byId: {}, projectionsBySession: {} },
@@ -814,7 +829,7 @@ test('locked sidebar settings launcher delegates opening to the native window', 
 });
 
 test('locked conversation header updates the title and only renames the selected editable session', { timeout: 12000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const seat = 'conversation.session.header.title';
   const first = { session: 'first', title: '已有会话标题🙂', rename: true };
   const second = { session: 'second', title: '另一个会话', rename: false };
@@ -859,7 +874,7 @@ test('locked conversation header updates the title and only renames the selected
 });
 
 test('locked session header menu keeps original export actions and isolates the active session', { timeout: 14000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const snapshot = {
     canNavigate: true, expanded: {}, archivedFilter: 'default', statuses: [],
     sessions: { phase: 'ready', ids: [], byId: {}, projectionsBySession: {} },
@@ -946,7 +961,7 @@ test('locked session header menu keeps original export actions and isolates the 
 });
 
 test('locked right-sidebar corner follows the native pane and dispatches only for its own session', { timeout: 12000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const snapshot = {
     canNavigate: true, expanded: {}, archivedFilter: 'default', statuses: [],
     sessions: { phase: 'ready', ids: [], byId: {}, projectionsBySession: {} },
@@ -998,7 +1013,7 @@ test('locked right-sidebar corner follows the native pane and dispatches only fo
 });
 
 test('locked conversation shows the welcome area and picks a workspace through the native directory flow', { timeout: 15000 }, async t => {
-  const { close, send, find, next, event, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event, reply } = startWorkspaceWorker(t);
   const items = [{ workspaceId: 'alpha', title: 'Workspace Alpha', path: 'C:/alpha', sessionIds: ['a'] },
     { workspaceId: 'beta', title: 'Workspace Beta', path: 'C:/beta', sessionIds: ['b'] }];
   const snapshot = {
@@ -1090,7 +1105,7 @@ test('locked conversation shows the welcome area and picks a workspace through t
 });
 
 test('the original welcome fish emits its motion only while hovering with animation enabled', { timeout: 10000 }, async t => {
-  const { send, next, find, event, close } = startHostedWorker(t, 'workspace');
+  const { send, next, find, event, close } = startWorkspaceWorker(t);
   const snapshot = {
     canNavigate: true, selected: null, expanded: {}, archivedFilter: 'default', statuses: [],
     emptyHero: true, composerWorkspace: { session: null, enabled: true },
@@ -1130,7 +1145,7 @@ test('the original welcome fish emits its motion only while hovering with animat
 });
 
 test('locked Workspace archive notice supplies undo, filter and automatic dismissal', { timeout: 15000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const snapshot = {
     canNavigate: true, selected: null, expanded: {}, archivedFilter: 'default', statuses: [],
     sessions: { phase: 'ready', ids: [], byId: {}, projectionsBySession: {} },
@@ -1170,7 +1185,7 @@ test('locked Workspace archive notice supplies undo, filter and automatic dismis
 });
 
 test('locked Workspace dialogs submit and settle the selected session operation', { timeout: 12000 }, async t => {
-  const { close, send, find, next, event } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event } = startWorkspaceWorker(t);
   const snapshot = {
     canNavigate: true, selected: 'a', expanded: { root: true }, archivedFilter: 'default', statuses: [],
     sessions: { phase: 'ready', ids: ['a'], byId: { a: { id: 'a', title: '旧标题', cwd: 'C:/workspace',
@@ -1218,7 +1233,7 @@ test('locked Workspace dialogs submit and settle the selected session operation'
 });
 
 test('locked Workspace browser owns the tree, session actions and search', { timeout: 12000 }, async t => {
-  const { close, send, find, next, event, locate, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event, locate, reply } = startWorkspaceWorker(t);
   const byId = Object.fromEntries(['a', 'b'].map((id, index) => [id, {
     id, title: 'Session ' + id.toUpperCase(), retainedBy: { mainView: id === 'a' ? 1 : 0 },
     cwd: 'C:/workspace', updatedAt: Date.now() - index * 120_000, blank: false,
@@ -1289,7 +1304,7 @@ test('locked Workspace browser owns the tree, session actions and search', { tim
   assert.deepEqual(launch, {
     kind: 'action', serial: 1, operation: 'launchApp', request: 1, app: 'explorer', path: 'C:/workspace',
   });
-  send({ kind: 'appResult', request: launch.request, ok: true });
+  reply(launch, { ok: true });
   event(selected, 'contextMenu');
   const openWith = await locate(n => n.domRole === 'menuitemradio' && nodes(n).some(child => child.text === '在应用中打开'));
   event(openWith, 'click');
@@ -1299,7 +1314,7 @@ test('locked Workspace browser owns the tree, session actions and search', { tim
   assert.deepEqual(alternative, {
     kind: 'action', serial: 1, operation: 'launchApp', request: 2, app: 'vscode', path: 'C:/workspace',
   });
-  send({ kind: 'appResult', request: alternative.request, ok: true });
+  reply(alternative, { ok: true });
   assert.deepEqual(await next(frame => frame.kind === 'action'), {
     kind: 'action', serial: 1, operation: 'rememberApp', app: 'vscode',
   });
@@ -1314,7 +1329,7 @@ test('locked Workspace browser owns the tree, session actions and search', { tim
   event(input, 'change', { value: 'unique content' });
   let cancelled;
   const query = await next(frame => {
-    if (frame.kind === 'cancelSearch') cancelled = frame.request;
+    if (frame.kind === 'cancel') cancelled = frame.request;
     return frame.kind === 'search';
   });
   assert.equal(cancelled, superseded.request);
@@ -1338,7 +1353,7 @@ test('locked Workspace browser owns the tree, session actions and search', { tim
 
 test('locked Workspace browser moves whole groups and orders sessions with its original restrictions',
   { timeout: 12000 }, async t => {
-    const { close, send, find, next } = startHostedWorker(t, 'workspace');
+    const { close, send, find, next } = startWorkspaceWorker(t);
     const extra = Array.from({ length: 18 }, (_, index) => `extra-${index}`);
     const ids = ['a', 'b', 'x', 'p', 'c', ...extra];
     const byId = Object.fromEntries(ids.map((id, index) => [id, { id, title: `Session ${id}`,
@@ -1394,7 +1409,7 @@ test('locked Workspace browser moves whole groups and orders sessions with its o
     });
 
     await close();
-    const reopened = startHostedWorker(t, 'workspace');
+    const reopened = startWorkspaceWorker(t);
     reopened.send({ kind: 'show', snapshot: { ...snapshot, workspaceView: saved.view,
       workspaces: { ...snapshot.workspaces, items: [items[1], items[0]] } } });
     tree = await reopened.next(frame => row(frame, 'Session b'));
@@ -1415,7 +1430,7 @@ test('locked Workspace browser moves whole groups and orders sessions with its o
   });
 
 test('locked main slot searches, opens the schedule editor, and scopes task tab updates', { timeout: 15000 }, async t => {
-  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const { send, next, reply, event, find, close } = startWorkspaceWorker(t);
   const page = f => find(f, node => node.seat === 'workspace.main');
   const fields = f => nodes(page(f)).filter(n => n.input);
   const button = (f, name) => nodes(page(f)).find(n => n.tag === 'button'
@@ -1457,7 +1472,7 @@ test('locked main slot searches, opens the schedule editor, and scopes task tab 
 });
 
 test('main slot binds plugin edits to the open inventory and retires stale replies', { timeout: 12000 }, async t => {
-  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const { send, next, reply, event, find, close } = startWorkspaceWorker(t);
   const snapshot = manager => workspaceSnapshot({ manager });
   const panel = frame => find(frame, node => node.seat === 'workspace.main');
   const toggle = frame => nodes(panel(frame)).find(node => node.label === '启用 测试包');
@@ -1511,7 +1526,7 @@ test('main slot binds plugin edits to the open inventory and retires stale repli
 });
 
 async function inspectFixturePackage(t) {
-  const { send, next, reply, event, locate, close } = startHostedWorker(t, 'workspace');
+  const { send, next, reply, event, locate, close } = startWorkspaceWorker(t);
   const request = method => next(message => message.operation === 'panelRequest' && message.method === method);
   send({ kind: 'show', snapshot: workspaceSnapshot({ manager: 51 }) });
   reply(await request('inventory'), { ok: true, value: { capabilities: { managementAvailable: true },
@@ -1553,7 +1568,7 @@ test('main slot uses the inspected package and recovers by the same install id',
 test('main slot cancels registry inspection when its manager closes', { timeout: 12000 }, async t => {
   const { send, next, reply, close, inspection } = await inspectFixturePackage(t);
   send({ kind: 'update', snapshot: workspaceSnapshot({ manager: null }) });
-  const cancel = await next(message => message.kind === 'cancelPanelRequest');
+  const cancel = await next(message => message.kind === 'cancel');
   assert.equal(cancel.request, inspection.request);
   reply(inspection, { ok: true, value: { status: 'accepted' } });
   send({ kind: 'update', snapshot: workspaceSnapshot({ manager: 52 }) });
@@ -1564,7 +1579,7 @@ test('main slot cancels registry inspection when its manager closes', { timeout:
 });
 
 test('locked settings form loads and edits through the active Core snapshot', { timeout: 12000 }, async t => {
-  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply, find } = startWorkspaceWorker(t);
   const show = generation => workspaceSnapshot({ sidebarSettings: { enabled: true, open: generation != null }, settingsGeneration: generation });
   const section = (enabled, revision) => ({ ns: 'ui-settings', revision, value: { enabled }, base: { enabled: true },
     user: { enabled }, secrets: [], schema: { uid: 4, refs: {
@@ -1597,7 +1612,7 @@ test('locked settings form loads and edits through the active Core snapshot', { 
 });
 
 test('locked account Client follows the settings lifetime', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply, find } = startWorkspaceWorker(t);
   const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
   const action = op => next(frame => frame.kind === 'action' && frame.input?.operation === op);
   const button = (frame, label) => find(frame, row => row.tag === 'button' &&
@@ -1642,13 +1657,13 @@ test('locked account Client follows the settings lifetime', { timeout: 15000 }, 
   event(button(confirming, '确认退出'), 'click');
   reply(await action('signOut'), { ok: true });
   send({ kind: 'update', snapshot: show(null) });
-  await next(frame => frame.kind === 'cancelPanelRequest' && frame.request === subscription.request);
+  await next(frame => frame.kind === 'cancel' && frame.request === subscription.request);
   await close();
 });
 
 test('Agent presets settings opens the original section and saves the PTC default', { timeout: 15000 }, async t => {
   registryRelease();
-  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply, find } = startWorkspaceWorker(t);
   const panel = frame => find(frame, node => node.seat === 'workspace.settings');
   const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
     (row.label === label || nodes(row).some(n => n.text === label)));
@@ -1702,7 +1717,7 @@ test('Agent presets settings opens the original section and saves the PTC defaul
 });
 
 test('locked settings contributions follow the profile and release the inventory tab', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply, find } = startWorkspaceWorker(t);
   const show = id => workspaceSnapshot({ sidebarSettings: { enabled: true, open: id != null }, settingsGeneration: id });
   const action = method => next(frame => frame.kind === 'action' && frame.method === method);
   const panel = frame => find(frame, node => node.seat === 'workspace.settings');
@@ -1800,7 +1815,7 @@ test('locked settings contributions follow the profile and release the inventory
 
 test('registry card projects granted subagent limits without a model service', { timeout: 12000 }, async t => {
   registryRelease();
-  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const { send, next, reply, event, find, close } = startWorkspaceWorker(t);
   const panel = frame => find(frame, node => node.seat === 'workspace.main');
   const section = { ns: 'subagent', revision: 3, value: { maxDepth: 2 }, user: {}, base: {}, secrets: [],
     schema: { uid: 2, refs: { 1: { type: 'number', meta: { min: 1, max: 5 } },
@@ -1823,7 +1838,7 @@ test('registry card projects granted subagent limits without a model service', {
 });
 
 test('plugin configuration cards edit through the current inventory', { timeout: 10000 }, async t => {
-  const { send, next, reply, event, find, close } = startHostedWorker(t, 'workspace');
+  const { send, next, reply, event, find, close } = startWorkspaceWorker(t);
   const panel = frame => find(frame, node => node.seat === 'workspace.main');
   const section = { ns: 'agent-loop', revision: 7, value: { maxParallelToolCalls: 4 }, user: {}, base: {}, secrets: [],
     schema: { uid: 2, refs: { 1: { type: 'number', meta: {} }, 2: { type: 'object', meta: {}, dict: { maxParallelToolCalls: 1 } } } } };
@@ -1868,7 +1883,7 @@ test('plugin configuration cards edit through the current inventory', { timeout:
 });
 
 test('custom model provider fetch opens candidate picker, toggles via label and checkbox, and adopts selected models', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply, find } = startWorkspaceWorker(t);
   const panel = frame => find(frame, node => node.seat === 'workspace.settings');
   const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
     (row.label === label || nodes(row).some(n => n.text === label)));
@@ -1952,7 +1967,7 @@ test('custom model provider fetch opens candidate picker, toggles via label and 
 });
 
 test('overridden model list fold header keeps 恢复默认 horizontal without wrapping', { timeout: 15000 }, async t => {
-  const { close, send, next, event, reply, find } = startHostedWorker(t, 'workspace');
+  const { close, send, next, event, reply, find } = startWorkspaceWorker(t);
   const panel = frame => find(frame, node => node.seat === 'workspace.settings');
   const button = (frame, label) => nodes(panel(frame)).find(row => row.tag === 'button' &&
     (row.label === label || nodes(row).some(n => n.text === label)));
@@ -2002,7 +2017,7 @@ test('overridden model list fold header keeps 恢复默认 horizontal without wr
 });
 
 test('locked Workspace row menu opens rename, reveal, archiveAllSessions and delete dialogs', { timeout: 15000 }, async t => {
-  const { close, send, find, next, event, locate, reply } = startHostedWorker(t, 'workspace');
+  const { close, send, find, next, event, locate, reply } = startWorkspaceWorker(t);
   const byId = Object.fromEntries(['a', 'b'].map((id, index) => [id, {
     id, title: 'Session ' + id.toUpperCase(), retainedBy: { mainView: id === 'a' ? 1 : 0 },
     cwd: 'C:/workspace', updatedAt: Date.now() - index * 120_000, blank: false,
@@ -2038,7 +2053,7 @@ test('locked Workspace row menu opens rename, reveal, archiveAllSessions and del
   event(menuItem(opened, '在文件夹显示'), 'click');
   const launch = await next(frame => frame.kind === 'action' && frame.operation === 'launchApp');
   assert.deepEqual(launch, { kind: 'action', serial: 1, operation: 'launchApp', request: launch.request, app: 'explorer', path: 'C:/workspace' });
-  send({ kind: 'appResult', serial: 1, request: launch.request, ok: true });
+  reply(launch, { ok: true });
 
   const afterReveal = await next(frame => frame.kind === 'frame' && !workspaceMenu(frame));
   event(workspaceMenuButton(afterReveal), 'click');

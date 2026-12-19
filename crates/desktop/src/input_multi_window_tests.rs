@@ -99,7 +99,7 @@ fn installed_input_windows_isolate_menu_and_close() -> io::Result<()> {
                     right
                         .update(cx, |view, _, _| {
                             assert_eq!(view.permission.as_ref().unwrap().current_value, expected);
-                            assert!(view.react_input.error.is_none());
+                            assert!(view.react_input.client.error.is_none());
                             eprintln!("surviving window: {before} -> {expected}");
                         })
                         .unwrap();

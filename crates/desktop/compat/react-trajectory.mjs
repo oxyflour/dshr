@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { verified } from './react-assets.mjs';
 import { runInNewContext } from 'node:vm';
 import { createSlots, createSnapshotStore } from './react-host.mjs';
 import { registerConversationClient } from './react-work-docks.mjs';
@@ -8,8 +7,8 @@ const seat = 'conversation.view';
 const selectStore = (store, select) => select(React.useSyncExternalStore(store.subscribe, store.getSnapshot));
 const noop = () => {};
 
-function virtualizerFromFrontend(archive) {
-  const frontend = verified(archive,
+function virtualizerFromFrontend(host) {
+  const frontend = host.asset(
     'dsh/node_modules/@deepseek-ai/dsh-client-ui-react/lib/client.react-virtual.js',
     '3c3081b22444673ba8523e1f02b10400fa273eaf2fa902fd5aeca0c3a059701d');
   const start = frontend.indexOf('function createLazyMeasurementsView(');
@@ -136,7 +135,7 @@ export function createTrajectoryClient(host, archive) {
     trajectory: 'ca8767597bcb3ea627ff39b9e733f16c02d19a90fc3dfd27dbb23e20e1ca2219',
   }, { services: {
     'react/jsx-runtime': { Fragment: React.Fragment, jsx: render, jsxs: render },
-    '@tanstack/react-virtual': { useVirtualizer: virtualizerFromFrontend(archive) },
+    '@tanstack/react-virtual': { useVirtualizer: virtualizerFromFrontend(host) },
   }, components: {
     JsonTree,
     extractMarkdownPlainText: text => text.replace(/!?(?:\[([^\]]*)\])\([^)]*\)/gu, '$1').replace(/[`*_~]/gu, ''),
@@ -157,7 +156,7 @@ export function createTrajectoryClient(host, archive) {
       if (!pending) {
         pending = Promise.withResolvers();
         session.update(state => { state.loadingOlder = true; });
-        host.emit(view, 'loadOlder');
+        host.invoke(view, 'trajectory', 'loadOlder');
       }
       return pending.promise;
     }

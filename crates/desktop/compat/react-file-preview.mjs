@@ -25,11 +25,9 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
   const shown = createSnapshotStore(null);
   const definitions = [];
   const Workbook = createWorkbook(host, request);
-  const requests = new Map();
   const imageData = new WeakMap();
   const imageFiles = new WeakMap();
   const images = new Map();
-  let sequence = 0;
 
   class PreviewFile extends File {
     constructor(parts, name, options) {
@@ -50,14 +48,11 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     }
   }
 
-  function request(owner, fields) {
+  async function request(owner, fields) {
     const view = host.current;
-    if (!view || shown.getSnapshot() !== owner || owner.controller.signal.aborted) return Promise.resolve(unavailable);
-    const id = ++sequence;
-    return new Promise(resolve => {
-      requests.set(id, resolve);
-      host.emit(view, 'filePreviewRequest', { preview: owner.id, request: id, ...fields });
-    });
+    if (!view || shown.getSnapshot() !== owner || owner.controller.signal.aborted) return unavailable;
+    return await host.invokeRequest(view, 'filePreview', 'request', { preview: owner.id, ...fields },
+      { signal: owner.controller.signal }) ?? unavailable;
   }
 
   const ctx = {
@@ -131,8 +126,6 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
   function clear() {
     shown.getSnapshot()?.controller.abort();
     shown.set(null);
-    for (const resolve of requests.values()) resolve(unavailable);
-    requests.clear();
   }
 
   function show(view, message) {
@@ -225,7 +218,7 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
     }, [owner]);
     const useContextMenu = fileMenu.useFor(view, `preview:${id}`);
     const close = () => {
-      if (shown.getSnapshot() === owner) host.emit(view, 'filePreviewClose', { preview: owner.id });
+      if (shown.getSnapshot() === owner) host.invoke(view, 'filePreview', 'close', { preview: owner.id });
       clear();
     };
     const { renderSlot } = createSlotRenderer(jsx, slots, { locale, bind(body) {
@@ -270,9 +263,5 @@ export function createFilePreview(host, fileMenu, fileDrag, docked = false) {
       children: owner && jsx(Preview, { view, owner }, owner.id) });
   }
 
-  return { Portal, show, clear, reply(message) {
-    const resolve = requests.get(message.request);
-    requests.delete(message.request);
-    resolve?.(message.result ?? unavailable);
-  } };
+  return { Portal, show, clear };
 }

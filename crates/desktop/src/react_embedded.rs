@@ -24,6 +24,7 @@ mod web;
 
 const SCRIPT: &str = include_str!("../compat/react-embedded.bundle.js");
 const IDLE_GC_DELAY: Duration = Duration::from_millis(500);
+const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 type Launch = Box<dyn FnOnce(Runtime, Rc<Cell<Instant>>) + Send>;
 static UI: Mutex<Option<Sender<Launch>>> = Mutex::new(None);
 static SYNTAX: Mutex<Option<Sender<Launch>>> = Mutex::new(None);
@@ -274,7 +275,7 @@ async fn serve<T: DeserializeOwned>(
             if is_frame(frame) && frames.get(index + 1).is_some_and(|next| is_frame(next)) {
                 continue;
             }
-            if frame.len() > 1024 * 1024 {
+            if frame.len() > MAX_FRAME_BYTES {
                 return Err(io::Error::other("React Client 响应过大"));
             }
             let value = if mode == "input" {
@@ -443,6 +444,56 @@ mod tests {
 
     #[test]
     #[ignore = "requires the locked Desktop archive"]
+    fn embedded_ui_input_updates_fallback_label_on_catalog_refresh() {
+        let (tx, frames) = ReactClient::Input.open::<Value>().unwrap();
+        let custom = dshr_agent_core::SessionModel {
+            provider: "custom-api".into(),
+            model: "custom-model".into(),
+            reasoning_effort: None,
+        };
+        let native_only = crate::compatibility_host::native_model_catalog(
+            &dshr_agent_core::SessionModel::native_default(),
+        );
+        tx.send_blocking(json!({
+            "kind":"show","serial":1,"session":"custom-session",
+            "catalog": native_only,
+            "commands":true,"skills":false,"references":false,"models":true,"permissions":true,
+            "agentPreset":false,"height":320,
+            "controls":{"model":custom,"permission":"workspace-write","locked":false,"blank":true}
+        }))
+        .unwrap();
+        tx.send_blocking(
+            json!({"kind":"track","serial":1,"revision":1,"draft":"","caret":0,"children":[]}),
+        )
+        .unwrap();
+        loop {
+            let frame = next(&frames, "frame");
+            if frame["serial"] == 1 && frame["model"].to_string().contains("请选择模型") {
+                break;
+            }
+        }
+        let mut merged = native_only;
+        merged["routableProviders"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("custom-api"));
+        merged["groups"].as_array_mut().unwrap().push(json!({
+            "id": "custom-api",
+            "name": "Custom API",
+            "models": [{"id": "custom-model", "name": "Custom Model"}]
+        }));
+        tx.send_blocking(json!({"kind":"catalog","serial":1,"catalog":merged}))
+            .unwrap();
+        loop {
+            let frame = next(&frames, "frame");
+            if frame["serial"] == 1 && frame["model"].to_string().contains("Custom Model") {
+                break;
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the locked Desktop archive"]
     fn embedded_ui_all_clients_survive_guest_timeout_and_window_close() {
         let start = |mode: ReactClient, mut show: Value| {
             let (sender, frames) = mode.open::<Value>().unwrap();
@@ -517,7 +568,10 @@ mod tests {
             .0
             .send_blocking(json!({"kind":"event","event":"click","serial":1,"element":reject}))
             .unwrap();
-        assert_eq!(next(&second.1, "decision")["decision"], "rejected");
+        let decision = next(&second.1, "invoke");
+        assert_eq!(decision["service"], "approval");
+        assert_eq!(decision["method"], "decision");
+        assert_eq!(decision["params"]["decision"], "rejected");
     }
 
     fn button(node: &Value, text: &str) -> Option<u64> {
@@ -547,8 +601,10 @@ mod tests {
             .unwrap();
         a.send_blocking(json!({"kind":"event","event":"click","serial":2,"element":reject}))
             .unwrap();
-        let decision = next(&approval, "decision");
-        assert_eq!(decision["decision"], "rejected");
+        let decision = next(&approval, "invoke");
+        assert_eq!(decision["service"], "approval");
+        assert_eq!(decision["method"], "decision");
+        assert_eq!(decision["params"]["decision"], "rejected");
         assert_eq!(decision["serial"], 2);
         let mut ask = json!({"kind":"show","serial":1,"session":"q","request":{
             "callId":"question","keyed":true,"questions":[{"id":"first","question":"Pick","multiSelect":true,
@@ -558,15 +614,21 @@ mod tests {
         let alpha = button(&first["tree"], "Alpha").unwrap();
         b.send_blocking(json!({"kind":"event","serial":1,"event":"click","id":alpha}))
             .unwrap();
+        let draft = next(&questions, "invoke");
+        assert_eq!(draft["service"], "questions");
+        assert_eq!(draft["method"], "draft");
         assert_eq!(
-            next(&questions, "draft")["progress"]["drafts"][0]["selected"][0],
+            draft["params"]["progress"]["drafts"][0]["selected"][0],
             "Alpha"
         );
         drop(a);
         ask["serial"] = json!(2);
         ask["request"]["remainingMs"] = json!(100);
         b.send_blocking(ask).unwrap();
-        assert_eq!(next(&questions, "expire")["serial"], 2);
+        let expired = next(&questions, "invoke");
+        assert_eq!(expired["service"], "questions");
+        assert_eq!(expired["method"], "expire");
+        assert_eq!(expired["serial"], 2);
     }
 
     #[test]
@@ -594,9 +656,11 @@ mod tests {
             tx.send_blocking(json!({"kind":"event","serial":serial,"event":"click","id":id}))
                 .unwrap();
         }
-        let draft = next(&frames, "draft");
+        let draft = next(&frames, "invoke");
+        assert_eq!(draft["service"], "questions");
+        assert_eq!(draft["method"], "draft");
         assert_eq!(draft["serial"], 3);
-        assert_eq!(draft["progress"]["drafts"][0]["selected"], json!(["Blue"]));
+        assert_eq!(draft["params"]["progress"]["drafts"][0]["selected"], json!(["Blue"]));
     }
 
     #[test]
@@ -613,9 +677,11 @@ mod tests {
         sender
             .send_blocking(json!({"kind":"event","event":"click","serial":1,"id":send}))
             .unwrap();
-        let action = next(&frames, "barAction");
-        assert_eq!(action["operation"], "submit");
-        assert_eq!(action["draft"], "test");
+        let action = next(&frames, "invoke");
+        assert_eq!(action["service"], "composer");
+        assert_eq!(action["method"], "barAction");
+        assert_eq!(action["params"]["operation"], "submit");
+        assert_eq!(action["params"]["draft"], "test");
     }
 
     #[test]
@@ -651,6 +717,60 @@ mod tests {
                 if frame["serial"] == serial && frame["key"] == "user:1" {
                     break;
                 }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the locked Desktop archive"]
+    fn embedded_tools_handles_card_over_one_mib() {
+        let (sender, frames) = ReactClient::Tools.open::<Value>().unwrap();
+        let big = "a".repeat(1_250_000);
+        sender
+            .send_blocking(json!({
+                "kind": "show",
+                "serial": 1,
+                "session": "s-large",
+                "workspace": "C:/fixture",
+                "referenceUi": false,
+                "skillUi": false,
+                "maskCredentials": false,
+                "messageQuotes": false
+            }))
+            .unwrap();
+        sender
+            .send_blocking(json!({
+                "kind": "upsert",
+                "serial": 1,
+                "card": {
+                    "key": "user:large",
+                    "content": [{"type": "text", "text": big}],
+                    "facts": {}
+                }
+            }))
+            .unwrap();
+        let large_frame = loop {
+            let frame = next(&frames, "card");
+            if frame["serial"] == 1 && frame["key"] == "user:large" {
+                break frame;
+            }
+        };
+        assert_eq!(large_frame["key"], "user:large");
+        sender
+            .send_blocking(json!({
+                "kind": "upsert",
+                "serial": 1,
+                "card": {
+                    "key": "user:small",
+                    "content": [{"type": "text", "text": "still alive"}],
+                    "facts": {}
+                }
+            }))
+            .unwrap();
+        loop {
+            let frame = next(&frames, "card");
+            if frame["serial"] == 1 && frame["key"] == "user:small" {
+                break;
             }
         }
     }

@@ -58,7 +58,7 @@ export function createInputClient(host, connect) {
     const span = payload.span ?? payload.guard?.span;
     if (!span || span.draftRev !== view.track?.revision || view.edited === span.draftRev) return false;
     view.edited = span.draftRev;
-    emit(view, 'edit', {
+    host.invoke(view, 'input', 'edit', {
       revision: span.draftRev, start: span.start, end: span.end, event,
       text: payload.text ?? payload.claim?.token,
       reference: payload.reference,
@@ -72,7 +72,8 @@ export function createInputClient(host, connect) {
     const locale = createLocale({ english: true });
     const slots = createSlots([...Object.keys(inputSeats), modelOptions, modelPane, overlay]);
     const byId = Object.create(null);
-    const sessionList = createSnapshotStore({ byId });
+    const projectionsBySession = Object.create(null);
+    const sessionList = createSnapshotStore({ byId, projectionsBySession });
     const retainInfo = createSnapshotStore({ retainedBy: { mainView: 1 } });
     const developerTools = createSnapshotStore(false);
     const codingToolsSettings = createSnapshotStore({});
@@ -87,14 +88,15 @@ export function createInputClient(host, connect) {
     const team = createSnapshotStore(teamState());
     const permission = createSnapshotStore(view.controls?.permission
       ? { currentValue: view.controls.permission } : undefined);
-    const projections = { modelSelection: model, permissions: permission, agentTeam: team };
+    const emptyFace = createSnapshotStore(undefined);
+    const projections = { modelSelection: model, permissions: permission, agentTeam: team, workingDirectory: emptyFace };
     let defaultPreset;
     const reflectAgentPreset = (preset = view.controls?.agentPreset ?? defaultPreset) => {
       const blank = view.controls?.agentPresetLocked !== true;
       if (byId[id]?.blank === blank && byId[id]?.projectionValues?.agentPreset === preset) return;
       byId[id] = { id, blank, retainedBy: retainInfo.getSnapshot().retainedBy,
         projectionValues: { agentPreset: preset } };
-      sessionList.set({ byId });
+      sessionList.set({ byId, projectionsBySession });
     };
     view.reflect = () => {
       const next = modelState();
@@ -125,17 +127,18 @@ export function createInputClient(host, connect) {
       sidebarRight: {},
       uiWorkspace: {},
       conversation: { input: { for: () => ({
-        focus: () => emit(view, 'focusComposer'),
-        notify: (_level, text) => emit(view, 'notice', { text }),
+        focus: () => host.invoke(view, 'input', 'focusComposer'),
+        notify: (_level, text) => host.invoke(view, 'input', 'notice', { text }),
       }) } },
     }, view);
     view.publish = ctx.emit;
     const session = {
       sessionId: id, getSnapshot: () => ({ openState: 'open', blank: view.controls?.blank }),
-      projections: { faceOf: name => projections[name] },
+      projections: { faceOf: name => projections[name] ?? emptyFace },
       async command(line) {
-        const preset = /^\/permission (read-only|workspace-write)$/.exec(line)?.[1];
-        if (!preset || view.controls?.locked || view !== host.current) {
+        const preset = /^\/permission (read-only|workspace-write|danger-full-access)$/.exec(line)?.[1];
+        const permLocked = view.controls?.permissionLocked ?? view.controls?.locked ?? false;
+        if (!preset || permLocked || view !== host.current) {
           return { ok: false, error: { code: 'session/permission-unavailable', message: '当前会话不支持此权限。' } };
         }
         const result = await call('commands/execute', { agentId: id, line, submittedAttachments: [] });
@@ -143,7 +146,7 @@ export function createInputClient(host, connect) {
           permission.set({ currentValue: preset });
           return { ok: true, value: { ...result.value, matched: true } };
         }
-        emit(view, 'notice', { text: result.error.message });
+        host.invoke(view, 'input', 'notice', { text: result.error.message });
         return result;
       },
     };
@@ -205,7 +208,8 @@ export function createInputClient(host, connect) {
         async catalog() {
           const result = await call('permissionPresets/catalog', {});
           // The Rust runner advertises the presets it can commit.
-          if (result.ok) result.value.options = result.value.options.filter(({ value }) => value === 'read-only' || value === 'workspace-write');
+          if (result.ok) result.value.options = result.value.options.filter(({ value }) =>
+            value === 'read-only' || value === 'workspace-write' || value === 'danger-full-access');
           return result;
         },
       },
@@ -242,12 +246,8 @@ export function createInputClient(host, connect) {
         list: agentId => invoke('commands/list', agentId),
         async execute(agentId, line, submittedAttachments) {
           assertSession(agentId);
-          const request = ++view.request;
-          const allowed = await new Promise(resolve => {
-            view.commandsPending.set(request, resolve);
-            emit(view, 'run', { revision: view.edited, request, line });
-          });
-          if (!allowed) throw new Error('The command draft changed before selection');
+          const reply = await host.invokeRequest(view, 'input', 'run', { revision: view.edited, line });
+          if (!reply?.allowed) throw new Error('The command draft changed before selection');
           // The native export handler owns the Save dialog and records the same Host command.
           if (line === '/export') return { ok: true, value: { result: { kind: 'success' } } };
           return invoke('commands/execute', agentId, { line, submittedAttachments });
@@ -286,7 +286,7 @@ export function createInputClient(host, connect) {
       if (mountClient(key) && key === 'commands') {
         ctx.get('commandUi').register({
           name: 'file', label: () => '文件', icon: host.primitives.IconPaperclipOutlineRegular, available: () => true,
-          ui: { kind: 'action', run: () => emit(view, 'file', { revision: view.edited }) },
+          ui: { kind: 'action', run: () => host.invoke(view, 'input', 'file', { revision: view.edited }) },
         });
       }
     };
@@ -344,7 +344,10 @@ export function createInputClient(host, connect) {
         return jsx('div', {
           'data-dshr-seat': seat,
           children: React.createElement(component, {
-            ...injected, t: locale.bind(descriptor.locale), locked: view.controls?.locked ?? false,
+            ...injected, t: locale.bind(descriptor.locale),
+            locked: seat === 'permission'
+              ? (view.controls?.permissionLocked ?? view.controls?.locked ?? false)
+              : (view.controls?.locked ?? false),
             renderSlot: renderModelOptions, useMobile: () => false, useDocumentPortal: () => InputPortal,
             useMediaQuery: () => false,
             useProjection: projection,
@@ -373,7 +376,7 @@ export function createInputClient(host, connect) {
 
   function show(message) {
     const view = host.open(message, {
-      children: [], tree: null, request: 0, commandsPending: new Map(),
+      children: [], tree: null,
       emit(tree) { this.tree = tree; this.emitTree(); },
       emitTree() {
         const open = this.controller?.menu.getSnapshot().open === true;
@@ -386,18 +389,16 @@ export function createInputClient(host, connect) {
         };
         visit(this.tree);
         const popup = this.commandPopup?.state.getSnapshot().open === true;
+        const permissionDialog = seats.permission.find(node => node.domRole === 'dialog' || node.portal) ?? null;
+        const permissionRoot = seats.permission.find(node => node !== permissionDialog) ?? null;
         emit(this, 'frame', {
           tree: open || popup ? { id: 0, children: seats.overlay, events: [] } : null,
-          model: inputPopupFlow(seats.model[0]) ?? null, permission: inputPopupFlow(seats.permission[0]) ?? null,
+          model: inputPopupFlow(seats.model[0]) ?? null, permission: inputPopupFlow(permissionRoot) ?? null,
           agentPreset: inputPopupFlow(seats.agentPreset[0]) ?? null, agentLabel: seats.agentLabel[0] ?? null,
-          teamDialog: seats.teamDialog[0] ?? null,
+          teamDialog: seats.teamDialog[0] ?? permissionDialog ?? null,
           open, popup, revision: this.track?.revision ?? 0,
         });
       },
-    });
-    view.disposers.push(() => {
-      for (const resolve of view.commandsPending.values()) resolve(false);
-      view.commandsPending.clear();
     });
     connect({ session: view.session, url: view.url, signal: view.abort.signal })
       .then(remoteHost => mount(view, remoteHost))
@@ -411,24 +412,25 @@ export function createInputClient(host, connect) {
     if (message.kind === 'hide') return host.close();
     const view = host.current;
     if (!view || message.serial !== view.serial) return;
-    if (message.kind === 'run') {
-      const resolve = view.commandsPending.get(message.request);
-      view.commandsPending.delete(message.request);
-      return resolve?.(message.allowed);
-    }
+    if (message.kind === 'reply') return host.dispatch(view, message);
     if (message.kind === 'track') return track(view, message);
     if (message.kind === 'controls') {
       const locked = view.controls?.locked !== message.controls.locked;
+      const prevPermLocked = view.controls?.permissionLocked ?? view.controls?.locked;
+      const nextPermLocked = message.controls.permissionLocked ?? message.controls.locked;
+      const permLocked = prevPermLocked !== nextPermLocked;
       const agentStatus = view.controls?.agentPresetLocked !== message.controls.agentPresetLocked
         || view.controls?.agentPresetEditable !== message.controls.agentPresetEditable;
       view.controls = message.controls;
       flushSync(() => {
         view.reflect?.();
-        if (locked || agentStatus) {
-          if (view.controls.locked) {
+        if (locked || permLocked || agentStatus) {
+          if (locked && view.controls.locked) {
             view.cancelTeamDisable?.();
             host.dispatch(view, { kind: 'outside', serial: view.serial });
             view.commandPopup?.dismiss();
+          } else if (permLocked && nextPermLocked) {
+            host.dispatch(view, { kind: 'outside', serial: view.serial });
           }
           view.render?.();
         }
@@ -476,7 +478,7 @@ export function createInputClient(host, connect) {
           ? 'consumed'
           : view.controller?.arbitrate(message.key, false) ?? 'pass';
       });
-      emit(view, 'key', { revision: message.revision, result, request: message.request });
+      host.invoke(view, 'input', 'key', { revision: message.revision, result, request: message.request });
     } else if (message.kind === 'pointer') {
       if (!view.nodes.get(message.id)?.events.includes(message.event)) return;
       flushSync(() => host.dispatch(view, message));

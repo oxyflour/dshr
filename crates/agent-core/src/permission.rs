@@ -162,6 +162,7 @@ impl Permissions<'_> {
     pub(crate) fn sandbox_mode(&self) -> SandboxMode {
         self.mode.unwrap_or(match self.preset {
             None | Some("workspace-write") => SandboxMode::WorkspaceWrite,
+            Some("danger-full-access") => SandboxMode::FullAccess,
             Some(_) => SandboxMode::ReadOnly,
         })
     }
@@ -252,12 +253,6 @@ impl<'a> Permissions<'a> {
         preset: &'a PermissionPreset,
         events: &mut Vec<Value>,
     ) -> io::Result<()> {
-        if preset.sandbox == SandboxMode::FullAccess {
-            return Err(invalid(format!(
-                "permission preset {:?} requires the original DSH runner",
-                preset.name
-            )));
-        }
         if self.preset.is_none()
             || self
                 .current(config)
@@ -277,11 +272,6 @@ impl<'a> Permissions<'a> {
 
     fn set_sandbox(&mut self, mode: SandboxMode, events: &mut Vec<Value>) -> io::Result<()> {
         if self.mode != Some(mode) {
-            if mode == SandboxMode::FullAccess {
-                return Err(invalid(
-                    "permission mode danger-full-access requires the original DSH runner",
-                ));
-            }
             self.mode = Some(mode);
             events.push(json!({"type": "sandbox/mode", "data": {"mode": mode.name()}}));
         }
@@ -438,27 +428,32 @@ pub(crate) fn admit_profile_management<'a>(
     responder: Option<&mut ApprovalResponder<'_>>,
 ) -> io::Result<Result<ApprovedProfileCall<'a>, ToolReply>> {
     let permissions = session.permissions()?;
-    if permissions.preset == Some("danger-full-access") {
-        return Err(invalid(
-            "restoring an unrestricted profile operation requires the original DSH runner",
-        ));
-    }
     let arguments: Value = serde_json::from_str(&call.arguments)?;
     if !arguments.is_object() {
         return Err(invalid("profile management expects a JSON object"));
+    }
+    let target = SandboxMode::FullAccess;
+    let mode = permissions.sandbox_mode();
+    let policy = permissions.policy.unwrap_or(ApprovalPolicy::Ask);
+    if mode == SandboxMode::FullAccess && policy == ApprovalPolicy::Never {
+        return Ok(Ok(ApprovedProfileCall {
+            call,
+            profile,
+            arguments,
+            mode: target,
+        }));
     }
     let justification = format!(
         "{} {arguments}. This operation can change the profile for all its sessions. Installed Host code runs outside the workspace sandbox.",
         call.name
     );
-    let target = SandboxMode::FullAccess;
     let decision = request_escalation(
         session,
         call,
         cancellation,
         Escalation {
             target,
-            policy: permissions.policy.unwrap_or(ApprovalPolicy::Ask),
+            policy,
             justification: &justification,
         },
         responder,
@@ -498,11 +493,6 @@ pub(crate) fn admit_shell(
 ) -> io::Result<ShellAdmission> {
     let permissions = session.permissions()?;
     let mode = permissions.sandbox_mode();
-    if mode == SandboxMode::FullAccess || permissions.preset == Some("danger-full-access") {
-        return Err(invalid(
-            "restoring an unrestricted shell requires the original DSH runner",
-        ));
-    }
     let policy = permissions.policy.unwrap_or(ApprovalPolicy::Ask);
     let mut input = serde_json::from_str::<Value>(&call.arguments)?;
     let Some(arguments) = input.as_object_mut() else {
@@ -815,4 +805,98 @@ fn approval_cancellation_distinguishes_an_aborted_turn() {
         error(ApprovalDecision::Reject).code,
         "SANDBOX_ESCALATION_REJECTED"
     );
+}
+
+#[test]
+fn full_access_preset_and_admissions_work_natively() -> io::Result<()> {
+    let config = PermissionConfig {
+        presets: vec![
+            PermissionPreset {
+                name: "read-only".into(),
+                sandbox: SandboxMode::ReadOnly,
+                approval: ApprovalPolicy::Ask,
+            },
+            PermissionPreset {
+                name: "workspace-write".into(),
+                sandbox: SandboxMode::WorkspaceWrite,
+                approval: ApprovalPolicy::Ask,
+            },
+            PermissionPreset {
+                name: "danger-full-access".into(),
+                sandbox: SandboxMode::FullAccess,
+                approval: ApprovalPolicy::Never,
+            },
+        ],
+        default_preset: Some(1),
+        sandbox: SandboxMode::WorkspaceWrite,
+        approval: ApprovalPolicy::Ask,
+        persist_defaults: false,
+    };
+    let empty = Permissions {
+        preset: None,
+        mode: None,
+        policy: None,
+    };
+    let events = empty.update(&config, Some("danger-full-access"), None, false)?;
+    assert!(events.iter().any(|event| {
+        event["type"] == "permission/preset" && event["data"]["preset"] == "danger-full-access"
+    }));
+    assert!(events.iter().any(|event| {
+        event["type"] == "sandbox/mode" && event["data"]["mode"] == "danger-full-access"
+    }));
+    assert!(events.iter().any(|event| {
+        event["type"] == "approval/policy" && event["data"]["policy"] == "never"
+    }));
+    assert!(matches!(
+        Permissions {
+            preset: Some("danger-full-access"),
+            mode: None,
+            policy: None,
+        }
+        .sandbox_mode(),
+        SandboxMode::FullAccess
+    ));
+
+    let root = tempfile::tempdir()?;
+    let workspace = root.path().join("workspace");
+    let storage = root.path().join("sessions");
+    let profile = root.path().join("profile");
+    std::fs::create_dir_all(&workspace)?;
+    std::fs::create_dir_all(&storage)?;
+    std::fs::create_dir_all(&profile)?;
+    let store = crate::PersistenceBackend::Rust(dshr_session_log::SessionPersistence::new(
+        &storage,
+        dshr_session_log::Encoding::Zstandard,
+    )?);
+    let mut session = Session::open(crate::SessionLocation::new(
+        store,
+        &workspace,
+        "full-access-test".into(),
+        true,
+    )?)?;
+    session.commit(events)?;
+    assert!(matches!(session.sandbox_mode()?, SandboxMode::FullAccess));
+
+    let cancel = Cancellation::default();
+    let shell_call = ToolCall {
+        id: "call-shell".into(),
+        name: "pwsh".into(),
+        arguments: r#"{"command":"Write-Output ok","description":"test"}"#.into(),
+    };
+    assert!(matches!(
+        admit_shell(&mut session, &shell_call, &cancel, None)?,
+        ShellAdmission::Allowed {
+            mode: SandboxMode::FullAccess,
+            arguments: None,
+        }
+    ));
+    let profile_call = ToolCall {
+        id: "call-profile".into(),
+        name: "plugin_list".into(),
+        arguments: "{}".into(),
+    };
+    assert!(
+        admit_profile_management(&mut session, &profile_call, &profile, &cancel, None)?.is_ok()
+    );
+    Ok(())
 }

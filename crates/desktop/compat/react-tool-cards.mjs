@@ -220,7 +220,7 @@ export function createToolCardClient(host, archive) {
         node: { location, data: { ...data, turn } }, t: assistantText,
         turnProcess: {
           open: data.open, foldable: data.foldable, hasContent: data.hasContent ?? true,
-          setOpen: open => host.emit(view, 'processDisclosure', { card: key, turn, open }),
+          setOpen: open => host.invoke(view, 'tools', 'processDisclosure', { card: key, turn, open }),
         },
       }),
     });
@@ -372,7 +372,7 @@ export function createToolCardClient(host, archive) {
           finalNode: { messageId: feedbackId ?? undefined }, blocks: [{ kind: 'text', text }],
         },
       } }, useAccess: () => canFork, useChat: useActionChat, usePerformanceUsage: select => select(view.performanceUsage),
-      renderSlot, forkAt: seq => host.emit(view, 'branch', { card: card.key, seq }), t: assistantText,
+      renderSlot, forkAt: seq => host.invoke(view, 'tools', 'branch', { card: card.key, seq }), t: assistantText,
     }) });
   });
 
@@ -383,10 +383,10 @@ export function createToolCardClient(host, archive) {
     const useFileContext = React.useMemo(() => fileMenu.useFor(view, card.key), [view, card.key]);
     const renderImageSlot = React.useMemo(() => imageRenderer(useFileContext), [useFileContext]);
     const openFile = React.useCallback((path, options) => {
-      host.emit(view, 'file', { card: card.key, path, line: options?.line });
+      host.invoke(view, 'tools', 'file', { card: card.key, path, line: options?.line });
     }, [view, card.key]);
     const inspectCall = React.useCallback(id => setInspected(current => current === id ? null : id), []);
-    const showQuestion = React.useCallback(id => host.emit(view, 'question', { card: card.key, id }), [view, card.key]);
+    const showQuestion = React.useCallback(id => host.invoke(view, 'tools', 'question', { card: card.key, id }), [view, card.key]);
     const renderSlot = React.useCallback((name, owner, { entryKey, fallback } = {}) => {
       if (name === toolSeat && entryKey === 'skill' && view.skillUi === false) return fallback;
       const specialized = name === toolSeat ? cordis.entry(view, entryKey) : undefined;
@@ -418,7 +418,7 @@ export function createToolCardClient(host, archive) {
       detail && jsx(host.primitives.ContentBlock, { label: t('row.inspect'), labels: { copy: t('copy'), copied: t('copied') },
         lines: [t('row.input'), detail.argsRaw, t('row.output'), ...(detail.content ?? []).map(block =>
           block.type === 'text' ? block.text : JSON.stringify(block))].flatMap(text => text.split(/\r?\n/)) }, 'inspect'),
-      card.child && jsx('button', { 'aria-label': '在侧栏打开子会话', onClick: () => host.emit(view, 'child', { card: card.key }),
+      card.child && jsx('button', { 'aria-label': '在侧栏打开子会话', onClick: () => host.invoke(view, 'tools', 'child', { card: card.key }),
         style: { flexDirection: 'row', color: '#888888', fontSize: 12, padding: [3, 6] }, children: '在侧栏打开子会话' }, 'child'),
     ] });
   });
@@ -441,11 +441,11 @@ export function createToolCardClient(host, archive) {
         })}`]?.files;
         if (sessionId === view.session && seq === card.changes?.seq && turn === card.changes?.turn
           && Number.isSafeInteger(index) && index >= 0 && files?.[index]) {
-          host.emit(view, 'openChangesReview', { card: card.key, seq, turn, index });
+          host.invoke(view, 'tools', 'openChangesReview', { card: card.key, seq, turn, index });
         }
       },
       renderSlot: presentedFiles.render,
-      openFile: path => host.emit(view, 'file', { card: card.key, path }),
+      openFile: path => host.invoke(view, 'tools', 'file', { card: card.key, path }),
     }) });
   }
 
@@ -487,6 +487,22 @@ export function createToolCardClient(host, archive) {
       chatSettings.set({ value: message.chatPreferences ?? { transcriptView: 'standard' } });
       const store = createSnapshotStore(new Map());
       const frames = new Map();
+      const MAX_CARD_BYTES = 12 * 1024 * 1024;
+      const utf8ByteLength = text => {
+        let bytes = 0;
+        for (let i = 0; i < text.length; i++) {
+          const code = text.charCodeAt(i);
+          if (code < 0x80) bytes += 1;
+          else if (code < 0x800) bytes += 2;
+          else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+            bytes += 4;
+            i++;
+          } else bytes += 3;
+        }
+        return bytes;
+      };
+      const exceedsCardLimit = encoded =>
+        encoded.length * 3 > MAX_CARD_BYTES && utf8ByteLength(encoded) > MAX_CARD_BYTES;
       const view = host.open(message, { store, review: createSnapshotStore(null), previews: createSnapshotStore(new Map(previews)),
         fileDrag: fileDrag.actions, performanceUsage: message.performanceUsage ?? 'compact',
         navigationViewport: navigation.viewport(), chatLocale: assistantText,
@@ -496,6 +512,28 @@ export function createToolCardClient(host, archive) {
             if (!child?.seat) continue;
             if ([fileMenuSeat, quoteSeat, fileDragSeat, feedbackSeat].includes(child.seat) && !child.children.length && !frames.has(child.seat)) continue;
             const encoded = JSON.stringify(child);
+            if (exceedsCardLimit(encoded)) {
+              const sentinel = `__oversized__:${encoded.length}`;
+              if (frames.get(child.seat) === sentinel) continue;
+              frames.set(child.seat, sentinel);
+              const fallback = {
+                id: child.id,
+                tag: 'div',
+                seat: child.seat,
+                style: { fullWidth: true, padding: [6, 8], fontSize: 12 },
+                events: [],
+                children: [{
+                  id: 0,
+                  tag: 'span',
+                  style: { fontSize: 12 },
+                  events: [],
+                  text: '此条目内容过大，无法直接显示',
+                  children: [],
+                }],
+              };
+              host.emit(view, 'card', { key: child.seat, tree: fallback });
+              continue;
+            }
             if (frames.get(child.seat) === encoded) continue;
             frames.set(child.seat, encoded);
             host.emit(view, 'card', { key: child.seat, tree: child });
@@ -503,7 +541,6 @@ export function createToolCardClient(host, archive) {
           for (const key of frames.keys()) if (!activeSeats.has(key)) frames.delete(key);
         } });
       view.disposers.push(() => { view.pendingOps.clear(); });
-      view.disposers.push(presentedFiles.clear);
       view.disposers.push(fileMenu.clear);
       view.disposers.push(quote.clear);
       view.disposers.push(() => { for (const preview of previews.values()) preview.clear(); });
@@ -545,9 +582,7 @@ export function createToolCardClient(host, archive) {
     if (message.kind === 'cordisClientRetract') return cordis.retract(view, message);
     if (message.kind === 'scheduleCatalogChanged') return schedules.changed();
     if (message.kind === 'skillCatalogChanged') return view.skillCatalogChanged?.();
-    if (message.kind === 'presentedFileResult') return presentedFiles.result(message);
     if (message.kind === 'showFileMenu') return fileMenu.show(view, message);
-    if (message.kind === 'fileMenuResult') return fileMenu.reply(message);
     if (message.kind === 'showReview') {
       const card = view.store.getSnapshot().get(message.card);
       if (card?.changes?.seq === message.seq && card.changes.turn === message.turn) view.review.set(message);
@@ -562,8 +597,6 @@ export function createToolCardClient(host, archive) {
       }
       return previews.get(docked).show(view, message);
     }
-    if (message.kind === 'filePreviewResult') return previews.get(docked)?.reply(message);
-    if (message.kind === 'imageDragResult') return fileDrag.reply(message.ticket, message.started);
     if (message.kind === 'closeFilePreview') return previews.get(docked)?.clear();
     if (message.kind === 'showFeedback') return view.feedback.show();
     if (message.kind === 'showMessageFeedback') return view.feedback.message(message.messageId, message.rating);

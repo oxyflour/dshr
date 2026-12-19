@@ -83,12 +83,12 @@ export function registerWorkDocks(host, slots, archive, components) {
       // session cannot reach this queue's promise table.
       let pending;
       const actx = { get: () => ({
-        updateQueue: (id, action) => pending ??= new Promise((resolve, reject) => {
-          const receipt = ++view.receipt;
-          view.replies.set(receipt, result => result.ok ? resolve() : reject(new Error('Queue action rejected')));
-          host.emit(view, 'queue', { receipt, id, action });
-        }).finally(() => { pending = undefined; }),
-        input: { for: () => ({ notify: (_, text) => host.emit(view, 'queueNotice', { text }) }) },
+        updateQueue: (id, action) => pending ??= host.invokeRequest(view, 'composer', 'queue', { id, action })
+          .then(result => {
+            if (!result?.ok) throw new Error('Queue action rejected');
+          })
+          .finally(() => { pending = undefined; }),
+        input: { for: () => ({ notify: (_, text) => host.invoke(view, 'composer', 'queueNotice', { text }) }) },
       }) };
       sessionServices.set(view.session, actx);
       try { return queue.descriptor.inject(view.session); }

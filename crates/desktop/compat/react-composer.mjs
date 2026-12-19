@@ -35,11 +35,9 @@ export function createComposerClient(host, archive) {
     remote: { commands: { execute(_session, command) {
       const view = host.current;
       if (!view || command !== '/plan off') return { ok: false, error: { code: 'unavailable', message: '无法退出计划模式' } };
-      return new Promise(resolve => {
-        const receipt = ++view.receipt;
-        view.replies.set(receipt, resolve);
-        host.emit(view, 'planExit', { receipt });
-      });
+      return host.invokeRequest(view, 'composer', 'planExit').then(
+        result => result ?? { ok: false, error: { code: 'unavailable', message: '会话已切换' } },
+      );
     } } },
   });
   const goal = slots.get(goalSeat, 'goal');
@@ -60,18 +58,15 @@ export function createComposerClient(host, archive) {
       view.dropped = files.map(file => file.nativeIndex);
       return null;
     }, [view]);
-    const action = (operation, objective) => new Promise(resolve => {
-      const receipt = ++view.receipt;
-      view.replies.set(receipt, resolve);
-      host.emit(view, 'goal', { receipt, action: { operation, objective,
-        target: { id: current.id, revision: current.revision } } });
-    });
+    const action = (operation, objective) => host.invokeRequest(view, 'composer', 'goal', {
+      action: { operation, objective, target: { id: current.id, revision: current.revision } },
+    }).then(result => result ?? { ok: false, error: { code: 'unavailable', message: '会话已切换' } });
     const renderAttachmentElement = (props = {}) => jsx(attachment.component, {
       ...attachmentServices, attachments, uploads, canAcceptDrop, onAddFiles: add, t: attachmentText,
       useDocumentPortal: () => host.DocumentPortal,
       uploadFailureText: reason => reason,
-      onRemoveAttachment: id => host.emit(view, 'remove', { id }),
-      onRetryFile: id => host.emit(view, 'retry', { id }),
+      onRemoveAttachment: id => host.invoke(view, 'composer', 'remove', { id }),
+      onRetryFile: id => host.invoke(view, 'composer', 'retry', { id }),
       ...props,
     });
     const renderAttachments = (props = {}) => jsx('div', {
@@ -103,15 +98,9 @@ export function createComposerClient(host, archive) {
   return { receive(message) {
     if (message.kind === 'hide') return host.close();
     if (message.kind === 'show') {
-      const view = host.open(message, { state: createSnapshotStore(message.snapshot), receipt: 0, replies: new Map() });
+      const view = host.open(message, { state: createSnapshotStore(message.snapshot) });
       view.updateDecorations = draftDecorations(host, work.draftInput, view);
       view.decorations = view.updateDecorations(message.snapshot.draftDecorations ?? message.snapshot.draftReferences ?? []);
-      view.disposers.push(() => {
-        for (const resolve of view.replies.values()) {
-          resolve({ ok: false, error: { code: 'unavailable', message: '会话已切换' } });
-        }
-        view.replies.clear();
-      });
       host.mount(view, jsx(Composer, { view }));
       return;
     }
@@ -120,14 +109,10 @@ export function createComposerClient(host, archive) {
     if (message.kind === 'update') {
       view.decorations = view.updateDecorations(message.snapshot.draftDecorations ?? message.snapshot.draftReferences ?? []);
       view.state.set(message.snapshot);
-    } else if (message.kind === 'goalResult' || message.kind === 'queueResult' || message.kind === 'planExitResult') {
-      const resolve = view.replies.get(message.receipt);
-      view.replies.delete(message.receipt);
-      resolve?.(message.result);
     } else if (message.kind === 'fileDrag' && message.phase === 'drop') {
       view.dropped = [];
       host.dispatch(view, message);
-      host.emit(view, 'dropResult', { token: message.token, indices: view.dropped });
+      host.invoke(view, 'composer', 'dropResult', { token: message.token, indices: view.dropped });
     } else {
       host.dispatch(view, message);
     }

@@ -65,17 +65,36 @@ export function contentPrimitives({ jsx, token, controls, action }) {
       () => setWrapped(value => !value), 'wrap');
     const more = overflow > 0 && button(expanded ? labels.collapse : labels.expand?.(overflow),
       () => setExpanded(value => !value), 'expand');
+    const allStrings = visible.every(line => typeof line === 'string');
+    const MAX_RICH_LINES = 1500;
+    const MAX_TEXT_CHARS = 512 * 1024;
+    let bodyContent;
+    if (allStrings) {
+      const joined = visible.join('\n');
+      bodyContent = joined.length > MAX_TEXT_CHARS
+        ? `${joined.slice(0, MAX_TEXT_CHARS)}\n… 已截断 ${joined.length - MAX_TEXT_CHARS} 个字符（点击复制可获取完整内容）`
+        : joined;
+    } else {
+      const omitted = Math.max(0, visible.length - MAX_RICH_LINES);
+      const rendered = omitted > 0 ? visible.slice(0, MAX_RICH_LINES) : visible;
+      bodyContent = rendered.map((line, i) => jsx('div', {
+        style: { ...column, fullWidth: wrapped, flexNone: true, minHeight: 18, color: line.color },
+        children: typeof line === 'string' ? line : line.text,
+      }, i));
+      if (omitted > 0) {
+        bodyContent.push(jsx('div', {
+          style: { ...column, fullWidth: wrapped, flexNone: true, minHeight: 18, color: muted() },
+          children: `… 已省略 ${omitted} 行（点击复制可获取完整内容）`,
+        }, 'truncated-notice'));
+      }
+    }
     return jsx('div', { className, style: { ...column, gap: 4, padding: [6, 8], radius: 7,
       backgroundColor: surface(), borderColor: token('--dsw-alias-border-l1') }, children: [
       (label || copy || wrap) && jsx('div', { style: { ...row, justifyContent: 'space-between' }, children: [
         jsx('span', { style: { color: muted(), flexGrow: true, fontSize: 12 }, children: label }, 'label'), copy, wrap,
       ] }, 'toolbar'),
       jsx('pre', { style: { ...column, monospace, fontSize: 12, lineHeight: 18, maxHeight: 240, scroll: true,
-        horizontalScroll: !wrapped, noWrap: !wrapped }, children: visible.every(line => typeof line === 'string')
-        ? visible.join('\n') : visible.map((line, i) => jsx('div', {
-        style: { ...column, fullWidth: wrapped, flexNone: true, minHeight: 18, color: line.color },
-        children: typeof line === 'string' ? line : line.text,
-      }, i)) }, 'body'), more,
+        horizontalScroll: !wrapped, noWrap: !wrapped }, children: bodyContent }, 'body'), more,
     ] });
   }
 

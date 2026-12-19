@@ -8,8 +8,7 @@ use std::sync::Arc;
 use dshr_agent_core::{
     AssistantDelta, ModelDelta, SessionHistory, TextKind, ToolArguments, TurnOutlineEntry,
 };
-use gpui::{AnyElement, App, Div, Entity, IntoElement, div, prelude::*, px};
-use rok_ui::prelude::{ActiveTheme, Button, IconName};
+use gpui::{AnyElement, App, Entity, IntoElement, div, prelude::*, px};
 use serde_json::{Value, json};
 
 use crate::file_preview::{FeedbackRating, FilePreview};
@@ -19,7 +18,6 @@ use super::{
     Conversation, Message, MessageAttachment, MessageRole,
     markdown_view::Markdown,
     react_tool_cards::{self, CardSource},
-    session_plugins::SessionResourceTarget,
     session_subagents::{self, SubagentActivation, SubagentEntry},
 };
 
@@ -133,6 +131,7 @@ pub(super) enum Row {
         text: String,
         markdown: Markdown,
         running: bool,
+        #[cfg(test)]
         open: bool,
     },
     Tool(ToolRow),
@@ -1362,13 +1361,11 @@ impl TranscriptRows {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn toggle(&mut self, index: usize) -> Option<ReplaceRows> {
         let open = match self.rows.get_mut(index)? {
             Row::Reasoning { open, .. } => open,
-            #[cfg(test)]
             Row::Tool(tool) => &mut tool.open,
-            #[cfg(not(test))]
-            Row::Tool(_) => return None,
             Row::Message(_)
             | Row::GoalCommandInput { .. }
             | Row::TurnAnchor
@@ -1475,6 +1472,7 @@ impl TranscriptRows {
                         text: delta.text,
                         markdown: Markdown::default(),
                         running: true,
+                        #[cfg(test)]
                         open: false,
                     },
                     DeltaKind::Tool {
@@ -1518,9 +1516,17 @@ impl TranscriptRows {
                 Row::Reasoning {
                     hosted_id,
                     hosted_revision,
+                    #[cfg(test)]
                     open,
                     ..
-                } => Some((*hosted_id, *hosted_revision + 1, *open)),
+                } => Some((
+                    *hosted_id,
+                    *hosted_revision + 1,
+                    #[cfg(test)]
+                    *open,
+                    #[cfg(not(test))]
+                    false,
+                )),
                 _ => None,
             });
         let mut live_text = self.rows[start..old_end]
@@ -1558,7 +1564,7 @@ impl TranscriptRows {
                     }
                 }
                 Some("reasoning") => {
-                    let (hosted_id, hosted_revision, open) = live_reasoning
+                    let (hosted_id, hosted_revision, _open) = live_reasoning
                         .next()
                         .unwrap_or_else(|| (super::next_hosted_text_id(), 0, false));
                     if let Some(text) = block["text"]
@@ -1572,7 +1578,8 @@ impl TranscriptRows {
                             text: text.into(),
                             markdown: Markdown::default(),
                             running: false,
-                            open,
+                            #[cfg(test)]
+                            open: _open,
                         });
                     }
                 }
@@ -2108,124 +2115,105 @@ impl Row {
         &self,
         index: usize,
         entity: &Entity<Conversation>,
-        font_size: f32,
+        _font_size: f32,
         cx: &App,
     ) -> Option<AnyElement> {
-        let activity = match self {
-            Self::Message(_) => return None,
-            Self::GoalCommandInput { seq, event } => {
-                return Some(react_tool_cards::render_card(
-                    CardSource::GoalCommandInput { seq: *seq, event },
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
-            Self::TurnAnchor => return Some(div().h(px(6.)).into_any_element()),
-            Self::WorkspaceReview { seq, turn } => {
-                return Some(react_tool_cards::render_card(
-                    CardSource::WorkspaceReview {
-                        seq: *seq,
-                        turn: *turn,
-                    },
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
-            Self::Deliverables { turn, files } => {
-                return Some(super::react_tool_cards::render_card(
-                    super::react_tool_cards::CardSource::Deliverables { turn: *turn, files },
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
+        match self {
+            Self::Message(_) => None,
+            Self::GoalCommandInput { seq, event } => Some(react_tool_cards::render_card(
+                CardSource::GoalCommandInput { seq: *seq, event },
+                index,
+                entity,
+                cx,
+            )),
+            Self::TurnAnchor => Some(div().h(px(6.)).into_any_element()),
+            Self::WorkspaceReview { seq, turn } => Some(react_tool_cards::render_card(
+                CardSource::WorkspaceReview {
+                    seq: *seq,
+                    turn: *turn,
+                },
+                index,
+                entity,
+                cx,
+            )),
+            Self::Deliverables { turn, files } => Some(super::react_tool_cards::render_card(
+                super::react_tool_cards::CardSource::Deliverables { turn: *turn, files },
+                index,
+                entity,
+                cx,
+            )),
             Self::ScheduleCreated {
                 turn,
                 end_seq,
                 events,
-            } => {
-                return Some(react_tool_cards::render_card(
-                    CardSource::ScheduleCreated {
-                        turn: *turn,
-                        end_seq: *end_seq,
-                        events,
-                    },
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
+            } => Some(react_tool_cards::render_card(
+                CardSource::ScheduleCreated {
+                    turn: *turn,
+                    end_seq: *end_seq,
+                    events,
+                },
+                index,
+                entity,
+                cx,
+            )),
             Self::SubmittedPlans {
                 turn,
                 end_seq,
                 events,
-            } => {
-                return Some(react_tool_cards::render_card(
-                    CardSource::SubmittedPlans {
-                        turn: *turn,
-                        end_seq: *end_seq,
-                        events,
-                    },
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
-            Self::WorkflowRun(run) => {
-                return Some(react_tool_cards::render_card(
-                    CardSource::WorkflowRun(run),
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
-            Self::Tool(tool) => {
-                return Some(super::react_tool_cards::render_card(
-                    super::react_tool_cards::CardSource::Tool(tool),
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
-            Self::Retry(retry) => {
-                return Some(react_tool_cards::render_card(
-                    CardSource::ModelStatus {
-                        key: retry.hosted_key(),
-                        revision: retry.hosted_revision,
-                        node: retry.hosted_node(),
-                    },
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
-            Self::TurnFailure { seq, failure } => {
-                return Some(react_tool_cards::render_card(
-                    CardSource::ModelStatus {
-                        key: format!("turn-error:{seq}"),
-                        revision: *seq,
-                        node: json!({"kind":"turn-error", "data":failure}),
-                    },
-                    index,
-                    entity,
-                    cx,
-                ));
-            }
+            } => Some(react_tool_cards::render_card(
+                CardSource::SubmittedPlans {
+                    turn: *turn,
+                    end_seq: *end_seq,
+                    events,
+                },
+                index,
+                entity,
+                cx,
+            )),
+            Self::WorkflowRun(run) => Some(react_tool_cards::render_card(
+                CardSource::WorkflowRun(run),
+                index,
+                entity,
+                cx,
+            )),
+            Self::Tool(tool) => Some(super::react_tool_cards::render_card(
+                super::react_tool_cards::CardSource::Tool(tool),
+                index,
+                entity,
+                cx,
+            )),
+            Self::Retry(retry) => Some(react_tool_cards::render_card(
+                CardSource::ModelStatus {
+                    key: retry.hosted_key(),
+                    revision: retry.hosted_revision,
+                    node: retry.hosted_node(),
+                },
+                index,
+                entity,
+                cx,
+            )),
+            Self::TurnFailure { seq, failure } => Some(react_tool_cards::render_card(
+                CardSource::ModelStatus {
+                    key: format!("turn-error:{seq}"),
+                    revision: *seq,
+                    node: json!({"kind":"turn-error", "data":failure}),
+                },
+                index,
+                entity,
+                cx,
+            )),
             Self::Reasoning {
                 hosted_id,
                 hosted_revision,
                 text,
-                markdown,
                 running,
-                open,
+                ..
             } => {
                 let visible = reasoning_text(text);
                 if visible.trim().is_empty() {
                     return Some(div().into_any_element());
                 }
-                if let Some(card) = super::react_tool_cards::render_message_text(
+                super::react_tool_cards::render_message_text(
                     super::react_tool_cards::CardSource::Assistant {
                         id: *hosted_id,
                         revision: *hosted_revision,
@@ -2239,46 +2227,10 @@ impl Row {
                     None,
                     entity,
                     cx,
-                ) {
-                    return Some(card);
-                }
-                let preview: String = visible
-                    .lines()
-                    .find(|line| !line.trim().is_empty())
-                    .unwrap_or_default()
-                    .trim()
-                    .chars()
-                    .take(80)
-                    .collect();
-                let label = if *running {
-                    "思考中"
-                } else {
-                    "思考过程"
-                };
-                let body = open.then(|| {
-                    div()
-                        .min_w_0()
-                        .pl_3()
-                        .py_1()
-                        .child(markdown.render_with_files(
-                            visible,
-                            index,
-                            (font_size - 1.).max(12.),
-                            SessionResourceTarget::new(entity, cx),
-                            *running,
-                            Some(entity),
-                            cx,
-                        ))
-                });
-                ActivityCard {
-                    label: label.to_owned(),
-                    preview,
-                    open: *open,
-                    body,
-                }
+                )
+                .or_else(|| Some(div().into_any_element()))
             }
-        };
-        Some(activity.render(index, entity, cx).into_any_element())
+        }
     }
 }
 
@@ -2526,62 +2478,6 @@ impl TranscriptRows {
         (row.process_member_key()?.as_str() == key)
             .then(|| row.render_activity(index, entity, font_size, cx))
             .flatten()
-    }
-}
-
-struct ActivityCard {
-    label: String,
-    preview: String,
-    open: bool,
-    body: Option<Div>,
-}
-
-impl ActivityCard {
-    fn render(self, index: usize, entity: &Entity<Conversation>, cx: &App) -> Div {
-        let entity = entity.clone();
-        let toggle = Button::new(("activity", index))
-            .small()
-            .ghost()
-            .icon(if self.open {
-                IconName::ChevronDown
-            } else {
-                IconName::ChevronRight
-            })
-            .label(self.label)
-            .on_click(move |_, _, cx| {
-                entity.update(cx, |conversation, cx| {
-                    if let Some(change) = conversation.messages.toggle(index) {
-                        conversation.update_transcript(change);
-                        cx.notify();
-                    }
-                });
-            });
-        div()
-            .w_full()
-            .min_w_0()
-            .px_5()
-            .py_1()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .text_sm()
-            .text_color(cx.theme().colors.muted_foreground)
-            .child(
-                div()
-                    .flex()
-                    .min_w_0()
-                    .items_center()
-                    .gap_2()
-                    .child(toggle)
-                    .when(!self.preview.is_empty(), |row| {
-                        row.child(div().min_w_0().truncate().child(self.preview))
-                    }),
-            )
-            .children(self.body.map(|body| {
-                body.id(("activity-body", index))
-                    .max_h(px(320.))
-                    .overflow_y_scroll()
-            }))
     }
 }
 

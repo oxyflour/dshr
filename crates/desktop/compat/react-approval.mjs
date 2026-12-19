@@ -33,7 +33,7 @@ export function createApprovalClient(host) {
       signal: view.abort.signal,
     }, () => undefined);
     request.then(decision => {
-      if (decision === 'allowed-once' || decision === 'rejected') emit(view, 'decision', { decision });
+      if (decision === 'allowed-once' || decision === 'rejected') host.invoke(view, 'approval', 'decision', { decision });
     }).catch(error => {
       if (!view.abort.signal.aborted) emit(view, 'error', { text: error.message });
     });
@@ -42,7 +42,7 @@ export function createApprovalClient(host) {
     if (!matched) throw new Error('Original approval Slot did not select the request');
     const { renderFactorySlot } = createSlotRenderer(jsx, slots, {
       locale, bindFactory: () => ({ useDocumentPortal: () => React.Fragment,
-        renderSlot: () => view.detail ? jsx('div', { children: view.detail }) : null }),
+        renderSlot: () => view.detail || null }),
     });
     host.mount(view, React.createElement(Panel, {
       matched,

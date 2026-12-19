@@ -47,7 +47,8 @@ pub(crate) fn presented_file(session: &mut Session, path: &Path) -> io::Result<P
 
 pub(crate) fn workspace_capture_path(session: &Session, path: &Path) -> io::Result<PathBuf> {
     let cwd = crate::workspace_context::working_directory(session)?;
-    let directory = paths::SearchDirectory::at(session.workspace(), &cwd)?;
+    let unrestricted = session.sandbox_mode()? == dshr_agent_core::SandboxMode::FullAccess;
+    let directory = paths::SearchDirectory::at(session.workspace(), &cwd, unrestricted)?;
     let (display, checked) = directory.file_target(&read::expand_home(
         path.to_str()
             .ok_or_else(|| invalid("invalid workspace change path"))?,
@@ -56,7 +57,7 @@ pub(crate) fn workspace_capture_path(session: &Session, path: &Path) -> io::Resu
 }
 
 pub(crate) fn presented_file_at(workspace: &Path, cwd: &Path, path: &Path) -> io::Result<PathBuf> {
-    resolve_presentation(&paths::SearchDirectory::at(workspace, cwd)?, path)
+    resolve_presentation(&paths::SearchDirectory::at(workspace, cwd, false)?, path)
 }
 
 fn resolve_presentation(directory: &paths::SearchDirectory, path: &Path) -> io::Result<PathBuf> {
@@ -72,7 +73,7 @@ pub(crate) fn open_scoped_text(
     root: &Path,
     path: &Path,
 ) -> io::Result<Option<(String, io::Take<std::fs::File>)>> {
-    let directory = paths::SearchDirectory::at(root, root)?;
+    let directory = paths::SearchDirectory::at(root, root, false)?;
     let display = path
         .to_str()
         .ok_or_else(|| invalid("context path is not Unicode"))?;

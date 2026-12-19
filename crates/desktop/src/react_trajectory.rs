@@ -1,12 +1,7 @@
-use std::{collections::HashMap, rc::Rc, time::Duration};
+use std::{rc::Rc, time::Duration};
 
-use async_channel::Sender;
-use gpui::{
-    AnyElement, ClipboardItem, Context, FocusHandle, KeyDownEvent, ScrollHandle, Subscription,
-    Task, Window, div, prelude::*,
-};
+use gpui::{AnyElement, Context, KeyDownEvent, Task, Window, div, prelude::*};
 use rok_ui::prelude::{ActiveTheme, InputEvent};
-use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{
@@ -14,83 +9,26 @@ use super::{
     composer_attachments::thumbnail_path,
     markdown_view::Markdown,
     react_host::{
-        Event, FloatingPanel, Focus, FocusStyle, Geometry, HorizontalRequest, Keyboard, Node,
-        Presentation, ReactClient, Scroll, Surface, TextField, composing,
+        Event, Focus, FocusStyle, Keyboard, Presentation, ReactClient, Scroll, Surface, TextField,
+        composing,
     },
+    react_protocol::{HostedClient, HostedSurfaceState, ProtocolEnvelope, ProtocolFrame},
 };
 
 const PAGE_SIZE: usize = 200;
 
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-#[allow(clippy::enum_variant_names)]
-enum Frame {
-    Frame {
-        tree: Option<Box<Node>>,
-    },
-    LoadOlder,
-    Scroll {
-        id: u32,
-        horizontal: Option<HorizontalRequest>,
-    },
-    Focus {
-        id: u32,
-    },
-    Copy {
-        text: String,
-    },
-    External {
-        url: String,
-    },
-    Error {
-        text: String,
-    },
-}
-
-#[derive(Deserialize)]
-struct Reply {
-    serial: Option<u64>,
-    #[serde(flatten)]
-    frame: Frame,
-}
-
-struct Control {
-    focus: FocusHandle,
-    _events: [Subscription; 2],
-}
-
 struct Active {
     scope: TurnScope,
-    serial: u64,
-    worker: Option<Sender<Value>>,
+    client: HostedClient,
+    surface: HostedSurfaceState,
     first: usize,
     end: usize,
     loaded: bool,
     older: bool,
-    tree: Option<Node>,
-    error: Option<String>,
-    controls: HashMap<u32, Control>,
-    scroll: HashMap<u32, ScrollHandle>,
-    measures: HashMap<u32, Geometry>,
-    input_focus: Option<u32>,
     _feed: Option<Task<()>>,
 }
 
 impl Active {
-    fn send(&self, mut message: Value) {
-        if let Some(worker) = &self.worker {
-            message["serial"] = self.serial.into();
-            let _ = worker.try_send(message);
-        }
-    }
-
-    fn event(&self, id: u32, event: &str, mut fields: Value) {
-        fields["kind"] = "event".into();
-        fields["id"] = id.into();
-        fields["event"] = event.into();
-        self.send(fields);
-    }
-
     fn read(&mut self, entries: &[Value]) {
         let end = entries.len();
         let (first, last, change) = if !self.loaded || self.end > end {
@@ -107,7 +45,7 @@ impl Active {
         } else {
             return;
         };
-        self.send(
+        self.client.send_scoped(
             json!({ "kind": "history", "change": change, "events": &entries[first..last],
             "hasMore": self.first > 0 }),
         );
@@ -144,7 +82,9 @@ impl ReactTrajectory {
                 && let InputEvent::Changed(value) = event
                 && let Some(id) = client.input.edited(value)
             {
-                active.event(id, "change", json!({ "value": value.as_ref() }));
+                active
+                    .client
+                    .event(active.client.serial, id, "change", json!({ "value": value.as_ref() }));
             }
         })
         .detach();
@@ -187,21 +127,18 @@ impl Conversation {
         client.input.bind(None, cx);
         client.active = Some(Active {
             scope: scope.clone(),
-            serial,
-            worker: None,
+            client: HostedClient {
+                serial,
+                ..HostedClient::default()
+            },
+            surface: HostedSurfaceState::default(),
             first: 0,
             end: 0,
             loaded: false,
             older: false,
-            tree: None,
-            error: None,
-            controls: HashMap::new(),
-            scroll: HashMap::new(),
-            measures: HashMap::new(),
-            input_focus: None,
             _feed: None,
         });
-        let startup = cx.background_spawn(async { ReactClient::Trajectory.open::<Reply>() });
+        let startup = cx.background_spawn(async { ReactClient::Trajectory.open::<ProtocolEnvelope>() });
         let dark = cx.theme().mode.is_dark();
         cx.spawn(async move |owner, cx| {
             let startup = startup.await;
@@ -210,18 +147,20 @@ impl Conversation {
                     .react_trajectory
                     .active
                     .as_mut()
-                    .filter(|active| active.serial == serial)?;
+                    .filter(|active| active.client.serial == serial)?;
                 let (store, (worker, frames)) =
                     match store.and_then(|store| startup.map(|worker| (store, worker))) {
                         Ok(parts) => parts,
                         Err(error) => {
-                            active.error = Some(error.to_string());
+                            active.client.error = Some(error.to_string());
                             cx.notify();
                             return None;
                         }
                     };
-                active.worker = Some(worker);
-                active.send(json!({ "kind": "show", "session": scope.1, "dark": dark }));
+                active.client.worker = Some(worker);
+                active
+                    .client
+                    .send_scoped(json!({ "kind": "show", "session": scope.1, "dark": dark }));
                 let background = cx.background_executor().clone();
                 active._feed = Some(cx.spawn(async move |owner, cx| {
                     loop {
@@ -235,7 +174,7 @@ impl Conversation {
                                 .react_trajectory
                                 .active
                                 .as_mut()
-                                .filter(|active| active.serial == serial)
+                                .filter(|active| active.client.serial == serial)
                             else {
                                 return false;
                             };
@@ -245,8 +184,8 @@ impl Conversation {
                                     if error.kind() == std::io::ErrorKind::NotFound
                                         && !active.loaded => {}
                                 Err(error) => {
-                                    active.error = Some(error.to_string());
-                                    active.tree = None;
+                                    active.client.error = Some(error.to_string());
+                                    active.surface.clear();
                                     cx.notify();
                                     return false;
                                 }
@@ -268,22 +207,19 @@ impl Conversation {
                         .react_trajectory
                         .active
                         .as_mut()
-                        .filter(|active| active.serial == serial)
+                        .filter(|active| active.client.serial == serial)
                     else {
                         return false;
                     };
                     match reply {
-                        Ok(Reply {
-                            serial: reply_serial,
-                            frame,
-                        }) if reply_serial.is_none_or(|id| id == serial) => {
-                            this.apply_trajectory_frame(frame, cx);
+                        Ok(envelope) if envelope.matches(serial) => {
+                            this.apply_trajectory_frame(envelope.frame, cx);
                         }
                         Ok(_) => {}
                         Err(error) => {
-                            active.error = Some(error.to_string());
-                            active.tree = None;
-                            active.worker = None;
+                            active.client.error = Some(error.to_string());
+                            active.surface.clear();
+                            active.client.worker = None;
                             active._feed = None;
                             cx.notify();
                             return false;
@@ -300,12 +236,13 @@ impl Conversation {
                     .react_trajectory
                     .active
                     .as_mut()
-                    .filter(|active| active.serial == serial)
+                    .filter(|active| active.client.serial == serial)
                 {
                     active
+                        .client
                         .error
                         .get_or_insert_with(|| "原版轨迹组件已退出".into());
-                    active.tree = None;
+                    active.surface.clear();
                     active._feed = None;
                     cx.notify();
                 }
@@ -356,7 +293,7 @@ impl Conversation {
     pub(super) fn rendered_trajectory_search(
         &self,
     ) -> Option<&gpui::Entity<rok_ui::prelude::InputState>> {
-        self.react_trajectory.active.as_ref()?.tree.as_ref()?;
+        self.react_trajectory.active.as_ref()?.surface.tree.as_ref()?;
         self.react_trajectory.input.id?;
         Some(&self.react_trajectory.input.state)
     }
@@ -366,57 +303,42 @@ impl Conversation {
         self.react_trajectory
             .active
             .as_ref()
-            .and_then(|active| active.tree.as_ref())
+            .and_then(|active| active.surface.tree.as_ref())
             .is_some_and(|tree| {
                 tree.find(|node| node.text.as_deref() == Some(text))
                     .is_some()
             })
     }
 
-    fn apply_trajectory_frame(&mut self, frame: Frame, cx: &mut Context<Self>) {
+    fn apply_trajectory_frame(&mut self, frame: ProtocolFrame, cx: &mut Context<Self>) {
         let client = &mut self.react_trajectory;
         let Some(active) = &mut client.active else {
             return;
         };
+        let Some(frame) = active.surface.apply_standard_primitive(frame, cx) else {
+            return;
+        };
         match frame {
-            Frame::Frame { tree } if active.error.is_none() => {
-                let tree = tree.map(|node| *node);
-                let input = tree
-                    .as_ref()
-                    .and_then(|tree| tree.find(|node| node.input.is_some()))
-                    .and_then(|node| node.input.as_ref().map(|input| (node.id, input)));
-                let focus = client.input.bind(input, cx);
-                active.input_focus = focus.or(active.input_focus);
-                active.tree = tree;
+            ProtocolFrame::Frame { tree, .. } if active.client.error.is_none() => {
+                active
+                    .surface
+                    .set_tree_with_input(tree.map(|node| *node), &mut client.input, cx);
                 cx.notify();
             }
-            Frame::Frame { .. } => {}
-            Frame::LoadOlder => active.older = true,
-            Frame::Scroll { id, horizontal } => {
-                if let Some((handle, request)) = active.scroll.get(&id).zip(horizontal) {
-                    handle.set_offset(request.document_offset(handle.offset()));
-                    cx.notify();
-                }
+            ProtocolFrame::Invoke(invoke)
+                if (invoke.service.as_str(), invoke.method.as_str())
+                    == ("trajectory", "loadOlder") =>
+            {
+                active.older = true;
             }
-            Frame::Focus { id } => {
-                active.input_focus = Some(id);
-                cx.notify();
-            }
-            Frame::Copy { text } => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-            Frame::External { url } => {
-                if let Ok(url) = url::Url::parse(&url)
-                    && matches!(url.scheme(), "http" | "https")
-                {
-                    cx.open_url(url.as_str());
-                }
-            }
-            Frame::Error { text } => {
-                active.error = Some(text);
-                active.tree = None;
-                active.worker = None;
+            ProtocolFrame::Error { text } => {
+                active.client.error = Some(text);
+                active.surface.clear();
+                active.client.worker = None;
                 active._feed = None;
                 cx.notify();
             }
+            _ => {}
         }
     }
 
@@ -433,75 +355,41 @@ impl Conversation {
         let home = self.data_home.as_ref().ok();
         let client = &mut self.react_trajectory;
         let active = client.active.as_mut()?;
-        let serial = active.serial;
+        let serial = active.client.serial;
         let focused_input = client.input.state.read(cx).focus_handle_ref().clone();
-        let mut current = Vec::new();
-        if let Some(tree) = &active.tree {
-            tree.visit(&mut |node| {
-                current.push(node.id);
-                if node.measure {
-                    active.measures.entry(node.id).or_default();
-                }
-                if node.style.scroll && node.input.is_none() {
-                    active.scroll.entry(node.id).or_default();
-                }
-                if !node.disabled
+        active.surface.sync_controls(
+            &focused_input,
+            |node| {
+                !node.disabled
                     && (node.focusable() || node.input.is_some() || node.handles("keyDown"))
+            },
+            true,
+            window,
+            cx,
+            move |this, id, event| {
+                if let Some(active) = &this.react_trajectory.active
+                    && active.client.serial == serial
                 {
-                    active.controls.entry(node.id).or_insert_with(|| {
-                        let id = node.id;
-                        let focus = if node.input.is_some() {
-                            focused_input.clone()
-                        } else {
-                            cx.focus_handle()
-                        };
-                        let gained = cx.on_focus(&focus, window, move |this, _, _| {
-                            if let Some(active) = &this.react_trajectory.active
-                                && active.serial == serial
-                            {
-                                active.event(id, "focus", Value::Null);
-                            }
-                        });
-                        let lost = cx.on_blur(&focus, window, move |this, _, _| {
-                            if let Some(active) = &this.react_trajectory.active
-                                && active.serial == serial
-                            {
-                                active.event(id, "blur", Value::Null);
-                            }
-                        });
-                        Control {
-                            focus,
-                            _events: [gained, lost],
-                        }
-                    });
+                    active.client.event(serial, id, event, Value::Null);
                 }
-            });
-        }
-        active.controls.retain(|id, _| current.contains(id));
-        active.scroll.retain(|id, _| current.contains(id));
-        active.measures.retain(|id, _| current.contains(id));
-        if let Some(control) = active
-            .input_focus
-            .take()
-            .and_then(|id| active.controls.get(&id))
-        {
-            let focus = control.focus.clone();
-            window.defer(cx, move |window, _| FloatingPanel::focus(window, &focus));
-        }
-        let content = if let Some(tree) = &active.tree {
+            },
+        );
+        active.surface.flush_requested_focus(true, window, cx);
+        let content = if let Some(tree) = &active.surface.tree {
+            let surface = &active.surface;
             Surface {
                 namespace: "react-trajectory", show_portals: true, inline_text: false, omit_native_slot: None,
                 markdown: Some(&client.markdown),
                 present: &|node| {
-                    let control = active.controls.get(&node.id).filter(|_| node.input.is_none());
+                    let control = surface.controls.get(&node.id).filter(|_| node.input.is_none());
                     Presentation {
-                        focus: control.map(|control| Focus { handle: &control.focus, index: None, style: FocusStyle::Ring }),
+                        focus: control.map(|control| Focus { handle: &control.handle, index: None, style: FocusStyle::Ring }),
                         keyboard: if control.is_some() { Keyboard::Bubble } else { Keyboard::None },
-                        scroll: active.scroll.get(&node.id).map(|handle| Scroll {
+                        scroll: surface.scroll.get(&node.id).map(|handle| Scroll {
                             handle: Some(handle), max_height: None, shrink: true,
                         }),
                         pointer_serial: serial,
-                        geometry: active.measures.get(&node.id).zip(active.worker.as_ref())
+                        geometry: surface.measures.get(&node.id).zip(active.client.worker.as_ref())
                             .map(|(geometry, worker)| (geometry, worker.clone(), serial)),
                         input: node.input.as_ref().map(|_| &client.input.state),
                         image: node.image.as_ref().and_then(|image| image.source.strip_prefix("dshr-tool-image:"))
@@ -511,27 +399,27 @@ impl Conversation {
                 },
                 on_event: Rc::new(move |this, id, event, _, cx| {
                     let client = &mut this.react_trajectory;
-                    let Some(active) = client.active.as_mut().filter(|active| active.serial == serial) else { return };
+                    let Some(active) = client.active.as_mut().filter(|active| active.client.serial == serial) else { return };
                     match event {
                         Event::Click => {
-                            active.event(id, "click", Value::Null);
+                            active.client.event(serial, id, "click", Value::Null);
                             // The shared DOM bridge bubbles from this target.
                             cx.stop_propagation();
                         }
-                        Event::Pointer(event) => active.event(id, event, Value::Null),
+                        Event::Pointer(event) => active.client.event(serial, id, event, Value::Null),
                         Event::PointerPosition(event, point, down) => {
                             if down || event == "pointerMove" { cx.stop_propagation(); }
-                            active.event(id, event, json!({
+                            active.client.event(serial, id, event, json!({
                                 "detail": { "clientX": f32::from(point.x), "clientY": f32::from(point.y), "buttons": u8::from(down) },
                             }));
                         }
-                        Event::Key(key) => active.event(id, "key", key.fields()),
+                        Event::Key(key) => active.client.event(serial, id, "key", key.fields()),
                         _ => {}
                     }
                 }),
             }.render(tree, cx)
         } else {
-            let label = active.error.as_ref().map_or_else(
+            let label = active.client.error.as_ref().map_or_else(
                 || "正在加载轨迹…".into(),
                 |error| format!("轨迹无法打开（{error}）"),
             );

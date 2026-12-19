@@ -530,6 +530,14 @@ impl Node {
     }
 
     #[cfg(test)]
+    pub(super) fn has_prominent_shadow(&self) -> bool {
+        self.style.box_shadow.as_ref().is_some_and(|layers| {
+            layers.iter().any(|s| s.blur == 0. && s.spread > 0.)
+                && layers.iter().filter(|s| s.blur > 0.).count() >= 2
+        })
+    }
+
+    #[cfg(test)]
     pub(super) fn has_svg(&self) -> bool {
         self.svg.is_some()
     }
@@ -586,6 +594,7 @@ impl Node {
             && self
                 .find(|child| child.native_slot.as_deref() == Some("draft"))
                 .is_some();
+        let is_approval_node = namespace == "react-approval" && self.text.is_none();
         if self.seat.is_none()
             && self.native_slot.is_none()
             && !is_composer_card
@@ -606,6 +615,7 @@ impl Node {
         }
         let interesting = self.seat.is_some()
             || is_composer_card
+            || is_approval_node
             || self.row_key.is_some()
             || self.native_slot.is_some()
             || self.portal
@@ -668,6 +678,8 @@ impl Node {
         let z_layer = super::bbox_probe::effective_layer(own_z_layer);
         let key = if is_composer_card {
             "region:composer.card".into()
+        } else if is_approval_node && role != "button" {
+            format!("react-approval:{}", self.id)
         } else if let Some(slot) = &self.native_slot {
             format!("slot:{slot}")
         } else if let Some(seat) = &self.seat {
@@ -789,6 +801,7 @@ impl Node {
             element = element.min_w_0();
         }
         if style.flex_none
+            && !style.full_width
             && style.width.is_none()
             && style.max_width.is_none()
             && style.flex_wrap.is_none()
@@ -2462,9 +2475,10 @@ impl Surface<'_> {
             );
         }
         if let Some(scroll) = presentation.scroll {
-            element = element.overflow_y_scroll();
             if node.zoom_scroll || node.preview_body && !node.preview_wrap {
-                element = element.overflow_x_scroll();
+                element = element.overflow_y_scroll().overflow_x_scroll();
+            } else {
+                element = element.overflow_hidden().overflow_y_scroll();
             }
             // DSH-ADAPT[preview-body] 既有文件预览仅在关闭自动换行时使用单行横向滚动。
             if node.preview_body && !node.preview_wrap {

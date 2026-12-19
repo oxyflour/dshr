@@ -215,7 +215,7 @@ export function registerSidebarNavigation(host, locale, notify, schedulePanel, c
         const denied = { ok: false, error: { code: 'unavailable' } };
         if (!current()) return denied;
         const result = await host.requestAction(host.current, 'panelRequest', { generation, service, method, input },
-          { signal: signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal, cancelKind: 'cancelPanelRequest' });
+          { signal: signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal });
         return current() && result ? result : denied;
       };
       // 0.3 requests both lists concurrently and only probes capabilities on

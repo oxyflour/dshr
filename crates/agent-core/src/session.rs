@@ -183,11 +183,12 @@ impl Session {
                 ))
             })?;
         let permissions = self.permissions()?;
-        if permissions.mode == Some(SandboxMode::FullAccess) || permissions.preset == Some("auto") {
+        if permissions.preset == Some("auto") {
             return Err(invalid(
                 "this delegated permission scope requires the original DSH runner",
             ));
         }
+        let unrestricted = permissions.sandbox_mode() == SandboxMode::FullAccess;
         let workspace = self.workspace().canonicalize()?;
         let cwd = match self.recorded_working_directory()? {
             Some(path) => match path.canonicalize() {
@@ -196,7 +197,7 @@ impl Session {
             },
             None => workspace.clone(),
         };
-        if !cwd.starts_with(&workspace) || !cwd.is_dir() {
+        if (!unrestricted && !cwd.starts_with(&workspace)) || !cwd.is_dir() {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "parent working directory is outside the delegated workspace",
@@ -206,7 +207,7 @@ impl Session {
             Some(path) => crate::win_file::resolve_file_path(&cwd, path)?.canonicalize()?,
             None => cwd,
         };
-        if !cwd.starts_with(&workspace) || !cwd.is_dir() {
+        if (!unrestricted && !cwd.starts_with(&workspace)) || !cwd.is_dir() {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
                 "child working directory must be a directory inside the delegated workspace",
@@ -500,10 +501,10 @@ impl Session {
             || descriptor["mode"] != "continuable"
             || descriptor["label"] != fact["label"]
             || permissions.policy != Some(ApprovalPolicy::Never)
-            || permissions.sandbox_mode() == SandboxMode::FullAccess
             || permissions.preset == Some("auto")
             || self.workspace().canonicalize()? != workspace
-            || !cwd.starts_with(workspace)
+            || (permissions.sandbox_mode() != SandboxMode::FullAccess
+                && !cwd.starts_with(workspace))
             || !cwd.is_dir()
         {
             Err(unsupported_subagent())
@@ -1166,9 +1167,13 @@ impl Session {
             return Err(invalid(format!("{name} is outside its active tool call")));
         }
         match self.permissions()?.mode {
-            Some(mode @ (SandboxMode::ReadOnly | SandboxMode::WorkspaceWrite)) => Ok(mode),
+            Some(
+                mode @ (SandboxMode::ReadOnly
+                | SandboxMode::WorkspaceWrite
+                | SandboxMode::FullAccess),
+            ) => Ok(mode),
             _ => Err(invalid(format!(
-                "{name} requires read-only or workspace-write session permissions"
+                "{name} requires read-only, workspace-write, or danger-full-access session permissions"
             ))),
         }
     }

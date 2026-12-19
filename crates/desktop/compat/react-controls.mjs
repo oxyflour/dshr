@@ -540,7 +540,7 @@ function svgMarkup(node) {
   return `<${node.type}${attributes}>${contents}</${node.type}>`;
 }
 
-export function controlPrimitives({ jsx, token, document, icons }) {
+export function controlPrimitives({ jsx, token, menuShadow, document, icons }) {
   const { ReferenceIconRegular: references, ...vectors } = icons;
   function renderIcon(vector, { size = vector?.size, className, style }) {
     return vector ? jsx('svg', { className, width: size, height: size, style, hostSvg: vector.svg }) : null;
@@ -626,7 +626,7 @@ export function controlPrimitives({ jsx, token, document, icons }) {
           ? jsx('div', { style: { anchorName: positionAnchor, ...anchorStyle }, children: anchor }, 'anchor')
           : React.cloneElement(anchor, { key: 'anchor', 'aria-expanded': open })),
         open && jsx('div', {
-          'data-dshr-portal': true, ref: group,
+          'data-dshr-portal': true, 'data-menu-material': '', ref: group,
           'data-dshr-anchored-menu': contextual || undefined, 'data-dshr-focus-target': contextual || undefined,
           role: contextual ? 'menu' : undefined,
            onClick: children === undefined ? undefined : event => {
@@ -635,7 +635,7 @@ export function controlPrimitives({ jsx, token, document, icons }) {
           style: { flexDirection: 'column', padding: [4], fullWidth: !positionAnchor,
             ...(!contextual && !positionAnchor && { minWidth: 144, maxWidth: 360 }),
             positionAnchor, width: positionAnchor ? 218 : undefined, radius: Number.parseFloat(token('--dsw-radius-lg')), maxHeight: 310,
-            backgroundColor: token('--dsw-specific-menu'), scroll: true,
+            backgroundColor: token('--dsw-specific-menu'), boxShadow: menuShadow?.(), scroll: true,
             ...menuStyle },
           children: children ?? (branch ? [
             { id: branch.id, label: branch.label, icon: jsx(iconPrimitives.IconChevronLeftOutlineRegular, {}) },
@@ -665,21 +665,10 @@ export function controlPrimitives({ jsx, token, document, icons }) {
       ],
     });
   }
-  function RiskConfirmation(props) {
-    return jsx('div', { 'data-dshr-portal': true, children: [
-      jsx('div', { children: props.title }, 'title'),
-      jsx('div', { children: props.description }, 'description'),
-      jsx('button', { onClick: () => props.onAcknowledgedChange(!props.acknowledged),
-        children: (props.acknowledged ? '✓ ' : '□ ') + props.acknowledgeLabel }, 'acknowledge'),
-      jsx('button', { onClick: props.onCancel, children: props.cancelLabel }, 'cancel'),
-      jsx('button', { disabled: props.disabled || !props.acknowledged,
-        onClick: props.onConfirm, children: props.confirmLabel }, 'confirm'),
-    ] });
-  }
   return {
     ICON_REGULAR_STROKE: 1,
     ICON_MEDIUM_STROKE: 1.3,
-    Menu, MenuItemButton, RiskConfirmation,
+    Menu, MenuItemButton,
     // DSH-ADAPT[menu-group] 所有 MenuGroup 都会展平。ScrollHandle 按直接子项定位，
     // 供应商标题单行裁剪，模型逐行滚动，避免整组被压缩。
     MenuGroup: ({ label, children }) => jsx(React.Fragment, {

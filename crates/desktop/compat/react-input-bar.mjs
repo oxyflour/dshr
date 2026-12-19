@@ -18,7 +18,7 @@ export function registerInputBar(host, slot, locale) {
   const t = locale.bind(slot.descriptor.locale);
   const native = (name, style) => jsx('div', { 'data-dshr-native-slot': name, style });
   return function InputBar({ view, snapshot, attachments, uploads, addFiles, renderAttachments, renderPlan }) {
-    const action = (operation, mode) => host.emit(view, 'barAction', {
+    const action = (operation, mode) => host.invoke(view, 'composer', 'barAction', {
       operation, mode, draft: snapshot.draft,
     });
     const keyboard = {
@@ -64,8 +64,8 @@ export function registerInputBar(host, slot, locale) {
       useInput: select => select(input),
       inputActions: { pruneAttachments: noop },
       keyboard, addFiles: snapshot.acceptsFiles ? addFiles : undefined,
-      removeAttachment: id => host.emit(view, 'remove', { id }),
-      retryFileUpload: id => host.emit(view, 'retry', { id }),
+      removeAttachment: id => host.invoke(view, 'composer', 'remove', { id }),
+      retryFileUpload: id => host.invoke(view, 'composer', 'retry', { id }),
       resolveDraftAttachments: () => attachments, registerFileIntake: unsubscribe,
       toggleCommandMenu: () => action('commands'),
       stop: snapshot.stopping ? undefined : () => action('stop'),

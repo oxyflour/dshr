@@ -78,18 +78,12 @@ impl Conversation {
                         if let Some(preset_menu) = preset_menu {
                             this.preset_menu = preset_menu;
                         }
-                        let mut refilter = false;
                         if workspace_state.revision() >= this.workspace_state.revision() {
-                            refilter = this.workspace_state.archived_changed(&workspace_state);
                             this.workspace_state = workspace_state;
                         }
                         if let Some(preferences) = sidebar_preferences {
-                            refilter |= this.archive_filter != preferences.archive_filter;
                             this.archive_filter = preferences.archive_filter;
                             this.react_workspace.view_preferences = preferences.view;
-                        }
-                        if refilter {
-                            this.start_session_search(cx);
                         }
                         if let Some(settings) = ui_preferences {
                             this.apply_ui_preferences(settings, cx);
@@ -301,8 +295,6 @@ impl Conversation {
             }
             let background = self.background_turns.remove(&scope).expect("ready turn");
             self.markdown_image_preview = None;
-            self.statistics_panel = None;
-            self.turn_navigation = Default::default();
             self.close_session_plugins(cx);
             self.suspend_selected_turn(cx);
             self.title_editor = None;
@@ -335,8 +327,6 @@ impl Conversation {
                 match result {
                     Ok((workspace, id, history)) => {
                         this.markdown_image_preview = None;
-                        this.statistics_panel = None;
-                        this.turn_navigation = Default::default();
                         this.close_session_plugins(cx);
                         this.suspend_selected_turn(cx);
                         this.title_editor = None;
@@ -368,6 +358,7 @@ impl Conversation {
         self.messages = TranscriptRows::restore(&history);
         self.retryable_failure = history.retryable_failure;
         self.restore_permission(&history);
+        self.permission_seq = history.through_seq;
         self.agent_preset_locked = history.agent_preset_locked;
         self.restore_agent_preset(history.agent_preset);
         self.goal = history.goal;

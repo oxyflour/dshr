@@ -57,7 +57,7 @@ export function registerScheduleCatalog(host, locale, { transcript = false, sess
           .map(name => [name, input => call(name, input)])),
         async catalog() {
           if (!transcript) return request(host.current, 'readScheduleCatalog');
-          return await host.request(host.current, 'scheduleCatalogRequest', {}) ?? { ok: false };
+          return await host.invokeRequest(host.current, 'tools', 'scheduleCatalogRequest', {}) ?? { ok: false };
         },
         edit: input => {
           const { id, action } = input;
@@ -104,7 +104,7 @@ export function registerScheduleCatalog(host, locale, { transcript = false, sess
   }
 
   function Header({ view, session }) {
-    const openTaskDetail = task => host.emit(view, 'action', { operation: 'openScheduleTask', task, session });
+    const openTaskDetail = task => host.invoke(view, 'workspace', 'action', { operation: 'openScheduleTask', task, session });
     const onDelete = async task => {
       if (deleting.has(task)) return 'pending';
       const owner = { view, session };
@@ -129,7 +129,7 @@ export function registerScheduleCatalog(host, locale, { transcript = false, sess
     return jsx('div', { 'data-dshr-seat': card.key, children: jsx(created.component, {
       sessionId: view.session, seq: endSeq, turn: { end: { seq: endSeq }, data: new Map([['schedule-created', data]]) },
       useCatalog, onRetry: read.onRetry, openFile: noop,
-      openTaskDetail: task => host.emit(view, 'scheduleTask', { card: card.key, task }),
+      openTaskDetail: task => host.invoke(view, 'tools', 'scheduleTask', { card: card.key, task }),
       t: locale.bind(created.descriptor.locale),
     }) });
   }

@@ -91,7 +91,7 @@ export function registerWorkspacePicker(host, archive, ctx, { selectWorkspaces, 
       onDoubleClick: rename && value.sessionId === session ? () => {
         const current = view.state.getSnapshot().sessionTitle;
         if (host.current === view && current?.session === session && current.rename) {
-          host.emit(view, 'action', { operation: 'sessionHeaderAction', session, action: 'rename' });
+          host.invoke(view, 'workspace', 'action', { operation: 'sessionHeaderAction', session, action: 'rename' });
         }
       } : undefined,
     }) });

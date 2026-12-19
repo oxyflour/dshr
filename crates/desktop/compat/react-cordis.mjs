@@ -92,7 +92,7 @@ export function registerCordisCards(host, locale, archive) {
     const loaded = createSnapshotStore(noClientPackages);
     const runtimes = new Map();
     const projections = createSessionProjectionReader(view.session, (keys, after, signal) =>
-      host.request(view, 'cordisProjections', { keys, after }, { signal }));
+      host.invokeRequest(view, 'cordis', 'projections', { keys, after }, { signal }));
     const resumed = new Set();
     let inventoryRead = 0;
     let successfulInventoryRead = 0;
@@ -139,7 +139,7 @@ export function registerCordisCards(host, locale, archive) {
       const { request, method, args } = output;
       if (output.pluginId !== pluginId || output.pluginRunId !== pluginRunId
         || !Number.isSafeInteger(request) || typeof method !== 'string') return;
-      const result = await host.request(view, 'cordisClientInvoke', { pluginId, pluginRunId, method, args: args ?? null });
+      const result = await host.invokeRequest(view, 'cordis', 'clientInvoke', { pluginId, pluginRunId, method, args: args ?? null });
       if (host.current !== view || runtimes.get(pluginId) !== runtime) return;
       if (result?.ok && result.value?.ok) {
         runtime.compartment.receive({ kind: 'reply', request, ok: true, result: result.value.value });
@@ -154,7 +154,7 @@ export function registerCordisCards(host, locale, archive) {
     function requestTheme(edits = [], runtime) {
       const pending = themeRequests.then(async () => {
         if (host.current !== view || (runtime && runtimes.get(runtime.identity.pluginId) !== runtime)) return false;
-        const result = await host.request(view, 'cordisThemeSettings', { edits });
+        const result = await host.invokeRequest(view, 'cordis', 'themeSettings', { edits });
         if (host.current !== view) return false;
         const section = result?.ok ? result.value : result?.section;
         if (section) notifyRuntimes(view, { kind: 'themeSettings', section });
@@ -176,7 +176,7 @@ export function registerCordisCards(host, locale, archive) {
       for (const approvalRequestId of pending) {
         if (resumed.has(approvalRequestId)) continue;
         resumed.add(approvalRequestId);
-        void host.request(view, 'cordisClientResume', { approvalRequestId }).then(result => {
+        void host.invokeRequest(view, 'cordis', 'clientResume', { approvalRequestId }).then(result => {
           if (!result?.ok || !result.value?.accepted) resumed.delete(approvalRequestId);
         });
       }
@@ -184,7 +184,7 @@ export function registerCordisCards(host, locale, archive) {
 
     function loadRuntime(message) {
       const { request, half } = message;
-      const answer = result => host.emit(view, 'cordisClientLoaded', { request, result });
+      const answer = result => host.invoke(view, 'cordis', 'clientLoaded', { request, result });
       if (half?.agentId !== view.session) return answer({ ok: false, message: 'Cordis Client session has changed' });
       const { pluginId, packageId, pluginRunId, name } = half;
       if (![pluginId, packageId, pluginRunId, name, half.code].every(value => typeof value === 'string' && value.length)) {
@@ -256,7 +256,7 @@ export function registerCordisCards(host, locale, archive) {
         dynamicCordisRunner: {
           async inventory() {
             const read = ++inventoryRead;
-            const result = await host.request(view, 'cordisInventoryRequest', {});
+            const result = await host.invokeRequest(view, 'cordis', 'inventoryRequest', {});
             if (host.current !== view) return { ok: true, value: [] };
             if (result?.ok) successfulInventoryRead = read;
             return result ?? { ok: false, error: { code: 'unavailable', message: 'Cordis 清单暂不可用' } };

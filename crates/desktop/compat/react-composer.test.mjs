@@ -16,7 +16,7 @@ test('composer primary button preserves DSH fill, hover and sending opacity', { 
       const button = find(frame, n => n.tag === 'button' && n.label === label);
       assert.ok(button, label);
       assert.equal(button.style.backgroundColor, dark ? 0x7aaaffff : 0x4176e6ff);
-      assert.equal(button.style.hoverColor, dark ? 0x4176e6ff : 0x7aaaffff);
+      assert.equal(button.style.hoverColor, button.disabled ? undefined : (dark ? 0x4176e6ff : 0x7aaaffff));
       assert.equal(button.style.color, 0xffffffff);
       assert.equal(button.style.opacity ?? 1, opacity);
     }
@@ -76,20 +76,21 @@ test('composer Worker connects the stock seats, drag events, image portal and ra
   send({ kind: 'fileDrag', phase: 'dragenter' });
   await node(n => n.portal);
   send({ kind: 'fileDrag', phase: 'drop', token: 5, files });
-  assert.deepEqual(await next(m => m.kind === 'dropResult'), { kind: 'dropResult', serial: 1, token: 5, indices: [0] });
+  assert.deepEqual(await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'dropResult'),
+    { kind: 'invoke', serial: 1, service: 'composer', method: 'dropResult', params: { token: 5, indices: [0] } });
   send({ kind: 'update', snapshot: { ...snapshot, canAcceptDrop: false } });
   send({ kind: 'fileDrag', phase: 'dragenter' });
   const blocked = await node(n => n.text === '当前无法添加附件');
   assert(blocked);
   send({ kind: 'fileDrag', phase: 'drop', token: 6, files });
-  assert.deepEqual((await next(m => m.kind === 'dropResult' && m.token === 6)).indices, []);
+  assert.deepEqual((await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'dropResult' && m.params.token === 6)).params.indices, []);
 
   const pause = find(initial, n => n.label === '暂停目标');
   event(pause, 'key', { key: 'Enter' });
-  const mutation = await next(m => m.kind === 'goal');
-  assert.deepEqual(mutation.action, { operation: 'pause', target: { id: 'g1', revision: 8 } });
+  const mutation = await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'goal');
+  assert.deepEqual(mutation.params.action, { operation: 'pause', target: { id: 'g1', revision: 8 } });
   send({ kind: 'update', snapshot: { ...snapshot, goal: { ...goal, phase: 'paused', revision: 9 } } });
-  send({ kind: 'goalResult', receipt: mutation.receipt, result: { ok: true } });
+  send({ kind: 'reply', request: mutation.request, result: { ok: true } });
   await node(n => n.label === '继续目标' || n.label === '恢复目标');
 
   send({ kind: 'update', snapshot: { ...snapshot, plan: { active: true, pending: false }, planLocked: true } });
@@ -98,9 +99,9 @@ test('composer Worker connects the stock seats, drag events, image portal and ra
   const plan = await node(n => n.label === '计划模式已开启，按下关闭' && !n.disabled);
   assert.equal(flatten(plan).filter(n => n.svg).length, 1);
   event(plan, 'click');
-  const exit = await next(m => m.kind === 'planExit');
+  const exit = await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'planExit');
   await node(n => n.label === '计划模式已开启，按下关闭' && n.disabled);
-  send({ kind: 'planExitResult', receipt: exit.receipt, result: { ok: true, value: {} } });
+  send({ kind: 'reply', request: exit.request, result: { ok: true, value: {} } });
   send({ kind: 'update', snapshot });
   await next(frame => frame.kind === 'frame' && !find(frame, n => n.label === '计划模式已开启，按下关闭'));
 
@@ -129,17 +130,17 @@ test('composer Worker connects the stock seats, drag events, image portal and ra
   await node(n => n.input?.value === 'Changed\nqueued text');
   event(editor, 'key', { key: 'Enter', composing: true });
   event(editor, 'key', { key: 'Enter' });
-  const rejected = await next(m => m.kind === 'queue');
-  assert.deepEqual(rejected.action, { kind: 'edit', content: [{ type: 'text', text: 'Changed\nqueued text' }] });
-  send({ kind: 'queueResult', receipt: rejected.receipt, result: { ok: false } });
-  assert.match((await next(m => m.kind === 'queueNotice')).text, /编辑失败/);
+  const rejected = await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'queue');
+  assert.deepEqual(rejected.params.action, { kind: 'edit', content: [{ type: 'text', text: 'Changed\nqueued text' }] });
+  send({ kind: 'reply', request: rejected.request, result: { ok: false } });
+  assert.match((await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'queueNotice')).params.text, /编辑失败/);
   const save = await node(n => n.label === '保存排队消息' && !n.disabled);
   event(save, 'click');
-  const edit = await next(m => m.kind === 'queue');
-  assert.equal(edit.id, 'q1');
+  const edit = await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'queue');
+  assert.equal(edit.params.id, 'q1');
   send({ kind: 'update', snapshot: { ...committed, queue: { ...committed.queue, pending: [],
-    rows: [{ ...row, content: edit.action.content }] } } });
-  send({ kind: 'queueResult', receipt: edit.receipt, result: { ok: true } });
+    rows: [{ ...row, content: edit.params.action.content }] } } });
+  send({ kind: 'reply', request: edit.request, result: { ok: true } });
   await next(frame => queueText(frame).includes('Changed queued text') && !find(frame, n => n.input));
 
   const bar = { draft: '保留中文草稿', enabled: true, acceptsFiles: true, busyEnter: 'queue',
@@ -153,7 +154,7 @@ test('composer Worker connects the stock seats, drag events, image portal and ra
   const hosted = await next(frame => find(frame, n => n.nativeSlot === 'draft'));
   assert(find(hosted, n => n.nativeSlot === 'model'));
   assert.equal(find(hosted, n => n.nativeSlot === 'statistics').style.minHeight, 22);
-  assert(find(hosted, n => n.seat === 'attachments'));
+  assert(find(hosted, n => n.image?.source === 'dshr-attachment:img'));
   const fileChip = find(hosted, n => n.seat === 'draft-reference-41');
   assert(flatten(fileChip).some(n => n.text === '资料 文件.md'));
   assert.equal(flatten(fileChip).filter(n => n.svg).length, 1);
@@ -163,7 +164,9 @@ test('composer Worker connects the stock seats, drag events, image portal and ra
   const quote = find(hosted, n => n.seat === 'draft-reference-44');
   assert(flatten(quote).some(n => n.text === '第一段 🐈 第二段'));
   event(flatten(quote).find(n => n.label === '移除引用'), 'click');
-  assert.deepEqual(await next(frame => frame.kind === 'removeDraftQuote'), { serial: 1, kind: 'removeDraftQuote', id: 44 });
+  assert.deepEqual(await next(frame => frame.kind === 'invoke' && frame.service === 'composer' && frame.method === 'removeDraftQuote'), {
+    serial: 1, kind: 'invoke', service: 'composer', method: 'removeDraftQuote', params: { id: 44 },
+  });
   const meter = find(hosted, n => n.tag === 'button' && n.label?.includes('25%'));
   assert(meter && flatten(meter).some(n => n.svg?.includes('stroke-dasharray')));
   event(meter, 'click');
@@ -175,13 +178,14 @@ test('composer Worker connects the stock seats, drag events, image portal and ra
   const submission = find(contextClosed, n => n.tag === 'button' && n.label === '发送消息');
   assert(submission && !submission.disabled);
   event(submission, 'click');
-  assert.deepEqual(await next(m => m.kind === 'barAction'), {
-    serial: 1, kind: 'barAction', operation: 'submit', mode: 'queue', draft: bar.draft,
+  assert.deepEqual(await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'barAction'), {
+    serial: 1, kind: 'invoke', service: 'composer', method: 'barAction',
+    params: { operation: 'submit', mode: 'queue', draft: bar.draft },
   });
   send({ kind: 'update', snapshot: { ...snapshot, bar } });
   await next(frame => frame.kind === 'frame' && !find(frame, n => n.seat === 'draft-reference-41'));
   send({ kind: 'fileDrag', phase: 'drop', token: 7, files });
-  assert.deepEqual((await next(m => m.kind === 'dropResult' && m.token === 7)).indices, [0]);
+  assert.deepEqual((await next(m => m.kind === 'invoke' && m.service === 'composer' && m.method === 'dropResult' && m.params.token === 7)).params.indices, [0]);
 
   await close();
 });

@@ -1674,12 +1674,12 @@ switch (fixture.phase) {
   case 'permission-default-unsupported':
   case 'permission-default-reset': {
     const reset = fixture.phase === 'permission-default-reset';
-    const preset = fixture.phase === 'permission-default-unsupported' ? 'danger-full-access' : 'read-only';
+    const preset = fixture.phase === 'permission-default-unsupported' ? 'auto' : 'read-only';
     const described = await call('settings/describe', {});
     assert.equal(described.ok, true);
     const permission = described.value.namespaces.find(({ ns }) => ns === 'permission');
     assert.ok(permission);
-    if (reset) assert.equal(permission.value.defaultPreset, 'danger-full-access');
+    if (reset) assert.equal(permission.value.defaultPreset, 'auto');
     const ops = [reset
       ? { op: 'unset', path: ['defaultPreset'] }
       : { op: 'set', path: ['defaultPreset'], value: preset }];

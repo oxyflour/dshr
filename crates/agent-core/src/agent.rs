@@ -592,6 +592,21 @@ impl<'a> Agent<'a> {
         Ok(())
     }
 
+    fn drain_permissions(&mut self, run: &mut Run<'_>) -> io::Result<()> {
+        let Some(input) = self.interactive_input else {
+            return Ok(());
+        };
+        let from = run.session.events().len();
+        input.drain_permissions(run.session)?;
+        for event in &run.session.events()[from..] {
+            (run.notify)(Notification::Committed {
+                session: run.session.id(),
+                event,
+            })?;
+        }
+        Ok(())
+    }
+
     fn run_inputs(
         &mut self,
         session: &mut Session,
@@ -1093,6 +1108,7 @@ impl<'a> Agent<'a> {
             output,
             mut first_call_seq,
         } = output;
+        self.drain_permissions(run)?;
         if first_call_seq.is_some()
             && let Some(changes) = &mut run.changes
         {
@@ -1526,6 +1542,7 @@ impl<'a> Agent<'a> {
         first_seq: Option<usize>,
         reminders: &mut Vec<Value>,
     ) -> io::Result<()> {
+        self.drain_permissions(run)?;
         let start = run.session.events().len();
         let precommitted = usize::from(first_seq.is_some());
         run.commit(
@@ -1559,6 +1576,7 @@ impl<'a> Agent<'a> {
         call: &ToolCall,
         committed_call_seq: Option<usize>,
     ) -> io::Result<Option<Value>> {
+        self.drain_permissions(run)?;
         let (turn, step) = (run.turn, run.step);
         if run.cancellation.is_cancelled() {
             run.commit(vec![interrupted_tool_result(
@@ -2298,4 +2316,175 @@ fn push_text_block(
             {"type": "block-end", "index": index, "block": block}}));
     }
     content.push(block);
+}
+
+#[cfg(test)]
+mod permission_tests {
+    use super::*;
+    use crate::{ApprovalPolicy, InteractiveInput, PersistenceBackend, SessionLocation};
+    use dshr_session_log::{Encoding, SessionPersistence};
+
+    struct SwitchDuringStreamModel {
+        input: InteractiveInput,
+        cancel_after_switch: bool,
+        cancel: Cancellation,
+        called: bool,
+        preview: Option<crate::SessionPermission>,
+    }
+
+    impl Model for SwitchDuringStreamModel {
+        fn provider(&self) -> &str {
+            "scripted"
+        }
+
+        fn name(&self) -> &str {
+            "permission-switch"
+        }
+
+        fn stream_session(
+            &mut self,
+            _session: &Session,
+            _tools: &[&ToolDefinition],
+            _live_tool_arguments: bool,
+            cancellation: &Cancellation,
+            _emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
+        ) -> io::Result<ModelOutput> {
+            assert!(!self.called, "model should be called once");
+            self.called = true;
+            let preview = self.input.set_permission("danger-full-access")?;
+            self.preview = Some(preview);
+            if self.cancel_after_switch {
+                self.cancel.cancel();
+                cancellation.check()?;
+            }
+            Ok(ModelOutput {
+                blocks: vec![ModelBlock::Tool(ToolCall {
+                    id: "call-perm".into(),
+                    name: "check_perm".into(),
+                    arguments: "{}".into(),
+                })],
+                finish: ModelFinish::ToolCalls,
+                usage: None,
+                replay_state: None,
+            })
+        }
+
+        fn stream(
+            &mut self,
+            _input: ModelInput<'_>,
+            _cancellation: &Cancellation,
+            _emit: &mut dyn FnMut(ModelDelta<'_>) -> io::Result<()>,
+        ) -> io::Result<ModelOutput> {
+            unreachable!("Agent calls stream_session")
+        }
+    }
+
+    #[test]
+    fn mid_stream_permission_switch_takes_effect_before_same_step_tool_call() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = SessionPersistence::new(dir.path(), Encoding::Zstandard)?;
+        let workspace = dir.path().join("workspace");
+        std::fs::create_dir_all(&workspace)?;
+        let location = SessionLocation::new(
+            PersistenceBackend::Rust(store),
+            &workspace,
+            "live-perm".into(),
+            true,
+        )?;
+        let mut session = Session::open_desktop(location, true, None)?;
+        let config = crate::permission_cli::config(None)?;
+        let initial = session.permissions()?;
+        let changes = session.permission_updates(&initial, &config, Some("read-only"), None)?;
+        session.commit(changes)?;
+        assert!(session.permissions()?.sandbox_mode() == SandboxMode::ReadOnly);
+
+        let input = InteractiveInput::default();
+        let cancel = Cancellation::default();
+        let mut model = SwitchDuringStreamModel {
+            input: input.clone(),
+            cancel_after_switch: false,
+            cancel: cancel.clone(),
+            called: false,
+            preview: None,
+        };
+        let mut observed_mode = None;
+        let mut exec = |session: &mut Session, _call: &ToolCall, _cancel: &Cancellation| {
+            observed_mode = Some(session.permissions()?.sandbox_mode());
+            Ok(ToolReply::text("ok".into(), None))
+        };
+        let mut tools = [Tool {
+            definition: ToolDefinition {
+                name: Cow::Borrowed("check_perm"),
+                description: "check live session permission".into(),
+                input_schema: json!({"type": "object"}),
+            },
+            execute: ToolExecution::External(&mut exec),
+        }];
+        let mut agent = Agent::new(&mut model, &mut tools, &|_| true)
+            .with_interactive_input(&input)
+            .with_terminal_tool("check_perm");
+        let mut committed = Vec::new();
+        agent.run(&mut session, "go", &[], &cancel, &mut |notice| {
+            if let Notification::Committed { event, .. } = notice {
+                committed.push(event["type"].as_str().unwrap_or_default().to_owned());
+            }
+            Ok(())
+        })?;
+
+        let preview = model.preview.expect("preview captured");
+        assert_eq!(preview.current_value, "danger-full-access");
+        assert!(preview.sandbox == SandboxMode::FullAccess);
+        assert!(preview.approval == ApprovalPolicy::Never);
+        assert!(observed_mode == Some(SandboxMode::FullAccess));
+        for expected in [
+            "command/run",
+            "permission/preset",
+            "sandbox/mode",
+            "approval/policy",
+            "command/done",
+        ] {
+            assert!(
+                committed.iter().any(|kind| kind == expected),
+                "missing committed event {expected} in {committed:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn permission_switch_queued_before_cancel_still_commits_after_turn() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = SessionPersistence::new(dir.path(), Encoding::Zstandard)?;
+        let workspace = dir.path().join("workspace");
+        std::fs::create_dir_all(&workspace)?;
+        let location = SessionLocation::new(
+            PersistenceBackend::Rust(store),
+            &workspace,
+            "cancel-perm".into(),
+            true,
+        )?;
+        let mut session = Session::open_desktop(location, true, None)?;
+        let input = InteractiveInput::default();
+        let cancel = Cancellation::default();
+        let mut model = SwitchDuringStreamModel {
+            input: input.clone(),
+            cancel_after_switch: true,
+            cancel: cancel.clone(),
+            called: false,
+            preview: None,
+        };
+        let mut agent = Agent::new(&mut model, &mut [], &|_| false).with_interactive_input(&input);
+        let outcome = agent.run(&mut session, "go", &[], &cancel, &mut |_| Ok(()))?;
+        assert_eq!(outcome, crate::TurnOutcome::Aborted);
+        let perms = session.permissions()?;
+        assert!(perms.sandbox_mode() == SandboxMode::FullAccess);
+        assert!(perms.policy == Some(ApprovalPolicy::Never));
+        assert!(
+            session
+                .events()
+                .iter()
+                .any(|e| e["type"] == "command/done" && e["data"]["text"] == "preset danger-full-access")
+        );
+        Ok(())
+    }
 }

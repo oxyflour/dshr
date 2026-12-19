@@ -51,10 +51,10 @@ export function createWorkspaceClient(host, archive) {
   const menu = createSnapshotStore(null);
   const notify = (operation, fields = {}) => {
     const view = host.current;
-    if (view) host.emit(view, 'action', { operation, ...fields });
+    if (view) host.invoke(view, 'workspace', 'action', { operation, ...fields });
   };
   const search = async (query, signal) => {
-    const result = await host.request(host.current, 'search', { query }, { signal, cancelKind: 'cancelSearch' });
+    const result = await host.invokeRequest(host.current, 'workspace', 'search', { query }, { signal });
     if (result?.ok) return { items: result.items, hasMore: result.hasMore };
     throw new Error(signal.aborted ? 'Workspace search cancelled' : 'Workspace search unavailable');
   };
@@ -604,7 +604,6 @@ export function createWorkspaceClient(host, archive) {
         menu.set(null);
         services.settleWorkspaceAction();
         rowToastService.dismissToast();
-        openInApp.cancel();
         schedules.dispose(view);
         for (const done of view.dialogRequests.values()) done.reject(t('cancel'));
         view.dialogRequests.clear();
@@ -634,7 +633,6 @@ export function createWorkspaceClient(host, archive) {
     }
     else if (message.kind === 'openSearch') services.requestSearch();
     else if (message.kind === 'shortcutReference' && !view.state.getSnapshot().hideShortcuts) shortcutReference.toggle(message.modal ?? null);
-    else if (message.kind === 'appResult') openInApp.result(message);
     else if (message.kind === 'dialogResult') {
       const done = view.dialogRequests.get(message.request);
       view.dialogRequests.delete(message.request);

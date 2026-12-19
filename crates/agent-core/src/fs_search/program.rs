@@ -58,8 +58,9 @@ impl<'a> FileScope<'a> {
         cancellation: &'a Cancellation,
     ) -> io::Result<Self> {
         let cwd = cwd.canonicalize()?;
-        let mut read_directory = SearchDirectory::at(workspace, &cwd)?;
-        let mut write_directory = SearchDirectory::at(workspace, &cwd)?;
+        let unrestricted = mode == SandboxMode::FullAccess;
+        let mut read_directory = SearchDirectory::at(workspace, &cwd, unrestricted)?;
+        let mut write_directory = SearchDirectory::at(workspace, &cwd, unrestricted)?;
         let _ = read_directory.add_file_roots(files.writable_roots, false);
         let write_directory = write_directory
             .add_file_roots(files.writable_roots, true)

@@ -138,7 +138,10 @@ impl Access<'_> {
             .recorded_working_directory()
             .map_err(io_failure)?;
         let current = recorded.unwrap_or(initial);
-        let search = SearchDirectory::at(self.session.workspace(), current).map_err(|error| {
+        let unrestricted = self.session.sandbox_mode().map_err(io_failure)?
+            == dshr_agent_core::SandboxMode::FullAccess;
+        let search =
+            SearchDirectory::at(self.session.workspace(), current, unrestricted).map_err(|error| {
             FsFailure::new(
                 "WORKING_DIRECTORY_UNAVAILABLE",
                 format!("working-directory: original workspace is unavailable: {error}"),

@@ -64,6 +64,7 @@ pub(super) struct Controls {
     requested_focus: Option<u32>,
     requested_scroll: Option<u32>,
     last_focus: Option<u32>,
+    modal_return_seat: Option<InputControlSeat>,
     modal_focus: FocusHandle,
     pub(super) dialog_focus: AfterPaintFocus,
 }
@@ -93,6 +94,7 @@ impl Controls {
             requested_focus: None,
             requested_scroll: None,
             last_focus: None,
+            modal_return_seat: None,
             modal_focus: cx.focus_handle(),
             dialog_focus: AfterPaintFocus::default(),
         }
@@ -105,6 +107,7 @@ impl Controls {
         self.requested_focus = None;
         self.requested_scroll = None;
         self.last_focus = None;
+        self.modal_return_seat = None;
         self.dialog_focus.clear();
         self.focus.clear();
         self.scroll.clear();
@@ -122,6 +125,7 @@ impl Controls {
         self.requested_focus = None;
         self.requested_scroll = None;
         self.last_focus = None;
+        self.modal_return_seat = None;
         self.dialog_focus.clear();
     }
 
@@ -133,6 +137,22 @@ impl Controls {
         cx: &mut Context<Conversation>,
     ) {
         let had_modal = self.trees.team_dialog.is_some();
+        if !had_modal && trees.team_dialog.is_some() {
+            self.modal_return_seat = self.last_focus.and_then(|id| {
+                [
+                    (InputControlSeat::Permission, &self.trees.permission),
+                    (InputControlSeat::Model, &self.trees.model),
+                    (InputControlSeat::AgentPreset, &self.trees.agent_preset),
+                    (InputControlSeat::AgentLabel, &self.trees.agent_label),
+                ]
+                .into_iter()
+                .find_map(|(seat, tree)| {
+                    tree.as_ref()
+                        .and_then(|root| root.find(|node| node.id == id))
+                        .map(|_| seat)
+                })
+            });
+        }
         self.command_popup = command_popup;
         self.trees = trees;
         let mut seen = Vec::new();
@@ -170,10 +190,14 @@ impl Controls {
             }
         } else if had_modal {
             self.dialog_focus.clear();
-            if let Some(id) = self
-                .trees
-                .model
-                .as_ref()
+            let seat = self.modal_return_seat.take().and_then(|seat| match seat {
+                InputControlSeat::Model => self.trees.model.as_ref(),
+                InputControlSeat::Permission => self.trees.permission.as_ref(),
+                InputControlSeat::AgentPreset => self.trees.agent_preset.as_ref(),
+                InputControlSeat::AgentLabel => self.trees.agent_label.as_ref(),
+            });
+            if let Some(id) = seat
+                .or(self.trees.model.as_ref())
                 .and_then(|seat| seat.find(|node| self.focus.contains_key(&node.id)))
                 .map(|node| node.id)
             {
@@ -256,7 +280,7 @@ impl Controls {
 
 impl Conversation {
     pub(in crate::conversation) fn agent_preset_popup_open(&self) -> bool {
-        self.react_input.controls_serial == self.react_input.serial
+        self.react_input.controls_serial == self.react_input.client.serial
             && self
                 .react_input
                 .controls
@@ -268,10 +292,10 @@ impl Conversation {
 
     pub(super) fn input_control_event(&self, id: u32, event: &str, fields: Value) {
         let client = &self.react_input;
-        if !client.is_current(self) || client.controls_serial != client.serial {
+        if !client.is_current(self) || client.controls_serial != client.client.serial {
             return;
         }
-        let model = event == "click"
+        let model = (event == "click" || event == "key")
             && client
                 .controls
                 .trees
@@ -279,7 +303,7 @@ impl Conversation {
                 .as_ref()
                 .is_some_and(|tree| tree.find(|node| node.id == id).is_some());
         let mut message =
-            json!({"kind": "seat", "serial": client.serial, "id": id, "event": event});
+            json!({"kind": "seat", "serial": client.client.serial, "id": id, "event": event});
         if model {
             message["modelTrigger"] = Value::Bool(true);
         }
@@ -289,14 +313,14 @@ impl Conversation {
                 .expect("input event object")
                 .extend(fields.clone());
         }
-        client.send(message);
+        client.client.send(message);
     }
 
     pub(in crate::conversation) fn input_control_dismiss(
         &self,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        (self.react_input.controls_serial == self.react_input.serial
+        (self.react_input.controls_serial == self.react_input.client.serial
             && self.react_input.controls.popup_open())
         .then(|| {
             deferred(
@@ -309,7 +333,7 @@ impl Conversation {
                         MouseButton::Left,
                         cx.listener(|this, _, window, cx| {
                             let client = &this.react_input;
-                            client.send(json!({"kind": "outside", "serial": client.serial}));
+                            client.client.send_scoped(json!({"kind": "outside"}));
                             window.focus(this.composer.read(cx).focus_handle_ref());
                             cx.stop_propagation();
                         }),
@@ -324,21 +348,21 @@ impl Conversation {
         &self,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        if self.react_input.controls_serial != self.react_input.serial {
+        if self.react_input.controls_serial != self.react_input.client.serial {
             return None;
         }
         let controls = &self.react_input.controls;
         let dialog = controls.trees.team_dialog.as_ref()?;
         let focus = &controls.modal_focus;
         let owner = cx.weak_entity();
-        let serial = self.react_input.serial;
+        let serial = self.react_input.client.serial;
         let dialog_id = dialog.id;
         let overlay = modal_overlay(self.render_input_control(dialog, true, cx))
             .id("input-control-dialog")
             .child(controls.dialog_focus.after_paint(move |app| {
                 owner
                     .read_with(app, |this, _| {
-                        this.react_input.serial == serial
+                        this.react_input.client.serial == serial
                             && this.react_input.controls.dialog_id() == Some(dialog_id)
                             && this.react_input.is_current(this)
                     })
@@ -356,7 +380,7 @@ impl Conversation {
     }
 
     pub(in crate::conversation) fn input_control_dialog_visible(&self) -> bool {
-        self.react_input.controls_serial == self.react_input.serial
+        self.react_input.controls_serial == self.react_input.client.serial
             && self.react_input.controls.trees.team_dialog.is_some()
     }
 
@@ -367,7 +391,7 @@ impl Conversation {
     ) -> Option<Div> {
         let client = &self.react_input;
         let controls = &client.controls;
-        let current = client.controls_serial == client.serial;
+        let current = client.controls_serial == client.client.serial;
         let (node, label, width) = match seat {
             InputControlSeat::Model => (&controls.trees.model, Some("模型"), 315.),
             InputControlSeat::Permission => (&controls.trees.permission, Some("权限"), 160.),
@@ -396,7 +420,7 @@ impl Conversation {
                     let layer = if let Some((id, geometry, sender)) = &controls.geometry_probe
                         && *id == popup.id
                     {
-                        layer.child(geometry.track(None, sender.clone(), client.serial, *id))
+                        layer.child(geometry.track(None, sender.clone(), client.client.serial, *id))
                     } else {
                         layer
                     };
@@ -441,7 +465,7 @@ impl Conversation {
     ) -> AnyElement {
         let controls = &self.react_input.controls;
         let popup_open =
-            self.react_input.controls_serial == self.react_input.serial && controls.popup_open();
+            self.react_input.controls_serial == self.react_input.client.serial && controls.popup_open();
         let modal = controls
             .trees
             .team_dialog
@@ -514,7 +538,7 @@ impl Conversation {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.react_input.controls_serial != self.react_input.serial {
+        if self.react_input.controls_serial != self.react_input.client.serial {
             return;
         }
         let controls = &self.react_input.controls;
@@ -550,7 +574,7 @@ impl Conversation {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.react_input.controls_serial != self.react_input.serial {
+        if self.react_input.controls_serial != self.react_input.client.serial {
             return false;
         }
         let Some(dialog) = &self.react_input.controls.trees.team_dialog else {
@@ -589,6 +613,100 @@ impl Conversation {
         );
         cx.stop_propagation();
         window.prevent_default();
+    }
+
+    #[cfg(test)]
+    pub(in crate::conversation) fn find_model_control_button(
+        &self,
+        label: &str,
+    ) -> Option<u32> {
+        if self.react_input.controls_serial != self.react_input.client.serial {
+            return None;
+        }
+        let root = self.react_input.controls.trees.model.as_ref()?;
+        root.find(|node| {
+            node.handles("click")
+                && !node.disabled
+                && node
+                    .find(|child| child.text.as_deref().is_some_and(|t| t.contains(label)))
+                    .is_some()
+        })
+        .map(|node| node.id)
+    }
+
+    #[cfg(test)]
+    pub(in crate::conversation) fn find_permission_control_button(
+        &self,
+        label: &str,
+    ) -> Option<u32> {
+        if self.react_input.controls_serial != self.react_input.client.serial {
+            return None;
+        }
+        let root = self.react_input.controls.trees.permission.as_ref()?;
+        root.find(|node| {
+            node.handles("click")
+                && !node.disabled
+                && node
+                    .find(|child| child.text.as_deref().is_some_and(|t| t.contains(label)))
+                    .is_some()
+        })
+        .map(|node| node.id)
+    }
+
+    #[cfg(test)]
+    pub(in crate::conversation) fn trigger_input_control_click(&self, id: u32) {
+        self.input_control_event(id, "click", Value::Null);
+    }
+
+    #[cfg(test)]
+    pub(in crate::conversation) fn permission_popup_has_shadow(&self) -> bool {
+        self.react_input
+            .controls
+            .trees
+            .permission
+            .as_ref()
+            .and_then(|root| root.find(|node| node.portal))
+            .is_some_and(|popup| popup.has_prominent_shadow())
+    }
+
+    #[cfg(test)]
+    pub(in crate::conversation) fn dialog_has_shadow(&self) -> bool {
+        self.react_input
+            .controls
+            .trees
+            .team_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.has_prominent_shadow())
+    }
+
+    #[cfg(test)]
+    pub(in crate::conversation) fn permission_debug_status(&self) -> String {
+        let tree_texts = self
+            .react_input
+            .controls
+            .trees
+            .permission
+            .as_ref()
+            .map(|root| {
+                let mut texts = Vec::new();
+                root.visit(&mut |n| {
+                    if let Some(t) = &n.text {
+                        texts.push(t.clone());
+                    }
+                });
+                texts.join("|")
+            });
+        format!(
+            "scope={} error={:?} ready={} serial={}/{} perm_state={:?} perm_texts={:?} dialog={}",
+            self.selected_scope().is_some(),
+            self.react_input.client.error,
+            self.react_input.ready,
+            self.react_input.controls_serial,
+            self.react_input.client.serial,
+            self.permission.as_ref().map(|p| &p.current_value),
+            tree_texts,
+            self.react_input.controls.trees.team_dialog.is_some(),
+        )
     }
 }
 

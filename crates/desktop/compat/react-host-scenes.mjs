@@ -37,6 +37,7 @@ export function hostScenes(React, clients, createSlots, emit) {
     });
     return React.createElement(Attachments, {
       attachments, uploads, canAcceptDrop: false, t,
+      useDocumentPortal: () => React.Fragment,
       onRemoveAttachment(id) {
         setAttachments(previous => previous.filter(item => item.id !== id));
         emit(view, 'file', { action: 'remove', id });
@@ -54,7 +55,7 @@ export function hostScenes(React, clients, createSlots, emit) {
     const translate = (key, values = {}) => (words[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => values[k] ?? k);
     const store = { subscribe: () => noop, getSnapshot: () => undefined };
     clients.get(name).apply({
-      slots, get: key => key === 'connection' ? { generation: store } : undefined,
+      slots, inject: noop, get: key => key === 'connection' ? { generation: store } : undefined,
       configForms: { describe: () => store }, on: noop, remote: { $on: noop, skills: {} },
       uiConversation: { userText: { register: noop } },
       locale: { register: (ns, locales) => Object.assign(words, locales.zh), bind: () => translate },
@@ -124,14 +125,24 @@ export function hostScenes(React, clients, createSlots, emit) {
     }, inspect: noop });
   }
 
-  const jobs = plugin('jobs', 'conversation.session.header.actions');
-  function Jobs() {
-    const state = React.useMemo(() => ({ observed: {}, rows: { session: [{
-      id: 'job', label: 'Background fixture', status: 'running', kind: 'shell',
-      startedAt: Date.now(), output: { earliest: 0, total: 0 },
-    }] } }), []);
-    return jobs({ sessionId: 'session', useJobs: select => select(state), watchRows: () => noop, observe: () => noop });
+  let jobs;
+  if (clients.has('jobs')) {
+    const slots = createSlots(['conversation.session.header.actions']);
+    try {
+      jobs = plugin('jobs', 'conversation.session.header.actions', { slots });
+      const orig = jobs;
+      jobs = () => {
+        const state = React.useMemo(() => ({ observed: {}, rows: { session: [{
+          id: 'job', label: 'Background fixture', status: 'running', kind: 'shell',
+          startedAt: Date.now(), output: { earliest: 0, total: 0 },
+        }] } }), []);
+        return orig({ sessionId: 'session', useJobs: select => select(state), watchRows: () => noop, observe: () => noop });
+      };
+    } catch {
+      jobs = undefined;
+    }
   }
+  function Jobs() { return jobs ? jobs() : null; }
 
   // The browser uses the stock sidebar root. The worker uses the desktop's
   // actual navigation registration, including its GPUI slot boundaries.
@@ -168,6 +179,7 @@ export function hostScenes(React, clients, createSlots, emit) {
   }
   const plugins = plugin('plugin-manager', 'main', {
     provide: noop, reflect: { provide: noop }, layout: { panelInfo: store },
+    modules: { entries: { state: store, retry: async () => {} } },
     remoteAccess: { whenAccess: (action, run) => Array.from(run()) },
   });
   const manager = plugins.descriptor.inject().hooks.pluginManager.getSnapshot();

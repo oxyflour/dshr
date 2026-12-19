@@ -94,7 +94,7 @@ test('stock input and approval roots share one JS runtime without a Desktop Host
   const reject = await approval.find('tree', node => node.role === 'button' && labelled('拒绝')(node));
   approval.send({ kind: 'event', event: 'click', element: reject.id });
   await setImmediate();
-  assert.equal(approval.frames.find(frame => frame.kind === 'decision')?.decision, 'rejected');
+  assert.equal(approval.frames.find(frame => frame.kind === 'invoke' && frame.service === 'approval' && frame.method === 'decision')?.params.decision, 'rejected');
   runtime.close();
   assert(signals.get('second').aborted);
   assert.throws(() => runtime.open('input', () => {}), /closed/);
